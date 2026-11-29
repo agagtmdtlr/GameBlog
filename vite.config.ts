@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { assetStore } from './tools/assets/vitePlugin.mjs';
 import { contentFolders } from './tools/test/projects.mjs';
 
 const { games, contents } = contentFolders();
@@ -7,10 +8,12 @@ const contentDirs = [...games.map((name) => `games/${name}`), ...contents.map((n
 export default defineConfig({
   // 상대 경로로 빌드해 GitHub Pages 저장소 이름과 무관하게 동작하게 한다.
   base: './',
+  // 리소스 저장소(R2)의 개발 서버 경로 /__assets/ (docs/plans/assetStore.md)
+  plugins: [assetStore()],
   build: { target: 'es2022' },
   test: {
     // 테스트 프로젝트 (docs/PROJECT_OVERVIEW.md의 "테스트"): 게임·콘텐츠 폴더마다 하나,
-    // 함께 쓰는 코드(`shared`: engine, lib, home, content/common), 계층 규칙(`layers`).
+    // 함께 쓰는 코드(`shared`: engine, lib, home, content/common, tools), 계층 규칙(`layers`).
     // `npm test`는 전부, `npm run test:only <이름>`은 그 프로젝트와 `layers`만 돌린다.
     projects: [
       ...contentDirs.map((dir) => ({
@@ -21,7 +24,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'shared',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'tools/**/*.test.mjs'],
           exclude: ['src/layers.test.ts', ...contentDirs.map((dir) => `src/${dir}/**`)],
         },
       },

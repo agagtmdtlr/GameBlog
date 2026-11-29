@@ -28,6 +28,7 @@ npm test         # 단위 테스트 전부
 npm run test:only chess   # 게임·콘텐츠 하나(와 계층 규칙)만. 이름 없이 돌리면 목록을 보여 준다
 npm run build    # 타입 검사 후 dist/ 생성
 npm run preview  # 빌드 결과 미리 보기
+npm run assets:add -- <이름> <파일>   # 리소스를 R2에 올리고 assets/manifest.json에 적기 (assets/README.md)
 ```
 
 ## 3. 폴더 구조
@@ -255,7 +256,7 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 |---|---|---|
 | 게임 폴더 이름 (`chess`, `coloring`, `game2048`, `snake`, `towerSnake`) | `src/games/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | 콘텐츠 폴더 이름 (`planet`, `meadow`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
-| `shared` | 위 폴더와 `layers.test.ts`를 뺀 나머지: `engine/`, `lib/`, `home/`, `content/common/` | `npm run test:only shared` |
+| `shared` | 위 폴더와 `layers.test.ts`를 뺀 나머지: `engine/`, `lib/`, `home/`, `content/common/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙: 게임끼리 가져오지 않기 등) | `test:only`가 늘 함께 돌린다 |
 
 - 프로젝트 목록은 `tools/test/projects.mjs`가 `src/games/`, `src/content/`의 폴더에서 만든다. 게임 폴더를 더하면 프로젝트도 저절로 생긴다.

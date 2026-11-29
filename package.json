@@ -8,10 +8,15 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:only": "node tools/test/only.mjs"
+    "test:only": "node tools/test/only.mjs",
+    "assets:add": "node tools/assets/cli.mjs add",
+    "assets:push": "node tools/assets/cli.mjs push",
+    "assets:pull": "node tools/assets/cli.mjs pull",
+    "assets:check": "node tools/assets/cli.mjs check"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
+    "aws4fetch": "^1.0.20",
     "fake-indexeddb": "^6.2.8",
     "typescript": "^7.0.2",
     "vite": "^8.3.6",

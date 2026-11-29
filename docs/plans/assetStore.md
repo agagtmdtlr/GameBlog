@@ -4,7 +4,7 @@
 
 로직(스크립트, 셰이더)은 git에 두고, 리소스(텍스처, 모델, 영상, 원본 파일)는 Cloudflare R2에 두어 따로 관리하는 계획이다.
 
-- **상태:** 계획 (2026-11-29). "9. 결정"의 D1~D5를 사용자가 정해야 하고, "8. 사용자가 준비할 것"을 마쳐야 단계 1을 시작할 수 있다.
+- **상태:** 진행 중. "9. 결정"의 D1~D5를 사용자가 제안대로 정했다 (2026-11-29). 단계 1·2를 마쳤다 (2026-11-29, 리소스는 아직 옮기지 않음). 단계 0과 3은 "8. 사용자가 준비할 것"이 끝나야 한다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조", [rules/threejs.md](../rules/threejs.md)
 - **브랜치:** `feature/asset-store`
 
@@ -55,9 +55,11 @@ assets/
   README.md            git에 넣음. 리소스 추가·수정 방법
 .assets/               git이 무시. 내려받은 리소스 캐시 (<해시>.<확장자>)
 tools/assets/
-  hash.mjs             파일 해시 계산
-  r2.mjs               R2(S3 호환 API) 올리기·내려받기
+  manifest.mjs         목록 형식 검사, 해시 이름, 확장자별 종류·Content-Type
+  manifest.test.mjs
+  r2.mjs               R2(S3 호환 API) 올리기·내려받기 (aws4fetch)
   cli.mjs              assets:add / assets:push / assets:pull / assets:check
+  vitePlugin.mjs       개발 서버의 /__assets/
 src/lib/assets/
   assetUrl.ts          리소스 이름 → 주소
   assetUrl.test.ts
@@ -72,25 +74,29 @@ src/lib/assets/
   "assets": {
     "character": { "file": "a3f9…e1.glb", "bytes": 43480, "kind": "model" },
     "astronaut-sticker": { "file": "7c02…9b.png", "bytes": 251480, "kind": "texture" },
-    "preview/meadow": { "file": "…jpg", "bytes": 79192, "kind": "preview" }
+    "preview/meadow": { "file": "…jpg", "bytes": 79192, "kind": "texture" }
+  },
+  "sources": {
+    "astronaut-source": { "file": "…png", "bytes": 106187, "name": "astronaut-source.png" }
   }
 }
 ```
 
 - 리소스 이름은 `영문 소문자-숫자`이고, `/`로 묶을 수 있다. 코드에서 이름을 잘못 쓰면 타입 검사가 잡는다 (`keyof` 목록).
-- 원본 파일(`.blend`, 원본 사진)은 D2에 따라 따로 둔다. 실행 목록(`assets`)에는 넣지 않는다.
+- `kind`는 확장자로 정한다: `texture`, `model`, `video`, `audio`. 목록에 없는 확장자는 실행 리소스로 올리지 않는다.
+- 원본 파일(`.blend`, 원본 사진)은 D2에 따라 공개하지 않는 버킷에 두고, 목록의 `sources`에 적는다.
 
 ## 5. 명령
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm run assets:add <이름> <파일>` | 해시를 계산해 `.assets/`에 복사하고, 목록에 넣고, R2에 올린다. 같은 이름이 있으면 새 해시로 바꾼다 |
+| `npm run assets:add -- <이름> <파일> [--source]` | 해시를 계산해 `.assets/`에 복사하고, 목록에 넣고, R2에 올린다. 같은 이름이 있으면 새 해시로 바꾼다 |
 | `npm run assets:push` | `.assets/`에는 있는데 R2에는 없는 파일을 올린다 (`add`가 올리다 끊겼을 때) |
-| `npm run assets:pull` | 목록에 있는데 `.assets/`에 없는 파일을 공개 주소에서 내려받는다. 키가 필요 없다 |
+| `npm run assets:pull [-- --source]` | 목록에 있는데 `.assets/`에 없는 파일을 내려받는다. 실행 리소스는 공개 주소에서 받아 키가 필요 없고, 원본은 키로 받는다. 받은 내용의 해시를 확인한다 |
 | `npm run assets:check` | 목록의 파일이 모두 공개 주소에 있는지, CORS·캐시 헤더가 맞는지 확인한다 |
 
 - 올릴 때 `Content-Type`과 `Cache-Control: public, max-age=31536000, immutable`을 객체 메타데이터로 붙인다.
-- 업로드는 R2의 S3 호환 API를 쓴다. 의존성은 개발용(`devDependencies`)으로만 더하고, 번들에는 들어가지 않는다. 라이브러리는 단계 1에서 크기를 보고 고른다 (`@aws-sdk/client-s3` 또는 `aws4fetch`).
+- 업로드는 R2의 S3 호환 API를 쓴다. 의존성은 개발용(`devDependencies`)으로만 더하고, 번들에는 들어가지 않는다. 라이브러리는 의존성이 없는 `aws4fetch`(MIT)로 정했다 (2026-11-29, 단계 1).
 - 해시가 같은 파일은 다시 올리지 않는다. 버킷의 파일은 지우지 않는다. 쓰지 않는 파일 정리는 나중의 일로 둔다.
 
 ## 6. 실행 시 주소
@@ -101,7 +107,7 @@ export function assetUrl(id: AssetId): string;
 ```
 
 - **배포본:** `manifest.baseUrl + file`
-- **개발 서버:** Vite 플러그인이 `/@assets/<file>`로 `.assets/`의 파일을 내준다. 캐시에 파일이 없으면 공개 주소로 넘긴다(리다이렉트). 그래서 `assets:pull`을 안 해도 개발 서버가 돌아간다.
+- **개발 서버:** Vite 플러그인이 `/__assets/<file>`로 `.assets/`의 파일을 내준다. 캐시에 파일이 없으면 공개 주소로 넘긴다(302). `/@`로 시작하는 경로는 Vite 내부 경로라 피했다. 그래서 `assets:pull`을 안 해도 개발 서버가 돌아간다.
 - **테스트:** 리소스 바이트를 읽지 않는다. 목록 형식과 참조만 검사한다.
 - 쓰는 곳은 `?url` 가져오기를 `assetUrl('<이름>')`으로 바꾼다. 로더는 그대로 쓴다.
 - `index.html`에 리소스 도메인의 `<link rel="preconnect" crossorigin>`을 넣는다.
@@ -111,9 +117,9 @@ export function assetUrl(id: AssetId): string;
 | 단계 | 내용 | 테스트 |
 |---|---|---|
 | 0 | 사용자 준비 ("8") 확인. `r2.dev`나 연결한 도메인으로 시험 파일 하나를 브라우저에서 불러와 CORS·캐시 헤더를 확인한다 | 수동 |
-| 1 | `assets/manifest.json` 형식, `tools/assets/` 명령, `.gitignore`에 `.assets/`·`.env.local` | 해시·목록 읽기 단위 테스트 |
-| 2 | `lib/assets/assetUrl`, 개발 서버 플러그인, `billboardRenderer.loadImage`에 `crossOrigin = 'anonymous'` | `shared` |
-| 3 | 리소스 9개를 R2로 옮기고 쓰는 곳을 바꾼다: `character`, `astronaut-sticker`, 미리 보기 6개(`contents.json`의 `preview` 파일 이름 → 리소스 이름), `comicHome.test.ts`의 `previews/` 검사 → 목록 검사. git에서 원래 파일을 지운다 | `npm test` |
+| 1 | `assets/manifest.json` 형식, `tools/assets/` 명령, `.gitignore`에 `.assets/` (`.env.local`은 `*.local`로 이미 무시). **완료 (2026-11-29)** | `tools/assets/manifest.test.mjs` (`shared`) |
+| 2 | `lib/assets/assetUrl`, 개발 서버 플러그인, `billboardRenderer.loadImage`에 `crossOrigin = 'anonymous'`. **완료 (2026-11-29)** | `shared` |
+| 3 | 공개 주소를 목록의 `baseUrl`과 `index.html`의 `preconnect`에 넣는다. 리소스 9개를 R2로 옮기고 쓰는 곳을 바꾼다: `character`, `astronaut-sticker`, 미리 보기 6개(`contents.json`의 `preview` 파일 이름 → 리소스 이름), `comicHome.test.ts`의 `previews/` 검사 → 목록 검사. git에서 원래 파일을 지운다 | `npm test` |
 | 4 | 규칙: `src/` 아래에 그림·모델·영상·소리 파일을 두지 않는다는 검사(`layers.test.ts`)와 [rules/assets.md](../rules/assets.md) | `layers` |
 | 5 | 배포본 확인: Pages에서 모든 리소스가 R2에서 오는지, 콘솔 오류가 없는지, 두 번째 방문 때 캐시에서 오는지 | 브라우저 |
 | 6 | 문서: `analysis/assets.md`, 색인, `PROJECT_OVERVIEW.md`, README의 시작 방법, 리소스를 쓰는 분석 문서(character, astronaut, home)의 경로 | - |
@@ -125,33 +131,43 @@ export function assetUrl(id: AssetId): string;
 키와 비밀값은 채팅에 붙이지 않는다. `.env.local`에 직접 넣는다.
 
 1. **Cloudflare 계정과 R2 켜기.** R2는 무료 범위 안에서 써도 결제 수단을 등록해야 켜진다. 무료 범위(저장 용량, 요청 수)는 켤 때 요금표에서 확인한다.
-2. **버킷 만들기.** 이름 제안: `gameblog-assets`. 위치는 자동으로 둔다.
+2. **버킷 두 개 만들기.** 위치는 자동으로 둔다.
+   - `gameblog-assets`: 실행 리소스. 공개한다 (3, 4).
+   - `gameblog-sources`: 원본 파일 (D2). 공개하지 않고, 도메인과 CORS도 붙이지 않는다.
 3. **공개 주소** (D1에 따라). 도메인을 연결하면 `assets.<도메인>`처럼 하위 도메인 하나를 버킷에 연결한다.
-4. **CORS 정책.** 버킷 설정 → CORS 정책에 아래를 붙인다. 개발 서버 포트가 다르면 알려 준다.
+4. **CORS 정책.** 버킷 설정 → CORS 정책에 아래를 붙인다. 출처는 배포 페이지, 개발 서버 두 개(`.claude/launch.json`의 5173·5174), 배포본 미리 보기(4173)다.
    ```json
    [{
-     "AllowedOrigins": ["https://agagtmdtlr.github.io", "http://localhost:5173"],
+     "AllowedOrigins": [
+       "https://agagtmdtlr.github.io",
+       "http://localhost:5173",
+       "http://localhost:5174",
+       "http://localhost:4173"
+     ],
      "AllowedMethods": ["GET", "HEAD"],
      "AllowedHeaders": ["*"],
      "ExposeHeaders": ["Content-Length", "Content-Range"],
      "MaxAgeSeconds": 86400
    }]
    ```
-5. **API 토큰.** R2 → API 토큰 관리 → "객체 읽기 및 쓰기", 이 버킷에만. 받은 값을 저장소 폴더의 `.env.local`에 넣는다.
+5. **API 토큰.** R2 → API 토큰 관리 → "객체 읽기 및 쓰기", 위 두 버킷에만. 받은 값을 저장소 폴더의 `.env.local`에 넣는다.
    ```
    R2_ACCOUNT_ID=...
    R2_ACCESS_KEY_ID=...
    R2_SECRET_ACCESS_KEY=...
    R2_BUCKET=gameblog-assets
+   R2_SOURCE_BUCKET=gameblog-sources
    ```
-6. 준비가 끝나면 공개 주소(도메인)와 버킷 이름만 알려 준다.
+6. 준비가 끝나면 공개 주소(도메인)와 버킷 이름만 알려 준다. 그 뒤 시험 파일 하나를 올려 단계 0을 확인한다.
 
 ## 9. 결정
 
-| 번호 | 정할 것 | 제안 | 까닭 |
+모두 제안대로 정했다 (2026-11-29 사용자 결정).
+
+| 번호 | 정할 것 | 결정 | 까닭 |
 |---|---|---|---|
-| D1 | 공개 주소 | Cloudflare에 연결한 도메인의 하위 도메인 | `r2.dev`는 요청 수 제한이 있고 CDN 캐시를 거치지 않는다. 도메인이 없으면 하나를 사거나, 그동안 `r2.dev`로 시험한다 |
-| D2 | 원본 파일(`.blend`, 원본 사진) | 공개하지 않는 버킷을 하나 더 두고, 같은 명령에 `--source`를 붙여 올린다 | 공개 버킷에 두면 누구나 받을 수 있다. git에 두면 큰 원본 때문에 같은 문제가 다시 생긴다 |
+| D1 | 공개 주소 | Cloudflare에 연결한 도메인의 하위 도메인. 도메인 이름은 사용자가 준비하며 알려 준다 | `r2.dev`는 요청 수 제한이 있고 CDN 캐시를 거치지 않는다. 도메인이 없으면 하나를 사거나, 그동안 `r2.dev`로 시험한다 |
+| D2 | 원본 파일(`.blend`, 원본 사진) | 공개하지 않는 버킷(`gameblog-sources`)을 하나 더 두고, 같은 명령에 `--source`를 붙여 올린다 | 공개 버킷에 두면 누구나 받을 수 있다. git에 두면 큰 원본 때문에 같은 문제가 다시 생긴다 |
 | D3 | 옮길 범위 | 리소스 9개 전부 (미리 보기 포함) | 규칙을 "`src/`에 바이너리 없음" 하나로 단순하게 둘 수 있다 |
 | D4 | 업로드하는 곳 | 사용자 PC에서만 (`.env.local`) | CI는 목록만 있으면 빌드할 수 있어 비밀값이 필요 없다. 키가 퍼질 곳이 줄어든다 |
 | D5 | 이전 배포본·이전 커밋의 리소스 | 버킷에서 지우지 않는다 | 해시 이름이라 지우지 않으면 모든 커밋이 그대로 돌아간다. 쌓인 용량이 커지면 그때 정리 명령을 만든다 |
