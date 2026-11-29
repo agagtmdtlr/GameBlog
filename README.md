@@ -19,7 +19,7 @@ GameBlog는 three.js로 만든 3D 놀이 공간 블로그입니다. 글을 읽�
 
 | 항목 | 내용 |
 |---|---|
-| 렌더링 | [three.js](https://threejs.org/) 0.187 (WebGL2). 조명과 재질은 직접 작성한 GLSL 셰이더를 `RawShaderMaterial`로 적용합니다 |
+| 렌더링 | [three.js](https://threejs.org/) 0.187 (WebGL2). 조명과 재질은 직접 작성한 GLSL 셰이더로 그립니다. 툰·외곽선·PBR처럼 여러 곳에 쓰는 셰이더는 공용 셰이더 엔진(`src/lib/shading/`)에 두고 먼저 씁니다 |
 | 언어와 도구 | TypeScript, Vite, Vitest |
 | 배포 | `main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 올립니다 |
 
@@ -87,11 +87,13 @@ src/
 ├─ games/         엔진 없이 돌아가는 미니 게임
 │  ├─ index.ts    게임 목록
 │  └─ <게임>/     게임별 규칙, 화면, 그리기
-└─ lib/           여러 콘텐츠가 함께 쓰는 코드: 플레이 기록 저장, 오려 붙인 글자 제목 등
+└─ lib/           여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진(shading/), 플레이 기록 저장, 오려 붙인 글자 제목 등
 docs/             구조 분석과 규칙 문서
 ```
 
-메인 화면은 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 누를 때 필요한 코드만 불러옵니다. 엔진은 콘텐츠를 알지 못하며, 각 씬이 `Graphics`로 메시, 그림, 셰이더 층을 등록합니다. three.js는 `engine/render/`와 콘텐츠의 `graphics/`에서만 쓰고, 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않으므로 브라우저 없이도 테스트할 수 있습니다. 자세한 구조는 [docs/analysis/architecture.md](docs/analysis/architecture.md)에 정리되어 있습니다.
+메인 화면은 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 누를 때 필요한 코드만 불러옵니다. 엔진은 콘텐츠를 알지 못하며, 각 씬이 `Graphics`로 메시, 그림, 셰이더 층을 등록합니다. three.js는 `engine/render/`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠·게임의 `graphics/`에서만 쓰고, 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않으므로 브라우저 없이도 테스트할 수 있습니다. 자세한 구조는 [docs/analysis/architecture.md](docs/analysis/architecture.md)에 정리되어 있습니다.
+
+셰이더가 필요하면 게임·씬마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
 
 ## 문서
 
