@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { Vector2, Vector3 } from 'three';
+import {
+  createOutlineMaterial,
+  createPbrMaterial,
+  createToonMaterial,
+  resolveShading,
+  SHADING_CHUNKS,
+  SHADING_STYLES,
+} from '.';
+
+/** 저장소의 모든 GLSL 원문 (공용 조각을 쓰는지 검사한다) */
+const GLSL = import.meta.glob<string>('../../**/*.{vert,frag,glsl}', { query: '?raw', import: 'default', eager: true });
+
+const declaredUniforms = (source: string) => [...source.matchAll(/^\s*uniform\s+\w+\s+(\w+)\s*;/gm)].map((m) => m[1]).sort();
+
+describe('공용 셰이더 조각', () => {
+  it('#include <shading/이름> 줄을 조각으로 바꾸고 같은 조각은 한 번만 넣는다', () => {
+    const out = resolveShading('precision highp float;\n#include <shading/color>\n  #include <shading/color>\nvoid main() {}\n');
+    expect(out.match(/vec3 acesFilm\(/g)).toHaveLength(1);
+    expect(out.startsWith('precision highp float;\n')).toBe(true);
+    expect(out).not.toContain('#include');
+  });
+
+  it('모르는 조각이면 예외를 던진다', () => {
+    expect(() => resolveShading('#include <shading/nope>')).toThrow(/shading\/nope/);
+  });
+
+  it('three.js 내장 #include는 건드리지 않는다', () => {
+    expect(resolveShading('#include <common>')).toBe('#include <common>');
+  });
+
+  it('조각은 uniform을 선언하지 않는다', () => {
+    for (const [name, source] of Object.entries(SHADING_CHUNKS)) {
+      expect(declaredUniforms(source), name).toEqual([]);
+    }
+  });
+
+  it('저장소의 셰이더는 공용 조각에 있는 함수를 따로 정의하지 않는다', () => {
+    const shared = Object.values(SHADING_CHUNKS).flatMap((source) =>
+      [...source.matchAll(/^\w+\s+(\w+)\s*\([^)]*\)\s*\{/gm)].map((m) => m[1]),
+    );
+    expect(shared).toContain('acesFilm');
+    for (const [file, source] of Object.entries(GLSL)) {
+      if (file.startsWith('./chunks/') || file.includes('/lib/shading/chunks/')) continue;
+      for (const name of shared) {
+        expect(new RegExp(`^\\w+\\s+${name}\\s*\\(`, 'm').test(source), `${file}이 ${name}를 다시 정의한다`).toBe(false);
+      }
+    }
+  });
+
+  it('저장소의 셰이더가 쓰는 공용 조각은 모두 있다', () => {
+    for (const [file, source] of Object.entries(GLSL)) {
+      for (const [, name] of source.matchAll(/#include +<shading\/([\w-]+)>/g)) {
+        expect(Object.keys(SHADING_CHUNKS), file).toContain(name);
+      }
+    }
+  });
+});
+
+describe('공용 스타일', () => {
+  const materials = {
+    toon: createToonMaterial({ lightDir: [0, 1, 0] }),
+    outline: createOutlineMaterial({ thickness: 2, resolution: [800, 600], ink: [0, 0, 0] }),
+    pbr: createPbrMaterial({ lightDir: [0, 1, 0] }),
+  };
+
+  it('스타일마다 만드는 함수가 있다', () => {
+    expect(Object.keys(materials).sort()).toEqual(Object.keys(SHADING_STYLES).sort());
+  });
+
+  for (const [id, style] of Object.entries(SHADING_STYLES)) {
+    it(`${id}: 조각이 풀려 있고 #version이 없다`, () => {
+      for (const source of [style.vertexShader, style.fragmentShader]) {
+        expect(source).not.toMatch(/#include +<shading\//);
+        expect(source).not.toContain('#version');
+      }
+    });
+
+    it(`${id}: 재질의 uniform이 셰이더가 선언한 uniform과 같다`, () => {
+      const material = materials[id as keyof typeof materials];
+      const declared = [...new Set([...declaredUniforms(style.vertexShader), ...declaredUniforms(style.fragmentShader)])].sort();
+      expect(Object.keys(material.uniforms).sort()).toEqual(declared);
+      expect(material.vertexShader).toBe(style.vertexShader);
+      expect(material.fragmentShader).toBe(style.fragmentShader);
+    });
+  }
+
+  it('공유 uniform과 Vector는 그대로 참조하고, 배열과 숫자는 재질마다 따로 갖는다', () => {
+    const fade = { value: 0 };
+    const light = new Vector3(0, 1, 0);
+    const a = createToonMaterial({ lightDir: light, fade, color: [1, 0, 0] });
+    const b = createToonMaterial({ lightDir: light, fade, color: [1, 0, 0] });
+    expect(a.uniforms.uFade).toBe(fade);
+    expect(a.uniforms.uLightDir.value).toBe(light);
+    expect(a.uniforms.uColor).not.toBe(b.uniforms.uColor);
+    fade.value = 0.5;
+    expect(b.uniforms.uFade.value).toBe(0.5);
+
+    const resolution = new Vector2(1, 1);
+    const outline = createOutlineMaterial({ thickness: 2, resolution, ink: [0, 0, 0] });
+    resolution.set(640, 480);
+    expect(outline.uniforms.uResolution.value.x).toBe(640);
+  });
+});

@@ -1,0 +1,110 @@
+# 공용 셰이더 엔진 분석
+
+게임·씬이 함께 쓰는 셰이더 스타일(툰, 외곽선, PBR)과 GLSL 조각을 모아 둔 `src/lib/shading/`의 구조, 쓰는 법, 새 스타일을 더하는 절차를 정리한 문서다.
+
+- **규칙:** [rules/shading.md](../rules/shading.md)
+- **색인:** [docs/README.md](../README.md)
+- **분석 기준:** `feature/shared-shading` (2026-11-29, 커밋 `c44aa12` 위에서 만듦)
+- **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
+
+```bash
+git log --oneline c44aa12..HEAD -- src/lib/shading
+```
+
+## 왜 만들었나
+
+게임마다 셰이더를 따로 만들다 보니 같은 셰이더가 여러 벌 생겼다 (2026-11-29 사용자 요청으로 정리).
+
+| 복사본 | 있던 곳 |
+|---|---|
+| 툰 음영(세 단계 + 밝은 가장자리) | 뱀, 타워 뱀 (글자 하나 다르지 않은 사본), 색칠 놀이 칠하기 셰이더 안 |
+| 외곽선(뒷면 껍데기 밀기) | 뱀, 타워 뱀, 색칠 놀이 |
+| ACES 톤 매핑·sRGB 변환 함수 | 엔진 툰·빌보드, 초원 잔디·땅·텔레비전·거인, 행성 비눗방울 (7벌) |
+
+게임(`games/`)은 `engine/`을 가져올 수 없으므로 엔진 셰이더를 같이 쓸 수 없었다. 그래서 누구나 가져올 수 있는 `lib/`에 공용 셰이더 엔진을 두었다.
+
+## 파일
+
+| 파일 | 내용 |
+|---|---|
+| `index.ts` | 공개 창구. 스타일 목록 `SHADING_STYLES`(설명, 조각을 푼 정점·조각 셰이더 원문), 스타일마다 재질을 만드는 함수, `resolveShading`, uniform 입력 타입을 내보낸다 |
+| `chunks.ts` | 공용 조각 목록 `SHADING_CHUNKS`와 `#include <shading/<이름>>` 줄을 푸는 `resolveShading` |
+| `chunks/color.glsl` | `acesFilm`, `linearToSrgb`, `srgbToLinear` |
+| `chunks/toon.glsl` | `toonShade(ndl, edges, levels)`(N·L을 경계 두 개에서 끊은 세 단계 밝기), `toonRim(n, view, ndl, edge, minLight)`(빛 쪽 가장자리 띠) |
+| `chunks/instancing.glsl` | `shadingModelMatrix()`(인스턴싱이면 조각 행렬을 곱한 모델 행렬), `shadingInstanceColor(fallback)` (three.js `ShaderMaterial` 정점 셰이더 전용) |
+| `uniforms.ts` | 재질 옵션의 값 타입. 배열은 복사하고, `Vector2`·`Vector3`는 그 객체를, `{ value }` 공유 uniform은 그대로 참조한다 |
+| `styles/toon/` | 툰 스타일 (`createToonMaterial`, `TOON_DEFAULTS`) |
+| `styles/outline/` | 외곽선 스타일 (`createOutlineMaterial`) |
+| `styles/pbr/` | PBR 스타일 (`createPbrMaterial`, `PBR_DEFAULTS`) |
+| `shading.test.ts` | 조각 풀기, 모르는 조각 예외, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 쓰는 조각이 모두 있음, 스타일 재질 uniform = 셰이더 선언, 공유 uniform 참조 |
+
+## 스타일
+
+모두 three.js `ShaderMaterial`(`glslVersion: GLSL3`)이다. 행렬과 `position`, `normal`, `instanceMatrix`, `instanceColor`는 three.js가 선언하고, `InstancedMesh`면 조각마다의 행렬과 색을 쓴다.
+
+| 스타일 | 모습 | 색공간 | 옵션 (기본값) |
+|---|---|---|---|
+| `toon` | N·L을 세 단계로 끊은 음영, 빛 쪽 가장자리 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir`(필수), `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
+| `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 선 그림 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수) |
+| `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬), 직사광 하나 + 하늘·땅 반구 앰비언트 | 선형 입력, ACES·sRGB 출력 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side` |
+
+- 외곽선은 인스턴싱이 아니면 `normalMatrix`로 법선을 돌려, 늘인 상자도 테두리 방향이 맞다. 인스턴싱이면 `mat3(viewMatrix) * mat3(모델)`이다. 지오메트리는 꼭짓점을 합친 부드러운 법선을 가져야 모서리에서 끊기지 않는다 (`mergeVertices` 뒤 `computeVertexNormals`).
+- 외곽선은 같은 지오메트리를 툰 메시와 함께 한 번 더 그린다. 뒷면만 그리므로(`BackSide`) 앞의 툰 메시가 가운데를 덮는다.
+- PBR은 법선을 모델 행렬의 역전치로 돌려 늘인 물체도 맞다. 앰비언트의 위쪽(`up`)을 줄 수 있어 행성 위에서도 쓸 수 있다. 그림자는 받지 않는다.
+- 여러 재질이 같은 값을 따라가야 하면 `{ value }` 객체 하나를 만들어 옵션에 넘긴다 (뱀의 `fade`, `flash`). 해상도는 `Vector2` 하나를 넘기고 화면 크기가 바뀔 때 그 객체를 고친다.
+
+## 조각 쓰기
+
+셰이더 원문에 `#include <shading/<이름>>` 줄을 쓰고 원문을 `resolveShading`으로 풀어 재질에 넘긴다. 같은 조각은 한 번만 들어가고, 모르는 이름이면 예외가 난다. three.js 내장 `#include <common>` 같은 줄은 건드리지 않는다.
+
+```ts
+import { resolveShading } from '../../../lib/shading';
+import paintFrag from '../shaders/paint.frag?raw';
+
+const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
+```
+
+- `RawShaderMaterial` 조각 셰이더는 `precision` 선언 뒤에 `#include`를 둔다 (정밀도 없이 함수를 정의하면 컴파일이 실패한다).
+- 엔진 렌더러는 `Graphics.defineShader`로 받은 `ShaderSpec`의 원문을 재질을 만들 때 스스로 푼다 (`engine/render/renderer.ts`). 그래서 씬 셰이더도 `#include <shading/...>`만 쓰면 된다. `RenderLayer`로 직접 재질을 만드는 곳은 `resolveShading`을 부른다.
+- 엔진 툰 셰이더 원문 `TOON_FRAGMENT_SHADER`(`engine/render/toonShader.ts`)는 이미 풀려 있다.
+
+## 쓰는 곳 (2026-11-29)
+
+| 곳 | 쓰는 것 |
+|---|---|
+| 뱀 (`games/snake/graphics/snakeView.ts`) | `toon`(바래기·번쩍임), `outline` |
+| 타워 뱀 (`games/towerSnake/graphics/towerSnakeView.ts`) | `toon`, `outline`. 사거리 원(`shaders/ring.*`)은 게임 셰이더 |
+| 색칠 놀이 (`games/coloring/graphics/houseView.ts`) | `outline`. 칠하기 셰이더(`shaders/paint.frag`)가 `toon` 조각의 `toonShade`(0.3, -0.1 / 1, 0.88, 0.76) |
+| 엔진 툰·빌보드 (`engine/render/`) | `color` 조각 |
+| 초원 잔디·땅·텔레비전·거인 (`content/meadow/`) | `color` 조각 |
+| 행성 비눗방울 (`content/planet/`) | `color` 조각 |
+| `pbr` 스타일 | 아직 쓰는 곳이 없다 |
+
+체스는 three.js 그림자 맵을 받으려고 내장 `MeshToonMaterial`을 쓴다 ([rules/shading.md](../rules/shading.md)의 "공용에 두지 않은 것").
+
+## 새 스타일 추가
+
+1. `src/lib/shading/styles/<이름>/`에 `<이름>.vert`, `<이름>.frag`를 둔다. three.js `ShaderMaterial` 규약을 따르고(`#version` 없음, `out vec4 fragColor` 직접 선언), 공용 조각은 `#include <shading/...>`로 쓴다. 인스턴싱을 받으려면 `instancing` 조각을 쓴다.
+2. 같은 폴더의 `<이름>Material.ts`에 조각을 푼 원문(`resolveShading`)과 `create<이름>Material(options)`를 둔다. 옵션 값은 `uniforms.ts`의 `Vec3Input`, `FloatInput` 같은 타입으로 받아 공유 uniform을 쓸 수 있게 한다. 색공간을 주석에 밝힌다.
+3. `index.ts`의 `SHADING_STYLES`에 설명과 원문을 올리고 만드는 함수를 내보낸다.
+4. `shading.test.ts`의 `materials`에 기본 옵션으로 만든 재질을 더한다. uniform과 셰이더 선언이 같은지 테스트가 검사한다.
+5. 브라우저에서 그 스타일로 메시를 그려 `getError()`와 콘솔을 본다 (아래 확인 방법).
+6. 이 문서의 "스타일"과 "쓰는 곳"을 고친다.
+
+여러 스타일이 함께 쓸 계산은 `chunks/<이름>.glsl`에 함수로 두고 `chunks.ts`의 `SHADING_CHUNKS`에 올린다. uniform은 선언하지 않는다.
+
+## 브라우저 확인 (2026-11-29, 개발 서버)
+
+| 항목 | 결과 |
+|---|---|
+| 뱀, 타워 뱀, 색칠 놀이 | 옮기기 전과 같은 툰 음영·테두리, 콘솔 오류 없음 |
+| 행성 씬 (툰, 하프톤, 빌보드, 비눗방울) | 같은 장면, `gl.getError()` 0 |
+| 초원 씬 (잔디, 땅, 텔레비전, 비) | 같은 장면, `gl.getError()` 0 |
+| PBR: 개발 콘솔에서 `import('/src/lib/shading/index.ts')`로 금속·비금속 구를 거칠기 다섯 단계로, 인스턴싱 구 하나 | 컴파일 오류 없음, 거칠기에 따라 하이라이트가 퍼지고 인스턴스 색이 들어감, `getError()` 0 |
+
+확인하지 않은 것: 공용 PBR을 실제 게임·씬에 넣은 모습.
+
+## 남은 일
+
+- 엔진 툰 셰이더의 조명 계산(4단계 툰, 하프톤)도 조각으로 나누면 게임 툰과 하나로 합칠 수 있다. 그림자 맵과 `FRAME_UNIFORMS` 규약이 엮여 있어 이번에는 톤 매핑만 공용으로 옮겼다.
+- 공용 툰이 three.js 그림자 맵을 받게 하면 체스도 공용 스타일로 옮길 수 있다.

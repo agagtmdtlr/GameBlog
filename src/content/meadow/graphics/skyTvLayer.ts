@@ -17,6 +17,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import skyTvVert from '../shaders/skyTv.vert?raw';
 import skyTvFrag from '../shaders/skyTv.frag?raw';
+import { resolveShading } from '../../../lib/shading';
 import skyTvGlowVert from '../shaders/skyTvGlow.vert?raw';
 import skyTvGlowFrag from '../shaders/skyTvGlow.frag?raw';
 import tvSignalGlsl from '../shaders/tvSignal.glsl?raw';
@@ -109,8 +110,10 @@ export class SkyTvLayer implements RenderLayer {
       glslVersion: GLSL3,
       vertexShader: VERTEX_PRELUDE + skyTvVert,
       // 조각 셰이더는 기본 float 정밀도가 없으므로 상수를 정밀도 선언 뒤에 붙인다.
-      fragmentShader: skyTvFrag.replace('precision highp float;', `precision highp float;
+      fragmentShader: resolveShading(
+        skyTvFrag.replace('precision highp float;', `precision highp float;
 ${SCREEN_GLSL}`),
+      ),
       uniforms: {
         uCameraPos: { value: new Vector3() },
         uLightDir: { value: new Vector3() },

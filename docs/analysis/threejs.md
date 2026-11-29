@@ -130,13 +130,13 @@ three.js의 톤 매핑과 출력 색공간 변환은 내장 재질과 셰이더 
 
 ## 새 재질을 만들 때 알아 둘 점
 
-예전 `analysis/content.md`에서 옮겼다 (2026-11-22).
+예전 `analysis/content.md`에서 옮겼다 (2026-11-22). 새 셰이더를 쓰기 전에 공용 셰이더 엔진(`lib/shading/`, [shading.md](shading.md))의 스타일과 조각으로 되는지 먼저 본다 (2026-11-29).
 
 - **등록:** 메시에 입히는 셰이더는 `graphics.defineShader(kind, spec)`으로 등록하고 `DrawItem.material`에 `{ shader: kind, uniforms }`를 넣는다. 엔진이 `RawShaderMaterial`(`glslVersion: GLSL3`)을 만들고 `FRAME_UNIFORMS`(`engine/shader.ts`)를 채운다.
 - **정점 셰이더:** `mesh.vert`(`MESH_VERTEX_SHADER`)를 재사용할 수 있다. three.js가 채우는 `modelMatrix`, `viewMatrix`, `projectionMatrix` 외에 `uNormalMatrix`, `uLightViewProj`를 uniform으로 넘겨야 한다. 출력은 `vWorldPos`, `vNormal`, `vObjectPos`, `vShadowCoord`다.
 - **재질:** `RawShaderMaterial`에 `glslVersion: GLSL3`를 준다. 셰이더 파일에 `#version`은 쓰지 않는다.
 - **겹쳐 그리기:** 같은 메시를 `mesh.vert`로 그리면 깊이가 같다. 재질의 깊이 함수 기본값이 `LessEqualDepth`이므로 `transparent: true`, `depthWrite: false`만 주면 된다.
-- **색공간:** 프레임 버퍼에는 ACES와 sRGB 변환을 마친 값이 들어 있다. ACES는 새로 더하는 빛에만 적용한다.
+- **색공간:** 프레임 버퍼에는 ACES와 sRGB 변환을 마친 값이 들어 있다. ACES는 새로 더하는 빛에만 적용한다. `acesFilm`, `linearToSrgb`는 공용 조각 `#include <shading/color>`로 가져온다 (2026-11-29).
 - **씬 셰이더:** 새 셰이더는 `content/<씬>/shaders/`에 두고 그 씬의 `graphics/`에서 `RenderLayer`로 그린다. 툰 재질의 프레임 uniform이 필요하면 `RenderLayer.update`가 받는 `camera`, `environment`로 채운다.
 - **uniform:** 프레임 단위 값은 `Renderer.frameUniforms`의 객체를 모든 셰이더의 재질이 함께 참조한다. 그리기 항목마다의 값(`ShaderSpec.uniforms`, `ShaderMaterial.uniforms`)은 `engine/render/uniforms.ts`가 배열 길이로 벡터·행렬을 골라 메시의 재질에 덮어쓴다. 셰이더에 없는 uniform은 조용히 무시된다. 값이 안 먹으면 이름부터 확인한다.
 - **시간:** 전역 시계는 없다. 시간이 필요한 셰이더는 상태 클래스가 진행한 시간을 프레임 값으로 받는다.

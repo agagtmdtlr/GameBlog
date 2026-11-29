@@ -31,13 +31,8 @@ float toonDiffuse(float x) {
   return dot(TOON_STEPS, vec3(toonStep(TOON_EDGES.x, x), toonStep(TOON_EDGES.y, x), toonStep(TOON_EDGES.z, x)));
 }
 
-vec3 acesFilm(vec3 x) {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-
-vec3 linearToSrgb(vec3 c) {
-  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
+// 공용 톤 매핑과 sRGB 변환 (lib/shading의 acesFilm, linearToSrgb)
+#include <shading/color>
 
 void main() {
   vec3 N = normalize(vNormal);

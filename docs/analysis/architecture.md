@@ -81,7 +81,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 
 ### 엔진에 남긴 것
 
-- 툰 셰이더(`engine/render/shaders/toon.frag`, `engine/render/toonShader.ts`)는 모든 씬이 함께 쓰는 기본 셰이더다. 재질 입력은 `Material`(`frame.ts`)이다. 콘텐츠가 툰 셰이더를 바탕으로 제 셰이더를 만들 때는 `MESH_VERTEX_SHADER`, `TOON_FRAGMENT_SHADER` 원문을 가져다 고친다.
+- 툰 셰이더(`engine/render/shaders/toon.frag`, `engine/render/toonShader.ts`)는 모든 씬이 함께 쓰는 기본 셰이더다. 톤 매핑·sRGB 변환은 공용 셰이더 엔진의 조각(`lib/shading/`, [shading.md](shading.md))이고, 렌더러는 `ShaderSpec` 원문의 `#include <shading/...>`를 재질을 만들 때 푼다 (2026-11-29). 재질 입력은 `Material`(`frame.ts`)이다. 콘텐츠가 툰 셰이더를 바탕으로 제 셰이더를 만들 때는 `MESH_VERTEX_SHADER`, `TOON_FRAGMENT_SHADER` 원문을 가져다 고친다.
 - 툰 셰이더의 땅 무늬 `SurfacePattern.Dreamy`, `Gradient`는 행성 씬 전용이지만 툰 셰이더 안에 있어서 엔진에 남겼다. 씬마다 무늬를 바꾸려면 툰 셰이더에 조각을 끼우는 방법(`onBeforeCompile` 같은)이 필요하다.
 - 조명 모델(`Environment`: 해·달빛·하늘·땅 앰비언트, 그림자 반경)과 캐릭터 오클루전(`occluder`)도 엔진의 약속이다. 그림자 맵의 가운데(`shadowCenter`)와 밤을 정하는 땅의 중심(`worldCenter`)은 씬이 줄 수 있고, 없으면 원점이다. 거리 안개(`fog`, 배경색으로 섞음)도 씬이 켤 수 있다 (초원 씬이 쓴다, [meadow.md](meadow.md)).
 
@@ -108,7 +108,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 1. `src/content/<씬>/index.ts`에 `SceneDefinition`을 만든다. `id`는 주소의 `?scene=` 값이 된다. 주소에 `?scene=`이 없으면 씬 대신 메인 페이지가 뜬다 ([home.md](home.md)).
 2. `create`에서 필요한 그래픽을 등록한다. 캐릭터를 쓰면 `defineCharacterMeshes(graphics)`를 부른다. 엔진 기본 메시만 쓰면 등록할 것이 없다.
 3. 게임 상태는 GPU 없이 테스트할 수 있게 `world.ts`와 `objects/`에 두고, `frame()`에서 `FrameData`로 바꾼다.
-4. 새 셰이더는 `content/<씬>/shaders/`에 둔다. 메시에 입히는 셰이더는 `graphics.defineShader`로 등록하고 `DrawItem.material`에 `{ shader, uniforms }`를 넣는다. 셰이더가 새 정점 속성을 읽으면 그 속성을 가진 `GeometryData`를 `defineMesh`로 등록한다. 메시 단위로 나눌 수 없는 그리기(한 번에 많은 객체, 따로 정렬하는 투명 객체)는 `graphics/`의 `RenderLayer`로 그린다.
+4. 새 셰이더를 쓰기 전에 공용 셰이더 엔진(`lib/shading/`, [shading.md](shading.md))의 스타일·조각으로 되는지 본다. 씬에만 맞는 셰이더는 `content/<씬>/shaders/`에 둔다. 메시에 입히는 셰이더는 `graphics.defineShader`로 등록하고 `DrawItem.material`에 `{ shader, uniforms }`를 넣는다. 셰이더가 새 정점 속성을 읽으면 그 속성을 가진 `GeometryData`를 `defineMesh`로 등록한다. 메시 단위로 나눌 수 없는 그리기(한 번에 많은 객체, 따로 정렬하는 투명 객체)는 `graphics/`의 `RenderLayer`로 그린다.
 5. `src/content/index.ts`의 `SCENES`에 더한다. 첫째는 `?scene=`의 id를 찾지 못했을 때 쓰는 씬이다.
 6. 메인 페이지에서 들어가게 하려면 `src/home/contents.json`의 빈 컷에 `"open": { "scene": "<id>" }`와 미리 보기를 넣는다.
 7. 다른 씬과 함께 쓸 것이 생기면 `content/common/`으로 옮긴다.

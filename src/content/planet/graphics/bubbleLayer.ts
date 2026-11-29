@@ -12,6 +12,7 @@ import {
 } from 'three';
 import bubbleVert from '../shaders/bubble.vert?raw';
 import bubbleFrag from '../shaders/bubble.frag?raw';
+import { resolveShading } from '../../../lib/shading';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import type { BubbleFrame } from '../objects/bubbleBelt';
@@ -43,7 +44,7 @@ export class BubbleLayer implements RenderLayer {
     const material = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: bubbleVert,
-      fragmentShader: bubbleFrag,
+      fragmentShader: resolveShading(bubbleFrag),
       uniforms: {
         uCameraPos: { value: new Vector3() },
         uLightDir: { value: new Vector3() },

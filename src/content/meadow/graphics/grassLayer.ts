@@ -12,6 +12,7 @@ import {
 } from 'three';
 import grassVert from '../shaders/grass.vert?raw';
 import grassFrag from '../shaders/grass.frag?raw';
+import { resolveShading } from '../../../lib/shading';
 import type { Vec3 } from '../../../engine/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
@@ -89,7 +90,7 @@ export class GrassLayer implements RenderLayer {
       const material = new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader,
-        fragmentShader: grassFrag,
+        fragmentShader: resolveShading(grassFrag),
         uniforms: {
           uCameraPos: { value: new Vector3() },
           uCameraForward: { value: new Vector2(0, -1) },

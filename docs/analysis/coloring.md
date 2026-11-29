@@ -82,7 +82,7 @@ git log --oneline f925b71..HEAD -- src/games src/main.ts
 | `shaders/paint.*` | 칠하는 메시: 번지는 칠하기, 3단 툰 음영, 해 그림자, 조명 빛, 빛나는 조각, 힌트 반짝임 | GPU |
 | `shaders/beam.*` | 가로등 빛줄기: 가산 혼합 반투명 원뿔, 위에서 진하고 가장자리에서 흐림 | GPU |
 | `shaders/sky.*` | 하늘 구: 종이색 ↔ 칠한 색의 노을 그라데이션, 해 쪽 노을빛, 방향으로 번지기 | GPU |
-| `shaders/outline.*` | 선 테두리: 뒷면 껍데기를 화면에서 법선 쪽으로 2.2px 밀어 그린다 | GPU |
+| 공용 외곽선 (`lib/shading/`) | 선 테두리: 뒷면 껍데기를 화면에서 법선 쪽으로 2.2px 밀어 그린다. 2026-11-29까지는 이 게임의 `shaders/outline.*`였다. 칠하기 셰이더의 툰 단계도 공용 조각 `toonShade`를 쓴다 ([shading.md](shading.md)) | GPU |
 | `coloring.test.ts` | 집 배치, 문 열림·막기·드나드는 길, 살아나는 물체·조명 깜빡임·재잘거림, 카메라(벽 충돌 포함), 색 고르기와 완성, 색 묶음, 기록 누적·검사, 저장·되돌리기 | |
 
 ## 집 (`house.ts`)
