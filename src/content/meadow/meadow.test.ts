@@ -3,7 +3,7 @@ import { dot, length, normalize, sub, type Vec3 } from '../../engine/math';
 import { groundNormal, groundRadius } from '../../engine/physics/collision';
 import { PLAYER_RADIUS } from '../common/character/player';
 import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
-import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, lensSourceScale, recDotOn } from './objects/camcorder';
+import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, lensSourceScale, recDotOn, slideProgress } from './objects/camcorder';
 import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
@@ -403,6 +403,33 @@ describe('캠코더 화면', () => {
         expect(y + rh).toBeLessThan(h - m);
       }
     }
+  });
+});
+
+describe('렌즈의 빗방울', () => {
+  it('흐르는 방울은 위에서 아래까지 멈칫거리며 내려가고, 되돌아가지 않는다', () => {
+    for (const stops of [3, 5, 7]) {
+      expect(slideProgress(0, stops)).toBe(0);
+      expect(slideProgress(1, stops)).toBeCloseTo(1, 9);
+      let previous = 0;
+      let paused = 0;
+      for (let u = 0.001; u <= 1; u += 0.001) {
+        const p = slideProgress(u, stops);
+        expect(p).toBeGreaterThanOrEqual(previous - 1e-12);
+        if (p - previous < 1e-4) paused++;
+        previous = p;
+      }
+      // 마디 끝마다 잠깐 멈춘다 (고르게 움직이면 0이다).
+      expect(paused).toBeGreaterThan(stops * 3);
+    }
+  });
+
+  it('맺힌 방울은 칸 안에 들어가고, 흐르는 방울은 줄 안에 들어간다', () => {
+    const { beads, slideRadius } = CAMCORDER.drops;
+    // 가운데가 칸의 0.3~0.7에 놓이므로 반지름이 칸의 0.3 이하면 칸을 넘지 않는다.
+    for (const bead of beads) expect(bead.radius[1]).toBeLessThanOrEqual(0.3);
+    // 줄 가운데 흔들림(0.1 + 0.1) + 반지름 <= 줄 폭의 절반 언저리
+    expect(0.2 + slideRadius[1]).toBeLessThanOrEqual(0.5);
   });
 });
 
