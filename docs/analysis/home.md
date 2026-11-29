@@ -83,8 +83,10 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `updated` | 마지막으로 최신화한 때 `YYYY-MM-DDTHH:mm`(시각은 빼도 된다, 한국 시각). 놓이는 순서를 정한다. `added`보다 앞설 수 없다. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리(공용 코드로 옮기기, 셰이더 정리, 기록 저장 붙이기)는 넣지 않는다 |
 | `preview` | 하나만: `image`(previews/의 그림. png·jpg·webp·gif·svg), `video`(previews/의 mp4·webm, 소리 없이 반복), `youtube`(영상 id → 16:9 썸네일 `maxresdefault`, 없으면 `mqdefault`) |
 | `open` | 하나만: `scene`(이 사이트의 씬 id), `game`(이 사이트의 미니 게임 id, `GAMES`), `youtube`(영상 id, 새 탭), `url`(`https://` 주소, 새 탭) |
+| `hidden` | 선택. `true`면 모양은 검사하되 코믹 컷과 카드 목록 어디에도 놓지 않는다 (`loadContents`가 뺀다). `?game=`·`?scene=` 주소로는 그대로 열린다. 되살리려면 이 키를 지운다 |
 
 - 콘텐츠가 없는 컷은 망점 무늬 빈 컷으로 남고 누를 수 없다.
+- 지금 숨긴 콘텐츠: 2048, 뱀, 타워 뱀 (2026-11-29 사용자 요청).
 - 테스트가 콘텐츠 수가 컷 수를 넘지 않는지, 최근 콘텐츠가 첫 컷에 오는지, `scene`이 `SCENES`에, `game`이 `GAMES`에 있는지, 미리 보기 파일이 `previews/`에 있는지 검사한다.
 - `open.youtube` 컷에는 가운데에 재생 삼각형을 얹는다.
 
