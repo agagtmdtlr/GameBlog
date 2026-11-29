@@ -16,7 +16,7 @@
 
 ## 조절 값은 튜닝으로
 
-- 콘텐츠 셰이더의 보이는 값(색, 세기, 거리, 크기)은 GLSL `const`나 층 코드의 상수로 두지 않고 그 콘텐츠의 튜닝 스키마(`tuning.ts`의 `defineTuning`, 값은 `tuning.json`)에 셰이더 한 장으로 밝혀 uniform으로 넘긴다. 편집기(개발 서버 `&edit`)에서 바꿀 수 있게 하기 위해서다. 게임 규칙 수치(속도, 점수, 판 크기)는 넣지 않는다. 계획은 [plans/shaderEditor.md](../plans/shaderEditor.md).
+- 콘텐츠 셰이더의 보이는 값(색, 세기, 거리, 크기)은 GLSL `const`나 층 코드의 상수로 두지 않고 그 콘텐츠의 튜닝 스키마(`tuning.ts`의 `defineTuning`, 값은 `tuning.json`)에 셰이더 한 장으로 밝혀 uniform으로 넘긴다. 편집기(개발 서버 `&edit`)에서 바꿀 수 있게 하기 위해서다. 게임 규칙 수치(속도, 점수, 판 크기)는 넣지 않는다. 계획은 [analysis/tuningEditor.md](../analysis/tuningEditor.md).
 - 층은 `update()`에서 튜닝 값을 uniform으로 매 프레임 옮긴다. 정점 속성이나 지오메트리에 구운 값은 값이 바뀌었을 때만 다시 만들고, 그럴 수 없는 값은 `apply: 'reload'`로 밝힌다.
 - 튜닝으로 옮겨도 기본값이 옛 상수와 같으면 화면은 그대로다. 이때는 `updated`와 미리 보기를 고치지 않는다.
 - 엔진 툰 셰이더의 값은 엔진이 아니라 씬의 튜닝이 `Environment`와 재질(`Material`)로 넘긴다. 엔진은 튜닝을 모른다.

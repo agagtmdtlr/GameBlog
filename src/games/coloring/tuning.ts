@@ -13,7 +13,7 @@ const amount = (value: number, label: string, group?: string, max = 1, help?: st
   ({ type: 'number', default: value, min: 0, max, label, group, help }) as const;
 
 /**
- * 색칠 놀이의 튜닝 값 (docs/plans/shaderEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
+ * 색칠 놀이의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
  * 색은 모두 sRGB다 (칠하기·하늘 셰이더는 sRGB를 그대로 낸다). 팔레트(`palette.ts`)와 집 모양(`house.ts`)은 넣지 않는다.
  */
 export const COLORING_TUNING = defineTuning(

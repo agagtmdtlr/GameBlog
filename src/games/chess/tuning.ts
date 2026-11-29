@@ -11,7 +11,7 @@ const color = (code: string, label: string, group: string) => ({ type: 'color', 
 const amount = (value: number, label: string, group: string, max = 1) => ({ type: 'number', default: value, min: 0, max, label, group }) as const;
 
 /**
- * 체스의 튜닝 값 (docs/plans/shaderEditor.md). 체스는 three.js 그림자 맵을 받으려고 내장 `MeshToonMaterial`을 쓰므로
+ * 체스의 튜닝 값 (docs/analysis/tuningEditor.md). 체스는 three.js 그림자 맵을 받으려고 내장 `MeshToonMaterial`을 쓰므로
  * 셰이더 원문은 없고, 재질 색·빛 세기·툰 계조·외곽선만 다룬다. 색은 sRGB다 (three.js가 선형으로 바꿔 쓴다).
  * 차례에 따라 바뀌는 화면 바탕색은 `index.ts`가 정하므로 넣지 않는다.
  */

@@ -10,7 +10,7 @@ function hex(code: string): [number, number, number] {
 const srgb = (code: string, label: string, group: string) => ({ type: 'color', default: hex(code), space: 'srgb', label, group }) as const;
 
 /**
- * 뱀의 튜닝 값 (docs/plans/shaderEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
+ * 뱀의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
  * 툰·외곽선은 공용 셰이더(`lib/shading`)이고, 판·뱀·먹이가 모두 툰을 쓰므로 툰 한 장 안에 쓰임별 무리로 나눈다 (D9).
  * 색은 모두 sRGB다 (공용 툰·외곽선이 sRGB를 그대로 받아 그대로 낸다). 놀이 규칙 수치는 넣지 않는다.
  */

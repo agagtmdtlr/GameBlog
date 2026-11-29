@@ -23,7 +23,7 @@
 ### 명령어
 
 ```bash
-npm run dev      # 개발 서버. 씬·미니 게임 주소에 &edit를 붙이거나 ` 키로 셰이더 편집기를 연다 (plans/shaderEditor.md)
+npm run dev      # 개발 서버. 씬·미니 게임 주소에 &edit를 붙이거나 ` 키로 셰이더 편집기를 연다 (analysis/tuningEditor.md)
 npm test         # 단위 테스트 전부
 npm run test:only chess   # 게임·콘텐츠 하나(와 계층 규칙)만. 이름 없이 돌리면 목록을 보여 준다
 npm run build    # 타입 검사 후 dist/ 생성
@@ -40,7 +40,7 @@ GameBlog/
 ├─ index.html                  메인 페이지 자리, 캔버스, 시작·일시 정지 화면(메인으로 링크)의 뼈대
 ├─ src/
 │  ├─ main.ts                  진입점: ?game= 이면 미니 게임, ?scene= 이면 App과 씬을 동적으로 불러와 올리고, 둘 다 없으면 메인 페이지. 개발 서버에서는 씬·게임에 편집기를 붙임
-│  ├─ editor/                  셰이더 편집기 (개발 전용): 왼쪽 콘텐츠·오른쪽 패널로 나눈 화면, 셰이더 페이지를 한 장씩 넘김, lil-gui 값 칸, 저장 ([plans/shaderEditor.md](plans/shaderEditor.md))
+│  ├─ editor/                  셰이더 편집기 (개발 전용): 왼쪽 콘텐츠·오른쪽 패널로 나눈 화면, 셰이더 페이지를 한 장씩 넘김, lil-gui 값 칸, 저장 ([analysis/tuningEditor.md](analysis/tuningEditor.md))
 │  ├─ games/                   엔진 없는 미니 게임 (?game=<id>, [analysis/coloring.md](analysis/coloring.md))
 │  │  ├─ game.ts, index.ts     GameDefinition, GAMES
 │  │  ├─ coloring/             색칠 놀이: 집 배치·문·벽(house.ts), 자유 시점(freeCamera.ts), 색 묶음, 판 상태, 기록(records.ts), three.js 그리기(graphics/, shaders/)
@@ -52,7 +52,7 @@ GameBlog/
 │  ├─ lib/gridSnake/           칸 위의 뱀 몸 움직임: 방향 받기, 나아가기, 늘이기, 마디 잃기. 뱀과 타워 뱀이 함께 씀 ([analysis/snake.md](analysis/snake.md))
 │  ├─ lib/save/                플레이 기록: 이 기기의 IndexedDB에 누적 수치·판 기록·하다 만 판 ([analysis/saveRecords.md](analysis/saveRecords.md))
 │  ├─ lib/shading/             공용 셰이더 엔진: 툰·외곽선·PBR 스타일, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱) ([analysis/shading.md](analysis/shading.md))
-│  ├─ lib/tuning/              튜닝: 콘텐츠의 셰이더 값을 셰이더 페이지별 스키마와 tuning.json 값으로 모음, 등록부 (편집기 계획 단계 1, [plans/shaderEditor.md](plans/shaderEditor.md))
+│  ├─ lib/tuning/              튜닝: 콘텐츠의 셰이더 값을 셰이더 페이지별 스키마와 tuning.json 값으로 모음, 등록부 ([analysis/tuningEditor.md](analysis/tuningEditor.md))
 │  ├─ home/                    메인 페이지: 코믹 프레임 컷마다 콘텐츠 미리 보기, 아치형 카드 목록 보기 ([analysis/home.md](analysis/home.md))
 │  │  ├─ comicLayout.ts        컷 배치(볼록 다각형)와 컷 사이 여백 계산
 │  │  ├─ contents.json         넣을 콘텐츠 목록(더한 날, 최신화한 때, 미리 보기, 누르면 갈 곳). 최근에 최신화한 것부터 첫 컷에 놓는다
@@ -140,7 +140,7 @@ GameBlog/
 ├─ README.md                  저장소 소개, 조작, 시작 방법
 ├─ tools/blender/build_character.py  캐릭터 다리 모델(character.glb)을 만드는 Blender 스크립트
 ├─ tools/test/                      테스트 프로젝트 목록(projects.mjs)과 하나만 돌리는 스크립트(only.mjs)
-├─ tools/tuning/                    개발 서버의 튜닝 저장 경로(/__tuning/save, /__tuning/info): 콘텐츠·게임 폴더의 tuning.json만 고쳐 씀 ([plans/shaderEditor.md](plans/shaderEditor.md))
+├─ tools/tuning/                    개발 서버의 튜닝 저장 경로(/__tuning/save, /__tuning/info): 콘텐츠·게임 폴더의 tuning.json만 고쳐 씀 ([analysis/tuningEditor.md](analysis/tuningEditor.md))
 ├─ tools/sticker/                    우주인 원본 사진과 스티커 그림을 만드는 Python 스크립트
 ├─ docs/
 │  ├─ README.md                기능별 규칙과 분석 문서의 색인
