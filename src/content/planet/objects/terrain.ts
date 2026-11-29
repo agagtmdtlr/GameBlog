@@ -4,6 +4,7 @@ import { groundRadius, type Capsule, type Ground } from '../../../engine/physics
 import { PLANET } from '../planet';
 import { SURFACE_OBJECTS } from './surfaceScene';
 import { TRACK_PATH } from './train';
+import { TUNED } from '../tuning';
 
 /**
  * 몽환적인 행성 땅. 완만한 언덕과 잔물결이 있는 높이 함수와, 그 위에 흩어 놓은 둥근 파스텔 지형물이다.
@@ -157,26 +158,20 @@ function surfaceBasis(up: Vec3, spin: number): { x: Vec3; y: Vec3; z: Vec3 } {
   return { x, y: up, z: cross(x, up) };
 }
 
-/** sRGB 16진 색을 선형 RGB로 바꾼다. */
-function hex(code: string): Vec3 {
-  const n = parseInt(code.slice(1), 16);
-  const toLinear = (c: number): number => {
-    const v = c / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
-  return [toLinear((n >> 16) & 255), toLinear((n >> 8) & 255), toLinear(n & 255)];
-}
-
-/** 지형물의 파스텔 색 (선형 RGB). 참고 그림의 분홍, 보라, 하늘, 민트, 노랑, 복숭아 */
+/**
+ * 지형물의 파스텔 색 (선형 RGB). 참고 그림의 분홍, 보라, 하늘, 민트, 노랑, 복숭아, 연두, 청록.
+ * 튜닝 값(`tuning.ts`의 toon.palette0~7) 배열 그 자체라, 지형물 재질이 쥐고 있다가 편집기에서 바꾸면 따라간다.
+ */
+const tunedToon = TUNED.toon;
 export const DREAM_PALETTE: readonly Vec3[] = [
-  hex('#FF7EB8'),
-  hex('#B08CFF'),
-  hex('#7FB4FF'),
-  hex('#82E3B4'),
-  hex('#F4EE7A'),
-  hex('#FFAA8C'),
-  hex('#C9F36C'),
-  hex('#8FE6F0'),
+  tunedToon.palette0,
+  tunedToon.palette1,
+  tunedToon.palette2,
+  tunedToon.palette3,
+  tunedToon.palette4,
+  tunedToon.palette5,
+  tunedToon.palette6,
+  tunedToon.palette7,
 ];
 
 /** 지형물의 모양. `mound`는 종 모양 언덕, `pillar`는 끝이 둥근 기둥, `ball`은 반쯤 묻힌 공, `lollipop`은 줄기 위의 공, `pebble`은 작은 장식 공이다. */

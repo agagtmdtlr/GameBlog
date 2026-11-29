@@ -8,6 +8,7 @@ import {
   Mesh,
   RawShaderMaterial,
   SphereGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import bubbleVert from '../shaders/bubble.vert?raw';
@@ -16,6 +17,7 @@ import { resolveShading } from '../../../lib/shading';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import type { BubbleFrame } from '../objects/bubbleBelt';
+import { TUNED } from '../tuning';
 
 const INITIAL_CAPACITY = 256;
 
@@ -48,6 +50,16 @@ export class BubbleLayer implements RenderLayer {
       uniforms: {
         uCameraPos: { value: new Vector3() },
         uLightDir: { value: new Vector3() },
+        uFilm: { value: new Vector3() },
+        uPaneA: { value: 0 },
+        uPaneAInner: { value: new Vector3() },
+        uPaneAOuter: { value: new Vector3() },
+        uPaneB: { value: 0 },
+        uPaneBInner: { value: new Vector3() },
+        uPaneBOuter: { value: new Vector3() },
+        uSparkle: { value: 0 },
+        uHighlightColor: { value: new Vector3() },
+        uHighlight: { value: new Vector2() },
       },
       transparent: true,
       depthWrite: false,
@@ -71,6 +83,18 @@ export class BubbleLayer implements RenderLayer {
     const u = this.object.material.uniforms;
     u.uCameraPos.value.fromArray(camera.position);
     u.uLightDir.value.fromArray(environment.lightDirection);
+    // 튜닝 값(`tuning.ts`의 bubble)은 편집기에서 바꾸면 다음 프레임에 보인다.
+    const t = TUNED.bubble;
+    u.uFilm.value.set(t.film, t.rimBand, t.backFace);
+    u.uPaneA.value = t.paneA;
+    u.uPaneAInner.value.fromArray(t.paneAInner);
+    u.uPaneAOuter.value.fromArray(t.paneAOuter);
+    u.uPaneB.value = t.paneB;
+    u.uPaneBInner.value.fromArray(t.paneBInner);
+    u.uPaneBOuter.value.fromArray(t.paneBOuter);
+    u.uSparkle.value = t.sparkle;
+    u.uHighlightColor.value.fromArray(t.highlightColor);
+    u.uHighlight.value.set(t.highlight, t.highlightSharpness);
 
     this.ensureCapacity(bubbles.length);
     const a = this.attributes;

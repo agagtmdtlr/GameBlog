@@ -13,6 +13,7 @@ import { SUN } from './objects/sun';
 import { pupilOffset, SUN_FACE, sunBillboardBasis, sunEyes } from './objects/sunFace';
 import { TRAIN_CARS } from './objects/train';
 import { NPCS, STUDIO_ENVIRONMENT, World } from './world';
+import { PLANET_TUNING } from './tuning';
 
 function surfaceObject(id: string): SurfaceObject {
   const found = SURFACE_OBJECTS.find((o) => o.id === id);
@@ -575,5 +576,11 @@ describe('위성', () => {
 
   it('그림자를 드리우지 않는다', () => {
     expect(moonItem(new World()).castShadow).toBe(false);
+  });
+});
+
+describe('행성 튜닝', () => {
+  it('저장된 tuning.json이 스키마와 맞는다', () => {
+    expect(PLANET_TUNING.problems).toEqual([]);
   });
 });

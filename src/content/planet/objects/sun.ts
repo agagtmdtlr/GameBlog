@@ -1,4 +1,5 @@
 import { add, cross, normalize, scale, type Vec3 } from '../../../engine/math';
+import { TUNED } from '../tuning';
 
 /** 행성 둘레를 도는 해. 직사광의 방향은 항상 행성 중심에서 해를 향한다. */
 export const SUN = {
@@ -13,10 +14,11 @@ export const SUN = {
 /**
  * 해의 색 (선형 RGB). 빛을 받지 않고 스스로 빛나는 주황색이다.
  * 셰이더의 ACES 톤 매핑이 밝은 값을 눌러 노랗게 만들므로 세기를 1 가까이로 둔다.
+ * 튜닝 값(`tuning.ts`의 toon.sunColor) 배열 그 자체라 편집기에서 바꾸면 따라간다.
  */
-export const SUN_EMISSIVE: Vec3 = [1.2, 0.18, 0.01];
-/** 해 궤적 고리의 색 (선형 RGB). 해보다 어두운 주황색이다. */
-export const SUN_ORBIT_EMISSIVE: Vec3 = [0.35, 0.07, 0.006];
+export const SUN_EMISSIVE: Vec3 = TUNED.toon.sunColor;
+/** 해 궤적 고리의 색 (선형 RGB). 해보다 어두운 주황색이다. 튜닝 toon.sunOrbitColor */
+export const SUN_ORBIT_EMISSIVE: Vec3 = TUNED.toon.sunOrbitColor;
 
 /** 행성 중심을 도는 해. 궤도는 시작 방향과 시작 지점(+Y) 위를 지나는 대원이다. */
 export class Sun {
