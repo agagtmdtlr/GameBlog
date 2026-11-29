@@ -1,6 +1,5 @@
 import { createRansomCanvas } from '../lib/ransomText';
 import { type ArcLayout, arcLayout, cardPose, clampIndex, rubberBand, snapIndex } from './cardArc';
-import { createHand, placeHand } from './cardHand';
 import { type CutContent, type CutTarget, loadContents, loadPageTitle, newestFirst, targetLink } from './comicContents';
 import contentsData from './contents.json';
 import { previewElement } from './previewMedia';
@@ -68,12 +67,8 @@ function savedPosition(count: number): number {
   }
 }
 
-/** 끌기·트랙패드에서 카드 한 장을 넘기는 거리 (카드 너비에 대한 비) */
-const DRAG_PER_CARD = 0.5;
-
 /**
- * 메인 페이지의 카드 목록 보기: 콘텐츠를 타로 카드 꼴로 손에 쥔 부채꼴로 늘어놓고 가운데 카드를 포커스한다.
- * 쥔 곳에는 일러스트 손을 그린다 (손바닥은 카드 뒤, 엄지는 카드 앞).
+ * 메인 페이지의 카드 목록 보기: 콘텐츠를 타로 카드 꼴로 호를 따라 늘어놓고 가운데 카드를 포커스한다.
  * 나머지 카드는 어둡게 덮는다. 마우스 휠·가로 끌기(터치 포함)·화살표 키로 넘기고, 포커스 카드를 누르면 그 콘텐츠로 간다.
  * 옆 카드를 누르면 그 카드로 넘어간다. 최근에 더한 콘텐츠가 맨 앞(왼쪽 끝)이다.
  * 배치 계산은 `cardArc.ts`에 있다. 돌려주는 함수를 부르면 입력과 화면 크기 감시를 멈춘다.
@@ -94,8 +89,7 @@ export function showCardList(root: HTMLElement): () => void {
   header.append(title);
 
   const cards = contents.map(cardElement);
-  const hand = createHand();
-  stage.append(header, hand.back, ...cards, hand.front);
+  stage.append(header, ...cards);
 
   let layout: ArcLayout = arcLayout(1, 1);
   /** 지금 그리는 자리(카드 번호, 소수 가능)와 가려는 자리 */
@@ -165,7 +159,6 @@ export function showCardList(root: HTMLElement): () => void {
     }
     // 제목은 포커스 카드 위의 빈 곳에 맞춘다.
     header.style.height = `${Math.max(0, layout.centerY - layout.cardHeight / 2) * 0.78}px`;
-    placeHand(hand, layout.pivotX, layout.pivotY, layout.cardHeight);
     render();
   };
 
@@ -182,7 +175,7 @@ export function showCardList(root: HTMLElement): () => void {
       goTo(Math.round(target) + Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / 100)));
       return;
     }
-    target = rubberBand(target + delta / (layout.cardWidth * DRAG_PER_CARD), count);
+    target = rubberBand(target + delta / (layout.cardWidth * 0.82), count);
     animate();
     wheelTimer = window.setTimeout(() => goTo(Math.round(target)), WHEEL_SETTLE_MS);
   };
@@ -190,7 +183,7 @@ export function showCardList(root: HTMLElement): () => void {
   // 끌기: 문턱을 넘기 전에는 누르기로 두어 링크가 그대로 열리게 하고, 넘으면 포인터를 붙잡고 카드를 따라 움직인다.
   let drag: { id: number; startX: number; startPosition: number; lastX: number; lastTime: number; velocity: number } | null = null;
   let suppressClick = false;
-  const spacing = () => layout.cardWidth * DRAG_PER_CARD;
+  const spacing = () => layout.cardWidth * 0.82;
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || drag) return;
     suppressClick = false;

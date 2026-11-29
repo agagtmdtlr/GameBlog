@@ -1,7 +1,6 @@
 /**
- * 카드 목록 보기의 부채꼴 배치. 카드는 손에 쥔 패처럼 화면 아래쪽의 한 점(쥔 곳, `pivot`)을 중심으로 펼쳐지고,
- * 가운데(맨 위) 카드가 포커스된 카드다. 양옆으로 갈수록 쥔 곳을 축으로 돌아 기울고, 작아지고, 어두워진다.
- * 쥔 곳에는 일러스트 손(`cardHand.ts`)을 그린다.
+ * 카드 목록 보기의 아치 배치. 카드는 화면 아래에 중심을 둔 큰 원의 호를 따라 늘어서고,
+ * 가운데(맨 위) 카드가 포커스된 카드다. 양옆으로 갈수록 호를 따라 내려가며 기울고, 작아지고, 어두워진다.
  * DOM 없이 계산하므로 테스트할 수 있다. 그리기는 `cardListPage.ts`가 한다.
  */
 
@@ -12,35 +11,23 @@ export interface ArcLayout {
   /** 카드 크기 (px) */
   readonly cardWidth: number;
   readonly cardHeight: number;
-  /** 쥔 곳에서 카드 중심까지 (px). 쥔 곳은 포커스 카드 중심에서 이만큼 아래에 있다. */
+  /** 호의 반지름 (px). 원의 중심은 포커스 카드 중심에서 이만큼 아래에 있다. */
   readonly radius: number;
   /** 이웃한 카드 사이의 각 (라디안) */
   readonly step: number;
   /** 포커스 카드 중심 (px) */
   readonly centerX: number;
   readonly centerY: number;
-  /** 카드가 모이는 쥔 곳 (px). 손의 엄지가 이 위를 누른다. */
-  readonly pivotX: number;
-  readonly pivotY: number;
 }
 
-/** 쥔 곳에서 카드 중심까지의 거리 ÷ 카드 높이. 카드 아래 끝에서 카드 높이의 25% 아래가 쥔 곳이다. */
-export const FAN_RADIUS = 0.75;
-
-/** 이웃한 카드 사이의 각 (라디안, 15°) */
-export const FAN_STEP = (15 * Math.PI) / 180;
-
-/**
- * 화면 크기(px)에 맞춘 부채꼴 배치. 카드는 화면 높이의 52%, 좁은 화면에서는 너비의 62%를 넘지 않는다.
- * 포커스 카드의 아래 끝은 화면 높이의 80%에 오고, 손은 그 아래로 화면 밖까지 이어진다.
- */
+/** 화면 크기(px)에 맞춘 아치 배치. 카드는 화면 높이의 58%, 좁은 화면에서는 너비의 72%를 넘지 않는다. */
 export function arcLayout(width: number, height: number): ArcLayout {
-  const cardHeight = Math.max(1, Math.min(height * 0.52, (width * 0.62) / CARD_ASPECT));
+  const cardHeight = Math.max(1, Math.min(height * 0.58, (width * 0.72) / CARD_ASPECT));
   const cardWidth = cardHeight * CARD_ASPECT;
-  const radius = cardHeight * FAN_RADIUS;
-  const pivotX = width / 2;
-  const pivotY = height * 0.8 + cardHeight * (FAN_RADIUS - 0.5);
-  return { cardWidth, cardHeight, radius, step: FAN_STEP, centerX: pivotX, centerY: pivotY - radius, pivotX, pivotY };
+  const radius = cardHeight * 1.7;
+  // 이웃 카드가 조금 겹치도록 카드 너비의 82%만큼 호를 따라 띄운다.
+  const step = (cardWidth * 0.82) / radius;
+  return { cardWidth, cardHeight, radius, step, centerX: width / 2, centerY: height * 0.56 };
 }
 
 /** 한 카드의 자리와 모양 */
