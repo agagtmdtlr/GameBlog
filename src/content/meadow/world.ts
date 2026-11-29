@@ -3,6 +3,7 @@ import type { DrawItem, Environment, Material } from '../../engine/frame';
 import { characterDrawItems } from '../common/character/characterDraw';
 import { PLAYER_RADIUS, Player, type MoveCommand } from '../common/character/player';
 import { BODY_RADIUS, Walker } from '../common/character/walker';
+import { Giants, type GiantSegment } from './objects/giants';
 import { Lightning, LIGHTNING } from './objects/lightning';
 import { keepInside, MEADOW_CENTER, MeadowGround, meadowPoint } from './objects/meadowTerrain';
 import { SkyTvField, type SkyTv } from './objects/skyTvs';
@@ -51,6 +52,8 @@ export class MeadowWorld {
   readonly skyTvs = new SkyTvField();
   /** 하늘 곳곳에 치는 번개 */
   readonly lightning = new Lightning();
+  /** 원경을 걸어 다니는 거인들 */
+  readonly giants = new Giants();
   /** 씬이 흐른 시간(초). 일시 정지하면 멈춘다. */
   time = 0;
   /** 하늘 텔레비전을 마지막으로 스폰한 플레이어 자리. 이만큼 움직였을 때만 칸을 다시 본다. */
@@ -75,12 +78,18 @@ export class MeadowWorld {
     }
     this.walker.step(dt, this.player);
     this.lightning.step(this.time, this.player.position);
+    this.giants.step(dt, this.time, this.player.position);
     const [ax, , az] = this.skyTvAnchor;
     const [px, , pz] = this.player.position;
     if (Math.hypot(px - ax, pz - az) > SKY_TV_RESPAWN_STEP) {
       this.skyTvAnchor = this.player.position;
       this.skyTvs.update(this.player.position, this.time);
     }
+  }
+
+  /** 거인들의 캡슐 마디 */
+  giantSegments(): GiantSegment[] {
+    return this.giants.segments(this.time);
   }
 
   /** 지금 떠 있는 하늘 텔레비전 */

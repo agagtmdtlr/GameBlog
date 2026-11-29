@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { dot, length, normalize, sub } from '../../engine/math';
+import { dot, length, normalize, sub, type Vec3 } from '../../engine/math';
 import { groundNormal, groundRadius } from '../../engine/physics/collision';
 import { PLAYER_RADIUS } from '../common/character/player';
 import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
+import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
 import { growScale, SKY_TVS, SkyTvField, skyTvAt } from './objects/skyTvs';
@@ -273,6 +274,59 @@ describe('땅 너울', () => {
       const fromCenter = sub(p, MEADOW_CENTER);
       expect(length(fromCenter)).toBeCloseTo(groundRadius(ground, normalize(fromCenter)), 3);
       expect(meadowPoint(x, z, 0, 0)).not.toEqual(meadowPoint(x, z, 0, 3));
+    }
+  });
+});
+
+describe('원경의 거인', () => {
+  it('거인들이 고리 안에 불규칙하게 놓이고, 서 있는 거인과 걷는 거인이 섞여 있다', () => {
+    const giants = createGiants();
+    expect(giants).toHaveLength(GIANTS.count);
+    expect(createGiants()).toEqual(giants);
+    for (const g of giants) {
+      const r = Math.hypot(g.x, g.z);
+      expect(r).toBeGreaterThanOrEqual(GIANTS.ring[0]);
+      expect(r).toBeLessThanOrEqual(GIANTS.ring[1]);
+      expect(g.height).toBeGreaterThanOrEqual(GIANTS.height[0]);
+    }
+    expect(giants.some((g) => g.walking)).toBe(true);
+    expect(giants.some((g) => !g.walking)).toBe(true);
+    // 고르게 나뉘지 않았다: 이웃 사이 각도가 서로 다르다.
+    const angles = giants.map((g) => Math.atan2(g.z, g.x)).sort((a, b) => a - b);
+    const gaps = angles.slice(1).map((a, i) => a - angles[i]);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(0.2);
+  });
+
+  it('걷는 거인은 오래 걸어도 고리 근처에 머물고 플레이어에게 다가오지 않는다', () => {
+    const giants = createGiants();
+    const player: [number, number, number] = [120, 0, 60];
+    let moved = 0;
+    for (let i = 0; i < 60 * 600; i++) {
+      for (const g of giants) {
+        const before = [g.x, g.z];
+        stepGiant(g, 1 / 60, i / 60, player);
+        moved += Math.hypot(g.x - before[0], g.z - before[1]);
+        const r = Math.hypot(g.x, g.z);
+        expect(r).toBeGreaterThan(GIANTS.ring[0] - 60);
+        expect(r).toBeLessThan(GIANTS.ring[1] + 60);
+      }
+    }
+    expect(moved).toBeGreaterThan(1000);
+    for (const g of giants) expect(Math.hypot(g.x - player[0], g.z - player[2])).toBeGreaterThan(GIANTS.keepAway - 40);
+  });
+
+  it('거인의 몸은 땅에 선 사람 모양이다: 발이 땅 가까이, 머리가 키만큼 위에 있다', () => {
+    for (const g of createGiants()) {
+      const segments = giantSegments(g, 3);
+      expect(segments).toHaveLength(11);
+      const ground = meadowPoint(g.x, g.z);
+      const up = normalize(sub(ground, MEADOW_CENTER));
+      const heightOf = (p: Vec3) => dot(sub(p, ground), up);
+      const head = segments[2];
+      expect(heightOf(head.a)).toBeGreaterThan(g.height * 0.85);
+      expect(heightOf(head.a) + head.radius).toBeLessThan(g.height * 1.05);
+      const feet = [segments[4].b, segments[8].b].map(heightOf);
+      for (const f of feet) expect(Math.abs(f)).toBeLessThan(g.height * 0.08);
     }
   });
 });
