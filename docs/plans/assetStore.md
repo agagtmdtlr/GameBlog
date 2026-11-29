@@ -42,7 +42,7 @@
 [three.js 로더] → GPU
 ```
 
-- **공개 주소:** R2 버킷에 Cloudflare 도메인을 연결해 CDN 캐시를 거치게 한다. `r2.dev` 주소는 요청 수 제한이 있고 캐시를 거치지 않아 시험용으로만 쓴다.
+- **공개 주소:** 처음에는 버킷의 공개 개발 URL(`https://pub-<id>.r2.dev/`)을 쓴다 (D1). 무료이고 도메인이 필요 없지만, 요청 수 제한이 있고 CDN 캐시를 거치지 않는다. 방문자가 늘거나 큰 리소스를 더할 때 도메인을 사서 버킷에 연결하고 `baseUrl`만 바꾼다. 그때도 `r2.dev` 주소는 켜 두어 이전 커밋이 돌아가게 한다.
 - **CORS:** WebGL은 다른 출처의 픽셀과 바이트를 읽으려면 서버의 허락이 있어야 한다. 버킷의 CORS 정책에 페이지 출처와 개발 서버 출처를 넣는다. 로더는 `crossOrigin = 'anonymous'`로 요청한다.
 - **해시 이름:** 파일 이름이 내용의 SHA-256 해시라서, 같은 이름의 내용은 바뀌지 않는다. 그래서 `Cache-Control: public, max-age=31536000, immutable`을 붙인다. 리소스를 고치면 새 이름으로 올라가고 목록만 바뀐다. 이전 커밋과 이전 배포본은 이전 파일을 그대로 가리킨다.
 - **키:** 방문자는 읽기만 하므로 키가 필요 없다. 업로드 키는 사용자 PC의 `.env.local`에만 둔다 (D4). 클라이언트 코드와 git에는 넣지 않는다.
@@ -116,7 +116,7 @@ export function assetUrl(id: AssetId): string;
 
 | 단계 | 내용 | 테스트 |
 |---|---|---|
-| 0 | 사용자 준비 ("8") 확인. `r2.dev`나 연결한 도메인으로 시험 파일 하나를 브라우저에서 불러와 CORS·캐시 헤더를 확인한다 | 수동 |
+| 0 | 사용자 준비 ("8") 확인. `r2.dev` 주소로 시험 파일 하나를 브라우저에서 불러와 CORS·캐시 헤더를 확인한다 | 수동 |
 | 1 | `assets/manifest.json` 형식, `tools/assets/` 명령, `.gitignore`에 `.assets/` (`.env.local`은 `*.local`로 이미 무시). **완료 (2026-11-29)** | `tools/assets/manifest.test.mjs` (`shared`) |
 | 2 | `lib/assets/assetUrl`, 개발 서버 플러그인, `billboardRenderer.loadImage`에 `crossOrigin = 'anonymous'`. **완료 (2026-11-29)** | `shared` |
 | 3 | 공개 주소를 목록의 `baseUrl`과 `index.html`의 `preconnect`에 넣는다. 리소스 9개를 R2로 옮기고 쓰는 곳을 바꾼다: `character`, `astronaut-sticker`, 미리 보기 6개(`contents.json`의 `preview` 파일 이름 → 리소스 이름), `comicHome.test.ts`의 `previews/` 검사 → 목록 검사. git에서 원래 파일을 지운다 | `npm test` |
@@ -133,8 +133,8 @@ export function assetUrl(id: AssetId): string;
 1. **Cloudflare 계정과 R2 켜기.** R2는 무료 범위 안에서 써도 결제 수단을 등록해야 켜진다. 무료 범위(저장 용량, 요청 수)는 켤 때 요금표에서 확인한다.
 2. **버킷 두 개 만들기.** 위치는 자동으로 둔다.
    - `gameblog-assets`: 실행 리소스. 공개한다 (3, 4).
-   - `gameblog-sources`: 원본 파일 (D2). 공개하지 않고, 도메인과 CORS도 붙이지 않는다.
-3. **공개 주소** (D1에 따라). 도메인을 연결하면 `assets.<도메인>`처럼 하위 도메인 하나를 버킷에 연결한다.
+   - `gameblog-sources`: 원본 파일 (D2). 공개하지 않고, r2.dev 주소·도메인·CORS를 붙이지 않는다.
+3. **공개 주소** (D1). `gameblog-assets` → 설정 → 공개 개발 URL(r2.dev)을 허용하고 `https://pub-….r2.dev` 주소를 받는다. 도메인은 지금 사지 않는다.
 4. **CORS 정책.** 버킷 설정 → CORS 정책에 아래를 붙인다. 출처는 배포 페이지, 개발 서버 두 개(`.claude/launch.json`의 5173·5174), 배포본 미리 보기(4173)다.
    ```json
    [{
@@ -158,15 +158,15 @@ export function assetUrl(id: AssetId): string;
    R2_BUCKET=gameblog-assets
    R2_SOURCE_BUCKET=gameblog-sources
    ```
-6. 준비가 끝나면 공개 주소(도메인)와 버킷 이름만 알려 준다. 그 뒤 시험 파일 하나를 올려 단계 0을 확인한다.
+6. 준비가 끝나면 r2.dev 공개 주소와 버킷 이름만 알려 준다. 그 뒤 시험 파일 하나를 올려 단계 0을 확인한다.
 
 ## 9. 결정
 
-모두 제안대로 정했다 (2026-11-29 사용자 결정).
+모두 제안대로 정했다 (2026-11-29 사용자 결정). D1은 같은 날 `r2.dev`로 바꿨다.
 
 | 번호 | 정할 것 | 결정 | 까닭 |
 |---|---|---|---|
-| D1 | 공개 주소 | Cloudflare에 연결한 도메인의 하위 도메인. 도메인 이름은 사용자가 준비하며 알려 준다 | `r2.dev`는 요청 수 제한이 있고 CDN 캐시를 거치지 않는다. 도메인이 없으면 하나를 사거나, 그동안 `r2.dev`로 시험한다 |
+| D1 | 공개 주소 | 버킷의 공개 개발 URL(`r2.dev`)로 시작한다 (2026-11-29 사용자 결정, 도메인 구매 비용 때문). 처음 제안은 도메인의 하위 도메인이었다 | 무료이고 바로 쓸 수 있다. 요청 수 제한과 캐시 없음은 방문자가 적은 지금은 괜찮다. 나중에 도메인으로 옮길 때는 `baseUrl`과 `preconnect`만 바꾸고, `r2.dev`는 켜 둔다 |
 | D2 | 원본 파일(`.blend`, 원본 사진) | 공개하지 않는 버킷(`gameblog-sources`)을 하나 더 두고, 같은 명령에 `--source`를 붙여 올린다 | 공개 버킷에 두면 누구나 받을 수 있다. git에 두면 큰 원본 때문에 같은 문제가 다시 생긴다 |
 | D3 | 옮길 범위 | 리소스 9개 전부 (미리 보기 포함) | 규칙을 "`src/`에 바이너리 없음" 하나로 단순하게 둘 수 있다 |
 | D4 | 업로드하는 곳 | 사용자 PC에서만 (`.env.local`) | CI는 목록만 있으면 빌드할 수 있어 비밀값이 필요 없다. 키가 퍼질 곳이 줄어든다 |
