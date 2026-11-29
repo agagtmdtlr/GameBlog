@@ -1,14 +1,8 @@
 import { createRansomCanvas } from '../lib/ransomText';
-import { type CutContent, type CutPreview, loadCutContents, loadPageTitle, targetLink, titleLineOptions, youtubeThumbnails } from './comicContents';
+import { type CutContent, loadCutContents, loadPageTitle, targetLink, titleLineOptions } from './comicContents';
 import { COMIC_LAYOUT, type PlacedCut, type PlacedPage, placeCuts, type Point } from './comicLayout';
 import contentsData from './contents.json';
-
-/** `previews/`의 그림·영상 파일 이름 → 빌드된 주소 */
-const PREVIEW_FILES = Object.fromEntries(
-  Object.entries(
-    import.meta.glob<string>('./previews/*', { query: '?url', import: 'default', eager: true }),
-  ).map(([path, url]) => [path.slice('./previews/'.length), url]),
-);
+import { previewElement } from './previewMedia';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -18,28 +12,6 @@ const percent = (value: number, total: number) => `${((value / total) * 100).toF
 function clipPath(cut: PlacedCut): string {
   const { x, y, width, height } = cut.box;
   return `polygon(${cut.points.map(([px, py]) => `${percent(px - x, width)} ${percent(py - y, height)}`).join(', ')})`;
-}
-
-function previewElement(preview: CutPreview, title: string): HTMLElement {
-  if (preview.kind === 'video') {
-    const video = document.createElement('video');
-    video.src = PREVIEW_FILES[preview.file] ?? '';
-    Object.assign(video, { muted: true, loop: true, autoplay: true, playsInline: true });
-    video.setAttribute('aria-hidden', 'true');
-    return video;
-  }
-  const image = document.createElement('img');
-  if (preview.kind === 'youtube') {
-    const { large, fallback } = youtubeThumbnails(preview.videoId);
-    image.src = large;
-    image.addEventListener('error', () => (image.src = fallback), { once: true });
-  } else {
-    image.src = PREVIEW_FILES[preview.file] ?? '';
-  }
-  image.alt = title;
-  image.decoding = 'async';
-  image.draggable = false;
-  return image;
 }
 
 /** 종이 좌표의 상자를 종이 기준 백분율 위치로 놓는다. */
@@ -80,8 +52,9 @@ const pointList = (points: readonly Point[]) => points.map(([x, y]) => `${x},${y
  *
  * 종이는 화면을 꽉 채운다. 세로로 긴 화면에서는 종이를 세로로 늘여(`placeCuts`의 `aspect`) 빈 곳을 없애고,
  * 제목은 한 줄과 두 줄 가운데 제목 띠에 더 크게 들어가는 쪽을 쓴다. 화면 크기가 바뀌면 다시 놓는다.
+ * 돌려주는 함수를 부르면 화면 크기 감시를 멈춘다 (다른 보기로 바꿀 때).
  */
-export function showComicPage(root: HTMLElement): void {
+export function showComicPage(root: HTMLElement): () => void {
   const contents = loadCutContents(
     contentsData,
     COMIC_LAYOUT.cuts.map((cut) => cut.id),
@@ -157,5 +130,7 @@ export function showComicPage(root: HTMLElement): void {
   root.replaceChildren(sheet);
   root.hidden = false;
   place();
-  new ResizeObserver(place).observe(root);
+  const observer = new ResizeObserver(place);
+  observer.observe(root);
+  return () => observer.disconnect();
 }

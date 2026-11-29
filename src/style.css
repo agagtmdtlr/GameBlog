@@ -368,6 +368,194 @@ a.comic-cut.is-youtube::after {
   object-fit: contain;
 }
 
+/* 메인 페이지 카드 목록 보기: 호를 따라 늘어선 타로 카드 꼴 (src/home/cardListPage.ts) */
+.card-list {
+  --card-cream: #f7efdc;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.card-list.is-dragging {
+  cursor: grabbing;
+}
+
+.card-list-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: env(safe-area-inset-top);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0;
+  pointer-events: none;
+}
+
+.card-list-title .ransom-text {
+  display: block;
+  max-width: 90%;
+  max-height: 100%;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 자리·기울기·크기는 cardListPage.ts가 transform으로 정한다. --dim은 포커스에서 먼 정도다. */
+.arc-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  padding: calc(var(--card-w) * 0.055);
+  background: var(--card-cream);
+  border: 3px solid var(--ink);
+  border-radius: calc(var(--card-w) * 0.075);
+  box-shadow: 0 6px 16px rgb(60 40 30 / 0.14);
+  transform-origin: 50% 50%;
+  will-change: transform;
+  outline: none;
+  -webkit-user-drag: none;
+  transition: box-shadow 0.3s ease, border-color 0.2s ease;
+}
+
+.arc-card.is-focused {
+  box-shadow: 0 18px 36px rgb(60 40 30 / 0.28);
+}
+
+.arc-card:focus-visible {
+  border-color: #e2552f;
+}
+
+/* 포커스가 아닌 카드를 어둡게 덮는다. */
+.arc-card::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  background: #2a1d18;
+  opacity: var(--dim, 0);
+  pointer-events: none;
+}
+
+.arc-card-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #ece4d6;
+  border: 3px solid var(--ink);
+  border-radius: calc(var(--card-w) * 0.04);
+}
+
+.arc-card-art img,
+.arc-card-art video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease, filter 0.35s ease;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.arc-card.is-focused:hover .arc-card-art img,
+.arc-card.is-focused:hover .arc-card-art video,
+.arc-card:focus-visible .arc-card-art img,
+.arc-card:focus-visible .arc-card-art video {
+  transform: scale(1.05);
+  filter: saturate(1.15) brightness(1.05);
+}
+
+/* 그림 모서리를 파고드는 종이색 홈과 가는 곳 표시 (타로 카드의 무늬 자리) */
+.arc-card-mark {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 17%;
+  aspect-ratio: 1;
+  background: var(--card-cream);
+}
+
+.arc-card-mark.is-top {
+  left: -3px;
+  top: -3px;
+  border-right: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  border-bottom-right-radius: 45%;
+}
+
+.arc-card-mark.is-bottom {
+  right: -3px;
+  bottom: -3px;
+  border-left: 3px solid var(--ink);
+  border-top: 3px solid var(--ink);
+  border-top-left-radius: 45%;
+}
+
+.arc-card-mark svg {
+  width: 64%;
+  height: 64%;
+  fill: #f2a65a;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.arc-card-mark.is-bottom svg {
+  transform: rotate(180deg);
+}
+
+.arc-card.is-scene .arc-card-mark svg,
+.arc-card.is-url .arc-card-mark svg {
+  fill: none;
+}
+
+/* 보기 바꾸기 버튼 (src/home/homePage.ts) */
+.home-view-toggle {
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  color: var(--ink);
+  background: #f7efdc;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgb(60 40 30 / 0.2);
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.home-view-toggle:hover,
+.home-view-toggle:focus-visible {
+  transform: scale(1.08);
+  border-color: #e2552f;
+  outline: none;
+}
+
+.home-view-toggle svg {
+  width: 26px;
+  height: 26px;
+  fill: #f2a65a;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
 /* 미니 게임 (src/games/): 엔진 화면을 숨기고 #play만 쓴다. */
 .is-game #game,
 .is-game #screen,
