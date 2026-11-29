@@ -50,3 +50,4 @@
 - 바꾼 곳의 테스트(`npm run test:only <이름>`, 여러 곳이면 `npm test`)와 `npm run build`가 통과한다.
 - 렌더링이 바뀌면 브라우저에서 바뀐 장면을 보고, WebGL과 콘솔 오류가 없는지 본다. 방법은 [analysis/threejs.md](../analysis/threejs.md)의 "브라우저 확인 방법"에 있다.
 - 동작이나 구조가 바뀌면 같은 변경에서 해당 분석 문서와 [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md)를 고친다.
+- 콘텐츠(씬·미니 게임)의 보이는 모습이 바뀌면 같은 변경에서 메인 페이지 미리 보기 그림을 최신 화면으로 다시 찍는다 (2026-11-29 사용자 요청). 메인 페이지(코믹 컷, 카드 목록)가 늘 지금 콘텐츠의 모습을 보여 주게 하기 위해서다. 절차는 [analysis/home.md](../analysis/home.md)의 "미리 보기 최신화"에 있다.
