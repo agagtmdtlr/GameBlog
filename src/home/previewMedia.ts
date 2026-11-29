@@ -7,6 +7,11 @@ const PREVIEW_FILES = Object.fromEntries(
   ).map(([path, url]) => [path.slice('./previews/'.length), url]),
 );
 
+/** `previews/` 안 파일의 빌드된 주소. 없으면 빈 글 */
+export function previewFileUrl(file: string): string {
+  return PREVIEW_FILES[file] ?? '';
+}
+
 /** 콘텐츠 미리 보기(그림·소리 없는 반복 영상·YouTube 썸네일) 요소. 코믹 컷과 카드가 함께 쓴다. */
 export function previewElement(preview: CutPreview, title: string): HTMLElement {
   if (preview.kind === 'video') {
