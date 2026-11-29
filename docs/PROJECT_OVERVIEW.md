@@ -8,7 +8,7 @@
 
 ## 1. 컨셉
 
-첫 화면은 코믹 프레임 메인 페이지로, 컷마다 콘텐츠 미리 보기를 보여 주고 누르면 그 콘텐츠(3D 씬, 미니 게임)로 간다. 구석 버튼으로 콘텐츠를 타로 카드 꼴로 호를 따라 늘어놓은 카드 목록 보기로 바꿀 수 있다 ([analysis/home.md](analysis/home.md)). 미니 게임으로 해 질 녘 3D 집 한 채를 자유 시점으로 돌아다니며 물체를 눌러 무작위 색을 채우고, 문을 칠하면 열려 방 안 가구까지 칠하고, 다 칠한 해·조명·사람이 그림자·빛·눈과 목소리로 살아나는 색칠 놀이([analysis/coloring.md](analysis/coloring.md))와 판을 밀어 같은 숫자 타일을 합치는 2048([analysis/game2048.md](analysis/game2048.md)), 3D 판 위에서 열매를 먹고 길어지는 뱀([analysis/snake.md](analysis/snake.md)), 3D 판에서 수마다 룰렛이 다음 수를 둘 사람(나·컴퓨터)을 정하는 룰렛 체스([analysis/chess.md](analysis/chess.md))가 있다. 콘텐츠의 중심은 3D 플레이 공간이다. 내용은 **글이 아니라 그래픽과 플레이 상호작용으로만 전달**한다. 방문자는 작은 행성 위에서 구체 몸에 두 다리가 달린 캐릭터로 걸어 다닌다. 표면에는 스플라인 선로를 따라 도는 기차가 있다. 하늘에는 행성을 도는 해, 제자리에서 자전하는 위성, 궤적 선을 그리며 행성을 도는 인공위성, 행성을 띠처럼 감싸고 떠다니는 비눗방울, 얼굴이 있는 별들이 떠 있다. 렌더링은 three.js로 하고, 셰이더는 직접 작성한다.
+첫 화면은 코믹 프레임 메인 페이지로, 컷마다 콘텐츠 미리 보기를 보여 주고 누르면 그 콘텐츠(3D 씬, 미니 게임)로 간다. 구석 버튼으로 콘텐츠를 타로 카드 꼴로 일러스트 손에 쥔 부채꼴로 늘어놓은 카드 목록 보기로 바꿀 수 있다 ([analysis/home.md](analysis/home.md)). 미니 게임으로 해 질 녘 3D 집 한 채를 자유 시점으로 돌아다니며 물체를 눌러 무작위 색을 채우고, 문을 칠하면 열려 방 안 가구까지 칠하고, 다 칠한 해·조명·사람이 그림자·빛·눈과 목소리로 살아나는 색칠 놀이([analysis/coloring.md](analysis/coloring.md))와 판을 밀어 같은 숫자 타일을 합치는 2048([analysis/game2048.md](analysis/game2048.md)), 3D 판 위에서 열매를 먹고 길어지는 뱀([analysis/snake.md](analysis/snake.md)), 3D 판에서 수마다 룰렛이 다음 수를 둘 사람(나·컴퓨터)을 정하는 룰렛 체스([analysis/chess.md](analysis/chess.md))가 있다. 콘텐츠의 중심은 3D 플레이 공간이다. 내용은 **글이 아니라 그래픽과 플레이 상호작용으로만 전달**한다. 방문자는 작은 행성 위에서 구체 몸에 두 다리가 달린 캐릭터로 걸어 다닌다. 표면에는 스플라인 선로를 따라 도는 기차가 있다. 하늘에는 행성을 도는 해, 제자리에서 자전하는 위성, 궤적 선을 그리며 행성을 도는 인공위성, 행성을 띠처럼 감싸고 떠다니는 비눗방울, 얼굴이 있는 별들이 떠 있다. 렌더링은 three.js로 하고, 셰이더는 직접 작성한다.
 
 ## 2. 기술 구성
 
@@ -51,7 +51,7 @@ GameBlog/
 │  ├─ lib/gridSnake/           칸 위의 뱀 몸 움직임: 방향 받기, 나아가기, 늘이기, 마디 잃기. 뱀과 타워 뱀이 함께 씀 ([analysis/snake.md](analysis/snake.md))
 │  ├─ lib/save/                플레이 기록: 이 기기의 IndexedDB에 누적 수치·판 기록·하다 만 판 ([analysis/saveRecords.md](analysis/saveRecords.md))
 │  ├─ lib/shading/             공용 셰이더 엔진: 툰·외곽선·PBR 스타일, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱) ([analysis/shading.md](analysis/shading.md))
-│  ├─ home/                    메인 페이지: 코믹 프레임 컷마다 콘텐츠 미리 보기, 아치형 카드 목록 보기 ([analysis/home.md](analysis/home.md))
+│  ├─ home/                    메인 페이지: 코믹 프레임 컷마다 콘텐츠 미리 보기, 손에 쥔 부채꼴 카드 목록 보기 ([analysis/home.md](analysis/home.md))
 │  │  ├─ comicLayout.ts        컷 배치(볼록 다각형)와 컷 사이 여백 계산
 │  │  ├─ contents.json         넣을 콘텐츠 목록(더한 날, 미리 보기, 누르면 갈 곳). 최근 것부터 첫 컷에 놓는다
 │  │  ├─ comicContents.ts      contents.json 읽기·검사, 최근 것부터 컷에 놓기, 링크 주소

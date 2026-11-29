@@ -519,6 +519,29 @@ a.comic-cut.is-youtube::after {
   fill: none;
 }
 
+/* 부채꼴 패를 쥔 일러스트 손 (src/home/cardHand.ts). 손바닥은 카드 뒤, 엄지는 카드 앞 */
+.card-hand {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.card-hand.is-back {
+  z-index: 0;
+}
+
+.card-hand.is-front {
+  z-index: 1500;
+}
+
+.card-hand .is-inked {
+  stroke: var(--ink);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
 /* 보기 바꾸기 버튼 (src/home/homePage.ts) */
 .home-view-toggle {
   position: fixed;
