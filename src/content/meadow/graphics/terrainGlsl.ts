@@ -14,7 +14,7 @@ export function meadowTerrainGlsl(): string {
   const swells = MEADOW.swells
     .map(([a, wavelength, heading, speed, phase]) => {
       const k = (2 * Math.PI) / wavelength;
-      return `  h += ${f(a)} * sin(${f(k)} * (${f(Math.cos(heading))} * p.x + ${f(Math.sin(heading))} * p.y - ${f(speed)} * time) + ${f(phase)});`;
+      return `  h += ${f(a * MEADOW.swellStrength)} * sin(${f(k)} * (${f(Math.cos(heading))} * p.x + ${f(Math.sin(heading))} * p.y - ${f(speed)} * time) + ${f(phase)});`;
     })
     .join('\n');
   const { start, end, height } = MEADOW.rim;
