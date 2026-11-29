@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.local
 .DS_Store
+# 리소스 캐시 (assets/manifest.json의 파일, npm run assets:pull)
+.assets/

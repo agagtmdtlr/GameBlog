@@ -90,6 +90,8 @@ export class BillboardBatch {
   /** 그림 파일을 불러와 아틀라스의 그 칸에 그리고 텍스처를 다시 올린다. */
   async loadImage(image: BillboardImage, url: string): Promise<void> {
     const element = new Image();
+    // 리소스 저장소(R2)는 다른 출처다. CORS 없이 그리면 아틀라스 캔버스가 오염되어 텍스처를 올릴 수 없다.
+    element.crossOrigin = 'anonymous';
     element.src = url;
     await element.decode();
     // 불러오는 사이에 그림 목록이 바뀌었으면 새 아틀라스에 그 칸이 없을 수 있다.
