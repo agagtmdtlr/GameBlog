@@ -1,3 +1,5 @@
+import { createRandom } from '../../../engine/random';
+
 /**
  * 옛날 캠코더로 찍는 것 같은 화면 (2026-11-29 사용자 요청). 장면 위에 필름 그레인·주사선·비네트·바랜 색을 덧입히고,
  * 뷰파인더 HUD(모서리 테, 가운데 조준, 노출 눈금, 녹화 시간, 깜빡이는 REC, 배터리, 4K·HD·RAW)를 그린다.
@@ -30,17 +32,25 @@ export const CAMCORDER = {
    */
   lens: { edge: 0.1, chroma: 0.006 },
   /**
-   * 렌즈 유리에 맺힌 빗방울 (2026-11-29 사용자 요청). 길이 단위는 화면 높이(1)다.
-   * 맺힌 방울은 격자 칸마다 `chance` 확률로 생겨 자랐다가 마른다(`life` 초 범위). 큰 방울과 잔 물방울 두 겹이다.
-   * 흐르는 방울은 `column` 폭의 세로 줄마다 하나씩, `active` 확률로 있고, `period` 초마다 위에서 아래로 멈칫거리며 흘러내린다.
-   * `refraction`은 방울이 비추는 넓이(방울 반지름의 배수)다. 방울 안에는 그 넓이의 장면이 뒤집혀 작게 비친다.
+   * 렌즈 유리에 맺힌 빗방울 (2026-11-29 사용자 요청). 맺힌 방울은 사용자가 준 Élie Michel의 셰이더(CC BY 3.0, 2017)를 옮겼다.
+   * 맺힌 방울: 격자 `layers`겹(겹마다 칸 수가 1~`layers`배)에서 노이즈 텍스처로 칸마다 켤지·크기·주기를 정하고, 사인 무늬의 봉우리가 방울이 된다.
+   * 방울은 생겼다가 주기의 절반 동안 작아져 사라진다. 방울 밖의 장면은 젖은 렌즈처럼 흐리고(`blur`), 방울 안은 또렷하게 비친다.
+   * 흐르는 방울(이 프로젝트에서 더함): `column` 폭(화면 높이 1 기준)의 세로 줄마다 `active` 확률로 하나씩, `period` 초마다 위에서 아래로
+   * 멈칫거리며 흘러내리고, 지나간 자리를 닦아 그 자리는 또렷하고 맺힌 방울이 없다.
    */
   drops: {
-    beads: [
-      { cell: 0.055, chance: 0.32, radius: [0.12, 0.3] as const },
-      { cell: 0.022, chance: 0.22, radius: [0.1, 0.24] as const },
-    ],
-    life: [7, 16] as const,
+    /** 방울 밖 장면의 흐림 (밉맵 단계, 화면 높이 720 기준). 원본은 2.5다. */
+    blur: 2.5,
+    /** 격자 칸 수 = 화면 크기(높이 720 기준 픽셀) × 겹 번호 × 이 값. 원본 값이다. */
+    density: 0.015,
+    /** 맺힌 방울 격자의 겹 수. 겹 번호가 작을수록 칸이 크다(방울이 크다). */
+    layers: 4,
+    /** 겹 번호 r의 칸이 켜질 확률 = (layers + 1 - r) × 이 값. 큰 방울일수록 자주 켜진다. */
+    chance: 0.08,
+    /** 방울 속을 읽는 자리를 법선 방향으로 미는 양 (화면 좌표). 원본 값이다. */
+    refraction: 0.3,
+    /** 방울 무늬를 흔드는 노이즈 텍스처의 한 변 (픽셀)과 시드 */
+    noise: { size: 256, seed: 2017 },
     column: 0.12,
     active: 0.6,
     period: [7, 15] as const,
@@ -49,7 +59,8 @@ export const CAMCORDER = {
     slideRadius: [0.16, 0.26] as const,
     /** 흐르는 방울 위로 남는 자국의 길이 */
     trail: 0.35,
-    refraction: 3,
+    /** 흐르는 방울이 비추는 넓이 (반지름의 배수). 방울 안에 그 넓이의 장면이 뒤집혀 작게 비친다. */
+    slideRefraction: 3,
   },
 };
 
@@ -117,4 +128,15 @@ export function slideProgress(u: number, stops: number): number {
   const step = Math.min(Math.floor(x), stops - 1);
   const f = x - step;
   return (step + f * f * (3 - 2 * f)) / stops;
+}
+
+/**
+ * 렌즈 빗방울 셰이더가 읽는 노이즈 텍스처의 값 (RGBA 바이트, 칸마다 네 값이 따로 고르다). Shadertoy의 RGBA 노이즈 텍스처를 대신한다.
+ * 고정 시드라 늘 같다.
+ */
+export function lensNoiseData(size = CAMCORDER.drops.noise.size, seed = CAMCORDER.drops.noise.seed): Uint8Array {
+  const random = createRandom(seed);
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < data.length; i++) data[i] = Math.floor(random() * 256);
+  return data;
 }

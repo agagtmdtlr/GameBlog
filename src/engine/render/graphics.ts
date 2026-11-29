@@ -31,6 +31,10 @@ export interface PostProcess {
   fragmentShader: string;
   /** 셰이더의 다른 uniform. 콘텐츠가 `value`를 바꾸면 다음 프레임에 반영된다. */
   uniforms?: Record<string, { value: unknown }>;
+  /** `true`면 `uScene`에 밉맵을 만들어 `textureLod`로 흐리게 읽을 수 있다. 프레임마다 한 번 만든다. */
+  mipmaps?: boolean;
+  /** 후처리를 끄거나 바꿀 때 부른다. 콘텐츠가 만든 텍스처 같은 것을 지운다. */
+  dispose?(): void;
 }
 
 /**

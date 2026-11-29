@@ -1,32 +1,51 @@
+import { DataTexture, LinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
 import lensFrag from '../shaders/lens.frag?raw';
 import type { PostProcess } from '../../../engine/render/graphics';
-import { CAMCORDER } from '../objects/camcorder';
+import { CAMCORDER, lensNoiseData } from '../objects/camcorder';
+
+/** 빗방울 셰이더가 읽는 RGBA 노이즈 텍스처. 되풀이되고, 칸 사이를 부드럽게 잇는다. */
+function createNoiseTexture(): DataTexture {
+  const { size } = CAMCORDER.drops.noise;
+  const texture = new DataTexture(lensNoiseData(), size, size, RGBAFormat, UnsignedByteType);
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.colorSpace = NoColorSpace;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
 
 /**
- * 캠코더 렌즈 후처리 (`shaders/lens.frag`): 가장자리 배럴 왜곡과 색 번짐, 렌즈 유리에 맺히고 흘러내리는 빗방울.
- * 세기는 `CAMCORDER.lens`, `CAMCORDER.drops`다. 빗방울은 씬 시간을 따라가 일시 정지하면 멈춘다.
+ * 캠코더 렌즈 후처리 (`shaders/lens.frag`): 가장자리 배럴 왜곡과 색 번짐, 젖은 렌즈의 흐림, 렌즈 유리에 맺히고 흘러내리는 빗방울.
+ * 세기는 `CAMCORDER.lens`, `CAMCORDER.drops`다. 방울 밖 장면을 흐리게 읽으려고 밉맵을 쓴다. 빗방울은 씬 시간을 따라가 일시 정지하면 멈춘다.
  */
 export class LensPostProcess implements PostProcess {
   readonly fragmentShader = lensFrag;
+  readonly mipmaps = true;
   readonly uniforms;
 
   constructor() {
     const { lens, drops } = CAMCORDER;
-    const [near, fine] = drops.beads;
     this.uniforms = {
       uTime: { value: 0 },
       uEdge: { value: lens.edge },
       uChroma: { value: lens.chroma },
-      // 맺힌 방울 두 겹: 칸 크기, 확률, 반지름 범위(칸 크기의 몫)
-      uBeadNear: { value: [near.cell, near.chance, ...near.radius] },
-      uBeadFine: { value: [fine.cell, fine.chance, ...fine.radius] },
-      uBeadLife: { value: [...drops.life] },
+      uNoise: { value: createNoiseTexture() },
+      // 맺힌 방울: 흐림, 격자 밀도, 켜질 확률 기울기, 굴절
+      uBead: { value: [drops.blur, drops.density, drops.chance, drops.refraction] },
+      uBeadLayers: { value: drops.layers },
       // 흐르는 방울: 줄 폭, 있을 확률, 자국 길이, 비추는 넓이
-      uSlide: { value: [drops.column, drops.active, drops.trail, drops.refraction] },
+      uSlide: { value: [drops.column, drops.active, drops.trail, drops.slideRefraction] },
       uSlidePeriod: { value: [...drops.period] },
       uSlideStops: { value: [...drops.stops] },
       uSlideRadius: { value: [...drops.slideRadius] },
     };
+  }
+
+  dispose(): void {
+    this.uniforms.uNoise.value.dispose();
   }
 
   /** 빗방울이 따라가는 시각 (씬 시간, 초) */
