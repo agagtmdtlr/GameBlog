@@ -57,7 +57,7 @@ export interface PaintPart {
   readonly name: string;
   readonly geometry: PartGeometry;
   readonly owner: PartOwner;
-  /** 같은 무리(탁자 상판과 다리 같은)끼리는 이웃이라 같은 색을 되도록 피한다. */
+  /** 한 물체(탁자 상판과 다리 같은)의 조각끼리 같은 무리. 개발·문서용 */
   readonly group: string;
   /** 건물 안에 있는지 */
   readonly inside: boolean;
@@ -373,11 +373,6 @@ function insideParts(): PaintPart[] {
 /** 칠할 조각 목록. 순서가 영역 번호(1부터)가 된다. */
 export function houseParts(): PaintPart[] {
   return [...outsideParts(), ...insideParts()].map((part) => ({ ...part, surface: surfaceOf(part.name) }));
-}
-
-/** 조각마다 이웃 (영역 번호, `ColoringState`에 넘긴다): 같은 무리끼리 */
-export function partNeighbors(parts: readonly PaintPart[]): number[][] {
-  return parts.map((part, i) => parts.flatMap((other, j) => (j !== i && other.group === part.group ? [j + 1] : [])));
 }
 
 /** 문 조각의 영역 번호 */
