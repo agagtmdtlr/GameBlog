@@ -14,7 +14,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 ## 흐름
 
 ```
-/ (주소에 ?scene= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다. WebGL·엔진·씬 코드는 내려받지 않는다
+/ (주소에 ?scene= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다. 엔진·씬 코드는 내려받지 않는다 (게임기 보기만 three.js를 따로 내려받는다)
    │   ├─ handheldPage.ts 휴대용 게임기 (기본)
    │   ├─ comicPage.ts    코믹 프레임
    │   └─ cardListPage.ts 아치형 카드 목록
@@ -38,7 +38,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/contents.json` | 페이지 제목(`title`, 영어)과 컷 id마다 넣을 콘텐츠 |
 | `src/home/comicContents.ts` | `contents.json` 읽기·검사(`loadCutContents`), 누르면 갈 주소(`targetLink`), YouTube 썸네일 주소. DOM 없음 |
 | `src/home/homePage.ts` | 보기 고르기와 보기 바꾸기 버튼 (`showHomePage`). 버튼은 게임기 → 카드 목록 → 코믹 프레임 순서로 돈다. 고른 보기는 `localStorage`의 `gameblog.homeView`(`handheld`·`cards`·`comic`)에 두고, 없으면 게임기 보기다 |
-| `src/home/handheldPage.ts` | 휴대용 게임기 DOM 그리기, 액정 그리기·넘기기 연출, 버튼·키·휠·밀기 입력 (`showHandheld`) |
+| `src/home/handheldPage.ts`, `src/home/handheld/` | 휴대용 게임기 보기 (`showHandheld`). 파츠별 3D 모델과 파일 목록은 아래 "휴대용 게임기 보기" |
 | `src/home/lcdDither.ts` | 미리 보기를 액정용 어두운/빈 픽셀 마스크로 바꾸는 후처리(`ditherToLcd`), 가운데 자르기(`coverCrop`). DOM 없음 |
 | `src/home/lcdDither.test.ts` | 후처리 검사 |
 | `src/home/comicPage.ts` | 코믹 프레임 DOM 그리기 (`showComicPage`, 화면 크기 감시를 멈추는 함수를 돌려준다) |
@@ -48,7 +48,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/previews/` | 컷 미리 보기 그림·영상 파일 |
 | `src/home/comicHome.test.ts` | 컷 배치와 콘텐츠 검사 |
 | `src/home/cardArc.test.ts` | 카드 아치 배치·멈출 카드·정렬 검사 |
-| `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일, 카드 목록(`.card-list`, `.arc-card`), 게임기(`.handheld-*`)와 보기 바꾸기 버튼(`.home-view-toggle`) 스타일 |
+| `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일, 카드 목록(`.card-list`, `.arc-card`), 게임기 캔버스·접근성 요소(`.handheld-*`)와 보기 바꾸기 버튼(`.home-view-toggle`) 스타일 |
 
 ## 컷 배치 (`comicLayout.ts`)
 
@@ -130,19 +130,54 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 
 `previews/planet.jpg`(900×600)는 개발 서버를 1080×720으로 열고 `?scene=planet` 시작 화면의 캔버스 전체를 줄여 저장했다 (2026-11-29). 캔버스는 그린 직후에 비워지므로 `requestAnimationFrame`을 감싸 엔진이 그린 그 프레임 안에서 `toDataURL`로 읽고, data URL을 로컬 일회용 수신 서버로 보내 작업 폴더 밖에 PNG로 쓴 뒤 잘라 JPEG(품질 85)로 저장했다 (`src/` 아래에 바로 쓰면 개발 서버가 페이지를 다시 불러온다). 미리 보기 네 장(행성, 초원, 체스, 타워 뱀)을 이 방법으로 다시 찍었다.
 
-## 휴대용 게임기 보기 (`handheldPage.ts`, `lcdDither.ts`)
+## 휴대용 게임기 보기 (`handheldPage.ts`, `handheld/`, `lcdDither.ts`)
 
-사용자가 보여 준 옛 휴대용 게임기 사진을 따라 2026-11-29에 더했고, 메인 페이지의 기본 보기다. WebGL 없이 DOM·CSS와 2D 캔버스로만 그린다.
+사용자가 보여 준 옛 휴대용 게임기 사진을 따라 2026-11-29에 더했고, 메인 페이지의 기본 보기다. 처음에는 DOM·CSS로, 이어서 CSS 3D로 눕혔다가, 같은 날 사용자 요청으로 **three.js 3D 모델을 파츠별로 따로 만들어 합치는 방식**으로 바꿨다. CSS 판은 커밋 `5ed2b05`에 있다.
 
-- **3D 놓임 (2026-11-29 사용자 요청):** CSS 3D로 그린다. `.handheld-stage`에 `perspective: 330em`을 두고, `.handheld`를 `rotateX(36deg) rotateZ(-14deg)`로 책상 위에 비스듬히 눕힌다 (`transform-style: preserve-3d`). 몸체 윗면(`.handheld-body`) 아래로 같은 모양의 옆면 층 열 장(`.handheld-layer`, 두께 7em, 아래로 갈수록 어둡게)을 쌓아 두께를 내고, 뒤(-9em)에 흐린 그림자를 깐다. 윗면에 붙는 부분(테두리, 제목, 스피커 등)은 한 평면 깜빡임을 피하려고 z 0.1em에 둔다. 앞쪽(아래)이 가까워 크게 보이므로 크기는 `min(0.66vw, 0.47dvh)`로 줄이고 조금 위로 올린다.
-- **튀어나온 버튼:** 버튼 윗면을 `--lift`만큼 띄우고(A·B 4.2em, 십자 3.4em, SELECT·START 2.2em), 옆면 층(`extrude`, 4~6장)이 몸체까지 내려간다. 둘레의 움푹한 홈(`::before`)은 몸체 위에 붙는다. 누르면 `--lift`가 줄어 들어가고, 십자는 가로·세로 막대 둘로 만들어 누른 쪽으로 9° 기운다 (`:has`).
+### 파일
 
-- **게임기:** 가로 100 × 세로 164 비율의 밝은 회색 몸체(오른쪽 아래 모서리만 크게 둥금), 위 테두리 홈과 전원 스위치 자리, 짙은 회청색 화면 테두리(주황·살구색 두 줄, 빨간 전원 불빛), 액정, 오림 글자 제목, 십자 버튼, 둥근 B·A 버튼, 기울어진 SELECT·START, 비스듬한 스피커 구멍 여섯. 회사 이름·상표·글은 넣지 않는다. `.handheld-stage`의 `font-size`로 게임기 안의 1em이 게임기 너비의 1%가 되게 하고, 기울인 게임기가 화면 안에 들어가게 한다 (JS 크기 계산 없음). 버튼과 `h1`은 글꼴 크기를 물려받지 않으므로 `font: inherit`을 준다.
-- **액정:** 160 × 144 캔버스를 `image-rendering: pixelated`로 키운다. 바탕은 올리브 초록 그러데이션이고, 픽셀 사이 격자(`::after`)와 픽셀 그림자(`drop-shadow`)로 옛 액정처럼 보이게 한다.
-- **후처리 (`ditherToLcd`):** 미리 보기 그림을 가운데 기준으로 10:9로 잘라(`coverCrop`) 160 × 144로 줄이고, 밝기만 남겨 위아래 2%를 버리는 자동 레벨과 감마 1.1을 건 뒤, 앳킨슨 오차 확산으로 **어두운 픽셀(1)과 빈 픽셀(0)**로만 나눈다 (2026-11-29 사용자 요청). 어두운 픽셀은 짙은 초록(`INK`)으로 칠하고 빈 픽셀은 투명해 액정 바탕이 비친다. 투명한 그림 픽셀은 빈 픽셀이다. 미리 보기 그림 파일은 그대로 두고 메인 페이지에서 그때그때 처리하므로, 미리 보기를 다시 찍으면 게임기 화면도 따라 바뀐다.
-- **영상·YouTube:** 영상 미리 보기는 110ms마다 장면을 다시 읽어 처리한다. YouTube 썸네일은 `crossOrigin = 'anonymous'`로 받아 픽셀을 읽고, 못 읽으면(다른 출처) 체크 무늬로 대신한다 (지금 YouTube 콘텐츠는 없어 확인하지 않았다).
-- **순서와 넘기기:** 카드 목록과 같이 `newestFirst` 순서다. 넘길 콘텐츠가 있는 쪽 화면 가장자리에 픽셀 화살표를 그린다 (둘레를 빈 픽셀로 비워 그림 위에서도 보임). 넘기면 옛 화면이 밀려나고 새 화면이 들어온다 (220ms). 이웃 콘텐츠 그림은 미리 불러 둔다.
-- **입력:** 십자 ←↑·B는 이전, 십자 →↓는 다음, SELECT는 처음 콘텐츠, A·START·화면 누르기·Enter는 그 콘텐츠로 간다. 화살표 키·Home·End, 휠(한 칸에 하나), 화면을 좌우로 24px 넘게 밀기로도 넘긴다. 눌린 버튼은 잠깐 눌린 모양(`.is-pressed`)을 보여 준다 (키로 눌러도).
+| 파일 | 내용 |
+|---|---|
+| `src/home/handheldPage.ts` | 콘텐츠 순서, 미리 보기 불러오기·후처리, 액정 그림 그리기·넘기기 연출, 키·휠 입력, 보이지 않는 접근성 링크·버튼. 3D 모델은 `import()`로 따로 불러온다 |
+| `src/home/handheld/layout.ts` | 몸체 치수와 파츠 자리·높이(그림 좌표), 눕힌 각, 모델 좌표 바꾸기(`toModel`), 십자 팔 고르기(`dpadDirection`), 카메라 거리(`fitDistance`). three.js·DOM 없음 |
+| `src/home/handheld/lcdPaint.ts` | 마스크를 액정 텍스처로 칠하기(`paintLcd`, 바탕 `lcdBackground`). DOM 없음 |
+| `src/home/handheld/handheld.test.ts` | 파츠 배치, 십자 팔 고르기, 카메라 거리, 액정 텍스처 검사 |
+| `src/home/handheld/graphics/parts/` | 파츠 하나에 파일 하나: `caseShell.ts`(케이스, 위 홈, 전원 스위치 자리), `bezel.ts`(화면 테두리와 두 줄), `display.ts`(액정), `led.ts`(전원 표시등), `titlePlate.ts`(오림 글자 제목 스티커), `dpad.ts`(십자 버튼), `faceButton.ts`(A·B), `pillButton.ts`(SELECT·START), `speaker.ts`(스피커 구멍) |
+| `src/home/handheld/graphics/handheldModel.ts` | 파츠를 한 몸으로 합치고, 누른 곳 찾기(`controlAt`)와 버튼 눌림 움직임(`hold`, `update`) |
+| `src/home/handheld/graphics/handheldView.ts` | 렌더러·카메라·그림자 빛·바닥, 책상 위에 눕히기, 화면 크기 맞추기, 레이캐스트 누르기·화면 밀기 |
+| `src/home/handheld/graphics/materials.ts`, `shapes.ts` | 파츠가 함께 쓰는 플라스틱 재질·색·빛 방향, 둥근 사각형·알약 윤곽 |
+
+three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.test.ts`). 빌드하면 `handheldView` 청크(약 10 kB)와 three.js 청크로 나뉘어, 게임기 보기를 열 때만 내려받는다.
+
+### 모델
+
+- **좌표:** 파츠 자리는 앞면을 정면에서 본 그림 좌표(왼쪽 위 원점, 단위는 몸체 너비의 1%, 몸체 100 × 164)로 `layout.ts`에 적고, 파츠마다 `toModel`로 모델 좌표(가운데 원점, y 위, 앞면 z 0)로 옮겨 만든다. 그래서 파츠를 따로 만들어도 그대로 합쳐진다. 모델은 0.01배로 줄여 몸체 너비 1로 놓는다.
+- **케이스:** 오른쪽 아래만 크게 둥근(반지름 30) 윤곽을 두께 30으로 밀어 내고(`ExtrudeGeometry`), 앞뒤 모서리를 3만큼 둥글게 깎는다. 위 테두리 홈과 전원 스위치 자리는 앞면에 붙인 얇은 판이다.
+- **화면 테두리:** 액정 자리에 창을 뚫은 짙은 판(두께 0.9). 액정은 창 안쪽으로 0.7 들어가 있다. 판 위에 주황·살구색 두 줄, 창 왼쪽에 반쯤 묻힌 빨간 표시등(스스로 빛남).
+- **버튼:** 십자는 둥근 상자 두 개(`RoundedBoxGeometry`)를 겹치고 가운데 오목한 점을 얹는다. A·B는 윗면이 볼록한 옆모양을 돌려(`LatheGeometry`) 만든다. SELECT·START는 모서리를 깎은 알약을 25° 기울인다. 버튼마다 몸체에 둘레 홈(조금 어두운 판)을 깐다. 튀어나온 높이는 A·B 4.2, 십자 3.4, SELECT·START 2.2.
+- **스피커·제목:** 스피커는 30° 기운 짙은 긴 구멍 여섯, 제목은 오림 글자 캔버스를 입힌 판이다. 회사 이름·상표·글은 넣지 않는다.
+- **재질:** 플라스틱은 공용 PBR 스타일(`createPbrMaterial`, [shading.md](../rules/shading.md))을 쓰고 모든 파츠가 빛 방향 하나(`LIGHT_DIRECTION`)를 함께 쓴다. 액정과 제목은 조명을 받지 않는 `MeshBasicMaterial`이다.
+
+### 놓임과 그리기
+
+- 모델을 정면에서 시계 반대로 14° 돌린 뒤 위쪽이 멀어지게 36° 눕힌다 (`POSE`). 눕힌 판 아래에 그림자만 받는 바닥(`ShadowMaterial`)을 깔고, 빛과 같은 방향의 `DirectionalLight`가 그림자를 만든다. 바탕은 투명해 페이지 색이 비친다.
+- 카메라(시야각 26°)는 몸체를 감싼 공이 화면의 좁은 쪽에 들어가는 거리(`fitDistance`)에 둔다. 눕혀 짧아 보이는 만큼 반지름에 1.08을 곱하고, 조금 아래를 본다.
+- 움직일 것(액정 바뀜, 버튼 움직임, 화면 크기 바뀜)이 있을 때만 그린다.
+- WebGL을 못 쓰거나 모델 코드를 못 불러오면 액정 그림만 평면으로 보여 준다 (`.handheld-flat`).
+
+### 액정
+
+- **후처리 (`ditherToLcd`):** 미리 보기 그림을 가운데 기준으로 10:9로 잘라(`coverCrop`) 160 × 144로 줄이고, 밝기만 남겨 위아래 2%를 버리는 자동 레벨과 감마 1.1을 건 뒤, 앳킨슨 오차 확산으로 **어두운 픽셀(1)과 빈 픽셀(0)**로만 나눈다 (2026-11-29 사용자 요청). 미리 보기 그림 파일은 그대로 두고 그때그때 처리하므로, 미리 보기를 다시 찍으면 게임기 화면도 따라 바뀐다.
+- **텍스처 (`paintLcd`):** 액정 픽셀 하나를 4 × 4 칸으로 키운 640 × 576 캔버스다. 빈 픽셀은 올리브 초록 그러데이션 바탕, 어두운 픽셀은 짙은 초록이고, 칸 사이에 옅은 격자, 어두운 픽셀의 오른쪽 아래 이웃에 옅은 그림자를 둔다.
+- **영상·YouTube:** 영상 미리 보기는 110ms마다 장면을 다시 읽어 처리한다. YouTube 썸네일은 `crossOrigin = 'anonymous'`로 받아 픽셀을 읽고, 못 읽으면 체크 무늬로 대신한다 (지금 YouTube 콘텐츠는 없어 확인하지 않았다).
+- **순서와 넘기기:** 카드 목록과 같이 `newestFirst` 순서다. 넘길 콘텐츠가 있는 쪽 화면 가장자리에 픽셀 화살표를 그린다. 넘기면 옛 화면이 밀려나고 새 화면이 들어온다 (220ms). 이웃 콘텐츠 그림은 미리 불러 둔다.
+
+### 입력
+
+- 3D 모델을 직접 누른다 (레이캐스트). 십자는 누른 자리가 가운데에서 더 벗어난 축의 팔이다 (`dpadDirection`). 버튼은 누르는 순간 들어가고(A·B는 1.4, SELECT·START는 0.6까지) 동작하며, 십자는 누른 팔 쪽으로 9° 기운다. 떼면 돌아온다.
+- 십자 ←↑·B는 이전, 십자 →↓는 다음, SELECT는 처음 콘텐츠, A·START·화면 누르기는 그 콘텐츠로 간다. 화면을 좌우로 24px 넘게 밀면 넘긴다. 마우스를 누를 수 있는 곳에 올리면 손가락 커서가 된다.
+- 키: 화살표·Home·End로 넘기고 Enter로 연다. 키로 눌러도 그 버튼이 잠깐 눌린다 (`flash`). 휠은 한 칸에 하나.
+- 화면에 보이지 않는 링크(지금 콘텐츠, 이름이 글로 들어 있음)와 이전·다음·처음 버튼을 두어 스크린 리더와 Tab 키가 쓴다 (`.handheld-a11y`).
 - 화면에 띄운 콘텐츠 번호는 `sessionStorage`의 `gameblog.handheldIndex`에 두어, 콘텐츠에 들어갔다 돌아오면 그 콘텐츠를 다시 띄운다.
 
 ## 화면
@@ -180,7 +215,19 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 
 확인하지 않은 것: 실제 터치 기기, `video` 미리 보기(아직 쓰는 컷 없음), YouTube 새 탭 열림(링크 속성만 확인).
 
-### 게임기 보기 (2026-11-29, 개발 서버)
+### 게임기 3D 모델 (2026-11-29, 개발 서버)
+
+| 항목 | 결과 |
+|---|---|
+| 800×600 | 눕힌 게임기가 화면 안에 들어오고, 케이스 두께·모서리, 테두리 창 안으로 들어간 액정, 튀어나온 십자·A·B·SELECT·START, 바닥 그림자가 보임 |
+| 3D 십자 → 누르기 | 다음 콘텐츠로 넘어감 |
+| 3D A 누르기 | 그 콘텐츠(`?scene=meadow`)로 감 |
+| 375×812 (모바일) | 게임기가 화면 너비 안에 들어옴 |
+| 콘솔 오류 | 없음 |
+
+확인하지 않은 것: 실제 터치 기기, 눌린 모양을 찍은 화면(움직임 코드만 확인).
+
+### 게임기 보기, DOM·CSS 판 (2026-11-29, 개발 서버)
 
 | 항목 | 결과 |
 |---|---|
