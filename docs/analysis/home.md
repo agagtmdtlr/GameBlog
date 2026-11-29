@@ -4,7 +4,7 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "메인 페이지"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위에서 추가). 카드 목록 보기는 `feature/card-list` (2026-11-29, 커밋 `bc56790` 위에서 추가), 손에 쥔 부채꼴과 일러스트 손은 `feature/card-hand` (2026-11-29, 커밋 `96c2dbc` 위에서 추가)
+- **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위에서 추가). 카드 목록 보기는 `feature/card-list` (2026-11-29, 커밋 `bc56790` 위에서 추가)
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
@@ -16,7 +16,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 ```
 / (주소에 ?scene= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다. WebGL·엔진·씬 코드는 내려받지 않는다
    │   ├─ comicPage.ts    코믹 프레임 (기본)
-   │   └─ cardListPage.ts 손에 쥔 부채꼴 카드 목록
+   │   └─ cardListPage.ts 아치형 카드 목록
    │ 컷·카드 클릭
    ├─ open.scene  → ?scene=<id>  ── main.ts가 engine/app.ts와 content/를 동적으로 불러와 그 씬을 올린다
    ├─ open.game   → ?game=<id>   ── main.ts가 games/를 동적으로 불러와 미니 게임을 연다 ([coloring.md](coloring.md))
@@ -38,14 +38,13 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/comicContents.ts` | `contents.json` 읽기·검사(`loadCutContents`), 누르면 갈 주소(`targetLink`), YouTube 썸네일 주소. DOM 없음 |
 | `src/home/homePage.ts` | 보기 고르기와 보기 바꾸기 버튼 (`showHomePage`). 고른 보기는 `localStorage`의 `gameblog.homeView`(`comic`·`cards`)에 둔다 |
 | `src/home/comicPage.ts` | 코믹 프레임 DOM 그리기 (`showComicPage`, 화면 크기 감시를 멈추는 함수를 돌려준다) |
-| `src/home/cardArc.ts` | 카드 목록의 부채꼴 배치 계산(`arcLayout`, `cardPose`), 끌기를 놓을 때 멈출 카드(`snapIndex`), 끝을 넘긴 끌기(`rubberBand`). DOM 없음 |
+| `src/home/cardArc.ts` | 카드 목록의 아치 배치 계산(`arcLayout`, `cardPose`), 끌기를 놓을 때 멈출 카드(`snapIndex`), 끝을 넘긴 끌기(`rubberBand`). DOM 없음 |
 | `src/home/cardListPage.ts` | 카드 목록 DOM 그리기와 휠·끌기·키 입력 (`showCardList`) |
-| `src/home/cardHand.ts` | 부채꼴을 쥔 일러스트 손 SVG (`createHand`, `placeHand`). 손바닥·손가락·소매는 카드 뒤, 엄지는 카드 앞 |
 | `src/home/previewMedia.ts` | 미리 보기 그림·영상·YouTube 썸네일 요소 (`previewElement`). 컷과 카드가 함께 쓴다 |
 | `src/home/previews/` | 컷 미리 보기 그림·영상 파일 |
 | `src/home/comicHome.test.ts` | 컷 배치와 콘텐츠 검사 |
-| `src/home/cardArc.test.ts` | 카드 부채꼴 배치·쥔 곳·멈출 카드·정렬 검사 |
-| `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일, 카드 목록(`.card-list`, `.arc-card`), 손(`.card-hand`)과 보기 바꾸기 버튼(`.home-view-toggle`) 스타일 |
+| `src/home/cardArc.test.ts` | 카드 아치 배치·멈출 카드·정렬 검사 |
+| `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일, 카드 목록(`.card-list`, `.arc-card`)과 보기 바꾸기 버튼(`.home-view-toggle`) 스타일 |
 
 ## 컷 배치 (`comicLayout.ts`)
 
@@ -122,14 +121,14 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 
 - **순서:** `contents.json`의 콘텐츠를 `newestFirst`로 최근에 더한 것부터 늘어놓는다. 맨 앞(왼쪽 끝)이 가장 최근 콘텐츠다. 컷 수 제한이 없어 콘텐츠를 모두 보여 준다.
 - **카드:** 비율 0.7(`CARD_ASPECT`)의 종이색 카드 안에 둥근 그림 칸을 두고, 그림 칸의 왼쪽 위·오른쪽 아래 모서리에 홈을 파서 가는 곳 표시를 그린다 (씬은 고리 행성, 미니 게임은 네 갈래 별, YouTube는 재생 삼각형, 외부 주소는 화살표). 제목 글은 쓰지 않고 `title`·`aria-label`에만 둔다. 위에는 코믹 프레임과 같은 오림 글자 제목을 한 줄로 둔다.
-- **배치 (`arcLayout`):** 손에 쥔 패처럼 좁은 부채꼴이다 (2026-11-29 사용자 요청, 처음의 넓은 아치를 대체). 카드 높이는 화면 높이의 52%, 좁은 화면에서는 카드 너비가 화면 너비의 62%를 넘지 않게 정한다. 포커스 카드의 아래 끝은 화면 높이의 80%에 오고, 그 아래 카드 높이의 25%가 카드가 모이는 쥔 곳(`pivotX/Y`)이다. 카드 중심은 쥔 곳에서 `카드 높이 × 0.75`(`FAN_RADIUS`) 떨어진 원 위에 놓이고, 이웃 카드 사이는 15°(`FAN_STEP`)다.
-- **모양 (`cardPose`):** 포커스에서 `offset`장 떨어진 카드는 쥔 곳을 축으로 각 `offset × step`만큼 돌아 내려가고 그만큼 기운다. 한 장 떨어질 때까지 크기는 86%까지 줄고 어둡게 덮는 정도(`--dim`, `::after`의 불투명도)는 0.5까지 오르며, 그 뒤로 한 장마다 0.08씩 더 어두워진다 (최대 0.7). 포커스에 가까울수록 앞에 그린다. 호의 옆(90°)을 넘으면 숨긴다.
+- **배치 (`arcLayout`):** 카드 높이는 화면 높이의 58%, 좁은 화면에서는 카드 너비가 화면 너비의 72%를 넘지 않게 정한다. 카드 중심은 반지름 `카드 높이 × 1.7`인 원 위에 놓이고, 원의 맨 위(화면 가로 가운데, 높이 56%)가 포커스 자리다. 이웃 카드 사이는 호를 따라 카드 너비의 82%다.
+- **모양 (`cardPose`):** 포커스에서 `offset`장 떨어진 카드는 각 `offset × step`만큼 호를 따라 돌아 내려가고 그만큼 기운다. 한 장 떨어질 때까지 크기는 86%까지 줄고 어둡게 덮는 정도(`--dim`, `::after`의 불투명도)는 0.5까지 오르며, 그 뒤로 한 장마다 0.08씩 더 어두워진다 (최대 0.7). 포커스에 가까울수록 앞에 그린다. 호의 옆(90°)을 넘으면 숨긴다.
 - **넘기기:** 자리(`position`)는 소수로 다루고 가려는 카드(`target`)로 지수 감쇠하며 다가간다. 움직일 것이 없으면 프레임을 멈춘다.
-  - 마우스 휠: 한 칸(값 50 이상)에 카드 한 장, 여러 칸이 한 이벤트로 오면 100마다 한 장. 트랙패드처럼 잘게 오는 값은 카드 너비의 50%마다 한 장씩 따라가다가 140ms 멈추면 가까운 카드에 맞춘다.
-  - 끌기(마우스·터치): 카드 너비의 50%(`DRAG_PER_CARD`)를 끌면 한 장 넘어간다. 6px을 넘게 움직여야 끌기로 보고 포인터를 붙잡는다. 그 전에 놓으면 누르기다. 놓을 때 빠르기(카드/초)의 0.18배, 최대 두 장을 더 간다(`snapIndex`). 목록 끝을 넘기면 넘친 만큼의 30%만 따라간다(`rubberBand`). 끌고 난 뒤의 누르기는 버린다. `.card-list`의 `touch-action: none`이 브라우저 스크롤·확대를 막는다.
+  - 마우스 휠: 한 칸(값 50 이상)에 카드 한 장, 여러 칸이 한 이벤트로 오면 100마다 한 장. 트랙패드처럼 잘게 오는 값은 따라가다가 140ms 멈추면 가까운 카드에 맞춘다.
+  - 끌기(마우스·터치): 6px을 넘게 움직여야 끌기로 보고 포인터를 붙잡는다. 그 전에 놓으면 누르기다. 놓을 때 빠르기(카드/초)의 0.18배, 최대 두 장을 더 간다(`snapIndex`). 목록 끝을 넘기면 넘친 만큼의 30%만 따라간다(`rubberBand`). 끌고 난 뒤의 누르기는 버린다. `.card-list`의 `touch-action: none`이 브라우저 스크롤·확대를 막는다.
   - 키: ←↑/→↓로 한 장, Home/End로 처음·끝. Tab으로 카드를 고르면(키보드 포커스만) 그 카드로 넘어간다.
   - 누르기: 포커스 카드를 누르면 그 콘텐츠로 가고, 옆 카드를 누르면 열지 않고 그 카드로 넘어간다.
-- **손 (`cardHand.ts`):** 실사 사진을 오려 쓰려다 사용자 결정으로 카드와 같은 화풍의 일러스트로 바꿨다 (2026-11-29). SVG 두 층을 쥔 곳에 맞춰 놓는다. 뒤층(`.card-hand.is-back`, 카드보다 아래 `z-index` 0)은 손바닥, 오른쪽으로 삐져나온 감아쥔 네 손가락, 파란 소매이고, 앞층(`.is-front`, `z-index` 1500)은 카드 아래쪽을 누르는 엄지와 손톱이다. 좌표 단위는 카드 높이의 1/100, 원점은 쥔 곳이며 포커스 카드의 아래 끝은 y = -25다. 선은 카드와 같은 잉크색 3px(`vector-effect: non-scaling-stroke`)이고, 손목과 소매는 화면 아래 밖으로 이어진다. 손은 넘겨도 움직이지 않고 누르기를 막지 않는다(`pointer-events: none`).
+- 부채꼴을 쥔 손(실사 사진, 일러스트 SVG)을 시도했다가 2026-11-29에 사용자 결정으로 뺐다. 일러스트 손과 손 쪽으로 모이는 좁은 부채꼴은 커밋 `1c79c48`(`src/home/cardHand.ts`)에 남아 있다.
 - 포커스한 카드 번호는 `sessionStorage`의 `gameblog.cardIndex`에 두어, 콘텐츠에 들어갔다 돌아오면 그 카드에서 다시 시작한다.
 
 ## 브라우저 확인 (2026-11-24, 개발 서버)
@@ -159,12 +158,3 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | 콘솔 오류 | 없음 |
 
 확인하지 않은 것: 실제 터치 기기의 스와이프 느낌, 트랙패드 휠.
-
-### 부채꼴과 손 (2026-11-29, 개발 서버)
-
-| 항목 | 결과 |
-|---|---|
-| 800×708 | 포커스 카드 아래로 엄지가 카드 앞을 누르고, 감아쥔 손가락이 카드 뒤 오른쪽으로 보임. 양옆 카드는 쥔 곳을 축으로 펼쳐지고 어두움. 소매는 화면 밖 |
-| 375×812 (모바일) | 부채가 손 위로 펼쳐지고 양옆 카드는 화면 가장자리에서 잘림 |
-| 끌기 | 카드만 쥔 곳을 축으로 돌고 손은 그대로. 링크는 열리지 않음 |
-| 콘솔 오류 | 없음 |

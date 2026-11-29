@@ -3,7 +3,7 @@ import { arcLayout, CARD_ASPECT, cardPose, clampIndex, rubberBand, snapIndex } f
 import { loadContents, newestFirst } from './comicContents';
 import contentsData from './contents.json';
 
-describe('카드 목록 부채꼴 배치', () => {
+describe('카드 목록 아치 배치', () => {
   const screens = [[1280, 720], [375, 812]] as const;
   const layouts = screens.map(([width, height]) => arcLayout(width, height));
 
@@ -25,14 +25,6 @@ describe('카드 목록 부채꼴 배치', () => {
       expect(pose.scale).toBe(1);
       expect(pose.dim).toBe(0);
       expect(pose.z).toBeGreaterThan(cardPose(1, layout).z);
-    }
-  });
-
-  it('카드는 포커스 카드 아래 끝보다 아래의 쥔 곳을 중심으로 돈다', () => {
-    for (const layout of layouts) {
-      expect(layout.pivotX).toBeCloseTo(layout.centerX);
-      expect(layout.pivotY).toBeCloseTo(layout.centerY + layout.radius);
-      expect(layout.pivotY).toBeGreaterThan(layout.centerY + layout.cardHeight / 2);
     }
   });
 
