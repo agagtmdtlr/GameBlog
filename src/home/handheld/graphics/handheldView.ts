@@ -1,0 +1,201 @@
+import {
+  DirectionalLight,
+  Group,
+  Mesh,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Raycaster,
+  Scene,
+  ShadowMaterial,
+  Vector2,
+  WebGLRenderer,
+} from 'three';
+import { BODY, MODEL_SCALE, POSE, fitDistance } from '../layout';
+import { type HandheldControl, createHandheldModel } from './handheldModel';
+import { LIGHT_DIRECTION } from './materials';
+
+export type { HandheldControl } from './handheldModel';
+
+export interface HandheldViewOptions {
+  /** 액정 그림. 다시 그리면 `lcdChanged`를 부른다. */
+  readonly lcdCanvas: HTMLCanvasElement;
+  /** 상표 자리에 붙일 제목 그림 */
+  readonly titleCanvas: HTMLCanvasElement;
+  /** 버튼을 눌렀을 때 (화면은 밀지 않고 눌렀다 뗐을 때) */
+  onPress(control: HandheldControl): void;
+  /** 화면을 좌우로 밀었을 때. 오른쪽으로 밀면 +1 */
+  onSwipe(direction: number): void;
+}
+
+export interface HandheldView {
+  lcdChanged(): void;
+  /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
+  flash(control: HandheldControl): void;
+  dispose(): void;
+}
+
+/** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
+const SWIPE_THRESHOLD = 24;
+const FOV = 26;
+
+/**
+ * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
+ * 움직일 것이 있을 때만 그린다. 버튼·화면 누르기는 레이캐스트로 고른다.
+ */
+export function createHandheldView(container: HTMLElement, options: HandheldViewOptions): HandheldView {
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.domElement.className = 'handheld-canvas';
+  container.append(renderer.domElement);
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(FOV, 1, 0.1, 20);
+
+  // 책상 위에 눕힌다: 정면에서 돌린 뒤(turnZ) 위쪽이 멀어지게 눕힌다(tiltX).
+  const table = new Group();
+  table.rotation.x = -POSE.tiltX;
+  const turn = new Group();
+  turn.rotation.z = POSE.turnZ;
+  table.add(turn);
+  scene.add(table);
+
+  const model = createHandheldModel(options.lcdCanvas, options.titleCanvas);
+  turn.add(model.root);
+
+  const floor = new Mesh(new PlaneGeometry(8, 8), new ShadowMaterial({ opacity: 0.22 }));
+  floor.position.z = -BODY.depth * MODEL_SCALE - 0.002;
+  floor.receiveShadow = true;
+  table.add(floor);
+
+  const light = new DirectionalLight(0xffffff, 1);
+  light.position.copy(LIGHT_DIRECTION).multiplyScalar(4);
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.radius = 6;
+  light.shadow.bias = -0.0005;
+  Object.assign(light.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 1, far: 8 });
+  scene.add(light);
+
+  // 움직일 것이 있을 때만 그린다.
+  let frame = 0;
+  let lastTime = 0;
+  const tick = (now: number) => {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    const moving = model.update(dt);
+    renderer.render(scene, camera);
+    frame = moving ? requestAnimationFrame(tick) : 0;
+  };
+  const invalidate = () => {
+    if (frame) return;
+    lastTime = performance.now();
+    frame = requestAnimationFrame(tick);
+  };
+
+  const resize = () => {
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    if (!width || !height) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    // 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다.
+    const radius = (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08;
+    camera.position.set(0, -0.06, fitDistance(radius, (FOV * Math.PI) / 180, camera.aspect));
+    camera.lookAt(0, -0.06, 0);
+    camera.updateProjectionMatrix();
+    invalidate();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(container);
+  resize();
+
+  // 누르기: 버튼은 누르는 순간 움직이고 동작한다. 화면은 뗄 때 밀었는지 눌렀는지 가린다.
+  const raycaster = new Raycaster();
+  const pointer = new Vector2();
+  const pick = (event: PointerEvent): HandheldControl | null => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(model.pickables as never[], false)[0];
+    return hit ? model.controlAt(hit) : null;
+  };
+
+  let down: { id: number; control: HandheldControl; x: number; y: number } | null = null;
+  const release = () => {
+    if (down) model.hold(down.control, false);
+    down = null;
+    invalidate();
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const control = pick(event);
+    if (!control) return;
+    event.preventDefault();
+    down = { id: event.pointerId, control, x: event.clientX, y: event.clientY };
+    try {
+      renderer.domElement.setPointerCapture(event.pointerId);
+    } catch {
+      // 붙잡지 못해도 누르기는 된다.
+    }
+    if (control !== 'screen') {
+      model.hold(control, true);
+      options.onPress(control);
+    }
+    invalidate();
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (!down || event.pointerId !== down.id) return;
+    const { control, x, y } = down;
+    release();
+    if (control !== 'screen') return;
+    const dx = event.clientX - x;
+    if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
+    else if (pick(event) === 'screen') options.onPress('screen');
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (down) return;
+    renderer.domElement.style.cursor = pick(event) ? 'pointer' : '';
+  };
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('pointermove', onPointerMove);
+
+  const flashTimers = new Set<number>();
+
+  return {
+    lcdChanged() {
+      model.lcdChanged();
+      invalidate();
+    },
+    flash(control) {
+      model.hold(control, true);
+      invalidate();
+      const timer = window.setTimeout(() => {
+        flashTimers.delete(timer);
+        model.hold(control, false);
+        invalidate();
+      }, 140);
+      flashTimers.add(timer);
+    },
+    dispose() {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      for (const timer of flashTimers) window.clearTimeout(timer);
+      scene.traverse((object) => {
+        if (object instanceof Mesh) {
+          object.geometry.dispose();
+          const material = object.material as { map?: { dispose(): void } | null; dispose(): void };
+          material.map?.dispose();
+          material.dispose();
+        }
+      });
+      renderer.dispose();
+      canvas.remove();
+    },
+  };
+}

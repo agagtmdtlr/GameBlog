@@ -2,14 +2,13 @@ import { createRansomCanvas } from '../lib/ransomText';
 import { clampIndex } from './cardArc';
 import { type CutContent, type CutPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from './comicContents';
 import contentsData from './contents.json';
+import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
+import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
 const POSITION_KEY = 'gameblog.handheldIndex';
-
-/** 어두운 픽셀 색 (RGBA). 빈 픽셀은 투명해 액정 바탕색이 비친다. */
-const INK: readonly [number, number, number, number] = [24, 36, 16, 235];
 
 /** 콘텐츠를 넘길 때 화면이 미끄러지는 시간(ms) */
 const SLIDE_MS = 220;
@@ -17,10 +16,7 @@ const SLIDE_MS = 220;
 /** 영상 미리 보기를 다시 그리는 간격(ms). 옛 액정처럼 뚝뚝 끊겨 보인다. */
 const VIDEO_FRAME_MS = 110;
 
-/** 이만큼(px) 넘게 움직여야 누르기가 아니라 밀기로 본다. */
-const SWIPE_THRESHOLD = 24;
-
-/** 화면 양옆에 그리는 넘기기 화살표 (가운데 줄 기준, 오른쪽 화살표 모양. 왼쪽은 뒤집는다) */
+/** 화면 양옆에 그리는 넘기기 화살표 (오른쪽 화살표 모양. 왼쪽은 뒤집는다) */
 const ARROW_ROWS = ['#', '##', '###', '####', '#####', '####', '###', '##', '#'];
 
 function savedPosition(count: number): number {
@@ -58,10 +54,14 @@ function loadSource(preview: CutPreview): Promise<HTMLImageElement | HTMLVideoEl
     if (preview.kind === 'youtube') {
       const { large, fallback } = youtubeThumbnails(preview.videoId);
       image.crossOrigin = 'anonymous';
-      image.addEventListener('error', () => {
-        image.addEventListener('error', () => reject(new Error('image')), { once: true });
-        image.src = fallback;
-      }, { once: true });
+      image.addEventListener(
+        'error',
+        () => {
+          image.addEventListener('error', () => reject(new Error('image')), { once: true });
+          image.src = fallback;
+        },
+        { once: true },
+      );
       image.src = large;
     } else {
       image.addEventListener('error', () => reject(new Error('image')), { once: true });
@@ -95,111 +95,71 @@ function sourceToMask(source: HTMLImageElement | HTMLVideoElement, scratch: Canv
   }
 }
 
-function pressable(className: string, label: string): HTMLButtonElement {
+/** 화면에 보이지 않는 버튼. 3D 모델의 버튼과 같은 일을 하며, 스크린 리더와 Tab 키가 쓴다. */
+function hiddenButton(label: string): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = className;
   button.setAttribute('aria-label', label);
-  button.title = label;
   return button;
 }
 
-function part(className: string, tag = 'span'): HTMLElement {
-  const element = document.createElement(tag);
-  element.className = className;
-  return element;
-}
-
 /**
- * 납작한 요소에 두께를 준다: 같은 모양의 옆면 층을 뒤(-z)로 겹겹이 쌓는다.
- * 층 사이 간격과 개수는 CSS(`--depth`)가 아니라 여기서 정하고, 색은 `.handheld-layer`의 부모 클래스별 CSS가 정한다.
- */
-function extrude(element: HTMLElement, layers: number): HTMLElement {
-  for (let i = 1; i <= layers; i++) {
-    const layer = part('handheld-layer');
-    layer.style.setProperty('--k', String(i / layers));
-    element.append(layer);
-  }
-  return element;
-}
-
-/**
- * 메인 페이지의 휴대용 게임기 보기: 화면 가운데 게임기를 두고, 그 액정에 콘텐츠 미리 보기를 띄운다.
- * 미리 보기는 액정 해상도(160 × 144)로 줄여 어두운 픽셀과 빈 픽셀로만 그린다 (`lcdDither.ts`).
+ * 메인 페이지의 휴대용 게임기 보기: three.js로 만든 게임기 3D 모델(`handheld/graphics/`)을 책상 위에 비스듬히 눕혀 두고,
+ * 그 액정에 콘텐츠 미리 보기를 띄운다. 미리 보기는 액정 해상도(160 × 144)로 줄여 어두운 픽셀과 빈 픽셀로만 그린다.
  * 십자 버튼·B·화면 밀기·휠·화살표 키로 콘텐츠를 넘기고, 화면·A·START·Enter로 그 콘텐츠로 간다.
- * 돌려주는 함수를 부르면 입력과 영상 갱신을 멈춘다.
+ * 3D 모델 코드는 이 보기를 열 때 따로 내려받는다. 돌려주는 함수를 부르면 입력·영상 갱신·렌더러를 멈춘다.
  */
 export function showHandheld(root: HTMLElement): () => void {
   const contents: CutContent[] = newestFirst(loadContents(contentsData));
   const count = contents.length;
 
-  const stage = part('handheld-stage', 'nav');
+  const stage = document.createElement('nav');
+  stage.className = 'handheld-stage';
   stage.setAttribute('aria-label', '콘텐츠');
-  const device = part('handheld');
 
-  // 바닥 그림자와 몸체 두께, 위 테두리 홈과 전원 스위치 자리
-  const body = extrude(part('handheld-body'), 10);
-  device.append(part('handheld-shadow'), body, part('handheld-ridge'), part('handheld-switch'));
-
-  // 화면 테두리, 전원 불빛, 액정
-  const bezel = part('handheld-bezel');
-  const screenLink = document.createElement('a');
-  screenLink.className = 'handheld-screen';
-  screenLink.draggable = false;
-  const lcd = document.createElement('canvas');
-  lcd.width = LCD_WIDTH;
-  lcd.height = LCD_HEIGHT;
-  lcd.setAttribute('aria-hidden', 'true');
-  screenLink.append(lcd);
-  bezel.append(part('handheld-stripes'), part('handheld-led'), screenLink);
-
-  // 회사 상표 자리에는 이 블로그의 오림 글자 제목을 붙인다.
   const titleText = loadPageTitle(contentsData).replace(/\n/g, ' ');
-  const title = createRansomCanvas(titleText, { letterSize: 72 });
-  title.setAttribute('aria-label', titleText);
-  const badge = part('handheld-title', 'h1');
-  badge.append(title);
+  const heading = document.createElement('h1');
+  heading.className = 'handheld-a11y';
+  heading.textContent = titleText;
+  const titleCanvas = createRansomCanvas(titleText, { letterSize: 72 });
 
-  const dpad = part('handheld-dpad');
-  const dpadButtons = {
-    up: pressable('handheld-dpad-up', '이전 콘텐츠'),
-    down: pressable('handheld-dpad-down', '다음 콘텐츠'),
-    left: pressable('handheld-dpad-left', '이전 콘텐츠'),
-    right: pressable('handheld-dpad-right', '다음 콘텐츠'),
+  // 스크린 리더·키보드용: 지금 콘텐츠로 가는 링크와 버튼들 (보이지 않는다)
+  const screenLink = document.createElement('a');
+  const controls = {
+    prev: hiddenButton('이전 콘텐츠'),
+    next: hiddenButton('다음 콘텐츠'),
+    first: hiddenButton('처음 콘텐츠'),
   };
-  const cross = part('handheld-dpad-cross');
-  cross.append(extrude(part('handheld-dpad-bar is-vertical'), 6), extrude(part('handheld-dpad-bar is-horizontal'), 6), part('handheld-dpad-dimple'));
-  dpad.append(cross, ...Object.values(dpadButtons));
+  const a11y = document.createElement('div');
+  a11y.className = 'handheld-a11y';
+  a11y.append(heading, screenLink, controls.prev, controls.next, controls.first);
+  stage.append(a11y);
 
-  const buttonB = extrude(pressable('handheld-button is-b', '이전 콘텐츠'), 6);
-  const buttonA = extrude(pressable('handheld-button is-a', '콘텐츠 열기'), 6);
-  const select = extrude(pressable('handheld-pill is-select', '처음 콘텐츠'), 4);
-  const start = extrude(pressable('handheld-pill is-start', '콘텐츠 열기'), 4);
-  const speaker = part('handheld-speaker');
-  for (let i = 0; i < 6; i++) speaker.append(part('handheld-slot'));
-
-  device.append(bezel, badge, dpad, buttonB, buttonA, select, start, speaker);
-  stage.append(device);
-
-  // 액정 그리기: 마스크를 어두운 픽셀로 칠하고, 넘길 때는 옛 화면과 새 화면을 나란히 밀어 넣는다.
+  // 액정 텍스처: 픽셀 하나를 LCD_TEXEL 칸으로 키워 격자와 그림자를 넣는다.
+  const lcd = document.createElement('canvas');
+  lcd.width = LCD_WIDTH * LCD_TEXEL;
+  lcd.height = LCD_HEIGHT * LCD_TEXEL;
   const lcdContext = lcd.getContext('2d');
+  const pixels = lcdContext?.createImageData(lcd.width, lcd.height);
+  const background = lcdBackground(LCD_WIDTH, LCD_HEIGHT);
+
   const scratchCanvas = document.createElement('canvas');
   scratchCanvas.width = LCD_WIDTH;
   scratchCanvas.height = LCD_HEIGHT;
   const scratch = scratchCanvas.getContext('2d', { willReadFrequently: true });
-  const pixels = lcdContext?.createImageData(LCD_WIDTH, LCD_HEIGHT);
 
   const masks = new Map<number, Uint8Array>();
   const sources = new Map<number, Promise<HTMLImageElement | HTMLVideoElement | null>>();
   const blank = new Uint8Array(LCD_WIDTH * LCD_HEIGHT);
 
+  let view: HandheldView | null = null;
   let index = count > 0 ? savedPosition(count) : 0;
   let slide: { from: number; direction: number; startTime: number } | null = null;
   let frame = 0;
   let videoTimer = 0;
   let disposed = false;
 
-  const arrowPixel = (x: number, y: number, dark: boolean, mask: Uint8Array) => {
+  const setPixel = (mask: Uint8Array, x: number, y: number, dark: boolean) => {
     if (x >= 0 && x < LCD_WIDTH && y >= 0 && y < LCD_HEIGHT) mask[y * LCD_WIDTH + x] = dark ? 1 : 0;
   };
   /** 넘길 콘텐츠가 있는 쪽에 화살표를 얹는다. 둘레는 빈 픽셀로 비워 그림 위에서도 보이게 한다. */
@@ -215,18 +175,19 @@ export function showHandheld(root: HTMLElement): () => void {
         ARROW_ROWS.forEach((row, r) => {
           for (let c = 0; c < row.length; c++) {
             const x = side > 0 ? LCD_WIDTH - 4 - row.length + c : 3 + row.length - 1 - c;
-            if (pass === 'ink') arrowPixel(x, top + r, true, mask);
-            else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) arrowPixel(x + dx, top + r + dy, false, mask);
+            if (pass === 'ink') setPixel(mask, x, top + r, true);
+            else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) setPixel(mask, x + dx, top + r + dy, false);
           }
         });
       }
     }
   };
 
+  /** 지금 화면(넘기는 중이면 옛 화면과 새 화면을 나란히)을 액정 텍스처로 칠한다. */
   const paint = (now: number) => {
     if (!lcdContext || !pixels) return;
     const current = masks.get(index) ?? blank;
-    let composed = current;
+    let composed: Uint8Array;
     if (slide) {
       const t = Math.min(1, (now - slide.startTime) / SLIDE_MS);
       const eased = 1 - (1 - t) ** 3;
@@ -237,11 +198,10 @@ export function showHandheld(root: HTMLElement): () => void {
         for (let x = 0; x < LCD_WIDTH; x++) {
           // 다음 콘텐츠는 오른쪽에서, 이전 콘텐츠는 왼쪽에서 들어온다.
           const sx = slide.direction > 0 ? x + shift : x - shift;
-          const value =
+          composed[y * LCD_WIDTH + x] =
             sx >= 0 && sx < LCD_WIDTH
               ? previous[y * LCD_WIDTH + sx]
               : current[y * LCD_WIDTH + (slide.direction > 0 ? sx - LCD_WIDTH : sx + LCD_WIDTH)];
-          composed[y * LCD_WIDTH + x] = value;
         }
       }
       if (t >= 1) slide = null;
@@ -249,17 +209,9 @@ export function showHandheld(root: HTMLElement): () => void {
       composed = Uint8Array.from(current);
     }
     drawArrows(composed);
-    const data = pixels.data;
-    for (let i = 0; i < composed.length; i++) {
-      const o = i * 4;
-      if (composed[i]) {
-        data[o] = INK[0];
-        data[o + 1] = INK[1];
-        data[o + 2] = INK[2];
-        data[o + 3] = INK[3];
-      } else data[o + 3] = 0;
-    }
+    paintLcd(composed, LCD_WIDTH, LCD_HEIGHT, background, pixels.data);
     lcdContext.putImageData(pixels, 0, 0);
+    view?.lcdChanged();
   };
 
   const tick = (now: number) => {
@@ -268,6 +220,21 @@ export function showHandheld(root: HTMLElement): () => void {
   };
   const redraw = () => {
     if (!frame) frame = requestAnimationFrame(tick);
+  };
+
+  /** 지금 화면이 영상이면 일정한 간격으로 장면을 다시 읽어 그린다. */
+  const playVideo = () => {
+    window.clearInterval(videoTimer);
+    videoTimer = 0;
+    const shown = index;
+    void sources.get(shown)?.then((source) => {
+      if (disposed || shown !== index || !(source instanceof HTMLVideoElement) || !scratch) return;
+      void source.play().catch(() => {});
+      videoTimer = window.setInterval(() => {
+        masks.set(shown, sourceToMask(source, scratch));
+        redraw();
+      }, VIDEO_FRAME_MS);
+    });
   };
 
   /** 그 콘텐츠의 미리 보기를 불러와 마스크를 만든다. 한 번 불러온 것은 다시 쓴다. */
@@ -291,31 +258,17 @@ export function showHandheld(root: HTMLElement): () => void {
     sources.set(i, loading);
   };
 
-  /** 지금 화면이 영상이면 일정한 간격으로 장면을 다시 읽어 그린다. */
-  const playVideo = () => {
-    window.clearInterval(videoTimer);
-    videoTimer = 0;
-    const shown = index;
-    void sources.get(shown)?.then((source) => {
-      if (disposed || shown !== index || !(source instanceof HTMLVideoElement) || !scratch) return;
-      void source.play().catch(() => {});
-      videoTimer = window.setInterval(() => {
-        masks.set(shown, sourceToMask(source, scratch));
-        redraw();
-      }, VIDEO_FRAME_MS);
-    });
-  };
-
   const updateLink = () => {
     const content = contents[index];
     if (!content) {
       screenLink.removeAttribute('href');
+      screenLink.textContent = '';
       return;
     }
     const { href, external } = targetLink(content.open);
     screenLink.href = href;
-    screenLink.title = content.title;
-    screenLink.setAttribute('aria-label', content.title);
+    screenLink.textContent = content.title;
+    stage.title = content.title;
     if (external) {
       screenLink.target = '_blank';
       screenLink.rel = 'noopener noreferrer';
@@ -342,46 +295,53 @@ export function showHandheld(root: HTMLElement): () => void {
     if (count > 0) screenLink.click();
   };
 
-  // 누른 버튼은 잠깐 눌린 모양을 보여 준다 (키로 눌렀을 때도).
-  const flash = (button: HTMLElement) => {
-    button.classList.add('is-pressed');
-    window.setTimeout(() => button.classList.remove('is-pressed'), 140);
+  /** 게임기의 각 버튼이 하는 일 */
+  const ACTIONS: Record<HandheldControl, () => void> = {
+    left: () => goTo(index - 1),
+    up: () => goTo(index - 1),
+    b: () => goTo(index - 1),
+    right: () => goTo(index + 1),
+    down: () => goTo(index + 1),
+    select: () => goTo(0),
+    a: open,
+    start: open,
+    screen: open,
   };
-  const press = (button: HTMLElement, action: () => void) => {
-    button.addEventListener('click', () => {
-      flash(button);
-      action();
-    });
-  };
-  press(dpadButtons.left, () => goTo(index - 1));
-  press(dpadButtons.up, () => goTo(index - 1));
-  press(dpadButtons.right, () => goTo(index + 1));
-  press(dpadButtons.down, () => goTo(index + 1));
-  press(buttonB, () => goTo(index - 1));
-  press(select, () => goTo(0));
-  press(buttonA, open);
-  press(start, open);
+
+  controls.prev.addEventListener('click', () => {
+    view?.flash('left');
+    ACTIONS.left();
+  });
+  controls.next.addEventListener('click', () => {
+    view?.flash('right');
+    ACTIONS.right();
+  });
+  controls.first.addEventListener('click', () => {
+    view?.flash('select');
+    ACTIONS.select();
+  });
 
   const onKeyDown = (event: KeyboardEvent) => {
-    const keys: Record<string, [HTMLElement, () => void]> = {
-      ArrowLeft: [dpadButtons.left, () => goTo(index - 1)],
-      ArrowUp: [dpadButtons.up, () => goTo(index - 1)],
-      ArrowRight: [dpadButtons.right, () => goTo(index + 1)],
-      ArrowDown: [dpadButtons.down, () => goTo(index + 1)],
-      Home: [select, () => goTo(0)],
-      End: [dpadButtons.right, () => goTo(count - 1)],
+    const keys: Record<string, [HandheldControl, () => void]> = {
+      ArrowLeft: ['left', ACTIONS.left],
+      ArrowUp: ['up', ACTIONS.up],
+      ArrowRight: ['right', ACTIONS.right],
+      ArrowDown: ['down', ACTIONS.down],
+      Home: ['select', ACTIONS.select],
+      End: ['right', () => goTo(count - 1)],
     };
     const entry = keys[event.key];
     if (entry) {
       event.preventDefault();
-      flash(entry[0]);
+      view?.flash(entry[0]);
       entry[1]();
       return;
     }
-    // 화면 링크나 버튼에 포커스가 없을 때 Enter는 A 버튼이다.
-    if (event.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement) && document.activeElement !== screenLink) {
+    // 링크나 버튼에 포커스가 없을 때 Enter는 A 버튼이다.
+    const focused = document.activeElement;
+    if (event.key === 'Enter' && !(focused instanceof HTMLButtonElement) && focused !== screenLink) {
       event.preventDefault();
-      flash(buttonA);
+      view?.flash('a');
       open();
     }
   };
@@ -399,35 +359,6 @@ export function showHandheld(root: HTMLElement): () => void {
     wheelLock = performance.now() + SLIDE_MS;
   };
 
-  // 화면 밀기: 좌우로 밀면 넘기고, 민 뒤의 누르기는 버린다.
-  let swipe: { id: number; x: number; y: number } | null = null;
-  let suppressClick = false;
-  const onPointerDown = (event: PointerEvent) => {
-    if (!event.isPrimary) return;
-    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    suppressClick = false;
-  };
-  const onPointerUp = (event: PointerEvent) => {
-    if (!swipe || event.pointerId !== swipe.id) return;
-    const dx = event.clientX - swipe.x;
-    const dy = event.clientY - swipe.y;
-    swipe = null;
-    if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy)) {
-      suppressClick = true;
-      goTo(index - Math.sign(dx));
-    }
-  };
-  const onScreenClick = (event: MouseEvent) => {
-    if (suppressClick || count === 0) {
-      suppressClick = false;
-      event.preventDefault();
-    }
-  };
-
-  screenLink.addEventListener('pointerdown', onPointerDown);
-  screenLink.addEventListener('pointerup', onPointerUp);
-  screenLink.addEventListener('pointercancel', () => (swipe = null));
-  screenLink.addEventListener('click', onScreenClick);
   stage.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
 
@@ -440,12 +371,33 @@ export function showHandheld(root: HTMLElement): () => void {
   playVideo();
   redraw();
 
+  // 3D 모델(three.js)은 따로 내려받는다. WebGL을 못 쓰면 액정 그림만 평면으로 보여 준다.
+  void import('./handheld/graphics/handheldView')
+    .then(({ createHandheldView }) => {
+      if (disposed) return;
+      view = createHandheldView(stage, {
+        lcdCanvas: lcd,
+        titleCanvas,
+        onPress: (control) => ACTIONS[control](),
+        onSwipe: (direction) => goTo(index - direction),
+      });
+      view.lcdChanged();
+    })
+    .catch(() => {
+      if (disposed) return;
+      lcd.className = 'handheld-flat';
+      lcd.addEventListener('click', open);
+      stage.append(lcd);
+    });
+
   return () => {
     disposed = true;
     window.removeEventListener('keydown', onKeyDown);
     window.clearInterval(videoTimer);
     cancelAnimationFrame(frame);
     frame = 0;
+    view?.dispose();
+    view = null;
     for (const loading of sources.values())
       void loading.then((source) => {
         if (source instanceof HTMLVideoElement) source.pause();
