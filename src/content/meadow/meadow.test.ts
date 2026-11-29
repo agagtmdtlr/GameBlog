@@ -8,6 +8,7 @@ import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/li
 import { RAIN, rainVelocity } from './objects/rain';
 import { growScale, SKY_TVS, SkyTvField, skyTvAt } from './objects/skyTvs';
 import { Wind, windDirection, windStrength, WIND } from './objects/wind';
+import { FIRST_PERSON, FirstPersonCamera } from './firstPersonCamera';
 import { MEADOW_SPAWN, MeadowWorld } from './world';
 
 describe('초원 땅', () => {
@@ -328,5 +329,41 @@ describe('원경의 거인', () => {
       const feet = [segments[4].b, segments[8].b].map(heightOf);
       for (const f of feet) expect(Math.abs(f)).toBeLessThan(g.height * 0.08);
     }
+  });
+});
+
+describe('1인칭 카메라', () => {
+  /** 몸이 서 있는 땅(몸 중심에서 충돌 구 반지름만큼 아래)에서 눈까지의 높이 */
+  const eyeAboveGround = (eye: Vec3, body: Vec3) => length(sub(eye, MEADOW_CENTER)) - (length(sub(body, MEADOW_CENTER)) - PLAYER_RADIUS);
+
+  it('눈이 땅에서 사람 눈 높이에 있고, 캐릭터 모델을 그리지 않는다', () => {
+    const world = new MeadowWorld();
+    const camera = new FirstPersonCamera(world.player.position, MEADOW_CENTER, PLAYER_RADIUS);
+    expect(eyeAboveGround(camera.position, world.player.position)).toBeCloseTo(FIRST_PERSON.eyeHeight, 1);
+    expect(world.buildDrawList()).toHaveLength(0);
+    expect(camera.view.fovY).toBeCloseTo((FIRST_PERSON.fovDegrees * Math.PI) / 180, 6);
+  });
+
+  it('위아래로 보는 각이 막혀 있고, 마우스를 아래로 움직이면 아래를 본다', () => {
+    const camera = new FirstPersonCamera(MEADOW_SPAWN, MEADOW_CENTER, PLAYER_RADIUS);
+    const up = normalize(sub(MEADOW_SPAWN, MEADOW_CENTER));
+    camera.applyLook(0, 100);
+    expect(dot(camera.look, up)).toBeLessThan(0);
+    camera.applyLook(0, -100000);
+    expect(camera.pitch).toBeCloseTo(FIRST_PERSON.maxPitch, 6);
+    // 좌우로 돌아도 진행 방향은 땅에 접한다.
+    camera.applyLook(500, 0);
+    expect(dot(camera.forward, up)).toBeCloseTo(0, 6);
+  });
+
+  it('몸을 따라가며 높이는 부드럽게 맞춘다', () => {
+    const camera = new FirstPersonCamera(MEADOW_SPAWN, MEADOW_CENTER, PLAYER_RADIUS);
+    const body = meadowPoint(20, -10, PLAYER_RADIUS);
+    camera.follow(body, 1 / 60);
+    // 수평 자리는 바로 옮긴다.
+    const dir = normalize(sub(camera.position, MEADOW_CENTER));
+    expect(dot(dir, normalize(sub(body, MEADOW_CENTER)))).toBeCloseTo(1, 9);
+    for (let i = 0; i < 120; i++) camera.follow(body, 1 / 60);
+    expect(eyeAboveGround(camera.position, body)).toBeCloseTo(FIRST_PERSON.eyeHeight, 2);
   });
 });
