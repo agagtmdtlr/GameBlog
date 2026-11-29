@@ -15,6 +15,7 @@
  * - `open`: `{ "scene": "<씬 id>" }`(이 사이트의 3D 씬으로 들어감), `{ "game": "<게임 id>" }`(이 사이트의 미니 게임),
  *   `{ "youtube": "<영상 id>" }`, `{ "url": "https://..." }`(새 탭) 중 하나
  * - `title`: 화면에 글로 쓰지 않고 스크린 리더와 마우스 툴팁에만 쓴다.
+ * - `hidden`: `true`면 모양은 검사하되 메인 페이지에 놓지 않는다 (주소로는 그대로 열린다). 빼면 `false`.
  */
 
 export type CutPreview =
@@ -80,10 +81,13 @@ function readTarget(value: unknown, where: string): CutTarget {
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const DATE_TIME = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(T([01]\d|2[0-3]):[0-5]\d)?$/;
 
-/** `contents.json`의 콘텐츠 목록을 적힌 순서대로 읽는다. 모양이 틀리면 어디가 틀렸는지 알리는 오류를 던진다. */
+/**
+ * `contents.json`의 콘텐츠 목록을 적힌 순서대로 읽는다. 모양이 틀리면 어디가 틀렸는지 알리는 오류를 던진다.
+ * `hidden: true`인 콘텐츠도 검사하지만 돌려주지 않는다.
+ */
 export function loadContents(data: unknown): CutContent[] {
   if (!isRecord(data) || !Array.isArray(data.contents)) throw new Error('contents: { "contents": [ ... ] } 꼴이어야 합니다');
-  return data.contents.map((entry: unknown, i) => {
+  return data.contents.flatMap((entry: unknown, i) => {
     const where = `contents[${i}]`;
     if (!isRecord(entry)) throw new Error(`${where}: 객체여야 합니다`);
     if (typeof entry.title !== 'string' || entry.title.trim() === '') throw new Error(`${where}.title: 이름이 필요합니다`);
@@ -91,13 +95,15 @@ export function loadContents(data: unknown): CutContent[] {
     if (typeof entry.updated !== 'string' || !DATE_TIME.test(entry.updated))
       throw new Error(`${where}.updated: YYYY-MM-DD 또는 YYYY-MM-DDTHH:mm 이어야 합니다`);
     if (entry.updated.slice(0, 10) < entry.added) throw new Error(`${where}.updated: 더한 날(added)보다 앞설 수 없습니다`);
-    return {
+    if (entry.hidden !== undefined && typeof entry.hidden !== 'boolean') throw new Error(`${where}.hidden: true나 false여야 합니다`);
+    const content: CutContent = {
       title: entry.title,
       added: entry.added,
       updated: entry.updated,
       preview: readPreview(entry.preview, `${where}.preview`),
       open: readTarget(entry.open, `${where}.open`),
     };
+    return entry.hidden === true ? [] : [content];
   });
 }
 

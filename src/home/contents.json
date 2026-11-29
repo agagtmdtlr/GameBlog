@@ -19,6 +19,7 @@
       "title": "2048",
       "added": "2026-11-25",
       "updated": "2026-11-25T21:15",
+      "hidden": true,
       "preview": { "image": "2048.svg" },
       "open": { "game": "2048" }
     },
@@ -33,6 +34,7 @@
       "title": "뱀",
       "added": "2026-11-28",
       "updated": "2026-11-28T10:36",
+      "hidden": true,
       "preview": { "image": "snake.jpg" },
       "open": { "game": "snake" }
     },
@@ -47,6 +49,7 @@
       "title": "타워 뱀",
       "added": "2026-11-28",
       "updated": "2026-11-28T23:58",
+      "hidden": true,
       "preview": { "image": "tower-snake.jpg" },
       "open": { "game": "tower-snake" }
     }

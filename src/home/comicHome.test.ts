@@ -127,6 +127,12 @@ describe('컷 콘텐츠 (contents.json)', () => {
     }
   });
 
+  it('hidden: true인 콘텐츠는 메인 페이지에 놓지 않는다', () => {
+    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'a.png' }, open: { scene: 'planet' } };
+    const list = loadContents({ contents: [cut, { ...cut, title: 'h', hidden: true }, { ...cut, title: 'v', hidden: false }] });
+    expect(list.map((c) => c.title)).toEqual(['t', 'v']);
+  });
+
   it('누르면 갈 주소를 만든다', () => {
     expect(targetLink({ kind: 'scene', sceneId: 'planet' })).toEqual({ href: '?scene=planet', external: false });
     expect(targetLink({ kind: 'game', gameId: 'coloring' })).toEqual({ href: '?game=coloring', external: false });
@@ -146,6 +152,8 @@ describe('컷 콘텐츠 (contents.json)', () => {
     expect(() => loadContents({ contents: [{ ...cut, title: '' }] })).toThrow('contents[0].title');
     expect(() => loadContents({ contents: [{ ...cut, added: '11/28' }] })).toThrow('contents[0].added');
     expect(() => loadContents({ cuts: { a: cut } })).toThrow('contents');
+    expect(() => loadContents({ contents: [{ ...cut, hidden: 'yes' }] })).toThrow('contents[0].hidden');
+    expect(() => loadContents({ contents: [{ ...cut, hidden: true, added: '11/28' }] })).toThrow('contents[0].added');
     expect(() => loadContents({ contents: [{ ...cut, preview: { image: 'a.png', youtube: 'x' } }] })).toThrow(
       'contents[0].preview',
     );
