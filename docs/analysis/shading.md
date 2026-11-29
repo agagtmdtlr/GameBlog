@@ -31,12 +31,14 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 | `chunks.ts` | 공용 조각 목록 `SHADING_CHUNKS`와 `#include <shading/<이름>>` 줄을 푸는 `resolveShading` |
 | `chunks/color.glsl` | `acesFilm`, `linearToSrgb`, `srgbToLinear` |
 | `chunks/toon.glsl` | `toonShade(ndl, edges, levels)`(N·L을 경계 두 개에서 끊은 세 단계 밝기), `toonRim(n, view, ndl, edge, minLight)`(빛 쪽 가장자리 띠) |
+| `chunks/pbr.glsl` | `pbrF0`, `pbrDirect(n, v, l, base, metallic, roughness, lightColor)`(Cook-Torrance 직사광), `pbrAmbient(n, v, up, base, metallic, roughness, sky, ground)`(반구 앰비언트, 반사는 반사 방향의 반구 색과 밝은 지평선 띠). 선형 RGB (2026-11-29, PBR 스타일에서 뽑아냄) |
+| `chunks/surface.glsl` | 절차 재질: `surfacePattern(kind, p, n, axis, …)`이 나무·마루·종이·금속·회벽·천·돌 타일·잎·풀·유리·흙·나무껍질의 무늬 밝기·요철·거칠기·금속성을 만들고, `surfaceBump`가 화면 미분으로 법선을 기울인다. `surfaceNoise`, `surfaceFbm`, `surfacePlane`. 재질 번호는 `index.ts`의 `SURFACE_KINDS` (2026-11-29) |
 | `chunks/instancing.glsl` | `shadingModelMatrix()`(인스턴싱이면 조각 행렬을 곱한 모델 행렬), `shadingInstanceColor(fallback)` (three.js `ShaderMaterial` 정점 셰이더 전용) |
 | `uniforms.ts` | 재질 옵션의 값 타입. 배열은 복사하고, `Vector2`·`Vector3`는 그 객체를, `{ value }` 공유 uniform은 그대로 참조한다. 공유 uniform의 값은 `Vector2`·`Vector3`나 숫자 배열이어도 된다 (three.js가 배열을 vec2·vec3로 올린다). 그래서 튜닝 값 배열을 `{ value: 배열 }`로 넘기거나 `Tuning.uniform(페이지, 키)`를 넘기면 편집기에서 바꾼 값이 바로 보인다 |
 | `styles/toon/` | 툰 스타일 (`createToonMaterial`, `TOON_DEFAULTS`) |
 | `styles/outline/` | 외곽선 스타일 (`createOutlineMaterial`) |
 | `styles/pbr/` | PBR 스타일 (`createPbrMaterial`, `PBR_DEFAULTS`) |
-| `shading.test.ts` | 조각 풀기, 모르는 조각 예외, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 쓰는 조각이 모두 있음, 스타일 재질 uniform = 셰이더 선언, 공유 uniform 참조 |
+| `shading.test.ts` | 조각 풀기, 모르는 조각 예외, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 쓰는 조각이 모두 있음, 재질 번호마다 surface 무늬가 있음, 스타일 재질 uniform = 셰이더 선언, 공유 uniform 참조 |
 
 ## 스타일
 
@@ -46,7 +48,7 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 |---|---|---|---|
 | `toon` | N·L을 세 단계로 끊은 음영, 빛 쪽 가장자리 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir`(필수), `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
 | `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 선 그림 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수) |
-| `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬), 직사광 하나 + 하늘·땅 반구 앰비언트 | 선형 입력, ACES·sRGB 출력 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side` |
+| `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬, 계산은 `pbr` 조각), 직사광 하나 + 하늘·땅 반구 앰비언트(반사는 반사 방향, 지평선 띠) | 선형 입력, ACES·sRGB 출력 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side` |
 
 - 외곽선은 인스턴싱이 아니면 `normalMatrix`로 법선을 돌려, 늘인 상자도 테두리 방향이 맞다. 인스턴싱이면 `mat3(viewMatrix) * mat3(모델)`이다. 지오메트리는 꼭짓점을 합친 부드러운 법선을 가져야 모서리에서 끊기지 않는다 (`mergeVertices` 뒤 `computeVertexNormals`).
 - 외곽선은 같은 지오메트리를 툰 메시와 함께 한 번 더 그린다. 뒷면만 그리므로(`BackSide`) 앞의 툰 메시가 가운데를 덮는다.
@@ -74,7 +76,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 |---|---|
 | 뱀 (`games/snake/graphics/snakeView.ts`) | `toon`(바래기·번쩍임), `outline` |
 | 타워 뱀 (`games/towerSnake/graphics/towerSnakeView.ts`) | `toon`, `outline`. 사거리 원(`shaders/ring.*`)은 게임 셰이더 |
-| 색칠 놀이 (`games/coloring/graphics/houseView.ts`) | `outline`. 칠하기 셰이더(`shaders/paint.frag`)가 `toon` 조각의 `toonShade`(0.3, -0.1 / 1, 0.88, 0.76) |
+| 색칠 놀이 (`games/coloring/graphics/houseView.ts`) | `outline`. 칠하기 셰이더(`shaders/paint.frag`)가 `color`, `pbr`, `surface` 조각 (2026-11-29, 툰에서 PBR로) |
 | 엔진 툰·빌보드 (`engine/render/`) | `color` 조각 |
 | 초원 잔디·땅·텔레비전·거인 (`content/meadow/`) | `color` 조각 |
 | 행성 비눗방울 (`content/planet/`) | `color` 조각 |

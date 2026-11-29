@@ -11,6 +11,7 @@ import {
   lampFlicker,
   HOUSE,
   houseParts,
+  surfaceOf,
   houseWalls,
   insideWall,
   inRoom,
@@ -89,6 +90,22 @@ describe('집 배치', () => {
         expect(pose.bob).toBeGreaterThanOrEqual(0);
       }
     }
+  });
+});
+
+describe('재질', () => {
+  it('모든 조각에 재질이 있고, 나무·종이·금속 재질이 모두 쓰인다', () => {
+    const parts = houseParts();
+    for (const part of parts) expect(part.surface, part.name).toBe(surfaceOf(part.name));
+    const used = new Set(parts.map((p) => p.surface));
+    for (const surface of ['wood', 'planks', 'paper', 'metal', 'fabric', 'glass'] as const) expect(used).toContain(surface);
+    expect(surfaceOf('floor')).toBe('planks');
+    expect(surfaceOf('lampPoleLeft')).toBe('metal');
+    expect(surfaceOf('books')).toBe('paper');
+  });
+
+  it('규칙에 없는 이름은 예외를 던진다', () => {
+    expect(() => surfaceOf('spaceship')).toThrow(/spaceship/);
   });
 });
 

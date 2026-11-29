@@ -33,6 +33,25 @@ export type PartOwner =
   /** 문 경첩에 붙어 열릴 때 돈다 */
   | { readonly kind: 'door' };
 
+/**
+ * 조각의 재질 (PBR, 공용 조각 shading/surface의 절차 무늬). 칠하면 칠한 색의 그 재질이 된다.
+ * 칠하기 전에는 종이 위에 재질 무늬가 옅게 비친다.
+ */
+export type Surface =
+  | 'plain'
+  | 'wood'
+  | 'planks'
+  | 'paper'
+  | 'metal'
+  | 'plaster'
+  | 'fabric'
+  | 'stone'
+  | 'foliage'
+  | 'grass'
+  | 'glass'
+  | 'clay'
+  | 'bark';
+
 export interface PaintPart {
   /** 개발·문서용 이름 */
   readonly name: string;
@@ -46,6 +65,39 @@ export interface PaintPart {
   readonly glow?: boolean;
   /** 테두리 선을 두르지 않는다 (아주 크거나 납작한 면) */
   readonly noOutline?: boolean;
+  /** 재질 (`houseParts`가 이름으로 정한다, `SURFACE_RULES`) */
+  readonly surface?: Surface;
+}
+
+/** 조각 이름 → 재질. 위에서부터 처음 맞는 규칙을 쓴다. */
+export const SURFACE_RULES: readonly (readonly [RegExp, Surface])[] = [
+  [/^(sky|sun)$/, 'plain'],
+  [/^(ground|yard)$/, 'grass'],
+  [/^walkway$/, 'stone'],
+  [/^facade$/, 'plaster'],
+  [/^roof$/, 'metal'],
+  [/^(door|doorFrame|sign|bench|bookshelf|table\w*|chair\w*)$/, 'wood'],
+  [/^awning$/, 'fabric'],
+  [/^window/, 'glass'],
+  [/^(planter\w*|plantPot)$/, 'clay'],
+  [/^(flowers\w*|crown\d|plantLeaves)$/, 'foliage'],
+  [/^(lampPole\w*|mailbox|standPole|clock|pictureFrame)$/, 'metal'],
+  [/^lampHead/, 'glass'],
+  [/^trunk\d$/, 'bark'],
+  [/^person\dBody$/, 'fabric'],
+  [/^person\dHead$/, 'clay'],
+  [/^floor$/, 'planks'],
+  [/^ceiling$/, 'plaster'],
+  [/^wall/, 'paper'],
+  [/^(rug|sofa|cushion\w*|standShade)$/, 'fabric'],
+  [/^(books|picture)$/, 'paper'],
+];
+
+/** 조각 이름의 재질. 규칙에 없으면 예외 (새 조각을 더하면 규칙도 더한다) */
+export function surfaceOf(name: string): Surface {
+  const rule = SURFACE_RULES.find(([pattern]) => pattern.test(name));
+  if (!rule) throw new Error(`재질 규칙 없음: ${name}`);
+  return rule[1];
 }
 
 /** 건물: 바깥 크기(너비 x, 깊이 z), 벽 높이, 벽 두께 */
@@ -320,7 +372,7 @@ function insideParts(): PaintPart[] {
 
 /** 칠할 조각 목록. 순서가 영역 번호(1부터)가 된다. */
 export function houseParts(): PaintPart[] {
-  return [...outsideParts(), ...insideParts()];
+  return [...outsideParts(), ...insideParts()].map((part) => ({ ...part, surface: surfaceOf(part.name) }));
 }
 
 /** 조각마다 이웃 (영역 번호, `ColoringState`에 넘긴다): 같은 무리끼리 */

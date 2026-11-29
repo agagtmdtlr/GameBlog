@@ -7,6 +7,25 @@ import { PBR_FRAGMENT_SHADER, PBR_VERTEX_SHADER } from './styles/pbr/pbrMaterial
 import { TOON_FRAGMENT_SHADER, TOON_VERTEX_SHADER } from './styles/toon/toonMaterial';
 
 export { resolveShading, SHADING_CHUNKS, type ShadingChunk } from './chunks';
+
+/** 공용 조각 shading/surface의 재질 번호 (`surfacePattern`의 kind) */
+export const SURFACE_KINDS = {
+  plain: 0,
+  wood: 1,
+  planks: 2,
+  paper: 3,
+  metal: 4,
+  plaster: 5,
+  fabric: 6,
+  stone: 7,
+  foliage: 8,
+  grass: 9,
+  glass: 10,
+  clay: 11,
+  bark: 12,
+} as const;
+
+export type SurfaceKind = keyof typeof SURFACE_KINDS;
 export * from './uniforms';
 export { createToonMaterial, TOON_DEFAULTS, type ToonOptions } from './styles/toon/toonMaterial';
 export { createOutlineMaterial, type OutlineOptions } from './styles/outline/outlineMaterial';

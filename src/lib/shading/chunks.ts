@@ -1,6 +1,8 @@
 import colorGlsl from './chunks/color.glsl?raw';
 import toonGlsl from './chunks/toon.glsl?raw';
 import instancingGlsl from './chunks/instancing.glsl?raw';
+import pbrGlsl from './chunks/pbr.glsl?raw';
+import surfaceGlsl from './chunks/surface.glsl?raw';
 
 /**
  * 공용 GLSL 조각. 셰이더 원문에 `#include <shading/<이름>>` 줄을 쓰고 `resolveShading`으로 풀어 쓴다.
@@ -13,6 +15,10 @@ export const SHADING_CHUNKS = {
   toon: toonGlsl,
   /** `shadingModelMatrix`, `shadingInstanceColor` (three.js `ShaderMaterial` 정점 셰이더 전용) */
   instancing: instancingGlsl,
+  /** `pbrF0`, `pbrDirect`(Cook-Torrance 직사광), `pbrAmbient`(반구 앰비언트와 반사). 선형 RGB */
+  pbr: pbrGlsl,
+  /** `surfacePattern`(나무·종이·금속 등 절차 재질), `surfaceBump`(화면 미분 범프), `surfaceNoise`, `surfaceFbm`, `surfacePlane` */
+  surface: surfaceGlsl,
 } as const;
 
 export type ShadingChunk = keyof typeof SHADING_CHUNKS;
