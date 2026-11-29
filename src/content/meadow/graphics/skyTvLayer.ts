@@ -8,11 +8,13 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
+  NormalBlending,
   RawShaderMaterial,
   Sphere,
   Vector2,
   Vector3,
   type BufferGeometry,
+  type WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import skyTvVert from '../shaders/skyTv.vert?raw';
@@ -21,6 +23,8 @@ import { resolveShading } from '../../../lib/shading';
 import skyTvGlowVert from '../shaders/skyTvGlow.vert?raw';
 import skyTvGlowFrag from '../shaders/skyTvGlow.frag?raw';
 import tvSignalGlsl from '../shaders/tvSignal.glsl?raw';
+import skyTvStringVert from '../shaders/skyTvString.vert?raw';
+import skyTvStringFrag from '../shaders/skyTvString.frag?raw';
 import type { Vec3 } from '../../../engine/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
@@ -51,6 +55,34 @@ const SCREEN_GLSL = (() => {
 const vec2 SCREEN_HALF = vec2(${glslNumber(width / 2)}, ${glslNumber(height / 2)});
 `;
 })();
+/**
+ * 텔레비전을 매단 줄 (2026-11-29 사용자 요청). 몸통 윗면 가운데에서 하늘로 `length`만큼 곧게 올라간다.
+ * 가장 높은 텔레비전(땅 위 58)도 줄 끝이 안개 너머 하늘로 사라지도록 길다. `width`는 월드 굵기이고,
+ * 멀어서 화면에서 `minPixels`보다 가늘어지면 그 폭으로 넓히고 조금 옅게 한다. 젖은 렌즈 흐림(밉맵 2.5단계)에
+ * 묻히지 않도록 굵게 두었다. `segments`는 줄을 나누는 마디 수다.
+ */
+const STRING = { length: 220, width: 0.2, minPixels: 3, segments: 24, color: [0.02, 0.02, 0.022] as Vec3 };
+/** 줄을 묶는 자리 (내린 뒤의 텔레비전 좌표): 몸통 윗면 가운데 */
+const STRING_GLSL = `const vec3 STRING_ATTACH = vec3(0.0, ${glslNumber(0.5 - CABINET_CENTER_Y)}, 0.0);
+`;
+
+/** 줄 띠 지오메트리. x는 폭 방향 -1~1, y는 묶인 곳 0 ~ 하늘 끝 1. 가까운 아래쪽을 촘촘히 나눈다. */
+function stringGeometry(): InstancedBufferGeometry {
+  const { segments } = STRING;
+  const corners: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    const y0 = (i / segments) ** 2;
+    const y1 = ((i + 1) / segments) ** 2;
+    corners.push(-1, y0, 1, y0, 1, y1, -1, y0, 1, y1, -1, y1);
+  }
+  const geometry = new InstancedBufferGeometry();
+  // three.js는 `position` 속성의 개수로 그릴 정점 수를 정한다. 2성분이라 경계 구를 미리 둔다.
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(corners), 2));
+  geometry.boundingSphere = new Sphere();
+  geometry.instanceCount = 0;
+  return geometry;
+}
+
 /** 정점 셰이더 앞에 붙이는 공용 식 (화면 자리, 회전, 둥실거림, 방송 빛) */
 const VERTEX_PRELUDE = SCREEN_GLSL + tvSignalGlsl;
 
@@ -89,12 +121,15 @@ function tvGeometry(): BufferGeometry {
 /**
  * 하늘 텔레비전을 모두 모아 한 번에 그린다. 지금 떠 있는 텔레비전(`MeadowWorld.skyTvList`)을 프레임마다 인스턴스 속성으로 옮긴다.
  * 스폰된 텔레비전은 `growScale`로 커지며 나타난다. 둥실거림과 화면의 방송 빛은 셰이더가 시간으로 정한다.
- * 텔레비전 본체와 화면 앞 빛 번짐(가산 혼합) 두 메시가 같은 인스턴스 속성을 쓴다.
+ * 텔레비전 본체, 텔레비전을 하늘에 매단 줄, 화면 앞 빛 번짐(가산 혼합) 세 메시가 같은 인스턴스 속성을 쓴다.
  */
 export class SkyTvLayer implements RenderLayer {
   readonly object = new Group();
   private readonly tvMesh: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   private readonly glowMesh: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  private readonly stringMesh: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  private readonly bufferSize = new Vector2();
+  private fovY = 1;
   private tvs: readonly SkyTv[] = [];
   private time = 0;
   private capacity = 0;
@@ -153,7 +188,38 @@ ${SCREEN_GLSL}`),
       }),
     );
     this.glowMesh.frustumCulled = false;
-    this.object.add(this.tvMesh, this.glowMesh);
+    this.stringMesh = new Mesh(
+      stringGeometry(),
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        vertexShader: VERTEX_PRELUDE + STRING_GLSL + skyTvStringVert,
+        fragmentShader: resolveShading(skyTvStringFrag),
+        uniforms: {
+          uCameraPos: material.uniforms.uCameraPos,
+          uTime: material.uniforms.uTime,
+          uLightColor: material.uniforms.uLightColor,
+          uSkyColor: material.uniforms.uSkyColor,
+          uFogColor: material.uniforms.uFogColor,
+          uFogRange: material.uniforms.uFogRange,
+          uAlbedo: { value: new Vector3(...STRING.color) },
+          uLength: { value: STRING.length },
+          uWidth: { value: STRING.width },
+          uMinPixels: { value: STRING.minPixels },
+          uPixelSize: { value: 0.001 },
+        },
+        side: DoubleSide,
+        transparent: true,
+        depthWrite: false,
+        blending: NormalBlending,
+      }),
+    );
+    this.stringMesh.frustumCulled = false;
+    // 한 픽셀의 크기는 그리는 순간 렌더러의 그리기 버퍼 높이로 정한다.
+    this.stringMesh.onBeforeRender = (renderer: WebGLRenderer) => {
+      renderer.getDrawingBufferSize(this.bufferSize);
+      this.stringMesh.material.uniforms.uPixelSize.value = (2 * Math.tan(this.fovY / 2)) / Math.max(1, this.bufferSize.y);
+    };
+    this.object.add(this.tvMesh, this.stringMesh, this.glowMesh);
     this.ensureCapacity(INITIAL_CAPACITY);
   }
 
@@ -165,6 +231,7 @@ ${SCREEN_GLSL}`),
 
   update({ camera, environment }: { camera: CameraView; environment: Environment }): void {
     const u = this.tvMesh.material.uniforms;
+    this.fovY = camera.fovY;
     u.uCameraPos.value.fromArray(camera.position);
     u.uLightDir.value.fromArray(environment.lightDirection);
     u.uLightColor.value.fromArray(environment.lightColor);
@@ -196,11 +263,12 @@ ${SCREEN_GLSL}`),
     }
     this.tvMesh.geometry.instanceCount = tvs.length;
     this.glowMesh.geometry.instanceCount = tvs.length;
+    this.stringMesh.geometry.instanceCount = tvs.length;
     this.object.visible = tvs.length > 0;
   }
 
   dispose(): void {
-    for (const mesh of [this.tvMesh, this.glowMesh]) {
+    for (const mesh of [this.tvMesh, this.glowMesh, this.stringMesh]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
@@ -217,6 +285,7 @@ ${SCREEN_GLSL}`),
       attribute.setUsage(DynamicDrawUsage);
       this.tvMesh.geometry.setAttribute(name, attribute);
       this.glowMesh.geometry.setAttribute(name, attribute);
+      this.stringMesh.geometry.setAttribute(name, attribute);
       attributes[name] = attribute;
     }
     this.attributes = attributes;
