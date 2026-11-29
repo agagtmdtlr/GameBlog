@@ -23,6 +23,7 @@ import {
   PerspectiveCamera,
   RawShaderMaterial,
   Scene,
+  LinearSRGBColorSpace,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -41,7 +42,8 @@ import { resolveShading } from '../../lib/shading/chunks';
 import { assignUniform } from './uniforms';
 import { BillboardBatch } from './billboardRenderer';
 import type { BillboardImage, BillboardImageDef } from './billboard';
-import type { Graphics, RenderLayer } from './graphics';
+import type { Graphics, PostProcess, RenderLayer } from './graphics';
+import { PostProcessPass } from './postProcess';
 import { VideoScreenLayer, type VideoScreenPlacement, type YouTubeScreen } from './videoScreenLayer';
 
 type Uniforms = Record<string, IUniform>;
@@ -96,6 +98,8 @@ export class Renderer implements Graphics {
   private readonly layoutChecks = new WeakMap<BufferGeometry, Map<ShaderKind, boolean>>();
   /** 풀의 메시마다 스키닝 결과를 쓰는 지오메트리. 메시가 그리는 스킨 메시 종류가 바뀌면 새로 만든다. */
   private readonly skinned = new Map<ShaderMesh, { kind: MeshKind; source: SkinSource; base: BufferGeometry; geometry: BufferGeometry }>();
+  /** 화면 전체 후처리. 없으면 메인 패스를 화면에 바로 그린다. */
+  private post: PostProcessPass | null = null;
   /** 영상 화면 자리를 뚫는 메시 */
   private readonly videoHoles: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
   /** 이미 알린 문제. 같은 문제는 한 번만 알린다. */
@@ -220,6 +224,11 @@ export class Renderer implements Graphics {
     this.layers.push({ layer, scene });
   }
 
+  setPostProcess(post: PostProcess | null): void {
+    this.post?.dispose();
+    this.post = post ? new PostProcessPass(post) : null;
+  }
+
   /**
    * 등록한 메시 `screenMesh`를 `model` 자리에 놓고 색과 알파 0으로 덮어써 캔버스에 구멍을 낸다. 구멍은 불투명한
    * 장면 뒤에 같은 깊이로 그리므로 화면 앞의 물체는 구멍을 가린다. 영상은 `place`에 맞춰 캔버스 뒤에 놓는다.
@@ -257,6 +266,7 @@ export class Renderer implements Graphics {
     }
     this.videoHoles.length = 0;
     this.videoLayer.clear();
+    this.setPostProcess(null);
     this.setSkybox(null);
     this.billboards.setImages({});
     for (const { geometry } of this.skinned.values()) geometry.dispose();
@@ -311,10 +321,13 @@ export class Renderer implements Graphics {
     r.render(this.scene, this.lightCamera);
     this.scene.overrideMaterial = null;
 
-    // 2. 메인 패스
-    r.setRenderTarget(null);
+    // 2. 메인 패스. 후처리가 있으면 렌더 타깃에 그린다.
+    const post = this.post;
+    r.setRenderTarget(post ? post.begin(r) : null);
     const bg = frame.environment.background;
-    r.setClearColor(this.clearColor.setRGB(bg[0], bg[1], bg[2], SRGBColorSpace), 1);
+    // 화면에서는 three.js가 지우기 색을 sRGB로 바꿔 쓰고, 렌더 타깃에서는 작업 색 공간(선형) 값을 그대로 쓴다.
+    // 렌더 타깃에도 화면 출력값이 담기도록 배경색을 선형 값인 척 넘긴다.
+    r.setClearColor(this.clearColor.setRGB(bg[0], bg[1], bg[2], post ? LinearSRGBColorSpace : SRGBColorSpace), 1);
     r.clear();
     // 내장 배경 셰이더는 깊이를 쓰지 않으므로 그 위에 무엇이든 그려진다.
     if (this.skyScene.background) r.render(this.skyScene, this.camera);
@@ -322,7 +335,14 @@ export class Renderer implements Graphics {
     // 빌보드는 반투명 가장자리가 있으므로 불투명한 장면 뒤에 그린다. 깊이 검사로 앞의 물체가 그 뒤를 가린다.
     r.render(this.billboardScene, this.camera);
     // 콘텐츠 층. 깊이를 쓰지 않는 가산 혼합 층은 빌보드보다 먼저 그리면 뒤의 빌보드가 덮는다.
-    for (const { scene } of this.layers) r.render(scene, this.camera);
+    for (const { layer, scene } of this.layers) if (!post || !layer.overlay) r.render(scene, this.camera);
+    if (post) {
+      // 후처리로 화면에 옮기고, 덧그리는 층을 그 위에 그린다.
+      r.setRenderTarget(null);
+      post.draw(r);
+      r.clearDepth();
+      for (const { layer, scene } of this.layers) if (layer.overlay) r.render(scene, this.camera);
+    }
     // 3. 캔버스 뒤의 HTML 영상 화면을 같은 카메라로 놓는다.
     this.videoLayer.render(this.camera);
   }

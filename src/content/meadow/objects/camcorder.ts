@@ -24,6 +24,11 @@ export const CAMCORDER = {
   flicker: 0.035,
   /** 번개가 치면 노출 눈금 표시가 이만큼(HUD 단위) 위로 튄다 */
   exposureKick: 55,
+  /**
+   * 렌즈 왜곡 (2026-11-29 사용자 요청). 가장자리로 갈수록 화면이 눌리는 배럴 왜곡이고, 가운데는 거의 곧다.
+   * `edge`는 반지름⁴ 항의 세기, `chroma`는 가장자리 색 번짐(빨강은 바깥, 파랑은 안쪽에서 읽는다)의 세기다. `lensSourceScale` 참고.
+   */
+  lens: { edge: 0.1, chroma: 0.006 },
 };
 
 /** 녹화 시간 `HH:MM:SS`. 99시간이 넘으면 다시 0부터 센다. */
@@ -69,4 +74,14 @@ export function hudTextRects(w: number, h: number): Record<HudText, HudRect> {
     hd: [right - 48, bottom + 26 + 10, 48, 24],
     '4k': [right - 48, bottom + 26 + 10 + 24 + 8, 48, 24],
   };
+}
+
+/**
+ * 렌즈 왜곡: 화면의 한 점이 장면의 어디를 읽는지. 화면 가운데에서의 거리 제곱 `r2`(화면 모서리가 1)에 대해
+ * 가운데 기준 좌표에 곱하는 배율이다. 모서리는 모서리를 읽어(배율 1) 화면 밖을 읽지 않고, 안쪽일수록 조금 확대되며,
+ * 반지름⁴ 항이라 가운데는 거의 고르게 확대되고 가장자리만 눌린다. 셰이더(`shaders/lens.frag`)도 같은 식이다.
+ */
+export function lensSourceScale(r2: number): number {
+  const k = CAMCORDER.lens.edge;
+  return (1 + k * r2 * r2) / (1 + k);
 }

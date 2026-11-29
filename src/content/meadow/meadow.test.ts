@@ -3,7 +3,7 @@ import { dot, length, normalize, sub, type Vec3 } from '../../engine/math';
 import { groundNormal, groundRadius } from '../../engine/physics/collision';
 import { PLAYER_RADIUS } from '../common/character/player';
 import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
-import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn } from './objects/camcorder';
+import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, lensSourceScale, recDotOn } from './objects/camcorder';
 import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
@@ -403,5 +403,23 @@ describe('캠코더 화면', () => {
         expect(y + rh).toBeLessThan(h - m);
       }
     }
+  });
+});
+
+describe('렌즈 왜곡', () => {
+  it('모서리는 모서리를 읽고, 가운데는 거의 고르며, 가장자리로 갈수록 눌린다', () => {
+    expect(lensSourceScale(1)).toBeCloseTo(1, 9);
+    // 화면 밖을 읽지 않는다: 읽는 반지름이 늘 화면 안이고 바깥으로 갈수록 커진다.
+    let previous = 0;
+    for (let r = 0.05; r <= 1; r += 0.05) {
+      const source = r * lensSourceScale(r * r);
+      expect(source).toBeLessThanOrEqual(1 + 1e-9);
+      expect(source).toBeGreaterThan(previous);
+      previous = source;
+    }
+    // 가운데 절반은 배율이 1% 안에서만 바뀐다 (거의 곧다).
+    expect(lensSourceScale(0.25) / lensSourceScale(0)).toBeLessThan(1.01);
+    // 가장자리는 확실히 눌린다.
+    expect(lensSourceScale(1) / lensSourceScale(0)).toBeCloseTo(1 + CAMCORDER.lens.edge, 9);
   });
 });

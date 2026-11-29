@@ -14,6 +14,23 @@ export interface RenderLayer {
   /** 그리기 직전에 프레임마다 부른다. 자기 uniform과 인스턴스 속성을 채운다. */
   update(view: { camera: CameraView; environment: Environment }): void;
   dispose?(): void;
+  /**
+   * 화면에 덧그리는 층(HUD 같은 것)이면 `true`. 후처리(`setPostProcess`)가 있으면 후처리 뒤에 화면에 바로 그려 왜곡되지 않는다.
+   * 후처리가 없으면 다른 층과 같이 더한 순서대로 그린다.
+   */
+  readonly overlay?: boolean;
+}
+
+/**
+ * 화면 전체 후처리. 메인 패스(배경, 장면, 빌보드, `overlay`가 아닌 층)를 렌더 타깃에 그린 뒤 이 조각 셰이더로 화면에 옮긴다.
+ * 셰이더는 GLSL3이고, 엔진이 `in vec2 vUv`(0~1 화면 좌표)와 `uniform sampler2D uScene`(메인 패스 결과, 화면 출력값),
+ * `uniform vec2 uResolution`(그리기 버퍼 픽셀 크기)을 준다. 셰이더가 이 둘을 선언하고 `out vec4`로 쓴다.
+ * 캔버스 알파(영상 화면 구멍)를 지키려면 읽은 알파를 그대로 쓴다.
+ */
+export interface PostProcess {
+  fragmentShader: string;
+  /** 셰이더의 다른 uniform. 콘텐츠가 `value`를 바꾸면 다음 프레임에 반영된다. */
+  uniforms?: Record<string, { value: unknown }>;
 }
 
 /**
@@ -44,6 +61,8 @@ export interface Graphics {
   setSkybox(faces: readonly HTMLCanvasElement[] | null): void;
   /** 콘텐츠의 셰이더로 그리는 층을 더한다. */
   addLayer(layer: RenderLayer): void;
+  /** 화면 전체 후처리를 정한다. `null`이면 끈다. 씬을 바꾸면 꺼진다. */
+  setPostProcess(post: PostProcess | null): void;
   /**
    * 등록한 메시 `screenMesh`를 `model` 자리에 놓고 그 자리의 캔버스를 뚫어, 캔버스 뒤의 YouTube 영상이 보이게 한다.
    * 영상은 `place`에 맞춰 놓는다.
