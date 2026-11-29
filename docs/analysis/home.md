@@ -1,10 +1,10 @@
-# 메인 페이지 (코믹 프레임) 분석
+# 메인 페이지 (코믹 프레임, 카드 목록) 분석
 
-사이트 첫 화면인 코믹 프레임 페이지의 구조, 컷 배치와 콘텐츠를 바꾸는 방법을 정리한 문서다.
+사이트 첫 화면인 메인 페이지의 구조를 정리한 문서다. 코믹 프레임 보기의 컷 배치와 콘텐츠를 바꾸는 방법, 아치형 카드 목록 보기를 다룬다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "메인 페이지"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위에서 추가)
+- **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위에서 추가). 카드 목록 보기는 `feature/card-list` (2026-11-29, 커밋 `bc56790` 위에서 추가)
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
@@ -14,8 +14,10 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 ## 흐름
 
 ```
-/ (주소에 ?scene= 없음) ── main.ts ── home/comicPage.ts: 코믹 프레임을 그린다. WebGL·엔진·씬 코드는 내려받지 않는다
-   │ 컷 클릭
+/ (주소에 ?scene= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다. WebGL·엔진·씬 코드는 내려받지 않는다
+   │   ├─ comicPage.ts    코믹 프레임 (기본)
+   │   └─ cardListPage.ts 아치형 카드 목록
+   │ 컷·카드 클릭
    ├─ open.scene  → ?scene=<id>  ── main.ts가 engine/app.ts와 content/를 동적으로 불러와 그 씬을 올린다
    ├─ open.game   → ?game=<id>   ── main.ts가 games/를 동적으로 불러와 미니 게임을 연다 ([coloring.md](coloring.md))
    ├─ open.youtube → https://www.youtube.com/watch?v=<id> (새 탭)
@@ -34,10 +36,15 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/comicLayout.ts` | 컷 배치 `COMIC_LAYOUT`(페이지 크기, 바깥 여백, 컷 사이 여백, 제목 띠 높이, 컷 다각형), 볼록 다각형 줄이기(`insetPolygon`), 종이 좌표로 옮기기(`placeCuts`). DOM 없음 |
 | `src/home/contents.json` | 페이지 제목(`title`, 영어)과 컷 id마다 넣을 콘텐츠 |
 | `src/home/comicContents.ts` | `contents.json` 읽기·검사(`loadCutContents`), 누르면 갈 주소(`targetLink`), YouTube 썸네일 주소. DOM 없음 |
-| `src/home/comicPage.ts` | DOM 그리기 (`showComicPage`) |
+| `src/home/homePage.ts` | 보기 고르기와 보기 바꾸기 버튼 (`showHomePage`). 고른 보기는 `localStorage`의 `gameblog.homeView`(`comic`·`cards`)에 둔다 |
+| `src/home/comicPage.ts` | 코믹 프레임 DOM 그리기 (`showComicPage`, 화면 크기 감시를 멈추는 함수를 돌려준다) |
+| `src/home/cardArc.ts` | 카드 목록의 아치 배치 계산(`arcLayout`, `cardPose`), 끌기를 놓을 때 멈출 카드(`snapIndex`), 끝을 넘긴 끌기(`rubberBand`). DOM 없음 |
+| `src/home/cardListPage.ts` | 카드 목록 DOM 그리기와 휠·끌기·키 입력 (`showCardList`) |
+| `src/home/previewMedia.ts` | 미리 보기 그림·영상·YouTube 썸네일 요소 (`previewElement`). 컷과 카드가 함께 쓴다 |
 | `src/home/previews/` | 컷 미리 보기 그림·영상 파일 |
-| `src/home/comicHome.test.ts` | 배치와 콘텐츠 검사 |
-| `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일 |
+| `src/home/comicHome.test.ts` | 컷 배치와 콘텐츠 검사 |
+| `src/home/cardArc.test.ts` | 카드 아치 배치·멈출 카드·정렬 검사 |
+| `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일, 카드 목록(`.card-list`, `.arc-card`)과 보기 바꾸기 버튼(`.home-view-toggle`) 스타일 |
 
 ## 컷 배치 (`comicLayout.ts`)
 
@@ -108,6 +115,21 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 - 컷은 컷 상자 크기의 `<a>`(콘텐츠 없음은 `<div>`)에 `clip-path: polygon(...)`을 걸어 모양을 낸다. 누르는 영역도 다각형 안으로 잘린다.
 - 테두리는 `clip-path`에 잘리지 않게 종이 위에 SVG 다각형으로 따로 그린다 (`vector-effect: non-scaling-stroke`, 3px). 마우스를 올리거나 키보드로 고른 컷은 테두리가 주황으로 굵어지고 그림이 살짝 커진다.
 
+## 카드 목록 보기 (`cardArc.ts`, `cardListPage.ts`)
+
+사용자가 보여 준 타로 카드 그림을 따라 2026-11-29에 더했다. 오른쪽 아래 둥근 버튼(`.home-view-toggle`)이 코믹 프레임과 카드 목록을 오간다. 버튼에는 바꿀 보기의 그림(부채꼴 카드 셋, 사선으로 나눈 컷)을 그린다.
+
+- **순서:** `contents.json`의 콘텐츠를 `newestFirst`로 최근에 더한 것부터 늘어놓는다. 맨 앞(왼쪽 끝)이 가장 최근 콘텐츠다. 컷 수 제한이 없어 콘텐츠를 모두 보여 준다.
+- **카드:** 비율 0.7(`CARD_ASPECT`)의 종이색 카드 안에 둥근 그림 칸을 두고, 그림 칸의 왼쪽 위·오른쪽 아래 모서리에 홈을 파서 가는 곳 표시를 그린다 (씬은 고리 행성, 미니 게임은 네 갈래 별, YouTube는 재생 삼각형, 외부 주소는 화살표). 제목 글은 쓰지 않고 `title`·`aria-label`에만 둔다. 위에는 코믹 프레임과 같은 오림 글자 제목을 한 줄로 둔다.
+- **배치 (`arcLayout`):** 카드 높이는 화면 높이의 58%, 좁은 화면에서는 카드 너비가 화면 너비의 72%를 넘지 않게 정한다. 카드 중심은 반지름 `카드 높이 × 1.7`인 원 위에 놓이고, 원의 맨 위(화면 가로 가운데, 높이 56%)가 포커스 자리다. 이웃 카드 사이는 호를 따라 카드 너비의 82%다.
+- **모양 (`cardPose`):** 포커스에서 `offset`장 떨어진 카드는 각 `offset × step`만큼 호를 따라 돌아 내려가고 그만큼 기운다. 한 장 떨어질 때까지 크기는 86%까지 줄고 어둡게 덮는 정도(`--dim`, `::after`의 불투명도)는 0.5까지 오르며, 그 뒤로 한 장마다 0.08씩 더 어두워진다 (최대 0.7). 포커스에 가까울수록 앞에 그린다. 호의 옆(90°)을 넘으면 숨긴다.
+- **넘기기:** 자리(`position`)는 소수로 다루고 가려는 카드(`target`)로 지수 감쇠하며 다가간다. 움직일 것이 없으면 프레임을 멈춘다.
+  - 마우스 휠: 한 칸(값 50 이상)에 카드 한 장, 여러 칸이 한 이벤트로 오면 100마다 한 장. 트랙패드처럼 잘게 오는 값은 따라가다가 140ms 멈추면 가까운 카드에 맞춘다.
+  - 끌기(마우스·터치): 6px을 넘게 움직여야 끌기로 보고 포인터를 붙잡는다. 그 전에 놓으면 누르기다. 놓을 때 빠르기(카드/초)의 0.18배, 최대 두 장을 더 간다(`snapIndex`). 목록 끝을 넘기면 넘친 만큼의 30%만 따라간다(`rubberBand`). 끌고 난 뒤의 누르기는 버린다. `.card-list`의 `touch-action: none`이 브라우저 스크롤·확대를 막는다.
+  - 키: ←↑/→↓로 한 장, Home/End로 처음·끝. Tab으로 카드를 고르면(키보드 포커스만) 그 카드로 넘어간다.
+  - 누르기: 포커스 카드를 누르면 그 콘텐츠로 가고, 옆 카드를 누르면 열지 않고 그 카드로 넘어간다.
+- 포커스한 카드 번호는 `sessionStorage`의 `gameblog.cardIndex`에 두어, 콘텐츠에 들어갔다 돌아오면 그 카드에서 다시 시작한다.
+
 ## 브라우저 확인 (2026-11-24, 개발 서버)
 
 | 항목 | 결과 |
@@ -120,3 +142,18 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | 콘솔 오류 | 없음 |
 
 확인하지 않은 것: 실제 터치 기기, `video` 미리 보기(아직 쓰는 컷 없음), YouTube 새 탭 열림(링크 속성만 확인).
+
+### 카드 목록 보기 (2026-11-29, 개발 서버)
+
+| 항목 | 결과 |
+|---|---|
+| 800×600 | 제목 아래 가운데 카드가 똑바로 서고, 양옆 카드가 호를 따라 내려가며 기울고 어두워짐. 모서리 홈에 표시 그림 |
+| 휠 세 칸 | 세 장 넘어감 |
+| 끌기 | 끈 방향으로 넘어가고 링크는 열리지 않음 |
+| 옆 카드 누르기 | 열리지 않고 그 카드로 넘어감. 포커스 카드를 누르면 그 콘텐츠로 감 (`?game=snake`) |
+| Tab, → | 키보드 포커스와 포커스 카드가 함께 넘어감 |
+| 375×812 (모바일) | 카드가 화면 너비의 72%, 양옆 카드가 가장자리에 조금 보임. 끌기로 넘어감 |
+| 보기 바꾸기 | 코믹 프레임(컷 8개)과 카드 목록을 오가고, 고른 보기가 다시 열 때 남음 |
+| 콘솔 오류 | 없음 |
+
+확인하지 않은 것: 실제 터치 기기의 스와이프 느낌, 트랙패드 휠.

@@ -92,18 +92,23 @@ export function loadContents(data: unknown): CutContent[] {
   });
 }
 
+/** 콘텐츠를 최근에 더한 것부터 늘어놓는다. 같은 날이면 목록에서 뒤에 있는 것이 먼저다. */
+export function newestFirst(contents: readonly CutContent[]): CutContent[] {
+  return contents
+    .map((content, index) => ({ content, index }))
+    .sort((a, b) => (a.content.added === b.content.added ? b.index - a.index : a.content.added < b.content.added ? 1 : -1))
+    .map((entry) => entry.content);
+}
+
 /**
  * 콘텐츠를 최근에 더한 것부터 컷 순서대로 놓는다. 같은 날이면 목록에서 뒤에 있는 것이 먼저다.
  * 컷보다 콘텐츠가 많으면 오래된 것은 놓지 않는다 (테스트가 막는다).
  */
 export function placeContents(contents: readonly CutContent[], cutIds: readonly string[]): Map<string, CutContent> {
-  const newestFirst = contents
-    .map((content, index) => ({ content, index }))
-    .sort((a, b) => (a.content.added === b.content.added ? b.index - a.index : a.content.added < b.content.added ? 1 : -1))
-    .map((entry) => entry.content);
+  const newest = newestFirst(contents);
   const placed = new Map<string, CutContent>();
   cutIds.forEach((id, i) => {
-    if (i < newestFirst.length) placed.set(id, newestFirst[i]);
+    if (i < newest.length) placed.set(id, newest[i]);
   });
   return placed;
 }
