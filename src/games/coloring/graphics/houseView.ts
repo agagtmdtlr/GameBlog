@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BackSide,
   Box3,
   BoxGeometry,
@@ -7,10 +8,12 @@ import {
   CircleGeometry,
   Color,
   CylinderGeometry,
+  DepthTexture,
   DoubleSide,
   GLSL3,
   Group,
   IcosahedronGeometry,
+  Matrix4,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
@@ -26,6 +29,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import paintVert from '../shaders/paint.vert?raw';
@@ -34,9 +38,14 @@ import skyVert from '../shaders/sky.vert?raw';
 import skyFrag from '../shaders/sky.frag?raw';
 import outlineVert from '../shaders/outline.vert?raw';
 import outlineFrag from '../shaders/outline.frag?raw';
+import beamVert from '../shaders/beam.vert?raw';
+import beamFrag from '../shaders/beam.frag?raw';
 import {
   DOOR,
   doorOpenness,
+  type Feature,
+  LAMP_LIGHTS,
+  lampFlicker,
   type MoverPose,
   type PaintPart,
   type PartGeometry,
@@ -65,6 +74,16 @@ const INK: Rgb = [0x2a / 255, 0x22 / 255, 0x1e / 255];
 const DUSK_LIGHT: Rgb = [1, 0.84, 0.7];
 /** 해를 칠하기 전 하늘의 해 쪽 노을빛 */
 const SUN_GLOW: Rgb = [1, 0.72, 0.45];
+
+/** 그림자 지도 크기 (px)와 그림자를 그리는 범위 (빛 쪽에서 본 반 너비, m) */
+const SHADOW_SIZE = 2048;
+const SHADOW_HALF = 17;
+/** 해를 다 칠한 뒤 그림자가 짙어지는 시간 (초) */
+const SHADOW_FADE_SECONDS = 1.6;
+/** 눈이 튀어나오는 시간, 눈 깜빡임 간격과 길이 (초) */
+const EYES_POP_SECONDS = 0.5;
+const BLINK_EVERY = 3.4;
+const BLINK_SECONDS = 0.14;
 
 const srgb = (rgb: Rgb) => new Color().setRGB(rgb[0], rgb[1], rgb[2], SRGBColorSpace);
 
@@ -163,6 +182,22 @@ export class HouseView {
   private celebratedAt = -Infinity;
   private elapsed = 0;
 
+  // ── 다 칠하면 살아나는 물체 ──
+  /** 해를 다 칠한 시각, 아직이면 `null` */
+  private shadowAt: number | null = null;
+  private readonly shadowTarget: WebGLRenderTarget;
+  private readonly shadowCamera = new OrthographicCamera(-SHADOW_HALF, SHADOW_HALF, SHADOW_HALF, -SHADOW_HALF, 1, 100);
+  private readonly shadowMaterial = new MeshBasicMaterial({ colorWrite: false, side: DoubleSide });
+  /** 그림자 지도에 그리지 않는 메시 (하늘·해·땅·방 안·빛줄기) */
+  private readonly shadowHidden: Object3D[] = [];
+  /** 조명마다 켠 시각, 아직이면 `null` */
+  private readonly lampAt: (number | null)[] = LAMP_LIGHTS.map(() => null);
+  private readonly beams: (Mesh<BufferGeometry, ShaderMaterial> | null)[] = [];
+  /** 사람마다 눈이 생긴 시각, 말이 끝나는 시각 */
+  private readonly eyesAt: (number | null)[] = WALKERS.map(() => null);
+  private readonly talkUntil: number[] = WALKERS.map(() => -Infinity);
+  private readonly eyes: Group[] = [];
+
   /** 하늘의 해 쪽 노을빛. 해를 칠하면 그 색이 섞인다. */
   private readonly skySunColor = new Vector3(...SUN_GLOW);
   /** 모든 칠하기 재질이 함께 쓰는 uniform */
@@ -173,6 +208,16 @@ export class HouseView {
     uLightDir: { value: new Vector3(-0.45, 0.8, 0.4).normalize() },
     uLightColor: { value: new Vector3(...DUSK_LIGHT) },
     uHintColor: { value: new Vector3(1, 0.86, 0.45) },
+    uShadowMap: { value: null as DepthTexture | null },
+    uShadowMatrix: { value: new Matrix4() },
+    uShadow: { value: 0 },
+    uShadowTexel: { value: new Vector2(1 / SHADOW_SIZE, 1 / SHADOW_SIZE) },
+    uLampPos: { value: LAMP_LIGHTS.map((lamp) => new Vector3(...lamp.position)) },
+    uLampColor: { value: LAMP_LIGHTS.map(() => new Vector3(1, 1, 1)) },
+    uLampOn: { value: LAMP_LIGHTS.map(() => 0) },
+    uLampCone: { value: LAMP_LIGHTS.map((lamp) => lamp.cone) },
+    uLampRange: { value: LAMP_LIGHTS.map((lamp) => lamp.range) },
+    uLampInside: { value: LAMP_LIGHTS.map((lamp) => (lamp.inside ? 1 : 0)) },
   };
 
   constructor(
@@ -196,11 +241,70 @@ export class HouseView {
         uInk: { value: new Vector3(...INK) },
       },
     });
+    const ink = new MeshBasicMaterial({ color: srgb(INK) });
+    const eyeGeometry = new SphereGeometry(0.05, 12, 8);
+    const shineGeometry = new SphereGeometry(0.016, 8, 6);
+    const shineMaterial = new MeshBasicMaterial({ color: 0xffffff });
     this.people = WALKERS.map((walker) => {
       const group = new Group();
       group.scale.setScalar(walker.height);
       this.scene.add(group);
+      // 눈: 머리 앞(나아가는 쪽 +x)에 둘. 다 칠하기 전에는 크기 0
+      const eyes = new Group();
+      eyes.position.set(0.215, 1.66, 0);
+      for (const side of [-1, 1]) {
+        const eye = new Mesh(eyeGeometry, ink);
+        eye.position.set(0, 0, side * 0.095);
+        eye.scale.set(0.7, 1.15, 1);
+        // 반짝이는 점
+        const shine = new Mesh(shineGeometry, shineMaterial);
+        shine.position.set(0.035, 0.022, -0.012);
+        eye.add(shine);
+        eyes.add(eye);
+      }
+      eyes.scale.setScalar(0);
+      group.add(eyes);
+      this.eyes.push(eyes);
       return group;
+    });
+
+    // 그림자 지도: 빛 쪽에서 본 깊이만 그린다.
+    const depth = new DepthTexture(SHADOW_SIZE, SHADOW_SIZE);
+    this.shadowTarget = new WebGLRenderTarget(SHADOW_SIZE, SHADOW_SIZE, { depthTexture: depth, depthBuffer: true });
+    this.shared.uShadowMap.value = depth;
+    this.shadowCamera.position.copy(this.shared.uLightDir.value).multiplyScalar(45);
+    this.shadowCamera.lookAt(0, 0, 0);
+    this.shadowCamera.updateMatrixWorld();
+    this.shared.uShadowMatrix.value
+      .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+      .multiply(this.shadowCamera.projectionMatrix)
+      .multiply(this.shadowCamera.matrixWorldInverse);
+
+    // 바깥 조명의 빛줄기 (방 안 스탠드는 빛만 비춘다)
+    LAMP_LIGHTS.forEach((lamp) => {
+      if (lamp.inside) {
+        this.beams.push(null);
+        return;
+      }
+      const height = lamp.position[1];
+      const beam = new Mesh(
+        new CylinderGeometry(0.22, 2.9, height, 28, 1, true),
+        new ShaderMaterial({
+          glslVersion: GLSL3,
+          vertexShader: beamVert,
+          fragmentShader: beamFrag,
+          transparent: true,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          side: DoubleSide,
+          uniforms: { uColor: { value: new Vector3(1, 1, 1) }, uOn: { value: 0 } },
+        }),
+      );
+      beam.position.set(lamp.position[0], height / 2, lamp.position[2]);
+      beam.visible = false;
+      this.scene.add(beam);
+      this.beams.push(beam);
+      this.shadowHidden.push(beam);
     });
     this.hinge.position.set(...DOOR.hinge);
     this.scene.add(this.hinge);
@@ -226,6 +330,8 @@ export class HouseView {
         mesh.renderOrder = -1;
         mesh.frustumCulled = false;
       }
+      const kind = part.geometry.kind;
+      if (part.inside || kind === 'sky' || kind === 'sun' || kind === 'disc') this.shadowHidden.push(mesh);
       this.paints.push({ mesh, part, bounds: geometry.boundingBox ?? new Box3(), color: PAPER, painted: false });
       this.pickables.push(mesh);
     });
@@ -258,6 +364,39 @@ export class HouseView {
     }
     this.shared.uLightColor.value.set(...DUSK_LIGHT);
     this.skySunColor.set(...SUN_GLOW);
+    this.shadowAt = null;
+    this.lampAt.fill(null);
+    this.eyesAt.fill(null);
+    this.talkUntil.fill(-Infinity);
+  }
+
+  /**
+   * 다 칠한 물체를 살린다. 해는 그림자, 조명은 빛(색은 `color`), 사람은 눈.
+   * 이미 살아 있으면 색만 바꾼다. `instant`면 연출 없이 곧바로 (이어 하기).
+   */
+  activate(feature: Feature, color: Rgb, instant = false): void {
+    const at = instant ? -Infinity : this.time;
+    if (feature.kind === 'sun') {
+      this.shadowAt ??= at;
+    } else if (feature.kind === 'lamp') {
+      this.lampAt[feature.index] ??= at;
+      // 칠한 색에 흰빛을 섞어 비추는 빛이 너무 짙지 않게 한다.
+      const light = mixRgb(color, [1, 1, 1], 0.35);
+      this.shared.uLampColor.value[feature.index].set(...light);
+      this.beams[feature.index]?.material.uniforms.uColor.value.set(...light);
+    } else {
+      this.eyesAt[feature.index] ??= at;
+    }
+  }
+
+  /** 사람이 `seconds`초 동안 말하며 깡충거린다. */
+  talk(index: number, seconds: number): void {
+    this.talkUntil[index] = this.time + seconds;
+  }
+
+  /** 사람의 지금 자리 (세계 좌표) */
+  personPosition(index: number): Vector3 {
+    return this.people[index].position.clone();
   }
 
   /** 화면 좌표(CSS px, 캔버스 기준)에 있는 조각의 영역 번호와 맞은 자리(세계 좌표). 없으면 `null` */
@@ -375,7 +514,7 @@ export class HouseView {
   /** 사람을 `seconds`만큼 움직인다. */
   update(seconds: number): void {
     this.elapsed += seconds;
-    this.people.forEach((group, i) => place(group, walkerPose(WALKERS[i], this.elapsed)));
+    this.placePeople();
   }
 
   render(view: FreeCamera, frameSeconds: number): void {
@@ -384,7 +523,10 @@ export class HouseView {
     this.camera.position.set(...view.position);
     this.camera.rotation.set(view.pitch, view.yaw, 0);
     this.hinge.rotation.y = DOOR.openAngle * this.doorOpenness;
+    this.placePeople();
+    this.animateFeatures(now);
     if (this.confetti.visible) this.updateConfetti(frameSeconds, now - this.celebratedAt);
+    if (this.shared.uShadow.value > 0) this.renderShadowMap();
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
     this.renderer.clearDepth();
@@ -399,7 +541,60 @@ export class HouseView {
       }
     });
     this.confetti.geometry.dispose();
+    this.shadowTarget.dispose();
+    this.shadowMaterial.dispose();
     this.renderer.dispose();
+  }
+
+  /** 사람을 자리에 놓는다. 말하는 동안은 깡충거린다 (일시 정지해도). */
+  private placePeople(): void {
+    const now = this.time;
+    this.people.forEach((group, i) => {
+      place(group, walkerPose(WALKERS[i], this.elapsed));
+      if (now < this.talkUntil[i]) group.position.y += Math.abs(Math.sin(now * 16)) * 0.14;
+    });
+  }
+
+  /** 그림자 짙기, 조명 깜빡임, 눈 튀어나오기·깜빡이기 */
+  private animateFeatures(now: number): void {
+    const shadow = this.shadowAt === null ? 0 : Math.min(1, (now - this.shadowAt) / SHADOW_FADE_SECONDS);
+    this.shared.uShadow.value = shadow * shadow * (3 - 2 * shadow);
+    this.lampAt.forEach((at, i) => {
+      const on = at === null ? 0 : lampFlicker(now - at);
+      this.shared.uLampOn.value[i] = on;
+      const beam = this.beams[i];
+      if (beam) {
+        beam.visible = on > 0;
+        beam.material.uniforms.uOn.value = on;
+      }
+    });
+    this.eyesAt.forEach((at, i) => {
+      const eyes = this.eyes[i];
+      if (at === null) {
+        eyes.scale.setScalar(0);
+        return;
+      }
+      // 살짝 넘쳤다 돌아오는 튀어나오기
+      const t = Math.min(1, (now - at) / EYES_POP_SECONDS);
+      const pop = t >= 1 ? 1 : 1 + Math.sin(t * Math.PI * 1.5) * (1 - t) * 0.6 - Math.pow(1 - t, 3);
+      const phase = (now + i * 1.3) % BLINK_EVERY;
+      const blink = phase < BLINK_SECONDS ? 0.12 : 1;
+      eyes.scale.set(pop, pop * blink, pop);
+    });
+  }
+
+  private renderShadowMap(): void {
+    for (const object of this.shadowHidden) object.userData.wasVisible = object.visible;
+    for (const object of this.shadowHidden) object.visible = false;
+    for (const eyes of this.eyes) eyes.visible = false;
+    this.scene.overrideMaterial = this.shadowMaterial;
+    this.renderer.setRenderTarget(this.shadowTarget);
+    this.renderer.clear();
+    this.renderer.render(this.scene, this.shadowCamera);
+    this.renderer.setRenderTarget(null);
+    this.scene.overrideMaterial = null;
+    for (const object of this.shadowHidden) object.visible = object.userData.wasVisible as boolean;
+    for (const eyes of this.eyes) eyes.visible = true;
   }
 
   private paintMaterial(part: PaintPart): ShaderMaterial {
@@ -436,7 +631,7 @@ export class HouseView {
       vertexShader: paintVert,
       fragmentShader: paintFrag,
       side: DoubleSide,
-      uniforms: { ...own, uGlow: { value: 0 }, ...this.shared },
+      uniforms: { ...own, uGlow: { value: 0 }, uInside: { value: part.inside ? 1 : 0 }, ...this.shared },
     });
   }
 

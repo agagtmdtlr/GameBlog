@@ -381,3 +381,69 @@ export const DOORWAY = {
   front: [0, 1.7, HOUSE.depth / 2 + 1.2] as Vec3,
   inside: [0, 1.9, 2.9] as Vec3,
 };
+
+// ─── 다 칠하면 살아나는 물체 ─────────────────────────────
+
+/**
+ * 물체의 조각을 모두 칠하면 그 물체의 특별한 기능이 켜진다.
+ * - 해: 그림자가 생긴다
+ * - 조명(가로등, 스탠드): 빛을 비춘다 (`light`는 빛의 색을 정하는 빛나는 조각)
+ * - 사람: 눈이 생기고 소리를 낸다
+ */
+export type FeatureKind = 'sun' | 'lamp' | 'person';
+
+export interface Feature {
+  readonly kind: FeatureKind;
+  /** 같은 종류 안의 번호 (가로등 왼쪽 0, 오른쪽 1, 스탠드 2 / 사람은 `WALKERS` 번호) */
+  readonly index: number;
+  /** 다 칠해야 하는 조각의 영역 번호 */
+  readonly regions: readonly number[];
+  /** 색을 정하는 조각의 영역 번호 (해, 등 머리, 사람 몸) */
+  readonly colorRegion: number;
+}
+
+/** 조명 하나: 빛이 나오는 자리, 아래로 비추는 원뿔의 반각 코사인(작을수록 넓다), 닿는 거리, 방 안인지 */
+export interface LampLight {
+  readonly position: Vec3;
+  readonly cone: number;
+  readonly range: number;
+  readonly inside: boolean;
+}
+
+export const LAMP_LIGHTS: readonly LampLight[] = [
+  { position: [-6.4, 3.75, 5.4], cone: 0.72, range: 9, inside: false },
+  { position: [6.4, 3.75, 5.4], cone: 0.72, range: 9, inside: false },
+  { position: [4.0, 1.85, -3.0], cone: -0.35, range: 6.5, inside: true },
+];
+
+const FEATURE_PARTS: readonly { kind: FeatureKind; index: number; parts: readonly string[]; color: string }[] = [
+  { kind: 'sun', index: 0, parts: ['sun'], color: 'sun' },
+  { kind: 'lamp', index: 0, parts: ['lampPoleLeft', 'lampHeadLeft'], color: 'lampHeadLeft' },
+  { kind: 'lamp', index: 1, parts: ['lampPoleRight', 'lampHeadRight'], color: 'lampHeadRight' },
+  { kind: 'lamp', index: 2, parts: ['standPole', 'standShade'], color: 'standShade' },
+  ...WALKERS.map((_, index) => ({ kind: 'person' as const, index, parts: [`person${index}Body`, `person${index}Head`], color: `person${index}Body` })),
+];
+
+/** 살아나는 물체 목록 (조각 이름을 영역 번호로 바꾼다) */
+export function houseFeatures(parts: readonly PaintPart[]): Feature[] {
+  const region = (name: string) => {
+    const i = parts.findIndex((part) => part.name === name);
+    if (i < 0) throw new Error(`조각 없음: ${name}`);
+    return i + 1;
+  };
+  return FEATURE_PARTS.map(({ kind, index, parts: names, color }) => ({ kind, index, regions: names.map(region), colorRegion: region(color) }));
+}
+
+/** 물체의 조각이 모두 칠해졌는지 */
+export function featureComplete(feature: Feature, painted: (region: number) => boolean): boolean {
+  return feature.regions.every(painted);
+}
+
+/** 조명이 켜지는 깜빡임: 켠 뒤 `seconds`초의 밝기 0~1. 몇 번 깜빡이다 켜진다. */
+export function lampFlicker(seconds: number): number {
+  if (seconds < 0) return 0;
+  if (seconds >= 0.9) return 1;
+  const steps: readonly [number, number][] = [[0.08, 0.7], [0.16, 0], [0.3, 0.9], [0.38, 0.15], [0.5, 1], [0.58, 0.4]];
+  for (const [until, value] of steps) if (seconds < until) return value;
+  return 0.4 + ((seconds - 0.58) / 0.32) * 0.6;
+}

@@ -5,6 +5,10 @@ import {
   doorOpenness,
   doorRegion,
   DOORWAY,
+  featureComplete,
+  houseFeatures,
+  LAMP_LIGHTS,
+  lampFlicker,
   HOUSE,
   houseParts,
   houseWalls,
@@ -17,6 +21,7 @@ import {
   YARD_RADIUS,
 } from './house';
 import { ColoringState } from './coloringState';
+import { babble } from './voice';
 import { CAMERA_BOUNDS, FreeCamera } from './freeCamera';
 import { hslToRgb, PALETTE_SIZE, randomPalette } from './palette';
 import { COLORING_RECORDS, emptyColoringStats, type ColoringPlay } from './records';
@@ -119,6 +124,49 @@ describe('문', () => {
     }
     expect(inRoom(DOORWAY.inside)).toBe(true);
     expect(inRoom(DOORWAY.outside)).toBe(false);
+  });
+});
+
+describe('다 칠하면 살아나는 물체', () => {
+  const parts = houseParts();
+  const features = houseFeatures(parts);
+
+  it('해 하나, 조명 셋, 사람마다 하나가 있고, 색 조각은 그 물체의 조각이다', () => {
+    expect(features.filter((f) => f.kind === 'sun')).toHaveLength(1);
+    expect(features.filter((f) => f.kind === 'lamp')).toHaveLength(LAMP_LIGHTS.length);
+    expect(features.filter((f) => f.kind === 'person')).toHaveLength(WALKERS.length);
+    for (const feature of features) expect(feature.regions).toContain(feature.colorRegion);
+    // 조명 번호는 LAMP_LIGHTS 자리와 맞는다: 방 안 조명은 방 안 조각이다.
+    for (const feature of features.filter((f) => f.kind === 'lamp')) {
+      expect(parts[feature.colorRegion - 1].inside).toBe(LAMP_LIGHTS[feature.index].inside);
+    }
+  });
+
+  it('조각을 모두 칠해야 살아난다', () => {
+    const lamp = features.find((f) => f.kind === 'lamp')!;
+    const painted = new Set<number>([lamp.regions[0]]);
+    expect(featureComplete(lamp, (r) => painted.has(r))).toBe(false);
+    painted.add(lamp.regions[1]);
+    expect(featureComplete(lamp, (r) => painted.has(r))).toBe(true);
+  });
+
+  it('조명은 깜빡이다가 켜진 채로 남는다', () => {
+    expect(lampFlicker(-1)).toBe(0);
+    const samples = Array.from({ length: 20 }, (_, i) => lampFlicker(i * 0.045));
+    expect(samples.some((v) => v < 0.2)).toBe(true);
+    expect(samples.some((v) => v > 0.8)).toBe(true);
+    expect(lampFlicker(1)).toBe(1);
+    expect(lampFlicker(Infinity)).toBe(1);
+  });
+
+  it('재잘거림은 음절 4~7개가 겹치지 않게 이어지고, 끝 음절이 올라간다', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const syllables = babble(220, seeded(seed));
+      expect(syllables.length).toBeGreaterThanOrEqual(4);
+      expect(syllables.length).toBeLessThanOrEqual(7);
+      for (let i = 1; i < syllables.length; i++) expect(syllables[i].at).toBeGreaterThan(syllables[i - 1].at + syllables[i - 1].length);
+      expect(syllables[syllables.length - 1].pitch).toBeGreaterThan(220 * 1.3);
+    }
   });
 });
 
