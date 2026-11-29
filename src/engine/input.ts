@@ -95,9 +95,11 @@ export class Input {
   private onTouchStart(event: TouchEvent): void {
     // 스크롤, 확대, 호환용 마우스 이벤트를 막는다.
     event.preventDefault();
+    // 캔버스의 가운데로 나눈다. 개발 편집기를 열면 캔버스가 화면 왼쪽 칸만 차지한다.
+    const rect = this.canvas.getBoundingClientRect();
     for (const touch of Array.from(event.changedTouches)) {
       const point = { x: touch.clientX, y: touch.clientY };
-      const onLeft = point.x < window.innerWidth / 2;
+      const onLeft = point.x < rect.left + rect.width / 2;
       if (onLeft && !this.stick) {
         this.stick = { id: touch.identifier, origin: point, knob: { x: 0, y: 0 } };
       } else if (!onLeft && !this.lookTouch) {

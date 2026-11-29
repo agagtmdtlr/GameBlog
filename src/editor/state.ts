@@ -1,0 +1,79 @@
+/**
+ * 편집기의 순수 도우미: 주소 상태(`&edit`, `&shader=`), 색공간 바꾸기, 페이지 넘기기, 패널 폭.
+ * DOM에 의존하지 않아 테스트할 수 있다.
+ */
+
+export interface EditorUrlState {
+  open: boolean;
+  shader: string | null;
+}
+
+/** 주소의 검색 문자열에서 편집기 상태를 읽는다. `&edit`는 값이 없어도 켜짐이다. */
+export function readEditorState(search: string): EditorUrlState {
+  const params = new URLSearchParams(search);
+  const edit = params.get('edit');
+  return { open: edit !== null && edit !== '0' && edit !== 'false', shader: params.get('shader') };
+}
+
+/** 주소에 편집기 상태를 쓴 새 주소. 다른 검색 값과 해시는 그대로 둔다. */
+export function writeEditorState(href: string, state: EditorUrlState): string {
+  const url = new URL(href);
+  const params = url.searchParams;
+  if (state.open) params.set('edit', '');
+  else params.delete('edit');
+  if (state.open && state.shader) params.set('shader', state.shader);
+  else params.delete('shader');
+  // `edit=`보다 `edit`가 읽기 좋다.
+  url.search = params.toString().replace(/(^|&)edit=(&|$)/, '$1edit$2');
+  return url.toString();
+}
+
+/** 주소에서 콘텐츠 id: 미니 게임이면 `?game=`, 씬이면 `?scene=` */
+export function contentIdOf(search: string): string | null {
+  const params = new URLSearchParams(search);
+  return params.get('game') ?? params.get('scene');
+}
+
+/** 페이지 넘기기. 끝에서 처음으로 돈다. 목록이 비면 null */
+export function stepPage(ids: readonly string[], current: string | null, step: number): string | null {
+  if (ids.length === 0) return null;
+  const index = current === null ? -1 : ids.indexOf(current);
+  if (index < 0) return ids[0];
+  return ids[(((index + step) % ids.length) + ids.length) % ids.length];
+}
+
+/** 처음 보일 페이지: 주소의 페이지가 있으면 그것, 없으면 첫 페이지 */
+export const initialPage = (ids: readonly string[], wanted: string | null): string | null =>
+  wanted !== null && ids.includes(wanted) ? wanted : (ids[0] ?? null);
+
+export const PANEL_WIDTH = { min: 280, default: 360, maxRatio: 0.6 } as const;
+
+/** 패널 폭을 화면 폭에 맞춰 자른다. */
+export function clampPanelWidth(width: number, viewport: number): number {
+  const max = Math.max(PANEL_WIDTH.min, Math.floor(viewport * PANEL_WIDTH.maxRatio));
+  if (!Number.isFinite(width)) return Math.min(PANEL_WIDTH.default, max);
+  return Math.round(Math.min(max, Math.max(PANEL_WIDTH.min, width)));
+}
+
+export const linearToSrgb = (c: number): number =>
+  c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+
+export const srgbToLinear = (c: number): number =>
+  c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+
+/** 색 고르기 칸에 보일 sRGB 색 (0~1) */
+export const displayColor = (rgb: readonly number[], space: 'linear' | 'srgb'): number[] =>
+  rgb.map((c) => (space === 'linear' ? linearToSrgb(c) : c));
+
+/** 색 고르기 칸의 sRGB 색을 콘텐츠의 색공간으로 */
+export const storedColor = (rgb: readonly number[], space: 'linear' | 'srgb'): number[] =>
+  rgb.map((c) => (space === 'linear' ? srgbToLinear(c) : c));
+
+/** 슬라이더 한 칸: 범위의 1/1000을 보기 좋은 수(1, 2, 5 × 10ⁿ)로 */
+export function autoStep(min: number, max: number): number {
+  const raw = (max - min) / 1000;
+  if (!(raw > 0) || !Number.isFinite(raw)) return 0.001;
+  const power = Math.pow(10, Math.floor(Math.log10(raw)));
+  const unit = [1, 2, 5, 10].find((m) => m * power >= raw) ?? 10;
+  return unit * power;
+}

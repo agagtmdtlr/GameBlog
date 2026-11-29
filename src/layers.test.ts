@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
  * - 여러 곳이 함께 쓰는 기능(`lib/`)은 엔진, 콘텐츠, 메인 페이지를 가져오지 않는다. 누구나 `lib/`을 가져올 수 있다.
  * - 미니 게임(`games/`)은 엔진, 콘텐츠, 메인 페이지를 가져오지 않고, `main.ts` 말고는 아무도 게임을 가져오지 않는다.
  *   게임끼리도 서로 가져오지 않는다. three.js는 게임의 `graphics/`에서만 가져온다.
+ * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
+ *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다.
  */
 const SOURCES = import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true });
 
@@ -25,7 +27,9 @@ function resolve(file: string, spec: string): string {
   return parts.join('/');
 }
 
-const THREE_ALLOWED = (file: string) =>
+const LIL_GUI = 'three/addons/libs/lil-gui.module.min.js';
+const THREE_ALLOWED = (file: string, spec: string) =>
+  (file.startsWith('./editor/') && spec === LIL_GUI) ||
   file.startsWith('./engine/render/') || file === './engine/app.ts' || file.startsWith('./lib/shading/') || /\/graphics\//.test(file) || /Graphics\.ts$/.test(file);
 
 const sceneOf = (file: string) => /^\.\/content\/([^/]+)\//.exec(file)?.[1];
@@ -48,8 +52,8 @@ describe('계층 규칙', () => {
 
   it('three.js는 정해진 그래픽 파일에서만 가져온다', () => {
     for (const [file, source] of files) {
-      if (imports(source).some((s) => s === 'three' || s.startsWith('three/'))) {
-        expect(THREE_ALLOWED(file), file).toBe(true);
+      for (const spec of imports(source).filter((s) => s === 'three' || s.startsWith('three/'))) {
+        expect(THREE_ALLOWED(file, spec), `${file} → ${spec}`).toBe(true);
       }
     }
   });
@@ -98,6 +102,19 @@ describe('계층 규칙', () => {
         const own = gameOf(file);
         const other = gameOf(target);
         if (own && other) expect(other, `${file} → ${spec}`).toBe(own);
+      }
+    }
+  });
+
+  it('편집기는 lib/만 가져오고, main.ts만 편집기를 가져온다', () => {
+    for (const [file, source] of files) {
+      for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
+        const target = resolve(file, spec);
+        if (file.startsWith('./editor/')) {
+          expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/(engine|content|games|home)(\/|$)/);
+        } else if (file !== './main.ts') {
+          expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/editor(\/|$)/);
+        }
       }
     }
   });

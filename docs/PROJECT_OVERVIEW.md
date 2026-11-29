@@ -23,7 +23,7 @@
 ### 명령어
 
 ```bash
-npm run dev      # 개발 서버
+npm run dev      # 개발 서버. 씬·미니 게임 주소에 &edit를 붙이거나 ` 키로 셰이더 편집기를 연다 (plans/shaderEditor.md)
 npm test         # 단위 테스트 전부
 npm run test:only chess   # 게임·콘텐츠 하나(와 계층 규칙)만. 이름 없이 돌리면 목록을 보여 준다
 npm run build    # 타입 검사 후 dist/ 생성
@@ -39,7 +39,8 @@ npm run assets:add -- <이름> <파일>   # 리소스를 R2에 올리고 assets/
 GameBlog/
 ├─ index.html                  메인 페이지 자리, 캔버스, 시작·일시 정지 화면(메인으로 링크)의 뼈대
 ├─ src/
-│  ├─ main.ts                  진입점: ?game= 이면 미니 게임, ?scene= 이면 App과 씬을 동적으로 불러와 올리고, 둘 다 없으면 메인 페이지
+│  ├─ main.ts                  진입점: ?game= 이면 미니 게임, ?scene= 이면 App과 씬을 동적으로 불러와 올리고, 둘 다 없으면 메인 페이지. 개발 서버에서는 씬·게임에 편집기를 붙임
+│  ├─ editor/                  셰이더 편집기 (개발 전용): 왼쪽 콘텐츠·오른쪽 패널로 나눈 화면, 셰이더 페이지를 한 장씩 넘김, lil-gui 값 칸, 저장 ([plans/shaderEditor.md](plans/shaderEditor.md))
 │  ├─ games/                   엔진 없는 미니 게임 (?game=<id>, [analysis/coloring.md](analysis/coloring.md))
 │  │  ├─ game.ts, index.ts     GameDefinition, GAMES
 │  │  ├─ coloring/             색칠 놀이: 집 배치·문·벽(house.ts), 자유 시점(freeCamera.ts), 색 묶음, 판 상태, 기록(records.ts), three.js 그리기(graphics/, shaders/)
@@ -193,7 +194,7 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 | W A S D, 방향키 | 카메라 기준으로 걷기. 방향은 캐릭터가 있는 곳의 표면을 따른다 |
 | 마우스 | 시점 회전. 포인터 잠금이 안 되면 왼쪽 버튼 드래그 |
 | Esc | 일시 정지 |
-| 터치, 화면 왼쪽 절반 | 누른 자리에 생기는 가상 조이스틱. 기울인 만큼 걷기 |
+| 터치, 캔버스 왼쪽 절반 | 누른 자리에 생기는 가상 조이스틱. 기울인 만큼 걷기 |
 | 터치, 화면 오른쪽 절반 | 드래그로 시점 회전 |
 | 일시 정지 버튼 (터치 기기만) | 일시 정지 |
 
@@ -272,7 +273,8 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 | 파일 | 개수 | 대상 |
 |---|---|---|
 | [`math.test.ts`](../src/engine/math.test.ts) | 12 | 벡터, 쿼터니언, 행렬 |
-| [`layers.test.ts`](../src/layers.test.ts) | 9 | 계층 가져오기 규칙: 엔진 → 콘텐츠 금지, 씬끼리 금지, three.js를 가져오는 곳, 메인 페이지·lib·미니 게임의 가져오기 |
+| [`layers.test.ts`](../src/layers.test.ts) | 10 | 계층 가져오기 규칙: 엔진 → 콘텐츠 금지, 씬끼리 금지, three.js를 가져오는 곳(편집기는 lil-gui만), 메인 페이지·lib·미니 게임·편집기의 가져오기 |
+| [`state.test.ts`](../src/editor/state.test.ts) | 8 | 셰이더 편집기: 주소 상태(`&edit`, `&shader=`), 콘텐츠 id, 페이지 넘기기, 패널 폭, 선형·sRGB 색 바꾸기, 슬라이더 한 칸 |
 | [`coloring.test.ts`](../src/games/coloring/coloring.test.ts) | 26 | 색칠 놀이의 살아나는 물체(조각 묶음, 조명 깜빡임, 재잘거림), 집 배치(조각 목록, 이웃, 문 영역, 가구·물건 자리, 사람 길), 문(열림 곡선, 막기, 드나드는 길), 자유 시점 카메라(벽 충돌), 색 고르기와 완성, 색 묶음, 기록 누적·검사, 저장·되돌리기 |
 | [`game2048.test.ts`](../src/games/game2048/game2048.test.ts) | 11 | 2048의 밀기·합치기 순서, 새 타일, 끝, 이김, 타일 id, 타일 색, 기록 누적·검사 |
 | [`gridSnake.test.ts`](../src/lib/gridSnake/gridSnake.test.ts) | 10 | 칸 위의 뱀 몸: 놓기, 방향 받기·버리기, 앞 칸·판 안, 꼬리 칸 판정, 나아가기·늘기, 제 몸 칸으로 옮기기, 마디 잃기, 빈 칸, 꺾은 방향 |
