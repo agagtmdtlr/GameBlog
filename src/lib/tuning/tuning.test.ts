@@ -1,0 +1,190 @@
+import { describe, expect, it, vi } from 'vitest';
+import { defineTuning, findTuning, listTunings, onTuningsChanged, Tuning, type ShaderPages } from './index';
+
+const PAGES = {
+  environment: {
+    label: '환경',
+    params: {
+      fogNear: { type: 'number', default: 40, min: 0, max: 500 },
+      sunColor: { type: 'color', default: [1, 0.9, 0.8], space: 'linear' },
+    },
+  },
+  grass: {
+    label: '잔디',
+    files: ['shaders/grass.vert', 'shaders/grass.frag'],
+    shared: ['environment.fogNear'],
+    params: {
+      saturation: { type: 'number', default: 0.7, min: 0, max: 1, group: '잎' },
+      rings: { type: 'int', default: 3, min: 1, max: 6, apply: 'rebuild' },
+      flowers: { type: 'bool', default: true },
+      wind: { type: 'vec2', default: [1, 0], min: -1, max: 1 },
+      mode: { type: 'select', default: 'soft', options: ['soft', 'hard'], apply: 'reload' },
+    },
+  },
+} as const satisfies ShaderPages;
+
+const FULL = {
+  environment: { fogNear: 40, sunColor: [1, 0.9, 0.8] },
+  grass: { saturation: 0.7, rings: 3, flowers: true, wind: [1, 0], mode: 'soft' },
+};
+
+const make = (saved: unknown = FULL) => new Tuning('test', 'src/content/test/tuning.json', PAGES, saved);
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+describe('튜닝 값', () => {
+  it('저장 파일의 값을 읽고, 문제가 없으면 problems가 비어 있다', () => {
+    const saved = clone(FULL);
+    saved.grass.saturation = 0.5;
+    const t = make(saved);
+    expect(t.problems).toEqual([]);
+    expect(t.values.grass.saturation).toBe(0.5);
+    expect(t.values.environment.sunColor).toEqual([1, 0.9, 0.8]);
+    expect(t.pageIds()).toEqual(['environment', 'grass']);
+  });
+
+  it('빠진 값은 기본값, 범위 밖은 자르고, 틀린 종류·모르는 키는 알린다', () => {
+    const t = make({
+      environment: { fogNear: 900, extra: 1 },
+      grass: { saturation: 'x', rings: 2.6, flowers: false, wind: [2, 0], mode: 'soft' },
+      unknown: {},
+    });
+    expect(t.values.environment.fogNear).toBe(500);
+    expect(t.values.environment.sunColor).toEqual([1, 0.9, 0.8]);
+    expect(t.values.grass.saturation).toBe(0.7);
+    expect(t.values.grass.rings).toBe(3);
+    expect(t.values.grass.flowers).toBe(false);
+    expect(t.values.grass.wind).toEqual([1, 0]);
+    expect(t.problems).toEqual(
+      expect.arrayContaining([
+        '모르는 페이지 unknown',
+        'environment.extra: 모르는 키',
+        'environment.sunColor: 저장된 값이 없어 기본값을 쓴다',
+        expect.stringContaining('environment.fogNear: 900 → 500'),
+        'grass.saturation: 수가 아니다',
+        expect.stringContaining('grass.rings'),
+        expect.stringContaining('grass.wind'),
+      ]),
+    );
+  });
+
+  it('저장 파일이 객체가 아니면 모두 기본값이다', () => {
+    const t = make(null);
+    expect(t.problems).toEqual(['저장 파일이 객체가 아니다']);
+    expect(t.toJSON()).toEqual(FULL);
+  });
+
+  it('스키마가 틀리면 만들 때 예외', () => {
+    const bad = (params: ShaderPages[string]['params']) => () => new Tuning('t', 'f', { p: { label: 'p', params } }, {});
+    expect(bad({ a: { type: 'number', default: 2, min: 0, max: 1 } })).toThrow(/범위 밖/);
+    expect(bad({ a: { type: 'int', default: 1, min: 0.5, max: 3 } })).toThrow(/정수/);
+    expect(bad({ a: { type: 'vec3', default: [0, 0] } })).toThrow(/수 3개/);
+    expect(bad({ a: { type: 'select', default: 'c', options: ['a', 'b'] } })).toThrow(/고를 것/);
+    expect(bad({ a: { type: 'color', default: [-1, 0, 0], space: 'linear' } })).toThrow(/0보다/);
+  });
+
+  it('set은 자르고, 종류가 틀리면 예외, 같은 값이면 알리지 않는다', () => {
+    const t = make();
+    const listener = vi.fn();
+    t.onChange(listener);
+    expect(t.set('grass', 'saturation', 3)).toBe(1);
+    expect(t.set('grass', 'rings', 4.4)).toBe(4);
+    expect(() => t.set('grass', 'flowers', 1)).toThrow();
+    expect(() => t.set('grass', 'nope', 1)).toThrow(/모르는 키/);
+    t.set('grass', 'rings', 4);
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(listener.mock.calls[0][0]).toMatchObject({ page: 'grass', key: 'saturation', value: 1 });
+  });
+
+  it('배열 값은 같은 배열을 고쳐 쓴다', () => {
+    const t = make();
+    const wind = t.values.grass.wind;
+    t.set('grass', 'wind', [0, 1]);
+    expect(t.values.grass.wind).toBe(wind);
+    expect(wind).toEqual([0, 1]);
+  });
+
+  it('onChange는 페이지·키로 좁히고 끊을 수 있다', () => {
+    const t = make();
+    const page = vi.fn();
+    const key = vi.fn();
+    const off = t.onChange(page, 'grass');
+    t.onChange(key, 'grass', 'rings');
+    t.set('environment', 'fogNear', 10);
+    t.set('grass', 'saturation', 0.2);
+    t.set('grass', 'rings', 5);
+    expect(page).toHaveBeenCalledTimes(2);
+    expect(key).toHaveBeenCalledTimes(1);
+    off();
+    t.set('grass', 'saturation', 0.3);
+    expect(page).toHaveBeenCalledTimes(2);
+    expect(() => t.onChange(page, 'nope')).toThrow();
+  });
+
+  it('uniform은 같은 객체를 주고 값을 따라간다', () => {
+    const t = make();
+    const u = t.uniform('grass', 'saturation');
+    expect(t.uniform('grass', 'saturation')).toBe(u);
+    expect(u.value).toBe(0.7);
+    t.set('grass', 'saturation', 0.4);
+    expect(u.value).toBe(0.4);
+    const w = t.uniform('grass', 'wind');
+    t.set('grass', 'wind', [0.5, 0.5]);
+    expect(w.value).toBe(t.values.grass.wind);
+  });
+
+  it('바뀐 값, 되돌리기, 저장 표시', () => {
+    const t = make();
+    expect(t.dirtyPages()).toEqual([]);
+    t.set('grass', 'saturation', 0.1);
+    t.set('environment', 'sunColor', [0.5, 0.5, 0.5]);
+    expect(t.isDirty('grass', 'saturation')).toBe(true);
+    expect(t.isDirty('grass', 'rings')).toBe(false);
+    expect(t.dirtyPages()).toEqual(['environment', 'grass']);
+    t.resetToSaved('environment');
+    expect(t.values.environment.sunColor).toEqual([1, 0.9, 0.8]);
+    t.markSaved();
+    expect(t.dirtyPages()).toEqual([]);
+    expect(t.savedOf('grass', 'saturation')).toBe(0.1);
+    t.resetToDefault('grass', 'saturation');
+    expect(t.values.grass.saturation).toBe(0.7);
+    expect(t.isDirty('grass')).toBe(true);
+  });
+
+  it('toJSON은 스키마 순서의 복사본이다', () => {
+    const t = make();
+    const json = t.toJSON();
+    expect(Object.keys(json.grass)).toEqual(['saturation', 'rings', 'flowers', 'wind', 'mode']);
+    (json.grass.wind as number[])[0] = 9;
+    expect(t.values.grass.wind[0]).toBe(1);
+  });
+
+  it('쓰이는 셰이더 표시와 다시 불러오기 값', () => {
+    const t = make();
+    expect(t.isActive('grass')).toBe(true);
+    t.setActive('grass', false);
+    expect(t.isActive('grass')).toBe(false);
+    expect(t.needsReload('grass', 'mode')).toBe(true);
+    expect(t.needsReload('grass', 'rings')).toBe(false);
+  });
+});
+
+describe('튜닝 등록부', () => {
+  it('defineTuning은 콘텐츠 id로 등록하고, 다시 만들면 바꾼다', () => {
+    const changed = vi.fn();
+    const off = onTuningsChanged(changed);
+    const a = defineTuning('registry-test', 'src/content/x/tuning.json', PAGES, FULL);
+    expect(findTuning('registry-test')).toBe(a);
+    const b = defineTuning('registry-test', 'src/content/x/tuning.json', PAGES, FULL);
+    expect(findTuning('registry-test')).toBe(b);
+    expect(listTunings().filter((t) => t.content === 'registry-test')).toHaveLength(1);
+    expect(changed).toHaveBeenCalledTimes(2);
+    off();
+  });
+
+  it('문제가 있으면 콘솔에 알린다', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    defineTuning('registry-warn', 'f', PAGES, {});
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+});

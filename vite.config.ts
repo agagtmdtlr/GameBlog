@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { assetStore } from './tools/assets/vitePlugin.mjs';
+import { tuningEditor } from './tools/tuning/vitePlugin.mjs';
 import { contentFolders } from './tools/test/projects.mjs';
 
 const { games, contents } = contentFolders();
@@ -8,8 +9,9 @@ const contentDirs = [...games.map((name) => `games/${name}`), ...contents.map((n
 export default defineConfig({
   // 상대 경로로 빌드해 GitHub Pages 저장소 이름과 무관하게 동작하게 한다.
   base: './',
-  // 리소스 저장소(R2)의 개발 서버 경로 /__assets/ (docs/plans/assetStore.md)
-  plugins: [assetStore()],
+  // 리소스 저장소(R2)의 개발 서버 경로 /__assets/ (docs/plans/assetStore.md),
+  // 튜닝 저장 경로 /__tuning/ (docs/plans/shaderEditor.md)
+  plugins: [assetStore(), tuningEditor()],
   build: { target: 'es2022' },
   test: {
     // 테스트 프로젝트 (docs/PROJECT_OVERVIEW.md의 "테스트"): 게임·콘텐츠 폴더마다 하나,

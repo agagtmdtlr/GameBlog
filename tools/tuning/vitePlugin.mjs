@@ -1,0 +1,30 @@
+// 개발 서버에서만 튜닝 저장 경로(/__tuning/save, /__tuning/info)를 연다 (docs/plans/shaderEditor.md "4.5").
+// 편집기가 막 저장한 tuning.json은 HMR을 건너뛴다. 브라우저에는 이미 그 값이 있고, 페이지를 다시 불러오면 편집 상태를 잃는다.
+import { resolve } from 'node:path';
+import { createTuningMiddleware } from './save.mjs';
+
+/** 저장한 뒤 이 시간(ms) 안에 온 파일 변경은 편집기가 쓴 것으로 본다. */
+const OWN_WRITE_MS = 2000;
+
+export function tuningEditor() {
+  const ownWrites = new Map();
+  return {
+    name: 'gameblog-tuning-editor',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(
+        createTuningMiddleware(server.config.root, (path) => ownWrites.set(resolve(path), Date.now())),
+      );
+    },
+    handleHotUpdate({ file }) {
+      const key = resolve(file);
+      const at = ownWrites.get(key);
+      if (at === undefined) return undefined;
+      if (Date.now() - at > OWN_WRITE_MS) {
+        ownWrites.delete(key);
+        return undefined;
+      }
+      return [];
+    },
+  };
+}

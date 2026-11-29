@@ -51,6 +51,7 @@ GameBlog/
 │  ├─ lib/gridSnake/           칸 위의 뱀 몸 움직임: 방향 받기, 나아가기, 늘이기, 마디 잃기. 뱀과 타워 뱀이 함께 씀 ([analysis/snake.md](analysis/snake.md))
 │  ├─ lib/save/                플레이 기록: 이 기기의 IndexedDB에 누적 수치·판 기록·하다 만 판 ([analysis/saveRecords.md](analysis/saveRecords.md))
 │  ├─ lib/shading/             공용 셰이더 엔진: 툰·외곽선·PBR 스타일, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱) ([analysis/shading.md](analysis/shading.md))
+│  ├─ lib/tuning/              튜닝: 콘텐츠의 셰이더 값을 셰이더 페이지별 스키마와 tuning.json 값으로 모음, 등록부 (편집기 계획 단계 1, [plans/shaderEditor.md](plans/shaderEditor.md))
 │  ├─ home/                    메인 페이지: 코믹 프레임 컷마다 콘텐츠 미리 보기, 아치형 카드 목록 보기 ([analysis/home.md](analysis/home.md))
 │  │  ├─ comicLayout.ts        컷 배치(볼록 다각형)와 컷 사이 여백 계산
 │  │  ├─ contents.json         넣을 콘텐츠 목록(더한 날, 최신화한 때, 미리 보기, 누르면 갈 곳). 최근에 최신화한 것부터 첫 컷에 놓는다
@@ -138,6 +139,7 @@ GameBlog/
 ├─ README.md                  저장소 소개, 조작, 시작 방법
 ├─ tools/blender/build_character.py  캐릭터 다리 모델(character.glb)을 만드는 Blender 스크립트
 ├─ tools/test/                      테스트 프로젝트 목록(projects.mjs)과 하나만 돌리는 스크립트(only.mjs)
+├─ tools/tuning/                    개발 서버의 튜닝 저장 경로(/__tuning/save, /__tuning/info): 콘텐츠·게임 폴더의 tuning.json만 고쳐 씀 ([plans/shaderEditor.md](plans/shaderEditor.md))
 ├─ tools/sticker/                    우주인 원본 사진과 스티커 그림을 만드는 Python 스크립트
 ├─ docs/
 │  ├─ README.md                기능별 규칙과 분석 문서의 색인
@@ -278,6 +280,8 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 | [`snake.test.ts`](../src/games/snake/snake.test.ts) | 10 | 뱀의 시작, 나아가기, 방향 받기, 먹기, 빠르기 한계, 벽·몸 부딪힘, 꼬리 칸, 판 채우기, 기록 누적·검사 |
 | [`chess.test.ts`](../src/games/chess/chess.test.ts) | 25 | 표준 수 개수(perft), 무르기 복원, 표준 끝 판정, 캐슬링·앙파상·승진, 룰렛 규칙(되돌리기 금지, 번갈아 두기, 체크메이트, 떠나온 칸뿐인 메이트, 판 기록), 컴퓨터(메이트 우선, 퀸 잡기, 되돌리기 금지, 판 복원), 기록 누적·검사·옮기기 |
 | [`shading.test.ts`](../src/lib/shading/shading.test.ts) | 14 | 공용 셰이더: 조각 풀기·중복·모르는 이름, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 스타일마다 재질 uniform과 셰이더 선언 일치, 공유 uniform 참조 |
+| [`tuning.test.ts`](../src/lib/tuning/tuning.test.ts) | 13 | 튜닝 값: 저장 파일 읽기·기본값·범위 자르기·문제 알림, 스키마 검사, set·onChange·uniform, 배열 제자리 고치기, 바뀐 값·되돌리기·저장 표시, 등록부 |
+| [`save.test.mjs`](../tools/tuning/save.test.mjs) | 8 | 튜닝 저장: 받는 경로·거절하는 경로, JSON 형식, 로컬 요청만, 미들웨어의 저장·거절·info |
 | [`save.test.ts`](../src/lib/save/save.test.ts) | 18 | 플레이 기록장: IndexedDB·메모리 저장소의 쌓기, 누적, 최근 순서, 게임별 분리, 하다 만 판, 거래 실패, 형식 버전, 다시 열기, 동시 쓰기 |
 | [`vertexLayout.test.ts`](../src/engine/render/vertexLayout.test.ts) | 8 | 셰이더 정점 속성 맞추기, 속성 정점 수 검사, 사용자 속성을 가진 GeometryData 변환, 엔진 기본 메시 속성, uniform 변환, 툰 재질 uniform |
 | [`billboard.test.ts`](../src/engine/render/billboard.test.ts) | 4 | 빌보드 아틀라스 배치와 텍스처 좌표, 그리기 순서 (시험용 그림 목록) |
