@@ -1,0 +1,110 @@
+// 튜닝 저장 (docs/plans/shaderEditor.md "4.5"). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
+// 경로는 src/content/<이름>/tuning.json, src/games/<이름>/tuning.json만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
+import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+
+export const SAVE_PATH = '/__tuning/save';
+export const INFO_PATH = '/__tuning/info';
+export const TUNING_FILE = /^src\/(content|games)\/[A-Za-z0-9_-]+\/tuning\.json$/;
+const MAX_BODY = 1024 * 1024;
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** 저장소 기준 경로 `file`을 절대 경로로 푼다. 받지 않는 경로면 예외 */
+export function tuningTarget(root, file) {
+  if (typeof file !== 'string' || !TUNING_FILE.test(file)) throw new Error(`받지 않는 경로: ${String(file)}`);
+  const target = resolve(root, file);
+  const rel = relative(resolve(root), target);
+  if (rel.startsWith('..') || rel.split(sep).join('/') !== file) throw new Error(`받지 않는 경로: ${file}`);
+  const folder = dirname(target);
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`콘텐츠 폴더가 없다: ${file}`);
+  return target;
+}
+
+const isValue = (v) =>
+  (typeof v === 'number' && Number.isFinite(v)) ||
+  typeof v === 'boolean' ||
+  typeof v === 'string' ||
+  (Array.isArray(v) && v.length >= 2 && v.length <= 4 && v.every((c) => typeof c === 'number' && Number.isFinite(c)));
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** 페이지 → 키 → 값 꼴인지 보고, 들여쓰기 2칸 JSON(끝 줄바꿈)으로 만든다. 순서는 받은 그대로(스키마 순서)다. */
+export function formatTuning(values) {
+  if (!isObject(values)) throw new Error('값이 객체가 아니다');
+  for (const [page, entries] of Object.entries(values)) {
+    if (!isObject(entries)) throw new Error(`${page}: 객체가 아니다`);
+    for (const [key, value] of Object.entries(entries)) {
+      if (!isValue(value)) throw new Error(`${page}.${key}: 받지 않는 값 ${JSON.stringify(value)}`);
+    }
+  }
+  // 벡터는 한 줄에 둔다 (git 차이가 작게).
+  const text = JSON.stringify(values, (_, v) => (Array.isArray(v) ? `\u0000${JSON.stringify(v)}` : v), 2);
+  return `${text.replace(/"\\u0000(\[[^\]]*\])"/g, (_, array) => array.replace(/,/g, ', '))}\n`;
+}
+
+/** 로컬 페이지에서 온 요청인지. Origin이 없으면(같은 출처의 일부 요청) 받는다. */
+export function isLocalRequest(headers) {
+  if (headers['sec-fetch-site'] === 'cross-site') return false;
+  const origin = headers.origin;
+  if (origin === undefined) return true;
+  try {
+    return LOCAL_HOSTS.has(new URL(origin).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function readBody(req) {
+  return new Promise((done, fail) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) fail(new Error('본문이 너무 크다'));
+      else chunks.push(chunk);
+    });
+    req.on('end', () => done(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', fail);
+  });
+}
+
+const send = (res, status, body) => {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(body));
+};
+
+/**
+ * 연결(connect) 미들웨어. `onWrite(absolutePath)`는 파일을 쓰기 직전에 부른다 (플러그인이 그 파일의 HMR을 건너뛰게).
+ */
+export function createTuningMiddleware(root, onWrite = () => {}) {
+  return async (req, res, next) => {
+    const path = (req.url ?? '').split('?')[0];
+    if (path !== SAVE_PATH && path !== INFO_PATH) return next();
+    if (!isLocalRequest(req.headers)) return send(res, 403, { error: '로컬 페이지의 요청만 받는다' });
+    if (path === INFO_PATH) {
+      if (req.method !== 'GET') return send(res, 405, { error: 'GET만 받는다' });
+      return send(res, 200, { root: resolve(root) });
+    }
+    if (req.method !== 'POST') return send(res, 405, { error: 'POST만 받는다' });
+    if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
+      return send(res, 415, { error: 'application/json만 받는다' });
+    }
+    let body;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch (error) {
+      return send(res, 400, { error: `본문을 읽지 못했다: ${error.message}` });
+    }
+    let target;
+    let text;
+    try {
+      target = tuningTarget(root, body?.file);
+      text = formatTuning(body?.values);
+    } catch (error) {
+      return send(res, 400, { error: error.message });
+    }
+    onWrite(target);
+    writeFileSync(target, text, 'utf8');
+    return send(res, 200, { file: body.file, path: join(target) });
+  };
+}

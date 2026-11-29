@@ -1,0 +1,104 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createTuningMiddleware, formatTuning, isLocalRequest, tuningTarget } from './save.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'tuning-'));
+mkdirSync(join(root, 'src/content/meadow'), { recursive: true });
+mkdirSync(join(root, 'src/games/snake'), { recursive: true });
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe('튜닝 저장 경로', () => {
+  it('콘텐츠·게임 폴더의 tuning.json만 받는다', () => {
+    expect(tuningTarget(root, 'src/content/meadow/tuning.json')).toBe(join(root, 'src/content/meadow/tuning.json'));
+    expect(tuningTarget(root, 'src/games/snake/tuning.json')).toBe(join(root, 'src/games/snake/tuning.json'));
+    for (const bad of [
+      'src/content/meadow/other.json',
+      'src/content/../../x/tuning.json',
+      'src/lib/save/tuning.json',
+      '/etc/tuning.json',
+      'src\\content\\meadow\\tuning.json',
+      'src/content/meadow/sub/tuning.json',
+      42,
+    ]) {
+      expect(() => tuningTarget(root, bad), String(bad)).toThrow(/받지 않는/);
+    }
+    expect(() => tuningTarget(root, 'src/content/nope/tuning.json')).toThrow(/폴더가 없다/);
+  });
+
+  it('JSON은 들여쓰기 2칸, 벡터는 한 줄, 끝 줄바꿈', () => {
+    const text = formatTuning({ grass: { saturation: 0.7, wind: [1, 0], on: true, mode: 'soft' } });
+    expect(text).toBe('{\n  "grass": {\n    "saturation": 0.7,\n    "wind": [1, 0],\n    "on": true,\n    "mode": "soft"\n  }\n}\n');
+    expect(JSON.parse(text).grass.wind).toEqual([1, 0]);
+  });
+
+  it('페이지 → 키 → 값 꼴이 아니면 받지 않는다', () => {
+    expect(() => formatTuning([])).toThrow();
+    expect(() => formatTuning({ a: 1 })).toThrow(/객체가 아니다/);
+    expect(() => formatTuning({ a: { b: null } })).toThrow(/받지 않는 값/);
+    expect(() => formatTuning({ a: { b: [1, 'x'] } })).toThrow(/받지 않는 값/);
+    expect(() => formatTuning({ a: { b: Number.NaN } })).toThrow(/받지 않는 값/);
+  });
+
+  it('로컬 페이지의 요청만 받는다', () => {
+    expect(isLocalRequest({})).toBe(true);
+    expect(isLocalRequest({ origin: 'http://localhost:5173' })).toBe(true);
+    expect(isLocalRequest({ origin: 'http://127.0.0.1:5174' })).toBe(true);
+    expect(isLocalRequest({ origin: 'https://example.com' })).toBe(false);
+    expect(isLocalRequest({ origin: 'http://localhost:5173', 'sec-fetch-site': 'cross-site' })).toBe(false);
+    expect(isLocalRequest({ origin: 'garbage' })).toBe(false);
+  });
+});
+
+/** 미들웨어를 한 번 부르고 응답을 돌려준다. */
+async function call(middleware, { method = 'POST', url = '/__tuning/save', headers = {}, body = '' } = {}) {
+  const req = Object.assign(Readable.from([Buffer.from(body)]), { method, url, headers });
+  return new Promise((done) => {
+    const res = {
+      statusCode: 200,
+      headers: {},
+      setHeader(name, value) {
+        this.headers[name] = value;
+      },
+      end(text) {
+        done({ status: this.statusCode, body: text ? JSON.parse(text) : undefined });
+      },
+    };
+    middleware(req, res, () => done({ status: 'next' }));
+  });
+}
+
+describe('튜닝 저장 미들웨어', () => {
+  const written = [];
+  const middleware = createTuningMiddleware(root, (path) => written.push(path));
+  const json = { 'content-type': 'application/json' };
+
+  it('다른 경로는 넘긴다', async () => {
+    expect((await call(middleware, { url: '/src/main.ts' })).status).toBe('next');
+  });
+
+  it('저장하면 파일을 쓰고 쓰기 전에 알린다', async () => {
+    const file = 'src/content/meadow/tuning.json';
+    const result = await call(middleware, { headers: json, body: JSON.stringify({ file, values: { grass: { saturation: 0.6 } } }) });
+    expect(result.status).toBe(200);
+    expect(readFileSync(join(root, file), 'utf8')).toBe('{\n  "grass": {\n    "saturation": 0.6\n  }\n}\n');
+    expect(written).toEqual([join(root, file)]);
+  });
+
+  it('잘못된 요청은 거절한다', async () => {
+    const body = JSON.stringify({ file: 'src/content/meadow/tuning.json', values: { grass: { a: 1 } } });
+    expect((await call(middleware, { method: 'GET' })).status).toBe(405);
+    expect((await call(middleware, { headers: { 'content-type': 'text/plain' }, body })).status).toBe(415);
+    expect((await call(middleware, { headers: { ...json, origin: 'https://evil.example' }, body })).status).toBe(403);
+    expect((await call(middleware, { headers: json, body: '{' })).status).toBe(400);
+    const outside = JSON.stringify({ file: 'package.json', values: {} });
+    expect((await call(middleware, { headers: json, body: outside })).status).toBe(400);
+  });
+
+  it('info는 작업 폴더를 알려 준다', async () => {
+    const result = await call(middleware, { method: 'GET', url: '/__tuning/info' });
+    expect(result).toEqual({ status: 200, body: { root } });
+  });
+});

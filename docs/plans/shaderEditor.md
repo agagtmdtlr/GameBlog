@@ -2,7 +2,7 @@
 
 각 콘텐츠(씬·미니 게임)의 셰이더 파라미터를 실행 중인 화면에서 바꿔 보고, 마음에 들면 저장소 파일에 저장하는 편집 환경의 개발 계획이다.
 
-- **상태:** 설계 확정 (2026-11-29). 화면 구상(왼쪽 콘텐츠, 오른쪽 셰이더 한 장씩 넘기는 패널)을 반영했고, "9. 결정"의 D1~D9를 사용자가 제안대로 정했다 (2026-11-29). 단계 0을 마쳤고 다음은 단계 1이다.
+- **상태:** 설계 확정 (2026-11-29). 화면 구상(왼쪽 콘텐츠, 오른쪽 셰이더 한 장씩 넘기는 패널)을 반영했고, "9. 결정"의 D1~D9를 사용자가 제안대로 정했다 (2026-11-29). 단계 0·1을 마쳤고 다음은 단계 2다 (단계 1: 2026-11-29, `lib/tuning/`, `tools/tuning/`).
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "컨셉", "구조", [rules/shading.md](../rules/shading.md), [rules/threejs.md](../rules/threejs.md)
 - **관련 분석:** [analysis/architecture.md](../analysis/architecture.md)(엔진·콘텐츠 계층, `ShaderSpec`, `RenderLayer`), [analysis/shading.md](../analysis/shading.md)(공용 셰이더), [analysis/meadow.md](../analysis/meadow.md)(셰이더가 가장 많은 씬)
 - **이름(제안):** 튜닝 편집기. 공용 모듈 `src/lib/tuning/`, 편집기 화면 `src/editor/`, 저장 파일 `tuning.json`
@@ -141,7 +141,7 @@ src/lib/tuning/ ─────────── defineTuning(): 셰이더 페�
 ### 4.5 저장 경로 `tools/tuning/vitePlugin.mjs`
 
 - 리소스 저장소 플러그인(`tools/assets/vitePlugin.mjs`)처럼 `apply: 'serve'`인 Vite 플러그인. 개발 서버에만 있다.
-- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json` 꼴만 받는다 (그 밖의 경로, `..`, 절대 경로는 400). 값을 정렬해 들여쓰기 2칸 JSON과 끝 줄바꿈으로 쓴다 (git 차이가 작게).
+- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json` 꼴만 받는다 (그 밖의 경로, `..`, 절대 경로는 400). 값은 스키마의 페이지·키 순서(편집기가 보낸 순서) 그대로, 들여쓰기 2칸 JSON에 벡터는 한 줄로, 끝 줄바꿈을 붙여 쓴다 (git 차이가 작게).
 - 다른 곳(로컬 호스트 밖)에서 오는 요청을 막는다 (`Origin` 확인).
 - 파일을 쓴 뒤 Vite가 페이지를 통째로 다시 불러오지 않게 한다 (편집 중 상태 유지). `tuning.json` 모듈은 HMR로 값만 받아들이거나, 플러그인이 방금 쓴 파일의 갱신을 건너뛴다.
 - **여러 세션 주의:** 저장은 개발 서버를 띄운 폴더의 파일에 쓴다. 작업 브랜치의 워크트리에서 개발 서버를 띄워 편집해야 그 브랜치에 남는다 ([CLAUDE.md](../../CLAUDE.md)의 "브랜치와 커밋"). 패널에 지금 쓰는 폴더 경로를 보여 준다.
@@ -178,7 +178,7 @@ npm run dev (작업 워크트리에서)
 | 단계 | 할 일 | 끝 조건 |
 |---|---|---|
 | 0 | D1~D9 결정, 이 계획서 고치기 (2026-11-29 완료) | "9. 결정"이 모두 정해짐 |
-| 1 | `lib/tuning/` (스키마·값 객체·등록부·`onChange`), 저장 플러그인, 테스트 | `npm run test:only shared`, `npm run build` 통과 |
+| 1 | `lib/tuning/` (스키마·값 객체·등록부·`onChange`), 저장 플러그인, 테스트 (2026-11-29 완료, 아래 "단계 1 결과") | `npm run test:only shared`, `npm run build` 통과 |
 | 2 | `src/editor/`: 왼쪽 콘텐츠·오른쪽 패널로 나눈 화면, 한 장씩 넘기는 패널(머리줄·바로 가기·주소 기억), 값 조절·저장, `main.ts` 개발 전용 불러오기, 계층 규칙 | 시험용 페이지 두 장으로 엔진 씬과 미니 게임 하나씩에서 화면이 나뉘고, 넘기기·저장이 파일에 남음 |
 | 3 | **초원으로 시범**: 잔디·바람·땅·안개·렌즈·캠코더부터, 다음 하늘 텔레비전·비·번개·거인. ③은 uniform으로 바꾸고 ④는 층 다시 만들기 | 옮기기 전과 같은 화면, 값 바꾸기·저장이 모두 됨 |
 | 4 | 행성: 해·하늘·땅 색(`Environment`), 비눗방울, 지형 색 | 같음 |
@@ -189,6 +189,20 @@ npm run dev (작업 워크트리에서)
 단계 3에서 초원을 먼저 하는 까닭: 셰이더가 가장 많고 ①~④가 모두 있어서, 여기서 막히는 것이 있으면 구조를 일찍 고칠 수 있다.
 
 단계 3~5는 콘텐츠 폴더가 서로 독립이라 단계 2를 마친 뒤 콘텐츠마다 따로(다른 세션·브랜치로) 진행할 수 있다. 같은 파일을 건드리지 않으면 동시에 해도 된다.
+
+### 단계 1 결과 (2026-11-29)
+
+| 파일 | 내용 |
+|---|---|
+| `src/lib/tuning/schema.ts` | 값 종류(`number`, `int`, `bool`, `vec2~4`, `color`, `select`), 적용 방식(`live`, `rebuild`, `reload`), 셰이더 페이지(`label`, `files`, `shared`, `params`), 스키마 검사(`assertParam`), 저장 값 맞추기(`coerce`) |
+| `src/lib/tuning/tuning.ts` | `Tuning`: 페이지별 값 객체 `values`, `set`(자르기·알림), `onChange`(페이지·키로 좁힘), `uniform`(값을 따라가는 `{ value }`), 바뀐 값(`isDirty`, `dirtyPages`), 되돌리기(`resetToSaved`, `resetToDefault`), `toJSON`, `markSaved`, 쓰이는 셰이더 표시(`setActive`), 읽을 때 생긴 문제 `problems` |
+| `src/lib/tuning/index.ts` | `defineTuning(content, file, pages, saved)`: 만들고 등록부에 올림(문제가 있으면 콘솔 경고), `findTuning(content)`, `listTunings`, `onTuningsChanged` |
+| `tools/tuning/save.mjs` | 저장 경로 검사(`tuningTarget`), JSON 쓰기(`formatTuning`), 로컬 요청 검사(`isLocalRequest`), 미들웨어(`POST /__tuning/save`: JSON만, 1MB까지 / `GET /__tuning/info`: 작업 폴더) |
+| `tools/tuning/vitePlugin.mjs` | 개발 서버에만 붙고(`apply: 'serve'`), 편집기가 쓴 지 2초 안의 `tuning.json` 변경은 HMR을 건너뜀. `vite.config.ts`에 등록 |
+
+- 배열 값은 늘 같은 배열 객체를 고쳐 쓴다. uniform이 배열을 쥐고 있으면 따로 옮기지 않아도 된다.
+- 콘텐츠 id는 `?scene=`, `?game=` 값과 같게 짓는다. 편집기가 주소로 튜닝을 찾는다. `content/index.ts`는 모든 씬을 함께 불러오므로 등록부에는 열지 않은 씬의 튜닝도 있을 수 있다.
+- 확인: `npm run test:only shared`(새 테스트 21개 포함), `npm run build` 통과. 이 워크트리에서 실제 Vite 개발 서버를 띄워 `/__tuning/info`, 로컬 저장(200, 파일 내용 확인), 다른 출처 저장(403)을 확인했다. 아직 쓰는 콘텐츠가 없어 화면은 바뀌지 않는다.
 
 ## 8. 위험과 대응
 
