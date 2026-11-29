@@ -43,8 +43,8 @@ GameBlog/
 │  │  ├─ game.ts, index.ts     GameDefinition, GAMES
 │  │  ├─ coloring/             색칠 놀이: 집 배치·문·벽(house.ts), 자유 시점(freeCamera.ts), 색 묶음, 판 상태, 기록(records.ts), three.js 그리기(graphics/, shaders/)
 │  │  ├─ game2048/             2048: 판 상태(board.ts), 타일 색, 기록(records.ts), DOM 화면 ([analysis/game2048.md](analysis/game2048.md))
-│  │  ├─ snake/                뱀: 놀이 상태(snakeGame.ts), 기록(records.ts), three.js 그리기(graphics/, shaders/) ([analysis/snake.md](analysis/snake.md))
-│  │  ├─ towerSnake/           타워 뱀: 판 상태(world.ts), 타워 종류(towers.ts), 적(enemies.ts, waves.ts, spatialGrid.ts), 자동 공격(combat.ts), 기록(records.ts), 수치 맞추기 봇(bot.ts), 미니맵, three.js 그리기(graphics/, shaders/) ([analysis/towerSnake.md](analysis/towerSnake.md))
+│  │  ├─ snake/                뱀: 놀이 상태(snakeGame.ts), 기록(records.ts), three.js 그리기(graphics/, 셰이더는 공용 lib/shading/) ([analysis/snake.md](analysis/snake.md))
+│  │  ├─ towerSnake/           타워 뱀: 판 상태(world.ts), 타워 종류(towers.ts), 적(enemies.ts, waves.ts, spatialGrid.ts), 자동 공격(combat.ts), 기록(records.ts), 수치 맞추기 봇(bot.ts), 미니맵, three.js 그리기(graphics/, 사거리 원 shaders/, 툰·외곽선은 공용 lib/shading/) ([analysis/towerSnake.md](analysis/towerSnake.md))
 │  │  └─ chess/                룰렛 체스: 규칙(rules.ts), 컴퓨터 상대(ai.ts 메이트 우선·알파-베타, 웹 워커), 기록(records.ts), three.js 판·기물(graphics/) ([analysis/chess.md](analysis/chess.md))
 │  ├─ lib/ransomText/          오림 글자: 찢어 오린 종이 글자로 만든 영어 제목 ([analysis/ransomText.md](analysis/ransomText.md))
 │  ├─ lib/gridSnake/           칸 위의 뱀 몸 움직임: 방향 받기, 나아가기, 늘이기, 마디 잃기. 뱀과 타워 뱀이 함께 씀 ([analysis/snake.md](analysis/snake.md))
@@ -224,6 +224,7 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 ### 렌더링
 
 - **재질:** 툰 셰이딩과 방향광 1개. 외곽선 없이 직사광(그림자 포함)을 4단계로 나누고, 거칠기에 따라 한 단계짜리 하이라이트를 둔다. 앰비언트는 하늘·땅 평균색 하나다 (2026-11-21, 전에는 Cook-Torrance PBR). 밤인 곳은 해 반대쪽에서 오는 약하고 푸른 달빛(그림자 없음)과 푸른 밤 앰비언트를 받는다. 그늘과 그림자에는 화면 공간 하프톤 점(코믹스 스타일)이 씌워진다 (2026-11-22)
+- **공용 셰이더 엔진 (2026-11-29):** 게임·씬이 함께 쓰는 툰·외곽선·PBR 스타일과 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱)은 `src/lib/shading/`에 있다. 셰이더를 새로 만들기 전에 이것을 먼저 쓴다 ([analysis/shading.md](analysis/shading.md), [rules/shading.md](rules/shading.md))
 - **three.js:** `WebGLRenderer`, `Scene`, 기본 지오메트리, `GLTFLoader`(캐릭터 다리 스킨 메시, CPU 스키닝), 카메라, 렌더 타깃을 쓴다. 조명과 재질 계산은 내장 재질 대신 아래의 직접 작성한 셰이더가 한다
 - **그림자:** 2048px 깊이 맵, 3×3 PCF, 원점 기준 반경 24 고정. 광원 방향은 해를 따라 매 프레임 바뀐다. 해, 위성, 인공위성은 범위 밖이라 그림자를 드리우지 않는다
 - **빌보드:** 별, 햇살, 해 눈을 텍스처 아틀라스 한 장과 인스턴스 그리기 한 번으로 그린다 ([analysis/billboard.md](analysis/billboard.md))
@@ -262,7 +263,7 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 - 어느 것을 돌릴지는 [CLAUDE.md](../CLAUDE.md)의 "브랜치와 커밋" 4번을 따른다. `npm test`는 여전히 전부 돌린다.
 - 확인 (2026-11-28): `npm test` 369개, `test:only chess` 34개(체스 25 + layers 9), `test:only snake game2048` 30개, `test:only planet` 141개, `test:only shared` 112개, `test:only nope`은 목록을 보이고 실패.
 
-`npm test` 기준 32개 파일, 390개가 모두 통과한다 (2026-11-28, 타워 뱀 템포 올리기 뒤. 봇으로 수치를 보는 `towerSnake/balance.test.ts` 1개는 `TOWER_SNAKE_BALANCE=1`일 때만 돌아 건너뛴다). 아래 표는 주요 파일만 적었다. `npm run build`의 타입 검사와 빌드도 오류가 없다 (청크 크기 경고만 있다).
+`npm test` 기준 33개 파일, 413개가 모두 통과한다 (2026-11-29, 공용 셰이더 엔진 뒤. 봇으로 수치를 보는 `towerSnake/balance.test.ts` 1개는 `TOWER_SNAKE_BALANCE=1`일 때만 돌아 건너뛴다). 아래 표는 주요 파일만 적었다. `npm run build`의 타입 검사와 빌드도 오류가 없다 (청크 크기 경고만 있다).
 
 | 파일 | 개수 | 대상 |
 |---|---|---|
