@@ -29,6 +29,28 @@ export const CAMCORDER = {
    * `edge`는 반지름⁴ 항의 세기, `chroma`는 가장자리 색 번짐(빨강은 바깥, 파랑은 안쪽에서 읽는다)의 세기다. `lensSourceScale` 참고.
    */
   lens: { edge: 0.1, chroma: 0.006 },
+  /**
+   * 렌즈 유리에 맺힌 빗방울 (2026-11-29 사용자 요청). 길이 단위는 화면 높이(1)다.
+   * 맺힌 방울은 격자 칸마다 `chance` 확률로 생겨 자랐다가 마른다(`life` 초 범위). 큰 방울과 잔 물방울 두 겹이다.
+   * 흐르는 방울은 `column` 폭의 세로 줄마다 하나씩, `active` 확률로 있고, `period` 초마다 위에서 아래로 멈칫거리며 흘러내린다.
+   * `refraction`은 방울이 비추는 넓이(방울 반지름의 배수)다. 방울 안에는 그 넓이의 장면이 뒤집혀 작게 비친다.
+   */
+  drops: {
+    beads: [
+      { cell: 0.055, chance: 0.32, radius: [0.12, 0.3] as const },
+      { cell: 0.022, chance: 0.22, radius: [0.1, 0.24] as const },
+    ],
+    life: [7, 16] as const,
+    column: 0.12,
+    active: 0.6,
+    period: [7, 15] as const,
+    /** 흐르는 방울이 한 번 내려가는 동안 멈칫거리는 횟수 범위 */
+    stops: [3, 7] as const,
+    slideRadius: [0.16, 0.26] as const,
+    /** 흐르는 방울 위로 남는 자국의 길이 */
+    trail: 0.35,
+    refraction: 3,
+  },
 };
 
 /** 녹화 시간 `HH:MM:SS`. 99시간이 넘으면 다시 0부터 센다. */
@@ -84,4 +106,15 @@ export function hudTextRects(w: number, h: number): Record<HudText, HudRect> {
 export function lensSourceScale(r2: number): number {
   const k = CAMCORDER.lens.edge;
   return (1 + k * r2 * r2) / (1 + k);
+}
+
+/**
+ * 흐르는 빗방울이 한 번 내려가는 동안의 진행(0~1). `u`는 그 주기 안의 시각(0~1), `stops`는 멈칫거리는 횟수다.
+ * 마디마다 smoothstep으로 움직여, 마디 끝에서 잠깐 멈췄다가 다시 미끄러진다. 늘 줄지 않는다. 셰이더(`shaders/lens.frag`)도 같은 식이다.
+ */
+export function slideProgress(u: number, stops: number): number {
+  const x = Math.min(Math.max(u, 0), 1) * stops;
+  const step = Math.min(Math.floor(x), stops - 1);
+  const f = x - step;
+  return (step + f * f * (3 - 2 * f)) / stops;
 }

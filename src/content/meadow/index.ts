@@ -6,7 +6,7 @@ import { FirstPersonCamera } from './firstPersonCamera';
 import { CamcorderLayer } from './graphics/camcorderLayer';
 import { GiantLayer } from './graphics/giantLayer';
 import { GrassLayer } from './graphics/grassLayer';
-import { createLensPostProcess } from './graphics/lensGraphics';
+import { LensPostProcess } from './graphics/lensGraphics';
 import { LightningLayer } from './graphics/lightningLayer';
 import { RainLayer } from './graphics/rainLayer';
 import { GroundLayer } from './graphics/groundLayer';
@@ -36,6 +36,7 @@ class MeadowScene implements SceneInstance {
   private readonly rain = new RainLayer();
   private readonly lightning = new LightningLayer();
   private readonly camcorder = new CamcorderLayer();
+  private readonly lens = new LensPostProcess();
   private direction: Vec3 = [0, 0, 0];
 
   readonly debug = { world: this.world, camera: this.camera };
@@ -51,8 +52,8 @@ class MeadowScene implements SceneInstance {
     graphics.addLayer(this.rain);
     // 캠코더 화면은 다 그린 장면 위에 덮으므로 맨 마지막이다.
     graphics.addLayer(this.camcorder);
-    // 렌즈 왜곡은 장면을 다시 읽으므로 후처리로 한다. 캠코더 HUD는 그 뒤에 덮는다.
-    graphics.setPostProcess(createLensPostProcess());
+    // 렌즈 왜곡과 렌즈의 빗방울은 장면을 다시 읽으므로 후처리로 한다. 캠코더 HUD는 그 뒤에 덮는다.
+    graphics.setPostProcess(this.lens);
   }
 
   applyControls({ forward, strafe, lookX, lookY }: Controls): void {
@@ -80,6 +81,7 @@ class MeadowScene implements SceneInstance {
     this.skyTvs.set(world.skyTvList(), world.time);
     this.giants.set(world.giantSegments());
     this.camcorder.set(world.time, world.lightningFlash());
+    this.lens.setTime(world.time);
     return {
       items: world.buildDrawList(),
       billboards: [],
