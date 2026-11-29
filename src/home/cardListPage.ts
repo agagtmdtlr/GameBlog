@@ -180,45 +180,85 @@ export function showCardList(root: HTMLElement): () => void {
     wheelTimer = window.setTimeout(() => goTo(Math.round(target)), WHEEL_SETTLE_MS);
   };
 
-  // 끌기: 문턱을 넘기 전에는 누르기로 두어 링크가 그대로 열리게 하고, 넘으면 포인터를 붙잡고 카드를 따라 움직인다.
+  // 끌기: 문턱을 넘기 전에는 누르기로 두어 링크가 그대로 열리게 하고, 넘으면 카드를 따라 움직인다.
+  // 마우스·펜은 포인터 이벤트로, 손가락은 터치 이벤트로 받는다. 휴대폰 브라우저와 앱 안 브라우저마다
+  // 터치를 포인터 이벤트로 넘겨주는 방식이 달라, 터치를 쓸 수 있으면 터치 이벤트를 쓴다.
+  const touchInput = 'ontouchstart' in window;
   let drag: { id: number; startX: number; startPosition: number; lastX: number; lastTime: number; velocity: number } | null = null;
   let suppressClick = false;
   const spacing = () => layout.cardWidth * 0.82;
-  const onPointerDown = (event: PointerEvent) => {
-    if (event.button !== 0 || drag) return;
+
+  const dragStart = (id: number, x: number, time: number) => {
+    if (drag) return;
     suppressClick = false;
-    drag = { id: event.pointerId, startX: event.clientX, startPosition: position, lastX: event.clientX, lastTime: event.timeStamp, velocity: 0 };
+    drag = { id, startX: x, startPosition: position, lastX: x, lastTime: time, velocity: 0 };
   };
-  const onPointerMove = (event: PointerEvent) => {
-    if (!drag || event.pointerId !== drag.id) return;
-    const dx = event.clientX - drag.startX;
+  /** 끌기를 시작했으면 true. 포인터는 이때 붙잡는다. */
+  const dragMove = (id: number, x: number, time: number, onStart?: () => void): boolean => {
+    if (!drag || id !== drag.id) return false;
+    const dx = x - drag.startX;
     if (!dragging) {
-      if (Math.abs(dx) < DRAG_THRESHOLD) return;
+      if (Math.abs(dx) < DRAG_THRESHOLD) return false;
       dragging = true;
-      stage.setPointerCapture(event.pointerId);
+      onStart?.();
       stage.classList.add('is-dragging');
       window.clearTimeout(wheelTimer);
     }
-    const dt = (event.timeStamp - drag.lastTime) / 1000;
+    const dt = (time - drag.lastTime) / 1000;
     if (dt > 0) {
-      const velocity = -(event.clientX - drag.lastX) / spacing() / dt;
+      const velocity = -(x - drag.lastX) / spacing() / dt;
       drag.velocity = drag.velocity * 0.6 + velocity * 0.4;
     }
-    drag.lastX = event.clientX;
-    drag.lastTime = event.timeStamp;
+    drag.lastX = x;
+    drag.lastTime = time;
     position = target = rubberBand(drag.startPosition - dx / spacing(), count);
     animate();
+    return true;
   };
-  const onPointerUp = (event: PointerEvent) => {
-    if (!drag || event.pointerId !== drag.id) return;
+  const dragEnd = (id: number, time: number) => {
+    if (!drag || id !== drag.id) return;
     // 손을 멈췄다 놓으면 튕기지 않는다.
-    const velocity = event.timeStamp - drag.lastTime > 90 ? 0 : drag.velocity;
+    const velocity = time - drag.lastTime > 90 ? 0 : drag.velocity;
     drag = null;
     if (!dragging) return;
     dragging = false;
     suppressClick = true;
     stage.classList.remove('is-dragging');
     goTo(snapIndex(position, velocity, count));
+  };
+
+  const isTouchPointer = (event: PointerEvent) => touchInput && event.pointerType === 'touch';
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || isTouchPointer(event)) return;
+    dragStart(event.pointerId, event.clientX, event.timeStamp);
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (isTouchPointer(event)) return;
+    dragMove(event.pointerId, event.clientX, event.timeStamp, () => {
+      try {
+        stage.setPointerCapture(event.pointerId);
+      } catch {
+        // 이미 놓인 포인터면 붙잡지 않아도 된다.
+      }
+    });
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (isTouchPointer(event)) return;
+    dragEnd(event.pointerId, event.timeStamp);
+  };
+
+  // 터치: 손가락 하나만 따라간다. 좌우로 끄는 동안에는 브라우저의 스크롤·뒤로 가기 몸짓을 막는다.
+  const onTouchStart = (event: TouchEvent) => {
+    const touch = event.changedTouches[0];
+    if (event.touches.length === 1 && touch) dragStart(touch.identifier, touch.clientX, event.timeStamp);
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    for (const touch of Array.from(event.changedTouches)) {
+      if (dragMove(touch.identifier, touch.clientX, event.timeStamp) && event.cancelable) event.preventDefault();
+    }
+  };
+  const onTouchEnd = (event: TouchEvent) => {
+    for (const touch of Array.from(event.changedTouches)) dragEnd(touch.identifier, event.timeStamp);
   };
 
   // 끌고 난 뒤의 누르기는 버린다. 옆 카드를 누르면 열지 않고 그 카드로 넘어간다.
@@ -263,6 +303,10 @@ export function showCardList(root: HTMLElement): () => void {
   stage.addEventListener('pointermove', onPointerMove);
   stage.addEventListener('pointerup', onPointerUp);
   stage.addEventListener('pointercancel', onPointerUp);
+  stage.addEventListener('touchstart', onTouchStart, { passive: true });
+  stage.addEventListener('touchmove', onTouchMove, { passive: false });
+  stage.addEventListener('touchend', onTouchEnd);
+  stage.addEventListener('touchcancel', onTouchEnd);
   stage.addEventListener('click', onClick, true);
   stage.addEventListener('focusin', onFocusIn);
   stage.addEventListener('scroll', onScroll);

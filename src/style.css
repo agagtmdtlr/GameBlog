@@ -377,6 +377,8 @@ a.comic-cut.is-youtube::after {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  /* iOS에서 카드를 길게 눌러도 링크 미리 보기 메뉴가 뜨지 않게 한다. */
+  -webkit-touch-callout: none;
   cursor: grab;
 }
 
