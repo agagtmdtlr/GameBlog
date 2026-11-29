@@ -54,6 +54,10 @@ npm run dev
 
 메인 화면에 콘텐츠를 추가하려면 `src/home/contents.json`에 항목을 하나 추가하고, 미리 보기 그림을 `src/home/previews/`에 넣으면 됩니다. 자세한 방법은 [docs/analysis/home.md](docs/analysis/home.md)를 참고하세요.
 
+### 셰이더 편집기
+
+개발 서버에서 콘텐츠 주소 뒤에 `&edit`를 붙이면(예: `http://localhost:5173/?scene=meadow&edit`), 왼쪽에 콘텐츠, 오른쪽에 셰이더 값 패널이 뜹니다. `` ` `` 키로도 열고 닫을 수 있습니다. 값을 바꾸면 바로 화면에 보이고, **저장**을 누르면 그 콘텐츠 폴더의 `tuning.json`에 쓰입니다. 개발 서버에서만 열리고 배포 사이트에는 없습니다. 실행 방법과 콘텐츠별 주소, 안 될 때 할 일은 [docs/analysis/tuningEditor.md](docs/analysis/tuningEditor.md)의 "실행하기"를 참고하세요.
+
 ### 테스트
 
 게임과 콘텐츠는 서로 독립적으로 만들어지므로, 테스트도 폴더별로 나뉘어 있습니다. 고친 곳의 테스트만 돌리면 됩니다.
