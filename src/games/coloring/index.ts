@@ -4,8 +4,22 @@ import type { GameDefinition } from '../game';
 import { ColoringState } from './coloringState';
 import { FreeCamera } from './freeCamera';
 import { HouseView } from './graphics/houseView';
-import { DOORWAY, doorRegion, HOUSE, houseParts, houseWalls, inRoom, partNeighbors, ROOM, type Vec3 } from './house';
+import {
+  DOORWAY,
+  doorRegion,
+  featureComplete,
+  HOUSE,
+  houseFeatures,
+  houseParts,
+  houseWalls,
+  inRoom,
+  partNeighbors,
+  ROOM,
+  type Vec3,
+  WALKERS,
+} from './house';
 import { randomPalette, type Rgb } from './palette';
+import { Voice } from './voice';
 import { COLORING_RECORDS, type ColoringPlay, type ColoringProgress, type ColoringStats } from './records';
 
 type ColoringBook = RecordBook<ColoringStats, ColoringPlay, ColoringProgress>;
@@ -39,6 +53,8 @@ const ICON_EXIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v
 const DOOR_PASSABLE = 0.85;
 /** 드나들 때 미끄러지는 빠르기 (m/s) */
 const GLIDE_SPEED = 4.5;
+/** 키 1인 사람의 목소리 높이 (Hz). 작은 사람일수록 높다 */
+const VOICE_PITCH = 230;
 const ICON_AGAIN =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg>';
 
@@ -114,9 +130,29 @@ function startColoring(root: HTMLElement): void {
   };
 
   /** 칠한다. 문을 칠하면 문이 열린다 (`instant`면 곧바로). */
+  const features = houseFeatures(parts);
+  const voice = new Voice();
+  /** 사람이 말한다: 깡충거리며 재잘거린다. 멀수록 작게 들린다. */
+  const speak = (index: number) => {
+    const where = view.personPosition(index);
+    const distance = Math.hypot(where.x - camera.position[0], where.z - camera.position[2]);
+    const seconds = voice.speak(VOICE_PITCH / WALKERS[index].height, 1 / (1 + distance / 7));
+    view.talk(index, Math.max(seconds, 0.6));
+  };
+
+  /**
+   * 칠한다. 문을 칠하면 문이 열린다. 물체(해, 조명, 사람)의 조각을 다 칠하면 그 물체가 살아난다.
+   * `instant`면 연출과 소리 없이 곧바로 (이어 하기).
+   */
   const paintPart = (region: number, color: Rgb, point?: Parameters<HouseView['paintRegion']>[2], instant = false) => {
     view.paintRegion(region, color, point);
     if (region === door) view.openDoor(instant);
+    for (const feature of features) {
+      if (!feature.regions.includes(region) || !featureComplete(feature, (r) => state.colorOf(r) >= 0)) continue;
+      view.activate(feature, palette[state.colorOf(feature.colorRegion)], instant);
+      // 다 칠한 사람은 칠할 때마다(다시 칠해도) 말한다.
+      if (feature.kind === 'person' && !instant) speak(feature.index);
+    }
   };
 
   // ── 드나들기: 문 앞 ↔ 방 안을 미끄러지듯 지난다 ──
@@ -284,6 +320,8 @@ function startColoring(root: HTMLElement): void {
   };
 
   canvas.addEventListener('pointerdown', (event) => {
+    // 브라우저는 누른 뒤에만 소리를 허락한다.
+    voice.unlock();
     canvas.setPointerCapture(event.pointerId);
     const { x, y } = local(event);
     pointers.set(event.pointerId, { x, y, startX: x, startY: y, startTime: view.time });
@@ -422,6 +460,8 @@ function startColoring(root: HTMLElement): void {
         paintAt,
         setPaused,
         enter: () => startGlide(true),
+        features,
+        speak,
         exit: () => startGlide(false),
         book: () => book,
         get paused() {
