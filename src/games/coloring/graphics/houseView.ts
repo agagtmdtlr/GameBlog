@@ -31,13 +31,12 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { createOutlineMaterial, resolveShading } from '../../../lib/shading';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import paintVert from '../shaders/paint.vert?raw';
 import paintFrag from '../shaders/paint.frag?raw';
 import skyVert from '../shaders/sky.vert?raw';
 import skyFrag from '../shaders/sky.frag?raw';
-import outlineVert from '../shaders/outline.vert?raw';
-import outlineFrag from '../shaders/outline.frag?raw';
 import beamVert from '../shaders/beam.vert?raw';
 import beamFrag from '../shaders/beam.frag?raw';
 import {
@@ -58,6 +57,9 @@ import {
 } from '../house';
 import type { FreeCamera } from '../freeCamera';
 import type { Rgb } from '../palette';
+
+/** 칠하기 셰이더. 툰 음영은 공용 조각(`lib/shading`의 `toonShade`)을 쓴다. */
+const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 
 const CONFETTI_COUNT = 180;
 /** 세로 시야 (도). 세로로 긴 화면에서는 가로 시야가 MIN_HORIZONTAL_FOV가 되도록 MAX_VERTICAL_FOV까지 넓힌다. */
@@ -230,17 +232,7 @@ export class HouseView {
     this.renderer.autoClear = false;
     this.camera.rotation.order = 'YXZ';
 
-    const outlineMaterial = new ShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: outlineVert,
-      fragmentShader: outlineFrag,
-      side: BackSide,
-      uniforms: {
-        uThickness: { value: OUTLINE_PX },
-        uResolution: { value: this.resolution },
-        uInk: { value: new Vector3(...INK) },
-      },
-    });
+    const outlineMaterial = createOutlineMaterial({ thickness: OUTLINE_PX, resolution: this.resolution, ink: INK });
     const ink = new MeshBasicMaterial({ color: srgb(INK) });
     const eyeGeometry = new SphereGeometry(0.05, 12, 8);
     const shineGeometry = new SphereGeometry(0.016, 8, 6);
@@ -629,7 +621,7 @@ export class HouseView {
     return new ShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: paintVert,
-      fragmentShader: paintFrag,
+      fragmentShader: PAINT_FRAGMENT_SHADER,
       side: DoubleSide,
       uniforms: { ...own, uGlow: { value: 0 }, uInside: { value: part.inside ? 1 : 0 }, ...this.shared },
     });

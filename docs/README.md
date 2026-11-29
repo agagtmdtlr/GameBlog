@@ -32,6 +32,7 @@
 | 바람 부는 초원 | 새 지형 씬(`content/meadow/`, `?scene=meadow`), 큰 구로 만든 넓은 분지의 높이 함수·가장자리, GPU 해시로 만드는 카메라 둘레 잔디 격자, 바람(방향·세기·돌풍 띠), 잎 휘기·떨림·꽃, 몸이 잔디 밀어내기, 하늘에 절차적으로 스폰되는 검은 텔레비전(「골콩드」), 비, 번개, 바다처럼 너울지는 땅, 안개 속을 걷는 원경의 거인, `Environment.worldCenter`·`shadowCenter`·`fog`(거리 안개), 잔디 가시거리 | [rules/world.md](rules/world.md) | [analysis/meadow.md](analysis/meadow.md) |
 | 기차 | 행성 표면의 스플라인 선로(레일·침목), 노선 조절점, 선로를 도는 기차의 차량·빠르기·충돌, 굴뚝 연기 | 없음 | [analysis/train.md](analysis/train.md) |
 | 해 | 행성을 도는 해, 햇살 빌보드, 캐릭터를 보는 눈, 궤적 고리, 해와 맞춘 직사광 방향, 낮과 밤 | 없음 | [analysis/sun.md](analysis/sun.md) |
+| 공용 셰이더 | 게임·씬이 함께 쓰는 셰이더 엔진(`lib/shading/`), 툰·외곽선·PBR 스타일과 재질 만들기, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱)과 `#include <shading/...>`, 새 스타일 추가, 셰이더를 새로 만들기 전에 공용 먼저 쓰기 | [rules/shading.md](rules/shading.md) | [analysis/shading.md](analysis/shading.md) |
 | three.js 렌더러 | 렌더러, 그림자 패스, 툰 셰이더와 재질, 셰이더 규약, three.js 버전 변경, 브라우저 확인 방법 | [rules/threejs.md](rules/threejs.md) | [analysis/threejs.md](analysis/threejs.md) |
 
 ## 프로젝트 전체

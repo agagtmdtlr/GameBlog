@@ -8,14 +8,8 @@ in float vToneMap;
 
 out vec4 fragColor;
 
-// toon.frag와 같은 톤 매핑과 sRGB 변환. 톤 매핑을 켠 빌보드는 툰 발광색과 같은 색으로 보인다.
-vec3 acesFilm(vec3 x) {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-
-vec3 linearToSrgb(vec3 c) {
-  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
+// toon.frag와 같은 공용 톤 매핑과 sRGB 변환(lib/shading). 톤 매핑을 켠 빌보드는 툰 발광색과 같은 색으로 보인다.
+#include <shading/color>
 
 void main() {
   // 아틀라스는 알파를 곱해 올린다(premultiplied). 거른 가장자리에 검은 테가 생기지 않는다.

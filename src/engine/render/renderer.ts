@@ -37,6 +37,7 @@ import { TOON_SHADER, type ShaderKind, type ShaderSpec, type UniformValue } from
 import { layoutMismatches, type GeometryData } from '../vertex';
 import { createEngineMeshes, geometryFromData, geometryLayout } from './geometry';
 import { TOON_SHADER_SPEC, toonUniforms } from './toonShader';
+import { resolveShading } from '../../lib/shading/chunks';
 import { assignUniform } from './uniforms';
 import { BillboardBatch } from './billboardRenderer';
 import type { BillboardImage, BillboardImageDef } from './billboard';
@@ -459,8 +460,9 @@ export class Renderer implements Graphics {
     }
     const material = new RawShaderMaterial({
       glslVersion: GLSL3,
-      vertexShader: spec.vertexShader,
-      fragmentShader: spec.fragmentShader,
+      // 셰이더 원문의 `#include <shading/...>`는 공용 셰이더 조각(lib/shading)으로 푼다.
+      vertexShader: resolveShading(spec.vertexShader),
+      fragmentShader: resolveShading(spec.fragmentShader),
       uniforms,
       transparent: blending !== 'opaque',
       blending: blending === 'opaque' ? NormalBlending : BLENDING[blending],

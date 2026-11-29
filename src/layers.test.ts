@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * 계층 규칙 (`docs/rules/world.md`의 "구조"):
  * - `engine/`은 `content/`를 가져오지 않는다.
- * - three.js는 `engine/render/`, `engine/app.ts`, 콘텐츠의 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 가져온다.
+ * - three.js는 `engine/render/`, `engine/app.ts`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠의 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 가져온다.
  * - 콘텐츠의 씬끼리는 서로 가져오지 않고, 함께 쓰는 것은 `content/common/`에 둔다.
  * - 메인 페이지(`home/`)는 엔진과 콘텐츠를 가져오지 않는다. 씬은 id로만 가리킨다.
  * - 여러 곳이 함께 쓰는 기능(`lib/`)은 엔진, 콘텐츠, 메인 페이지를 가져오지 않는다. 누구나 `lib/`을 가져올 수 있다.
@@ -26,7 +26,7 @@ function resolve(file: string, spec: string): string {
 }
 
 const THREE_ALLOWED = (file: string) =>
-  file.startsWith('./engine/render/') || file === './engine/app.ts' || /\/graphics\//.test(file) || /Graphics\.ts$/.test(file);
+  file.startsWith('./engine/render/') || file === './engine/app.ts' || file.startsWith('./lib/shading/') || /\/graphics\//.test(file) || /Graphics\.ts$/.test(file);
 
 const sceneOf = (file: string) => /^\.\/content\/([^/]+)\//.exec(file)?.[1];
 const gameOf = (file: string) => /^\.\/games\/([^/]+)\//.exec(file)?.[1];

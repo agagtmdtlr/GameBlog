@@ -1,5 +1,4 @@
 import {
-  BackSide,
   BoxGeometry,
   BufferGeometry,
   CircleGeometry,
@@ -29,11 +28,8 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createOutlineMaterial, createToonMaterial } from '../../../lib/shading';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import toonVert from '../shaders/toon.vert?raw';
-import toonFrag from '../shaders/toon.frag?raw';
-import outlineVert from '../shaders/outline.vert?raw';
-import outlineFrag from '../shaders/outline.frag?raw';
 import ringVert from '../shaders/ring.vert?raw';
 import ringFrag from '../shaders/ring.frag?raw';
 import { BLAST_RADIUS, MAX_PROJECTILES, type CombatEvent, type Projectile, type ProjectileType } from '../combat';
@@ -236,7 +232,6 @@ const BOX_COLORS: Readonly<Record<TowerType, Rgb>> = {
 const srgb = (rgb: Rgb) => new Color().setRGB(rgb[0], rgb[1], rgb[2], SRGBColorSpace);
 /** 셰이더가 sRGB 값을 그대로 받도록 변환 없이 넣는다. */
 const raw = (rgb: Rgb) => new Color(rgb[0], rgb[1], rgb[2]);
-const vec = (rgb: Rgb) => new Vector3(rgb[0], rgb[1], rgb[2]);
 
 const UP = new Vector3(0, 1, 0);
 
@@ -336,17 +331,7 @@ export class TowerSnakeView {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setClearColor(srgb(PAPER));
 
-    this.outline = new ShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: outlineVert,
-      fragmentShader: outlineFrag,
-      side: BackSide,
-      uniforms: {
-        uThickness: { value: OUTLINE_PX },
-        uResolution: { value: this.resolution },
-        uInk: { value: vec(INK) },
-      },
-    });
+    this.outline = createOutlineMaterial({ thickness: OUTLINE_PX, resolution: this.resolution, ink: INK });
     const shadowMaterial = new MeshBasicMaterial({ color: srgb(INK), transparent: true, opacity: 0.16, depthWrite: false });
 
     // 판: 받침, 칸, 둘레 울타리
@@ -1003,17 +988,12 @@ export class TowerSnakeView {
 
   /** 툰 재질. `snake`면 끝났을 때 바래고, `head`면 번쩍인다. */
   private toon(color: Rgb, snake = false, head = false): ShaderMaterial {
-    return new ShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: toonVert,
-      fragmentShader: toonFrag,
-      uniforms: {
-        uColor: { value: vec(color) },
-        uLightDir: { value: this.lightDir },
-        uPaper: { value: vec(PAPER) },
-        uFade: snake ? this.snakeFade : { value: 0 },
-        uFlash: head ? this.headFlash : { value: 0 },
-      },
+    return createToonMaterial({
+      color,
+      lightDir: this.lightDir,
+      paper: PAPER,
+      fade: snake ? this.snakeFade : 0,
+      flash: head ? this.headFlash : 0,
     });
   }
 

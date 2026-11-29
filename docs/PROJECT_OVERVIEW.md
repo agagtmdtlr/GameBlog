@@ -14,7 +14,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 그래픽스 | three.js 0.187 (WebGL2). 직접 작성한 툰 셰이더(`toon.frag`)를 `RawShaderMaterial`로 사용. 적용 내용은 [analysis/threejs.md](analysis/threejs.md) |
+| 그래픽스 | three.js 0.187 (WebGL2). 직접 작성한 툰 셰이더(`toon.frag`)를 `RawShaderMaterial`로 사용. 적용 내용은 [analysis/threejs.md](analysis/threejs.md). 게임·씬이 함께 쓰는 셰이더는 공용 셰이더 엔진(`lib/shading/`, [analysis/shading.md](analysis/shading.md)) |
 | 개발 도구 | TypeScript, Vite, Vitest, `@types/three` (모두 개발 시에만 사용) |
 | 배포 | `main` 푸시 시 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 배포 |
 | 코드 규모 | TypeScript 7,633줄(엔진 2,343줄, 콘텐츠 5,276줄), 셰이더 413줄, CSS 232줄, 테스트 2,364줄 (2026-11-24) |
@@ -49,6 +49,7 @@ GameBlog/
 │  ├─ lib/ransomText/          오림 글자: 찢어 오린 종이 글자로 만든 영어 제목 ([analysis/ransomText.md](analysis/ransomText.md))
 │  ├─ lib/gridSnake/           칸 위의 뱀 몸 움직임: 방향 받기, 나아가기, 늘이기, 마디 잃기. 뱀과 타워 뱀이 함께 씀 ([analysis/snake.md](analysis/snake.md))
 │  ├─ lib/save/                플레이 기록: 이 기기의 IndexedDB에 누적 수치·판 기록·하다 만 판 ([analysis/saveRecords.md](analysis/saveRecords.md))
+│  ├─ lib/shading/             공용 셰이더 엔진: 툰·외곽선·PBR 스타일, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱) ([analysis/shading.md](analysis/shading.md))
 │  ├─ home/                    메인 페이지: 코믹 프레임 컷마다 콘텐츠 미리 보기 ([analysis/home.md](analysis/home.md))
 │  │  ├─ comicLayout.ts        컷 배치(볼록 다각형)와 컷 사이 여백 계산
 │  │  ├─ contents.json         넣을 콘텐츠 목록(더한 날, 미리 보기, 누르면 갈 곳). 최근 것부터 첫 컷에 놓는다
@@ -273,6 +274,7 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 | [`towerSnake.test.ts`](../src/games/towerSnake/towerSnake.test.ts) | 58 | 타워 뱀의 시작, 시간과 칸, 울타리 꺾기·모서리·받아 둔 방향 버리기, 몸 지나가기, 꼬리 칸, 무적, 끝, 다시 하기, 상자 자리·먹기·마디 한계·타워 잃기·종류 비율, 적 무리·다가오기·밀어내기·마디 돌아가기·머리 부딪힘·큰 녀석, 표적 고르기·화살 쿨다운·사거리·대포 범위·얼음 느려짐·번개 튀기·헛맞기·투사체 한계·처치 수, 맞음 번쩍임·처치 이벤트, 기록 쌓기·저장 값 검사, 성능(적 250·마디 40으로 600걸음), 시간에 따라 강해지는 적 |
 | [`snake.test.ts`](../src/games/snake/snake.test.ts) | 10 | 뱀의 시작, 나아가기, 방향 받기, 먹기, 빠르기 한계, 벽·몸 부딪힘, 꼬리 칸, 판 채우기, 기록 누적·검사 |
 | [`chess.test.ts`](../src/games/chess/chess.test.ts) | 25 | 표준 수 개수(perft), 무르기 복원, 표준 끝 판정, 캐슬링·앙파상·승진, 룰렛 규칙(되돌리기 금지, 번갈아 두기, 체크메이트, 떠나온 칸뿐인 메이트, 판 기록), 컴퓨터(메이트 우선, 퀸 잡기, 되돌리기 금지, 판 복원), 기록 누적·검사·옮기기 |
+| [`shading.test.ts`](../src/lib/shading/shading.test.ts) | 14 | 공용 셰이더: 조각 풀기·중복·모르는 이름, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 스타일마다 재질 uniform과 셰이더 선언 일치, 공유 uniform 참조 |
 | [`save.test.ts`](../src/lib/save/save.test.ts) | 18 | 플레이 기록장: IndexedDB·메모리 저장소의 쌓기, 누적, 최근 순서, 게임별 분리, 하다 만 판, 거래 실패, 형식 버전, 다시 열기, 동시 쓰기 |
 | [`vertexLayout.test.ts`](../src/engine/render/vertexLayout.test.ts) | 8 | 셰이더 정점 속성 맞추기, 속성 정점 수 검사, 사용자 속성을 가진 GeometryData 변환, 엔진 기본 메시 속성, uniform 변환, 툰 재질 uniform |
 | [`billboard.test.ts`](../src/engine/render/billboard.test.ts) | 4 | 빌보드 아틀라스 배치와 텍스처 좌표, 그리기 순서 (시험용 그림 목록) |

@@ -1,6 +1,8 @@
 // 칠할 수 있는 메시. 안 칠하면 종이색, 누르면 누른 자리(uOrigin, 메시 자체 좌표)에서 새 색이 둥글게 번진다.
-// 빛은 두세 단계로 끊는 툰 음영이다. 빛나는 조각(해, 가로등 머리)은 음영 없이 칠한 색 그대로 밝다.
+// 빛은 세 단계로 끊는 툰 음영(공용 조각 toonShade)이다. 빛나는 조각(해, 가로등 머리)은 음영 없이 칠한 색 그대로 밝다.
 // 해를 다 칠하면 그림자(uShadow), 조명을 다 칠하면 그 조명이 아래로 비추는 빛(uLamp*)이 더해진다.
+
+#include <shading/toon>
 
 uniform vec3 uNew;
 uniform vec3 uPrev;
@@ -85,7 +87,7 @@ void main() {
   // 납작한 띠(도로)는 양면으로 그리지만 법선은 늘 지오메트리가 정한 쪽(위)을 쓴다.
   vec3 n = normalize(vNormal);
   float ndl = dot(n, uLightDir);
-  float shade = ndl > 0.3 ? 1.0 : (ndl > -0.1 ? 0.88 : 0.76);
+  float shade = toonShade(ndl, vec2(0.3, -0.1), vec3(1.0, 0.88, 0.76));
   vec3 lit = base * shade * mix(vec3(1.0), uLightColor, 0.3);
   // 해 그림자: 빛을 등진 면은 이미 어두우므로 빛을 받는 면만 가린다. 그림자는 살짝 푸르스름하다.
   if (uShadow > 0.0 && uInside < 0.5 && ndl > -0.1) {

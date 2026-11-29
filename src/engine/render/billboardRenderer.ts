@@ -13,6 +13,7 @@ import {
 } from 'three';
 import billboardVert from './shaders/billboard.vert?raw';
 import billboardFrag from './shaders/billboard.frag?raw';
+import { resolveShading } from '../../lib/shading/chunks';
 import { atlasKey, atlasUv, backToFrontOrder, packAtlas, type AtlasLayout, type Billboard, type BillboardImage, type BillboardImageDef } from './billboard';
 import { drawBillboardAtlas, drawImageIntoCell } from './billboardAtlas';
 import type { CameraView } from '../frame';
@@ -59,7 +60,7 @@ export class BillboardBatch {
     const material = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: billboardVert,
-      fragmentShader: billboardFrag,
+      fragmentShader: resolveShading(billboardFrag),
       uniforms: {
         uAtlas: { value: this.texture },
         uCameraPos: { value: new Vector3() },

@@ -11,6 +11,7 @@ import {
 } from 'three';
 import giantVert from '../shaders/giant.vert?raw';
 import giantFrag from '../shaders/giant.frag?raw';
+import { resolveShading } from '../../../lib/shading';
 import type { Vec3 } from '../../../engine/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
@@ -48,7 +49,7 @@ export class GiantLayer implements RenderLayer {
       new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: giantVert,
-        fragmentShader: giantFrag,
+        fragmentShader: resolveShading(giantFrag),
         uniforms: {
           uCameraPos: { value: new Vector3() },
           uLightDir: { value: new Vector3() },

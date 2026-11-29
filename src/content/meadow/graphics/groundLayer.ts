@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, GLSL3, Mesh, RawShaderMaterial, Sphere, Vector2, Vector3 } from 'three';
 import groundVert from '../shaders/ground.vert?raw';
 import groundFrag from '../shaders/ground.frag?raw';
+import { resolveShading } from '../../../lib/shading';
 import type { Vec3 } from '../../../engine/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
@@ -55,7 +56,7 @@ export class GroundLayer implements RenderLayer {
       new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: meadowTerrainGlsl() + groundVert,
-        fragmentShader: groundFrag,
+        fragmentShader: resolveShading(groundFrag),
         uniforms: {
           uGridCenter: { value: new Int32Array(2) },
           uSpacing: { value: GROUND_GRID.spacing },

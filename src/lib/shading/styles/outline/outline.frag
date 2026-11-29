@@ -1,6 +1,5 @@
-// three.js ShaderMaterial(GLSL3)로 쓴다. 출력 fragColor는 직접 선언한다.
+// 공용 외곽선 스타일. 잉크색(sRGB) 한 색으로 칠한다.
 uniform vec3 uInk;
-
 
 out vec4 fragColor;
 
