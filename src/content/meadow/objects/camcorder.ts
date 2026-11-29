@@ -35,8 +35,6 @@ export const CAMCORDER = {
    * 렌즈 유리에 맺힌 빗방울 (2026-11-29 사용자 요청). 맺힌 방울은 사용자가 준 Élie Michel의 셰이더(CC BY 3.0, 2017)를 옮겼다.
    * 맺힌 방울: 격자 `layers`겹(겹마다 칸 수가 1~`layers`배)에서 노이즈 텍스처로 칸마다 켤지·크기·주기를 정하고, 사인 무늬의 봉우리가 방울이 된다.
    * 방울은 생겼다가 주기의 절반 동안 작아져 사라진다. 방울 밖의 장면은 젖은 렌즈처럼 흐리고(`blur`), 방울 안은 또렷하게 비친다.
-   * 흐르는 방울(이 프로젝트에서 더함): `column` 폭(화면 높이 1 기준)의 세로 줄마다 `active` 확률로 하나씩, `period` 초마다 위에서 아래로
-   * 멈칫거리며 흘러내리고, 지나간 자리를 닦아 그 자리는 또렷하고 맺힌 방울이 없다.
    */
   drops: {
     /** 방울 밖 장면의 흐림 (밉맵 단계, 화면 높이 720 기준). 원본은 2.5다. */
@@ -51,16 +49,6 @@ export const CAMCORDER = {
     refraction: 0.3,
     /** 방울 무늬를 흔드는 노이즈 텍스처의 한 변 (픽셀)과 시드 */
     noise: { size: 256, seed: 2017 },
-    column: 0.12,
-    active: 0.6,
-    period: [7, 15] as const,
-    /** 흐르는 방울이 한 번 내려가는 동안 멈칫거리는 횟수 범위 */
-    stops: [3, 7] as const,
-    slideRadius: [0.16, 0.26] as const,
-    /** 흐르는 방울 위로 남는 자국의 길이 */
-    trail: 0.35,
-    /** 흐르는 방울이 비추는 넓이 (반지름의 배수). 방울 안에 그 넓이의 장면이 뒤집혀 작게 비친다. */
-    slideRefraction: 3,
   },
 };
 
@@ -117,17 +105,6 @@ export function hudTextRects(w: number, h: number): Record<HudText, HudRect> {
 export function lensSourceScale(r2: number): number {
   const k = CAMCORDER.lens.edge;
   return (1 + k * r2 * r2) / (1 + k);
-}
-
-/**
- * 흐르는 빗방울이 한 번 내려가는 동안의 진행(0~1). `u`는 그 주기 안의 시각(0~1), `stops`는 멈칫거리는 횟수다.
- * 마디마다 smoothstep으로 움직여, 마디 끝에서 잠깐 멈췄다가 다시 미끄러진다. 늘 줄지 않는다. 셰이더(`shaders/lens.frag`)도 같은 식이다.
- */
-export function slideProgress(u: number, stops: number): number {
-  const x = Math.min(Math.max(u, 0), 1) * stops;
-  const step = Math.min(Math.floor(x), stops - 1);
-  const f = x - step;
-  return (step + f * f * (3 - 2 * f)) / stops;
 }
 
 /**
