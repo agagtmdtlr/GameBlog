@@ -3,6 +3,7 @@ import {
   Float32BufferAttribute,
   GLSL3,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   NoBlending,
   OrthographicCamera,
@@ -39,11 +40,20 @@ export class PostProcessPass {
   private readonly camera = new OrthographicCamera();
   private readonly mesh: Mesh<BufferGeometry, RawShaderMaterial>;
   private readonly size = new Vector2();
+  /** 밉맵을 만들 때 그리는 빈 장면. 그리기가 끝날 때 three.js가 멀티샘플을 풀고 밉맵을 만든다. */
+  private readonly empty = new Scene();
+  private readonly mipmaps: boolean;
+  private readonly post: PostProcess;
 
   constructor(post: PostProcess) {
-    this.target.texture.minFilter = LinearFilter;
-    this.target.texture.magFilter = LinearFilter;
-    this.target.texture.generateMipmaps = false;
+    this.post = post;
+    this.mipmaps = post.mipmaps === true;
+    const texture = this.target.texture;
+    texture.minFilter = this.mipmaps ? LinearMipmapLinearFilter : LinearFilter;
+    texture.magFilter = LinearFilter;
+    texture.generateMipmaps = this.mipmaps;
+    // 메인 패스는 렌더 타깃에 여러 번 나눠 그리므로, 그때마다 밉맵을 만들지 않고 `draw`에서 한 번만 만든다.
+    texture.mipmapsAutoUpdate = false;
     const geometry = new BufferGeometry();
     // 화면을 덮는 큰 삼각형 하나 (클립 좌표)
     geometry.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -77,12 +87,20 @@ export class PostProcessPass {
     return this.target;
   }
 
-  /** 렌더 타깃을 후처리 셰이더로 지금의 렌더 타깃(보통 화면)에 옮긴다. */
+  /** 메인 패스를 다 그린 렌더 타깃을 후처리 셰이더로 화면에 옮긴다. 밉맵을 쓰면 그 전에 한 번 만든다. */
   draw(renderer: WebGLRenderer): void {
+    if (this.mipmaps) {
+      const texture = this.target.texture;
+      texture.mipmapsAutoUpdate = true;
+      renderer.render(this.empty, this.camera);
+      texture.mipmapsAutoUpdate = false;
+    }
+    renderer.setRenderTarget(null);
     renderer.render(this.scene, this.camera);
   }
 
   dispose(): void {
+    this.post.dispose?.();
     this.target.dispose();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

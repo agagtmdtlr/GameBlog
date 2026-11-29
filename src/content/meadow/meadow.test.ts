@@ -3,7 +3,7 @@ import { dot, length, normalize, sub, type Vec3 } from '../../engine/math';
 import { groundNormal, groundRadius } from '../../engine/physics/collision';
 import { PLAYER_RADIUS } from '../common/character/player';
 import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
-import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, lensSourceScale, recDotOn, slideProgress } from './objects/camcorder';
+import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, lensNoiseData, lensSourceScale, recDotOn, slideProgress } from './objects/camcorder';
 import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
@@ -424,12 +424,39 @@ describe('렌즈의 빗방울', () => {
     }
   });
 
-  it('맺힌 방울은 칸 안에 들어가고, 흐르는 방울은 줄 안에 들어간다', () => {
-    const { beads, slideRadius } = CAMCORDER.drops;
-    // 가운데가 칸의 0.3~0.7에 놓이므로 반지름이 칸의 0.3 이하면 칸을 넘지 않는다.
-    for (const bead of beads) expect(bead.radius[1]).toBeLessThanOrEqual(0.3);
+  it('흐르는 방울은 줄 안에 들어간다', () => {
     // 줄 가운데 흔들림(0.1 + 0.1) + 반지름 <= 줄 폭의 절반 언저리
-    expect(0.2 + slideRadius[1]).toBeLessThanOrEqual(0.5);
+    expect(0.2 + CAMCORDER.drops.slideRadius[1]).toBeLessThanOrEqual(0.5);
+  });
+
+  it('맺힌 방울의 노이즈 텍스처는 고정 시드로 늘 같고, 네 값이 고르게 퍼진다', () => {
+    const size = 64;
+    const data = lensNoiseData(size, 7);
+    expect(data).toHaveLength(size * size * 4);
+    expect(lensNoiseData(size, 7)).toEqual(data);
+    expect(lensNoiseData(size, 8)).not.toEqual(data);
+    for (let channel = 0; channel < 4; channel++) {
+      let sum = 0;
+      let low = 0;
+      for (let i = channel; i < data.length; i += 4) {
+        sum += data[i];
+        if (data[i] < 64) low++;
+      }
+      const count = data.length / 4;
+      expect(sum / count).toBeGreaterThan(118);
+      expect(sum / count).toBeLessThan(138);
+      expect(low / count).toBeGreaterThan(0.2);
+      expect(low / count).toBeLessThan(0.3);
+    }
+  });
+
+  it('맺힌 방울은 큰 겹일수록 자주 켜지고, 켜질 확률이 1을 넘지 않는다', () => {
+    const { layers, chance } = CAMCORDER.drops;
+    for (let r = 1; r <= layers; r++) {
+      const p = (layers + 1 - r) * chance;
+      expect(p).toBeGreaterThan(0);
+      expect(p).toBeLessThanOrEqual(1);
+    }
   });
 });
 

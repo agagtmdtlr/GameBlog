@@ -338,7 +338,6 @@ export class Renderer implements Graphics {
     for (const { layer, scene } of this.layers) if (!post || !layer.overlay) r.render(scene, this.camera);
     if (post) {
       // 후처리로 화면에 옮기고, 덧그리는 층을 그 위에 그린다.
-      r.setRenderTarget(null);
       post.draw(r);
       r.clearDepth();
       for (const { layer, scene } of this.layers) if (layer.overlay) r.render(scene, this.camera);
