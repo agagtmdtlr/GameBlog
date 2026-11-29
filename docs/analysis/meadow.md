@@ -20,7 +20,7 @@
 | 잎 색의 채도 | `content/meadow/graphics/grassLayer.ts`의 `GRASS_BLADE.saturation` |
 | 땅 색, 해 방향·빛 색, 앰비언트, 하늘색, 안개 거리 | `content/meadow/world.ts`의 `MEADOW_GROUND_COLOR`, `MEADOW_ENVIRONMENT` (`fog`) |
 | 하늘 텔레비전의 칸 크기, 층(높이 범위·어긋남), 채울 확률, 흩어짐, 크기, 기울기, 스폰·없앨 반경(안개 끝보다 멀게), 커지는 시간, 시드 | `content/meadow/objects/skyTvs.ts`의 `SKY_TVS` |
-| 하늘 텔레비전의 몸통·테·조작판 색, 채도 | `content/meadow/graphics/skyTvLayer.ts` |
+| 하늘 텔레비전의 몸통·테·조작판 색, 채도, 매단 줄의 길이·굵기·최소 픽셀 폭·색(`STRING`) | `content/meadow/graphics/skyTvLayer.ts` |
 | 하늘 텔레비전의 광택(하늘 반사·하이라이트), 화면 무늬·잡음, 앞면 번짐 세기(`SCREEN_GLOW`, `SPILL`) | `content/meadow/shaders/skyTv.*` |
 | 방송 빛의 장면 길이·색 목록·밝기·깜빡임, 둥실거림 | `content/meadow/shaders/tvSignal.glsl` |
 | 화면 앞 빛 번짐의 크기·세기(`GLOW`) | `content/meadow/shaders/skyTvGlow.*` |
@@ -36,7 +36,7 @@
 | HUD 도형(모서리 테 길이, 조준, 눈금, 배터리)과 트래킹 띠 | `content/meadow/shaders/camcorder.frag` |
 | HUD 글자(글꼴, 아틀라스 칸) | `content/meadow/graphics/camcorderLayer.ts` |
 | 1인칭 눈 높이, 시야각, 위아래로 볼 수 있는 각, 마우스 감도, 눈 높이가 따라가는 빠르기 | `content/meadow/firstPersonCamera.ts`의 `FIRST_PERSON` |
-| 메인 페이지 컷과 미리 보기 | `src/home/contents.json`의 콘텐츠, `src/home/previews/meadow.jpg` (900×600. 2026-11-29에 개발 서버를 1080×720으로 열고 `?scene=meadow` 시작 화면의 캔버스 전체(캠코더 HUD 포함)를 줄여 저장. 찍는 방법은 [home.md](home.md)의 행성 미리 보기 설명) |
+| 메인 페이지 컷과 미리 보기 | `src/home/contents.json`의 콘텐츠, `src/home/previews/meadow.jpg` (900×600. 2026-11-29에 개발 서버를 1080×720으로 열고 `?scene=meadow`를 시작해 `__game.camera.pitch = 0.25`로 조금 올려다보게 해(텔레비전을 매단 줄이 보이게) 4초쯤 지난 캔버스 전체(캠코더 HUD 포함)를 줄여 저장. 찍는 방법은 [home.md](home.md)의 행성 미리 보기 설명) |
 
 ## 파일
 
@@ -48,7 +48,7 @@
 | `objects/meadowTerrain.ts` | 높이 함수 `meadowHeight(x, z)`, 너울 `meadowSwell(x, z, t)`, 너울 없는 땅 `MEADOW_GROUND`, 걷는 땅 `MeadowGround`(시각을 가짐), 땅 위의 점 `meadowPoint`, `keepInside` |
 | `objects/wind.ts` | 바람 상태 (`Wind`, `WindFrame`) |
 | `objects/skyTvs.ts` | 하늘 텔레비전의 절차적 스폰 (`SkyTvField`, `skyTvAt`, `growScale`) |
-| `graphics/skyTvLayer.ts`, `shaders/skyTv.*`, `shaders/skyTvGlow.*`, `shaders/tvSignal.glsl` | 하늘 텔레비전 층 (본체와 화면 앞 빛 번짐) |
+| `graphics/skyTvLayer.ts`, `shaders/skyTv.*`, `shaders/skyTvGlow.*`, `shaders/skyTvString.*`, `shaders/tvSignal.glsl` | 하늘 텔레비전 층 (본체, 매단 줄, 화면 앞 빛 번짐) |
 | `objects/lightning.ts` | 번개 값(`LIGHTNING`), 번개 만들기(`lightningStrike`), 밝기(`strikeFlash`), 번개 치기(`Lightning`) |
 | `graphics/lightningLayer.ts`, `shaders/lightning*.*` | 번개 줄기와 구름 속 번쩍임 층 |
 | `objects/giants.ts` | 거인 값(`GIANTS`), 처음 자리(`createGiants`), 걷기(`stepGiant`), 몸의 캡슐 마디(`giantSegments`), 거인 무리(`Giants`) |
@@ -143,6 +143,7 @@
   - **화면 앞 빛 번짐:** 화면 가운데 조금 앞에 카메라를 향한 사각형(텔레비전 크기의 1.5배)을 가산 혼합으로 그린다. 가운데가 밝고 가장자리로 사라지며, 화면을 정면에서 볼수록 밝고 뒤에서는 보이지 않는다. 안개 속에서도 30%는 남아 빗속 공기에 빛이 퍼진다. 본체와 같은 인스턴스 속성을 함께 쓴다.
   - 화면 자리(`SCREEN_CENTER`, `SCREEN_HALF`)는 `skyTvLayer.ts`가 `TV_SHAPE`에서 계산해 셰이더 앞에 붙인다. 조각 셰이더에는 정밀도 선언 뒤에 붙인다.
   - 하늘 텔레비전의 빛은 잔디·땅·캐릭터를 비추지 않는다.
+- **매단 줄:** 텔레비전을 하늘에 줄로 매단 것처럼, 몸통 윗면 가운데에서 하늘로 곧게 220 올라가는 검은 줄을 그린다 (2026-11-29 사용자 요청). 가장 높은 텔레비전도 줄 끝이 안개 너머 하늘로 사라진다. 카메라를 향한 띠(24마디, 아래쪽을 촘촘히)를 인스턴스로 그리고, 본체와 같은 인스턴스 속성을 써서 텔레비전과 함께 둥실거리며 기울면 묶인 자리가 따라 돈다. 굵기는 0.2이고 화면에서 3픽셀보다 가늘어지면 그 폭으로 넓히고 조금(넓힌 비율의 제곱근만큼) 옅게 한다. 젖은 렌즈 흐림(밉맵 2.5단계)에 가는 줄이 묻혀 굵게 두었다. 흐린 날 빛을 조금 받아 번개가 치면 밝아지고, 텔레비전과 같은 거리 안개를 받는다. 반투명(깊이 쓰기 없음)이라 본체 다음, 빛 번짐 앞에 그린다. 한 픽셀 크기는 그리기 직전 그리기 버퍼 높이와 카메라 화각으로 정한다.
 - **그리기:** 공용 텔레비전 부품(`common/tv/tvGraphics.ts`의 `createTvPartGeometries`)에 부품 색과 번호(`aPart`)를 칠해 합친 메시를 인스턴스로 그린다. 인스턴스 속성은 자리, 회전(사원수), 크기(× 커짐), 몸통 밝기, 위상이고 프레임마다 다시 담는다. 툰 음영(흐린 날 빛), 채도 0.8, 플라스틱 광택, 방송 화면, 위아래 둥실거림, 잔디와 같은 거리 안개를 쓴다. 그림자는 드리우지 않는다.
 
 ## 번개 (`objects/lightning.ts`, `graphics/lightningLayer.ts`)
@@ -200,6 +201,7 @@
 | 바람 시간을 센 구간(26초)으로 옮김 | 잎이 한쪽으로 눕고, 돌풍 띠의 반짝이는 자리가 보인다 |
 | W 키로 2.5초 걷기 | 약 25 앞으로 가고, 잎은 제자리에 있으며 몸 둘레 잔디가 갈라진다 |
 | 메인 페이지 컷 `b` | 초원 미리 보기가 보이고, 누르면 `?scene=meadow`로 간다 |
+| 텔레비전 매단 줄 (2026-11-29) | 1280 × 720에서 위를 보면 텔레비전마다 윗면에서 검은 줄이 하늘 꼭대기로 모이며 올라가고, 위쪽은 안개로 흐려진다. 처음 굵기(0.035, 1.2픽셀)는 렌즈 흐림에 묻혀 거의 보이지 않아 0.2, 3픽셀로 늘렸다. 후처리를 잠시 끄고도 확인. `gl.getError()` 0, 콘솔 오류 없음 |
 | 흐르는 방울 지움 (2026-11-29) | 흐르는 방울과 자국, 닦인 세로 줄이 없어지고 맺힌 방울과 흐린 배경만 남는다. 캔버스를 직접 떠서 확인. 콘솔 오류 없음 |
 | 렌즈의 빗방울, 사용자 셰이더 반영 (2026-11-29) | 1280 × 720에서 장면이 젖은 렌즈처럼 흐리고, 크고 작은 방울 속에 장면이 또렷하게 비친다. 흐르는 방울이 지나간 세로 줄은 또렷하다. 이때 브라우저 창이 15fps였는데 후처리를 끄거나 밉맵·맺힌 방울을 꺼도 15fps라 이 변경의 비용은 아니었다(앞서 같은 장면은 60fps). 캔버스를 직접 떠서 확인. `gl.getError()` 0, 콘솔 오류 없음 |
 | 렌즈의 빗방울 (2026-11-29) | 1280 × 720에서 크고 작은 빗방울이 화면 곳곳에 맺히고, 방울마다 둘레의 텔레비전·풀이 뒤집혀 비치며 테두리가 어둡다. 2초 동안 60fps, 씬 시간도 2초 흘렀다. 캔버스를 직접 떠서 확인. `gl.getError()` 0, 콘솔 오류 없음. 흐르는 방울의 움직임은 정지 화면으로만 봐서 따로 확인하지 못했다 |
