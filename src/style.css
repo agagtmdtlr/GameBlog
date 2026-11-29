@@ -521,7 +521,8 @@ a.comic-cut.is-youtube::after {
   fill: none;
 }
 
-/* 휴대용 게임기 보기 (src/home/handheldPage.ts). 게임기 안의 1em은 게임기 너비의 1%다. */
+/* 휴대용 게임기 보기 (src/home/handheldPage.ts). 게임기 안의 1em은 게임기 너비의 1%다.
+   게임기는 CSS 3D로 사선으로 비스듬히 눕히고, 몸체·버튼은 같은 모양의 옆면 층(.handheld-layer)을 뒤로 쌓아 두께를 낸다. */
 .handheld-stage {
   position: absolute;
   inset: 0;
@@ -531,35 +532,69 @@ a.comic-cut.is-youtube::after {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  /* 가로 100 × 세로 164 게임기가 화면 너비·높이의 90% 안에 들어가게 한다. */
-  font-size: min(0.9vw, 0.548vh);
-  font-size: min(0.9vw, 0.548dvh);
+  /* 눕혀 기울인 게임기(가로 100 × 세로 164)가 화면 안에 들어가게 한다. */
+  font-size: min(0.66vw, 0.47vh);
+  font-size: min(0.66vw, 0.47dvh);
+  perspective: 330em;
+  perspective-origin: 50% 35%;
 }
 
 .handheld {
   position: relative;
   width: 100em;
   height: 164em;
-  background: linear-gradient(150deg, #e4e0d8 0%, #d6d2c8 55%, #c9c4b9 100%);
   border-radius: 5em 5em 30em 5em;
+  transform-style: preserve-3d;
+  transform: translateY(-10em) rotateX(36deg) rotateZ(-14deg);
+}
+
+/* 몸체 윗면에 붙는 부분은 윗면 바로 위(z 0.1em)에 둔다. 한 평면에 겹치면 깜빡일 수 있어서다. */
+.handheld > * {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.handheld-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.handheld-shadow {
+  inset: 6em -3em -6em 5em;
+  border-radius: inherit;
+  background: rgb(60 40 30 / 0.4);
+  filter: blur(4.5em);
+  transform: translateZ(-9em);
+}
+
+.handheld-body {
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(150deg, #e6e2da 0%, #d6d2c8 55%, #c9c4b9 100%);
   box-shadow:
     inset 0.6em 0.6em 1.2em rgb(255 255 255 / 0.55),
-    inset -0.8em -1em 1.6em rgb(90 80 60 / 0.25),
-    0 2.4em 5em rgb(60 40 30 / 0.28);
+    inset -0.8em -1em 1.6em rgb(90 80 60 / 0.25);
+}
+
+/* 몸체 옆면: 아래로 갈수록 어두워지는 층 열 장, 두께 7em */
+.handheld-body .handheld-layer {
+  background: color-mix(in srgb, #bcb6aa, #6f695e calc(var(--k) * 70%));
+  transform: translateZ(calc(var(--k) * -7em));
 }
 
 .handheld-ridge {
-  position: absolute;
   left: 0;
   right: 0;
   top: 6em;
   height: 0.5em;
   background: rgb(120 110 95 / 0.25);
   box-shadow: 0 0.4em 0 rgb(255 255 255 / 0.5);
+  transform: translateZ(0.1em);
 }
 
 .handheld-switch {
-  position: absolute;
   left: 9em;
   top: 1.6em;
   width: 16em;
@@ -567,10 +602,10 @@ a.comic-cut.is-youtube::after {
   border-radius: 1.2em;
   background: rgb(120 110 95 / 0.18);
   box-shadow: inset 0.25em 0.25em 0.4em rgb(80 70 55 / 0.35);
+  transform: translateZ(0.1em);
 }
 
-.handheld-bezel {
-  position: absolute;
+.handheld .handheld-bezel {
   left: 8em;
   top: 10em;
   width: 84em;
@@ -578,6 +613,8 @@ a.comic-cut.is-youtube::after {
   background: #6b6e7c;
   border-radius: 3.5em 3.5em 13em 3.5em;
   box-shadow: inset 0.4em 0.4em 0.8em rgb(0 0 0 / 0.25), inset -0.3em -0.3em 0.6em rgb(255 255 255 / 0.15);
+  transform: translateZ(0.1em);
+  transform-style: flat;
 }
 
 .handheld-stripes {
@@ -645,12 +682,12 @@ a.comic-cut.is-youtube::after {
 }
 
 .handheld-title {
-  position: absolute;
   left: 8em;
   top: 83em;
   height: 9em;
   margin: 0;
   pointer-events: none;
+  transform: translateZ(0.1em);
 }
 
 .handheld-title canvas {
@@ -679,50 +716,73 @@ a.comic-cut.is-youtube::after {
   outline-offset: 0.4em;
 }
 
-/* 십자 버튼: 모양은 .handheld-dpad-cross가 그리고, 네 팔 위에 투명한 버튼을 얹는다. */
-.handheld-dpad {
+/* 튀어나온 버튼: 윗면은 --lift만큼 떠 있고, 옆면 층이 몸체까지 내려가며, 둘레의 홈(::before)은 몸체 위에 붙는다.
+   누르면 --lift가 줄어 들어간다. */
+.handheld-button,
+.handheld-pill,
+.handheld-dpad-cross,
+.handheld-dpad-bar {
+  transform-style: preserve-3d;
+}
+
+.handheld-button .handheld-layer,
+.handheld-pill .handheld-layer,
+.handheld-dpad-bar .handheld-layer {
+  transform: translateZ(calc(var(--k) * var(--lift) * -1));
+}
+
+.handheld-button::before,
+.handheld-pill::before {
+  content: '';
   position: absolute;
+  border-radius: inherit;
+  background: rgb(110 100 85 / 0.28);
+  box-shadow: inset 0.3em 0.4em 0.5em rgb(70 60 45 / 0.35);
+  transform: translateZ(calc(var(--lift) * -1 + 0.1em));
+  pointer-events: none;
+}
+
+/* 십자 버튼: 세로·가로 막대 둘을 띄우고, 네 팔 위에 투명한 버튼을 얹는다. 누른 쪽으로 기운다. */
+.handheld-dpad {
   left: 8em;
   top: 99em;
   width: 30em;
   height: 30em;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(120 110 95 / 0.22) 55%, transparent 72%);
-}
-
-.handheld-dpad-cross,
-.handheld-dpad-cross::before {
-  position: absolute;
-  background: linear-gradient(150deg, #3d3e46, #24252b);
-  border-radius: 1.2em;
-  box-shadow: 0.5em 0.7em 0.8em rgb(0 0 0 / 0.35);
+  background: radial-gradient(circle, rgb(110 100 85 / 0.28) 55%, transparent 72%);
+  transform: translateZ(0.1em);
 }
 
 .handheld-dpad-cross {
-  left: 10em;
-  top: 1em;
-  width: 10em;
-  height: 28em;
-}
-
-.handheld-dpad-cross::before {
-  content: '';
-  left: -9em;
-  top: 9em;
-  width: 28em;
-  height: 10em;
-  box-shadow: 0.5em 0.7em 0.8em rgb(0 0 0 / 0.35);
-}
-
-.handheld-dpad-cross::after {
-  content: '';
+  --lift: 3.4em;
   position: absolute;
-  left: 2.5em;
-  top: 11.5em;
+  inset: 0;
+  transform: translateZ(var(--lift));
+  transition: transform 0.07s ease;
+}
+
+.handheld-dpad-bar {
+  position: absolute;
+  border-radius: 1.2em;
+  background: linear-gradient(150deg, #44454e, #2a2b31);
+}
+
+.handheld-dpad-bar.is-vertical { left: 10em; top: 1em; width: 10em; height: 28em; }
+.handheld-dpad-bar.is-horizontal { left: 1em; top: 10em; width: 28em; height: 10em; }
+
+.handheld-dpad-bar .handheld-layer {
+  background: color-mix(in srgb, #1d1e23, #0c0c0f calc(var(--k) * 100%));
+}
+
+.handheld-dpad-dimple {
+  position: absolute;
+  left: 12.5em;
+  top: 12.5em;
   width: 5em;
   height: 5em;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 40%, #2a2b31, #1b1c21);
+  background: radial-gradient(circle at 40% 40%, #24252b, #17181c);
+  transform: translateZ(0.05em);
 }
 
 .handheld-dpad button {
@@ -730,6 +790,7 @@ a.comic-cut.is-youtube::after {
   height: 10em;
   background: transparent;
   border-radius: 1.2em;
+  transform: translateZ(3.6em);
 }
 
 .handheld-dpad-up { left: 10em; top: 1em; }
@@ -737,35 +798,56 @@ a.comic-cut.is-youtube::after {
 .handheld-dpad-left { left: 1em; top: 10em; }
 .handheld-dpad-right { left: 19em; top: 10em; }
 
-.handheld-dpad button:active,
-.handheld-dpad button.is-pressed {
-  background: rgb(0 0 0 / 0.35);
+.handheld-dpad:has(.handheld-dpad-left:active, .handheld-dpad-left.is-pressed) .handheld-dpad-cross {
+  transform: translateZ(var(--lift)) rotateY(-9deg);
+}
+.handheld-dpad:has(.handheld-dpad-right:active, .handheld-dpad-right.is-pressed) .handheld-dpad-cross {
+  transform: translateZ(var(--lift)) rotateY(9deg);
+}
+.handheld-dpad:has(.handheld-dpad-up:active, .handheld-dpad-up.is-pressed) .handheld-dpad-cross {
+  transform: translateZ(var(--lift)) rotateX(9deg);
+}
+.handheld-dpad:has(.handheld-dpad-down:active, .handheld-dpad-down.is-pressed) .handheld-dpad-cross {
+  transform: translateZ(var(--lift)) rotateX(-9deg);
 }
 
 .handheld-button {
+  --lift: 4.2em;
   width: 15em;
   height: 15em;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 32%, #e0607f, #b8355f 55%, #8e2246);
-  box-shadow:
-    0 0 0 1.4em rgb(120 110 95 / 0.18),
-    0.5em 0.8em 0.8em rgb(60 20 30 / 0.4);
+  background: radial-gradient(circle at 38% 32%, #ec7591, #c23d67 50%, #9a2850);
+  transform: translateZ(var(--lift));
   transition: transform 0.06s ease;
+}
+
+.handheld-button::before {
+  inset: -1.6em;
+}
+
+.handheld-button .handheld-layer {
+  background: color-mix(in srgb, #8a2246, #4e0f24 calc(var(--k) * 100%));
 }
 
 .handheld-button.is-b { left: 61em; top: 109em; }
 .handheld-button.is-a { left: 79em; top: 100em; }
 
 .handheld-pill {
+  --lift: 2.2em;
   width: 12em;
   height: 3.6em;
   border-radius: 1.8em;
-  background: linear-gradient(180deg, #9d9ca4, #7d7c85);
-  box-shadow:
-    0 0 0 1em rgb(120 110 95 / 0.15),
-    0.3em 0.5em 0.5em rgb(0 0 0 / 0.3);
-  transform: rotate(-25deg);
+  background: linear-gradient(180deg, #a9a8b0, #85848d);
+  transform: rotate(-25deg) translateZ(var(--lift));
   transition: transform 0.06s ease;
+}
+
+.handheld-pill::before {
+  inset: -1em;
+}
+
+.handheld-pill .handheld-layer {
+  background: color-mix(in srgb, #66656d, #3d3c43 calc(var(--k) * 100%));
 }
 
 .handheld-pill.is-select { left: 30em; top: 137em; }
@@ -773,21 +855,20 @@ a.comic-cut.is-youtube::after {
 
 .handheld-button:active,
 .handheld-button.is-pressed {
-  transform: translateY(0.4em) scale(0.96);
+  --lift: 1.4em;
 }
 
 .handheld-pill:active,
 .handheld-pill.is-pressed {
-  transform: rotate(-25deg) translateY(0.3em) scale(0.95);
+  --lift: 0.6em;
 }
 
 .handheld-speaker {
-  position: absolute;
   left: 69em;
   top: 128em;
   display: flex;
   gap: 2.4em;
-  transform: rotate(-30deg);
+  transform: translateZ(0.1em) rotate(-30deg);
   pointer-events: none;
 }
 
@@ -795,8 +876,8 @@ a.comic-cut.is-youtube::after {
   width: 2.2em;
   height: 15em;
   border-radius: 1.1em;
-  background: #9c978c;
-  box-shadow: inset 0.3em 0.4em 0.5em rgb(40 35 25 / 0.55);
+  background: #8f8a7f;
+  box-shadow: inset 0.3em 0.4em 0.5em rgb(40 35 25 / 0.6);
 }
 
 /* 보기 바꾸기 버튼 (src/home/homePage.ts) */

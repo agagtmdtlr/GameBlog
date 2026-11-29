@@ -111,6 +111,19 @@ function part(className: string, tag = 'span'): HTMLElement {
 }
 
 /**
+ * 납작한 요소에 두께를 준다: 같은 모양의 옆면 층을 뒤(-z)로 겹겹이 쌓는다.
+ * 층 사이 간격과 개수는 CSS(`--depth`)가 아니라 여기서 정하고, 색은 `.handheld-layer`의 부모 클래스별 CSS가 정한다.
+ */
+function extrude(element: HTMLElement, layers: number): HTMLElement {
+  for (let i = 1; i <= layers; i++) {
+    const layer = part('handheld-layer');
+    layer.style.setProperty('--k', String(i / layers));
+    element.append(layer);
+  }
+  return element;
+}
+
+/**
  * 메인 페이지의 휴대용 게임기 보기: 화면 가운데 게임기를 두고, 그 액정에 콘텐츠 미리 보기를 띄운다.
  * 미리 보기는 액정 해상도(160 × 144)로 줄여 어두운 픽셀과 빈 픽셀로만 그린다 (`lcdDither.ts`).
  * 십자 버튼·B·화면 밀기·휠·화살표 키로 콘텐츠를 넘기고, 화면·A·START·Enter로 그 콘텐츠로 간다.
@@ -124,8 +137,9 @@ export function showHandheld(root: HTMLElement): () => void {
   stage.setAttribute('aria-label', '콘텐츠');
   const device = part('handheld');
 
-  // 위 테두리 홈과 전원 스위치 자리
-  device.append(part('handheld-ridge'), part('handheld-switch'));
+  // 바닥 그림자와 몸체 두께, 위 테두리 홈과 전원 스위치 자리
+  const body = extrude(part('handheld-body'), 10);
+  device.append(part('handheld-shadow'), body, part('handheld-ridge'), part('handheld-switch'));
 
   // 화면 테두리, 전원 불빛, 액정
   const bezel = part('handheld-bezel');
@@ -153,12 +167,14 @@ export function showHandheld(root: HTMLElement): () => void {
     left: pressable('handheld-dpad-left', '이전 콘텐츠'),
     right: pressable('handheld-dpad-right', '다음 콘텐츠'),
   };
-  dpad.append(part('handheld-dpad-cross'), ...Object.values(dpadButtons));
+  const cross = part('handheld-dpad-cross');
+  cross.append(extrude(part('handheld-dpad-bar is-vertical'), 6), extrude(part('handheld-dpad-bar is-horizontal'), 6), part('handheld-dpad-dimple'));
+  dpad.append(cross, ...Object.values(dpadButtons));
 
-  const buttonB = pressable('handheld-button is-b', '이전 콘텐츠');
-  const buttonA = pressable('handheld-button is-a', '콘텐츠 열기');
-  const select = pressable('handheld-pill is-select', '처음 콘텐츠');
-  const start = pressable('handheld-pill is-start', '콘텐츠 열기');
+  const buttonB = extrude(pressable('handheld-button is-b', '이전 콘텐츠'), 6);
+  const buttonA = extrude(pressable('handheld-button is-a', '콘텐츠 열기'), 6);
+  const select = extrude(pressable('handheld-pill is-select', '처음 콘텐츠'), 4);
+  const start = extrude(pressable('handheld-pill is-start', '콘텐츠 열기'), 4);
   const speaker = part('handheld-speaker');
   for (let i = 0; i < 6; i++) speaker.append(part('handheld-slot'));
 
