@@ -6,6 +6,56 @@
 - **색인:** [docs/README.md](../README.md)
 - **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
 
+## 실행하기
+
+편집기는 개발 서버(`npm run dev`)에서만 열린다. 배포 사이트, `npm run preview`, `dist/`에는 들어 있지 않다.
+
+### 1. 개발 서버 띄우기
+
+값을 바꿔 **저장**까지 할 생각이면, `main` 폴더가 아니라 작업 브랜치의 워크트리에서 띄운다. 저장은 개발 서버를 띄운 폴더의 `tuning.json`에 쓰이기 때문이다 ([CLAUDE.md](../../CLAUDE.md)의 "브랜치와 커밋"). 보기만 할 거라면 아무 폴더에서 띄워도 된다.
+
+```powershell
+git worktree add ../GameBlog-wt/<주제> -b feature/<주제> main
+cd ../GameBlog-wt/<주제>
+npm ci
+npm run dev
+```
+
+- `npm ci` 대신 본 폴더의 `node_modules`를 이어 써도 된다 (PowerShell: `cmd /c mklink /J node_modules ..\..\GameBlog\node_modules`). 워크트리를 지우기 전에 `cmd /c rmdir node_modules`로 이음을 먼저 끊는다.
+- 터미널에 찍히는 주소(기본 `http://localhost:5173/`)를 연다. 5173을 다른 서버가 쓰고 있으면 Vite가 5174처럼 다음 번호를 고른다.
+
+### 2. 편집기 열기
+
+콘텐츠 주소 뒤에 `&edit`를 붙여 연다. 콘텐츠를 연 뒤 `` ` `` 키(숫자 1 왼쪽)를 눌러도 열리고, 다시 누르면 닫힌다.
+
+| 콘텐츠 | 주소 |
+|---|---|
+| 바람 부는 초원 | `http://localhost:5173/?scene=meadow&edit` |
+| 행성 산책 | `http://localhost:5173/?scene=planet&edit` |
+| 뱀 | `http://localhost:5173/?game=snake&edit` |
+| 타워 뱀 | `http://localhost:5173/?game=tower-snake&edit` |
+| 색칠 놀이 | `http://localhost:5173/?game=coloring&edit` |
+| 룰렛 체스 | `http://localhost:5173/?game=chess&edit` |
+
+- 특정 셰이더 페이지부터 열려면 `&shader=<페이지 id>`를 더한다 (예: `?scene=meadow&edit&shader=grass`). 넘기다 보면 주소에 저절로 붙으므로, 다시 불러와도 보던 페이지가 뜬다.
+- 메인 화면(주소에 아무것도 없음)에는 편집기가 붙지 않는다 (`main.ts`가 씬·미니 게임을 연 뒤에만 불러온다). 2048은 셰이더가 없어 "페이지 없음"만 보인다.
+
+### 3. 바꾸고 저장하기
+
+1. 오른쪽 패널의 ◀ ▶(또는 `[` `]`)로 셰이더 페이지를 넘기며 값을 바꾼다. 왼쪽 화면에 바로 보인다.
+2. **저장**을 누르면 그 콘텐츠의 `tuning.json`에 쓰인다. 패널 바닥의 "저장 폴더"가 작업 워크트리인지 확인한다.
+3. `git diff`로 바뀐 값을 보고 커밋한다. 보이는 모습이 바뀌었으면 같은 작업에서 `src/home/contents.json`의 `updated`를 고치고 미리 보기를 다시 찍는다 ("화면 찍기" 단추, [home.md](home.md)의 "미리 보기 최신화").
+
+### 안 될 때
+
+| 증상 | 까닭과 할 일 |
+|---|---|
+| `&edit`를 붙여도 패널이 안 뜬다 | 개발 서버가 아니거나(`npm run preview`, 배포 사이트) 메인 화면이다. `npm run dev`로 띄운 주소에 `?scene=`·`?game=`이 있는지 본다 |
+| `` ` `` 키가 안 먹는다 | 글 입력칸에 포커스가 있다. 화면을 한 번 누르고 다시 누르거나 `&edit`로 연다 |
+| "페이지 없음" | 튜닝이 없는 콘텐츠(2048)이거나 주소의 id가 틀렸다. id는 위 표대로 쓴다 (타워 뱀은 `tower-snake`) |
+| 저장했는데 다른 브랜치의 파일이 바뀌었다 | 개발 서버를 다른 폴더에서 띄웠다. 패널 바닥의 저장 폴더를 보고, 작업 워크트리에서 다시 띄운다 |
+| 값을 바꿔도 화면이 그대로다 | 다시 불러와야 보이는 `reload` 값이다 (초원 너울 세기, 행성 해 시작 방향, 색칠 놀이 종이·잉크색, 체스 외곽선 두께). 저장한 뒤 "다시 불러오기"를 누른다. 아니면 그 셰이더가 지금 화면에 안 쓰인다 (바로 가기 목록의 `(꺼짐)`) |
+
 ## 한눈에
 
 ```
