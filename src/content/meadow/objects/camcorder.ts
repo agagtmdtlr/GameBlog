@@ -1,36 +1,60 @@
 import { createRandom } from '../../../engine/random';
+import { TUNED } from '../tuning';
+
+const tuned = TUNED.camcorder;
+const lens = TUNED.lens;
 
 /**
  * 옛날 캠코더로 찍는 것 같은 화면 (2026-11-29 사용자 요청). 장면 위에 필름 그레인·주사선·비네트·바랜 색을 덧입히고,
  * 뷰파인더 HUD(모서리 테, 가운데 조준, 노출 눈금, 녹화 시간, 깜빡이는 REC, 배터리, 4K·HD·RAW)를 그린다.
- * 이 파일은 값과 계산만 둔다. GPU와 DOM에 의존하지 않는다. 그리기는 `graphics/camcorderLayer.ts`가 맡는다.
+ * 이 파일은 값과 계산만 둔다. 화면 효과·렌즈 값은 튜닝(`tuning.ts`의 camcorder, lens)을 읽는다. GPU와 DOM에 의존하지 않는다. 그리기는 `graphics/camcorderLayer.ts`가 맡는다.
  */
 export const CAMCORDER = {
   /** HUD의 기준 화면 크기. 화면이 이보다 크거나 작으면 HUD 단위를 그만큼 키우고 줄인다. */
   designSize: [1280, 720] as const,
   /** 화면 가장자리에서 모서리 테까지 (HUD 단위) */
-  margin: 40,
+  get margin() {
+    return tuned.margin;
+  },
   /** REC 점이 깜빡이는 주기 (초). 앞 절반에 켜진다. */
-  blinkSeconds: 1,
+  get blinkSeconds() {
+    return tuned.blinkSeconds;
+  },
   /** 필름 그레인 세기 (화면 출력값에 더하고 빼는 최대치) */
-  grain: 0.11,
+  get grain() {
+    return tuned.grain;
+  },
   /** 그레인 알갱이 크기 (화면 픽셀) */
-  grainPixels: 1.6,
+  get grainPixels() {
+    return tuned.grainPixels;
+  },
   /** 주사선이 어둡게 하는 몫 */
-  scanline: 0.07,
+  get scanline() {
+    return tuned.scanline;
+  },
   /** 가장자리가 어두워지는 최대 몫 */
-  vignette: 0.55,
+  get vignette() {
+    return tuned.vignette;
+  },
   /** 바랜 색: 장면 위에 덮는 따뜻한 색과 그 몫. 검은 곳이 들뜨고 색이 바랜다. */
-  wash: { color: [0.32, 0.29, 0.22] as const, amount: 0.1 },
+  get wash() {
+    return { color: tuned.washColor as [number, number, number], amount: tuned.washAmount };
+  },
   /** 화면 밝기가 떨리는 몫 */
-  flicker: 0.035,
+  get flicker() {
+    return tuned.flicker;
+  },
   /** 번개가 치면 노출 눈금 표시가 이만큼(HUD 단위) 위로 튄다 */
-  exposureKick: 55,
+  get exposureKick() {
+    return tuned.exposureKick;
+  },
   /**
    * 렌즈 왜곡 (2026-11-29 사용자 요청). 가장자리로 갈수록 화면이 눌리는 배럴 왜곡이고, 가운데는 거의 곧다.
    * `edge`는 반지름⁴ 항의 세기, `chroma`는 가장자리 색 번짐(빨강은 바깥, 파랑은 안쪽에서 읽는다)의 세기다. `lensSourceScale` 참고.
    */
-  lens: { edge: 0.1, chroma: 0.006 },
+  get lens() {
+    return { edge: lens.edge, chroma: lens.chroma };
+  },
   /**
    * 렌즈 유리에 맺힌 빗방울 (2026-11-29 사용자 요청). 맺힌 방울은 사용자가 준 Élie Michel의 셰이더(CC BY 3.0, 2017)를 옮겼다.
    * 맺힌 방울: 격자 `layers`겹(겹마다 칸 수가 1~`layers`배)에서 노이즈 텍스처로 칸마다 켤지·크기·주기를 정하고, 사인 무늬의 봉우리가 방울이 된다.
@@ -38,15 +62,25 @@ export const CAMCORDER = {
    */
   drops: {
     /** 방울 밖 장면의 흐림 (밉맵 단계, 화면 높이 720 기준). 원본은 2.5다. */
-    blur: 2.5,
-    /** 격자 칸 수 = 화면 크기(높이 720 기준 픽셀) × 겹 번호 × 이 값. 원본 값이다. */
-    density: 0.015,
+    get blur() {
+      return lens.dropBlur;
+    },
+    /** 격자 칸 수 = 화면 크기(높이 720 기준 픽셀) × 겹 번호 × 이 값. 원본은 0.015다. */
+    get density() {
+      return lens.dropDensity;
+    },
     /** 맺힌 방울 격자의 겹 수. 겹 번호가 작을수록 칸이 크다(방울이 크다). */
-    layers: 4,
+    get layers() {
+      return lens.dropLayers;
+    },
     /** 겹 번호 r의 칸이 켜질 확률 = (layers + 1 - r) × 이 값. 큰 방울일수록 자주 켜진다. */
-    chance: 0.08,
-    /** 방울 속을 읽는 자리를 법선 방향으로 미는 양 (화면 좌표). 원본 값이다. */
-    refraction: 0.3,
+    get chance() {
+      return lens.dropChance;
+    },
+    /** 방울 속을 읽는 자리를 법선 방향으로 미는 양 (화면 좌표). 원본은 0.3이다. */
+    get refraction() {
+      return lens.dropRefraction;
+    },
     /** 방울 무늬를 흔드는 노이즈 텍스처의 한 변 (픽셀)과 시드 */
     noise: { size: 256, seed: 2017 },
   },

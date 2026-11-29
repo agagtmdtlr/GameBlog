@@ -1,15 +1,22 @@
 import { normalize, sub, type Vec3 } from '../../../engine/math';
+import { TUNED } from '../tuning';
 import { meadowPoint } from './meadowTerrain';
+
+const tuned = TUNED.lightning;
+const env = TUNED.environment;
 
 /**
  * 초원 하늘 곳곳에 치는 번개. 몇 초마다 플레이어 둘레 하늘 한 곳에서 번개가 치고,
  * 그 순간 번개 쪽에서 센 빛이 비쳐 잔디·텔레비전·캐릭터가 함께 번쩍인다 (`MeadowWorld.environment`).
  * 어떤 번개는 구름 속에서만 번쩍이고(줄기 없음), 어떤 번개는 갈라진 줄기가 땅까지 내리꽂힌다.
  * 언제 어디에 칠지는 고정 시드와 번개 번호로 정하므로 같은 시드면 늘 같은 번개다. GPU와 DOM에 의존하지 않는다.
+ * 번개 사이 시간·줄기 확률은 튜닝 `lightning`, 번개 빛은 튜닝 `environment`의 `lightning…` 값이다.
  */
 export const LIGHTNING = {
   /** 번개 사이의 시간(초) 범위 */
-  interval: [4, 12] as const,
+  get interval(): readonly [number, number] {
+    return tuned.interval as [number, number];
+  },
   /** 첫 번개까지의 시간(초) */
   firstDelay: 2.5,
   /** 플레이어에서 번개까지의 수평 거리 범위 */
@@ -17,7 +24,9 @@ export const LIGHTNING = {
   /** 번개가 시작하는 구름 높이 범위 (땅 위) */
   cloudHeight: [55, 80] as const,
   /** 줄기가 땅까지 내리꽂힐 확률. 나머지는 구름 속에서만 번쩍인다. */
-  boltChance: 0.65,
+  get boltChance() {
+    return tuned.boltChance;
+  },
   /** 줄기를 나누는 마디 수와, 마디마다 옆으로 꺾이는 폭(마디 길이 단위) */
   segments: 16,
   zigzag: 0.55,
@@ -30,13 +39,23 @@ export const LIGHTNING = {
   /** 번개가 끝난 것으로 치는 시간(초) */
   duration: 0.9,
   /** 번개 빛의 색 (선형 RGB, 푸른 흰빛) */
-  color: [0.78, 0.84, 1.0] as Vec3,
+  get color() {
+    return env.lightningColor as Vec3;
+  },
   /** 가장 밝을 때 더하는 빛: 직사광, 앰비언트, 하늘·안개 색(sRGB) */
-  lightBoost: 4.5,
-  ambientBoost: 0.55,
-  backgroundBoost: 0.22,
+  get lightBoost() {
+    return env.lightningLightBoost;
+  },
+  get ambientBoost() {
+    return env.lightningAmbientBoost;
+  },
+  get backgroundBoost() {
+    return env.lightningBackgroundBoost;
+  },
   /** 가장 밝을 때 빛 방향이 번개 쪽으로 기우는 몫 */
-  directionPull: 0.75,
+  get directionPull() {
+    return env.lightningDirectionPull;
+  },
   seed: 1752,
 };
 

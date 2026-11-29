@@ -5,17 +5,17 @@ precision highp float;
 
 uniform vec3 uColor;
 uniform float uFlash;
+// 번쩍임 세기 (튜닝 lightning.cloudGlow)
+uniform float uGlow;
 
 in vec2 vUv;
 
 out vec4 fragColor;
 
-const float GLOW = 0.5;
-
 void main() {
   float r2 = dot(vUv, vUv);
   float falloff = max(exp(-r2 * 2.5) - exp(-2.5), 0.0);
-  vec3 light = uColor * falloff * uFlash * GLOW;
+  vec3 light = uColor * falloff * uFlash * uGlow;
   if (max(light.r, max(light.g, light.b)) < 0.002) discard;
   fragColor = vec4(light, 1.0);
 }

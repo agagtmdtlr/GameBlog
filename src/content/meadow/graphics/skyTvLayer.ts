@@ -31,17 +31,18 @@ import type { RenderLayer } from '../../../engine/render/graphics';
 import { createTvPartGeometries } from '../../common/tv/tvGraphics';
 import { TV_CABINET_BOTTOM, TV_SHAPE, tvScreenDepths } from '../../common/tv/tvShape';
 import { growScale, type SkyTv } from '../objects/skyTvs';
+import { TUNED } from '../tuning';
 
 /**
  * 하늘 텔레비전은 검은 플라스틱 브라운관이다 (2026-11-28 사용자 요청, 사진을 보여 줌). 선형 RGB.
  * 몸통은 텔레비전마다 `SkyTv.tint`를 곱하고, 테·손잡이는 몸통보다 조금 밝으며, 조작판·스피커는 더 검다.
  * 검은 몸통은 빛을 거의 받지 않으므로, 형태는 셰이더의 광택(하늘 반사와 하이라이트)이 드러낸다.
+ * 색과 채도(흐린 날 빛에 맞춰 잔디 0.7보다 조금 높은 0.8)는 튜닝(`tuning.ts`의 skyTv)이다.
+ * 부품 색은 정점 색에 칠해 두고, 튜닝 값이 바뀌면 정점 색을 다시 칠한다 (`repaint`).
  */
-const BODY_COLOR: Vec3 = [0.016, 0.016, 0.018];
-const TRIM_COLOR: Vec3 = [0.024, 0.024, 0.027];
-const DARK_COLOR: Vec3 = [0.007, 0.007, 0.008];
-/** 채도. 흐린 날 빛에 맞춰 잔디(0.7)보다 조금 높게 둔다. */
-const SATURATION = 0.8;
+const tuned = TUNED.skyTv;
+/** 부품 번호(`aPart`)마다의 색. 3(화면)은 공용 모양의 화면 색이다. */
+const partColors = (): Vec3[] => [tuned.bodyColor as Vec3, tuned.trimColor as Vec3, tuned.darkColor as Vec3, TV_SHAPE.screenColor];
 const INITIAL_CAPACITY = 512;
 /** 몸통 가운데의 높이. 지오메트리를 이만큼 내려 몸통 가운데가 원점에 오게 한다. */
 const CABINET_CENTER_Y = (TV_CABINET_BOTTOM + 0.5) / 2;
@@ -59,9 +60,10 @@ const vec2 SCREEN_HALF = vec2(${glslNumber(width / 2)}, ${glslNumber(height / 2)
  * 텔레비전을 매단 줄 (2026-11-29 사용자 요청). 몸통 윗면 가운데에서 하늘로 `length`만큼 곧게 올라간다.
  * 가장 높은 텔레비전(땅 위 58)도 줄 끝이 안개 너머 하늘로 사라지도록 길다. `width`는 월드 굵기이고,
  * 멀어서 화면에서 `minPixels`보다 가늘어지면 그 폭으로 넓히고 조금 옅게 한다. 젖은 렌즈 흐림(밉맵 2.5단계)에
- * 묻히지 않도록 굵게 두었다. `segments`는 줄을 나누는 마디 수다.
+ * 묻히지 않도록 굵게 두었다. 길이·굵기·최소 픽셀·색은 튜닝(`tuning.ts`의 skyTvString)이다. `segments`는 줄을 나누는 마디 수다.
  */
-const STRING = { length: 220, width: 0.2, minPixels: 3, segments: 24, color: [0.02, 0.02, 0.022] as Vec3 };
+const STRING = { segments: 24 };
+const stringTuned = TUNED.skyTvString;
 /** 줄을 묶는 자리 (내린 뒤의 텔레비전 좌표): 몸통 윗면 가운데 */
 const STRING_GLSL = `const vec3 STRING_ATTACH = vec3(0.0, ${glslNumber(0.5 - CABINET_CENTER_Y)}, 0.0);
 `;
@@ -107,12 +109,8 @@ function paint(geometry: BufferGeometry, color: Vec3, part: number): BufferGeome
  */
 function tvGeometry(): BufferGeometry {
   const parts = createTvPartGeometries({ legs: false });
-  const painted = [
-    paint(parts.wood, BODY_COLOR, 0),
-    paint(parts.trim, TRIM_COLOR, 1),
-    paint(parts.dark, DARK_COLOR, 2),
-    paint(parts.screen, TV_SHAPE.screenColor, 3),
-  ];
+  const colors = partColors();
+  const painted = [paint(parts.wood, colors[0], 0), paint(parts.trim, colors[1], 1), paint(parts.dark, colors[2], 2), paint(parts.screen, colors[3], 3)];
   const merged = mergeGeometries(painted).translate(0, -CABINET_CENTER_Y, 0);
   for (const g of [...painted, ...Object.values(parts)]) g.dispose();
   return merged;
@@ -134,6 +132,8 @@ export class SkyTvLayer implements RenderLayer {
   private time = 0;
   private capacity = 0;
   private attributes!: Record<AttributeName, InstancedBufferAttribute>;
+  /** 정점 색에 칠한 부품 색 (튜닝 값과 다르면 다시 칠한다) */
+  private painted = '';
 
   constructor() {
     const source = tvGeometry();
@@ -156,7 +156,9 @@ ${SCREEN_GLSL}`),
         uSkyColor: { value: new Vector3() },
         uGroundColor: { value: new Vector3() },
         uTime: { value: 0 },
-        uSaturation: { value: SATURATION },
+        uSaturation: { value: tuned.saturation },
+        uScreenGlow: { value: tuned.screenGlow },
+        uSpill: { value: tuned.spill },
         uFogColor: { value: new Vector3() },
         uFogRange: { value: new Vector2() },
       },
@@ -180,6 +182,7 @@ ${SCREEN_GLSL}`),
           uCameraPos: material.uniforms.uCameraPos,
           uTime: material.uniforms.uTime,
           uFogRange: material.uniforms.uFogRange,
+          uGlow: { value: TUNED.skyTvGlow.glow },
         },
         side: DoubleSide,
         transparent: true,
@@ -201,10 +204,10 @@ ${SCREEN_GLSL}`),
           uSkyColor: material.uniforms.uSkyColor,
           uFogColor: material.uniforms.uFogColor,
           uFogRange: material.uniforms.uFogRange,
-          uAlbedo: { value: new Vector3(...STRING.color) },
-          uLength: { value: STRING.length },
-          uWidth: { value: STRING.width },
-          uMinPixels: { value: STRING.minPixels },
+          uAlbedo: { value: new Vector3(...stringTuned.color) },
+          uLength: { value: stringTuned.length },
+          uWidth: { value: stringTuned.width },
+          uMinPixels: { value: stringTuned.minPixels },
           uPixelSize: { value: 0.001 },
         },
         side: DoubleSide,
@@ -240,6 +243,7 @@ ${SCREEN_GLSL}`),
     u.uTime.value = this.time;
     u.uFogColor.value.fromArray(environment.background);
     u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
+    this.applyTuning();
 
     const tvs = this.tvs;
     this.ensureCapacity(tvs.length);
@@ -272,6 +276,29 @@ ${SCREEN_GLSL}`),
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
+  }
+
+  /** 튜닝 값을 uniform과 부품 정점 색으로 옮긴다 (편집기에서 바꾸면 다음 프레임에 보인다). */
+  private applyTuning(): void {
+    const u = this.tvMesh.material.uniforms;
+    u.uSaturation.value = tuned.saturation;
+    u.uScreenGlow.value = tuned.screenGlow;
+    u.uSpill.value = tuned.spill;
+    this.glowMesh.material.uniforms.uGlow.value = TUNED.skyTvGlow.glow;
+    const s = this.stringMesh.material.uniforms;
+    s.uAlbedo.value.fromArray(stringTuned.color);
+    s.uLength.value = stringTuned.length;
+    s.uWidth.value = stringTuned.width;
+    s.uMinPixels.value = stringTuned.minPixels;
+    const colors = partColors();
+    const key = colors.flat().join(',');
+    if (key === this.painted) return;
+    this.painted = key;
+    const geometry = this.tvMesh.geometry;
+    const color = geometry.getAttribute('color') as BufferAttribute;
+    const part = geometry.getAttribute('aPart') as BufferAttribute;
+    for (let i = 0; i < part.count; i++) color.setXYZ(i, ...colors[part.getX(i)]);
+    color.needsUpdate = true;
   }
 
   /** 인스턴스 속성이 `count`개를 담지 못하면 두 배씩 늘려 새로 만든다. */

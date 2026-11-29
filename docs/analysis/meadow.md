@@ -10,28 +10,29 @@
 
 | 하고 싶은 것 | 파일 |
 |---|---|
-| 언덕(평면 물결), 땅 너울(높이·파장·방향·빠르기·세기 `swellStrength`), 분지 가장자리 높이·범위, 갈 수 있는 반지름, 땅의 휨 | `content/meadow/objects/meadowTerrain.ts`의 `MEADOW` (`swells`) |
+| 셰이더가 쓰는 보이는 값(색, 세기, 거리, 크기) 전부 | 편집기(개발 서버 `?scene=meadow&edit`, `` ` `` 키)로 바꿔 저장하면 `content/meadow/tuning.json`에 들어간다. 값의 이름·범위·페이지(셰이더 11장)는 `content/meadow/tuning.ts`. 아래 표에서 "튜닝"이라 적은 값이 여기에 있다 |
+| 언덕(평면 물결), 땅 너울(높이·파장·방향·빠르기), 분지 가장자리 높이·범위, 갈 수 있는 반지름, 땅의 휨 | `content/meadow/objects/meadowTerrain.ts`의 `MEADOW` (`swells`). 너울 세기 `swellStrength`는 튜닝 `ground` (다시 불러와야 보인다) |
 | 땅 격자 칸 크기·칸 수, 땅 색칠 | `content/meadow/graphics/groundLayer.ts`의 `GROUND_GRID`, `shaders/ground.*` |
-| 바람 기본 방향·흔들림, 세기, 불었다 잦아드는 주기, 돌풍 띠 빠르기 | `content/meadow/objects/wind.ts`의 `WIND` |
-| 잔디 격자(칸 크기, 칸 수, 카메라 앞 거리, 거리 몫, 잎 폭), 먼 잎이 땅 색으로 녹고 키가 줄어드는 거리 | `content/meadow/graphics/grassLayer.ts`의 `GRASS_RINGS`, `COLOR_FADE` |
-| 잎 키(보통·길게 자란 잎), 긴 잎 비율, 밑동 폭, 몸이 눕히는 수평 거리 | `content/meadow/graphics/grassLayer.ts`의 `GRASS_BLADE` |
+| 바람 기본 방향·흔들림, 세기, 불었다 잦아드는 주기, 돌풍 띠 빠르기 | 튜닝 `environment` (`content/meadow/objects/wind.ts`의 `WIND`가 읽는다) |
+| 잔디 격자(칸 크기, 칸 수, 카메라 앞 거리, 거리 몫, 잎 폭) | `content/meadow/graphics/grassLayer.ts`의 `GRASS_RINGS` |
+| 잎 키(보통·길게 자란 잎), 긴 잎 비율, 밑동 폭, 몸이 눕히는 수평 거리, 잎 색(밑동·끝), 채도, 먼 잎이 땅 색으로 녹고 키가 줄어드는 거리 | 튜닝 `grass` (`content/meadow/graphics/grassLayer.ts`의 `GRASS_BLADE`가 그 값이다) |
 | 휘는 모양, 돌풍 띠 모양, 떨림, 꽃 비율 | `content/meadow/shaders/grass.vert` |
-| 잎 색(밑동·끝), 얼룩 풀빛, 꽃 색, 역광, 돌풍 반짝임 | `content/meadow/shaders/grass.frag` |
-| 잎 색의 채도 | `content/meadow/graphics/grassLayer.ts`의 `GRASS_BLADE.saturation` |
-| 땅 색, 해 방향·빛 색, 앰비언트, 하늘색, 안개 거리 | `content/meadow/world.ts`의 `MEADOW_GROUND_COLOR`, `MEADOW_ENVIRONMENT` (`fog`) |
+| 얼룩 풀빛, 꽃 색, 역광, 돌풍 반짝임 | `content/meadow/shaders/grass.frag` |
+| 땅 색, 해 방향·빛 색, 앰비언트, 하늘색, 안개 거리 | 튜닝 `environment` (`content/meadow/world.ts`의 `MEADOW_GROUND_COLOR`, `MEADOW_ENVIRONMENT`가 읽는다). 달빛·밤 앰비언트·그림자 반경은 `MEADOW_ENVIRONMENT`에 그대로 있다 |
 | 하늘 텔레비전의 칸 크기, 층(높이 범위·어긋남), 채울 확률, 흩어짐, 크기, 기울기, 스폰·없앨 반경(안개 끝보다 멀게), 커지는 시간, 시드 | `content/meadow/objects/skyTvs.ts`의 `SKY_TVS` |
-| 하늘 텔레비전의 몸통·테·조작판 색, 채도, 매단 줄의 길이·굵기·최소 픽셀 폭·색(`STRING`) | `content/meadow/graphics/skyTvLayer.ts` |
-| 하늘 텔레비전의 광택(하늘 반사·하이라이트), 화면 무늬·잡음, 앞면 번짐 세기(`SCREEN_GLOW`, `SPILL`) | `content/meadow/shaders/skyTv.*` |
+| 하늘 텔레비전의 몸통·테·조작판 색, 채도, 화면 밝기, 앞면 번짐 세기 | 튜닝 `skyTv` |
+| 매단 줄의 길이·굵기·최소 픽셀 폭·색 | 튜닝 `skyTvString` (마디 수는 `content/meadow/graphics/skyTvLayer.ts`의 `STRING`) |
+| 하늘 텔레비전의 광택(하늘 반사·하이라이트), 화면 무늬·잡음 | `content/meadow/shaders/skyTv.*` |
 | 방송 빛의 장면 길이·색 목록·밝기·깜빡임, 둥실거림 | `content/meadow/shaders/tvSignal.glsl` |
-| 화면 앞 빛 번짐의 크기·세기(`GLOW`) | `content/meadow/shaders/skyTvGlow.*` |
-| 번개 간격, 거리, 구름 높이, 줄기 확률, 줄기 꺾임·곁가지, 번쩍임 횟수·잦아듦, 번개 빛 색과 세기(직사광·앰비언트·하늘색), 빛 방향 기울기, 시드 | `content/meadow/objects/lightning.ts`의 `LIGHTNING` |
-| 번개 줄기 폭, 구름 번쩍임 크기, 줄기 밝기 | `content/meadow/graphics/lightningLayer.ts`, `shaders/lightning*.*` |
+| 화면 앞 빛 번짐의 세기 | 튜닝 `skyTvGlow`. 크기는 `content/meadow/shaders/skyTvGlow.vert` |
+| 번개 거리, 구름 높이, 줄기 꺾임·곁가지, 번쩍임 횟수·잦아듦, 시드 | `content/meadow/objects/lightning.ts`의 `LIGHTNING` |
+| 번개 간격, 줄기 확률, 줄기 폭, 구름 번쩍임 크기·세기, 줄기 밝기 | 튜닝 `lightning` |
+| 번개 빛 색과 세기(직사광·앰비언트·하늘색), 빛 방향 기울기 | 튜닝 `environment` |
 | 거인 수, 서 있는 몫, 머무는 고리(분지 가운데에서 200~300), 플레이어와 떨어질 거리, 키, 걷는 빠르기·보폭, 도는 빠르기, 시드 | `content/meadow/objects/giants.ts`의 `GIANTS` |
-| 거인 몸 색, 안개 받는 몫(`HAZE`, `HAZE_FAR`), 사라지는 거리(`FADE_OUT`) | `content/meadow/graphics/giantLayer.ts`, `shaders/giant.*` |
-| 비의 수, 카메라 둘레 상자 크기, 떨어지는 빠르기, 바람에 밀리는 빠르기, 줄기 길이·폭, 불투명도, 색 | `content/meadow/objects/rain.ts`의 `RAIN` |
-| 캠코더 그레인 세기·알갱이 크기, 주사선, 비네트, 바랜 색, 밝기 떨림, REC 깜빡임 주기, HUD 기준 크기·여백, 번개 때 노출 표시가 튀는 양 | `content/meadow/objects/camcorder.ts`의 `CAMCORDER` |
-| 렌즈 왜곡 세기(가장자리 눌림 `edge`, 색 번짐 `chroma`) | `content/meadow/objects/camcorder.ts`의 `CAMCORDER.lens` |
-| 렌즈의 빗방울(방울 밖 흐림, 맺힌 방울 격자 밀도·겹 수·켜질 확률·굴절, 노이즈 텍스처 크기·시드) | `content/meadow/objects/camcorder.ts`의 `CAMCORDER.drops` |
+| 거인 몸 색, 안개 받는 몫, 사라지는 거리 | 튜닝 `giant` |
+| 비의 수, 카메라 둘레 상자 크기, 떨어지는 빠르기, 바람에 밀리는 빠르기, 줄기 길이·폭, 불투명도, 색 | 튜닝 `rain` (`content/meadow/objects/rain.ts`의 `RAIN`이 읽는다) |
+| 캠코더 그레인 세기·알갱이 크기, 주사선, 비네트, 바랜 색, 밝기 떨림, REC 깜빡임 주기, HUD 여백, 번개 때 노출 표시가 튀는 양 | 튜닝 `camcorder` (`content/meadow/objects/camcorder.ts`의 `CAMCORDER`가 읽는다). HUD 기준 크기는 `CAMCORDER.designSize` |
+| 렌즈 왜곡 세기(가장자리 눌림, 색 번짐), 렌즈의 빗방울(방울 밖 흐림, 맺힌 방울 격자 밀도·겹 수·켜질 확률·굴절) | 튜닝 `lens` (`CAMCORDER.lens`, `CAMCORDER.drops`가 읽는다). 노이즈 텍스처 크기·시드는 `CAMCORDER.drops.noise` |
 | 맺힌 방울 모양(사인 무늬, 사라지는 빠르기) | `content/meadow/shaders/lens.frag` |
 | HUD 도형(모서리 테 길이, 조준, 눈금, 배터리)과 트래킹 띠 | `content/meadow/shaders/camcorder.frag` |
 | HUD 글자(글꼴, 아틀라스 칸) | `content/meadow/graphics/camcorderLayer.ts` |

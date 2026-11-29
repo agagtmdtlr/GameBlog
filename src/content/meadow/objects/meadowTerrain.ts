@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../../engine/math';
 import type { Ground } from '../../../engine/physics/collision';
+import { TUNED } from '../tuning';
 
 /**
  * 잔디로 덮인 넓은 분지. 아주 큰 구(반지름 `curvature`)의 꼭대기를 땅으로 써서 캐릭터 물리와 카메라를 그대로 쓰고,
@@ -29,8 +30,13 @@ export const MEADOW = {
     [1.0, 29, 2.3, 4, 1.9],
     [0.5, 17, -1.0, 3, 4.2],
   ] as const,
-  /** 너울 높이에 곱하는 세기. 1이면 `swells`의 높이 그대로다 (2026-11-29 사용자 요청으로 0.5로 낮춤). */
-  swellStrength: 0.5,
+  /**
+   * 너울 높이에 곱하는 세기. 1이면 `swells`의 높이 그대로다 (2026-11-29 사용자 요청으로 0.5로 낮춤).
+   * 튜닝 값(`ground.swellStrength`)이다. 셰이더 원문에 들어가므로 바꾸면 다시 불러와야 땅 그림이 맞는다.
+   */
+  get swellStrength() {
+    return TUNED.ground.swellStrength;
+  },
   /** 분지 가장자리: 중심에서 `start`부터 `end`까지 `height`만큼 솟는다. */
   rim: { start: 95, end: 175, height: 16 },
   /** 캐릭터가 갈 수 있는 수평 반지름 */

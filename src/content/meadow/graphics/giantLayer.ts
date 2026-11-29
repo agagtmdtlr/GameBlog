@@ -12,13 +12,13 @@ import {
 import giantVert from '../shaders/giant.vert?raw';
 import giantFrag from '../shaders/giant.frag?raw';
 import { resolveShading } from '../../../lib/shading';
-import type { Vec3 } from '../../../engine/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import type { GiantSegment } from '../objects/giants';
+import { TUNED } from '../tuning';
 
-/** 거인 몸의 색 (선형 RGB). 어두운 회색이라 안개 속에서 그림자 같은 실루엣이 된다. */
-const GIANT_COLOR: Vec3 = [0.035, 0.036, 0.04];
+/** 거인 몸의 색(선형 RGB, 어두운 회색이라 안개 속에서 그림자 같은 실루엣이 된다)과 안개 받는 몫은 튜닝(`tuning.ts`의 giant)이다. */
+const tuned = TUNED.giant;
 /** 담을 수 있는 마디 수. 거인 7명 × 11마디보다 넉넉하다. */
 const CAPACITY = 128;
 
@@ -56,7 +56,9 @@ export class GiantLayer implements RenderLayer {
           uLightColor: { value: new Vector3() },
           uSkyColor: { value: new Vector3() },
           uGroundColor: { value: new Vector3() },
-          uAlbedo: { value: new Vector3(...GIANT_COLOR) },
+          uAlbedo: { value: new Vector3(...tuned.color) },
+          uHaze: { value: new Vector2(tuned.haze, tuned.hazeFar) },
+          uFadeOut: { value: new Vector2(...tuned.fadeOut) },
           uFogColor: { value: new Vector3() },
           uFogRange: { value: new Vector2() },
         },
@@ -79,6 +81,9 @@ export class GiantLayer implements RenderLayer {
     u.uGroundColor.value.fromArray(environment.groundColor);
     u.uFogColor.value.fromArray(environment.background);
     u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
+    u.uAlbedo.value.fromArray(tuned.color);
+    u.uHaze.value.set(tuned.haze, tuned.hazeFar);
+    u.uFadeOut.value.fromArray(tuned.fadeOut);
 
     const count = Math.min(this.segments.length, CAPACITY);
     const a = this.a.array as Float32Array;
