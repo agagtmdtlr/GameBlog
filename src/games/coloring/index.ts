@@ -13,7 +13,6 @@ import {
   houseParts,
   houseWalls,
   inRoom,
-  partNeighbors,
   ROOM,
   type Vec3,
   WALKERS,
@@ -111,6 +110,12 @@ function startColoring(root: HTMLElement): void {
   const doorButton = element('button', 'coloring-button coloring-door', shell);
   doorButton.type = 'button';
   doorButton.hidden = true;
+  // 위 가운데: 다음에 칠할 색과 칠한 조각 수 / 모든 조각 수
+  const nextHud = element('div', 'coloring-next', shell);
+  nextHud.setAttribute('aria-live', 'polite');
+  const nextSwatch = element('span', 'coloring-next-swatch', nextHud);
+  nextSwatch.setAttribute('aria-label', '다음에 칠할 색');
+  const countText = element('span', 'coloring-next-count', nextHud);
   const progress = element('div', 'coloring-progress', shell);
   progress.setAttribute('role', 'progressbar');
   const progressFill = element('div', 'coloring-progress-fill', progress);
@@ -119,7 +124,6 @@ function startColoring(root: HTMLElement): void {
   banner.append(createRansomCanvas('CLEAR!', { letterSize: 72, seed: 'coloring-clear' }));
 
   const parts = houseParts();
-  const neighbors = partNeighbors(parts);
   const door = doorRegion(parts);
   const view = new HouseView(canvas, parts);
   const camera = new FreeCamera();
@@ -150,7 +154,6 @@ function startColoring(root: HTMLElement): void {
     for (const feature of features) {
       if (!feature.regions.includes(region) || !featureComplete(feature, (r) => state.colorOf(r) >= 0)) continue;
       view.activate(feature, palette[state.colorOf(feature.colorRegion)], instant);
-      // 다 칠한 사람은 칠할 때마다(다시 칠해도) 말한다.
       if (feature.kind === 'person' && !instant) speak(feature.index);
     }
   };
@@ -250,6 +253,21 @@ function startColoring(root: HTMLElement): void {
     const share = state.filledCount / state.regionCount;
     progressFill.style.width = `${(share * 100).toFixed(2)}%`;
     progress.setAttribute('aria-valuenow', String(Math.round(share * 100)));
+    countText.textContent = `${state.filledCount} / ${state.regionCount}`;
+    const next = cssColor(palette[state.nextColor]);
+    if (nextSwatch.dataset.color !== next) {
+      nextSwatch.dataset.color = next;
+      nextSwatch.style.backgroundColor = next;
+      replay(nextSwatch, 'is-new');
+    }
+    nextHud.hidden = state.isComplete;
+  };
+
+  /** 애니메이션 클래스를 떼었다 다시 붙여 처음부터 돌린다. */
+  const replay = (target: HTMLElement, name: string) => {
+    target.classList.remove(name);
+    void target.offsetWidth;
+    target.classList.add(name);
   };
 
   const finishIfComplete = (wasComplete: boolean) => {
@@ -262,7 +280,7 @@ function startColoring(root: HTMLElement): void {
 
   const newGame = () => {
     palette = randomPalette(Math.random);
-    state = new ColoringState(neighbors, palette.length, Math.random);
+    state = new ColoringState(parts.length, palette.length, Math.random);
     view.resetPaint();
     view.closeDoor();
     view.calm();
@@ -279,7 +297,7 @@ function startColoring(root: HTMLElement): void {
 
   /** 지난 방문에 칠하던 그림으로 이어 한다. 조각 수가 바뀌었으면 새로 시작한다. */
   const resume = (saved: ColoringProgress) => {
-    const next = new ColoringState(neighbors, saved.palette.length, Math.random);
+    const next = new ColoringState(parts.length, saved.palette.length, Math.random);
     if (!next.restore(saved.colors) || next.isComplete) return false;
     newGame();
     palette = saved.palette;
@@ -297,6 +315,15 @@ function startColoring(root: HTMLElement): void {
   const paintAt = (x: number, y: number) => {
     const hit = view.pick(x, y);
     if (!hit) return;
+    // 칠한 조각은 다시 칠할 수 없다. 다 칠한 사람은 눌러도 말하고, 아니면 다음 색이 살짝 흔들린다.
+    if (!state.canPaint(hit.region)) {
+      const person = features.find(
+        (f) => f.kind === 'person' && f.regions.includes(hit.region) && featureComplete(f, (r) => state.colorOf(r) >= 0),
+      );
+      if (person) speak(person.index);
+      else if (!state.isComplete) replay(nextSwatch, 'is-locked');
+      return;
+    }
     const wasComplete = state.isComplete;
     paintPart(hit.region, palette[state.paint(hit.region)], hit.point);
     paints++;

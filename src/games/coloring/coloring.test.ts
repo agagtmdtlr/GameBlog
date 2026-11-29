@@ -15,7 +15,6 @@ import {
   houseWalls,
   insideWall,
   inRoom,
-  partNeighbors,
   ROOM,
   walkerPose,
   WALKERS,
@@ -50,15 +49,6 @@ describe('집 배치', () => {
     expect(parts.filter((p) => p.owner.kind === 'walker' && p.name.endsWith('Head'))).toHaveLength(WALKERS.length);
     expect(parts.filter((p) => p.owner.kind === 'door')).toHaveLength(1);
     expect(parts.filter((p) => p.inside).length).toBeGreaterThan(15);
-  });
-
-  it('같은 무리의 조각끼리만 이웃이다', () => {
-    const neighbors = partNeighbors(parts);
-    parts.forEach((part, i) => {
-      for (const n of neighbors[i]) expect(parts[n - 1].group).toBe(part.group);
-    });
-    const top = parts.findIndex((p) => p.name === 'tableTop');
-    expect(neighbors[top]).toContain(parts.findIndex((p) => p.name === 'tableLegs') + 1);
   });
 
   it('문의 영역 번호는 문 조각을 가리킨다', () => {
@@ -239,13 +229,9 @@ describe('자유 시점 카메라', () => {
 });
 
 describe('색칠 상태', () => {
-  // 1-2-3 이 줄로 이웃한 세 조각
-  const neighbors = [[2], [1, 3], [2]];
-
   it('모든 조각을 칠하면 완성이다', () => {
-    const state = new ColoringState(neighbors, 4, seeded(1));
+    const state = new ColoringState(3, 4, seeded(1));
     expect(state.isComplete).toBe(false);
-    state.paint(1);
     state.paint(1);
     expect(state.filledCount).toBe(1);
     state.paint(2);
@@ -254,23 +240,27 @@ describe('색칠 상태', () => {
     expect(state.unfilledRegions()).toEqual([]);
   });
 
-  it('다시 누르면 다른 색이고, 이웃과 같은 색은 피한다', () => {
-    const state = new ColoringState(neighbors, 3, seeded(7));
-    for (let i = 0; i < 50; i++) {
-      const region = 1 + (i % 3);
-      const before = state.colorOf(region);
-      const color = state.paint(region);
-      expect(color).not.toBe(before);
-      for (const n of neighbors[region - 1]) expect(color).not.toBe(state.colorOf(n));
-    }
+  it('칠한 조각은 다시 칠할 수 없다', () => {
+    const state = new ColoringState(3, 4, seeded(2));
+    expect(state.canPaint(2)).toBe(true);
+    const color = state.paint(2);
+    expect(state.canPaint(2)).toBe(false);
+    expect(state.paint(2)).toBe(-1);
+    expect(state.colorOf(2)).toBe(color);
+    expect(state.filledCount).toBe(1);
+    expect(state.canPaint(0)).toBe(false);
+    expect(state.canPaint(4)).toBe(false);
   });
 
-  it('피할 색이 모자라면 지금 색만 피한다', () => {
-    const state = new ColoringState([[2, 3], [1, 3], [1, 2]], 2, seeded(3));
-    state.paint(2);
-    state.paint(3);
-    const before = state.colorOf(1);
-    expect(state.paint(1)).not.toBe(before);
+  it('미리 보인 다음 색으로 칠하고, 다음 색은 방금 색과 다르다', () => {
+    const state = new ColoringState(60, 3, seeded(7));
+    for (let region = 1; region <= 60; region++) {
+      const next = state.nextColor;
+      expect(next).toBeGreaterThanOrEqual(0);
+      expect(next).toBeLessThan(3);
+      expect(state.paint(region)).toBe(next);
+      expect(state.nextColor).not.toBe(next);
+    }
   });
 });
 
@@ -328,11 +318,10 @@ describe('색칠 기록', () => {
   });
 
   it('칠한 상태를 저장하고 되돌린다', () => {
-    const neighbors = [[2], [1, 3], [2]];
-    const state = new ColoringState(neighbors, 4, () => 0.3);
+    const state = new ColoringState(3, 4, () => 0.3);
     state.paint(2);
     const saved = state.snapshot();
-    const again = new ColoringState(neighbors, 4, () => 0.3);
+    const again = new ColoringState(3, 4, () => 0.3);
     expect(again.restore(saved)).toBe(true);
     expect(again.filledCount).toBe(1);
     expect(again.colorOf(2)).toBe(state.colorOf(2));

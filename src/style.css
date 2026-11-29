@@ -740,6 +740,64 @@ a.comic-cut.is-youtube::after {
   to { transform: scale(1); }
 }
 
+/* 위 가운데: 다음에 칠할 색과 칠한 조각 수 */
+.coloring-next {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px 0 6px;
+  border: 3px solid var(--ink);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 4px 0 rgb(42 34 30 / 0.3);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.coloring-next[hidden] {
+  display: none;
+}
+
+.coloring-next-swatch {
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.coloring-next-swatch.is-new {
+  animation: coloring-swatch-new 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.coloring-next-swatch.is-locked {
+  animation: coloring-swatch-locked 0.32s ease;
+}
+
+.coloring-next-count {
+  font-weight: 800;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+@keyframes coloring-swatch-new {
+  from { transform: scale(0.4); }
+  to { transform: scale(1); }
+}
+
+@keyframes coloring-swatch-locked {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
 .coloring-progress {
   position: absolute;
   left: 50%;

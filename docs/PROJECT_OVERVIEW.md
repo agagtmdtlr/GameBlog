@@ -275,7 +275,7 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 | [`math.test.ts`](../src/engine/math.test.ts) | 12 | 벡터, 쿼터니언, 행렬 |
 | [`layers.test.ts`](../src/layers.test.ts) | 10 | 계층 가져오기 규칙: 엔진 → 콘텐츠 금지, 씬끼리 금지, three.js를 가져오는 곳(편집기는 lil-gui만), 메인 페이지·lib·미니 게임·편집기의 가져오기 |
 | [`state.test.ts`](../src/editor/state.test.ts) | 8 | 셰이더 편집기: 주소 상태(`&edit`, `&shader=`), 콘텐츠 id, 페이지 넘기기, 패널 폭, 선형·sRGB 색 바꾸기, 슬라이더 한 칸 |
-| [`coloring.test.ts`](../src/games/coloring/coloring.test.ts) | 26 | 색칠 놀이의 살아나는 물체(조각 묶음, 조명 깜빡임, 재잘거림), 집 배치(조각 목록, 이웃, 문 영역, 가구·물건 자리, 사람 길), 문(열림 곡선, 막기, 드나드는 길), 자유 시점 카메라(벽 충돌), 색 고르기와 완성, 색 묶음, 기록 누적·검사, 저장·되돌리기 |
+| [`coloring.test.ts`](../src/games/coloring/coloring.test.ts) | 27 | 색칠 놀이의 살아나는 물체(조각 묶음, 조명 깜빡임, 재잘거림), 집 배치(조각 목록, 문 영역, 가구·물건 자리, 사람 길), 문(열림 곡선, 막기, 드나드는 길), 자유 시점 카메라(벽 충돌), 다음 색·다시 칠하기 막음·완성, 색 묶음, 기록 누적·검사, 저장·되돌리기 |
 | [`game2048.test.ts`](../src/games/game2048/game2048.test.ts) | 11 | 2048의 밀기·합치기 순서, 새 타일, 끝, 이김, 타일 id, 타일 색, 기록 누적·검사 |
 | [`gridSnake.test.ts`](../src/lib/gridSnake/gridSnake.test.ts) | 10 | 칸 위의 뱀 몸: 놓기, 방향 받기·버리기, 앞 칸·판 안, 꼬리 칸 판정, 나아가기·늘기, 제 몸 칸으로 옮기기, 마디 잃기, 빈 칸, 꺾은 방향 |
 | [`towerSnake.test.ts`](../src/games/towerSnake/towerSnake.test.ts) | 58 | 타워 뱀의 시작, 시간과 칸, 울타리 꺾기·모서리·받아 둔 방향 버리기, 몸 지나가기, 꼬리 칸, 무적, 끝, 다시 하기, 상자 자리·먹기·마디 한계·타워 잃기·종류 비율, 적 무리·다가오기·밀어내기·마디 돌아가기·머리 부딪힘·큰 녀석, 표적 고르기·화살 쿨다운·사거리·대포 범위·얼음 느려짐·번개 튀기·헛맞기·투사체 한계·처치 수, 맞음 번쩍임·처치 이벤트, 기록 쌓기·저장 값 검사, 성능(적 250·마디 40으로 600걸음), 시간에 따라 강해지는 적 |
