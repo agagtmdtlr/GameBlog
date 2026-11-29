@@ -69,8 +69,8 @@ describe('카드 목록 아치 배치', () => {
     expect(rubberBand(8, 7)).toBeCloseTo(6.6);
   });
 
-  it('카드는 최근에 더한 콘텐츠부터 늘어선다', () => {
+  it('카드는 최근에 최신화한 콘텐츠부터 늘어선다', () => {
     const cards = newestFirst(loadContents(contentsData));
-    for (let i = 1; i < cards.length; i++) expect(cards[i - 1].added >= cards[i].added).toBe(true);
+    for (let i = 1; i < cards.length; i++) expect(cards[i - 1].updated >= cards[i].updated).toBe(true);
   });
 });

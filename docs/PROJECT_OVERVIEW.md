@@ -53,7 +53,7 @@ GameBlog/
 │  ├─ lib/shading/             공용 셰이더 엔진: 툰·외곽선·PBR 스타일, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱) ([analysis/shading.md](analysis/shading.md))
 │  ├─ home/                    메인 페이지: 코믹 프레임 컷마다 콘텐츠 미리 보기, 아치형 카드 목록 보기 ([analysis/home.md](analysis/home.md))
 │  │  ├─ comicLayout.ts        컷 배치(볼록 다각형)와 컷 사이 여백 계산
-│  │  ├─ contents.json         넣을 콘텐츠 목록(더한 날, 미리 보기, 누르면 갈 곳). 최근 것부터 첫 컷에 놓는다
+│  │  ├─ contents.json         넣을 콘텐츠 목록(더한 날, 최신화한 때, 미리 보기, 누르면 갈 곳). 최근에 최신화한 것부터 첫 컷에 놓는다
 │  │  ├─ comicContents.ts      contents.json 읽기·검사, 최근 것부터 컷에 놓기, 링크 주소
 │  │  ├─ comicPage.ts          DOM 그리기
 │  │  └─ previews/             컷 미리 보기 그림

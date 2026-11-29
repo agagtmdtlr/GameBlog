@@ -88,19 +88,35 @@ describe('컷 콘텐츠 (contents.json)', () => {
     expect(loadContents(contentsData).length).toBeLessThanOrEqual(cutIds.length);
   });
 
-  it('최근에 더한 콘텐츠부터 컷 순서대로 놓는다 (같은 날이면 목록 뒤쪽이 먼저)', () => {
-    const item = (title: string, added: string): CutContent => ({
+  it('최근에 최신화한 콘텐츠부터 컷 순서대로 놓는다 (같으면 늦게 더한 것, 그다음 목록 뒤쪽이 먼저)', () => {
+    const item = (title: string, added: string, updated: string): CutContent => ({
       title,
       added,
+      updated,
       preview: { kind: 'image', file: 'a.png' },
       open: { kind: 'game', gameId: title },
     });
-    const placed = placeContents([item('old', '2026-11-01'), item('new', '2026-11-20'), item('newer', '2026-11-20'), item('mid', '2026-11-10')], ['a', 'b', 'c']);
-    expect([...placed].map(([id, content]) => `${id}:${content.title}`)).toEqual(['a:newer', 'b:new', 'c:mid']);
-    // 지금 목록에서 가장 최근 콘텐츠가 첫 컷에 온다.
+    const placed = placeContents(
+      [
+        item('old-but-fresh', '2026-11-01', '2026-11-25T10:00'),
+        item('new', '2026-11-20', '2026-11-20'),
+        item('newer', '2026-11-20', '2026-11-20'),
+        item('mid', '2026-11-10', '2026-11-25T09:00'),
+        item('same-time-later-added', '2026-11-12', '2026-11-25T09:00'),
+      ],
+      ['a', 'b', 'c', 'd', 'e'],
+    );
+    expect([...placed].map(([id, content]) => `${id}:${content.title}`)).toEqual([
+      'a:old-but-fresh',
+      'b:same-time-later-added',
+      'c:mid',
+      'd:newer',
+      'e:new',
+    ]);
+    // 지금 목록에서 가장 최근에 최신화한 콘텐츠가 첫 컷에 온다.
     const list = loadContents(contentsData);
-    const newest = [...list].reverse().reduce((best, content) => (content.added > best.added ? content : best));
-    expect(contents.get(cutIds[0])).toEqual(newest);
+    const freshest = list.reduce((best, content) => (content.updated > best.updated ? content : best));
+    expect(contents.get(cutIds[0])?.updated).toBe(freshest.updated);
   });
 
   it('씬으로 들어가는 컷은 있는 씬을 가리키고, 미리 보기 파일이 previews/에 있다', () => {
@@ -121,8 +137,12 @@ describe('컷 콘텐츠 (contents.json)', () => {
   });
 
   it('모양이 틀린 콘텐츠를 알린다', () => {
-    const cut = { title: 't', added: '2026-11-28', preview: { image: 'a.png' }, open: { scene: 'planet' } };
+    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'a.png' }, open: { scene: 'planet' } };
     expect(() => loadContents({ contents: [cut] })).not.toThrow();
+    expect(() => loadContents({ contents: [{ ...cut, updated: '2026-11-28' }] })).not.toThrow();
+    expect(() => loadContents({ contents: [{ ...cut, updated: undefined }] })).toThrow('contents[0].updated');
+    expect(() => loadContents({ contents: [{ ...cut, updated: '2026-11-29 14:20' }] })).toThrow('contents[0].updated');
+    expect(() => loadContents({ contents: [{ ...cut, updated: '2026-11-27' }] })).toThrow('contents[0].updated');
     expect(() => loadContents({ contents: [{ ...cut, title: '' }] })).toThrow('contents[0].title');
     expect(() => loadContents({ contents: [{ ...cut, added: '11/28' }] })).toThrow('contents[0].added');
     expect(() => loadContents({ cuts: { a: cut } })).toThrow('contents');
