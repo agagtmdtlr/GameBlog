@@ -136,6 +136,30 @@
   word-break: break-all;
 }
 
+.te .te-file {
+  margin: 2px 4px 0 0;
+  padding: 1px 6px;
+  color: var(--te-dim);
+  font-size: 12px;
+  text-align: left;
+  word-break: break-all;
+}
+
+.te .te-file:hover {
+  color: var(--te-text);
+  text-decoration: underline;
+}
+
+.te .te-on {
+  border-color: var(--te-accent);
+  background: #3d3524;
+  color: var(--te-accent);
+}
+
+.te .te-flash:disabled {
+  visibility: hidden;
+}
+
 .te .te-link {
   margin: 2px 4px 0 0;
   padding: 1px 6px;
@@ -200,6 +224,38 @@
 .te-action {
   height: 30px;
   padding: 0 10px;
+}
+
+.te-tools,
+.te-presets {
+  margin-top: 6px;
+}
+
+.te-presets > summary {
+  color: var(--te-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.te-presets > .te-actions {
+  margin-top: 6px;
+}
+
+.te-preset-list,
+.te-preset-name {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+}
+
+.te .te-preset-name {
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--te-line);
+  border-radius: 4px;
+  background: var(--te-surface);
+  color: inherit;
+  font: inherit;
 }
 
 .te .te-save:not(:disabled) {
