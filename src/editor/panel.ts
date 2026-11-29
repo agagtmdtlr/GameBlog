@@ -1,6 +1,21 @@
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
-import { applyOf, type Param, type Tuning, type Value } from '../lib/tuning';
+import { applyOf, type Param, type Tuning, type TuningFile, type Value } from '../lib/tuning';
 import { autoStep, displayColor, initialPage, stepPage, storedColor } from './state';
+import {
+  applySnapshot,
+  coverCrop,
+  DEFAULT_SHOT,
+  FLASH_COLOR,
+  flashableColors,
+  openInEditorUrl,
+  previewImageOf,
+  readPresets,
+  savedSnapshot,
+  shotName,
+  sourcePath,
+  writePresets,
+  type KeyValueStore,
+} from './tools';
 
 /** 편집기가 쓰는 lil-gui 칸의 기능만 (lil-gui 타입은 값 종류마다 달라 한데 다루기 어렵다) */
 interface Ctl {
@@ -17,6 +32,17 @@ interface LooseGui {
 }
 
 const loose = (gui: GUI): LooseGui => gui as unknown as LooseGui;
+
+const storage = (): KeyValueStore | null => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
+
+/** 깜빡이기 한 번의 길이 (ms) */
+const FLASH_MS = 180;
 
 const SAVE_URL = '/__tuning/save';
 const INFO_URL = '/__tuning/info';
@@ -74,6 +100,23 @@ export class EditorPanel {
   private reloadPending = false;
   private timer = 0;
 
+  // 단계 6 편의 기능 (docs/plans/shaderEditor.md "단계 6 결과")
+  private readonly flashButton: HTMLButtonElement;
+  private readonly compareButton: HTMLButtonElement;
+  private readonly presetSelect = el('select', 'te-preset-list');
+  private readonly presetName = el('input', 'te-preset-name');
+  private readonly presetSummary = el('summary', undefined, '프리셋');
+  private readonly presetDelete: HTMLButtonElement;
+  private readonly presetLoad: HTMLButtonElement;
+  /** 색을 깜빡이는 중이면 원래 색 */
+  private flash: { pageId: string; original: Map<string, Value>; timer: number } | null = null;
+  /** 저장된 값을 보는 중(A/B의 B)이면 그동안 치워 둔 고친 값 */
+  private compare: TuningFile | null = null;
+  /** 편집기가 스스로 값을 바꾸는 중 (깜빡이기·A/B). 이때 바뀐 것은 손으로 고친 것이 아니다. */
+  private applying = false;
+  private unsubscribeAll: (() => void) | null = null;
+  private deleteArmed = 0;
+
   constructor(
     private readonly contentId: string | null,
     private readonly onPageChange: (pageId: string | null) => void,
@@ -85,7 +128,11 @@ export class EditorPanel {
     label.append(this.title, this.count);
     this.jump.title = '셰이더로 바로 가기';
     this.jump.addEventListener('change', () => this.show(this.jump.value));
-    this.head.append(prev, label, next, this.jump);
+    this.flashButton = button('te-step te-flash', '◉', '누르고 있는 동안 이 셰이더의 색을 깜빡여 무엇을 그리는지 보인다', () => {});
+    const stopFlash = () => this.stopFlash();
+    this.flashButton.addEventListener('pointerdown', () => this.startFlash());
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) this.flashButton.addEventListener(type, stopFlash);
+    this.head.append(prev, label, next, this.flashButton, this.jump);
 
     const revert = button('te-action', '되돌리기', '모든 페이지를 저장된 값으로', () => this.tuning?.resetToSaved());
     const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
@@ -96,7 +143,27 @@ export class EditorPanel {
     this.reloadButton.hidden = true;
     const actions = el('div', 'te-actions');
     actions.append(revert, defaults, this.saveButton, this.reloadButton);
-    this.foot.append(actions, this.status);
+
+    this.compareButton = button('te-action te-compare', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
+    const shot = button('te-action', '화면 찍기', '왼쪽 화면을 메인 페이지 미리 보기 크기의 JPEG로 내려받는다', () => void this.capture());
+    const tools = el('div', 'te-actions te-tools');
+    tools.append(this.compareButton, shot);
+
+    const presets = el('details', 'te-presets');
+    this.presetSelect.title = '저장해 둔 프리셋 (이 브라우저에만 있다)';
+    this.presetLoad = button('te-action', '불러오기', '고른 프리셋의 값을 넣는다 (tuning.json에 쓰려면 저장)', () => this.loadPreset());
+    this.presetDelete = button('te-action', '지우기', '고른 프리셋을 지운다 (두 번 누른다)', () => this.deletePreset());
+    this.presetName.type = 'text';
+    this.presetName.placeholder = '새 프리셋 이름';
+    this.presetName.addEventListener('keydown', (event) => event.key === 'Enter' && this.savePreset());
+    const add = button('te-action', '지금 값 담기', '지금 값을 프리셋으로 담는다', () => this.savePreset());
+    const pick = el('div', 'te-actions');
+    pick.append(this.presetSelect, this.presetLoad, this.presetDelete);
+    const make = el('div', 'te-actions');
+    make.append(this.presetName, add);
+    presets.append(this.presetSummary, pick, make);
+
+    this.foot.append(actions, tools, presets, this.status);
 
     this.root.append(el('div', 'te-resizer'), this.head, this.meta, this.body, this.foot);
     void this.loadInfo();
@@ -104,8 +171,22 @@ export class EditorPanel {
 
   /** 콘텐츠의 튜닝을 붙인다 (없으면 빈 패널) */
   attach(tuning: Tuning | null, wantedPage: string | null): void {
+    this.stopFlash();
+    this.unsubscribeAll?.();
+    this.unsubscribeAll = null;
+    this.compare = null;
     this.tuning = tuning;
     this.reloadPending = false;
+    if (tuning) {
+      this.unsubscribeAll = tuning.onChange(() => {
+        // 저장된 값을 보다가 손으로 고치면 그 값이 새 편집이다.
+        if (!this.applying && this.compare) {
+          this.compare = null;
+          this.setStatus('저장된 값을 보다가 고쳐 A/B 비교를 끝냈다. 앞서 고친 값은 버렸다.');
+        }
+      });
+    }
+    this.renderPresets();
     this.wanted = wantedPage ?? this.pageId ?? this.wanted;
     this.renderJump();
     this.show(initialPage(tuning?.pageIds() ?? [], this.wanted));
@@ -128,12 +209,16 @@ export class EditorPanel {
 
   dispose(): void {
     window.clearInterval(this.timer);
+    this.stopFlash();
+    if (this.compare) this.toggleCompare();
+    this.unsubscribeAll?.();
     this.unsubscribe?.();
     this.gui?.destroy();
     this.root.remove();
   }
 
   private show(pageId: string | null): void {
+    this.stopFlash();
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.gui?.destroy();
@@ -161,7 +246,15 @@ export class EditorPanel {
     this.title.textContent = page.label;
     this.count.textContent = `${ids.indexOf(pageId) + 1} / ${ids.length}`;
     this.jump.value = pageId;
-    if (page.files?.length) this.meta.append(el('p', 'te-files', page.files.join(' · ')));
+    if (page.files?.length) {
+      const files = el('p', 'te-files');
+      for (const file of page.files) {
+        const path = sourcePath(tuning.file, file);
+        if (path) files.append(button('te-file', file, `${path}을(를) 코드 편집기로 연다`, () => void this.openSource(path)));
+        else files.append(el('span', undefined, file));
+      }
+      this.meta.append(files);
+    }
     if (page.shared?.length) {
       const shared = el('p', 'te-shared', '함께 쓰는 값 ');
       for (const ref of page.shared) {
@@ -322,6 +415,188 @@ export class EditorPanel {
       option.textContent = `${dirty.has(option.value) ? '• ' : ''}${label}${off}`;
     }
     this.saveButton.disabled = dirty.size === 0;
+    this.compareButton.disabled = !this.compare && dirty.size === 0;
+    this.compareButton.classList.toggle('te-on', this.compare !== null);
+    this.compareButton.textContent = this.compare ? 'B: 저장된 값' : 'A/B 비교';
+    this.flashButton.disabled = !tuning || !pageId || flashableColors(tuning, pageId).length === 0;
+  }
+
+  /** 원문 파일을 코드 편집기로 연다 (Vite 개발 서버의 `/__open-in-editor`). */
+  private async openSource(path: string): Promise<void> {
+    try {
+      const response = await fetch(openInEditorUrl(path));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      this.setStatus(`열기: ${path}`);
+    } catch (error) {
+      this.setStatus(`열기 실패: ${path} (${(error as Error).message})`, true);
+    }
+  }
+
+  /** 지금 페이지의 색 칸을 자홍과 원래 색으로 번갈아 넣는다. 놓으면 원래 색으로 돌린다. */
+  private startFlash(): void {
+    const tuning = this.tuning;
+    const pageId = this.pageId;
+    if (!tuning || !pageId || this.flash) return;
+    const keys = flashableColors(tuning, pageId);
+    if (keys.length === 0) return;
+    const original = new Map(keys.map((key) => [key, [...(tuning.get(pageId, key) as number[])]]));
+    let on = false;
+    const tick = () => {
+      on = !on;
+      this.applying = true;
+      for (const key of keys) tuning.set(pageId, key, on ? FLASH_COLOR : original.get(key));
+      this.applying = false;
+    };
+    tick();
+    this.flash = { pageId, original, timer: window.setInterval(tick, FLASH_MS) };
+    this.flashButton.classList.add('te-on');
+  }
+
+  private stopFlash(): void {
+    const flash = this.flash;
+    if (!flash) return;
+    this.flash = null;
+    window.clearInterval(flash.timer);
+    this.flashButton.classList.remove('te-on');
+    const tuning = this.tuning;
+    if (!tuning) return;
+    this.applying = true;
+    for (const [key, value] of flash.original) tuning.set(flash.pageId, key, value);
+    this.applying = false;
+  }
+
+  /** A/B: 고친 값(A)을 치워 두고 저장된 값(B)을 보이거나, 치워 둔 값을 되돌린다. */
+  private toggleCompare(): void {
+    const tuning = this.tuning;
+    if (!tuning) return;
+    this.stopFlash();
+    this.applying = true;
+    if (this.compare) {
+      applySnapshot(tuning, this.compare);
+      this.compare = null;
+      this.setStatus('A: 고친 값');
+    } else {
+      this.compare = tuning.toJSON();
+      applySnapshot(tuning, savedSnapshot(tuning));
+      this.setStatus('B: 저장된 값을 보는 중. 다시 누르면 고친 값으로 돌아간다. 다시 불러와야 보이는 값은 바뀌지 않는다.');
+    }
+    this.applying = false;
+    this.refreshMarks();
+  }
+
+  private renderPresets(): void {
+    const book = this.contentId ? readPresets(storage(), this.contentId) : {};
+    const names = Object.keys(book).sort((a, b) => book[b].savedAt.localeCompare(book[a].savedAt));
+    const selected = this.presetSelect.value;
+    this.presetSelect.replaceChildren(
+      ...names.map((name) => {
+        const option = el('option', undefined, name);
+        option.value = name;
+        option.title = book[name].savedAt ? new Date(book[name].savedAt).toLocaleString() : '';
+        return option;
+      }),
+    );
+    if (names.includes(selected)) this.presetSelect.value = selected;
+    this.presetSummary.textContent = `프리셋 (${names.length})`;
+    const none = names.length === 0 || !this.tuning;
+    this.presetSelect.disabled = none;
+    this.presetLoad.disabled = none;
+    this.presetDelete.disabled = none;
+    this.presetDelete.textContent = '지우기';
+    this.deleteArmed = 0;
+  }
+
+  private savePreset(): void {
+    const tuning = this.tuning;
+    if (!tuning || !this.contentId) return;
+    const name = this.presetName.value.trim() || new Date().toLocaleString();
+    const book = readPresets(storage(), this.contentId);
+    book[name] = { savedAt: new Date().toISOString(), values: tuning.toJSON() };
+    if (!writePresets(storage(), this.contentId, book)) {
+      this.setStatus('프리셋을 담지 못했다 (브라우저 저장소를 쓸 수 없다).', true);
+      return;
+    }
+    this.presetName.value = '';
+    this.renderPresets();
+    this.presetSelect.value = name;
+    this.setStatus(`프리셋 "${name}"에 지금 값을 담았다 (이 브라우저에만 있다).`);
+  }
+
+  private loadPreset(): void {
+    const tuning = this.tuning;
+    const name = this.presetSelect.value;
+    const preset = this.contentId ? readPresets(storage(), this.contentId)[name] : undefined;
+    if (!tuning || !preset) return;
+    this.stopFlash();
+    const skipped = applySnapshot(tuning, preset.values);
+    const reload = tuning.pageIds().some((pageId) =>
+      Object.keys(tuning.page(pageId).params).some((key) => applyOf(tuning.param(pageId, key)) === 'reload' && tuning.isDirty(pageId, key)),
+    );
+    if (reload) this.reloadPending = true;
+    const note = skipped > 0 ? ` 맞지 않는 값 ${skipped}개는 건너뛰었다.` : '';
+    this.setStatus(`프리셋 "${name}"을 불러왔다. tuning.json에 쓰려면 저장한다.${note}`);
+    this.refreshMarks();
+  }
+
+  private deletePreset(): void {
+    const name = this.presetSelect.value;
+    if (!this.contentId || !name) return;
+    if (Date.now() > this.deleteArmed) {
+      this.deleteArmed = Date.now() + 3000;
+      this.presetDelete.textContent = '정말 지우기';
+      window.setTimeout(() => {
+        if (Date.now() > this.deleteArmed) this.presetDelete.textContent = '지우기';
+      }, 3100);
+      return;
+    }
+    const book = readPresets(storage(), this.contentId);
+    delete book[name];
+    writePresets(storage(), this.contentId, book);
+    this.renderPresets();
+    this.setStatus(`프리셋 "${name}"을 지웠다.`);
+  }
+
+  /**
+   * 왼쪽 화면을 찍어 JPEG(품질 0.85)로 내려받는다. 크기와 이름은 메인 페이지의 지금 미리 보기를 따르고,
+   * 비율이 다르면 가운데를 자른다 (docs/analysis/home.md "미리 보기 최신화"). 파일을 `src/`에 바로 쓰지 않는다 (D6).
+   */
+  private async capture(): Promise<void> {
+    const canvas = contentCanvas();
+    if (!canvas) {
+      this.setStatus('찍을 캔버스가 없다.', true);
+      return;
+    }
+    const id = this.contentId ?? 'screen';
+    const image = this.contentId ? await previewImage(this.contentId) : null;
+    const name = shotName(id, image);
+    const size = image && name === image ? await imageSize(`/src/home/previews/${image}`) : null;
+    const { width, height } = size ?? DEFAULT_SHOT;
+    // three.js 캔버스는 그린 직후에만 읽을 수 있다. 지금 건 프레임 요청은 콘텐츠가 그린 뒤에 돈다.
+    const blob = await new Promise<Blob | null>((resolve) =>
+      requestAnimationFrame(() => {
+        const out = document.createElement('canvas');
+        out.width = width;
+        out.height = height;
+        const crop = coverCrop(canvas.width, canvas.height, width, height);
+        const context = out.getContext('2d');
+        if (!context) return resolve(null);
+        context.drawImage(canvas, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, width, height);
+        out.toBlob(resolve, 'image/jpeg', 0.85);
+      }),
+    );
+    if (!blob) {
+      this.setStatus('화면을 찍지 못했다.', true);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    this.setStatus(
+      `찍음: ${name} (${width}×${height}). 미리 보기로 쓰려면 src/home/previews/${name}에 덮어쓰고 커밋할 때 contents.json의 updated를 고친다.`,
+    );
   }
 
   private async save(): Promise<void> {
@@ -360,6 +635,36 @@ export class EditorPanel {
     }
   }
 }
+
+/** 왼쪽에 보이는 콘텐츠 캔버스: 미니 게임이면 `#play` 안의 캔버스, 씬이면 엔진 캔버스(`#game`) */
+function contentCanvas(): HTMLCanvasElement | null {
+  const play = document.querySelector<HTMLCanvasElement>('#play canvas');
+  if (play && play.width > 0 && play.offsetParent !== null) return play;
+  const game = document.getElementById('game');
+  return game instanceof HTMLCanvasElement && game.width > 0 ? game : null;
+}
+
+/**
+ * 메인 페이지의 콘텐츠 목록에서 미리 보기 그림 이름. 편집기는 `home/`을 가져오지 않으므로
+ * (계층 규칙, src/layers.test.ts) 개발 서버에서 원본 파일을 읽는다.
+ */
+async function previewImage(contentId: string): Promise<string | null> {
+  try {
+    const response = await fetch('/src/home/contents.json');
+    return response.ok ? previewImageOf(await response.json(), contentId) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 그림 파일의 크기. 못 읽으면 null */
+const imageSize = (url: string): Promise<{ width: number; height: number } | null> =>
+  new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => resolve(null);
+    image.src = url;
+  });
 
 const isBright = (value: Value): boolean => Array.isArray(value) && value.some((c) => c > 1);
 
