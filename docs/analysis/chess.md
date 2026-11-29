@@ -51,6 +51,7 @@ git log --oneline d8e4e9b..HEAD -- src/games/chess src/home/previews/chess.jpg
 | `aiWorker.ts` | 웹 워커: 판 기록을 받아 판을 다시 두고 고른 수를 돌려준다 | 워커 |
 | `records.ts` | 기록 모양(형식 3)과 누적, 형식 1·2 옮기기, 저장된 값 검사(`CHESS_RECORDS`) | 없음 |
 | `graphics/chessView.ts` | `ChessView`: three.js 판·기물·표시, 기물 움직임, 판 돌리기(`turnTo`, `setFacing`), 바탕색(`setBackdrop`), 눌린 칸 찾기, 카메라 맞추기 | three.js |
+| `tuning.ts`, `tuning.json` | 보이는 값: 잉크색, 칸 표시 진하기, 빛 세기, 툰 계조, 판·칸·기물·강조 색, 외곽선 두께(다시 불러와야 바뀜). 편집기(개발 서버 `&edit`)에서 바꾸고 저장한다 ([plans/shaderEditor.md](../plans/shaderEditor.md)) | 없음 |
 | `index.ts` | `chessGame`. 단추·룰렛·차례 칩·승진 고르기·끝 표시 DOM, 누르기 입력, 차례 흐름(룰렛 → 차례 시작 → 두기 → 끝 판정 → 룰렛), 기록, 개발용 `window.__chess` | DOM |
 | `chess.test.ts` | 표준 수 개수(perft), 무르기 복원, 표준 끝 판정, 캐슬링·앙파상·승진, 룰렛 규칙(되돌리기 금지, 번갈아 두기, 체크메이트, 떠나온 칸뿐인 메이트, `givesMate`, 판 기록 검사), 컴퓨터(메이트 우선, 퀸 잡기, 되돌리기 금지, 판 복원), 기록 누적·검사·형식 1·2 옮기기 | |
 

@@ -37,21 +37,26 @@ import { ENEMY_SPECS, ENEMY_TYPES, FLASH_SECONDS, type Enemy, type EnemyType } f
 import { TOWER_SPECS, TOWER_TYPES, type TowerType } from '../towers';
 import { MAX_ENEMIES } from '../waves';
 import { BOARD, BOX_COUNT, type Cell, type KillEvent, type TowerBox } from '../world';
+import { TOWER_SNAKE_TUNING, TUNED } from '../tuning';
 
 type Rgb = readonly [number, number, number];
-const hex = (n: number): Rgb => [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 
-/** 색 (sRGB) */
-const PAPER = hex(0xfbf6ec);
-const INK = hex(0x2a221e);
-const TILE_A = hex(0xc4e6a8);
-const TILE_B = hex(0xaed993);
-const SLAB = hex(0xe9dcc6);
-const RIM = hex(0xffb4a2);
-const SNAKE = hex(0xa98bf0);
-const PLATFORM = hex(0xd7c9fa);
+/**
+ * 색 (sRGB). 튜닝 값(`tuning.ts`) 배열 그 자체라, 재질이 `{ value: 색 }`으로 쥐거나 프레임마다 인스턴스 색으로 읽으면
+ * 편집기에서 바꾼 색이 바로 보인다.
+ */
+const env = TUNED.environment;
+const toon = TUNED.toon;
+const PAPER: Rgb = env.paper;
+const INK: Rgb = env.ink;
+const TILE_A: Rgb = toon.tileA;
+const TILE_B: Rgb = toon.tileB;
+const SLAB: Rgb = toon.slab;
+const RIM: Rgb = toon.fence;
+const SNAKE: Rgb = toon.snake;
+const PLATFORM: Rgb = toon.platform;
 const WHITE: Rgb = [1, 1, 1];
-const TONGUE = hex(0xe2577a);
+const TONGUE: Rgb = toon.tongue;
 
 /** 세로 시야 (도) */
 const FOV = 40;
@@ -65,8 +70,6 @@ const VIEW_CELLS = 18;
 const NARROW_CELLS = 12;
 /** 카메라가 머리를 따라가는 빠르기 (클수록 바짝) */
 const FOLLOW = 5;
-/** 선 굵기 (CSS px) */
-const OUTLINE_PX = 2.4;
 const HEAD_RADIUS = 0.46;
 /** 그릴 수 있는 마디 수 (한계 40보다 넉넉히) */
 const DRAW_SEGMENTS = 64;
@@ -79,9 +82,8 @@ const SHAKE_SECONDS = 0.35;
 const POP_SECONDS = 0.45;
 /** 상자 위 작은 타워의 크기 */
 const BOX_TOWER_SCALE = 0.62;
-/** 얼음에 맞아 느려진 적이 물드는 색과 정도 */
-const ICE_TINT = hex(0xaee6ff);
-const ICE_MIX = 0.65;
+/** 얼음에 맞아 느려진 적이 물드는 색 (정도는 튜닝 toon.iceMix) */
+const ICE_TINT: Rgb = toon.iceTint;
 /** 투사체가 나는 높이, 대포알 포물선의 꼭대기 높이 (칸) */
 const SHOT_HEIGHT = 0.75;
 const CANNON_ARC = 1.4;
@@ -90,37 +92,33 @@ const BOLT_SECONDS = 0.18;
 const BOLT_KINKS = 3;
 const BOLT_JITTER = 0.22;
 const BOLT_CAPACITY = 480;
-const BOLT_COLOR = hex(0xffd84a);
 /** 대포알이 터지는 둥근 빛: 보이는 시간 (초)과 수 */
 const BLAST_SECONDS = 0.3;
 const BLAST_CAPACITY = 64;
-const BLAST_COLOR = hex(0xffa14a);
-/** 맞은 적이 하얗게 번쩍이는 정도 (0~1) */
-const FLASH_MIX = 0.85;
 /** 처치된 적이 터지는 색종이: 한 번에 나오는 수, 보이는 시간 (초), 함께 그리는 수 */
 const CONFETTI = 9;
 const CONFETTI_SECONDS = 0.7;
 const CONFETTI_CAPACITY = 720;
-const CONFETTI_COLORS = [hex(0xffd24d), hex(0x8fd8ff), hex(0xc9b3ff), hex(0xffffff)];
+const CONFETTI_COLORS: readonly Rgb[] = [toon.confetti0, toon.confetti1, toon.confetti2, toon.confetti3];
 /** 사거리 원: 적이 사거리보다 이만큼(칸) 가까이 오면 보이기 시작한다. 나타나고 사라지는 빠르기 (1/초) */
 const RANGE_WARN = 2;
 const RANGE_FADE = 5;
-/** 사거리 원 색 (타워 종류마다) */
+/** 사거리 원 색 (타워 종류마다, 튜닝 range) */
 const RANGE_COLORS: Readonly<Record<TowerType, Rgb>> = {
-  arrow: hex(0xf2b705),
-  cannon: hex(0x5d6fa8),
-  ice: hex(0x3fb4f0),
-  lightning: hex(0x8f6ad8),
+  arrow: TUNED.range.arrow,
+  cannon: TUNED.range.cannon,
+  ice: TUNED.range.ice,
+  lightning: TUNED.range.lightning,
 };
 
 /** 투사체 모양: 반지름 1 근처의 도형. +x가 날아가는 쪽이다. */
 const SHOT_SHAPES: Readonly<Record<ProjectileType, { readonly geometry: () => BufferGeometry; readonly color: Rgb }>> = {
   // 화살: 가늘고 뾰족한 노란 촉
-  arrow: { geometry: () => new ConeGeometry(0.06, 0.42, 8).rotateZ(-Math.PI / 2), color: hex(0xffd24d) },
+  arrow: { geometry: () => new ConeGeometry(0.06, 0.42, 8).rotateZ(-Math.PI / 2), color: toon.shotArrow },
   // 대포알: 짙은 쇠공
-  cannon: { geometry: () => new SphereGeometry(0.13, 12, 8), color: hex(0x4a4f6b) },
+  cannon: { geometry: () => new SphereGeometry(0.13, 12, 8), color: toon.shotCannon },
   // 얼음: 하늘색 조각
-  ice: { geometry: () => new OctahedronGeometry(0.12).scale(1.8, 1, 1), color: hex(0x8fd8ff) },
+  ice: { geometry: () => new OctahedronGeometry(0.12).scale(1.8, 1, 1), color: toon.shotIce },
 };
 
 interface Bolt {
@@ -161,13 +159,13 @@ interface EnemyShape {
 
 const ENEMY_SHAPES: Readonly<Record<EnemyType, EnemyShape>> = {
   // 젤리: 작고 둥근 분홍 방울
-  jelly: { geometry: () => new SphereGeometry(1, 18, 12), color: hex(0xff8fb1), stretch: [1, 0.85, 1], wobble: 0.12 },
+  jelly: { geometry: () => new SphereGeometry(1, 18, 12), color: toon.jelly, stretch: [1, 0.85, 1], wobble: 0.12 },
   // 날쌘이: 앞뒤로 길쭉한 주황 방울
-  dart: { geometry: () => new SphereGeometry(1, 18, 12), color: hex(0xffa95e), stretch: [1.45, 0.72, 0.8], wobble: 0.08 },
+  dart: { geometry: () => new SphereGeometry(1, 18, 12), color: toon.dart, stretch: [1.45, 0.72, 0.8], wobble: 0.08 },
   // 바위: 각진 회갈색 덩어리
-  rock: { geometry: () => new DodecahedronGeometry(1, 0), color: hex(0xa39488), stretch: [1, 0.82, 1], wobble: 0.03 },
+  rock: { geometry: () => new DodecahedronGeometry(1, 0), color: toon.rock, stretch: [1, 0.82, 1], wobble: 0.03 },
   // 큰 녀석: 짙은 분홍의 큰 젤리
-  boss: { geometry: () => new SphereGeometry(1, 28, 18), color: hex(0xe8608a), stretch: [1, 0.85, 1], wobble: 0.1 },
+  boss: { geometry: () => new SphereGeometry(1, 28, 18), color: toon.boss, stretch: [1, 0.85, 1], wobble: 0.1 },
 };
 
 /**
@@ -186,27 +184,27 @@ interface PartSpec {
 const TOWER_SHAPES: Readonly<Record<TowerType, readonly PartSpec[]>> = {
   // 화살: 둥근 벽 위의 노란 뾰족 지붕 탑
   arrow: [
-    { geometry: () => new CylinderGeometry(0.2, 0.24, 0.42, 16), color: hex(0xfff3d6), position: [0, 0.52, 0] },
-    { geometry: () => new ConeGeometry(0.3, 0.34, 16), color: hex(0xffd24d), position: [0, 0.9, 0] },
+    { geometry: () => new CylinderGeometry(0.2, 0.24, 0.42, 16), color: toon.arrowWall, position: [0, 0.52, 0] },
+    { geometry: () => new ConeGeometry(0.3, 0.34, 16), color: toon.arrowRoof, position: [0, 0.9, 0] },
   ],
   // 대포: 낮은 받침 위의 둥근 포탑과 앞으로 내민 포신
   cannon: [
-    { geometry: () => new CylinderGeometry(0.3, 0.33, 0.18, 18), color: hex(0xc9d2e8), position: [0, 0.4, 0] },
-    { geometry: () => new SphereGeometry(0.27, 20, 14), color: hex(0x7f8fbf), position: [0, 0.55, 0], scale: [1, 0.85, 1] },
+    { geometry: () => new CylinderGeometry(0.3, 0.33, 0.18, 18), color: toon.cannonBase, position: [0, 0.4, 0] },
+    { geometry: () => new SphereGeometry(0.27, 20, 14), color: toon.cannonTurret, position: [0, 0.55, 0], scale: [1, 0.85, 1] },
     {
       geometry: () => new CylinderGeometry(0.075, 0.09, 0.42, 12),
-      color: hex(0x4a4f6b),
+      color: toon.cannonBarrel,
       position: [0.26, 0.64, 0],
       rotation: [0, 0, -Math.PI / 2 + 0.25],
     },
   ],
   // 얼음: 받침에 큰 수정과 작은 수정
   ice: [
-    { geometry: () => new CylinderGeometry(0.24, 0.27, 0.12, 16), color: hex(0xe6f7ff), position: [0, 0.37, 0] },
-    { geometry: () => new OctahedronGeometry(0.22), color: hex(0x8fd8ff), position: [0, 0.75, 0], scale: [1, 1.7, 1] },
+    { geometry: () => new CylinderGeometry(0.24, 0.27, 0.12, 16), color: toon.iceBase, position: [0, 0.37, 0] },
+    { geometry: () => new OctahedronGeometry(0.22), color: toon.iceCrystal, position: [0, 0.75, 0], scale: [1, 1.7, 1] },
     {
       geometry: () => new OctahedronGeometry(0.12),
-      color: hex(0xd2f1ff),
+      color: toon.iceShard,
       position: [0.14, 0.56, 0.12],
       rotation: [0.3, 0, -0.4],
       scale: [1, 1.6, 1],
@@ -214,19 +212,19 @@ const TOWER_SHAPES: Readonly<Record<TowerType, readonly PartSpec[]>> = {
   ],
   // 번개: 보라 막대에 고리 둘, 끝에 노란 구슬
   lightning: [
-    { geometry: () => new CylinderGeometry(0.07, 0.11, 0.56, 12), color: hex(0x8f6ad8), position: [0, 0.6, 0] },
-    { geometry: () => new TorusGeometry(0.17, 0.045, 8, 22), color: hex(0xc9b3ff), position: [0, 0.5, 0], rotation: [Math.PI / 2, 0, 0] },
-    { geometry: () => new TorusGeometry(0.13, 0.04, 8, 22), color: hex(0xc9b3ff), position: [0, 0.7, 0], rotation: [Math.PI / 2, 0, 0] },
-    { geometry: () => new SphereGeometry(0.12, 16, 12), color: hex(0xffe27a), position: [0, 0.93, 0] },
+    { geometry: () => new CylinderGeometry(0.07, 0.11, 0.56, 12), color: toon.boltRod, position: [0, 0.6, 0] },
+    { geometry: () => new TorusGeometry(0.17, 0.045, 8, 22), color: toon.boltRing, position: [0, 0.5, 0], rotation: [Math.PI / 2, 0, 0] },
+    { geometry: () => new TorusGeometry(0.13, 0.04, 8, 22), color: toon.boltRing, position: [0, 0.7, 0], rotation: [Math.PI / 2, 0, 0] },
+    { geometry: () => new SphereGeometry(0.12, 16, 12), color: toon.boltOrb, position: [0, 0.93, 0] },
   ],
 };
 
 /** 상자 색 (타워 종류마다) */
 const BOX_COLORS: Readonly<Record<TowerType, Rgb>> = {
-  arrow: hex(0xffe8a3),
-  cannon: hex(0xc9d2e8),
-  ice: hex(0xc4ecff),
-  lightning: hex(0xdccdff),
+  arrow: toon.boxArrow,
+  cannon: toon.boxCannon,
+  ice: toon.boxIce,
+  lightning: toon.boxLightning,
 };
 
 const srgb = (rgb: Rgb) => new Color().setRGB(rgb[0], rgb[1], rgb[2], SRGBColorSpace);
@@ -279,7 +277,8 @@ export class TowerSnakeView {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 300);
   private readonly resolution = new Vector2(1, 1);
-  private readonly lightDir = new Vector3(-0.45, 1, 0.55).normalize();
+  private readonly lightDir = new Vector3().fromArray(env.lightDir).normalize();
+  private readonly clearColor = new Color();
   private readonly snakeFade = { value: 0 };
   private readonly headFlash = { value: 0 };
   private readonly outline: ShaderMaterial;
@@ -331,8 +330,8 @@ export class TowerSnakeView {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setClearColor(srgb(PAPER));
 
-    this.outline = createOutlineMaterial({ thickness: OUTLINE_PX, resolution: this.resolution, ink: INK });
-    const shadowMaterial = new MeshBasicMaterial({ color: srgb(INK), transparent: true, opacity: 0.16, depthWrite: false });
+    this.outline = createOutlineMaterial({ thickness: TOWER_SNAKE_TUNING.uniform('outline', 'thickness'), resolution: this.resolution, ink: { value: INK } });
+    const shadowMaterial = new MeshBasicMaterial({ color: srgb(INK), transparent: true, opacity: env.shadowOpacity, depthWrite: false });
 
     // 판: 받침, 칸, 둘레 울타리
     const half = BOARD / 2;
@@ -424,10 +423,10 @@ export class TowerSnakeView {
     for (const type of ['arrow', 'cannon', 'ice'] as const) {
       this.shots[type] = this.addInstanced(SHOT_SHAPES[type].geometry(), this.toon(SHOT_SHAPES[type].color), MAX_PROJECTILES);
     }
-    this.boltMesh = new InstancedMesh(new BoxGeometry(1, 0.07, 0.07), new MeshBasicMaterial({ color: srgb(BOLT_COLOR) }), BOLT_CAPACITY);
+    this.boltMesh = new InstancedMesh(new BoxGeometry(1, 0.07, 0.07), new MeshBasicMaterial({ color: srgb(TUNED.effects.bolt) }), BOLT_CAPACITY);
     this.blastMesh = new InstancedMesh(
       new SphereGeometry(1, 20, 10),
-      new MeshBasicMaterial({ color: srgb(BLAST_COLOR), transparent: true, opacity: 0.45, depthWrite: false }),
+      new MeshBasicMaterial({ color: srgb(TUNED.effects.blast), transparent: true, opacity: TUNED.effects.blastOpacity, depthWrite: false }),
       BLAST_CAPACITY,
     );
     for (const mesh of [this.boltMesh, this.blastMesh]) {
@@ -448,7 +447,7 @@ export class TowerSnakeView {
     disc.setAttribute('aAlpha', this.rangeAlpha);
     this.rangeMesh = new InstancedMesh(
       disc,
-      new ShaderMaterial({ glslVersion: GLSL3, vertexShader: ringVert, fragmentShader: ringFrag, transparent: true, depthWrite: false, uniforms: { uHalf: { value: BOARD / 2 } } }),
+      new ShaderMaterial({ glslVersion: GLSL3, vertexShader: ringVert, fragmentShader: ringFrag, transparent: true, depthWrite: false, uniforms: { uHalf: { value: BOARD / 2 }, uFill: TOWER_SNAKE_TUNING.uniform('range', 'fill'), uEdge: TOWER_SNAKE_TUNING.uniform('range', 'edge') } }),
       DRAW_SEGMENTS,
     );
     this.rangeMesh.frustumCulled = false;
@@ -569,6 +568,7 @@ export class TowerSnakeView {
 
   /** 한 장면을 그린다. */
   render(dt: number, state: ViewState): void {
+    this.applyTuning();
     this.time += dt;
     const t = this.time;
     const { alpha, invulnerable, dead } = state;
@@ -766,9 +766,9 @@ export class TowerSnakeView {
       body.setMatrixAt(counts[e.type], this.dummy.matrix);
       // 얼음에 맞아 느려진 동안 하늘색으로 물든다.
       tint.setRGB(...shape.color);
-      if (e.slow > 0) tint.lerp(raw(ICE_TINT), ICE_MIX);
+      if (e.slow > 0) tint.lerp(raw(ICE_TINT), toon.iceMix);
       // 피해를 받으면 잠깐 하얗게 번쩍인다.
-      if (e.flash > 0) tint.lerp(raw(WHITE), FLASH_MIX * Math.min(1, e.flash / FLASH_SECONDS));
+      if (e.flash > 0) tint.lerp(raw(WHITE), toon.flashMix * Math.min(1, e.flash / FLASH_SECONDS));
       body.setColorAt(counts[e.type]++, tint);
       // 눈 둘: 몸 앞쪽 위
       for (const side of [-1, 1]) {
@@ -986,12 +986,30 @@ export class TowerSnakeView {
     return mesh;
   }
 
+  /** 재질이 쥐지 않은 튜닝 값(배경, 빛 방향, 그림자, 번개·터짐 색)을 옮긴다. 편집기에서 바꾸면 다음 장면에 보인다. */
+  private applyTuning(): void {
+    this.renderer.setClearColor(this.clearColor.setRGB(PAPER[0], PAPER[1], PAPER[2], SRGBColorSpace));
+    this.lightDir.fromArray(env.lightDir).normalize();
+    const shadow = this.shadows.material as MeshBasicMaterial;
+    shadow.color.setRGB(INK[0], INK[1], INK[2], SRGBColorSpace);
+    shadow.opacity = env.shadowOpacity;
+    const { bolt, blast, blastOpacity } = TUNED.effects;
+    (this.boltMesh.material as MeshBasicMaterial).color.setRGB(bolt[0], bolt[1], bolt[2], SRGBColorSpace);
+    const blastMaterial = this.blastMesh.material as MeshBasicMaterial;
+    blastMaterial.color.setRGB(blast[0], blast[1], blast[2], SRGBColorSpace);
+    blastMaterial.opacity = blastOpacity;
+  }
+
   /** 툰 재질. `snake`면 끝났을 때 바래고, `head`면 번쩍인다. */
   private toon(color: Rgb, snake = false, head = false): ShaderMaterial {
     return createToonMaterial({
-      color,
+      // 색 배열을 함께 쥐어 튜닝 값이 바뀌면 따라간다.
+      color: { value: color },
       lightDir: this.lightDir,
-      paper: PAPER,
+      shadeEdges: { value: toon.shadeEdges },
+      shadeLevels: { value: toon.shadeLevels },
+      rim: TOWER_SNAKE_TUNING.uniform('toon', 'rim'),
+      paper: { value: PAPER },
       fade: snake ? this.snakeFade : 0,
       flash: head ? this.headFlash : 0,
     });

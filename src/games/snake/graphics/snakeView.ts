@@ -21,22 +21,25 @@ import {
 import { createOutlineMaterial, createToonMaterial } from '../../../lib/shading';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GRID, type Cell } from '../snakeGame';
+import { SNAKE_TUNING, TUNED } from '../tuning';
 
 type Rgb = readonly [number, number, number];
 
-/** 색 (sRGB) */
-const PAPER: Rgb = [0xfb / 255, 0xf6 / 255, 0xec / 255];
-const INK: Rgb = [0x2a / 255, 0x22 / 255, 0x1e / 255];
-const TILE_A: Rgb = [0xc4 / 255, 0xe6 / 255, 0xa8 / 255];
-const TILE_B: Rgb = [0xae / 255, 0xd9 / 255, 0x93 / 255];
-const SLAB: Rgb = [0xe9 / 255, 0xdc / 255, 0xc6 / 255];
-const RIM: Rgb = [0xff / 255, 0xb4 / 255, 0xa2 / 255];
-const SNAKE: Rgb = [0xa9 / 255, 0x8b / 255, 0xf0 / 255];
-const STRIPE: Rgb = [0xff / 255, 0xe2 / 255, 0x7a / 255];
-const BERRY: Rgb = [0xff / 255, 0x6b / 255, 0x7a / 255];
-const LEAF: Rgb = [0x5c / 255, 0xb8 / 255, 0x6a / 255];
+/**
+ * 색 (sRGB). 튜닝 값(`tuning.ts`) 배열 그 자체라, 재질이 `{ value: 색 }`으로 쥐면 편집기에서 바꾼 색이 바로 보인다.
+ */
+const PAPER: Rgb = TUNED.environment.paper;
+const INK: Rgb = TUNED.environment.ink;
+const TILE_A: Rgb = TUNED.toon.tileA;
+const TILE_B: Rgb = TUNED.toon.tileB;
+const SLAB: Rgb = TUNED.toon.slab;
+const RIM: Rgb = TUNED.toon.fence;
+const SNAKE: Rgb = TUNED.toon.snake;
+const STRIPE: Rgb = TUNED.toon.stripe;
+const BERRY: Rgb = TUNED.toon.berry;
+const LEAF: Rgb = TUNED.toon.leaf;
 const WHITE: Rgb = [1, 1, 1];
-const TONGUE: Rgb = [0xe2 / 255, 0x57 / 255, 0x7a / 255];
+const TONGUE: Rgb = TUNED.toon.tongue;
 
 /** 세로 시야 (도) */
 const FOV = 38;
@@ -44,8 +47,6 @@ const FOV = 38;
 const ELEVATION = 58;
 /** 판 둘레를 화면 끝에서 얼마나 띄울지 (NDC) */
 const FIT = 0.9;
-/** 선 굵기 (CSS px) */
-const OUTLINE_PX = 2.4;
 /** 몸 두 마디 사이에 더 넣는 공 수 */
 const FILL = 2;
 const HEAD_RADIUS = 0.46;
@@ -77,7 +78,12 @@ export class SnakeView {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
   private readonly resolution = new Vector2(1, 1);
-  private readonly lightDir = new Vector3(-0.45, 1, 0.55).normalize();
+  private readonly lightDir = new Vector3().fromArray(TUNED.environment.lightDir).normalize();
+  private readonly clearColor = new Color();
+  private readonly shadowMaterial: MeshBasicMaterial;
+  private readonly tiles: InstancedMesh;
+  /** 칸에 칠한 색 (튜닝 값과 다르면 다시 칠한다) */
+  private tilePaint = '';
   private readonly snakeFade = { value: 0 };
   private readonly headFlash = { value: 0 };
 
@@ -111,8 +117,9 @@ export class SnakeView {
     this.renderer.setClearColor(srgb(PAPER));
     this.camera.rotation.order = 'YXZ';
 
-    const outline = createOutlineMaterial({ thickness: OUTLINE_PX, resolution: this.resolution, ink: INK });
-    const shadowMaterial = new MeshBasicMaterial({ color: srgb(INK), transparent: true, opacity: 0.16, depthWrite: false });
+    const outline = createOutlineMaterial({ thickness: SNAKE_TUNING.uniform('outline', 'thickness'), resolution: this.resolution, ink: { value: INK } });
+    const shadowMaterial = new MeshBasicMaterial({ color: srgb(INK), transparent: true, opacity: TUNED.environment.shadowOpacity, depthWrite: false });
+    this.shadowMaterial = shadowMaterial;
 
     // 판: 받침, 칸, 둘레 울타리
     const half = GRID / 2;
@@ -121,13 +128,13 @@ export class SnakeView {
     const tiles = new InstancedMesh(new RoundedBoxGeometry(0.94, 0.24, 0.94, 2, 0.08), this.toon(WHITE), GRID * GRID);
     for (let y = 0; y < GRID; y++) {
       for (let x = 0; x < GRID; x++) {
-        const i = y * GRID + x;
         this.dummy.position.set(cellX(x), -0.12, cellX(y));
         this.dummy.updateMatrix();
-        tiles.setMatrixAt(i, this.dummy.matrix);
-        tiles.setColorAt(i, raw((x + y) % 2 === 0 ? TILE_A : TILE_B));
+        tiles.setMatrixAt(y * GRID + x, this.dummy.matrix);
       }
     }
+    this.tiles = tiles;
+    this.paintTiles();
     this.scene.add(tiles);
     const rimLong = new RoundedBoxGeometry(GRID + 1.6, 0.7, 0.6, 3, 0.25);
     const rimShort = new RoundedBoxGeometry(0.6, 0.7, GRID, 3, 0.25);
@@ -263,6 +270,7 @@ export class SnakeView {
    * `alpha`: 이번 칸으로 나아간 정도 (0~1), `ticks`: 몸이 나아간 칸 수, `dead`: 부딪혀 끝났는지
    */
   render(dt: number, alpha: number, ticks: number, dead: boolean): void {
+    this.applyTuning();
     this.time += dt;
     const t = this.time;
     this.snakeFade.value += ((dead ? 0.55 : 0) - this.snakeFade.value) * Math.min(1, dt * 4);
@@ -351,6 +359,26 @@ export class SnakeView {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** 재질이 쥐지 않은 튜닝 값(배경, 빛 방향, 그림자, 칸 색)을 옮긴다. 편집기에서 바꾸면 다음 장면에 보인다. */
+  private applyTuning(): void {
+    this.renderer.setClearColor(this.clearColor.setRGB(PAPER[0], PAPER[1], PAPER[2], SRGBColorSpace));
+    this.lightDir.fromArray(TUNED.environment.lightDir).normalize();
+    this.shadowMaterial.color.setRGB(INK[0], INK[1], INK[2], SRGBColorSpace);
+    this.shadowMaterial.opacity = TUNED.environment.shadowOpacity;
+    this.paintTiles();
+  }
+
+  /** 바둑판 칸 색을 칠한다. 색이 바뀌었을 때만 다시 칠한다. */
+  private paintTiles(): void {
+    const key = `${TILE_A.join()}|${TILE_B.join()}`;
+    if (key === this.tilePaint) return;
+    this.tilePaint = key;
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) this.tiles.setColorAt(y * GRID + x, raw((x + y) % 2 === 0 ? TILE_A : TILE_B));
+    }
+    if (this.tiles.instanceColor) this.tiles.instanceColor.needsUpdate = true;
+  }
+
   private setFood(food: Cell | null): void {
     this.foodCell = food ? { ...food } : null;
     this.foodBorn = this.time;
@@ -404,9 +432,13 @@ export class SnakeView {
   /** 툰 재질. `snake`면 부딪혔을 때 바래고, `head`면 번쩍인다. */
   private toon(color: Rgb, snake = false, head = false): ShaderMaterial {
     return createToonMaterial({
-      color,
+      // 색 배열을 함께 쥐어 튜닝 값이 바뀌면 따라간다.
+      color: { value: color },
       lightDir: this.lightDir,
-      paper: PAPER,
+      shadeEdges: { value: TUNED.toon.shadeEdges },
+      shadeLevels: { value: TUNED.toon.shadeLevels },
+      rim: SNAKE_TUNING.uniform('toon', 'rim'),
+      paper: { value: PAPER },
       fade: snake ? this.snakeFade : 0,
       flash: head ? this.headFlash : 0,
     });

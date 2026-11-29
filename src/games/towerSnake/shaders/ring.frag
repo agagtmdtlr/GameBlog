@@ -6,6 +6,9 @@ in float vAlpha;
 in vec2 vWorld;
 
 uniform float uHalf;
+// 안쪽 진하기, 가장자리 띠 진하기 (튜닝 range.fill, range.edge)
+uniform float uFill;
+uniform float uEdge;
 
 out vec4 fragColor;
 
@@ -15,8 +18,8 @@ void main() {
   float r = length(vUv - 0.5) * 2.0;
   float aa = fwidth(r) * 1.5;
   float edge = smoothstep(0.94 - aa, 0.94, r) * (1.0 - smoothstep(1.0 - aa, 1.0, r));
-  float fill = 0.12 * (1.0 - smoothstep(1.0 - aa, 1.0, r));
-  float alpha = vAlpha * max(fill, edge * 0.55);
+  float fill = uFill * (1.0 - smoothstep(1.0 - aa, 1.0, r));
+  float alpha = vAlpha * max(fill, edge * uEdge);
   if (alpha < 0.003) discard;
   fragColor = vec4(vColor, alpha);
 }
