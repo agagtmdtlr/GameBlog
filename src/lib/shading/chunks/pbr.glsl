@@ -1,0 +1,47 @@
+// 공용 PBR 조각: 금속성·거칠기 워크플로의 Cook-Torrance (GGX 분포, Smith-Schlick 가림, Schlick 프레넬).
+// 색과 빛은 선형 RGB다. 마지막에 linearToSrgb(acesFilm(color))로 내보낸다 (shading/color).
+// n, v, l은 정규화한 법선, 표면→카메라, 표면→빛 방향이다.
+
+// 정면 반사율: 유전체는 4%, 금속은 바탕색
+vec3 pbrF0(vec3 base, float metallic) {
+  return mix(vec3(0.04), base, metallic);
+}
+
+// 직사광 하나가 내는 빛. 빛 색 1이면 정면에서 바탕색이 그대로 보이게 PI를 곱한다.
+vec3 pbrDirect(vec3 n, vec3 v, vec3 l, vec3 base, float metallic, float roughness, vec3 lightColor) {
+  vec3 h = normalize(l + v);
+  float NoL = max(dot(n, l), 0.0);
+  float NoV = max(dot(n, v), 1e-4);
+  float NoH = max(dot(n, h), 0.0);
+  float VoH = max(dot(v, h), 0.0);
+  float rough = clamp(roughness, 0.04, 1.0);
+  float a = rough * rough;
+  float a2 = a * a;
+  float d = NoH * NoH * (a2 - 1.0) + 1.0;
+  float D = a2 / (3.14159265 * d * d);
+  float k = (rough + 1.0) * (rough + 1.0) / 8.0;
+  float G = (NoV / (NoV * (1.0 - k) + k)) * (NoL / (NoL * (1.0 - k) + k));
+  vec3 F0 = pbrF0(base, metallic);
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
+  vec3 specular = D * G * F / (4.0 * NoV * max(NoL, 1e-4));
+  vec3 diffuse = (1.0 - F) * (1.0 - metallic) * base / 3.14159265;
+  return (diffuse + specular) * lightColor * NoL * 3.14159265;
+}
+
+// 하늘·땅 반구 앰비언트. 퍼지는 빛은 법선 쪽 반구 색, 반사는 반사 방향의 반구 색을 쓰고
+// 거칠수록 반사를 법선 쪽 색으로 흐린다 (금속이 하늘과 땅, 밝은 지평선을 비춰 보이게).
+vec3 pbrAmbient(vec3 n, vec3 v, vec3 up, vec3 base, float metallic, float roughness, vec3 skyColor, vec3 groundColor) {
+  float rough = clamp(roughness, 0.04, 1.0);
+  float NoV = max(dot(n, v), 1e-4);
+  vec3 u = normalize(up);
+  vec3 r = reflect(-v, n);
+  float hemiN = dot(n, u) * 0.5 + 0.5;
+  float hemiR = smoothstep(-0.25, 0.25, dot(r, u));
+  vec3 diffuseLight = mix(groundColor, skyColor, hemiN);
+  vec3 specularLight = mix(groundColor, skyColor, mix(hemiR, hemiN, rough));
+  // 지평선은 하늘보다 밝게 비친다: 매끈한 금속·유리에 밝은 띠가 진다.
+  specularLight += skyColor * 0.8 * exp(-abs(dot(r, u)) * 7.0) * (1.0 - rough);
+  vec3 F0 = pbrF0(base, metallic);
+  vec3 F = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - NoV, 5.0);
+  return diffuseLight * (1.0 - F) * (1.0 - metallic) * base + specularLight * F * (1.0 - rough * 0.7);
+}

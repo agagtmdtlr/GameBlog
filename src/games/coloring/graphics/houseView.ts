@@ -31,7 +31,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import { createOutlineMaterial, resolveShading } from '../../../lib/shading';
+import { createOutlineMaterial, resolveShading, SURFACE_KINDS } from '../../../lib/shading';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import paintVert from '../shaders/paint.vert?raw';
 import paintFrag from '../shaders/paint.frag?raw';
@@ -213,8 +213,17 @@ export class HouseView {
     uLightColor: { value: new Vector3(...DUSK_LIGHT) },
     uHintColor: { value: TUNED.environment.hintColor },
     // 칠하기 셰이더의 세기 (튜닝 paint)
-    uShadeEdges: { value: TUNED.paint.shadeEdges },
-    uShadeLevels: { value: TUNED.paint.shadeLevels },
+    uExposure: COLORING_TUNING.uniform('paint', 'exposure'),
+    uSunLight: COLORING_TUNING.uniform('paint', 'sunLight'),
+    uSkyAmbient: { value: TUNED.paint.skyAmbient },
+    uGroundAmbient: { value: TUNED.paint.groundAmbient },
+    uRoomSky: { value: TUNED.paint.roomSky },
+    uRoomGround: { value: TUNED.paint.roomGround },
+    uAmbient: COLORING_TUNING.uniform('paint', 'ambient'),
+    uRoomSun: COLORING_TUNING.uniform('paint', 'roomSun'),
+    uBump: COLORING_TUNING.uniform('paint', 'bump'),
+    uPaperDetail: COLORING_TUNING.uniform('paint', 'paperDetail'),
+    uLampStrength: COLORING_TUNING.uniform('paint', 'lampStrength'),
     uLightTint: COLORING_TUNING.uniform('paint', 'lightTint'),
     uGlowBoost: COLORING_TUNING.uniform('paint', 'glow'),
     uSpreadSeconds: COLORING_TUNING.uniform('paint', 'spreadSeconds'),
@@ -321,7 +330,7 @@ export class HouseView {
     parts.forEach((part, i) => {
       const geometry = partGeometry(part.geometry);
       geometry.computeBoundingBox();
-      const material = this.paintMaterial(part);
+      const material = this.paintMaterial(part, geometry);
       const mesh = new Mesh(geometry, material);
       mesh.userData.region = i + 1;
       const owner = part.owner;
@@ -616,7 +625,7 @@ export class HouseView {
     for (const eyes of this.eyes) eyes.visible = true;
   }
 
-  private paintMaterial(part: PaintPart): ShaderMaterial {
+  private paintMaterial(part: PaintPart, geometry: BufferGeometry): ShaderMaterial {
     const own = {
       uNew: { value: new Vector3(...PAPER) },
       uPrev: { value: new Vector3(...PAPER) },
@@ -661,7 +670,17 @@ export class HouseView {
       vertexShader: paintVert,
       fragmentShader: PAINT_FRAGMENT_SHADER,
       side: DoubleSide,
-      uniforms: { ...own, uGlow: { value: 0 }, uInside: { value: part.inside ? 1 : 0 }, ...this.shared },
+      uniforms: {
+        ...own,
+        uGlow: { value: 0 },
+        uInside: { value: part.inside ? 1 : 0 },
+        // 재질과 결 방향(경계 상자의 가장 긴 축), 칠해져 있는지 (칠하면 재질 무늬가 온전히 드러난다)
+        uSurface: { value: SURFACE_KINDS[part.surface ?? 'plain'] },
+        uGrainAxis: { value: longestAxis(geometry) },
+        uPainted: { value: 0 },
+        uPrevPainted: { value: 0 },
+        ...this.shared,
+      },
     });
   }
 
@@ -703,4 +722,12 @@ function boxCorners(box: Box3): Vector3[] {
   for (const x of [box.min.x, box.max.x])
     for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new Vector3(x, y, z));
   return corners;
+}
+
+/** 지오메트리 경계 상자의 가장 긴 축 (나무결·솔질 방향) */
+function longestAxis(geometry: BufferGeometry): Vector3 {
+  geometry.computeBoundingBox();
+  const size = geometry.boundingBox?.getSize(new Vector3()) ?? new Vector3(1, 0, 0);
+  if (size.x >= size.y && size.x >= size.z) return new Vector3(1, 0, 0);
+  return size.y >= size.z ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
 }

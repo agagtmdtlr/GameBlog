@@ -7,6 +7,7 @@ import {
   resolveShading,
   SHADING_CHUNKS,
   SHADING_STYLES,
+  SURFACE_KINDS,
 } from '.';
 
 /** 저장소의 모든 GLSL 원문 (공용 조각을 쓰는지 검사한다) */
@@ -47,6 +48,12 @@ describe('공용 셰이더 조각', () => {
         expect(new RegExp(`^\\w+\\s+${name}\\s*\\(`, 'm').test(source), `${file}이 ${name}를 다시 정의한다`).toBe(false);
       }
     }
+  });
+
+  it('재질 번호마다 surface 조각에 무늬가 있다', () => {
+    const numbers = Object.values(SURFACE_KINDS);
+    expect(new Set(numbers).size).toBe(numbers.length);
+    for (const kind of numbers.filter((n) => n > 0)) expect(SHADING_CHUNKS.surface).toMatch(new RegExp(`kind == ${kind}[^0-9]`));
   });
 
   it('저장소의 셰이더가 쓰는 공용 조각은 모두 있다', () => {
