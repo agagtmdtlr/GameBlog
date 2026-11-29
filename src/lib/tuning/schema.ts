@@ -1,5 +1,5 @@
 /**
- * 튜닝 스키마: 셰이더 페이지마다 편집할 값의 종류·범위·기본값 (docs/plans/shaderEditor.md "4.1").
+ * 튜닝 스키마: 셰이더 페이지마다 편집할 값의 종류·범위·기본값 (docs/analysis/tuningEditor.md "튜닝").
  * GPU·DOM에 의존하지 않아 상태 코드(`objects/`, `World`)도 같은 값을 읽을 수 있다.
  */
 

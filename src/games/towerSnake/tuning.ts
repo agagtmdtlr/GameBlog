@@ -12,7 +12,7 @@ const share = (value: number, label: string, group: string, help?: string) =>
   ({ type: 'number', default: value, min: 0, max: 1, label, group, help }) as const;
 
 /**
- * 타워 뱀의 튜닝 값 (docs/plans/shaderEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
+ * 타워 뱀의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
  * 판·뱀·타워·적·투사체가 모두 공용 툰을 쓰므로 툰 한 장 안에 쓰임별 무리로 나눈다 (D9).
  * 색은 모두 sRGB다. 놀이 규칙 수치(사거리, 피해, 빠르기)는 넣지 않는다.
  */

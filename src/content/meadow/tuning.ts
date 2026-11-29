@@ -2,7 +2,7 @@ import { defineTuning } from '../../lib/tuning';
 import saved from './tuning.json';
 
 /**
- * 초원의 튜닝 값 (docs/plans/shaderEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
+ * 초원의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값(옮기기 전의 상수)을 둔다.
  * 여러 셰이더가 함께 읽는 값(빛, 하늘, 안개, 땅 색, 바람, 번개 빛)은 맨 앞 "환경" 페이지에 둔다 (D8).
  * 코드는 예전 상수 이름(`WIND`, `GRASS_BLADE`, `RAIN` …)으로 이 값을 읽는다. 각 상수는 이 값을 가리키는 보기다.

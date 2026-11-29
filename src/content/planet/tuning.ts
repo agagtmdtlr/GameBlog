@@ -16,7 +16,7 @@ const pastel = (code: string, label: string) =>
   ({ type: 'color', default: hex(code), space: 'linear', label, group: '지형물 파스텔 색' }) as const;
 
 /**
- * 행성의 튜닝 값 (docs/plans/shaderEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
+ * 행성의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값(옮기기 전의 상수)을 둔다.
  * 엔진 툰 셰이더는 값을 `Environment`(환경 페이지)와 재질(`Material`, 툰 페이지)로 받으므로, 엔진은 튜닝을 모른다.
  * 색 배열은 늘 같은 배열 객체라 재질이 쥐고 있으면 편집기에서 바꾼 값이 다음 프레임에 그려진다.

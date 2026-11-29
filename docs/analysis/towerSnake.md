@@ -53,7 +53,7 @@ git log --oneline f8b3768..HEAD -- src/games/towerSnake src/lib/gridSnake
 | `minimap.ts` | `Minimap`: 2D 캔버스에 판 전체(몸, 상자, 적)를 그린다 | DOM |
 | `index.ts` | `towerSnakeGame`. 버튼·점수 표·안내 DOM, 키·끌기 입력, 단계(`ready`·`run`·`pause`·`over`), 고리, 기록장 열기·판 기록 남기기·왕관, 개발용 `window.__towerSnake` | DOM |
 | `graphics/towerSnakeView.ts` | three.js 그리기: 판(받침·칸·울타리), 마디(받침 + 종류별 타워), 타워 상자, 적, 머리, 바닥 그림자, 잃은 마디가 부서지는 조각, 따라가는 카메라 | GPU |
-| `tuning.ts`, `tuning.json` | 보이는 값: 종이·잉크색, 빛 방향, 그림자, 툰 음영·색(판·뱀·타워·상자·적·투사체·색종이, 맞은 적 물들기), 외곽선 굵기, 사거리 원 색·진하기, 번개·터짐 색. 편집기(개발 서버 `&edit`)에서 바꾸고 저장한다 ([plans/shaderEditor.md](../plans/shaderEditor.md)) | 없음 |
+| `tuning.ts`, `tuning.json` | 보이는 값: 종이·잉크색, 빛 방향, 그림자, 툰 음영·색(판·뱀·타워·상자·적·투사체·색종이, 맞은 적 물들기), 외곽선 굵기, 사거리 원 색·진하기, 번개·터짐 색. 편집기(개발 서버 `&edit`)에서 바꾸고 저장한다 ([tuningEditor.md](tuningEditor.md)) | 없음 |
 | 공용 셰이더 (`lib/shading/`) | 툰·외곽선 스타일. 2026-11-29까지는 뱀의 셰이더를 복사한 `shaders/toon.*`, `shaders/outline.*`였다 ([shading.md](shading.md)) | GPU |
 | `shaders/ring.*` | 사거리 원: 바닥에 눕힌 원판에 흐린 안쪽과 진한 가장자리 띠. 조각마다 색(`instanceColor`)과 진하기(`aAlpha`)를 받고, 판 밖(`uHalf`)은 버린다 | GPU |
 | `bot.ts` | 수치 맞추기용 봇: 칸마다 세 방향을 점수로 견줘 고른다 (울타리·제 몸 피하기, 가까운 적 멀리하기, 가까운 상자 쪽). 처음 하는 사람(`NEWCOMER`)과 익숙한 사람(`EXPERT`), 한 판 놀기(`playGame`). 놀이에는 쓰지 않는다 | 없음 |

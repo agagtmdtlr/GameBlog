@@ -73,7 +73,7 @@ interface Row {
 }
 
 /**
- * 오른쪽 패널. 한 번에 셰이더 페이지 하나를 보여 주고 넘긴다 (docs/plans/shaderEditor.md "4.4").
+ * 오른쪽 패널. 한 번에 셰이더 페이지 하나를 보여 주고 넘긴다 (docs/analysis/tuningEditor.md "편집기 쓰는 법").
  * 머리줄(넘기기·번호·바로 가기), 원문 파일, 공용 값 링크, 값 칸(lil-gui), 저장 줄로 되어 있다.
  */
 export class EditorPanel {
@@ -100,7 +100,7 @@ export class EditorPanel {
   private reloadPending = false;
   private timer = 0;
 
-  // 단계 6 편의 기능 (docs/plans/shaderEditor.md "단계 6 결과")
+  // 단계 6 편의 기능 (docs/analysis/tuningEditor.md "편의 기능")
   private readonly flashButton: HTMLButtonElement;
   private readonly compareButton: HTMLButtonElement;
   private readonly presetSelect = el('select', 'te-preset-list');

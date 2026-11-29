@@ -1,5 +1,5 @@
 /**
- * 셰이더 편집기 (개발 서버 전용, docs/plans/shaderEditor.md "4.4").
+ * 셰이더 편집기 (개발 서버 전용, docs/analysis/tuningEditor.md "편집기 쓰는 법").
  * 왼쪽에는 콘텐츠가 그대로 돌고, 오른쪽 패널에 셰이더 페이지를 한 장씩 보여 준다.
  * 주소에 `&edit`를 붙이거나 `` ` `` 키로 열고 닫는다. `main.ts`가 `import.meta.env.DEV`일 때만 불러온다.
  *
