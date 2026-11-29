@@ -6,6 +6,7 @@ import { FirstPersonCamera } from './firstPersonCamera';
 import { CamcorderLayer } from './graphics/camcorderLayer';
 import { GiantLayer } from './graphics/giantLayer';
 import { GrassLayer } from './graphics/grassLayer';
+import { createLensPostProcess } from './graphics/lensGraphics';
 import { LightningLayer } from './graphics/lightningLayer';
 import { RainLayer } from './graphics/rainLayer';
 import { GroundLayer } from './graphics/groundLayer';
@@ -50,6 +51,8 @@ class MeadowScene implements SceneInstance {
     graphics.addLayer(this.rain);
     // 캠코더 화면은 다 그린 장면 위에 덮으므로 맨 마지막이다.
     graphics.addLayer(this.camcorder);
+    // 렌즈 왜곡은 장면을 다시 읽으므로 후처리로 한다. 캠코더 HUD는 그 뒤에 덮는다.
+    graphics.setPostProcess(createLensPostProcess());
   }
 
   applyControls({ forward, strafe, lookX, lookY }: Controls): void {

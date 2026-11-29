@@ -41,6 +41,8 @@ const TEXT_ORDER: readonly HudText[] = ['timecode', 'rec', 'raw', 'hd', '4k'];
  */
 export class CamcorderLayer implements RenderLayer {
   readonly object: Mesh<BufferGeometry, RawShaderMaterial>;
+  /** 렌즈 왜곡(후처리) 뒤에 화면에 바로 그려 HUD가 휘지 않는다. */
+  readonly overlay = true;
   private readonly canvas = document.createElement('canvas');
   private readonly context: CanvasRenderingContext2D;
   private readonly atlas: CanvasTexture;

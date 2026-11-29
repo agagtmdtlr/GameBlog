@@ -64,13 +64,16 @@ git log --oneline cc0d160..HEAD -- src/engine src/content/*/graphics src/content
 - `camera`: `CameraRig.view`의 값으로 매 프레임 갱신하는 `PerspectiveCamera`. 행성 위에서는 위쪽이 계속 바뀌므로 `lookAt` 전에 `camera.up`도 갱신한다
 - `skyScene`: 씬이 `setSkybox`로 넘긴 큐브맵을 `background`로만 가진 장면. 없으면 그리지 않는다. 행성 씬은 먼 우주를 넘긴다. 메인 패스에서 가장 먼저 그린다 ([analysis/skybox.md](skybox.md), 2026-11-21)
 - `billboardScene`: 별, 햇살, 해 눈을 한 번에 그리는 `BillboardBatch`의 메시 하나만 가진 장면. 그림자 패스에 넣지 않으려고 분리했다. 구조는 [analysis/billboard.md](billboard.md)에 있다 (2026-11-21, 그 전에는 별 `Sprite`만 가진 `skyScene`이었다)
-- 콘텐츠 층: 씬이 `addLayer`로 더한 `RenderLayer`마다 장면 하나. 빌보드 뒤에 더한 순서대로 그린다. 행성 씬의 비눗방울(`BubbleLayer`)이 여기 있다. 깊이를 쓰지 않고 가산 혼합한다 ([analysis/bubbles.md](bubbles.md), 2026-11-22, 2026-11-24까지는 렌더러의 `bubbleScene`)
+- 콘텐츠 층: 씬이 `addLayer`로 더한 `RenderLayer`마다 장면 하나. 빌보드 뒤에 더한 순서대로 그린다. `overlay`인 층은 후처리가 있으면 후처리 뒤에 화면에 바로 그린다. 행성 씬의 비눗방울(`BubbleLayer`)이 여기 있다. 깊이를 쓰지 않고 가산 혼합한다 ([analysis/bubbles.md](bubbles.md), 2026-11-22, 2026-11-24까지는 렌더러의 `bubbleScene`)
 - `lightCamera`: 그림자용 `OrthographicCamera`. 광원 방향은 해를 따라 매 프레임 바뀌고([analysis/sun.md](sun.md)), 방향이 +Y와 거의 나란하면 `lookAt`이 퇴화하지 않게 위쪽을 +Z로 바꾼다
 
 프레임 순서는 포팅 전과 같다. `renderer.autoClear = false`로 두고 지우기를 직접 호출한다.
 
 1. `setRenderTarget(shadowTarget)` → `clear()` → `overrideMaterial`을 걸고 `render(scene, lightCamera)`
-2. `setRenderTarget(null)` → `setClearColor` → `clear()` → `render(skyScene, camera)`(먼 우주) → `render(scene, camera)` → `render(billboardScene, camera)`(빌보드, [analysis/billboard.md](billboard.md)) → 콘텐츠 층마다 `render(layerScene, camera)`(행성 씬은 비눗방울) → CSS3D 영상 층
+2. `setRenderTarget(null)`(후처리가 있으면 후처리 렌더 타깃) → `setClearColor` → `clear()` → `render(skyScene, camera)`(먼 우주) → `render(scene, camera)` → `render(billboardScene, camera)`(빌보드, [analysis/billboard.md](billboard.md)) → 콘텐츠 층마다 `render(layerScene, camera)`(행성 씬은 비눗방울) → 후처리가 있으면 `setRenderTarget(null)` → 후처리 셰이더로 화면에 옮기기 → `clearDepth()` → `overlay` 층 → CSS3D 영상 층
+
+**후처리 (`engine/render/postProcess.ts`, 2026-11-29):** 씬이 `Graphics.setPostProcess({ fragmentShader, uniforms })`로 정하면, 메인 패스를 그리기 버퍼 크기의 렌더 타깃(멀티샘플 4, 깊이 버퍼)에 그리고, 화면을 덮는 삼각형 하나를 그 조각 셰이더로 그려 화면에 옮긴다. 셰이더는 `vUv`, `uScene`, `uResolution`을 받는다. 엔진·콘텐츠 셰이더는 화면 출력값(sRGB)을 직접 쓰므로 렌더 타깃도 색 공간 변환 없이 그 값을 담는다. three.js는 렌더 타깃을 지울 때 지우기 색을 선형으로 쓰므로, 후처리 중에는 배경색을 선형 값인 척 넘겨 출력값 그대로 담는다. 씬을 바꾸면(`resetContent`) 꺼진다. 초원의 렌즈 왜곡이 쓴다 ([meadow.md](meadow.md)).
+- 한계: three.js 기본 재질은 렌더 타깃에 선형 값을 쓰므로, 후처리를 켠 씬에서 `setSkybox`의 큐브맵 배경은 어둡게 나온다. 지금 후처리를 쓰는 초원은 스카이박스가 없다.
 
 ### 행렬
 
