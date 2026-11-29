@@ -41,7 +41,7 @@
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 현재 구조, 기능, 명령어, 알려진 한계
 - [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md): 결정 배경과 앞으로의 계획
 - [plans/assetStore.md](plans/assetStore.md): 리소스 저장소 분리(로직은 git, 텍스처·모델·영상은 Cloudflare R2), 해시 이름 목록·올리기 명령·실행 시 주소, 사용자가 준비할 것과 결정 (2026-11-29, 단계 1·2 완료)
-- [plans/shaderEditor.md](plans/shaderEditor.md): 셰이더 파라미터 편집기(개발 서버에서 콘텐츠의 셰이더·시각 값을 실시간으로 바꾸고 콘텐츠 폴더의 `tuning.json`에 저장), 지금 값이 흩어진 곳, 구조, 단계, 확인할 결정, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널 화면 구상 (2026-11-29, 계획)
+- [plans/shaderEditor.md](plans/shaderEditor.md): 셰이더 파라미터 편집기(개발 서버에서 콘텐츠의 셰이더·시각 값을 실시간으로 바꾸고 콘텐츠 폴더의 `tuning.json`에 저장), 지금 값이 흩어진 곳, 구조, 단계, 확인할 결정, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널 화면 구상 (2026-11-29, 설계 확정·단계 1 전)
 - [plans/towerSnake.md](plans/towerSnake.md): 타워 뱀(뱀 변형, 몸 마디마다 타워를 싣고 몰려오는 적을 막는 미니 게임) 개발 계획서 (2026-11-28 완료)
 
 ## 문서 구분
