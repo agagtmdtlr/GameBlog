@@ -79,6 +79,7 @@ git log --oneline f925b71..HEAD -- src/games src/main.ts
 | `coloringState.ts` | 한 판의 상태: 칠하기(`paint`)와 색 고르기, 진행, 완성, 저장·되돌리기(`snapshot`, `restore`) | 없음 |
 | `records.ts` | 기록 모양(누적 수치·판 기록·하다 만 판), 누적 계산, 저장된 값 검사(`COLORING_RECORDS`) | 없음 |
 | `graphics/houseView.ts` | three.js 그리기: 조각 지오메트리(기본 도형 합치기), 칠하기·하늘·테두리 재질, 사람 움직이기, 문 경첩 돌리기, 그림자 지도, 조명 빛과 빛줄기, 사람 눈, 누르기(광선), 색종이 | GPU |
+| `tuning.ts`, `tuning.json` | 보이는 값: 종이·잉크색(다시 불러와야 바뀜), 툰 빛 방향, 해 질 녘 빛·노을빛, 반짝임 색, 칠하기·하늘·빛줄기 셰이더 세기, 외곽선 굵기. 편집기(개발 서버 `&edit`)에서 바꾸고 저장한다 ([plans/shaderEditor.md](../plans/shaderEditor.md)) | 없음 |
 | `shaders/paint.*` | 칠하는 메시: 번지는 칠하기, 3단 툰 음영, 해 그림자, 조명 빛, 빛나는 조각, 힌트 반짝임 | GPU |
 | `shaders/beam.*` | 가로등 빛줄기: 가산 혼합 반투명 원뿔, 위에서 진하고 가장자리에서 흐림 | GPU |
 | `shaders/sky.*` | 하늘 구: 종이색 ↔ 칠한 색의 노을 그라데이션, 해 쪽 노을빛, 방향으로 번지기 | GPU |

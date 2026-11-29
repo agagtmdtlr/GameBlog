@@ -57,6 +57,7 @@ import {
 } from '../house';
 import type { FreeCamera } from '../freeCamera';
 import type { Rgb } from '../palette';
+import { COLORING_TUNING, TUNED } from '../tuning';
 
 /** 칠하기 셰이더. 툰 음영은 공용 조각(`lib/shading`의 `toonShade`)을 쓴다. */
 const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
@@ -67,15 +68,14 @@ const VERTICAL_FOV = 55;
 const MIN_HORIZONTAL_FOV = 62;
 const MAX_VERTICAL_FOV = 95;
 const CONFETTI_SECONDS = 4.5;
-/** 선 굵기 (CSS px) */
-const OUTLINE_PX = 2.2;
-/** 칠하지 않은 종이색과 선 색 (sRGB) */
-const PAPER: Rgb = [0xfb / 255, 0xf6 / 255, 0xec / 255];
-const INK: Rgb = [0x2a / 255, 0x22 / 255, 0x1e / 255];
-/** 해를 칠하기 전 해 질 녘 빛 */
-const DUSK_LIGHT: Rgb = [1, 0.84, 0.7];
-/** 해를 칠하기 전 하늘의 해 쪽 노을빛 */
-const SUN_GLOW: Rgb = [1, 0.72, 0.45];
+/**
+ * 칠하지 않은 종이색과 선 색, 해를 칠하기 전 해 질 녘 빛과 하늘의 해 쪽 노을빛 (sRGB).
+ * 튜닝 값(`tuning.ts`의 environment) 배열 그 자체다. 선 굵기와 셰이더 세기도 튜닝이다.
+ */
+const PAPER: Rgb = TUNED.environment.paper;
+const INK: Rgb = TUNED.environment.ink;
+const DUSK_LIGHT: Rgb = TUNED.environment.duskLight;
+const SUN_GLOW: Rgb = TUNED.environment.sunGlow;
 
 /** 그림자 지도 크기 (px)와 그림자를 그리는 범위 (빛 쪽에서 본 반 너비, m) */
 const SHADOW_SIZE = 2048;
@@ -202,14 +202,26 @@ export class HouseView {
 
   /** 하늘의 해 쪽 노을빛. 해를 칠하면 그 색이 섞인다. */
   private readonly skySunColor = new Vector3(...SUN_GLOW);
+  /** 해에 칠한 색, 아직이면 `null`. 빛과 노을빛을 프레임마다 튜닝 값과 섞어 만든다. */
+  private sunPaint: Rgb | null = null;
   /** 모든 칠하기 재질이 함께 쓰는 uniform */
   private readonly shared = {
     uTime: { value: 0 },
     uHint: { value: 0 },
     // 툰 음영의 빛은 해(뒤쪽)가 아니라 처음 시점의 왼쪽 위 앞에서 온다. 역광이면 칠한 색이 어둡게 묻혀서다.
-    uLightDir: { value: new Vector3(-0.45, 0.8, 0.4).normalize() },
+    uLightDir: { value: new Vector3().fromArray(TUNED.environment.lightDir).normalize() },
     uLightColor: { value: new Vector3(...DUSK_LIGHT) },
-    uHintColor: { value: new Vector3(1, 0.86, 0.45) },
+    uHintColor: { value: TUNED.environment.hintColor },
+    // 칠하기 셰이더의 세기 (튜닝 paint)
+    uShadeEdges: { value: TUNED.paint.shadeEdges },
+    uShadeLevels: { value: TUNED.paint.shadeLevels },
+    uLightTint: COLORING_TUNING.uniform('paint', 'lightTint'),
+    uGlowBoost: COLORING_TUNING.uniform('paint', 'glow'),
+    uSpreadSeconds: COLORING_TUNING.uniform('paint', 'spreadSeconds'),
+    uSpreadRim: COLORING_TUNING.uniform('paint', 'spreadRim'),
+    uShadowDark: COLORING_TUNING.uniform('paint', 'shadowDark'),
+    uShadowTint: { value: TUNED.paint.shadowTint },
+    uHintAmount: COLORING_TUNING.uniform('paint', 'hint'),
     uShadowMap: { value: null as DepthTexture | null },
     uShadowMatrix: { value: new Matrix4() },
     uShadow: { value: 0 },
@@ -232,7 +244,7 @@ export class HouseView {
     this.renderer.autoClear = false;
     this.camera.rotation.order = 'YXZ';
 
-    const outlineMaterial = createOutlineMaterial({ thickness: OUTLINE_PX, resolution: this.resolution, ink: INK });
+    const outlineMaterial = createOutlineMaterial({ thickness: COLORING_TUNING.uniform('outline', 'thickness'), resolution: this.resolution, ink: { value: INK } });
     const ink = new MeshBasicMaterial({ color: srgb(INK) });
     const eyeGeometry = new SphereGeometry(0.05, 12, 8);
     const shineGeometry = new SphereGeometry(0.016, 8, 6);
@@ -289,7 +301,12 @@ export class HouseView {
           depthWrite: false,
           blending: AdditiveBlending,
           side: DoubleSide,
-          uniforms: { uColor: { value: new Vector3(1, 1, 1) }, uOn: { value: 0 } },
+          uniforms: {
+            uColor: { value: new Vector3(1, 1, 1) },
+            uOn: { value: 0 },
+            uStrength: COLORING_TUNING.uniform('beam', 'strength'),
+            uFalloff: COLORING_TUNING.uniform('beam', 'falloff'),
+          },
         }),
       );
       beam.position.set(lamp.position[0], height / 2, lamp.position[2]);
@@ -354,8 +371,8 @@ export class HouseView {
       paint.color = PAPER;
       paint.painted = false;
     }
-    this.shared.uLightColor.value.set(...DUSK_LIGHT);
-    this.skySunColor.set(...SUN_GLOW);
+    this.sunPaint = null;
+    this.applyLight();
     this.shadowAt = null;
     this.lampAt.fill(null);
     this.eyesAt.fill(null);
@@ -428,8 +445,8 @@ export class HouseView {
     paint.color = color;
     paint.painted = true;
     if (paint.part.geometry.kind === 'sun') {
-      this.shared.uLightColor.value.set(...mixRgb(DUSK_LIGHT, color, 0.5));
-      this.skySunColor.set(...mixRgb(SUN_GLOW, color, 0.5));
+      this.sunPaint = color;
+      this.applyLight();
     }
   }
 
@@ -511,6 +528,9 @@ export class HouseView {
 
   render(view: FreeCamera, frameSeconds: number): void {
     const now = this.time;
+    // 편집기에서 바꾼 빛 방향·빛 색을 옮긴다.
+    this.shared.uLightDir.value.fromArray(TUNED.environment.lightDir).normalize();
+    this.applyLight();
     this.shared.uTime.value = now;
     this.camera.position.set(...view.position);
     this.camera.rotation.set(view.pitch, view.yaw, 0);
@@ -536,6 +556,13 @@ export class HouseView {
     this.shadowTarget.dispose();
     this.shadowMaterial.dispose();
     this.renderer.dispose();
+  }
+
+  /** 해를 칠했으면 해 질 녘 빛·노을빛에 칠한 색을 반씩 섞는다. */
+  private applyLight(): void {
+    const sun = this.sunPaint;
+    this.shared.uLightColor.value.set(...(sun ? mixRgb(DUSK_LIGHT, sun, 0.5) : DUSK_LIGHT));
+    this.skySunColor.set(...(sun ? mixRgb(SUN_GLOW, sun, 0.5) : SUN_GLOW));
   }
 
   /** 사람을 자리에 놓는다. 말하는 동안은 깡충거린다 (일시 정지해도). */
@@ -615,6 +642,17 @@ export class HouseView {
           uSunDir: { value: new Vector3(...SUN_DIRECTION) },
           uSunColor: { value: this.skySunColor },
           uPaper: { value: new Vector3(...PAPER) },
+          // 하늘 셰이더의 세기 (튜닝 sky)
+          uPaperTop: { value: TUNED.sky.paperTop },
+          uHorizonWarm: { value: TUNED.sky.horizonWarm },
+          uHorizonMix: COLORING_TUNING.uniform('sky', 'horizonMix'),
+          uHorizonBoost: COLORING_TUNING.uniform('sky', 'horizonBoost'),
+          uZenithScale: COLORING_TUNING.uniform('sky', 'zenithScale'),
+          uZenithAdd: { value: TUNED.sky.zenithAdd },
+          uSunSharpness: COLORING_TUNING.uniform('sky', 'sunSharpness'),
+          uSunAmount: COLORING_TUNING.uniform('sky', 'sunAmount'),
+          uSpreadSeconds: COLORING_TUNING.uniform('sky', 'spreadSeconds'),
+          uHintAmount: COLORING_TUNING.uniform('sky', 'hint'),
         },
       });
     }

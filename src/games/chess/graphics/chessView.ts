@@ -33,18 +33,15 @@ import {
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BISHOP, colorOf, fileOf, KING, KNIGHT, PAWN, QUEEN, rankOf, ROOK, typeOf, type MoveEffect } from '../rules';
+import { TUNED } from '../tuning';
 
 const PAPER = '#fbf6ec';
-const INK = '#2a221e';
-const LIGHT_SQUARE = '#f3e3c3';
-const DARK_SQUARE = '#9cc5b0';
-const WHITE_PIECE = '#fffaf0';
-const BLACK_PIECE = '#4b3f63';
-const SELECTED = '#ffd84d';
-const LAST_MOVE = '#ffe9a0';
-const CHECK = '#ff7a6b';
-/** 기물 테두리 두께 (세계 단위, 칸 하나가 1) */
-const OUTLINE = 0.024;
+/**
+ * 재질 색·빛 세기·툰 계조·외곽선은 튜닝 값(`tuning.ts`)이다. 색은 sRGB 배열이고, 프레임마다 재질에 옮긴다 (`applyTuning`).
+ * 기물 테두리 두께(세계 단위, 칸 하나가 1)는 껍데기를 만들 때 한 번 읽는다.
+ */
+const tuned = TUNED.toon;
+const OUTLINE = TUNED.outline.thickness;
 /** 세로 시야 (도) */
 const FOV = 38;
 /** 카메라가 판을 내려다보는 각 (도, 수평에서). 세로로 긴 화면에서는 더 위에서 내려다봐서 판을 크게 보인다. */
@@ -54,6 +51,8 @@ const PORTRAIT_PITCH = 66;
 const TOP_BAR = 64;
 
 const srgb = (hex: string) => new Color().setStyle(hex, SRGBColorSpace);
+/** sRGB 배열 → three.js 색 (선형 작업 공간) */
+const rgb = (c: readonly number[], target = new Color()) => target.setRGB(c[0], c[1], c[2], SRGBColorSpace);
 
 /** 칸 가운데의 세계 좌표 (백이 +z 쪽, 카메라 쪽) */
 const squareX = (square: number) => fileOf(square) - 3.5;
@@ -174,7 +173,7 @@ function hullGeometry(source: BufferGeometry, thickness: number): BufferGeometry
 
 /** 세 단계로 끊기는 툰 음영 */
 function toonGradient(): DataTexture {
-  const texture = new DataTexture(new Uint8Array([110, 190, 255]), 3, 1, RedFormat);
+  const texture = new DataTexture(new Uint8Array(tuned.steps.map((v) => Math.round(v * 255))), 3, 1, RedFormat);
   texture.minFilter = texture.magFilter = NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
@@ -227,7 +226,17 @@ export class ChessView {
   private readonly geometries = new Map<number, { fill: BufferGeometry; hull: BufferGeometry }>();
   private readonly whiteMaterial: MeshToonMaterial;
   private readonly blackMaterial: MeshToonMaterial;
-  private readonly inkMaterial = new MeshBasicMaterial({ color: srgb(INK), side: BackSide });
+  private readonly inkMaterial = new MeshBasicMaterial({ color: rgb(TUNED.environment.ink), side: BackSide });
+  private readonly frameMaterial: MeshToonMaterial;
+  private readonly dropMaterial: MeshBasicMaterial;
+  private readonly markMaterial: MeshBasicMaterial;
+  private readonly gradient: DataTexture;
+  private readonly ambient: AmbientLight;
+  private readonly sun: DirectionalLight;
+  /** 칸 바탕색·계조를 마지막으로 옮긴 튜닝 값 (다르면 다시 칠한다) */
+  private squarePaint = '';
+  private stepPaint = '';
+  private highlights: Highlights = { selected: -1, targets: [], lastMove: [], checks: [] };
   private readonly dots: Mesh[] = [];
   private readonly rings: Mesh[] = [];
   private readonly tweens: Tween[] = [];
@@ -246,11 +255,14 @@ export class ChessView {
     this.scene.background = srgb(PAPER);
 
     const gradient = toonGradient();
-    this.whiteMaterial = new MeshToonMaterial({ color: srgb(WHITE_PIECE), gradientMap: gradient });
-    this.blackMaterial = new MeshToonMaterial({ color: srgb(BLACK_PIECE), gradientMap: gradient });
+    this.gradient = gradient;
+    this.whiteMaterial = new MeshToonMaterial({ color: rgb(tuned.whitePiece), gradientMap: gradient });
+    this.blackMaterial = new MeshToonMaterial({ color: rgb(tuned.blackPiece), gradientMap: gradient });
 
-    this.scene.add(new AmbientLight(0xffffff, 1.1));
-    const sun = new DirectionalLight(0xffffff, 2.2);
+    this.ambient = new AmbientLight(0xffffff, TUNED.environment.ambient);
+    this.scene.add(this.ambient);
+    const sun = new DirectionalLight(0xffffff, TUNED.environment.sun);
+    this.sun = sun;
     sun.position.set(-3.5, 9, 4.5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -264,14 +276,16 @@ export class ChessView {
 
     // 판 받침: 종이색 두꺼운 판과 잉크 테두리
     const frameGeometry = new BoxGeometry(8.8, 0.36, 8.8).translate(0, -0.181, 0);
-    const frame = new Mesh(frameGeometry, new MeshToonMaterial({ color: srgb('#e9dcc6'), gradientMap: gradient }));
+    this.frameMaterial = new MeshToonMaterial({ color: rgb(tuned.frame), gradientMap: gradient });
+    const frame = new Mesh(frameGeometry, this.frameMaterial);
     frame.receiveShadow = true;
     this.table.add(frame);
     const frameInk = new Mesh(new BoxGeometry(8.8 + OUTLINE * 4, 0.36 + OUTLINE * 4, 8.8 + OUTLINE * 4).translate(0, -0.181, 0), this.inkMaterial);
     this.table.add(frameInk);
     // 판 아래 그림자처럼 놓인 잉크 판 (종이를 오려 붙인 느낌)
     // 판이 돌아도 이 잉크 판은 돌지 않는다 (받침 위에서 판만 돈다).
-    const drop = new Mesh(new PlaneGeometry(9.2, 9.2).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: srgb(INK) }));
+    this.dropMaterial = new MeshBasicMaterial({ color: rgb(TUNED.environment.ink) });
+    const drop = new Mesh(new PlaneGeometry(9.2, 9.2).rotateX(-Math.PI / 2), this.dropMaterial);
     drop.position.set(0.18, -0.4, 0.26);
     this.scene.add(drop);
 
@@ -283,13 +297,14 @@ export class ChessView {
       holder.position.set(squareX(sq), 0, squareZ(sq));
       holder.updateMatrix();
       this.squares.setMatrixAt(sq, holder.matrix);
-      this.squareColors.push(srgb((fileOf(sq) + rankOf(sq)) % 2 === 0 ? DARK_SQUARE : LIGHT_SQUARE));
-      this.squares.setColorAt(sq, this.squareColors[sq]);
+      this.squareColors.push(new Color());
     }
+    this.paintSquares();
     this.table.add(this.squares);
 
     // 갈 수 있는 칸 표시: 빈 칸은 점, 잡을 수 있는 칸은 고리
-    const markMaterial = new MeshBasicMaterial({ color: srgb(INK), transparent: true, opacity: 0.38, depthWrite: false });
+    const markMaterial = new MeshBasicMaterial({ color: rgb(TUNED.environment.ink), transparent: true, opacity: TUNED.environment.markOpacity, depthWrite: false });
+    this.markMaterial = markMaterial;
     const dotGeometry = new CircleGeometry(0.15, 24).rotateX(-Math.PI / 2);
     const ringGeometry = new RingGeometry(0.39, 0.47, 40).rotateX(-Math.PI / 2);
     for (let i = 0; i < 28; i++) {
@@ -462,12 +477,13 @@ export class ChessView {
   }
 
   setHighlights(highlights: Highlights): void {
+    this.highlights = highlights;
     const color = new Color();
     for (let sq = 0; sq < 64; sq++) {
       color.copy(this.squareColors[sq]);
-      if (highlights.lastMove.includes(sq)) color.lerp(srgb(LAST_MOVE), 0.6);
-      if (highlights.checks.includes(sq)) color.lerp(srgb(CHECK), 0.85);
-      if (sq === highlights.selected) color.lerp(srgb(SELECTED), 0.85);
+      if (highlights.lastMove.includes(sq)) color.lerp(rgb(tuned.lastMove), tuned.lastMoveMix);
+      if (highlights.checks.includes(sq)) color.lerp(rgb(tuned.check), tuned.checkMix);
+      if (sq === highlights.selected) color.lerp(rgb(tuned.selected), tuned.selectedMix);
       this.squares.setColorAt(sq, color);
     }
     if (this.squares.instanceColor) this.squares.instanceColor.needsUpdate = true;
@@ -536,7 +552,44 @@ export class ChessView {
     fits(far);
   }
 
+  /** 칸 바탕색(밝은 칸·어두운 칸)을 칠한다. */
+  private paintSquares(): void {
+    for (let sq = 0; sq < 64; sq++) {
+      rgb((fileOf(sq) + rankOf(sq)) % 2 === 0 ? tuned.darkSquare : tuned.lightSquare, this.squareColors[sq]);
+      this.squares.setColorAt(sq, this.squareColors[sq]);
+    }
+    if (this.squares.instanceColor) this.squares.instanceColor.needsUpdate = true;
+  }
+
+  /** 튜닝 값을 재질과 빛에 옮긴다. 편집기에서 바꾸면 다음 장면에 보인다. */
+  private applyTuning(): void {
+    const env = TUNED.environment;
+    rgb(tuned.whitePiece, this.whiteMaterial.color);
+    rgb(tuned.blackPiece, this.blackMaterial.color);
+    rgb(tuned.frame, this.frameMaterial.color);
+    rgb(env.ink, this.inkMaterial.color);
+    rgb(env.ink, this.dropMaterial.color);
+    rgb(env.ink, this.markMaterial.color);
+    this.markMaterial.opacity = env.markOpacity;
+    this.ambient.intensity = env.ambient;
+    this.sun.intensity = env.sun;
+    const steps = tuned.steps.join();
+    if (steps !== this.stepPaint) {
+      this.stepPaint = steps;
+      (this.gradient.image.data as Uint8Array).set(tuned.steps.map((v) => Math.round(v * 255)));
+      this.gradient.needsUpdate = true;
+    }
+    const squares = [tuned.lightSquare, tuned.darkSquare, tuned.lastMove, tuned.check, tuned.selected].join('|') +
+      [tuned.lastMoveMix, tuned.checkMix, tuned.selectedMix].join();
+    if (squares !== this.squarePaint) {
+      this.squarePaint = squares;
+      this.paintSquares();
+      this.setHighlights(this.highlights);
+    }
+  }
+
   render(seconds: number): void {
+    this.applyTuning();
     this.time += seconds;
     (this.scene.background as Color).lerp(this.backdrop, 1 - Math.exp(-seconds * 6));
     for (let i = this.tweens.length - 1; i >= 0; i--) {

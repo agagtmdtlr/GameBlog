@@ -1,0 +1,40 @@
+{
+  "environment": {
+    "paper": [0.984313725490196, 0.9647058823529412, 0.9254901960784314],
+    "ink": [0.16470588235294117, 0.13333333333333333, 0.11764705882352941],
+    "lightDir": [-0.45, 0.8, 0.4],
+    "duskLight": [1, 0.84, 0.7],
+    "sunGlow": [1, 0.72, 0.45],
+    "hintColor": [1, 0.86, 0.45]
+  },
+  "paint": {
+    "shadeEdges": [0.3, -0.1],
+    "shadeLevels": [1, 0.88, 0.76],
+    "lightTint": 0.3,
+    "glow": 1.08,
+    "spreadSeconds": 0.5,
+    "spreadRim": 0.5,
+    "shadowDark": 0.68,
+    "shadowTint": [0.86, 0.88, 1.08],
+    "hint": 0.7
+  },
+  "sky": {
+    "paperTop": [0.9, 0.92, 0.97],
+    "horizonWarm": [1, 0.62, 0.35],
+    "horizonMix": 0.35,
+    "horizonBoost": 1.08,
+    "zenithScale": 0.38,
+    "zenithAdd": [0.06, 0.04, 0.16],
+    "sunSharpness": 6,
+    "sunAmount": 0.55,
+    "spreadSeconds": 0.9,
+    "hint": 0.5
+  },
+  "beam": {
+    "strength": 0.28,
+    "falloff": 1.4
+  },
+  "outline": {
+    "thickness": 2.2
+  }
+}

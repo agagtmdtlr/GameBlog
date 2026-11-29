@@ -32,7 +32,7 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 | `chunks/color.glsl` | `acesFilm`, `linearToSrgb`, `srgbToLinear` |
 | `chunks/toon.glsl` | `toonShade(ndl, edges, levels)`(N·L을 경계 두 개에서 끊은 세 단계 밝기), `toonRim(n, view, ndl, edge, minLight)`(빛 쪽 가장자리 띠) |
 | `chunks/instancing.glsl` | `shadingModelMatrix()`(인스턴싱이면 조각 행렬을 곱한 모델 행렬), `shadingInstanceColor(fallback)` (three.js `ShaderMaterial` 정점 셰이더 전용) |
-| `uniforms.ts` | 재질 옵션의 값 타입. 배열은 복사하고, `Vector2`·`Vector3`는 그 객체를, `{ value }` 공유 uniform은 그대로 참조한다 |
+| `uniforms.ts` | 재질 옵션의 값 타입. 배열은 복사하고, `Vector2`·`Vector3`는 그 객체를, `{ value }` 공유 uniform은 그대로 참조한다. 공유 uniform의 값은 `Vector2`·`Vector3`나 숫자 배열이어도 된다 (three.js가 배열을 vec2·vec3로 올린다). 그래서 튜닝 값 배열을 `{ value: 배열 }`로 넘기거나 `Tuning.uniform(페이지, 키)`를 넘기면 편집기에서 바꾼 값이 바로 보인다 |
 | `styles/toon/` | 툰 스타일 (`createToonMaterial`, `TOON_DEFAULTS`) |
 | `styles/outline/` | 외곽선 스타일 (`createOutlineMaterial`) |
 | `styles/pbr/` | PBR 스타일 (`createPbrMaterial`, `PBR_DEFAULTS`) |

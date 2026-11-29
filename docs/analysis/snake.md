@@ -30,6 +30,7 @@ git log --oneline 469dc1e..HEAD -- src/games/snake src/lib/gridSnake src/home/pr
 | `records.ts` | 기록 모양(누적 수치·판 기록), 누적 계산, 저장된 값 검사(`SNAKE_RECORDS`) | 없음 |
 | `index.ts` | `snakeGame`. 버튼·점수·안내 DOM, 키·끌기 입력, 단계(`ready`·`run`·`pause`·`over`), 고정 간격 나아가기와 그리기 고리, 기록, 개발용 `window.__snake` | DOM |
 | `graphics/snakeView.ts` | three.js 그리기: 판(받침·칸·울타리), 몸(공 인스턴스), 머리(눈·혀), 열매, 바닥 그림자, 먹을 때 튀는 알갱이, 카메라 맞추기·흔들기 | GPU |
+| `tuning.ts`, `tuning.json` | 보이는 값: 종이·잉크색, 빛 방향, 그림자 진하기, 툰 음영·색(판·뱀·먹이), 외곽선 굵기. 편집기(개발 서버 `&edit`)에서 바꾸고 저장한다 ([plans/shaderEditor.md](../plans/shaderEditor.md)) | 없음 |
 | 공용 셰이더 (`lib/shading/`) | 툰 스타일(세 단계 음영과 가장자리 밝은 띠, 인스턴스 행렬·색, `fade`는 끝나면 뱀이 바램, `flash`는 부딪힌 머리)과 외곽선 스타일(뒷면 껍데기를 2.4px 민다). 2026-11-29까지는 이 게임의 `shaders/toon.*`, `shaders/outline.*`였다 ([shading.md](shading.md)) | GPU |
 | `snake.test.ts` | 시작, 나아가기, 방향 받기, 먹기, 빠르기 한계, 벽·몸 부딪힘, 꼬리 칸, 판 채우기, 기록 누적·검사 | |
 

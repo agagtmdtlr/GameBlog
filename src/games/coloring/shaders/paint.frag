@@ -17,6 +17,20 @@ uniform float uHint;
 uniform vec3 uLightDir;
 uniform vec3 uLightColor;
 uniform vec3 uHintColor;
+// 아래는 튜닝(tuning.ts의 paint)이다.
+uniform vec2 uShadeEdges;
+uniform vec3 uShadeLevels;
+// 칠한 색에 빛 색을 곱하는 몫, 빛나는 조각 밝기
+uniform float uLightTint;
+uniform float uGlowBoost;
+// 번지는 시간(초)과 번지는 물결 띠 밝기
+uniform float uSpreadSeconds;
+uniform float uSpreadRim;
+// 그림자 속 밝기와 빛깔
+uniform float uShadowDark;
+uniform vec3 uShadowTint;
+// 안 칠한 조각 반짝임 세기
+uniform float uHintAmount;
 
 // 그림자: 빛 쪽에서 그린 깊이 지도. uShadow는 켜진 정도 0~1
 uniform sampler2D uShadowMap;
@@ -38,8 +52,6 @@ in vec3 vLocal;
 in vec3 vNormal;
 in vec3 vWorld;
 
-
-const float SPREAD_SECONDS = 0.5;
 
 // 빛이 닿지 않는 정도 0~1 (3×3 표본 평균으로 가장자리를 부드럽게)
 float shadowed(vec3 n) {
@@ -74,7 +86,7 @@ vec3 lampLight(int i, vec3 n, vec3 base) {
 out vec4 fragColor;
 
 void main() {
-  float t = clamp((uTime - uStart) / SPREAD_SECONDS, 0.0, 1.0);
+  float t = clamp((uTime - uStart) / uSpreadSeconds, 0.0, 1.0);
   float radius = (1.0 - pow(1.0 - t, 3.0)) * uReach;
   float d = distance(vLocal, uOrigin);
   float edge = max(uReach * 0.02, 0.02);
@@ -82,26 +94,26 @@ void main() {
   vec3 base = mix(uPrev, uNew, inside);
   // 번지는 물결 앞의 밝은 띠
   float rim = (1.0 - t) * smoothstep(radius - edge * 6.0, radius - edge, d) * inside;
-  base = mix(base, vec3(1.0), rim * 0.5);
+  base = mix(base, vec3(1.0), rim * uSpreadRim);
 
   // 납작한 띠(도로)는 양면으로 그리지만 법선은 늘 지오메트리가 정한 쪽(위)을 쓴다.
   vec3 n = normalize(vNormal);
   float ndl = dot(n, uLightDir);
-  float shade = toonShade(ndl, vec2(0.3, -0.1), vec3(1.0, 0.88, 0.76));
-  vec3 lit = base * shade * mix(vec3(1.0), uLightColor, 0.3);
+  float shade = toonShade(ndl, uShadeEdges, uShadeLevels);
+  vec3 lit = base * shade * mix(vec3(1.0), uLightColor, uLightTint);
   // 해 그림자: 빛을 등진 면은 이미 어두우므로 빛을 받는 면만 가린다. 그림자는 살짝 푸르스름하다.
   if (uShadow > 0.0 && uInside < 0.5 && ndl > -0.1) {
     float dark = shadowed(n) * uShadow;
-    lit = mix(lit, base * 0.68 * vec3(0.86, 0.88, 1.08), dark);
+    lit = mix(lit, base * uShadowDark * uShadowTint, dark);
   }
   for (int i = 0; i < LAMPS; i++) {
     if (uLampOn[i] > 0.0) lit += lampLight(i, n, base);
   }
-  vec3 color = mix(lit, base * 1.08, uGlow);
+  vec3 color = mix(lit, base * uGlowBoost, uGlow);
 
   if (uUnfilled > 0.5 && uHint > 0.0) {
     float pulse = 0.5 + 0.5 * sin(uTime * 5.0);
-    color = mix(color, uHintColor, uHint * pulse * 0.7);
+    color = mix(color, uHintColor, uHint * pulse * uHintAmount);
   }
   fragColor = vec4(color, 1.0);
 }
