@@ -29,6 +29,8 @@ export const MEADOW = {
     [1.0, 29, 2.3, 4, 1.9],
     [0.5, 17, -1.0, 3, 4.2],
   ] as const,
+  /** 너울 높이에 곱하는 세기. 1이면 `swells`의 높이 그대로다 (2026-11-29 사용자 요청으로 0.5로 낮춤). */
+  swellStrength: 0.5,
   /** 분지 가장자리: 중심에서 `start`부터 `end`까지 `height`만큼 솟는다. */
   rim: { start: 95, end: 175, height: 16 },
   /** 캐릭터가 갈 수 있는 수평 반지름 */
@@ -49,7 +51,7 @@ export function meadowSwell(x: number, z: number, time: number): number {
     const k = (2 * Math.PI) / wavelength;
     h += amplitude * Math.sin(k * (Math.cos(heading) * x + Math.sin(heading) * z - speed * time) + phase);
   }
-  return h;
+  return h * MEADOW.swellStrength;
 }
 
 /** 수평 좌표 (x, z)의 너울 없는 땅 높이 (구 표면 위로). 하늘 텔레비전과 번개는 이 높이를 기준으로 뜬다. */

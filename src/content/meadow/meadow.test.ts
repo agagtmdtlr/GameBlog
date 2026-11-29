@@ -256,7 +256,7 @@ describe('번개', () => {
 
 describe('땅 너울', () => {
   it('너울이 시간에 따라 흘러가고, 높이는 정해진 폭 안이다', () => {
-    const peak = MEADOW.swells.reduce((sum, [a]) => sum + a, 0);
+    const peak = MEADOW.swells.reduce((sum, [a]) => sum + a, 0) * MEADOW.swellStrength;
     let changed = 0;
     for (const [x, z] of [[0, 0], [12, -30], [-70, 44]]) {
       for (let t = 0; t < 20; t += 0.7) {
