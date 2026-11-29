@@ -50,7 +50,7 @@ export class GroundLayer implements RenderLayer {
   private swellTime = 0;
 
   /** @param albedo 땅 색 (선형 RGB) */
-  constructor(albedo: Vec3) {
+  constructor(private readonly albedo: Vec3) {
     this.object = new Mesh(
       gridGeometry(),
       new RawShaderMaterial({
@@ -95,6 +95,9 @@ export class GroundLayer implements RenderLayer {
     u.uGroundColor.value.fromArray(environment.groundColor);
     u.uFogColor.value.fromArray(environment.background);
     u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
+    // 튜닝 값: 땅 색(같은 배열을 편집기가 고친다)과 잔디와 같은 채도
+    u.uAlbedo.value.fromArray(this.albedo);
+    u.uSaturation.value = GRASS_BLADE.saturation;
   }
 
   dispose(): void {

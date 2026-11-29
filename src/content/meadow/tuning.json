@@ -1,0 +1,103 @@
+{
+  "environment": {
+    "lightDirection": [0.35, 0.75, -0.55],
+    "lightColor": [0.85, 0.85, 0.86],
+    "skyColor": [0.32, 0.335, 0.35],
+    "groundColor": [0.12, 0.125, 0.12],
+    "background": [0.41, 0.43, 0.445],
+    "fogNear": 6,
+    "fogFar": 125,
+    "groundAlbedo": [0.06, 0.15, 0.045],
+    "windHeading": -2.2,
+    "windHeadingSwing": 0.6,
+    "windHeadingPeriod": 90,
+    "windCalm": 0.12,
+    "windPeak": 1,
+    "windCycles": [21, 34],
+    "windGustSpeed": [4, 11],
+    "lightningColor": [0.78, 0.84, 1],
+    "lightningLightBoost": 4.5,
+    "lightningAmbientBoost": 0.55,
+    "lightningBackgroundBoost": 0.22,
+    "lightningDirectionPull": 0.75
+  },
+  "ground": {
+    "swellStrength": 0.5
+  },
+  "grass": {
+    "height": [0.9, 1.6],
+    "tallHeight": [1.8, 2.5],
+    "tallChance": 0.12,
+    "width": [0.06, 0.11],
+    "pushReach": 1.6,
+    "rootColor": [0.017, 0.069, 0.014],
+    "tipColor": [0.111, 0.254, 0.045],
+    "saturation": 0.7,
+    "colorFade": [80, 130]
+  },
+  "skyTv": {
+    "bodyColor": [0.016, 0.016, 0.018],
+    "trimColor": [0.024, 0.024, 0.027],
+    "darkColor": [0.007, 0.007, 0.008],
+    "saturation": 0.8,
+    "screenGlow": 1.5,
+    "spill": 0.55
+  },
+  "skyTvGlow": {
+    "glow": 0.5
+  },
+  "skyTvString": {
+    "length": 220,
+    "width": 0.2,
+    "minPixels": 3,
+    "color": [0.02, 0.02, 0.022]
+  },
+  "giant": {
+    "color": [0.035, 0.036, 0.04],
+    "haze": 0.8,
+    "hazeFar": 0.88,
+    "fadeOut": [340, 390]
+  },
+  "lightning": {
+    "boltWidth": [0.6, 5],
+    "flashGain": 2,
+    "cloudGlowSize": 45,
+    "cloudGlow": 0.5,
+    "interval": [4, 12],
+    "boltChance": 0.65
+  },
+  "rain": {
+    "count": 30000,
+    "radius": 34,
+    "below": 14,
+    "above": 30,
+    "fallSpeed": 24,
+    "fallJitter": 0.2,
+    "drift": [1.5, 10],
+    "streakSeconds": 0.04,
+    "width": 0.028,
+    "opacity": 0.4,
+    "brighten": 0.6
+  },
+  "camcorder": {
+    "grain": 0.11,
+    "grainPixels": 1.6,
+    "scanline": 0.07,
+    "vignette": 0.55,
+    "washColor": [0.32, 0.29, 0.22],
+    "washAmount": 0.1,
+    "flicker": 0.035,
+    "margin": 40,
+    "exposureKick": 55,
+    "blinkSeconds": 1
+  },
+  "lens": {
+    "edge": 0.1,
+    "chroma": 0.006,
+    "dropBlur": 2.5,
+    "dropDensity": 0.015,
+    "dropLayers": 4,
+    "dropChance": 0.08,
+    "dropRefraction": 0.3
+  }
+}

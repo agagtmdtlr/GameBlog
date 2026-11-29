@@ -133,6 +133,15 @@ export class CamcorderLayer implements RenderLayer {
     u.uClock.value = (performance.now() / 1000) % 1000;
     u.uRecOn.value = recDotOn(this.recordTime) ? 1 : 0;
     u.uExposure.value = this.exposure;
+    // 튜닝 값(`tuning.ts`의 camcorder)은 편집기에서 바꾸면 다음 프레임에 보인다.
+    const { wash } = CAMCORDER;
+    u.uMargin.value = CAMCORDER.margin;
+    u.uGrain.value.set(CAMCORDER.grain, CAMCORDER.grainPixels);
+    u.uScanline.value = CAMCORDER.scanline;
+    u.uVignette.value = CAMCORDER.vignette;
+    u.uWash.value.set(...wash.color, wash.amount);
+    u.uFlicker.value = CAMCORDER.flicker;
+    u.uExposureKick.value = CAMCORDER.exposureKick;
   }
 
   private fitScreen(renderer: WebGLRenderer): void {

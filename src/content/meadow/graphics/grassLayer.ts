@@ -17,6 +17,7 @@ import type { Vec3 } from '../../../engine/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import type { WindFrame } from '../objects/wind';
+import { TUNED } from '../tuning';
 import { meadowTerrainGlsl } from './terrainGlsl';
 
 /** 잎 하나의 마디 수. 마디마다 정점 두 개, 끝에 하나다. 키가 커서 휜 모양이 매끄럽도록 5마디다. */
@@ -25,16 +26,10 @@ const SEGMENTS = 5;
 /**
  * 잎의 모양. 키는 캐릭터 몸(중심 높이 약 1.3)에 닿는 풀숲 높이다 (2026-11-28 사용자 요청, 0.35~0.8에서 키움).
  * `pushReach`는 몸이 잎을 눕히는 수평 거리(몸 반지름의 배수)로, 캐릭터 둘레가 풀숲 속에서 트여 보이게 한다.
+ * 잎 색의 채도(`saturation`)는 흐린 날의 회색 빛에 맞춰 낮춘다. 먼 잎이 녹아드는 땅 색도 같이 낮춘다.
+ * 값은 튜닝(`tuning.ts`의 grass: 키·폭·밀어내기·색·채도·녹는 거리)이고, 층이 프레임마다 uniform으로 옮긴다.
  */
-export const GRASS_BLADE = {
-  height: [0.9, 1.6] as const,
-  tallChance: 0.12,
-  tallHeight: [1.8, 2.5] as const,
-  width: [0.06, 0.11] as const,
-  pushReach: 1.6,
-  /** 잎 색의 채도 (1이면 그대로). 흐린 날의 회색 빛에 맞춰 낮춘다. 먼 잎이 녹아드는 땅 색도 같이 낮춘다. */
-  saturation: 0.7,
-};
+export const GRASS_BLADE = TUNED.grass;
 
 /**
  * 잔디 격자. 가까울수록 촘촘하고, 멀수록 성기고 잎이 넓다. 이웃 격자는 카메라 거리 `band`로 몫을 나눠 맞물린다.
@@ -46,8 +41,7 @@ export const GRASS_RINGS = [
   { spacing: 1.0, size: 220, ahead: 90, band: [46, 54, 110, 130], widthScale: 6 },
 ] as const;
 
-/** 카메라 수평 거리: 이 사이에서 잎 색이 땅 색으로 녹아든다. 그 너머는 안개가 땅과 함께 덮는다. */
-const COLOR_FADE: readonly [number, number] = [80, 130];
+/** 카메라 수평 거리(`GRASS_BLADE.colorFade`): 이 사이에서 잎 색이 땅 색으로 녹아든다. 그 너머는 안개가 땅과 함께 덮는다. */
 
 /** 밑동에서 끝으로 가며 가늘어지는 잎 하나 */
 function bladeGeometry(): InstancedBufferGeometry {
@@ -100,11 +94,13 @@ export class GrassLayer implements RenderLayer {
           uGridSize: { value: ring.size },
           uBand: { value: new Vector4(...ring.band) },
           uWidthScale: { value: ring.widthScale },
-          uHeight: { value: new Vector4(...GRASS_BLADE.height, ...GRASS_BLADE.tallHeight) },
-          uTallChance: { value: GRASS_BLADE.tallChance },
-          uWidth: { value: new Vector2(...GRASS_BLADE.width) },
-          uPushReach: { value: GRASS_BLADE.pushReach },
-          uSaturation: { value: GRASS_BLADE.saturation },
+          uHeight: { value: new Vector4() },
+          uTallChance: { value: 0 },
+          uWidth: { value: new Vector2() },
+          uPushReach: { value: 0 },
+          uSaturation: { value: 0 },
+          uRootColor: { value: new Vector3() },
+          uTipColor: { value: new Vector3() },
           uTime: { value: 0 },
           uSwellTime: { value: 0 },
           uWindDir: { value: new Vector2(1, 0) },
@@ -116,7 +112,7 @@ export class GrassLayer implements RenderLayer {
           uSkyColor: { value: new Vector3() },
           uGroundColor: { value: new Vector3() },
           uFadeColor: { value: new Vector3() },
-          uColorFade: { value: new Vector2(...COLOR_FADE) },
+          uColorFade: { value: new Vector2() },
           uFogColor: { value: new Vector3() },
           uFogRange: { value: new Vector2() },
         },
@@ -164,6 +160,16 @@ export class GrassLayer implements RenderLayer {
       u.uSwellTime.value = this.swellTime;
       u.uFogColor.value.fromArray(environment.background);
       u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
+      // 튜닝 값 (편집기에서 바꾸면 다음 프레임에 보인다)
+      const blade = GRASS_BLADE;
+      u.uHeight.value.set(blade.height[0], blade.height[1], blade.tallHeight[0], blade.tallHeight[1]);
+      u.uTallChance.value = blade.tallChance;
+      u.uWidth.value.fromArray(blade.width);
+      u.uPushReach.value = blade.pushReach;
+      u.uSaturation.value = blade.saturation;
+      u.uRootColor.value.fromArray(blade.rootColor);
+      u.uTipColor.value.fromArray(blade.tipColor);
+      u.uColorFade.value.fromArray(blade.colorFade);
       const wind = this.wind;
       if (wind) {
         u.uTime.value = wind.time;

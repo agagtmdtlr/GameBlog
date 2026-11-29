@@ -88,7 +88,13 @@ export type ParamValue<P extends Param> = P extends BoolParam
     ? number
     : P extends SelectParam
       ? string
-      : number[];
+      : P['type'] extends 'vec2'
+        ? [number, number]
+        : P['type'] extends 'vec4'
+          ? [number, number, number, number]
+          : P['type'] extends 'vec3' | 'color'
+            ? [number, number, number]
+            : number[];
 
 export type PageValues<S extends ShaderPage> = { [K in keyof S['params']]: ParamValue<S['params'][K]> };
 export type TuningValues<P extends ShaderPages> = { [K in keyof P]: PageValues<P[K]> };

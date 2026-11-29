@@ -10,6 +10,9 @@ uniform vec3 uSkyColor;
 uniform vec3 uGroundColor;
 uniform float uTime;
 uniform float uSaturation;
+// 화면 밝기, 화면 빛이 테·몸통 앞면에 번지는 세기 (튜닝 skyTv.screenGlow, spill)
+uniform float uScreenGlow;
+uniform float uSpill;
 uniform vec3 uFogColor;
 uniform vec2 uFogRange;
 
@@ -26,8 +29,6 @@ out vec4 fragColor;
 
 const float PI = 3.14159265;
 // 화면이 내는 빛의 세기와, 그 빛이 앞면에 번지는 세기
-const float SCREEN_GLOW = 1.5;
-const float SPILL = 0.55;
 const vec3 TOON_EDGES = vec3(0.06, 0.32, 0.68);
 const vec3 TOON_STEPS = vec3(0.4, 0.35, 0.25);
 
@@ -80,7 +81,7 @@ void main() {
     float picture = 0.75 + 0.25 * sin(uv.x * 2.6 + vPhase * 4.0 + uTime * 0.4) * sin(uv.y * 2.1 - vPhase * 2.0 - uTime * 0.25);
     float scan = 0.82 + 0.18 * sin(vLocal.y * 520.0);
     float vignette = 1.0 - 0.35 * dot(uv * uv, vec2(0.7, 0.9));
-    color = color * 0.4 + vSignal * SCREEN_GLOW * picture * scan * vignette * (0.8 + 0.2 * noise) + vSignal * band * 0.25;
+    color = color * 0.4 + vSignal * uScreenGlow * picture * scan * vignette * (0.8 + 0.2 * noise) + vSignal * band * 0.25;
   } else {
     // 화면 빛이 앞면에 번진다. 화면 유리에서 멀수록 약해지고, 앞면 근처에서만, 화면을 향한 면일수록 밝다.
     vec2 outside = max(abs(vLocal.xy - SCREEN_CENTER.xy) - SCREEN_HALF, 0.0);
@@ -89,7 +90,7 @@ void main() {
     vec3 n = normalize(vLocalNormal);
     vec3 toScreen = normalize(vec3(SCREEN_CENTER.xy, SCREEN_CENTER.z + 0.08) - vLocal);
     float facing = 0.25 + 0.75 * max(dot(n, toScreen), 0.0);
-    color += vSignal * SPILL * falloff * front * facing;
+    color += vSignal * uSpill * falloff * front * facing;
   }
 
   vec3 outColor = linearToSrgb(acesFilm(color));

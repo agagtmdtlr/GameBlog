@@ -11,6 +11,7 @@ import { growScale, SKY_TVS, SkyTvField, skyTvAt } from './objects/skyTvs';
 import { Wind, windDirection, windStrength, WIND } from './objects/wind';
 import { FIRST_PERSON, FirstPersonCamera } from './firstPersonCamera';
 import { MEADOW_SPAWN, MeadowWorld } from './world';
+import { MEADOW_TUNING } from './tuning';
 
 describe('초원 땅', () => {
   it('땅 위의 점이 캐릭터가 걷는 땅의 높이와 맞는다', () => {
@@ -453,5 +454,11 @@ describe('렌즈 왜곡', () => {
     expect(lensSourceScale(0.25) / lensSourceScale(0)).toBeLessThan(1.01);
     // 가장자리는 확실히 눌린다.
     expect(lensSourceScale(1) / lensSourceScale(0)).toBeCloseTo(1 + CAMCORDER.lens.edge, 9);
+  });
+});
+
+describe('초원 튜닝', () => {
+  it('저장된 tuning.json이 스키마와 맞는다', () => {
+    expect(MEADOW_TUNING.problems).toEqual([]);
   });
 });

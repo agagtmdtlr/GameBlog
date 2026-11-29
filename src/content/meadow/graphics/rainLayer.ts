@@ -87,6 +87,14 @@ export class RainLayer implements RenderLayer {
 
     const u = this.object.material.uniforms;
     u.uCameraPos.value.fromArray(camera.position);
+    // 튜닝 값(`tuning.ts`의 rain)은 편집기에서 바꾸면 다음 프레임에 보인다.
+    this.object.geometry.instanceCount = RAIN.count;
+    u.uBoxMin.value.set(-RAIN.radius, -RAIN.below, -RAIN.radius);
+    u.uBoxSize.value.set(size, height, size);
+    u.uFallJitter.value = RAIN.fallJitter;
+    u.uStreakSeconds.value = RAIN.streakSeconds;
+    u.uWidth.value = RAIN.width;
+    u.uOpacity.value = RAIN.opacity;
     u.uFall.value = this.fall;
     u.uDrift.value.copy(this.drift);
     u.uVelocity.value.fromArray(velocity);

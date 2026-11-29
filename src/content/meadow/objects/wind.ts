@@ -1,23 +1,42 @@
+import { TUNED } from '../tuning';
+
+const env = TUNED.environment;
+
 /**
  * 초원에 부는 바람. 방향이 천천히 흔들리고, 세기가 잦아들었다 거세지기를 되풀이한다.
  * 센 바람의 물결(돌풍 띠)이 바람 방향으로 초원을 훑고 지나가며 잔디를 눕힌다.
  * GPU 없이 시간만으로 정하므로 같은 시간이면 늘 같은 바람이다.
+ * 값은 튜닝(`tuning.ts`의 environment `wind…`)을 읽는다.
  */
 export const WIND = {
   /** 바람이 불어 가는 기본 방향 (수평 각도, 라디안. 0이 +X, π/2가 +Z) */
-  heading: -2.2,
+  get heading() {
+    return env.windHeading;
+  },
   /** 방향이 기본 방향에서 오가는 폭과 주기(초) */
-  headingSwing: 0.6,
-  headingPeriod: 90,
+  get headingSwing() {
+    return env.windHeadingSwing;
+  },
+  get headingPeriod() {
+    return env.windHeadingPeriod;
+  },
   /** 가장 잔잔할 때와 가장 거셀 때의 세기 (0~1) */
-  calm: 0.12,
-  peak: 1,
+  get calm() {
+    return env.windCalm;
+  },
+  get peak() {
+    return env.windPeak;
+  },
   /** 바람이 불었다 잦아드는 두 겹의 주기(초) */
-  cycles: [21, 34] as const,
+  get cycles(): readonly [number, number] {
+    return env.windCycles as [number, number];
+  },
   /** 첫 화면에서 바람이 불고 있도록 시작 시간을 당긴다. */
   startTime: 5,
   /** 돌풍 띠가 나아가는 빠르기 (단위/초). 바람이 셀수록 빠르다. */
-  gustSpeed: [4, 11] as const,
+  get gustSpeed(): readonly [number, number] {
+    return env.windGustSpeed as [number, number];
+  },
 };
 
 /** 렌더러에 넘기는 한 프레임의 바람 */

@@ -19,13 +19,13 @@ import type { Vec3 } from '../../../engine/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import { LIGHTNING, type LightningStrike } from '../objects/lightning';
+import { TUNED } from '../tuning';
 
-/** 번개 줄기 심과 번짐의 폭 */
-const BOLT_WIDTH: [number, number] = [0.6, 5];
-/** 구름 속 번쩍임의 크기 (반지름) */
-const CLOUD_GLOW_SIZE = 45;
-/** 번개 밝기를 화면 빛으로 바꾸는 몫. 첫 번쩍임에서 1을 넘겨 심이 하얗게 타게 한다. */
-const FLASH_GAIN = 2;
+/**
+ * 줄기 심과 번짐의 폭(boltWidth), 구름 속 번쩍임의 반지름(cloudGlowSize)과 세기(cloudGlow),
+ * 번개 밝기를 화면 빛으로 바꾸는 몫(flashGain, 첫 번쩍임에서 1을 넘겨 심이 하얗게 타게 한다)은 튜닝(`tuning.ts`의 lightning)이다.
+ */
+const tuned = TUNED.lightning;
 
 /** 선형 RGB를 화면 출력값(sRGB)으로 */
 const srgb = (v: number): number => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
@@ -88,7 +88,7 @@ export class LightningLayer implements RenderLayer {
   private flash = 0;
 
   constructor() {
-    const color = new Vector3(...toSrgb(LIGHTNING.color));
+    const color = { value: new Vector3(...toSrgb(LIGHTNING.color)) };
     const cameraPos = { value: new Vector3() };
     const flash = { value: 0 };
     const blend = { side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending } as const;
@@ -101,8 +101,8 @@ export class LightningLayer implements RenderLayer {
         fragmentShader: lightningFrag,
         uniforms: {
           uCameraPos: cameraPos,
-          uWidth: { value: new Vector2(...BOLT_WIDTH) },
-          uColor: { value: color },
+          uWidth: { value: new Vector2(...tuned.boltWidth) },
+          uColor: color,
           uFlash: flash,
           uFogRange: { value: new Vector2() },
         },
@@ -124,9 +124,10 @@ export class LightningLayer implements RenderLayer {
         uniforms: {
           uCameraPos: cameraPos,
           uCenter: { value: new Vector3() },
-          uSize: { value: CLOUD_GLOW_SIZE },
-          uColor: { value: color },
+          uSize: { value: tuned.cloudGlowSize },
+          uColor: color,
           uFlash: flash,
+          uGlow: { value: tuned.cloudGlow },
         },
         ...blend,
       }),
@@ -155,9 +156,14 @@ export class LightningLayer implements RenderLayer {
     const u = this.bolt.material.uniforms;
     u.uCameraPos.value.fromArray(camera.position);
     // 제곱근으로 줄기가 장면 빛보다 조금 더 오래 남아 눈에 걸린다.
-    u.uFlash.value = Math.sqrt(this.flash) * FLASH_GAIN;
+    u.uFlash.value = Math.sqrt(this.flash) * tuned.flashGain;
+    u.uWidth.value.fromArray(tuned.boltWidth);
+    u.uColor.value.fromArray(toSrgb(LIGHTNING.color));
     u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    this.cloudGlow.material.uniforms.uCenter.value.fromArray(strike.cloud);
+    const g = this.cloudGlow.material.uniforms;
+    g.uCenter.value.fromArray(strike.cloud);
+    g.uSize.value = tuned.cloudGlowSize;
+    g.uGlow.value = tuned.cloudGlow;
   }
 
   dispose(): void {

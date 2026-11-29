@@ -2,7 +2,7 @@
 
 각 콘텐츠(씬·미니 게임)의 셰이더 파라미터를 실행 중인 화면에서 바꿔 보고, 마음에 들면 저장소 파일에 저장하는 편집 환경의 개발 계획이다.
 
-- **상태:** 설계 확정 (2026-11-29). 화면 구상(왼쪽 콘텐츠, 오른쪽 셰이더 한 장씩 넘기는 패널)을 반영했고, "9. 결정"의 D1~D9를 사용자가 제안대로 정했다 (2026-11-29). 단계 0~2를 마쳤고 다음은 단계 3(초원)이다 (단계 1: 2026-11-29, `lib/tuning/`, `tools/tuning/` / 단계 2: 2026-11-29, `src/editor/`).
+- **상태:** 설계 확정 (2026-11-29). 화면 구상(왼쪽 콘텐츠, 오른쪽 셰이더 한 장씩 넘기는 패널)을 반영했고, "9. 결정"의 D1~D9를 사용자가 제안대로 정했다 (2026-11-29). 단계 0~3을 마쳤고 다음은 단계 4(행성)이다 (단계 1: 2026-11-29, `lib/tuning/`, `tools/tuning/` / 단계 2: 2026-11-29, `src/editor/` / 단계 3: 2026-11-29, 초원).
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "컨셉", "구조", [rules/shading.md](../rules/shading.md), [rules/threejs.md](../rules/threejs.md)
 - **관련 분석:** [analysis/architecture.md](../analysis/architecture.md)(엔진·콘텐츠 계층, `ShaderSpec`, `RenderLayer`), [analysis/shading.md](../analysis/shading.md)(공용 셰이더), [analysis/meadow.md](../analysis/meadow.md)(셰이더가 가장 많은 씬)
 - **이름(제안):** 튜닝 편집기. 공용 모듈 `src/lib/tuning/`, 편집기 화면 `src/editor/`, 저장 파일 `tuning.json`
@@ -180,7 +180,7 @@ npm run dev (작업 워크트리에서)
 | 0 | D1~D9 결정, 이 계획서 고치기 (2026-11-29 완료) | "9. 결정"이 모두 정해짐 |
 | 1 | `lib/tuning/` (스키마·값 객체·등록부·`onChange`), 저장 플러그인, 테스트 (2026-11-29 완료, 아래 "단계 1 결과") | `npm run test:only shared`, `npm run build` 통과 |
 | 2 | `src/editor/`: 왼쪽 콘텐츠·오른쪽 패널로 나눈 화면, 한 장씩 넘기는 패널(머리줄·바로 가기·주소 기억), 값 조절·저장, `main.ts` 개발 전용 불러오기, 계층 규칙 (2026-11-29 완료, 아래 "단계 2 결과") | 시험용 페이지 두 장으로 엔진 씬과 미니 게임 하나씩에서 화면이 나뉘고, 넘기기·저장이 파일에 남음 |
-| 3 | **초원으로 시범**: 잔디·바람·땅·안개·렌즈·캠코더부터, 다음 하늘 텔레비전·비·번개·거인. ③은 uniform으로 바꾸고 ④는 층 다시 만들기 | 옮기기 전과 같은 화면, 값 바꾸기·저장이 모두 됨 |
+| 3 | **초원으로 시범**: 잔디·바람·땅·안개·렌즈·캠코더부터, 다음 하늘 텔레비전·비·번개·거인. ③은 uniform으로 바꾸고 ④는 층 다시 만들기 (2026-11-29 완료, 아래 "단계 3 결과") | 옮기기 전과 같은 화면, 값 바꾸기·저장이 모두 됨 |
 | 4 | 행성: 해·하늘·땅 색(`Environment`), 비눗방울, 지형 색 | 같음 |
 | 5 | 미니 게임: 색칠 놀이(칠하기·하늘·빛줄기·외곽선), 뱀, 타워 뱀(공용 툰·외곽선 옵션을 공유 uniform으로), 체스(색·외곽선) | 같음 |
 | 6 | 편의: 이 셰이더가 그리는 것 보기, 원문 파일 열기, A/B 비교, 프리셋, 화면 찍기(미리 보기 최신화와 잇기, D6) | 필요할 때 |
@@ -232,6 +232,26 @@ npm run dev (작업 워크트리에서)
 | 배포 빌드 | `dist/`에 편집기 코드(`te-resizer`, `tuningEditor`) 없음 |
 
 시험으로 쓴 `tuning.json` 두 개는 지웠다. 확인하지 않은 것: 실제 터치 기기의 조이스틱, 패널 경계 끌기를 손으로 해 보기, 실제 콘텐츠 값이 화면에 바로 반영되는 것(단계 3에서 콘텐츠를 옮기며 확인).
+
+### 단계 3 결과 (2026-11-29)
+
+초원의 보이는 값 80개를 셰이더 11장으로 옮겼다. 기본값은 옛 상수와 같아 화면은 그대로다 (`updated`, 미리 보기 그대로).
+
+| 페이지 | 옮긴 값 | 읽는 곳 |
+|---|---|---|
+| 환경 (공용) | 해 방향·햇빛·앰비언트·하늘색·안개 거리·땅 색, 바람(방향·흔들림·세기·주기·돌풍 빠르기), 번개 빛(색·더하는 세기·방향 기울기) | `world.ts`의 `MEADOW_ENVIRONMENT`(게터), `objects/wind.ts`의 `WIND`, `objects/lightning.ts`의 `LIGHTNING` |
+| 땅 | 너울 세기 (`reload`) | `objects/meadowTerrain.ts`의 `MEADOW.swellStrength` |
+| 잔디 | 잎 키·긴 잎·폭·눕히는 거리, 밑동·끝 색(GLSL `const` → uniform), 채도, 땅 색으로 녹는 거리 | `graphics/grassLayer.ts`의 `GRASS_BLADE`, `shaders/grass.frag` |
+| 하늘 텔레비전 / 빛 번짐 / 매단 줄 | 부품 색(정점 색을 다시 칠함), 채도, 화면 밝기·앞면 번짐 / 번짐 세기 / 길이·굵기·최소 픽셀·색 | `graphics/skyTvLayer.ts`, `shaders/skyTv.frag`, `skyTvGlow.frag` |
+| 거인 | 몸 색, 안개 몫, 사라지는 거리 | `graphics/giantLayer.ts`, `shaders/giant.frag` |
+| 번개 | 간격, 줄기 확률·폭, 밝기 몫, 구름 번쩍임 크기·세기 | `objects/lightning.ts`, `graphics/lightningLayer.ts`, `shaders/lightningGlow.frag` |
+| 비 | 수, 상자 크기, 떨어지는·밀리는 빠르기, 줄기 길이·폭, 불투명도, 밝기 | `objects/rain.ts`의 `RAIN`, `graphics/rainLayer.ts` |
+| 캠코더 화면 / 렌즈 후처리 | 그레인·주사선·비네트·바랜 색·떨림·여백·노출 튐·REC 깜빡임 / 왜곡·색 번짐·빗방울 | `objects/camcorder.ts`의 `CAMCORDER`, `graphics/camcorderLayer.ts`, `graphics/lensGraphics.ts` |
+
+- 옮긴 방식: 옛 상수 객체를 튜닝 값을 읽는 게터로 바꿔 쓰는 곳은 그대로 두고, 한 번만 넣던 uniform은 층의 `update()`에서 매 프레임 넣는다. GLSL `const`는 uniform이 됐다.
+- `lib/tuning/schema.ts`: `vec2`·`vec3`·`color`·`vec4` 값의 타입을 튜플(`[number, number, number]` 등)로 좁혀 `Vec3`로 바로 쓸 수 있게 했다.
+- 옮기지 않은 것: 툰 음영 경계·단계(`TOON_EDGES`, `TOON_STEPS`), 잔디의 마른·찬 기운과 꽃 색, 텔레비전 방송 빛(`tvSignal.glsl`), HUD 도형, 잔디 격자(`GRASS_RINGS`), 텔레비전 스폰·거인·번개 모양 같은 배치 값.
+- 확인: `npm run test:only meadow`(튜닝 문제 없음 검사 추가), `npm run test:only shared`, `npm run build`(배포에 편집기 없음). 브라우저에서 옮기기 전(`main`)과 뒤 화면이 같고 콘솔 오류 없음. 편집기 11장이 모두 열리고, 잔디 채도 0 → 잔디가 바로 회색, 텔레비전 몸통 빨강·비네트·안개 끝을 바꾸면 바로 보이고, 저장이 `tuning.json`에 써짐(되돌려 기본값과 같음을 확인).
 
 ## 8. 위험과 대응
 

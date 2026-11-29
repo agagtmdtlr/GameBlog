@@ -45,6 +45,13 @@ export class LensPostProcess implements PostProcess {
 
   /** 빗방울이 따라가는 시각 (씬 시간, 초) */
   setTime(time: number): void {
-    this.uniforms.uTime.value = time;
+    const u = this.uniforms;
+    u.uTime.value = time;
+    // 튜닝 값(`tuning.ts`의 lens)은 편집기에서 바꾸면 다음 프레임에 보인다.
+    const { lens, drops } = CAMCORDER;
+    u.uEdge.value = lens.edge;
+    u.uChroma.value = lens.chroma;
+    u.uBead.value = [drops.blur, drops.density, drops.chance, drops.refraction];
+    u.uBeadLayers.value = drops.layers;
   }
 }
