@@ -25,6 +25,7 @@
 | `content/planet/graphics/bubbleLayer.ts` | `BubbleLayer`. 엔진의 `RenderLayer`라 씬이 `graphics.addLayer`로 등록한다. 반지름 1인 `SphereGeometry(1, 40, 24)`의 `InstancedBufferGeometry`와 인스턴스 속성 `iCenter`, `iRadius`, `iSwirl` |
 | `engine/render/renderer.ts` | 등록된 콘텐츠 층을 빌보드 뒤에 더한 순서대로 그린다 |
 | `content/planet/shaders/bubble.vert`, `content/planet/shaders/bubble.frag` | 방울 셰이더 |
+| `content/planet/tuning.ts`, `tuning.json` | 셰이더 세기·색(막·바깥 띠·안쪽 면 몫, 두 창의 세기·색, 반짝임, 해 하이라이트 색·세기·날카로움). 편집기 "비눗방울" 페이지에서 바꾼다 |
 | `content/planet/index.ts` | `frame()`에서 `world.buildBubbles(alpha)`를 `BubbleLayer.set`으로 넘긴다 (2026-11-24, 그 전에는 `FrameData.bubbles`였다) |
 
 ## 그리기

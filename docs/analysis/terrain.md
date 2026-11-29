@@ -13,7 +13,7 @@
 | 언덕 수·크기·높이, 잔물결, 평평하게 둘 곳의 폭 | `content/planet/objects/terrain.ts`의 `TERRAIN_SHAPE` |
 | 지형물 수·간격, 시드 | `content/planet/objects/terrain.ts`의 `PROP_LAYOUT` |
 | 지형물 크기 범위와 충돌 캡슐 | `content/planet/objects/terrain.ts`의 `buildProp` |
-| 지형물 색 | `content/planet/objects/terrain.ts`의 `DREAM_PALETTE` (sRGB 16진) |
+| 지형물 색(파스텔 8색)·거칠기, 땅 바탕 색·거칠기 | 편집기(개발 서버 `?scene=planet&edit`)의 "툰 (엔진)" 페이지, 값은 `content/planet/tuning.json`, 이름·범위·기본값은 `content/planet/tuning.ts`. `DREAM_PALETTE`(`objects/terrain.ts`)는 그 색 배열을 가리킨다 |
 | 언덕(`mound`)·기둥(`pillar`) 메시 단면 | `content/planet/shapes/dreamShape.ts` |
 | 땅의 파스텔 물결, 지형물의 아래→위 색 변화, 가장자리 빛, 밤 빛 | `engine/render/shaders/toon.frag`의 `PATTERN_DREAMY`, `PATTERN_GRADIENT` |
 | 땅 메시의 정점 간격 | `content/planet/graphics/meshes.ts`의 `TERRAIN_DETAIL` |

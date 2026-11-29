@@ -5,6 +5,21 @@ precision highp float;
 
 uniform vec3 uCameraPos;
 uniform vec3 uLightDir;
+// 아래 값은 튜닝(tuning.ts의 bubble)이다.
+// 막 세기, 바깥 띠 세기, 안쪽 면 몫
+uniform vec3 uFilm;
+// 왼쪽 위·오른쪽 아래 창의 세기와 안쪽·가장자리 색
+uniform float uPaneA;
+uniform vec3 uPaneAInner;
+uniform vec3 uPaneAOuter;
+uniform float uPaneB;
+uniform vec3 uPaneBInner;
+uniform vec3 uPaneBOuter;
+// 창 모서리 반짝임 세기 (오른쪽 아래는 1/1.2)
+uniform float uSparkle;
+// 해 하이라이트 색과 (세기, 날카로움)
+uniform vec3 uHighlightColor;
+uniform vec2 uHighlight;
 
 in vec3 vNormal;
 in vec3 vViewNormal;
@@ -60,8 +75,8 @@ void main() {
 
   // 프레넬: 가운데는 비고 가장자리가 밝다. 맨 바깥에는 가는 띠가 한 번 더 빛난다.
   float fresnel = 0.03 + 0.97 * pow(rim, 3.0);
-  vec3 color = film * fresnel * 1.6;
-  color += film * smoothstep(0.86, 0.97, rim) * (1.0 - smoothstep(0.985, 1.0, rim)) * 1.2;
+  vec3 color = film * fresnel * uFilm.x;
+  color += film * smoothstep(0.86, 0.97, rim) * (1.0 - smoothstep(0.985, 1.0, rim)) * uFilm.y;
 
   if (front) {
     vec2 p = nv.xy;
@@ -69,18 +84,18 @@ void main() {
     float paneA = windowPane(p, 2.25, 0.42, 0.42, 0.8);
     float paneB = windowPane(p, -0.75, 0.5, 0.4, 0.78);
     float rimGlow = smoothstep(0.3, 0.85, length(p));
-    color += paneA * mix(vec3(0.05, 0.25, 0.9), vec3(0.3, 0.9, 1.2), rimGlow) * 0.55;
-    color += paneB * mix(vec3(0.15, 0.6, 0.08), vec3(0.6, 1.1, 0.5), rimGlow) * 0.45;
+    color += paneA * mix(uPaneAInner, uPaneAOuter, rimGlow) * uPaneA;
+    color += paneB * mix(uPaneBInner, uPaneBOuter, rimGlow) * uPaneB;
     // 창 모서리의 반짝임
-    color += vec3(1.0, 0.97, 0.9) * sparkle(p, vec2(-0.35, 0.33), 0.09) * 1.2;
-    color += vec3(0.95, 1.0, 0.9) * sparkle(p, vec2(0.36, -0.22), 0.07);
+    color += vec3(1.0, 0.97, 0.9) * sparkle(p, vec2(-0.35, 0.33), 0.09) * uSparkle;
+    color += vec3(0.95, 1.0, 0.9) * sparkle(p, vec2(0.36, -0.22), 0.07) * (uSparkle / 1.2);
 
     // 해가 비치는 날카로운 하이라이트
     vec3 R = reflect(-V, N);
-    color += vec3(1.0, 0.95, 0.85) * pow(max(dot(R, uLightDir), 0.0), 600.0) * 3.0;
+    color += uHighlightColor * pow(max(dot(R, uLightDir), 0.0), uHighlight.y) * uHighlight.x;
   } else {
     // 안쪽 면은 너머의 가장자리만 은은하게 비친다.
-    color *= 0.45;
+    color *= uFilm.z;
   }
 
   fragColor = vec4(linearToSrgb(acesFilm(color)), 1.0);

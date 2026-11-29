@@ -30,6 +30,7 @@ import { FloatingAstronaut } from './objects/astronaut';
 import { Satellite, SATELLITE_ORBIT_EMISSIVE, type SatellitePart } from './objects/satellite';
 import { BubbleBelt, type BubbleFrame } from './objects/bubbleBelt';
 import { PLANET, surfaceDirection } from './planet';
+import { TUNED } from './tuning';
 import { DREAM_PROPS, PROP_COLLIDERS, TERRAIN, type DreamProp } from './objects/terrain';
 import { groundRadius, type Obstacle } from '../../engine/physics/collision';
 import { separateBodies, Wanderer, type Random } from '../common/character/npc';
@@ -59,10 +60,11 @@ type DrawItem = EngineDrawItem<Material>;
 /** 행성의 꼭대기에서 시작한다. */
 const SPAWN: Vec3 = [0, PLANET.radius + PLAYER_RADIUS, 0];
 
-/** 행성 땅의 바탕 색 (선형 RGB). 셰이더(`SurfacePattern.Dreamy`)가 여기에 파스텔 물결을 곱한다. */
-const PLANET_COLOR: Vec3 = [0.95, 0.95, 0.95];
-/** 지형물의 거칠기. 은은한 하이라이트가 남는다. */
-const PROP_ROUGHNESS = 0.6;
+/**
+ * 행성 땅의 바탕 색(선형 RGB, 셰이더 `SurfacePattern.Dreamy`가 여기에 파스텔 물결을 곱한다)과 거칠기,
+ * 지형물의 거칠기(은은한 하이라이트가 남는다)는 튜닝(`tuning.ts`의 toon)이다.
+ */
+const tunedToon = TUNED.toon;
 /** 캐릭터의 색 (선형 RGB, sRGB #FCC812) */
 const PLAYER_COLOR: Vec3 = [0.973, 0.578, 0.006];
 export interface NpcSpec {
@@ -109,16 +111,33 @@ const SURFACE_OBSTACLES: readonly Obstacle[] = [
   ...PROP_COLLIDERS,
 ];
 
-/** 조명 환경. `lightDirection`은 시작할 때의 해 방향이고, 플레이 중에는 `World.environment`가 해를 따라 바꾼다. */
+const env = TUNED.environment;
+
+/**
+ * 조명 환경. `lightDirection`은 시작할 때의 해 방향이고, 플레이 중에는 `World.environment`가 해를 따라 바꾼다.
+ * 빛 색은 튜닝 값(`tuning.ts`의 environment)을 읽는다. 펼쳐 복사하면(`{ ...STUDIO_ENVIRONMENT }`) 그 순간의 값이 된다.
+ */
 export const STUDIO_ENVIRONMENT: Environment = {
   // 기본 시점에서 그림자가 구의 앞쪽 옆으로 떨어져 잘 보이는 방향
-  lightDirection: normalize([0.6, 0.72, -0.28]),
-  lightColor: [2.75, 2.65, 2.5],
-  skyColor: [0.62, 0.64, 0.68],
-  groundColor: [0.3, 0.29, 0.28],
+  get lightDirection() {
+    return normalize(env.lightDirection);
+  },
+  get lightColor() {
+    return env.lightColor;
+  },
+  get skyColor() {
+    return env.skyColor;
+  },
+  get groundColor() {
+    return env.groundColor;
+  },
   // 달빛은 해보다 훨씬 약하고 푸르다. 밤 앰비언트도 푸른 쪽으로 어둡게 둔다.
-  moonColor: [0.34, 0.46, 0.8],
-  nightAmbient: [0.1, 0.14, 0.26],
+  get moonColor() {
+    return env.moonColor;
+  },
+  get nightAmbient() {
+    return env.nightAmbient;
+  },
   background: [0, 0, 0],
   shadowRadius: 24,
 };
@@ -181,7 +200,7 @@ function propDrawItems(prop: DreamProp): DrawItem[] {
     drawItemFromModel(
       part.mesh,
       part.model,
-      material(part.color, PROP_ROUGHNESS, { pattern: SurfacePattern.Gradient, receivesOccluder: true }),
+      material(part.color, tunedToon.propRoughness, { pattern: SurfacePattern.Gradient, receivesOccluder: true }),
       prop.shape !== 'pebble',
     ),
   );
@@ -268,11 +287,13 @@ export class World {
 
   buildDrawList(alpha: number): DrawItem[] {
     const sunPosition = this.sun.position(alpha);
+    // 지형물 그리기 항목은 한 번 만들어 두므로, 편집기에서 바꾼 거칠기를 여기서 옮긴다. 색은 튜닝 배열을 쥐고 있다.
+    for (const item of PROP_DRAW_ITEMS) item.material.roughness = tunedToon.propRoughness;
     const items: DrawItem[] = [
       drawItemFromModel(
         'terrain',
         mat4Identity(),
-        material(PLANET_COLOR, 0.8, {
+        material(tunedToon.planetColor, tunedToon.planetRoughness, {
           pattern: SurfacePattern.Dreamy,
           receivesOccluder: true,
         }),
