@@ -43,7 +43,7 @@
 - 메인 페이지(`src/home/`)는 `engine/`과 `content/`를 가져오지 않고 씬을 id로만 가리킨다. 씬은 주소 `?scene=<id>`로 연다.
 - 행성 캐릭터 엔진의 틀(캐릭터 이동, 시작·일시 정지 화면)에 맞지 않는 놀이는 엔진을 거치지 않는 미니 게임(`src/games/<게임>/`)으로 둔다. 주소 `?game=<id>`로 열고, `main.ts`만 게임을 가져온다. 게임은 `engine/`, `content/`, `home/`, 다른 게임을 가져오지 않고, three.js는 게임의 `graphics/`에서만 쓴다 ([analysis/coloring.md](../analysis/coloring.md)).
 - 여러 곳이 함께 쓰는 기능은 `src/lib/<기능>/`에 둔다. 셰이더는 공용 셰이더 엔진(`lib/shading/`)을 먼저 쓴다 ([shading.md](shading.md)). `lib/`은 `engine/`, `content/`, `home/`을 가져오지 않고, 누구나 `lib/`을 가져올 수 있다. 오림 글자(`lib/ransomText/`)는 영어만 지원한다 (2026-11-24 사용자 결정).
-- 콘텐츠의 보이는 모습을 정하는 값(셰이더 값과 그 값을 만드는 색·크기·개수·시야, 게임 규칙 수치는 빼고)은 튜닝(`lib/tuning/`)으로 옮겨 간다: 종류·범위는 콘텐츠의 `tuning.ts`에 셰이더 페이지별로, 값은 콘텐츠 폴더의 `tuning.json`에 둔다. 편집기는 개발 서버 전용이다 (2026-11-29 사용자 결정, [plans/shaderEditor.md](../plans/shaderEditor.md)). 튜닝 저장 경로(`tools/tuning/`)는 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`만 고쳐 쓴다.
+- 콘텐츠의 보이는 모습을 정하는 값(셰이더 값과 그 값을 만드는 색·크기·개수·시야, 게임 규칙 수치는 빼고)은 튜닝(`lib/tuning/`)으로 옮겨 간다: 종류·범위는 콘텐츠의 `tuning.ts`에 셰이더 페이지별로, 값은 콘텐츠 폴더의 `tuning.json`에 둔다. 편집기는 개발 서버 전용이다 (2026-11-29 사용자 결정, [plans/shaderEditor.md](../plans/shaderEditor.md)). 튜닝 저장 경로(`tools/tuning/`)는 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`만 고쳐 쓴다. 편집기(`src/editor/`)는 `lib/`만 가져오고(three.js 패키지에서는 패널 UI `lil-gui`만), `main.ts`만 `import.meta.env.DEV`일 때 편집기를 불러온다. 배포 빌드에 편집기가 들어가지 않는다.
 - 위 가져오기 규칙은 `src/layers.test.ts`가 검사한다.
 
 ## 완료 조건

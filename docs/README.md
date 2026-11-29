@@ -16,7 +16,7 @@
 | 오림 글자 | 종이를 찢어 오린 글자를 이어 붙인 제목(`lib/ransomText/`), 영어만 지원, 글꼴·종이 색·찢긴 가장자리, DOM 캔버스나 빌보드·텍스처에 그리기 | [rules/world.md](rules/world.md) | [analysis/ransomText.md](analysis/ransomText.md) |
 | 월드 컨셉과 구조 | 글 없이 그래픽으로 전달하는 컨셉, 지워진 콘텐츠·작동 영역 시스템의 참고 커밋 | [rules/world.md](rules/world.md) | [analysis/threejs.md](analysis/threejs.md) |
 | 엔진·콘텐츠 계층과 씬 | 코어 엔진(`engine/`)과 콘텐츠(`content/`)의 역할 나누기, 씬 정의(`SceneDefinition`)와 그래픽 등록(`Graphics`), 새 씬·씬 셰이더 추가, 셰이더별 정점 속성(`GeometryData`, `VertexLayout`)과 셰이더 등록(`defineShader`), 씬 바꾸기, 가져오기 규칙 검사 | [rules/world.md](rules/world.md) | [analysis/architecture.md](analysis/architecture.md) |
-| 입력과 조작 | 키보드·마우스·터치 입력, 가상 조이스틱, 일시 정지, 조작 안내 | 없음 | [analysis/input.md](analysis/input.md) |
+| 입력과 조작 | 키보드·마우스·터치 입력, 가상 조이스틱(캔버스 왼쪽 절반), 일시 정지, 조작 안내 | 없음 | [analysis/input.md](analysis/input.md) |
 | 플레이어 캐릭터 | 구체 몸과 다리의 모양, Blender 모델, 서기·걷기 키프레임 애니메이션, 물리 몸체 | [rules/character.md](rules/character.md) | [analysis/character.md](analysis/character.md) |
 | 문어 외계인 | 행성 위를 떠다니는 문어 꼴 외계인, 챙 머리·눈가리개·더듬이·촉수·광선총 모양, 촉수 스킨 메시, 시작 자리 | 없음 | [analysis/alien.md](analysis/alien.md) |
 | NPC | 행성 위를 혼자 돌아다니는 플레이어 모양의 NPC, 색·몸 모양(구·정육면체·피라미드)·시작 위치·걷는 빠르기, 캐릭터끼리 밀어내기, 다가가면 뜨는 인사 말풍선 | 없음 | [analysis/npc.md](analysis/npc.md) |
@@ -41,7 +41,7 @@
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 현재 구조, 기능, 명령어, 알려진 한계
 - [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md): 결정 배경과 앞으로의 계획
 - [plans/assetStore.md](plans/assetStore.md): 리소스 저장소 분리(로직은 git, 텍스처·모델·영상은 Cloudflare R2), 해시 이름 목록·올리기 명령·실행 시 주소, 사용자가 준비할 것과 결정 (2026-11-29, 단계 1·2 완료)
-- [plans/shaderEditor.md](plans/shaderEditor.md): 셰이더 파라미터 편집기(개발 서버에서 콘텐츠의 셰이더·시각 값을 실시간으로 바꾸고 콘텐츠 폴더의 `tuning.json`에 저장), 지금 값이 흩어진 곳, 구조, 단계, 확인할 결정, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널 화면 구상 (2026-11-29, 단계 1 완료: `lib/tuning/`, `tools/tuning/`)
+- [plans/shaderEditor.md](plans/shaderEditor.md): 셰이더 파라미터 편집기(개발 서버에서 콘텐츠의 셰이더·시각 값을 실시간으로 바꾸고 콘텐츠 폴더의 `tuning.json`에 저장), 지금 값이 흩어진 곳, 구조, 단계, 확인할 결정, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널 화면 구상 (2026-11-29, 단계 1·2 완료: `lib/tuning/`, `tools/tuning/`, `src/editor/`)
 - [plans/towerSnake.md](plans/towerSnake.md): 타워 뱀(뱀 변형, 몸 마디마다 타워를 싣고 몰려오는 적을 막는 미니 게임) 개발 계획서 (2026-11-28 완료)
 
 ## 문서 구분
