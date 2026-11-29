@@ -3,6 +3,7 @@ import { dot, length, normalize, sub, type Vec3 } from '../../engine/math';
 import { groundNormal, groundRadius } from '../../engine/physics/collision';
 import { PLAYER_RADIUS } from '../common/character/player';
 import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
+import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn } from './objects/camcorder';
 import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
@@ -365,5 +366,42 @@ describe('1인칭 카메라', () => {
     expect(dot(dir, normalize(sub(body, MEADOW_CENTER)))).toBeCloseTo(1, 9);
     for (let i = 0; i < 120; i++) camera.follow(body, 1 / 60);
     expect(eyeAboveGround(camera.position, body)).toBeCloseTo(FIRST_PERSON.eyeHeight, 2);
+  });
+});
+
+describe('캠코더 화면', () => {
+  it('녹화 시간을 HH:MM:SS로 센다', () => {
+    expect(formatTimecode(0)).toBe('00:00:00');
+    expect(formatTimecode(4.9)).toBe('00:00:04');
+    expect(formatTimecode(61)).toBe('00:01:01');
+    expect(formatTimecode(3 * 3600 + 25 * 60 + 7.5)).toBe('03:25:07');
+    expect(formatTimecode(-3)).toBe('00:00:00');
+    expect(formatTimecode(100 * 3600 + 2)).toBe('00:00:02');
+  });
+
+  it('REC 점은 한 주기의 앞 절반에 켜진다', () => {
+    const b = CAMCORDER.blinkSeconds;
+    expect(recDotOn(0)).toBe(true);
+    expect(recDotOn(b * 0.4)).toBe(true);
+    expect(recDotOn(b * 0.6)).toBe(false);
+    expect(recDotOn(b * 7.2)).toBe(true);
+  });
+
+  it('HUD 글자 칸은 화면 크기와 상관없이 모서리 테 안에 있다', () => {
+    for (const [width, height] of [[1280, 720], [1920, 1080], [390, 844], [2560, 1080]]) {
+      const unit = hudUnit(width, height);
+      const w = width / unit;
+      const h = height / unit;
+      // 기준 화면보다 작아지지 않는다.
+      expect(w).toBeGreaterThanOrEqual(CAMCORDER.designSize[0] - 1e-6);
+      expect(h).toBeGreaterThanOrEqual(CAMCORDER.designSize[1] - 1e-6);
+      const m = CAMCORDER.margin;
+      for (const [x, y, rw, rh] of Object.values(hudTextRects(w, h))) {
+        expect(x).toBeGreaterThan(m);
+        expect(y).toBeGreaterThan(m);
+        expect(x + rw).toBeLessThan(w - m);
+        expect(y + rh).toBeLessThan(h - m);
+      }
+    }
   });
 });
