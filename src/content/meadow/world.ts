@@ -1,8 +1,6 @@
 import { add, dot, lerp, normalize, scale, sub, type Vec3 } from '../../engine/math';
 import type { DrawItem, Environment, Material } from '../../engine/frame';
-import { characterDrawItems } from '../common/character/characterDraw';
 import { PLAYER_RADIUS, Player, type MoveCommand } from '../common/character/player';
-import { BODY_RADIUS, Walker } from '../common/character/walker';
 import { Giants, type GiantSegment } from './objects/giants';
 import { Lightning, LIGHTNING } from './objects/lightning';
 import { keepInside, MEADOW_CENTER, MeadowGround, meadowPoint } from './objects/meadowTerrain';
@@ -11,9 +9,6 @@ import { Wind, type WindFrame } from './objects/wind';
 
 /** 분지 한가운데, 시작할 때(시각 0)의 너울 위에서 시작한다. */
 export const MEADOW_SPAWN: Vec3 = meadowPoint(0, 0, PLAYER_RADIUS, 0);
-
-/** 캐릭터의 색 (선형 RGB, sRGB #FCC812). 행성 씬과 같다. */
-const PLAYER_COLOR: Vec3 = [0.973, 0.578, 0.006];
 
 /** 잔디 아래 땅의 색 (선형 RGB). 멀리 잔디가 사라진 곳도 잔디밭처럼 보이도록 풀빛이다. 땅은 `graphics/groundLayer.ts`가 그린다. */
 export const MEADOW_GROUND_COLOR: Vec3 = [0.06, 0.15, 0.045];
@@ -44,9 +39,8 @@ const SKY_TV_RESPAWN_STEP = 4;
 /** 초원 씬의 상태와 규칙. GPU와 DOM에 의존하지 않는다. */
 export class MeadowWorld {
   readonly player = new Player(MEADOW_SPAWN);
-  /** 캐릭터가 걷는 땅. 너울이 굽이치므로 씬 시간을 따라간다. */
+  /** 플레이어가 걷는 땅. 너울이 굽이치므로 씬 시간을 따라간다. */
   readonly ground = new MeadowGround();
-  readonly walker = new Walker(MEADOW_SPAWN, this.ground);
   readonly wind = new Wind();
   /** 플레이어 둘레 하늘에 스폰되는 텔레비전 */
   readonly skyTvs = new SkyTvField();
@@ -76,7 +70,6 @@ export class MeadowWorld {
       const out = dot(this.player.velocity, inside.outward);
       if (out > 0) this.player.velocity = sub(this.player.velocity, scale(inside.outward, out));
     }
-    this.walker.step(dt, this.player);
     this.lightning.step(this.time, this.player.position);
     this.giants.step(dt, this.time, this.player.position);
     const [ax, , az] = this.skyTvAnchor;
@@ -105,14 +98,17 @@ export class MeadowWorld {
     return this.wind.frame(alpha);
   }
 
-  /** 잔디를 밀어 눕히는 몸 (가운데는 몸 중심) */
+  /** 잔디를 밀어 눕히는 몸 (가운데는 몸 중심). 1인칭이라 몸은 보이지 않지만 발치의 풀이 갈라진다. */
   grassPusher(alpha: number): { center: Vec3; radius: number } {
-    return { center: this.walker.pose(alpha).body, radius: PLAYER_RADIUS };
+    return { center: this.interpolatedPlayerPosition(alpha), radius: PLAYER_RADIUS };
   }
 
-  buildDrawList(alpha: number): DrawItem<Material>[] {
-    // 땅은 너울과 함께 움직이므로 엔진 메시가 아니라 땅 층(`graphics/groundLayer.ts`)이 그린다.
-    return characterDrawItems(this.walker, alpha, PLAYER_COLOR, 'sphere');
+  /**
+   * 엔진 메시로 그릴 것. 1인칭이라 캐릭터 모델을 그리지 않고 (2026-11-29 사용자 요청),
+   * 땅은 너울과 함께 움직이므로 엔진 메시가 아니라 땅 층(`graphics/groundLayer.ts`)이 그린다.
+   */
+  buildDrawList(): DrawItem<Material>[] {
+    return [];
   }
 
   /** 지금 번개의 밝기 (0이면 번개가 없다) */
@@ -121,7 +117,7 @@ export class MeadowWorld {
   }
 
   /**
-   * 그림자 맵이 캐릭터를 따라간다. 번개가 치면 번개 쪽에서 센 푸른 흰빛이 비치고(빛 방향이 번개 쪽으로 기운다),
+   * 그림자 맵이 플레이어를 따라간다. 번개가 치면 번개 쪽에서 센 푸른 흰빛이 비치고(빛 방향이 번개 쪽으로 기운다),
    * 앰비언트와 하늘·안개 색도 밝아진다.
    */
   environment(alpha: number): Environment {
@@ -143,7 +139,8 @@ export class MeadowWorld {
     };
   }
 
+  /** 앰비언트 오클루전을 만드는 몸이 없다 (반지름 0). */
   occluder(alpha: number): { center: Vec3; radius: number } {
-    return { center: this.walker.pose(alpha).body, radius: BODY_RADIUS };
+    return { center: this.interpolatedPlayerPosition(alpha), radius: 0 };
   }
 }
