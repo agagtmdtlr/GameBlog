@@ -1,10 +1,10 @@
 # 메인 페이지 (코믹 프레임, 카드 목록) 분석
 
-사이트 첫 화면인 메인 페이지의 구조를 정리한 문서다. 코믹 프레임 보기의 컷 배치와 콘텐츠를 바꾸는 방법, 아치형 카드 목록 보기를 다룬다.
+사이트 첫 화면인 메인 페이지의 구조를 정리한 문서다. 휴대용 게임기 보기, 코믹 프레임 보기의 컷 배치와 콘텐츠를 바꾸는 방법, 아치형 카드 목록 보기를 다룬다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "메인 페이지"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위에서 추가). 카드 목록 보기는 `feature/card-list` (2026-11-29, 커밋 `bc56790` 위에서 추가)
+- **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위에서 추가). 카드 목록 보기는 `feature/card-list` (2026-11-29, 커밋 `bc56790` 위에서 추가). 게임기 보기는 `feature/handheld-home` (2026-11-29, 커밋 `d213a59` 위에서 추가)
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
@@ -15,9 +15,10 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 
 ```
 / (주소에 ?scene= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다. WebGL·엔진·씬 코드는 내려받지 않는다
-   │   ├─ comicPage.ts    코믹 프레임 (기본)
+   │   ├─ handheldPage.ts 휴대용 게임기 (기본)
+   │   ├─ comicPage.ts    코믹 프레임
    │   └─ cardListPage.ts 아치형 카드 목록
-   │ 컷·카드 클릭
+   │ 컷·카드·게임기 화면 클릭
    ├─ open.scene  → ?scene=<id>  ── main.ts가 engine/app.ts와 content/를 동적으로 불러와 그 씬을 올린다
    ├─ open.game   → ?game=<id>   ── main.ts가 games/를 동적으로 불러와 미니 게임을 연다 ([coloring.md](coloring.md))
    ├─ open.youtube → https://www.youtube.com/watch?v=<id> (새 탭)
@@ -36,15 +37,18 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/comicLayout.ts` | 컷 배치 `COMIC_LAYOUT`(페이지 크기, 바깥 여백, 컷 사이 여백, 제목 띠 높이, 컷 다각형), 볼록 다각형 줄이기(`insetPolygon`), 종이 좌표로 옮기기(`placeCuts`). DOM 없음 |
 | `src/home/contents.json` | 페이지 제목(`title`, 영어)과 컷 id마다 넣을 콘텐츠 |
 | `src/home/comicContents.ts` | `contents.json` 읽기·검사(`loadCutContents`), 누르면 갈 주소(`targetLink`), YouTube 썸네일 주소. DOM 없음 |
-| `src/home/homePage.ts` | 보기 고르기와 보기 바꾸기 버튼 (`showHomePage`). 고른 보기는 `localStorage`의 `gameblog.homeView`(`comic`·`cards`)에 둔다 |
+| `src/home/homePage.ts` | 보기 고르기와 보기 바꾸기 버튼 (`showHomePage`). 버튼은 게임기 → 카드 목록 → 코믹 프레임 순서로 돈다. 고른 보기는 `localStorage`의 `gameblog.homeView`(`handheld`·`cards`·`comic`)에 두고, 없으면 게임기 보기다 |
+| `src/home/handheldPage.ts` | 휴대용 게임기 DOM 그리기, 액정 그리기·넘기기 연출, 버튼·키·휠·밀기 입력 (`showHandheld`) |
+| `src/home/lcdDither.ts` | 미리 보기를 액정용 어두운/빈 픽셀 마스크로 바꾸는 후처리(`ditherToLcd`), 가운데 자르기(`coverCrop`). DOM 없음 |
+| `src/home/lcdDither.test.ts` | 후처리 검사 |
 | `src/home/comicPage.ts` | 코믹 프레임 DOM 그리기 (`showComicPage`, 화면 크기 감시를 멈추는 함수를 돌려준다) |
 | `src/home/cardArc.ts` | 카드 목록의 아치 배치 계산(`arcLayout`, `cardPose`), 끌기를 놓을 때 멈출 카드(`snapIndex`), 끝을 넘긴 끌기(`rubberBand`). DOM 없음 |
 | `src/home/cardListPage.ts` | 카드 목록 DOM 그리기와 휠·끌기·키 입력 (`showCardList`) |
-| `src/home/previewMedia.ts` | 미리 보기 그림·영상·YouTube 썸네일 요소 (`previewElement`). 컷과 카드가 함께 쓴다 |
+| `src/home/previewMedia.ts` | 미리 보기 그림·영상·YouTube 썸네일 요소 (`previewElement`), `previews/` 파일 주소 (`previewFileUrl`). 컷·카드·게임기가 함께 쓴다 |
 | `src/home/previews/` | 컷 미리 보기 그림·영상 파일 |
 | `src/home/comicHome.test.ts` | 컷 배치와 콘텐츠 검사 |
 | `src/home/cardArc.test.ts` | 카드 아치 배치·멈출 카드·정렬 검사 |
-| `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일, 카드 목록(`.card-list`, `.arc-card`)과 보기 바꾸기 버튼(`.home-view-toggle`) 스타일 |
+| `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일, 카드 목록(`.card-list`, `.arc-card`), 게임기(`.handheld-*`)와 보기 바꾸기 버튼(`.home-view-toggle`) 스타일 |
 
 ## 컷 배치 (`comicLayout.ts`)
 
@@ -104,7 +108,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 
 1. 개발 서버에서 그 콘텐츠를 열고, 그 콘텐츠의 특징이 잘 보이는 장면을 만든다. 버튼·안내 같은 HUD는 숨기거나 잘라 낸다.
 2. 캔버스를 JPEG(품질 0.85 안팎, 긴 변 900px 안팎)로 저장한다. 브라우저에서 `canvas.toDataURL('image/jpeg', 0.85)`를 로컬 일회용 수신 서버로 보내 파일로 쓴다. 그림 파일이 `src/` 아래에 써지면 개발 서버가 페이지를 다시 불러오므로, 장면 만들기와 저장을 한 번에 한다. three.js 캔버스는 그린 직후에 읽어야 빈 그림이 안 나온다 (`preserveDrawingBuffer`가 없으면 `render` 바로 뒤에 읽는다).
-3. 같은 그림이 코믹 컷(가로로 긴 컷부터 세로로 긴 컷까지)과 카드 목록(세로 0.7 비율)에 `object-fit: cover`로 잘려 들어간다. 주인공(캐릭터, 판, 집)을 가운데에 두어 어느 쪽으로 잘려도 보이게 한다.
+3. 같은 그림이 코믹 컷(가로로 긴 컷부터 세로로 긴 컷까지)과 카드 목록(세로 0.7 비율)에 `object-fit: cover`로, 게임기 액정에 10:9로 잘려 들어간다 (게임기는 160 × 144로 줄여 어두운/빈 픽셀로 처리). 주인공(캐릭터, 판, 집)을 가운데에 두어 어느 쪽으로 잘려도 보이게 한다.
 4. `src/home/previews/`의 같은 파일 이름에 덮어쓴다. 파일 이름이나 확장자를 바꾸면 `contents.json`의 `preview`도 고친다. `added`는 바꾸지 않고, `updated`는 지금 시각으로 고친다 (콘텐츠를 최신화한 작업이므로).
 5. 그 콘텐츠의 분석 문서에 찍은 방법(화면 크기, 카메라, 장면 만들기, 자르기)과 날짜를 고쳐 적어, 다음에 같은 구도로 다시 찍을 수 있게 한다. 아래 표의 "미리 보기" 칸도 고친다.
 6. 메인 페이지에서 코믹 컷과 카드 목록 둘 다로 새 그림이 잘 잘려 보이는지 본다. 테스트는 콘텐츠 폴더와 `home/`이 함께 바뀌었으므로 [CLAUDE.md](../../CLAUDE.md)의 규칙대로 돌린다.
@@ -125,6 +129,18 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 처음 `updated`는 각 콘텐츠 폴더에서 보이는 모습이나 놀이를 바꾼 마지막 커밋 시각으로 채웠다 (2026-11-29). 공용 셰이더 엔진으로 옮기기, `lib/gridSnake`로 옮기기, 기록 저장 붙이기처럼 화면이 그대로인 커밋은 뺐다. 더한 날은 각 콘텐츠가 `contents.json`에 처음 들어간 커밋 날짜다. 예전에 컷 `b`·`c`에 넣었던 YouTube 시연 영상(Flower 모방 Unity 영상, 치킨차차 이식 영상)은 2026-11-25에 사용자 요청으로 뺐다.
 
 `previews/planet.jpg`(900×600)는 개발 서버를 1080×720으로 열고 `?scene=planet` 시작 화면의 캔버스 전체를 줄여 저장했다 (2026-11-29). 캔버스는 그린 직후에 비워지므로 `requestAnimationFrame`을 감싸 엔진이 그린 그 프레임 안에서 `toDataURL`로 읽고, data URL을 로컬 일회용 수신 서버로 보내 작업 폴더 밖에 PNG로 쓴 뒤 잘라 JPEG(품질 85)로 저장했다 (`src/` 아래에 바로 쓰면 개발 서버가 페이지를 다시 불러온다). 미리 보기 네 장(행성, 초원, 체스, 타워 뱀)을 이 방법으로 다시 찍었다.
+
+## 휴대용 게임기 보기 (`handheldPage.ts`, `lcdDither.ts`)
+
+사용자가 보여 준 옛 휴대용 게임기 사진을 따라 2026-11-29에 더했고, 메인 페이지의 기본 보기다. WebGL 없이 DOM·CSS와 2D 캔버스로만 그린다.
+
+- **게임기:** 가로 100 × 세로 164 비율의 밝은 회색 몸체(오른쪽 아래 모서리만 크게 둥금), 위 테두리 홈과 전원 스위치 자리, 짙은 회청색 화면 테두리(주황·살구색 두 줄, 빨간 전원 불빛), 액정, 오림 글자 제목, 십자 버튼, 둥근 B·A 버튼, 기울어진 SELECT·START, 비스듬한 스피커 구멍 여섯. 회사 이름·상표·글은 넣지 않는다. `.handheld-stage`의 `font-size`를 `min(0.9vw, 0.548dvh)`로 두어 게임기 안의 1em이 게임기 너비의 1%가 되고, 게임기가 화면 너비·높이의 90% 안에 들어간다 (JS 크기 계산 없음). 버튼과 `h1`은 글꼴 크기를 물려받지 않으므로 `font: inherit`을 준다.
+- **액정:** 160 × 144 캔버스를 `image-rendering: pixelated`로 키운다. 바탕은 올리브 초록 그러데이션이고, 픽셀 사이 격자(`::after`)와 픽셀 그림자(`drop-shadow`)로 옛 액정처럼 보이게 한다.
+- **후처리 (`ditherToLcd`):** 미리 보기 그림을 가운데 기준으로 10:9로 잘라(`coverCrop`) 160 × 144로 줄이고, 밝기만 남겨 위아래 2%를 버리는 자동 레벨과 감마 1.1을 건 뒤, 앳킨슨 오차 확산으로 **어두운 픽셀(1)과 빈 픽셀(0)**로만 나눈다 (2026-11-29 사용자 요청). 어두운 픽셀은 짙은 초록(`INK`)으로 칠하고 빈 픽셀은 투명해 액정 바탕이 비친다. 투명한 그림 픽셀은 빈 픽셀이다. 미리 보기 그림 파일은 그대로 두고 메인 페이지에서 그때그때 처리하므로, 미리 보기를 다시 찍으면 게임기 화면도 따라 바뀐다.
+- **영상·YouTube:** 영상 미리 보기는 110ms마다 장면을 다시 읽어 처리한다. YouTube 썸네일은 `crossOrigin = 'anonymous'`로 받아 픽셀을 읽고, 못 읽으면(다른 출처) 체크 무늬로 대신한다 (지금 YouTube 콘텐츠는 없어 확인하지 않았다).
+- **순서와 넘기기:** 카드 목록과 같이 `newestFirst` 순서다. 넘길 콘텐츠가 있는 쪽 화면 가장자리에 픽셀 화살표를 그린다 (둘레를 빈 픽셀로 비워 그림 위에서도 보임). 넘기면 옛 화면이 밀려나고 새 화면이 들어온다 (220ms). 이웃 콘텐츠 그림은 미리 불러 둔다.
+- **입력:** 십자 ←↑·B는 이전, 십자 →↓는 다음, SELECT는 처음 콘텐츠, A·START·화면 누르기·Enter는 그 콘텐츠로 간다. 화살표 키·Home·End, 휠(한 칸에 하나), 화면을 좌우로 24px 넘게 밀기로도 넘긴다. 눌린 버튼은 잠깐 눌린 모양(`.is-pressed`)을 보여 준다 (키로 눌러도).
+- 화면에 띄운 콘텐츠 번호는 `sessionStorage`의 `gameblog.handheldIndex`에 두어, 콘텐츠에 들어갔다 돌아오면 그 콘텐츠를 다시 띄운다.
 
 ## 화면
 
@@ -160,6 +176,19 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | 콘솔 오류 | 없음 |
 
 확인하지 않은 것: 실제 터치 기기, `video` 미리 보기(아직 쓰는 컷 없음), YouTube 새 탭 열림(링크 속성만 확인).
+
+### 게임기 보기 (2026-11-29, 개발 서버)
+
+| 항목 | 결과 |
+|---|---|
+| 800×600 | 게임기가 화면 높이에 맞고, 액정에 초원 미리 보기가 어두운/빈 픽셀로 보임 |
+| 십자 → 세 번 | 색칠 놀이(집), 룰렛 체스(판), 행성 산책으로 넘어가며 모두 알아볼 수 있게 디더링됨 |
+| 375×812 (모바일) | 게임기가 화면 너비에 맞고 스크롤 없음. 돌아왔을 때 마지막 콘텐츠를 다시 띄움 |
+| A 버튼 | `?scene=planet`으로 감 |
+| 보기 바꾸기 버튼 세 번 | 카드 목록 → 코믹 프레임 → 게임기 |
+| 콘솔 오류 | 없음 |
+
+확인하지 않은 것: 실제 터치 기기의 밀기, 영상·YouTube 미리 보기.
 
 ### 카드 목록 보기 (2026-11-29, 개발 서버)
 
