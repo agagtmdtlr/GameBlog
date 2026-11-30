@@ -49,13 +49,14 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 |---|---|---|---|
 | `toon` | N·L을 세 단계로 끊은 음영, 빛 쪽 가장자리 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir`(필수), `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
 | `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 선 그림 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수) |
-| `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬, 계산은 `pbr` 조각), 직사광 하나 + 하늘·땅 반구 앰비언트(반사는 반사 방향, 지평선 띠) | 선형 입력, ACES·sRGB 출력 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side`, `surface`(-1 무늬 없음, `SURFACE_KINDS` 번호면 `surface` 조각 무늬가 밝기·요철·거칠기·금속성을 정함), `metersPerUnit`(1, 월드 단위 1의 미터), `opacity`(1, 1보다 작으면 반투명·프레넬로 비스듬히 불투명, 미리 곱한 알파라 반사는 불투명도에 줄지 않음), `envMap`(환경 큐브 맵, 공유 uniform 가능), `envIntensity`(0, 0보다 크면 반구 앰비언트 대신 환경 맵), `envMaxLod`(8) |
+| `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬, 계산은 `pbr` 조각), 직사광 하나 + 하늘·땅 반구 앰비언트(반사는 반사 방향, 지평선 띠) | 선형 입력, ACES·sRGB 출력 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side`, `surface`(-1 무늬 없음, `SURFACE_KINDS` 번호면 `surface` 조각 무늬가 밝기·요철·거칠기·금속성을 정함), `metersPerUnit`(1, 월드 단위 1의 미터), `opacity`(1, 1보다 작으면 반투명·프레넬로 비스듬히 불투명, 미리 곱한 알파라 반사는 불투명도에 줄지 않음), `envMap`(환경 큐브 맵, 공유 uniform 가능), `envIntensity`(0, 0보다 크면 반구 앰비언트 대신 환경 맵), `envMaxLod`(8), `map`(없음, sRGB 바탕 그림을 메시 `uv`로 읽어 선형으로 풀어 바탕색에 곱함. 텍스처의 `repeat`·`offset`은 쓰지 않으니 uv를 직접 늘린다), `mapBump`(0, 미터. 바탕 그림 밝기의 제곱근을 요철 높이로 씀) |
 
 - 외곽선은 인스턴싱이 아니면 `normalMatrix`로 법선을 돌려, 늘인 상자도 테두리 방향이 맞다. 인스턴싱이면 `mat3(viewMatrix) * mat3(모델)`이다. 지오메트리는 꼭짓점을 합친 부드러운 법선을 가져야 모서리에서 끊기지 않는다 (`mergeVertices` 뒤 `computeVertexNormals`).
 - 외곽선은 같은 지오메트리를 툰 메시와 함께 한 번 더 그린다. 뒷면만 그리므로(`BackSide`) 앞의 툰 메시가 가운데를 덮는다.
 - PBR의 표면 무늬·반투명은 2026-11-30 게임기 재질(사용자 요청: 거친 케이스, 매끈한 버튼, 반투명 화면)을 위해 더했다. 무늬 자리는 물체 자체 좌표에 모델 배율을 곱한 값(월드 크기)에 `metersPerUnit`을 곱해 쓰고, 요철 높이(미터)는 `metersPerUnit`으로 나눠 월드 단위로 넘긴다. 기본값이면 화면이 예전과 같다.
 - PBR 환경 반사(2026-11-30 사용자 요청, 게임기의 사실감 있는 반사광): `envIntensity`가 0보다 크면 둘레 빛을 환경 큐브 맵에서 읽는다. 반사는 반사 방향을 `sqrt(거칠기) × envMaxLod` 밉에서, 퍼지는 빛은 법선 방향을 `envMaxLod - 2` 밉에서 읽고, 둘 다 `pbr` 조각의 `pbrAmbientLit`(거칠기를 고려한 Schlick 프레넬로 나누기)으로 비춘다. `pbrAmbient`(반구 앰비언트)도 같은 함수로 나눠 계산은 예전과 같다. 맵은 `createRoomEnvironment(renderer)`(`environment.ts`)가 three.js `RoomEnvironment`(회색 스튜디오 방과 밝은 조명 판)를 `CubeCamera`로 256 큐브(반정밀 실수, 상자 필터 밉맵)에 한 번 그려 만든다. 직접 꾸민 장면은 `createSceneEnvironment(renderer, scene, size)`로 같은 큐브 맵을 만든다 (게임기의 해 질 녘 방). 밉맵이 상자 필터라 아주 거친 면의 반사는 실제 사전 필터보다 덜 고르다.
 - 반투명 반사 (2026-11-30 수정): 처음엔 보통 알파 섞기라 렌즈 반사까지 불투명도(0.16)가 곱해져 거의 보이지 않았다. 지금은 `opacity < 1`이면 `premultipliedAlpha`로 그리고, 셰이더가 몸체 색(직사광·둘레 빛을 받은 바탕색)만 알파를 곱하고 반사(바탕색 0, 금속성 0으로 구한 직사·둘레 반사)는 그대로 더한다. 그래서 투명한 판은 바탕색을 어둡게 두어야 뿌옇지 않다. `createRoomEnvironment(renderer, { size, rotation, extras })`: `rotation`은 방을 돌려 조명 자리를 옮기고, `extras`는 방에 더 놓을 물체(예: 반사띠 판)다.
+- PBR 바탕 그림(2026-11-30 사용자 요청, 책상 나뭇결과 잡지 표지를 PBR로): `map`을 주면 `uHasMap`이 1이 되어 그림을 바탕색에 곱하고, `mapBump`가 0보다 크면 그림 밝기로 `surfaceBump`를 한 번 더 건다. `map`이 없으면 화면이 예전과 같다. `handheldView`의 정리(`dispose`)는 `uniforms.uMap` 텍스처도 버린다.
 - PBR은 법선을 모델 행렬의 역전치로 돌려 늘인 물체도 맞다. 앰비언트의 위쪽(`up`)을 줄 수 있어 행성 위에서도 쓸 수 있다. 그림자는 받지 않는다.
 - 여러 재질이 같은 값을 따라가야 하면 `{ value }` 객체 하나를 만들어 옵션에 넘긴다 (뱀의 `fade`, `flash`). 해상도는 `Vector2` 하나를 넘기고 화면 크기가 바뀔 때 그 객체를 고친다.
 
@@ -85,7 +86,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | 엔진 툰·빌보드 (`engine/render/`) | `color` 조각 |
 | 초원 잔디·땅·텔레비전·거인 (`content/meadow/`) | `color` 조각 |
 | 행성 비눗방울 (`content/planet/`) | `color` 조각 |
-| `pbr` 스타일 | 메인 페이지 게임기 (`home/handheld/graphics/materials.ts`): 케이스·테두리 `plastic`, 버튼 `glossyPlastic`, 화면 렌즈 `glass` + `opacity` 0.16, 모두 해 질 녘 방 환경 맵(`envIntensity` 1, `createSceneEnvironment`) |
+| `pbr` 스타일 | 메인 페이지 게임기 (`home/handheld/graphics/materials.ts`): 케이스·테두리 `plastic`, 버튼 `glossyPlastic`, 화면 렌즈 `glass` + `opacity` 0.16, 모두 해 질 녘 방 환경 맵(`envIntensity` 1, `createSceneEnvironment`). 나무 책상(`woodDesk.ts`)은 캔버스 결 그림 `map` + `mapBump`, 잡지(`deskMagazine.ts`) 표지는 표지 그림 `map`(광택 코팅, 거칠기 0.3), 옆면은 `paper` 무늬 (2026-11-30) |
 
 체스는 three.js 그림자 맵을 받으려고 내장 `MeshToonMaterial`을 쓴다 ([rules/shading.md](../rules/shading.md)의 "공용에 두지 않은 것").
 

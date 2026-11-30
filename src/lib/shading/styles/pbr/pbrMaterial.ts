@@ -22,6 +22,7 @@ export const PBR_DEFAULTS = {
   opacity: 1,
   envIntensity: 0,
   envMaxLod: 8,
+  mapBump: 0,
 };
 
 export interface PbrOptions {
@@ -63,6 +64,13 @@ export interface PbrOptions {
   envIntensity?: FloatInput;
   /** 환경 맵의 가장 흐린 밉 단계 (보통 log2(면 크기)). 기본 8 */
   envMaxLod?: FloatInput;
+  /**
+   * 바탕 그림 (sRGB 텍스처, 예: 캔버스 그림). 바탕색에 곱한다. 메시의 `uv`를 쓴다.
+   * 표면 무늬(`surface`)와 함께 쓰면 무늬의 밝기도 곱해진다.
+   */
+  map?: Texture | null;
+  /** 바탕 그림의 밝기를 요철로 쓰는 높이 (미터, 예: 나무 결 0.0004). 기본 0(요철 없음) */
+  mapBump?: number;
   side?: Side;
 }
 
@@ -96,6 +104,9 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uEnvMap: options.envMap && 'value' in options.envMap ? options.envMap : { value: options.envMap ?? null },
       uEnvIntensity: floatUniform(options.envIntensity ?? d.envIntensity),
       uEnvMaxLod: floatUniform(options.envMaxLod ?? d.envMaxLod),
+      uMap: { value: options.map ?? null },
+      uHasMap: { value: options.map ? 1 : 0 },
+      uMapBump: { value: options.mapBump ?? d.mapBump },
     },
   });
 }
