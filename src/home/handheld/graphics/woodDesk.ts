@@ -21,6 +21,11 @@ export const DESK = {
   roughness: 0.34,
   /** 결 요철 높이 (미터) */
   bump: 0.0005,
+  /**
+   * 창 틈새로 든 햇빛(빛줄기)을 책상에서 더 밝게 받는 배율 (2026-11-30 사용자 요청).
+   * 짙은 호두나무 판이라 게임기와 같은 세기로는 빛줄기가 흐려, 책상만 해 빛을 키운다. 빛줄기 밖은 그대로 어둡다.
+   */
+  sunBoost: 5,
   /** 월드 단위 1이 몇 미터인지 (게임기 너비 9cm와 같은 비율) */
   metersPerUnit: 0.09,
 } as const;
@@ -120,7 +125,7 @@ export function createWoodDesk(): Mesh {
     baseColor: [1, 1, 1],
     roughness: DESK.roughness,
     lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
+    lightColor: DUSK.sunColor.map((v) => v * DESK.sunBoost) as [number, number, number],
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     metersPerUnit: DESK.metersPerUnit,
