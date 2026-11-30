@@ -52,13 +52,6 @@
       "hidden": true,
       "preview": { "image": "tower-snake.jpg" },
       "open": { "game": "tower-snake" }
-    },
-    {
-      "title": "어항",
-      "added": "2026-11-30",
-      "updated": "2026-11-30T19:41",
-      "preview": { "image": "fishbowl.jpg" },
-      "open": { "game": "fishbowl" }
     }
   ]
 }

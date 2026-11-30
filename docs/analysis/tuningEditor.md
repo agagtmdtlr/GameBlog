@@ -36,7 +36,6 @@ npm run dev
 | 타워 뱀 | `http://localhost:5173/?game=tower-snake&edit` |
 | 색칠 놀이 | `http://localhost:5173/?game=coloring&edit` |
 | 룰렛 체스 | `http://localhost:5173/?game=chess&edit` |
-| 어항 | `http://localhost:5173/?game=fishbowl&edit` |
 
 - 특정 셰이더 페이지부터 열려면 `&shader=<페이지 id>`를 더한다 (예: `?scene=meadow&edit&shader=grass`). 넘기다 보면 주소에 저절로 붙으므로, 다시 불러와도 보던 페이지가 뜬다.
 - 메인 화면(주소에 아무것도 없음)에는 편집기가 붙지 않는다 (`main.ts`가 씬·미니 게임을 연 뒤에만 불러온다). 2048은 셰이더가 없어 설정 버튼이 숨고, `&edit`로 열면 "페이지 없음"만 보인다.
@@ -134,7 +133,6 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 | 타워 뱀 (`tower-snake`) | `src/games/towerSnake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용), 사거리 원, 번개·터짐 (three.js 기본) | [towerSnake.md](towerSnake.md) |
 | 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용) | [coloring.md](coloring.md) |
 | 룰렛 체스 (`chess`) | `src/games/chess/tuning.json` | 환경 (공용), 툰 (three.js MeshToonMaterial), 외곽선 (뒷면 껍데기) | [chess.md](chess.md) |
-| 어항 (`fishbowl`) | `src/games/fishbowl/tuning.json` | 어항 빛 추적 (값 27개) | [fishbowl.md](fishbowl.md) |
 | 2048 (`2048`) | 없음 | 셰이더 없음(DOM). 편집기를 열면 "페이지 없음" | [game2048.md](game2048.md) |
 
 옮기지 않은 값(엔진 `toon.frag`의 파스텔 물결·툰 단계, 초원 툰 단계·꽃 색·방송 빛, 행성의 위성·기차·캐릭터 색, 색칠 놀이 팔레트, 체스 차례 바탕색 등)은 계획서의 단계 3~5 결과에 적혀 있다.
