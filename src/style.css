@@ -543,6 +543,21 @@ a.comic-cut.is-youtube::after {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 로딩 화면 (handheldPage.ts): 3D가 뜨기 전까지 액정 그림을 화면 가득(좁은 쪽 92%) 띄운다.
+   3D가 뜨면 카메라가 액정 정면에 같은 크기로 붙어 있어 그대로 이어지고, 로딩이 끝나면 지금 구도로 물러난다. */
+.handheld-booting {
+  background: #2a2830;
+}
+.handheld-boot {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(92vw, calc(92vh * 10 / 9));
+  aspect-ratio: 10 / 9;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 /* WebGL을 못 쓸 때: 액정 그림만 가운데 평면으로 */
 .handheld-flat {
   position: absolute;

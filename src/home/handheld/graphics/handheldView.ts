@@ -5,6 +5,7 @@ import {
   PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   Raycaster,
   Scene,
   ShadowMaterial,
@@ -12,7 +13,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { BODY, MODEL_SCALE, POSE, fitDistance, fitPointsDistance } from '../layout';
+import { BODY, MODEL_SCALE, POSE, SCREEN, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
@@ -34,12 +35,19 @@ export interface HandheldViewOptions {
   onPress(control: HandheldControl): void;
   /** 화면을 좌우로 밀었을 때. 오른쪽으로 밀면 +1 */
   onSwipe(direction: number): void;
+  /**
+   * 로딩 화면으로 시작한다: 카메라가 액정 정면에 붙어 액정이 화면 가득 보이고, `playIntro`를 부르면 지금 구도로 옮겨 간다.
+   * 그 전까지는 누르기를 받지 않는다.
+   */
+  readonly intro?: boolean;
 }
 
 export interface HandheldView {
   lcdChanged(): void;
   /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
   flash(control: HandheldControl): void;
+  /** 로딩이 끝났을 때: 액정 앞에 붙어 있던 카메라를 지금 구도로 옮긴다 (`intro`로 시작했을 때만). */
+  playIntro(): void;
   dispose(): void;
 }
 
@@ -50,6 +58,10 @@ const FOV = 26;
 const NOMINAL_CAMERA_DISTANCE = 4.6;
 /** 세로로 긴 화면(휴대폰)에서 게임기 윤곽이 화면 가로를 채우는 몫 (2026-11-30 사용자 요청) */
 const PORTRAIT_FILL = 0.94;
+/** 로딩 화면에서 액정이 화면의 좁은 쪽을 채우는 몫 (2026-11-30 사용자 요청) */
+const INTRO_FILL = 0.92;
+/** 로딩이 끝나고 액정 앞에서 지금 구도로 옮겨 가는 시간(ms) */
+const INTRO_MS = 1900;
 
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
@@ -123,7 +135,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const tick = (now: number) => {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-    const moving = model.update(dt);
+    let moving = model.update(dt);
+    if (intro.phase === 'moving') {
+      const t = (now - intro.start) / INTRO_MS;
+      if (t >= 1) intro.phase = 'done';
+      else moving = true;
+      placeCamera(now);
+    }
     renderer.render(scene, camera);
     frame = moving ? requestAnimationFrame(tick) : 0;
   };
@@ -153,14 +171,39 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   }
   const outlineCenter = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
 
+  // 카메라 자리: 지금 구도(rest)와 로딩 화면 구도(액정 정면, start). 로딩이 끝나면 start에서 rest로 옮겨 간다.
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const intro: { phase: 'hold' | 'moving' | 'done'; start: number } = { phase: options.intro ? 'hold' : 'done', start: 0 };
+  const rest = { position: new Vector3(), quaternion: new Quaternion() };
+  const start = { position: new Vector3(), quaternion: new Quaternion() };
+  const screenUp = display ? new Vector3(0, 1, 0).transformDirection(display.matrixWorld) : new Vector3(0, 1, 0);
+  const placeCamera = (now: number) => {
+    if (intro.phase === 'done') {
+      camera.position.copy(rest.position);
+      camera.quaternion.copy(rest.quaternion);
+      return;
+    }
+    const k = intro.phase === 'hold' ? 0 : easeInOutCubic((now - intro.start) / INTRO_MS);
+    camera.position.lerpVectors(start.position, rest.position, k);
+    camera.quaternion.slerpQuaternions(start.quaternion, rest.quaternion, k);
+  };
+
   const resize = () => {
     const width = container.clientWidth;
     const height = container.clientHeight;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    // 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다.
     const fovY = (FOV * Math.PI) / 180;
+    // 로딩 화면 구도: 액정 정면에서 액정의 위가 화면 위가 되게 본다.
+    const near = fitPlaneDistance(SCREEN.width * MODEL_SCALE, SCREEN.height * MODEL_SCALE, fovY, camera.aspect, INTRO_FILL);
+    camera.up.copy(screenUp);
+    camera.position.copy(screenCenter).addScaledVector(screenNormal, near);
+    camera.lookAt(screenCenter);
+    start.position.copy(camera.position);
+    start.quaternion.copy(camera.quaternion);
+    camera.up.set(0, 1, 0);
+    // 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다.
     const radius = (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08;
     let distance = fitDistance(radius, fovY, camera.aspect);
     let x = 0;
@@ -173,6 +216,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     }
     camera.position.set(x, y, distance);
     camera.lookAt(x, y, 0);
+    rest.position.copy(camera.position);
+    rest.quaternion.copy(camera.quaternion);
+    placeCamera(performance.now());
     camera.updateProjectionMatrix();
     invalidate();
   };
@@ -198,7 +244,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     invalidate();
   };
   const onPointerDown = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary || event.button !== 0 || intro.phase !== 'done') return;
     const control = pick(event);
     if (!control) return;
     event.preventDefault();
@@ -224,7 +270,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     else if (pick(event) === 'screen') options.onPress('screen');
   };
   const onPointerMove = (event: PointerEvent) => {
-    if (down) return;
+    if (down || intro.phase !== 'done') return;
     renderer.domElement.style.cursor = pick(event) ? 'pointer' : '';
   };
   const canvas = renderer.domElement;
@@ -238,6 +284,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   return {
     lcdChanged() {
       model.lcdChanged();
+      invalidate();
+    },
+    playIntro() {
+      if (intro.phase !== 'hold') return;
+      intro.phase = reduceMotion ? 'done' : 'moving';
+      intro.start = performance.now();
+      placeCamera(intro.start);
       invalidate();
     },
     flash(control) {
