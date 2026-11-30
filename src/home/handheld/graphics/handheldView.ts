@@ -16,6 +16,7 @@ import { BODY, MODEL_SCALE, POSE, fitDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
+import { createDeskMagazine } from './deskMagazine';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -25,6 +26,8 @@ export interface HandheldViewOptions {
   readonly lcdCanvas: HTMLCanvasElement;
   /** 상표 자리에 붙일 제목 그림 */
   readonly titleCanvas: HTMLCanvasElement;
+  /** 블로그 제목 (책상 위 잡지의 마스트헤드) */
+  readonly title: string;
   /** 버튼을 눌렀을 때 (화면은 밀지 않고 눌렀다 뗐을 때) */
   onPress(control: HandheldControl): void;
   /** 화면을 좌우로 밀었을 때. 오른쪽으로 밀면 +1 */
@@ -74,6 +77,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   floor.position.z = -BODY.depth * MODEL_SCALE - 0.002;
   floor.receiveShadow = true;
   table.add(floor);
+
+  // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
+  table.add(createDeskMagazine(options.title, floor.position.z));
 
   const light = new DirectionalLight(0xffffff, 1);
   light.position.copy(LIGHT_DIRECTION).multiplyScalar(4);

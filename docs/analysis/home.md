@@ -146,6 +146,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/handheld/graphics/handheldModel.ts` | 파츠를 한 몸으로 합치고, 누른 곳 찾기(`controlAt`)와 버튼 눌림 움직임(`hold`, `update`) |
 | `src/home/handheld/graphics/handheldView.ts` | 렌더러·카메라·그림자 빛·바닥, 책상 위에 눕히기, 화면 크기 맞추기, 레이캐스트 누르기·화면 밀기 |
 | `src/home/handheld/graphics/materials.ts`, `shapes.ts` | 파츠가 함께 쓰는 플라스틱 재질·색·빛 방향, 둥근 사각형·알약 윤곽 |
+| `src/home/handheld/graphics/deskMagazine.ts` | 게임기 옆 책상에 놓인 옛 게임 잡지 소품(`createDeskMagazine`, 자리·크기 `MAGAZINE`, 표지 그림 `drawMagazineCover`) |
 | `src/home/handheld/graphics/duskRoom.ts` | 해 질 녘 실내 조명 값(`DUSK`), 환경 맵용 방(`createDuskRoom`), 렌즈 반사띠 판(`createReflectionStrip`) |
 
 three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.test.ts`). 빌드하면 `handheldView` 청크(약 10 kB)와 three.js 청크로 나뉘어, 게임기 보기를 열 때만 내려받는다.
@@ -165,6 +166,7 @@ three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.t
 - 모델을 정면에서 시계 반대로 14° 돌린 뒤 위쪽이 멀어지게 36° 눕힌다 (`POSE`). 눕힌 판 아래에 그림자만 받는 바닥(`ShadowMaterial`)을 깔고, 빛과 같은 방향의 `DirectionalLight`가 그림자를 만든다. 캔버스 바탕은 투명해 `.handheld-stage`의 노을 그러데이션이 비친다.
 - 카메라(시야각 26°)는 몸체를 감싼 공이 화면의 좁은 쪽에 들어가는 거리(`fitDistance`)에 둔다. 눕혀 짧아 보이는 만큼 반지름에 1.08을 곱하고, 조금 아래를 본다.
 - 움직일 것(액정 바뀜, 버튼 움직임, 화면 크기 바뀜)이 있을 때만 그린다.
+- **책상 위 잡지 (2026-11-30 사용자 요청, `deskMagazine.ts`):** 사용자가 보여 준 옛 게임 잡지 표지 사진을 참고해, 게임기 오른쪽 책상에 잡지 한 권을 비스듬히(-0.42 rad) 놓았다. 화면 가장자리에 걸쳐 일부만 보인다 (넓은 화면에서는 마스트헤드와 가운데 그림이, 세로 화면에서는 한 귀퉁이만). 크기는 A4쯤(2.33 × 3.1, 두께 0.03)이고 바닥 판 위, 눕힌 판 좌표 (2.02, 0.5)에 둔다. 표지는 캔버스로 그린 이 블로그만의 그림이다: 블로그 제목(`contents.json`의 `title`)을 굵은 흰 글자 두 줄로 쓴 마스트헤드, 무지개 띠, 블로그 캐릭터와 콘텐츠(행성·뱀·체스 나이트·집·텔레비전·2048 타일)를 닮은 픽셀 그림, 노란 별 딱지, 아래 기사 띠. 기사 글은 읽히지 않는 막대로 그리고, 실제 잡지의 이름·그림·캐릭터는 쓰지 않는다. 조명을 받지 않는 `MeshBasicMaterial`이라 왼쪽 위가 밝은 그러데이션과 방 빛(`unlitTint` × 0.8)을 미리 입히고, 표지 바로 위에 그림자만 받는 판을 깔아 게임기 그림자가 잡지 위에 진다. 누르기 대상(`pickables`)이 아니다.
 - WebGL을 못 쓰거나 모델 코드를 못 불러오면 액정 그림만 평면으로 보여 준다 (`.handheld-flat`).
 
 ### 액정

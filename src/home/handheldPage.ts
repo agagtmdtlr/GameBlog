@@ -378,6 +378,7 @@ export function showHandheld(root: HTMLElement): () => void {
       view = createHandheldView(stage, {
         lcdCanvas: lcd,
         titleCanvas,
+        title: titleText,
         onPress: (control) => ACTIONS[control](),
         onSwipe: (direction) => goTo(index - direction),
       });
