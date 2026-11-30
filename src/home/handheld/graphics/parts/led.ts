@@ -6,11 +6,12 @@ import { COLORS, plastic } from '../materials';
 export function createLed(): Mesh {
   const mesh = new Mesh(
     new SphereGeometry(LED.radius, 24, 12),
-    plastic({ color: COLORS.led, roughness: 0.2, glow: { color: COLORS.led, strength: 1.6 } }),
+    plastic({ color: COLORS.led, finish: 'glossy', glow: { color: COLORS.led, strength: 1.6 } }),
   );
   const [x, y] = toModel(LED.x, LED.y);
   mesh.position.set(x, y, BEZEL.depth);
-  mesh.scale.z = 0.5;
+  // 렌즈 아래에 들어가게 납작하다.
+  mesh.scale.z = 0.2;
   mesh.name = 'led';
   return mesh;
 }

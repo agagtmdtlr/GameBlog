@@ -13,12 +13,12 @@ export function createDpad(): { group: Group; pivot: Group; hitMeshes: Mesh[] } 
   const [x, y] = toModel(DPAD.x, DPAD.y);
   group.position.set(x, y, 0);
 
-  const well = new Mesh(new CircleGeometry(DPAD.well, 48), plastic({ color: COLORS.well, roughness: 0.7 }));
+  const well = new Mesh(new CircleGeometry(DPAD.well, 48), plastic({ color: COLORS.well, finish: 'rough' }));
   well.position.z = 0.03;
   group.add(well);
 
   const pivot = new Group();
-  const material = plastic({ color: COLORS.dpad, roughness: 0.45 });
+  const material = plastic({ color: COLORS.dpad, finish: 'glossy' });
   const height = DPAD.lift + 2;
   const vertical = new Mesh(new RoundedBoxGeometry(DPAD.arm, DPAD.span, height, 4, 1.2), material);
   const horizontal = new Mesh(new RoundedBoxGeometry(DPAD.span, DPAD.arm, height, 4, 1.2), material);
@@ -27,7 +27,7 @@ export function createDpad(): { group: Group; pivot: Group; hitMeshes: Mesh[] } 
     bar.castShadow = true;
     pivot.add(bar);
   }
-  const dimple = new Mesh(new SphereGeometry(2.6, 24, 12), plastic({ color: COLORS.dimple, roughness: 0.6 }));
+  const dimple = new Mesh(new SphereGeometry(2.6, 24, 12), plastic({ color: COLORS.dimple, finish: 'glossy' }));
   dimple.scale.z = 0.12;
   dimple.position.z = DPAD.lift;
   pivot.add(dimple);

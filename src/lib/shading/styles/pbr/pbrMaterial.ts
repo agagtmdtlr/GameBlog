@@ -17,6 +17,9 @@ export const PBR_DEFAULTS = {
   groundColor: [0.15, 0.13, 0.1] as const,
   up: [0, 1, 0] as const,
   exposure: 1,
+  surface: -1,
+  metersPerUnit: 1,
+  opacity: 1,
 };
 
 export interface PbrOptions {
@@ -40,13 +43,25 @@ export interface PbrOptions {
   up?: Vec3Input;
   /** 톤 매핑 전에 곱하는 노출 */
   exposure?: FloatInput;
+  /**
+   * 표면 무늬 번호 (`SURFACE_KINDS`, 공용 조각 shading/surface). 고르면 무늬가 밝기·요철·거칠기·금속성을 정하고
+   * `roughness`·`metallic`은 쓰지 않는다. 기본 -1(무늬 없음)
+   */
+  surface?: number;
+  /** 월드 단위 1이 몇 미터인지. 표면 무늬의 크기와 요철 높이를 맞춘다. 기본 1 */
+  metersPerUnit?: number;
+  /** 1보다 작으면 반투명하다 (비스듬히 볼수록 불투명). 기본 1 */
+  opacity?: number;
   side?: Side;
 }
 
 /** 공용 PBR 재질. 색은 선형 RGB로 받고, 셰이더 안에서 ACES 톤 매핑과 sRGB 변환을 한다. */
 export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
   const d = PBR_DEFAULTS;
+  const opacity = options.opacity ?? d.opacity;
   return new ShaderMaterial({
+    transparent: opacity < 1,
+    depthWrite: opacity >= 1,
     glslVersion: GLSL3,
     vertexShader: PBR_VERTEX_SHADER,
     fragmentShader: PBR_FRAGMENT_SHADER,
@@ -62,6 +77,9 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uGroundColor: vec3Uniform(options.groundColor ?? d.groundColor),
       uUp: vec3Uniform(options.up ?? d.up),
       uExposure: floatUniform(options.exposure ?? d.exposure),
+      uSurface: floatUniform(options.surface ?? d.surface),
+      uMetersPerUnit: floatUniform(options.metersPerUnit ?? d.metersPerUnit),
+      uOpacity: floatUniform(opacity),
     },
   });
 }

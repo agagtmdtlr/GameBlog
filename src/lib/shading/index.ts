@@ -23,6 +23,8 @@ export const SURFACE_KINDS = {
   glass: 10,
   clay: 11,
   bark: 12,
+  plastic: 13,
+  glossyPlastic: 14,
 } as const;
 
 export type SurfaceKind = keyof typeof SURFACE_KINDS;

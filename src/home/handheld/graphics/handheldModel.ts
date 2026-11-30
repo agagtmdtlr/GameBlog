@@ -6,6 +6,7 @@ import { createDisplay } from './parts/display';
 import { createDpad } from './parts/dpad';
 import { createFaceButton } from './parts/faceButton';
 import { createLed } from './parts/led';
+import { createLens } from './parts/lens';
 import { createPillButton } from './parts/pillButton';
 import { createSpeaker } from './parts/speaker';
 import { createTitlePlate } from './parts/titlePlate';
@@ -31,7 +32,7 @@ export interface HandheldModel {
 const PRESS_SPEED = 30;
 
 /**
- * 파츠를 따로 만들어 한 몸으로 합친다: 케이스, 화면 테두리, 액정, 표시등, 제목, 십자 버튼, A·B, SELECT·START, 스피커.
+ * 파츠를 따로 만들어 한 몸으로 합친다: 케이스, 화면 테두리, 액정, 표시등, 화면 렌즈, 제목, 십자 버튼, A·B, SELECT·START, 스피커.
  * 파츠는 모두 앞면(z 0) 기준 모델 좌표로 만들어지므로 그대로 붙이면 된다.
  */
 export function createHandheldModel(lcdCanvas: HTMLCanvasElement, titleCanvas: HTMLCanvasElement): HandheldModel {
@@ -49,6 +50,7 @@ export function createHandheldModel(lcdCanvas: HTMLCanvasElement, titleCanvas: H
     createBezel(),
     display.mesh,
     createLed(),
+    createLens(),
     createTitlePlate(titleCanvas),
     dpad.group,
     faceButtons.a.group,

@@ -11,7 +11,7 @@ export function createFaceButton(at: { readonly x: number; readonly y: number })
   const [x, y] = toModel(at.x, at.y);
   group.position.set(x, y, 0);
 
-  const well = new Mesh(new CircleGeometry(FACE_BUTTONS.well, 48), plastic({ color: COLORS.well, roughness: 0.7 }));
+  const well = new Mesh(new CircleGeometry(FACE_BUTTONS.well, 48), plastic({ color: COLORS.well, finish: 'rough' }));
   well.position.z = 0.03;
   group.add(well);
 
@@ -29,7 +29,7 @@ export function createFaceButton(at: { readonly x: number; readonly y: number })
   const geometry = new LatheGeometry(profile.reverse(), 48);
   // 돌린 축(y)을 앞(z)으로 세운다.
   geometry.rotateX(Math.PI / 2);
-  const cap = new Mesh(geometry, plastic({ color: COLORS.faceButton, roughness: 0.32 }));
+  const cap = new Mesh(geometry, plastic({ color: COLORS.faceButton, finish: 'glossy' }));
   cap.position.z = FACE_BUTTONS.lift;
   cap.castShadow = true;
   group.add(cap);

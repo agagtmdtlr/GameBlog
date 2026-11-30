@@ -13,7 +13,7 @@ export function createSpeaker(): Group {
 
   const geometry = new ShapeGeometry(stadiumShape(SPEAKER.length, SPEAKER.width), 12);
   geometry.rotateZ(Math.PI / 2);
-  const material = plastic({ color: COLORS.slot, roughness: 0.8 });
+  const material = plastic({ color: COLORS.slot, finish: 'rough' });
   const pitch = SPEAKER.width + SPEAKER.gap;
   for (let i = 0; i < SPEAKER.count; i++) {
     const slot = new Mesh(geometry, material);
