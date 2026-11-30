@@ -33,17 +33,25 @@ export interface RoomEnvironmentOptions {
  * 그 밉맵은 상자 필터라 아주 거친 면의 반사는 실제보다 덜 고르다.
  */
 export function createRoomEnvironment(renderer: WebGLRenderer, options: RoomEnvironmentOptions = {}): EnvironmentMap {
-  const size = options.size ?? 256;
+  const room = new RoomEnvironment();
+  if (options.rotation) room.rotation.set(...options.rotation);
+  const stage = new Scene();
+  stage.add(room, ...(options.extras ?? []));
+  const map = createSceneEnvironment(renderer, stage, options.size);
+  room.dispose();
+  return map;
+}
+
+/**
+ * 직접 꾸민 장면을 원점에서 둘러보아 환경 큐브 맵을 만든다 (예: 노을 지는 방). 장면은 원점을 감싸는 벽과 빛나는 판으로 꾸미고,
+ * 빛나는 판은 1을 넘는 밝기(`MeshBasicMaterial`의 색, `toneMapped: false`)로 둔다. 장면의 물체는 부르는 쪽이 정리한다.
+ */
+export function createSceneEnvironment(renderer: WebGLRenderer, stage: Scene, size = 256): EnvironmentMap {
   const target = new WebGLCubeRenderTarget(size, {
     type: HalfFloatType,
     generateMipmaps: true,
     minFilter: LinearMipmapLinearFilter,
   });
-  const room = new RoomEnvironment();
-  if (options.rotation) room.rotation.set(...options.rotation);
-  const stage = new Scene();
-  stage.add(room, ...(options.extras ?? []));
   new CubeCamera(0.05, 50, target).update(renderer, stage);
-  room.dispose();
   return { texture: target.texture, maxLod: Math.log2(size), dispose: () => target.dispose() };
 }

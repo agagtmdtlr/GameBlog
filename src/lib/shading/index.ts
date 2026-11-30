@@ -32,7 +32,7 @@ export * from './uniforms';
 export { createToonMaterial, TOON_DEFAULTS, type ToonOptions } from './styles/toon/toonMaterial';
 export { createOutlineMaterial, type OutlineOptions } from './styles/outline/outlineMaterial';
 export { createPbrMaterial, PBR_DEFAULTS, type PbrOptions } from './styles/pbr/pbrMaterial';
-export { createRoomEnvironment, type EnvironmentMap } from './environment';
+export { createRoomEnvironment, createSceneEnvironment, type EnvironmentMap } from './environment';
 
 export interface ShadingStyle {
   /** 무엇을 그리는 스타일인지 */

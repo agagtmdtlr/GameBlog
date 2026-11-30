@@ -146,6 +146,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/handheld/graphics/handheldModel.ts` | 파츠를 한 몸으로 합치고, 누른 곳 찾기(`controlAt`)와 버튼 눌림 움직임(`hold`, `update`) |
 | `src/home/handheld/graphics/handheldView.ts` | 렌더러·카메라·그림자 빛·바닥, 책상 위에 눕히기, 화면 크기 맞추기, 레이캐스트 누르기·화면 밀기 |
 | `src/home/handheld/graphics/materials.ts`, `shapes.ts` | 파츠가 함께 쓰는 플라스틱 재질·색·빛 방향, 둥근 사각형·알약 윤곽 |
+| `src/home/handheld/graphics/duskRoom.ts` | 해 질 녘 실내 조명 값(`DUSK`), 환경 맵용 방(`createDuskRoom`), 렌즈 반사띠 판(`createReflectionStrip`) |
 
 three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.test.ts`). 빌드하면 `handheldView` 청크(약 10 kB)와 three.js 청크로 나뉘어, 게임기 보기를 열 때만 내려받는다.
 
@@ -157,11 +158,11 @@ three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.t
 - **버튼:** 십자는 둥근 상자 두 개(`RoundedBoxGeometry`)를 겹치고 가운데 오목한 점을 얹는다. A·B는 윗면이 볼록한 옆모양을 돌려(`LatheGeometry`) 만든다. SELECT·START는 모서리를 깎은 알약을 25° 기울인다. 버튼마다 몸체에 둘레 홈(조금 어두운 판)을 깐다. 튀어나온 높이는 A·B 4.2, 십자 3.4, SELECT·START 2.2.
 - **스피커·제목:** 스피커는 30° 기운 짙은 긴 구멍 여섯, 제목은 오림 글자 캔버스를 입힌 판이다. 회사 이름·상표·글은 넣지 않는다.
 - **화면 렌즈:** 테두리 판 전체를 덮는 두께 0.4의 반투명 아크릴 판이 테두리 판 윗면에서 0.3 떠 있다 (`LENS`). 액정·두 줄·표시등이 그 아래로 비친다. 표시등은 렌즈 아래에 들어가게 납작하다.
-- **재질 (2026-11-30 사용자 요청):** 모두 공용 PBR 스타일(`createPbrMaterial`, [shading.md](../rules/shading.md))이고 빛 방향 하나(`LIGHT_DIRECTION`)를 함께 쓴다. 마감(`Finish`)은 넷이다: 케이스·테두리·홈·스피커는 고운 오돌토돌한 결이 있는 무광 플라스틱(`rough` → 표면 무늬 `plastic`), 십자·A·B·SELECT·START·표시등은 매끈하게 빛나는 플라스틱(`glossy` → `glossyPlastic`), 화면 렌즈는 반투명 아크릴(`lens` → `glass`, 불투명도 0.16, 비스듬히 볼수록 반사), 두 줄은 무늬 없는 `flat`. 둘레 빛은 환경 큐브 맵이다 (2026-11-30 사용자 요청): `handheldView`가 렌더러를 만든 뒤 스튜디오 방 맵(`createRoomEnvironment`)을 한 번 그려 공유 uniform(`ENVIRONMENT`)에 넣고, 모든 파츠가 세기 0.2로 그 맵의 반사·퍼지는 빛을 받는다. 맵을 넣기 전(첫 프레임 전)에는 하늘·땅 반구 앰비언트다. 0.6, 0.36은 케이스가 하얗게 떠서 0.2로 낮췄다. 화면 렌즈 반사(2026-11-30 수정): 환경 맵을 그릴 때 방을 뒤로 0.7 rad 돌려(`ROOM_ROTATION`, `studioLights.ts`) 천장 조명이 렌즈에 바로 비쳐 하얗게 번지지 않게 하고, 화면 가운데에서 카메라 시선이 반사되는 방향을 사선으로 지나는 밝은 판(`createReflectionStrip`, 세기 8)을 방에 더해 렌즈 한쪽에 반사띠를 만든다. 렌즈 바탕색은 짙게(0x1c2228) 두어 렌즈가 액정을 뿌옇게 덮지 않는다. 결의 크기는 몸체 너비를 실제 기기의 9cm로 보고 맞춘다 (`METERS_PER_UNIT` 0.09). 액정과 제목은 조명을 받지 않는 `MeshBasicMaterial`이다.
+- **재질 (2026-11-30 사용자 요청):** 모두 공용 PBR 스타일(`createPbrMaterial`, [shading.md](../rules/shading.md))이고 빛 방향 하나(`LIGHT_DIRECTION`)를 함께 쓴다. 마감(`Finish`)은 넷이다: 케이스·테두리·홈·스피커는 고운 오돌토돌한 결이 있는 무광 플라스틱(`rough` → 표면 무늬 `plastic`), 십자·A·B·SELECT·START·표시등은 매끈하게 빛나는 플라스틱(`glossy` → `glossyPlastic`), 화면 렌즈는 반투명 아크릴(`lens` → `glass`, 불투명도 0.16, 비스듬히 볼수록 반사), 두 줄은 무늬 없는 `flat`. 둘레 빛은 환경 큐브 맵이다 (2026-11-30 사용자 요청): `handheldView`가 렌더러를 만든 뒤 방 맵을 한 번 그려 공유 uniform(`ENVIRONMENT`)에 넣고, 모든 파츠가 세기 1로 그 맵의 반사·퍼지는 빛을 받는다. 맵을 넣기 전(첫 프레임 전)에는 하늘·땅 반구 앰비언트다. **조명 분위기는 해 질 녘 실내다 (2026-11-30 사용자 요청, `duskRoom.ts`의 `DUSK`):** 해(직사광·그림자 빛)는 왼쪽 창에서 낮게 들어오는 주황빛(`sunDirection`, `sunColor`)이고, 환경 맵은 `createDuskRoom`이 꾸민 어둑한 방(따뜻한 짙은 벽, 왼쪽 벽의 노을 창 그림, 맞은편 벽의 햇빛 자국, 안쪽 천장의 작은 전등)을 `createSceneEnvironment`로 그린 것이다. 그림자는 짙은 적갈색(0x3a1a14, 0.34), 그림자 카메라는 길어진 그림자가 잘리지 않게 ±2다. 조명을 받지 않는 액정·제목에도 방 빛(`unlitTint`)을 곱해 혼자 밝게 뜨지 않게 한다. 페이지 바탕(`.handheld-stage`)은 왼쪽 위에 노을빛이 번진 자줏빛 갈색 그러데이션이다. 화면 렌즈 반사: 화면 가운데에서 카메라 시선이 반사되는 방향을 사선으로 지나는 밝은 판(`createReflectionStrip`, 창빛 색)을 방에 더해 렌즈 한쪽에 반사띠를 만든다. 반사 방향이 거의 위라 판은 천장(높이 4.5) 안쪽인 거리 3에 둔다. 렌즈 바탕색은 짙게(0x1c2228) 두어 렌즈가 액정을 뿌옇게 덮지 않는다. 결의 크기는 몸체 너비를 실제 기기의 9cm로 보고 맞춘다 (`METERS_PER_UNIT` 0.09). 액정과 제목은 조명을 받지 않는 `MeshBasicMaterial`이다.
 
 ### 놓임과 그리기
 
-- 모델을 정면에서 시계 반대로 14° 돌린 뒤 위쪽이 멀어지게 36° 눕힌다 (`POSE`). 눕힌 판 아래에 그림자만 받는 바닥(`ShadowMaterial`)을 깔고, 빛과 같은 방향의 `DirectionalLight`가 그림자를 만든다. 바탕은 투명해 페이지 색이 비친다.
+- 모델을 정면에서 시계 반대로 14° 돌린 뒤 위쪽이 멀어지게 36° 눕힌다 (`POSE`). 눕힌 판 아래에 그림자만 받는 바닥(`ShadowMaterial`)을 깔고, 빛과 같은 방향의 `DirectionalLight`가 그림자를 만든다. 캔버스 바탕은 투명해 `.handheld-stage`의 노을 그러데이션이 비친다.
 - 카메라(시야각 26°)는 몸체를 감싼 공이 화면의 좁은 쪽에 들어가는 거리(`fitDistance`)에 둔다. 눕혀 짧아 보이는 만큼 반지름에 1.08을 곱하고, 조금 아래를 본다.
 - 움직일 것(액정 바뀜, 버튼 움직임, 화면 크기 바뀜)이 있을 때만 그린다.
 - WebGL을 못 쓰거나 모델 코드를 못 불러오면 액정 그림만 평면으로 보여 준다 (`.handheld-flat`).
