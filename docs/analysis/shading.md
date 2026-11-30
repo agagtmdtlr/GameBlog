@@ -80,6 +80,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | 뱀 (`games/snake/graphics/snakeView.ts`) | `toon`(바래기·번쩍임), `outline` |
 | 타워 뱀 (`games/towerSnake/graphics/towerSnakeView.ts`) | `toon`, `outline`. 사거리 원(`shaders/ring.*`)은 게임 셰이더 |
 | 색칠 놀이 (`games/coloring/graphics/houseView.ts`) | `outline`. 칠하기 셰이더(`shaders/paint.frag`)가 `color`, `pbr`, `surface` 조각 (2026-11-29, 툰에서 PBR로) |
+| 어항 (`games/fishbowl/shaders/aquarium.frag`) | `color`, `pbr`(`pbrDirect`), `surface`(노이즈, 나무·마루 무늬) 조각 (2026-11-30) |
 | 엔진 툰·빌보드 (`engine/render/`) | `color` 조각 |
 | 초원 잔디·땅·텔레비전·거인 (`content/meadow/`) | `color` 조각 |
 | 행성 비눗방울 (`content/planet/`) | `color` 조각 |
