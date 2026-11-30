@@ -47,7 +47,6 @@ GameBlog/
 │  │  ├─ game2048/             2048: 판 상태(board.ts), 타일 색, 기록(records.ts), DOM 화면 ([analysis/game2048.md](analysis/game2048.md))
 │  │  ├─ snake/                뱀: 놀이 상태(snakeGame.ts), 기록(records.ts), three.js 그리기(graphics/, 셰이더는 공용 lib/shading/) ([analysis/snake.md](analysis/snake.md))
 │  │  ├─ towerSnake/           타워 뱀: 판 상태(world.ts), 타워 종류(towers.ts), 적(enemies.ts, waves.ts, spatialGrid.ts), 자동 공격(combat.ts), 기록(records.ts), 수치 맞추기 봇(bot.ts), 미니맵, three.js 그리기(graphics/, 사거리 원 shaders/, 툰·외곽선은 공용 lib/shading/) ([analysis/towerSnake.md](analysis/towerSnake.md))
-│  │  ├─ fishbowl/             어항: 모양·물고기 헤엄 길·물결(bowl.ts), 관찰 카메라(orbit.ts), 화면 전체 빛 추적(graphics/, shaders/aquarium.frag) ([analysis/fishbowl.md](analysis/fishbowl.md))
 │  │  └─ chess/                룰렛 체스: 규칙(rules.ts), 컴퓨터 상대(ai.ts 메이트 우선·알파-베타, 웹 워커), 기록(records.ts), three.js 판·기물(graphics/) ([analysis/chess.md](analysis/chess.md))
 │  ├─ lib/ransomText/          오림 글자: 찢어 오린 종이 글자로 만든 영어 제목 ([analysis/ransomText.md](analysis/ransomText.md))
 │  ├─ lib/gridSnake/           칸 위의 뱀 몸 움직임: 방향 받기, 나아가기, 늘이기, 마디 잃기. 뱀과 타워 뱀이 함께 씀 ([analysis/snake.md](analysis/snake.md))
@@ -282,7 +281,6 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 | [`towerSnake.test.ts`](../src/games/towerSnake/towerSnake.test.ts) | 58 | 타워 뱀의 시작, 시간과 칸, 울타리 꺾기·모서리·받아 둔 방향 버리기, 몸 지나가기, 꼬리 칸, 무적, 끝, 다시 하기, 상자 자리·먹기·마디 한계·타워 잃기·종류 비율, 적 무리·다가오기·밀어내기·마디 돌아가기·머리 부딪힘·큰 녀석, 표적 고르기·화살 쿨다운·사거리·대포 범위·얼음 느려짐·번개 튀기·헛맞기·투사체 한계·처치 수, 맞음 번쩍임·처치 이벤트, 기록 쌓기·저장 값 검사, 성능(적 250·마디 40으로 600걸음), 시간에 따라 강해지는 적 |
 | [`snake.test.ts`](../src/games/snake/snake.test.ts) | 10 | 뱀의 시작, 나아가기, 방향 받기, 먹기, 빠르기 한계, 벽·몸 부딪힘, 꼬리 칸, 판 채우기, 기록 누적·검사 |
 | [`chess.test.ts`](../src/games/chess/chess.test.ts) | 25 | 표준 수 개수(perft), 무르기 복원, 표준 끝 판정, 캐슬링·앙파상·승진, 룰렛 규칙(되돌리기 금지, 번갈아 두기, 체크메이트, 떠나온 칸뿐인 메이트, 판 기록), 컴퓨터(메이트 우선, 퀸 잡기, 되돌리기 금지, 판 복원), 기록 누적·검사·옮기기 |
-| [`fishbowl.test.ts`](../src/games/fishbowl/fishbowl.test.ts) | 8 | 어항 모양 순서, 물고기가 유리·자갈·수면·수초에 닿지 않음, 관찰 카메라 범위·관성·저절로 돌기·화면 광선, 수면 누르기, 튜닝 파일 |
 | [`shading.test.ts`](../src/lib/shading/shading.test.ts) | 14 | 공용 셰이더: 조각 풀기·중복·모르는 이름, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 스타일마다 재질 uniform과 셰이더 선언 일치, 공유 uniform 참조 |
 | [`tuning.test.ts`](../src/lib/tuning/tuning.test.ts) | 13 | 튜닝 값: 저장 파일 읽기·기본값·범위 자르기·문제 알림, 스키마 검사, set·onChange·uniform, 배열 제자리 고치기, 바뀐 값·되돌리기·저장 표시, 등록부 |
 | [`local.test.ts`](../src/lib/tuning/local.test.ts) | 4 | 배포 사이트에서 바꾼 튜닝 값: 블로그 값과 다른 값만 브라우저에 기억·다시 넣기, 되돌리면 지우기, 깨졌거나 맞지 않는 값 건너뛰기, 저장소 없음 |
