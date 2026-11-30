@@ -221,8 +221,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       scene.traverse((object) => {
         if (object instanceof Mesh) {
           object.geometry.dispose();
-          const material = object.material as { map?: { dispose(): void } | null; dispose(): void };
+          const material = object.material as {
+            map?: { dispose(): void } | null;
+            uniforms?: { uMap?: { value: { dispose(): void } | null } };
+            dispose(): void;
+          };
           material.map?.dispose();
+          material.uniforms?.uMap?.value?.dispose();
           material.dispose();
         }
       });
