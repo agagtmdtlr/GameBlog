@@ -1,5 +1,5 @@
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
-import { applyOf, type Param, type Tuning, type TuningFile, type Value } from '../lib/tuning';
+import { applyOf, browserStore, TUNING_SAVES_TO, writeLocal, type Param, type Tuning, type TuningFile, type Value } from '../lib/tuning';
 import { autoStep, displayColor, initialPage, stepPage, storedColor } from './state';
 import {
   applySnapshot,
@@ -32,6 +32,16 @@ interface LooseGui {
 }
 
 const loose = (gui: GUI): LooseGui => gui as unknown as LooseGui;
+
+/**
+ * 배포 사이트(설정 버튼 ⚙)인지. 그러면 값은 파일 대신 보는 사람의 브라우저에 저절로 기억하고(`lib/tuning/local.ts`),
+ * 파일 저장·코드 기본값·원문 열기·화면 찍기 같은 개발 기능은 숨긴다 (2026-11-30 사용자 결정).
+ */
+const LIVE = TUNING_SAVES_TO === 'browser';
+/** "저장된 값"을 이르는 말: 개발 서버는 tuning.json, 배포 사이트는 블로그에 올린 값 */
+const SAVED = LIVE ? '블로그 값' : '저장된 값';
+/** 바꾼 값을 브라우저에 기억하기까지 기다리는 시간 (ms, 슬라이더를 끄는 동안 너무 자주 쓰지 않게) */
+const REMEMBER_MS = 300;
 
 const storage = (): KeyValueStore | null => {
   try {
@@ -116,6 +126,8 @@ export class EditorPanel {
   private applying = false;
   private unsubscribeAll: (() => void) | null = null;
   private deleteArmed = 0;
+  /** 배포 사이트에서 브라우저에 기억하기를 기다리는 타이머 */
+  private rememberTimer = 0;
 
   constructor(
     private readonly contentId: string | null,
@@ -134,24 +146,30 @@ export class EditorPanel {
     for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) this.flashButton.addEventListener(type, stopFlash);
     this.head.append(prev, label, next, this.flashButton, this.jump);
 
-    const revert = button('te-action', '되돌리기', '모든 페이지를 저장된 값으로', () => this.tuning?.resetToSaved());
+    const revert = LIVE
+      ? button('te-action', '처음대로', '모든 값을 블로그에 올린 값으로 (기억한 값도 지운다)', () => this.tuning?.resetToSaved())
+      : button('te-action', '되돌리기', '모든 페이지를 저장된 값으로', () => this.tuning?.resetToSaved());
     const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
       if (this.tuning && this.pageId) this.tuning.resetToDefault(this.pageId);
     });
     this.saveButton = button('te-action te-save', '저장', '이 콘텐츠의 tuning.json에 쓴다', () => void this.save());
-    this.reloadButton = button('te-action', '다시 불러오기', '저장한 값을 다시 불러와 적용한다', () => location.reload());
+    this.reloadButton = button('te-action', '다시 불러오기', '다시 불러와야 보이는 값을 적용한다', () => location.reload());
     this.reloadButton.hidden = true;
+    defaults.hidden = LIVE;
+    this.saveButton.hidden = LIVE;
     const actions = el('div', 'te-actions');
     actions.append(revert, defaults, this.saveButton, this.reloadButton);
 
     this.compareButton = button('te-action te-compare', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
+    this.compareButton.title = `고친 값과 ${SAVED}을 번갈아 본다`;
     const shot = button('te-action', '화면 찍기', '왼쪽 화면을 메인 페이지 미리 보기 크기의 JPEG로 내려받는다', () => void this.capture());
+    shot.hidden = LIVE;
     const tools = el('div', 'te-actions te-tools');
     tools.append(this.compareButton, shot);
 
     const presets = el('details', 'te-presets');
     this.presetSelect.title = '저장해 둔 프리셋 (이 브라우저에만 있다)';
-    this.presetLoad = button('te-action', '불러오기', '고른 프리셋의 값을 넣는다 (tuning.json에 쓰려면 저장)', () => this.loadPreset());
+    this.presetLoad = button('te-action', '불러오기', LIVE ? '고른 프리셋의 값을 넣는다' : '고른 프리셋의 값을 넣는다 (tuning.json에 쓰려면 저장)', () => this.loadPreset());
     this.presetDelete = button('te-action', '지우기', '고른 프리셋을 지운다 (두 번 누른다)', () => this.deletePreset());
     this.presetName.type = 'text';
     this.presetName.placeholder = '새 프리셋 이름';
@@ -166,7 +184,8 @@ export class EditorPanel {
     this.foot.append(actions, tools, presets, this.status);
 
     this.root.append(el('div', 'te-resizer'), this.head, this.meta, this.body, this.foot);
-    void this.loadInfo();
+    if (LIVE) this.setStatus('바꾼 값은 이 브라우저에 기억한다. 처음대로를 누르면 블로그 값으로 돌아간다.');
+    else void this.loadInfo();
   }
 
   /** 콘텐츠의 튜닝을 붙인다 (없으면 빈 패널) */
@@ -178,11 +197,17 @@ export class EditorPanel {
     this.tuning = tuning;
     this.reloadPending = false;
     if (tuning) {
-      this.unsubscribeAll = tuning.onChange(() => {
+      this.unsubscribeAll = tuning.onChange((change) => {
+        if (this.applying) return;
         // 저장된 값을 보다가 손으로 고치면 그 값이 새 편집이다.
-        if (!this.applying && this.compare) {
+        if (this.compare) {
           this.compare = null;
-          this.setStatus('저장된 값을 보다가 고쳐 A/B 비교를 끝냈다. 앞서 고친 값은 버렸다.');
+          this.setStatus(`${SAVED}을 보다가 고쳐 A/B 비교를 끝냈다. 앞서 고친 값은 버렸다.`);
+        }
+        if (LIVE) {
+          if (applyOf(tuning.param(change.page, change.key)) === 'reload') this.reloadPending = true;
+          window.clearTimeout(this.rememberTimer);
+          this.rememberTimer = window.setTimeout(() => this.remember(), REMEMBER_MS);
         }
       });
     }
@@ -211,6 +236,7 @@ export class EditorPanel {
     window.clearInterval(this.timer);
     this.stopFlash();
     if (this.compare) this.toggleCompare();
+    if (this.rememberTimer) this.remember();
     this.unsubscribeAll?.();
     this.unsubscribe?.();
     this.gui?.destroy();
@@ -250,7 +276,7 @@ export class EditorPanel {
       const files = el('p', 'te-files');
       for (const file of page.files) {
         const path = sourcePath(tuning.file, file);
-        if (path) files.append(button('te-file', file, `${path}을(를) 코드 편집기로 연다`, () => void this.openSource(path)));
+        if (path && !LIVE) files.append(button('te-file', file, `${path}을(를) 코드 편집기로 연다`, () => void this.openSource(path)));
         else files.append(el('span', undefined, file));
       }
       this.meta.append(files);
@@ -394,7 +420,7 @@ export class EditorPanel {
         if (!actions) {
           actions = el('span', 'te-row-actions');
           actions.append(
-            button('te-row', '↺', '저장된 값으로', () => tuning.resetToSaved(pageId, row.key)),
+            button('te-row', '↺', `${SAVED}으로`, () => tuning.resetToSaved(pageId, row.key)),
             button('te-row', '⌂', '기본값으로', () => tuning.resetToDefault(pageId, row.key)),
           );
           // 벡터 무리의 제목줄에 붙은 단추를 눌러도 무리가 접히지 않게 한다.
@@ -403,7 +429,7 @@ export class EditorPanel {
         }
         const [toSaved, toDefault] = Array.from(actions.children) as HTMLButtonElement[];
         toSaved.hidden = !dirty;
-        toDefault.hidden = sameAsDefault(tuning, pageId, row.key);
+        toDefault.hidden = LIVE || sameAsDefault(tuning, pageId, row.key);
       }
       this.root.classList.toggle('te-inactive', !tuning.isActive(pageId));
       this.title.title = tuning.isActive(pageId) ? '' : '지금 화면에 쓰이지 않는 셰이더';
@@ -415,9 +441,10 @@ export class EditorPanel {
       option.textContent = `${dirty.has(option.value) ? '• ' : ''}${label}${off}`;
     }
     this.saveButton.disabled = dirty.size === 0;
+    if (LIVE) this.reloadButton.hidden = !this.reloadPending;
     this.compareButton.disabled = !this.compare && dirty.size === 0;
     this.compareButton.classList.toggle('te-on', this.compare !== null);
-    this.compareButton.textContent = this.compare ? 'B: 저장된 값' : 'A/B 비교';
+    this.compareButton.textContent = this.compare ? `B: ${SAVED}` : 'A/B 비교';
     this.flashButton.disabled = !tuning || !pageId || flashableColors(tuning, pageId).length === 0;
   }
 
@@ -478,7 +505,7 @@ export class EditorPanel {
     } else {
       this.compare = tuning.toJSON();
       applySnapshot(tuning, savedSnapshot(tuning));
-      this.setStatus('B: 저장된 값을 보는 중. 다시 누르면 고친 값으로 돌아간다. 다시 불러와야 보이는 값은 바뀌지 않는다.');
+      this.setStatus(`B: ${SAVED}을 보는 중. 다시 누르면 고친 값으로 돌아간다. 다시 불러와야 보이는 값은 바뀌지 않는다.`);
     }
     this.applying = false;
     this.refreshMarks();
@@ -619,6 +646,20 @@ export class EditorPanel {
       this.setStatus(`저장 실패: ${(error as Error).message}`, true);
     }
     this.refreshMarks();
+  }
+
+  /** 배포 사이트: 블로그 값과 다른 값을 이 브라우저에 기억한다. */
+  private remember(): void {
+    window.clearTimeout(this.rememberTimer);
+    this.rememberTimer = 0;
+    const tuning = this.tuning;
+    if (!tuning) return;
+    if (!writeLocal(browserStore(), tuning)) {
+      this.setStatus('이 브라우저에 기억하지 못했다 (저장소를 쓸 수 없다). 다시 불러오면 처음 값으로 돌아간다.', true);
+      return;
+    }
+    const changed = tuning.dirtyPages().length > 0;
+    this.setStatus(changed ? `${new Date().toLocaleTimeString()} 이 브라우저에 기억했다.` : '블로그 값으로 돌아갔다.');
   }
 
   private setStatus(text: string, error = false): void {

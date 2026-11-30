@@ -1,18 +1,27 @@
 /**
- * 셰이더 편집기 (개발 서버 전용, docs/analysis/tuningEditor.md "편집기 쓰는 법").
+ * 셰이더 편집기 (docs/analysis/tuningEditor.md "편집기 쓰는 법").
  * 왼쪽에는 콘텐츠가 그대로 돌고, 오른쪽 패널에 셰이더 페이지를 한 장씩 보여 준다.
- * 주소에 `&edit`를 붙이거나 `` ` `` 키로 열고 닫는다. `main.ts`가 `import.meta.env.DEV`일 때만 불러온다.
+ * 콘텐츠 위쪽의 설정 버튼(⚙), 주소의 `&edit`, `` ` `` 키로 열고 닫는다. 개발 서버와 배포 사이트 모두에 붙는다
+ * (2026-11-30 사용자 결정). 값은 개발 서버에서는 `tuning.json` 파일에, 배포 사이트에서는 보는 사람의 브라우저에 남는다.
+ * 패널(`panel.ts`, lil-gui 포함)은 처음 열 때 내려받는다.
  *
  * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?game=`이나 `?scene=`이다.
  */
 import { findTuning, onTuningsChanged } from '../lib/tuning';
-import { EditorPanel } from './panel';
+import type { EditorPanel } from './panel';
 import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState } from './state';
 import './editor.css';
 
 const WIDTH_KEY = 'gameblog.tuningEditor.width';
 const TOGGLE_KEY = 'Backquote';
 const PAGE_KEYS: Record<string, number> = { BracketLeft: -1, BracketRight: 1, PageUp: -1, PageDown: 1 };
+
+/** 설정 버튼의 톱니 그림 */
+const GEAR_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<circle cx="12" cy="12" r="3.2"/>' +
+  '<path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>' +
+  '<circle cx="12" cy="12" r="6.6"/></svg>';
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
@@ -43,6 +52,9 @@ export function installEditor(): void {
   let dragging = false;
   /** 닫을 때 보던 페이지. ` 키로 다시 열면 그 페이지부터 */
   let lastPage: string | null = null;
+  /** 패널 모듈을 내려받는 중 */
+  let opening = false;
+  const launcher = createLauncher(() => (panel ? close() : void open(lastPage)));
 
   const updateUrl = () => {
     history.replaceState(history.state, '', writeEditorState(location.href, { open: panel !== null, shader: panel?.page ?? null }));
@@ -52,9 +64,13 @@ export function installEditor(): void {
     document.documentElement.style.setProperty('--te-width', `${width}px`);
   };
 
-  const open = (wantedPage: string | null) => {
+  const open = async (wantedPage: string | null) => {
+    if (panel || opening) return;
+    opening = true;
+    const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
     panel = new EditorPanel(contentId, () => updateUrl());
+    launcher.setAttribute('aria-pressed', 'true');
     const root = panel.root;
     // 패널 안의 입력이 게임(창·문서에 건 키·마우스 듣기)으로 가지 않게 막는다.
     for (const type of ['keydown', 'keyup', 'wheel', 'mousemove', 'pointerdown', 'touchstart', 'touchmove', 'click', 'contextmenu']) {
@@ -84,6 +100,7 @@ export function installEditor(): void {
     lastPage = panel.page;
     panel.dispose();
     panel = null;
+    launcher.setAttribute('aria-pressed', 'false');
     document.documentElement.classList.remove('is-editing');
     updateUrl();
     window.dispatchEvent(new Event('resize'));
@@ -123,7 +140,7 @@ export function installEditor(): void {
   window.addEventListener('keydown', (event) => {
     if (event.code !== TOGGLE_KEY || isTyping(event.target) || event.repeat) return;
     if (panel) close();
-    else open(lastPage);
+    else void open(lastPage);
   });
   // 패널에서 누른 채 밖으로 끌어도 엔진이 마우스 끌기를 시점 돌리기로 받지 않게 한다 (lil-gui는 pointermove를 쓴다).
   window.addEventListener('mousemove', (event) => dragging && event.stopPropagation(), true);
@@ -136,6 +153,30 @@ export function installEditor(): void {
     }
   });
 
+  // 설정 버튼은 셰이더 페이지가 있는 콘텐츠에만 보인다 (2048처럼 없으면 숨김). 튜닝이 늦게 등록돼도 따라간다.
+  const showLauncher = () => (launcher.hidden = !(contentId && findTuning(contentId)));
+  showLauncher();
+  onTuningsChanged(showLauncher);
+  document.body.append(launcher);
+
   const state = readEditorState(location.search);
-  if (state.open) open(state.shader);
+  if (state.open) void open(state.shader);
+}
+
+/** 콘텐츠 위쪽의 설정 버튼(⚙). 누르면 편집기를 열고 닫는다. */
+function createLauncher(onClick: () => void): HTMLButtonElement {
+  const launcher = document.createElement('button');
+  launcher.type = 'button';
+  launcher.className = 'te-launch';
+  launcher.title = '설정 (` 키)';
+  launcher.setAttribute('aria-label', '설정');
+  launcher.setAttribute('aria-pressed', 'false');
+  launcher.innerHTML = GEAR_ICON;
+  launcher.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onClick();
+  });
+  // 누르는 것이 게임 조작(끌기·시점 돌리기)으로 가지 않게 한다.
+  for (const type of ['pointerdown', 'mousedown', 'touchstart']) launcher.addEventListener(type, (event) => event.stopPropagation());
+  return launcher;
 }

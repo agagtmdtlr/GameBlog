@@ -1,5 +1,5 @@
 /*
- * 셰이더 편집기 (개발 전용, src/editor/). 화면을 왼쪽 콘텐츠, 오른쪽 패널로 나눈다.
+ * 셰이더 편집기 (src/editor/, 개발 서버와 배포 사이트). 화면을 왼쪽 콘텐츠, 오른쪽 패널로 나눈다.
  * 콘텐츠 영역(엔진 캔버스·영상 층·시작 화면, 미니 게임 #play)의 오른쪽 끝을 패널 폭만큼 당긴다.
  * 엔진은 프레임마다 캔버스 크기를 읽고, 미니 게임은 ResizeObserver로 셸 크기를 따른다.
  */
@@ -277,4 +277,94 @@
 
 .te-status.te-error {
   color: var(--te-error);
+}
+
+/*
+ * 콘텐츠 위쪽의 설정 버튼(⚙). 씬은 위쪽 가운데(초원 캠코더 화면의 네 귀퉁이 표시와 녹화 표시를 피한다),
+ * 미니 게임은 왼쪽 위 홈 버튼 바로 아래에 게임 버튼 모양으로 둔다 (홈 버튼 오른쪽은 좁은 화면에서 점수 칸과 겹친다). 패널이 열리면 씬의 버튼은 왼쪽 칸 가운데로 간다.
+ */
+.te-launch {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  left: calc(50% - 22px);
+  z-index: 999;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border, rgb(255 255 255 / 0.16));
+  border-radius: 50%;
+  background: var(--surface, rgb(22 23 26 / 0.82));
+  color: var(--text, #f3f3f4);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.te-launch svg {
+  width: 22px;
+  height: 22px;
+  transition: transform 0.2s ease;
+}
+
+.te-launch[aria-pressed='true'] svg {
+  transform: rotate(45deg);
+}
+
+.is-editing:not(.is-game) .te-launch {
+  left: calc((100% - var(--te-width)) / 2 - 22px);
+}
+
+.is-game .te-launch {
+  top: calc(64px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  border: 3px solid #2a221e;
+  border-radius: 14px;
+  background: #fff;
+  color: #2a221e;
+  box-shadow: 0 3px 0 #2a221e;
+  backdrop-filter: none;
+}
+
+.is-game .te-launch[aria-pressed='true'] {
+  background: #ffd84d;
+}
+
+/* 좁은 화면(휴대폰)에서는 패널을 아래쪽 판으로 둔다. 콘텐츠는 위쪽 칸에 그대로 돈다. */
+@media (max-width: 640px) {
+  .is-editing {
+    --te-sheet: 55vh;
+  }
+
+  .is-editing #game,
+  .is-editing #video-layer,
+  .is-editing #screen,
+  .is-editing #play {
+    right: 0 !important;
+    bottom: var(--te-sheet) !important;
+    width: 100% !important;
+    height: calc(100% - var(--te-sheet)) !important;
+  }
+
+  .is-editing #pause-button {
+    right: calc(16px + env(safe-area-inset-right)) !important;
+  }
+
+  .te {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: var(--te-sheet);
+    border-top: 1px solid var(--te-line);
+    border-left: 0;
+  }
+
+  .te-resizer {
+    display: none;
+  }
+
+  .is-editing:not(.is-game) .te-launch {
+    left: calc(50% - 22px);
+  }
 }
