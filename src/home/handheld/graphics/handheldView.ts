@@ -12,7 +12,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { BODY, MODEL_SCALE, POSE, fitDistance } from '../layout';
+import { BODY, MODEL_SCALE, POSE, fitDistance, fitPointsDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
@@ -48,6 +48,8 @@ const SWIPE_THRESHOLD = 24;
 const FOV = 26;
 /** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
 const NOMINAL_CAMERA_DISTANCE = 4.6;
+/** 세로로 긴 화면(휴대폰)에서 게임기 윤곽이 화면 가로를 채우는 몫 (2026-11-30 사용자 요청) */
+const PORTRAIT_FILL = 0.94;
 
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
@@ -131,6 +133,26 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     frame = requestAnimationFrame(tick);
   };
 
+  // 세로 화면 맞추기용: 게임기 모든 꼭짓점의 월드 자리 (누르는 버튼이 들어가도 윤곽은 같다)
+  const outline: number[] = [];
+  const vertex = new Vector3();
+  model.root.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const position = object.geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      vertex.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
+      outline.push(vertex.x, vertex.y, vertex.z);
+    }
+  });
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < outline.length; i += 3) {
+    minX = Math.min(minX, outline[i]);
+    maxX = Math.max(maxX, outline[i]);
+    minY = Math.min(minY, outline[i + 1]);
+    maxY = Math.max(maxY, outline[i + 1]);
+  }
+  const outlineCenter = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+
   const resize = () => {
     const width = container.clientWidth;
     const height = container.clientHeight;
@@ -138,9 +160,19 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다.
+    const fovY = (FOV * Math.PI) / 180;
     const radius = (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08;
-    camera.position.set(0, -0.06, fitDistance(radius, (FOV * Math.PI) / 180, camera.aspect));
-    camera.lookAt(0, -0.06, 0);
+    let distance = fitDistance(radius, fovY, camera.aspect);
+    let x = 0;
+    let y = -0.06;
+    // 세로로 긴 화면에서는 공 대신 실제 윤곽을 화면 가로에 붙여 맞춰 게임기를 꽉 차게 보인다.
+    if (camera.aspect < 1) {
+      x = outlineCenter.x;
+      y = outlineCenter.y;
+      distance = Math.min(distance, fitPointsDistance(outline, x, y, fovY, camera.aspect, PORTRAIT_FILL));
+    }
+    camera.position.set(x, y, distance);
+    camera.lookAt(x, y, 0);
     camera.updateProjectionMatrix();
     invalidate();
   };
