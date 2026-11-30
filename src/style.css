@@ -526,6 +526,10 @@ a.comic-cut.is-youtube::after {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* 해 질 녘 실내: 왼쪽 창에서 든 노을빛이 책상에 번지고, 오른쪽 안쪽은 어둑하다 (3D 조명은 graphics/duskRoom.ts) */
+  background:
+    radial-gradient(70% 85% at 12% 30%, rgb(255 168 98 / 0.55), transparent 70%),
+    linear-gradient(160deg, #a8705e 0%, #6e4650 55%, #3a2633 100%);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;

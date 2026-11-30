@@ -1,11 +1,12 @@
-import { Color, type ShaderMaterial, type Texture, Vector3 } from 'three';
+import { Color, type ShaderMaterial, type Texture } from 'three';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
+import { DUSK } from './duskRoom';
 
-/** 모든 파츠가 함께 쓰는 빛 방향 (월드 공간, 왼쪽 위 앞에서 비춘다). 그림자를 만드는 빛도 이 방향이다. */
-export const LIGHT_DIRECTION = new Vector3(-0.45, 0.85, 0.75).normalize();
+/** 모든 파츠가 함께 쓰는 빛 방향 (월드 공간, 해 질 녘 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. */
+export const LIGHT_DIRECTION = DUSK.sunDirection;
 
 /**
- * 모든 파츠가 함께 쓰는 환경 큐브 맵 (공유 uniform). 렌더러가 생긴 뒤 `handheldView`가 스튜디오 방 맵을 그려 넣는다.
+ * 모든 파츠가 함께 쓰는 환경 큐브 맵 (공유 uniform). 렌더러가 생긴 뒤 `handheldView`가 노을 지는 방 맵을 그려 넣는다.
  * 넣기 전(세기 0)에는 공용 PBR의 하늘·땅 반구 앰비언트로 비춘다.
  */
 export const ENVIRONMENT = {
@@ -15,7 +16,7 @@ export const ENVIRONMENT = {
 };
 
 /** 환경 맵을 넣었을 때의 빛 세기 */
-export const ENVIRONMENT_INTENSITY = 0.2;
+export const ENVIRONMENT_INTENSITY = 1;
 
 /** 월드 단위 1(몸체 너비)이 실제 몇 미터인지. 표면 결의 크기를 실제 기기(너비 9cm)에 맞춘다. */
 const METERS_PER_UNIT = 0.09;
@@ -61,9 +62,9 @@ export function plastic(options: PlasticOptions): ShaderMaterial {
     metallic: 0,
     emissive: glow as [number, number, number],
     lightDir: LIGHT_DIRECTION,
-    lightColor: [1.25, 1.22, 1.15],
-    skyColor: [0.32, 0.33, 0.37],
-    groundColor: [0.16, 0.14, 0.12],
+    lightColor: DUSK.sunColor,
+    skyColor: DUSK.skyColor,
+    groundColor: DUSK.groundColor,
     exposure: 1,
     surface: SURFACE[finish],
     metersPerUnit: METERS_PER_UNIT,

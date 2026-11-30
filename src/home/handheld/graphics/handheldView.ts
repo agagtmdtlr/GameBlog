@@ -14,9 +14,9 @@ import {
 } from 'three';
 import { BODY, MODEL_SCALE, POSE, fitDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
-import { createRoomEnvironment } from '../../../lib/shading';
+import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
-import { REFLECTION_STRIP, ROOM_ROTATION, createReflectionStrip } from './studioLights';
+import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -70,7 +70,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const model = createHandheldModel(options.lcdCanvas, options.titleCanvas);
   turn.add(model.root);
 
-  const floor = new Mesh(new PlaneGeometry(8, 8), new ShadowMaterial({ opacity: 0.22 }));
+  const floor = new Mesh(new PlaneGeometry(8, 8), new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity }));
   floor.position.z = -BODY.depth * MODEL_SCALE - 0.002;
   floor.receiveShadow = true;
   table.add(floor);
@@ -81,22 +81,20 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   light.shadow.mapSize.set(2048, 2048);
   light.shadow.radius = 6;
   light.shadow.bias = -0.0005;
-  Object.assign(light.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 1, far: 8 });
+  Object.assign(light.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 8 });
   scene.add(light);
 
-  // 둘레 반사광: 스튜디오 방 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
+  // 둘레 반사광: 해 질 녘 방(노을 창, 벽의 햇빛 자국, 작은 전등) 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
   // 화면 가운데에서 카메라 시선이 반사되는 방향을 구해, 그 방향을 사선으로 지나는 반사띠 판을 방에 더한다.
-  // 방은 천장 조명이 화면에 바로 비쳐 하얗게 번지지 않도록 뒤로 돌린다.
   scene.updateMatrixWorld(true);
   const display = model.root.getObjectByName('display');
   const screenCenter = display ? display.getWorldPosition(new Vector3()) : new Vector3();
   const screenNormal = display ? new Vector3(0, 0, 1).transformDirection(display.matrixWorld) : new Vector3(0, 0, 1);
   const toEye = new Vector3(0, -0.06, NOMINAL_CAMERA_DISTANCE).sub(screenCenter).normalize();
   const reflected = screenNormal.clone().multiplyScalar(2 * screenNormal.dot(toEye)).sub(toEye);
-  const environment = createRoomEnvironment(renderer, {
-    rotation: ROOM_ROTATION,
-    extras: [createReflectionStrip({ direction: reflected, ...REFLECTION_STRIP })],
-  });
+  const room = createDuskRoom([createReflectionStrip({ direction: reflected, ...REFLECTION_STRIP })]);
+  const environment = createSceneEnvironment(renderer, room);
+  disposeRoom(room);
   ENVIRONMENT.map.value = environment.texture;
   ENVIRONMENT.maxLod.value = environment.maxLod;
   ENVIRONMENT.intensity.value = ENVIRONMENT_INTENSITY;

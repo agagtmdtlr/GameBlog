@@ -1,0 +1,161 @@
+import {
+  BackSide,
+  BoxGeometry,
+  CanvasTexture,
+  Color,
+  DoubleSide,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  type Object3D,
+  PlaneGeometry,
+  Scene,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
+
+/**
+ * 해 질 녘 실내 (2026-11-30 사용자 요청): 낮게 깔린 노을빛이 왼쪽 창으로 들어와 게임기를 비추는 어둑한 방.
+ * 직사광(해)과 환경 큐브 맵(방)의 색·밝기를 여기에 모은다. 밝기는 선형 값이다.
+ */
+export const DUSK = {
+  /** 해가 비추는 방향 (월드, 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. */
+  sunDirection: new Vector3(-0.78, 0.42, 0.46).normalize(),
+  /** 해 빛의 색과 세기 */
+  sunColor: [1.95, 0.9, 0.42] as [number, number, number],
+  /** 환경 맵을 넣기 전의 하늘·땅 반구 앰비언트 */
+  skyColor: [0.3, 0.2, 0.24] as [number, number, number],
+  groundColor: [0.16, 0.1, 0.07] as [number, number, number],
+  /** 조명을 받지 않는 액정·제목 그림에 곱하는 방 빛 (선형) */
+  unlitTint: new Color(0.95, 0.8, 0.66),
+  /** 그림자 색 (sRGB)과 진하기 */
+  shadowColor: 0x3a1a14,
+  shadowOpacity: 0.34,
+} as const;
+
+/** 환경 맵 방의 밝기 (선형). 환경 세기 1로 그대로 쓴다. */
+const ROOM = {
+  wall: [0.085, 0.052, 0.046],
+  ceiling: [0.05, 0.04, 0.052],
+  floor: [0.05, 0.032, 0.022],
+  /** 창 밝기 (노을 그림에 곱한다) */
+  window: 3,
+  /** 창 맞은편 벽에 든 햇빛 자국 */
+  sunPatch: [0.95, 0.5, 0.22],
+  /** 방 안쪽 천장의 작은 전등 */
+  lamp: [1.1, 0.72, 0.4],
+};
+
+/** 화면 렌즈의 사선 반사띠 (창빛이 비친 자국, 선형 밝기) */
+export const REFLECTION_STRIP = { length: 16, width: 3, angle: 0.6, color: [2.6, 1.75, 1.2] } as const;
+
+const panel = (width: number, height: number, color: readonly number[], map?: CanvasTexture): Mesh => {
+  const material = new MeshBasicMaterial({ side: DoubleSide, toneMapped: false, map: map ?? null });
+  material.color.setRGB(color[0], color[1], color[2]);
+  return new Mesh(new PlaneGeometry(width, height), material);
+};
+
+/** 창밖 노을: 위는 보랏빛 분홍, 지평선 쪽은 주황·금빛, 지평선 아래는 어두운 건물 띠 */
+function sunsetSky(): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 128;
+  const g = canvas.getContext('2d')!;
+  const sky = g.createLinearGradient(0, 0, 0, 128);
+  sky.addColorStop(0, '#5a4a8a');
+  sky.addColorStop(0.35, '#c46a8e');
+  sky.addColorStop(0.6, '#f39a5a');
+  sky.addColorStop(0.74, '#ffd27a');
+  sky.addColorStop(0.76, '#3a2228');
+  sky.addColorStop(1, '#24161a');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 4, 128);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** 원점을 감싼 노을 지는 방 (환경 맵용). 다 쓰면 `disposeRoom`으로 정리한다. */
+export function createDuskRoom(extras: readonly Object3D[] = []): Scene {
+  const scene = new Scene();
+  // 벽 상자 면 순서: +x, -x, +y(천장), -y(바닥), +z, -z
+  const faces = [ROOM.wall, ROOM.wall, ROOM.ceiling, ROOM.floor, ROOM.wall, ROOM.wall].map((c) => {
+    const material = new MeshBasicMaterial({ side: BackSide, toneMapped: false });
+    material.color.setRGB(c[0], c[1], c[2]);
+    return material;
+  });
+  const walls = new Mesh(new BoxGeometry(12, 7, 12), faces);
+  walls.position.y = 1;
+  scene.add(walls);
+
+  // 왼쪽 벽의 큰 창: 해가 들어오는 쪽
+  const pane = panel(5.5, 3.2, [ROOM.window, ROOM.window, ROOM.window], sunsetSky());
+  pane.position.set(-5.95, 0.9, 1.2);
+  pane.rotation.y = Math.PI / 2;
+  scene.add(pane);
+
+  // 맞은편 벽에 비스듬히 든 햇빛 자국
+  const patch = panel(3.4, 1.6, ROOM.sunPatch);
+  patch.position.set(5.95, -0.2, -1.2);
+  patch.rotation.set(0, -Math.PI / 2, 0.22);
+  scene.add(patch);
+
+  // 방 안쪽 천장의 작은 전등
+  const lamp = panel(0.9, 0.9, ROOM.lamp);
+  lamp.position.set(2.5, 4.45, -3);
+  lamp.rotation.x = Math.PI / 2;
+  scene.add(lamp);
+
+  scene.add(...extras);
+  return scene;
+}
+
+export function disposeRoom(scene: Scene): void {
+  scene.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    object.geometry.dispose();
+    for (const material of [object.material].flat() as MeshBasicMaterial[]) {
+      material.map?.dispose();
+      material.dispose();
+    }
+  });
+}
+
+/** 환경 맵 안 반사띠 판까지의 거리 (환경 맵은 방향만 쓰므로 방 벽 안쪽이면 된다. 천장이 4.5 위에 있다) */
+const DISTANCE = 3;
+
+export interface ReflectionStripOptions {
+  /** 화면 가운데에서 본 반사 방향 (월드, 정규화) */
+  readonly direction: Vector3;
+  /** 판의 긴 변·짧은 변 (거리 8 기준) */
+  readonly length: number;
+  readonly width: number;
+  /** 판 가장자리가 화면을 가로지르는 각 (라디안, 0이면 가로) */
+  readonly angle: number;
+  /** 판 밝기 (선형) */
+  readonly color: readonly number[];
+}
+
+/**
+ * 화면 렌즈에 사선 반사띠를 만드는 밝은 판. 판의 한 가장자리가 화면 가운데의 반사 방향을 사선으로 지나게 놓아,
+ * 렌즈의 한쪽은 밝게 비치고 다른 쪽은 액정이 그대로 보인다. 환경 맵 방에 더한다 (`createDuskRoom`의 `extras`).
+ */
+export function createReflectionStrip(options: ReflectionStripOptions): Object3D {
+  const d = options.direction.clone().normalize();
+  // 반사 방향에 수직인 두 축: 하나는 수평에 가깝게, 하나는 그에 수직
+  const e1 = new Vector3(0, 1, 0).cross(d);
+  if (e1.lengthSq() < 1e-6) e1.set(1, 0, 0);
+  e1.normalize();
+  const e2 = d.clone().cross(e1).normalize();
+  const edge = e1.clone().multiplyScalar(Math.cos(options.angle)).addScaledVector(e2, Math.sin(options.angle));
+  const across = e1.clone().multiplyScalar(-Math.sin(options.angle)).addScaledVector(e2, Math.cos(options.angle));
+
+  const scale = DISTANCE / 8;
+  const strip = panel(options.length * scale, options.width * scale, options.color);
+  // 판 가운데를 가장자리에서 짧은 변 절반만큼 옆으로 옮겨, 가장자리가 반사 방향을 지나게 한다.
+  const center = d.clone().multiplyScalar(DISTANCE).addScaledVector(across, (options.width * scale) / 2);
+  strip.matrixAutoUpdate = false;
+  strip.matrix.copy(new Matrix4().makeBasis(edge, across, d.clone().negate()).setPosition(center));
+  strip.name = 'reflection-strip';
+  return strip;
+}

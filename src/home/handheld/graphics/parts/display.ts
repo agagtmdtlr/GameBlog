@@ -1,5 +1,6 @@
 import { CanvasTexture, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { BEZEL, SCREEN, toModel } from '../../layout';
+import { DUSK } from '../duskRoom';
 
 /**
  * 액정: 테두리 창 안쪽으로 들어간 판에 액정 그림(캔버스)을 입힌다.
@@ -10,7 +11,7 @@ export function createDisplay(canvas: HTMLCanvasElement): { mesh: Mesh; texture:
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.anisotropy = 8;
-  const mesh = new Mesh(new PlaneGeometry(SCREEN.width, SCREEN.height), new MeshBasicMaterial({ map: texture, toneMapped: false }));
+  const mesh = new Mesh(new PlaneGeometry(SCREEN.width, SCREEN.height), new MeshBasicMaterial({ map: texture, toneMapped: false, color: DUSK.unlitTint }));
   const [x, y] = toModel(SCREEN.x + SCREEN.width / 2, SCREEN.y + SCREEN.height / 2);
   mesh.position.set(x, y, BEZEL.depth - SCREEN.recess);
   mesh.name = 'display';
