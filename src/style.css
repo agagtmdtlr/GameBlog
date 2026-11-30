@@ -548,6 +548,19 @@ a.comic-cut.is-youtube::after {
 .handheld-booting {
   background: #2a2830;
 }
+/* 로딩 화면 둘레: 같은 구도로 미리 찍은 게임기 정면샷. 그림 높이의 INTRO_FILL / spread가 액정 높이라
+   액정 높이(아래 .handheld-boot의 높이)에 --shot-scale(spread / INTRO_FILL)을 곱한 정사각형으로, 가운데를 맞춰 깐다. */
+.handheld-boot-shot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(min(92vw * 0.9, 92vh) * var(--shot-scale, 2.83));
+  height: auto;
+  aspect-ratio: 1;
+  max-width: none;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 .handheld-boot {
   position: absolute;
   inset: 0;

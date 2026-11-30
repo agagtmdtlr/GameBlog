@@ -3,6 +3,7 @@ import { clampIndex } from './cardArc';
 import { type CutContent, type CutPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from './comicContents';
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
+import { BOOT_SHOT, INTRO_FILL } from './handheld/layout';
 import { LCD_TEXEL, lcdBackground, loadingMask, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
@@ -100,6 +101,16 @@ function sourceToMask(source: HTMLImageElement | HTMLVideoElement, scratch: Canv
   }
 }
 
+/** 개발용: 찍은 정면샷을 `bootShot.webp`로 내려받는다. `src/home/handheld/bootShot.webp`에 넣는다. */
+function downloadBootShot(url: string): void {
+  // 자동으로 받아 갈 수 있게 창에도 남긴다.
+  (window as unknown as { bootShot?: string }).bootShot = url;
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'bootShot.webp';
+  link.click();
+}
+
 /** 화면에 보이지 않는 버튼. 3D 모델의 버튼과 같은 일을 하며, 스크린 리더와 Tab 키가 쓴다. */
 function hiddenButton(label: string): HTMLButtonElement {
   const button = document.createElement('button');
@@ -170,6 +181,8 @@ export function showHandheld(root: HTMLElement): () => void {
   let bootTimer = 0;
   let bootMinTimer = 0;
   let viewSettled = false;
+  // 개발용 정면샷 찍기 (`BOOT_SHOT`): 로딩 화면 구도를 넓게 한 번 그려 내려받고, 로딩을 끝내지 않는다.
+  const capturing = import.meta.env.DEV && new URLSearchParams(window.location.search).get('capture') === 'boot-shot';
 
   const setPixel = (mask: Uint8Array, x: number, y: number, dark: boolean) => {
     if (x >= 0 && x < LCD_WIDTH && y >= 0 && y < LCD_HEIGHT) mask[y * LCD_WIDTH + x] = dark ? 1 : 0;
@@ -201,7 +214,9 @@ export function showHandheld(root: HTMLElement): () => void {
     const current = masks.get(index) ?? blank;
     let composed: Uint8Array;
     if (booting) {
-      paintLcd(loadingMask(LCD_WIDTH, LCD_HEIGHT, bootDots), LCD_WIDTH, LCD_HEIGHT, background, pixels.data);
+      // 정면샷을 찍을 때는 액정을 비워 둔다 (로딩 화면에서는 평면 액정이 그 위를 덮는다).
+      const mask = capturing ? blank : loadingMask(LCD_WIDTH, LCD_HEIGHT, bootDots);
+      paintLcd(mask, LCD_WIDTH, LCD_HEIGHT, background, pixels.data);
       lcdContext.putImageData(pixels, 0, 0);
       view?.lcdChanged();
       return;
@@ -302,7 +317,7 @@ export function showHandheld(root: HTMLElement): () => void {
 
   /** 3D 모델(또는 평면 대체)과 지금 콘텐츠 그림이 준비되고 최소 시간이 지나면 로딩을 끝내고 카메라를 옮긴다. */
   function finishBoot(): void {
-    if (!booting || disposed || !viewSettled || (count > 0 && !masks.has(index))) return;
+    if (capturing || !booting || disposed || !viewSettled || (count > 0 && !masks.has(index))) return;
     const wait = BOOT_MIN_MS - (performance.now() - bootStart);
     if (wait > 0) {
       window.clearTimeout(bootMinTimer);
@@ -400,7 +415,16 @@ export function showHandheld(root: HTMLElement): () => void {
   window.addEventListener('keydown', onKeyDown);
 
   // 3D가 뜨기 전에는 액정 그림을 화면 가득 평면으로 띄워 둔다. 3D가 뜨면 같은 구도(액정 정면)라 그대로 이어진다.
+  // 둘레에는 같은 구도에서 미리 찍은 게임기 정면샷을 깔아, 3D가 떴을 때 액정 바깥이 갑자기 튀어나오지 않게 한다 (2026-11-30 사용자 요청).
+  const shot = document.createElement('img');
+  shot.className = 'handheld-boot-shot';
+  shot.alt = '';
+  shot.decoding = 'async';
+  shot.setAttribute('fetchpriority', 'high');
+  shot.style.setProperty('--shot-scale', String(BOOT_SHOT.spread / INTRO_FILL));
+  shot.src = new URL('./handheld/bootShot.webp', import.meta.url).href;
   lcd.className = 'handheld-boot';
+  if (!capturing) stage.append(shot);
   stage.append(lcd);
   stage.classList.add('handheld-booting');
   bootTimer = window.setInterval(() => {
@@ -428,12 +452,14 @@ export function showHandheld(root: HTMLElement): () => void {
         onPress: (control) => ACTIONS[control](),
         onSwipe: (direction) => goTo(index - direction),
         intro: true,
+        onBootShot: capturing ? downloadBootShot : undefined,
       });
       view.lcdChanged();
       // 3D가 첫 장면(액정 정면)을 그린 뒤 평면 액정을 걷는다.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           lcd.remove();
+          shot.remove();
           stage.classList.remove('handheld-booting');
         }),
       );
@@ -442,6 +468,7 @@ export function showHandheld(root: HTMLElement): () => void {
     })
     .catch(() => {
       if (disposed) return;
+      shot.remove();
       lcd.className = 'handheld-flat';
       lcd.addEventListener('click', open);
       stage.classList.remove('handheld-booting');

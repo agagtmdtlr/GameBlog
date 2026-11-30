@@ -115,8 +115,11 @@ void main() {
 `;
 
 export interface DepthOfField {
-  /** 장면을 렌더 타깃에 그린 뒤 흐림을 걸어 화면에 옮긴다. */
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): void;
+  /**
+   * 장면을 렌더 타깃에 그린 뒤 흐림을 걸어 화면에 옮긴다. `blurScale`은 흐림 반지름에 곱한다
+   * (정면샷처럼 시야각을 넓혀 찍을 때 장면에 대한 흐림 크기를 같게 둔다. 기본 1).
+   */
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, blurScale?: number): void;
   dispose(): void;
 }
 
@@ -168,7 +171,7 @@ export function createDepthOfField(scene: Object3D, focus: Vector3, focusPoints:
   const forward = new Vector3();
 
   return {
-    render(renderer, mainScene, camera) {
+    render(renderer, mainScene, camera, blurScale = 1) {
       renderer.getDrawingBufferSize(size);
       if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
 
@@ -192,8 +195,8 @@ export function createDepthOfField(scene: Object3D, focus: Vector3, focusPoints:
       uniforms.uNear.value = camera.near;
       uniforms.uFar.value = camera.far;
       uniforms.uFocus.value.set(1 / far, 1 / near);
-      uniforms.uScale.value = DEPTH_OF_FIELD.aperture * size.y;
-      uniforms.uMaxRadius.value = DEPTH_OF_FIELD.maxRadius * size.y;
+      uniforms.uScale.value = DEPTH_OF_FIELD.aperture * size.y * blurScale;
+      uniforms.uMaxRadius.value = DEPTH_OF_FIELD.maxRadius * size.y * blurScale;
 
       renderer.setRenderTarget(target);
       renderer.clear();

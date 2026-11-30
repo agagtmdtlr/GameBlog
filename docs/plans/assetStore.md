@@ -21,6 +21,7 @@
 | `src/content/common/character/character.glb` | 43KB | `characterGraphics.ts`, `?url` + `GLTFLoader` |
 | `src/content/planet/assets/astronaut-sticker.png` | 251KB | `planet/index.ts`, `?url` + `Graphics.loadBillboardImage` |
 | `src/home/previews/*.jpg` (6개) | 52~86KB | `comicPage.ts`, `import.meta.glob('./previews/*')`, `<img>`·`<video>` |
+| `src/home/handheld/bootShot.webp` | 65KB | `handheldPage.ts`, `new URL(..., import.meta.url)`, `<img>`. 로딩 화면 정면샷. R2가 준비되기 전이라 2026-11-30 git에 넣었다 (옮길 대상) |
 | `tools/sticker/astronaut-source.png` | 106KB | 실행에 안 씀. 스티커를 만드는 원본 |
 
 - 모두 합쳐 약 830KB이고, 전체 git 이력도 약 7MB다. **이력을 고쳐 쓰지 않는다.** 지금 파일을 옮긴 뒤로 새 리소스를 git에 넣지 않는 것으로 충분하다.

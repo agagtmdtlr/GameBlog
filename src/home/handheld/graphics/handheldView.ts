@@ -13,7 +13,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { BODY, MODEL_SCALE, POSE, SCREEN, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance } from '../layout';
+import { BODY, BOOT_SHOT, INTRO_FILL, MODEL_SCALE, POSE, SCREEN, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
@@ -41,6 +41,11 @@ export interface HandheldViewOptions {
    * 그 전까지는 누르기를 받지 않는다.
    */
   readonly intro?: boolean;
+  /**
+   * 개발용: 로딩 화면 정면샷(`BOOT_SHOT`)을 찍는다. 로딩 화면 구도에서 시야각만 넓혀 정사각형으로 한 번 그리고 그 그림(webp 주소)을 넘긴다.
+   * 메인 페이지 주소에 `?capture=boot-shot`을 붙이면 켜진다 (개발 서버에서만).
+   */
+  readonly onBootShot?: (url: string) => void;
 }
 
 export interface HandheldView {
@@ -59,8 +64,6 @@ const FOV = 26;
 const NOMINAL_CAMERA_DISTANCE = 4.6;
 /** 세로로 긴 화면(휴대폰)에서 게임기 윤곽이 화면 가로를 채우는 몫 (2026-11-30 사용자 요청) */
 const PORTRAIT_FILL = 0.94;
-/** 로딩 화면에서 액정이 화면의 좁은 쪽을 채우는 몫 (2026-11-30 사용자 요청) */
-const INTRO_FILL = 0.92;
 /**
  * 로딩이 끝난 뒤 카메라 무빙 (2026-11-30 사용자 요청): 액정 앞에서 뒤로 물러나 게임기 전체가 정면에서 다 보이는 구도(`front`)까지
  * `PULL_MS` 동안 멀어지고, `FRONT_HOLD_MS` 머문 뒤 지금 구도로 `SETTLE_MS` 동안 옮겨 간다.
@@ -77,8 +80,9 @@ const FRONT_FILL = 0.8;
  * 움직일 것이 있을 때만 그린다. 버튼·화면 누르기는 레이캐스트로 고른다.
  */
 export function createHandheldView(container: HTMLElement, options: HandheldViewOptions): HandheldView {
-  const renderer = new WebGLRenderer({ antialias: false, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const shooting = Boolean(options.onBootShot);
+  const renderer = new WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: shooting });
+  renderer.setPixelRatio(shooting ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.domElement.className = 'handheld-canvas';
@@ -141,6 +145,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 움직일 것이 있을 때만 그린다.
   let frame = 0;
   let lastTime = 0;
+  let shot = false;
   const tick = (now: number) => {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
@@ -151,7 +156,11 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       else moving = true;
       placeCamera(now);
     }
-    depthOfField.render(renderer, scene, camera);
+    depthOfField.render(renderer, scene, camera, shooting ? 1 / BOOT_SHOT.spread : 1);
+    if (shooting && !moving && !shot) {
+      shot = true;
+      options.onBootShot?.(renderer.domElement.toDataURL('image/webp', 0.82));
+    }
     frame = moving ? requestAnimationFrame(tick) : 0;
   };
   const invalidate = () => {
@@ -209,14 +218,21 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   };
 
   const resize = () => {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
+    const width = shooting ? BOOT_SHOT.size : container.clientWidth;
+    const height = shooting ? BOOT_SHOT.size : container.clientHeight;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     const fovY = (FOV * Math.PI) / 180;
-    // 로딩 화면 구도: 액정 정면에서 액정의 위가 화면 위가 되게 본다.
-    const near = fitPlaneDistance(SCREEN.width * MODEL_SCALE, SCREEN.height * MODEL_SCALE, fovY, camera.aspect, INTRO_FILL);
+    // 로딩 화면 구도: 액정 정면에서 액정의 위가 화면 위가 되게 본다. 정면샷은 넓은 화면의 거리에서 시야각만 넓힌다.
+    const near = fitPlaneDistance(
+      SCREEN.width * MODEL_SCALE,
+      SCREEN.height * MODEL_SCALE,
+      fovY,
+      shooting ? BOOT_SHOT.aspect : camera.aspect,
+      INTRO_FILL,
+    );
+    if (shooting) camera.fov = (2 * Math.atan(BOOT_SHOT.spread * Math.tan(fovY / 2)) * 180) / Math.PI;
     camera.up.copy(screenUp);
     camera.position.copy(screenCenter).addScaledVector(screenNormal, near);
     camera.lookAt(screenCenter);
