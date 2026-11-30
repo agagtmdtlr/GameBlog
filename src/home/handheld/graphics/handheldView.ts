@@ -16,6 +16,7 @@ import { BODY, MODEL_SCALE, POSE, fitDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
+import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
@@ -77,6 +78,11 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   floor.position.z = -BODY.depth * MODEL_SCALE - 0.002;
   floor.receiveShadow = true;
   table.add(floor);
+
+  // 나무 책상: 그림자 판 바로 아래에 깐다.
+  const desk = createWoodDesk();
+  desk.position.z = floor.position.z - 0.001;
+  table.add(desk);
 
   // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
   table.add(createDeskMagazine(options.title, floor.position.z));
