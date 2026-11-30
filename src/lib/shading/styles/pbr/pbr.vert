@@ -11,6 +11,8 @@ out vec3 vBaseColor;
 // 표면 무늬(uSurface)용: 물체 자체 좌표의 자리(월드 크기로 맞춤)와 법선
 out vec3 vLocalPos;
 out vec3 vLocalNormal;
+// 바탕 그림(uMap)용 텍스처 좌표
+out vec2 vUv;
 
 void main() {
   mat4 model = shadingModelMatrix();
@@ -22,5 +24,6 @@ void main() {
   // 무늬가 물체에 붙어 다니되 크기는 월드 단위가 되게 모델 행렬의 배율(x축 길이)을 곱한다.
   vLocalPos = position * length(model[0].xyz);
   vLocalNormal = normal;
+  vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * world;
 }

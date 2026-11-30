@@ -77,7 +77,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
 
   const floor = new Mesh(
     new PlaneGeometry(8, 8),
-    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity }), 'shadow'),
+    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity })),
   );
   floor.position.z = -BODY.depth * MODEL_SCALE - 0.002;
   floor.receiveShadow = true;
@@ -225,8 +225,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       scene.traverse((object) => {
         if (object instanceof Mesh) {
           object.geometry.dispose();
-          const material = object.material as { map?: { dispose(): void } | null; dispose(): void };
+          const material = object.material as {
+            map?: { dispose(): void } | null;
+            uniforms?: { uMap?: { value: { dispose(): void } | null } };
+            dispose(): void;
+          };
           material.map?.dispose();
+          material.uniforms?.uMap?.value?.dispose();
           material.dispose();
         }
       });

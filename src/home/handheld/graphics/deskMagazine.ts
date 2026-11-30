@@ -1,21 +1,15 @@
-import {
-  BoxGeometry,
-  CanvasTexture,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  SRGBColorSpace,
-  ShadowMaterial,
-} from 'three';
+import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, ShadowMaterial, BoxGeometry, type ShaderMaterial } from 'three';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
-import { maskWithWindowLight } from './windowLight';
+import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { maskWithWindowLight, windowLightMask } from './windowLight';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
  * 표지는 캔버스로 그린 이 블로그만의 그림이다: 블로그 제목 마스트헤드, 무지개 띠, 블로그 콘텐츠(행성·뱀·체스·집·텔레비전)를 닮은 픽셀 그림,
  * 노란 별 딱지, 아래 기사 띠. 기사 글은 읽히지 않는 막대로 그린다. 실제 잡지의 이름·그림은 쓰지 않는다.
- * 조명을 받지 않는 그림이라 왼쪽 창빛 쪽이 밝은 그러데이션과 방 빛(`DUSK.unlitTint`)을 미리 입히고, 게임기 그림자는 위에 깐 그림자 판이 받는다.
+ * 표지와 종이 묶음은 공용 PBR 재질이다 (2026-11-30 사용자 요청): 표지는 표지 그림을 바탕 그림(`map`)으로 입힌 광택 코팅지(거칠기 `coverRoughness`)라
+ * 창빛과 노을 방이 비치고, 옆면은 종이 무늬(`SURFACE_KINDS.paper`)다. 게임기 그림자는 위에 깐 그림자 판이 받는다.
  */
 export const MAGAZINE = {
   /** 크기 (몸체 너비 9cm 기준, A4에 가까운 21 × 28cm) */
@@ -26,8 +20,12 @@ export const MAGAZINE = {
   x: 2.02,
   y: 0.5,
   turn: -0.42,
-  /** 방 빛에 더 곱하는 밝기 (조명을 받는 게임기보다 혼자 밝게 뜨지 않게) */
-  brightness: 0.8,
+  /** 광택 코팅 표지의 거칠기 */
+  coverRoughness: 0.3,
+  /** 인쇄면 요철 높이 (미터, 굵은 글자·그림 자리가 살짝 도드라진다) */
+  coverBump: 0.00004,
+  /** 종이 옆면 색 (sRGB) */
+  pageColor: 0xe9e1d2,
 } as const;
 
 /** 픽셀 그림: 글자마다 팔레트 색, '.'은 빈칸 */
@@ -296,13 +294,6 @@ export function drawMagazineCover(title: string): HTMLCanvasElement {
     }
   }
 
-  // 종이 광택과 창빛: 왼쪽 위가 밝고 오른쪽 아래가 어둡다
-  const light = ctx.createLinearGradient(0, 0, W, H);
-  light.addColorStop(0, 'rgba(255, 210, 150, 0.16)');
-  light.addColorStop(0.5, 'rgba(255, 200, 140, 0)');
-  light.addColorStop(1, 'rgba(30, 10, 20, 0.32)');
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, W, H);
   return canvas;
 }
 
@@ -313,11 +304,30 @@ export function createDeskMagazine(title: string, floorZ: number): Group {
   group.position.set(MAGAZINE.x, MAGAZINE.y, floorZ);
   group.rotation.z = MAGAZINE.turn;
 
+  const pbr = (options: { color?: number; map?: CanvasTexture; roughness?: number; surface?: number; bump?: number }): ShaderMaterial => {
+    const c = new Color(options.color ?? 0xffffff);
+    return createPbrMaterial({
+      baseColor: [c.r, c.g, c.b],
+      roughness: options.roughness ?? 0.5,
+      lightDir: LIGHT_DIRECTION,
+      lightColor: DUSK.sunColor,
+      skyColor: DUSK.skyColor,
+      groundColor: DUSK.groundColor,
+      surface: options.surface,
+      metersPerUnit: 0.09,
+      map: options.map,
+      mapBump: options.bump,
+      envMap: ENVIRONMENT.map,
+      envMaxLod: ENVIRONMENT.maxLod,
+      envIntensity: ENVIRONMENT.intensity,
+      lightMask: windowLightMask(),
+    });
+  };
+
   const pages = new Mesh(
     new BoxGeometry(MAGAZINE.width, MAGAZINE.height, MAGAZINE.thickness),
-    maskWithWindowLight(new MeshBasicMaterial({ color: 0xcdbfae }), 'unlit'),
+    pbr({ color: MAGAZINE.pageColor, surface: SURFACE_KINDS.paper }),
   );
-  pages.material.color.multiply(DUSK.unlitTint).multiplyScalar(MAGAZINE.brightness);
   pages.position.z = MAGAZINE.thickness / 2;
   group.add(pages);
 
@@ -326,17 +336,14 @@ export function createDeskMagazine(title: string, floorZ: number): Group {
   texture.anisotropy = 8;
   const cover = new Mesh(
     new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),
-    maskWithWindowLight(
-      new MeshBasicMaterial({ map: texture, color: DUSK.unlitTint.clone().multiplyScalar(MAGAZINE.brightness) }),
-      'unlit',
-    ),
+    pbr({ map: texture, roughness: MAGAZINE.coverRoughness, bump: MAGAZINE.coverBump }),
   );
   cover.position.z = MAGAZINE.thickness + 0.0005;
   group.add(cover);
 
   const shadow = new Mesh(
     new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),
-    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity * 1.4 }), 'shadow'),
+    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity * 1.4 })),
   );
   shadow.position.z = MAGAZINE.thickness + 0.001;
   shadow.receiveShadow = true;
