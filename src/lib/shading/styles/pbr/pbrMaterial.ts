@@ -1,6 +1,6 @@
-import { FrontSide, GLSL3, ShaderMaterial, type Side } from 'three';
+import { FrontSide, GLSL3, ShaderMaterial, type Side, type Texture } from 'three';
 import { resolveShading } from '../../chunks';
-import { floatUniform, vec3Uniform, type FloatInput, type Vec3Input } from '../../uniforms';
+import { floatUniform, vec3Uniform, type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
 import pbrVert from './pbr.vert?raw';
 import pbrFrag from './pbr.frag?raw';
 
@@ -20,6 +20,8 @@ export const PBR_DEFAULTS = {
   surface: -1,
   metersPerUnit: 1,
   opacity: 1,
+  envIntensity: 0,
+  envMaxLod: 8,
 };
 
 export interface PbrOptions {
@@ -52,6 +54,15 @@ export interface PbrOptions {
   metersPerUnit?: number;
   /** 1보다 작으면 반투명하다 (비스듬히 볼수록 불투명). 기본 1 */
   opacity?: number;
+  /**
+   * 환경 큐브 맵 (선형 RGB, 밉맵 있음. `createRoomEnvironment`). 공유 uniform으로 넘기면 맵을 나중에 만들어 넣어도 된다.
+   * `envIntensity`가 0보다 크면 반구 앰비언트(`skyColor`·`groundColor`·`up`) 대신 이 맵의 빛으로 비춘다.
+   */
+  envMap?: Texture | SharedUniform<Texture | null>;
+  /** 환경 빛 세기. 기본 0(환경 맵을 쓰지 않음) */
+  envIntensity?: FloatInput;
+  /** 환경 맵의 가장 흐린 밉 단계 (보통 log2(면 크기)). 기본 8 */
+  envMaxLod?: FloatInput;
   side?: Side;
 }
 
@@ -80,6 +91,9 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uSurface: floatUniform(options.surface ?? d.surface),
       uMetersPerUnit: floatUniform(options.metersPerUnit ?? d.metersPerUnit),
       uOpacity: floatUniform(opacity),
+      uEnvMap: options.envMap && 'value' in options.envMap ? options.envMap : { value: options.envMap ?? null },
+      uEnvIntensity: floatUniform(options.envIntensity ?? d.envIntensity),
+      uEnvMaxLod: floatUniform(options.envMaxLod ?? d.envMaxLod),
     },
   });
 }

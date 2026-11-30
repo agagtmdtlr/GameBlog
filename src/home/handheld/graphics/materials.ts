@@ -1,8 +1,21 @@
-import { Color, type ShaderMaterial, Vector3 } from 'three';
+import { Color, type ShaderMaterial, type Texture, Vector3 } from 'three';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 
 /** 모든 파츠가 함께 쓰는 빛 방향 (월드 공간, 왼쪽 위 앞에서 비춘다). 그림자를 만드는 빛도 이 방향이다. */
 export const LIGHT_DIRECTION = new Vector3(-0.45, 0.85, 0.75).normalize();
+
+/**
+ * 모든 파츠가 함께 쓰는 환경 큐브 맵 (공유 uniform). 렌더러가 생긴 뒤 `handheldView`가 스튜디오 방 맵을 그려 넣는다.
+ * 넣기 전(세기 0)에는 공용 PBR의 하늘·땅 반구 앰비언트로 비춘다.
+ */
+export const ENVIRONMENT = {
+  map: { value: null as Texture | null },
+  maxLod: { value: 8 },
+  intensity: { value: 0 },
+};
+
+/** 환경 맵을 넣었을 때의 빛 세기 */
+export const ENVIRONMENT_INTENSITY = 0.2;
 
 /** 월드 단위 1(몸체 너비)이 실제 몇 미터인지. 표면 결의 크기를 실제 기기(너비 9cm)에 맞춘다. */
 const METERS_PER_UNIT = 0.09;
@@ -55,6 +68,9 @@ export function plastic(options: PlasticOptions): ShaderMaterial {
     surface: SURFACE[finish],
     metersPerUnit: METERS_PER_UNIT,
     opacity: finish === 'lens' ? 0.16 : 1,
+    envMap: ENVIRONMENT.map,
+    envMaxLod: ENVIRONMENT.maxLod,
+    envIntensity: ENVIRONMENT.intensity,
   });
 }
 
