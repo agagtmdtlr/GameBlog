@@ -1,4 +1,4 @@
-import { FrontSide, GLSL3, ShaderMaterial, type Side, type Texture } from 'three';
+import { FrontSide, GLSL3, Matrix4, ShaderMaterial, type Side, type Texture } from 'three';
 import { resolveShading } from '../../chunks';
 import { floatUniform, vec3Uniform, type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
 import pbrVert from './pbr.vert?raw';
@@ -63,7 +63,18 @@ export interface PbrOptions {
   envIntensity?: FloatInput;
   /** 환경 맵의 가장 흐린 밉 단계 (보통 log2(면 크기)). 기본 8 */
   envMaxLod?: FloatInput;
+  /**
+   * 직사광을 가리는 그림 (창 틈새·나뭇잎 사이로 드는 빛 같은 무늬). 빨강 값(0 가림 ~ 1 다 받음)을 직사광에 곱한다.
+   * `matrix`는 월드 자리를 그림 자리(xy 0~1)로 옮기는 행렬이고, 그 밖은 가려진다. 기본 없음(가리지 않음)
+   */
+  lightMask?: LightMask;
   side?: Side;
+}
+
+/** 직사광을 가리는 그림과 그 자리를 정하는 행렬 (`PbrOptions.lightMask`). 행렬은 그 객체를 함께 참조한다. */
+export interface LightMask {
+  readonly texture: Texture;
+  readonly matrix: Matrix4;
 }
 
 /** 공용 PBR 재질. 색은 선형 RGB로 받고, 셰이더 안에서 ACES 톤 매핑과 sRGB 변환을 한다. */
@@ -96,6 +107,9 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uEnvMap: options.envMap && 'value' in options.envMap ? options.envMap : { value: options.envMap ?? null },
       uEnvIntensity: floatUniform(options.envIntensity ?? d.envIntensity),
       uEnvMaxLod: floatUniform(options.envMaxLod ?? d.envMaxLod),
+      uLightMask: { value: options.lightMask?.texture ?? null },
+      uLightMaskMatrix: { value: options.lightMask?.matrix ?? new Matrix4() },
+      uHasLightMask: { value: options.lightMask ? 1 : 0 },
     },
   });
 }

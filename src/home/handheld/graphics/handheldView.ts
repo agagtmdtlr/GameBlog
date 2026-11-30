@@ -18,6 +18,7 @@ import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
 import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
+import { maskWithWindowLight } from './windowLight';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -74,7 +75,10 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const model = createHandheldModel(options.lcdCanvas, options.titleCanvas);
   turn.add(model.root);
 
-  const floor = new Mesh(new PlaneGeometry(8, 8), new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity }));
+  const floor = new Mesh(
+    new PlaneGeometry(8, 8),
+    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity }), 'shadow'),
+  );
   floor.position.z = -BODY.depth * MODEL_SCALE - 0.002;
   floor.receiveShadow = true;
   table.add(floor);

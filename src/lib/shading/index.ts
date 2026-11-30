@@ -31,7 +31,7 @@ export type SurfaceKind = keyof typeof SURFACE_KINDS;
 export * from './uniforms';
 export { createToonMaterial, TOON_DEFAULTS, type ToonOptions } from './styles/toon/toonMaterial';
 export { createOutlineMaterial, type OutlineOptions } from './styles/outline/outlineMaterial';
-export { createPbrMaterial, PBR_DEFAULTS, type PbrOptions } from './styles/pbr/pbrMaterial';
+export { createPbrMaterial, PBR_DEFAULTS, type LightMask, type PbrOptions } from './styles/pbr/pbrMaterial';
 export { createRoomEnvironment, createSceneEnvironment, type EnvironmentMap } from './environment';
 
 export interface ShadingStyle {

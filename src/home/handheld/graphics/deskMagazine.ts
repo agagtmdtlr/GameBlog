@@ -9,6 +9,7 @@ import {
   ShadowMaterial,
 } from 'three';
 import { DUSK } from './duskRoom';
+import { maskWithWindowLight } from './windowLight';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -314,7 +315,7 @@ export function createDeskMagazine(title: string, floorZ: number): Group {
 
   const pages = new Mesh(
     new BoxGeometry(MAGAZINE.width, MAGAZINE.height, MAGAZINE.thickness),
-    new MeshBasicMaterial({ color: 0xcdbfae }),
+    maskWithWindowLight(new MeshBasicMaterial({ color: 0xcdbfae }), 'unlit'),
   );
   pages.material.color.multiply(DUSK.unlitTint).multiplyScalar(MAGAZINE.brightness);
   pages.position.z = MAGAZINE.thickness / 2;
@@ -325,14 +326,17 @@ export function createDeskMagazine(title: string, floorZ: number): Group {
   texture.anisotropy = 8;
   const cover = new Mesh(
     new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),
-    new MeshBasicMaterial({ map: texture, color: DUSK.unlitTint.clone().multiplyScalar(MAGAZINE.brightness) }),
+    maskWithWindowLight(
+      new MeshBasicMaterial({ map: texture, color: DUSK.unlitTint.clone().multiplyScalar(MAGAZINE.brightness) }),
+      'unlit',
+    ),
   );
   cover.position.z = MAGAZINE.thickness + 0.0005;
   group.add(cover);
 
   const shadow = new Mesh(
     new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),
-    new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity * 1.4 }),
+    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity * 1.4 }), 'shadow'),
   );
   shadow.position.z = MAGAZINE.thickness + 0.001;
   shadow.receiveShadow = true;
