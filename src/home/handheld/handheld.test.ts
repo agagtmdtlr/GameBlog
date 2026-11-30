@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, fitDistance, toModel } from './layout';
+import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, fitDistance, fitPointsDistance, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 
 describe('게임기 파츠 배치', () => {
@@ -39,6 +39,16 @@ describe('게임기 파츠 배치', () => {
     const fov = (26 * Math.PI) / 180;
     expect(fitDistance(1, fov, 0.5)).toBeGreaterThan(fitDistance(1, fov, 1.5));
     expect(fitDistance(1, fov, 2)).toBeCloseTo(1 / Math.sin(fov / 2));
+  });
+
+  it('점들의 윤곽에 붙여 맞춘 거리에서 가장 바깥 점이 화면 가장자리의 fill 몫에 닿는다', () => {
+    const fov = Math.PI / 4;
+    const points = [-1, -0.5, 0, 1, 0.5, 0, 0, 0, 0.2];
+    const aspect = 0.5;
+    const d = fitPointsDistance(points, 0, 0, fov, aspect, 0.9);
+    expect(1 / d).toBeCloseTo(Math.tan(fov / 2) * aspect * 0.9);
+    // 같은 점들을 감싼 공보다 가깝다
+    expect(d).toBeLessThan(fitDistance(Math.hypot(1, 0.5), fov, aspect));
   });
 });
 
