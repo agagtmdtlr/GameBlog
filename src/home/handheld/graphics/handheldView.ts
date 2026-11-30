@@ -20,6 +20,7 @@ import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials
 import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
 import { maskWithWindowLight } from './windowLight';
+import { createDepthOfField } from './depthOfField';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -76,7 +77,7 @@ const FRONT_FILL = 0.8;
  * 움직일 것이 있을 때만 그린다. 버튼·화면 누르기는 레이캐스트로 고른다.
  */
 export function createHandheldView(container: HTMLElement, options: HandheldViewOptions): HandheldView {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new WebGLRenderer({ antialias: false, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -150,7 +151,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       else moving = true;
       placeCamera(now);
     }
-    renderer.render(scene, camera);
+    depthOfField.render(renderer, scene, camera);
     frame = moving ? requestAnimationFrame(tick) : 0;
   };
   const invalidate = () => {
@@ -178,6 +179,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     maxY = Math.max(maxY, outline[i + 1]);
   }
   const outlineCenter = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+
+  // 피사계 심도: 게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게 (2026-11-30 사용자 요청)
+  const depthOfField = createDepthOfField(scene, screenCenter, outline);
 
   // 카메라 자리: 지금 구도(rest)와 로딩 화면 구도(액정 정면, start). 로딩이 끝나면 start에서 rest로 옮겨 간다.
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -342,6 +346,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
           material.dispose();
         }
       });
+      depthOfField.dispose();
       environment.dispose();
       ENVIRONMENT.map.value = null;
       ENVIRONMENT.intensity.value = 0;
