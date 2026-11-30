@@ -16,7 +16,7 @@ export function createBezel(): Group {
     bevelSegments: 2,
     curveSegments: 24,
   });
-  const plate = new Mesh(geometry, plastic({ color: COLORS.bezel, roughness: 0.4 }));
+  const plate = new Mesh(geometry, plastic({ color: COLORS.bezel, finish: 'rough' }));
   plate.castShadow = true;
   group.add(plate);
 

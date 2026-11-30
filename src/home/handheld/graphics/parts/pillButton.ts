@@ -15,7 +15,7 @@ export function createPillButton(at: { readonly x: number; readonly y: number })
 
   const well = new Mesh(
     new ShapeGeometry(stadiumShape(PILLS.length + 2, PILLS.thickness + 2), 16),
-    plastic({ color: COLORS.well, roughness: 0.7 }),
+    plastic({ color: COLORS.well, finish: 'rough' }),
   );
   well.position.z = 0.03;
   group.add(well);
@@ -32,7 +32,7 @@ export function createPillButton(at: { readonly x: number; readonly y: number })
   });
   // 윗면이 z 0에 오게 내린다.
   geometry.translate(0, 0, -(height - bevel));
-  const cap = new Mesh(geometry, plastic({ color: COLORS.pill, roughness: 0.5 }));
+  const cap = new Mesh(geometry, plastic({ color: COLORS.pill, finish: 'glossy' }));
   cap.position.z = PILLS.lift;
   cap.castShadow = true;
   group.add(cap);

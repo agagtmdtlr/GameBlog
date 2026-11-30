@@ -142,7 +142,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/handheld/layout.ts` | 몸체 치수와 파츠 자리·높이(그림 좌표), 눕힌 각, 모델 좌표 바꾸기(`toModel`), 십자 팔 고르기(`dpadDirection`), 카메라 거리(`fitDistance`). three.js·DOM 없음 |
 | `src/home/handheld/lcdPaint.ts` | 마스크를 액정 텍스처로 칠하기(`paintLcd`, 바탕 `lcdBackground`). DOM 없음 |
 | `src/home/handheld/handheld.test.ts` | 파츠 배치, 십자 팔 고르기, 카메라 거리, 액정 텍스처 검사 |
-| `src/home/handheld/graphics/parts/` | 파츠 하나에 파일 하나: `caseShell.ts`(케이스, 위 홈, 전원 스위치 자리), `bezel.ts`(화면 테두리와 두 줄), `display.ts`(액정), `led.ts`(전원 표시등), `titlePlate.ts`(오림 글자 제목 스티커), `dpad.ts`(십자 버튼), `faceButton.ts`(A·B), `pillButton.ts`(SELECT·START), `speaker.ts`(스피커 구멍) |
+| `src/home/handheld/graphics/parts/` | 파츠 하나에 파일 하나: `caseShell.ts`(케이스, 위 홈, 전원 스위치 자리), `bezel.ts`(화면 테두리와 두 줄), `display.ts`(액정), `led.ts`(전원 표시등), `titlePlate.ts`(오림 글자 제목 스티커), `dpad.ts`(십자 버튼), `faceButton.ts`(A·B), `pillButton.ts`(SELECT·START), `speaker.ts`(스피커 구멍), `lens.ts`(화면 렌즈) |
 | `src/home/handheld/graphics/handheldModel.ts` | 파츠를 한 몸으로 합치고, 누른 곳 찾기(`controlAt`)와 버튼 눌림 움직임(`hold`, `update`) |
 | `src/home/handheld/graphics/handheldView.ts` | 렌더러·카메라·그림자 빛·바닥, 책상 위에 눕히기, 화면 크기 맞추기, 레이캐스트 누르기·화면 밀기 |
 | `src/home/handheld/graphics/materials.ts`, `shapes.ts` | 파츠가 함께 쓰는 플라스틱 재질·색·빛 방향, 둥근 사각형·알약 윤곽 |
@@ -156,7 +156,8 @@ three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.t
 - **화면 테두리:** 액정 자리에 창을 뚫은 짙은 판(두께 0.9). 액정은 창 안쪽으로 0.7 들어가 있다. 판 위에 주황·살구색 두 줄, 창 왼쪽에 반쯤 묻힌 빨간 표시등(스스로 빛남).
 - **버튼:** 십자는 둥근 상자 두 개(`RoundedBoxGeometry`)를 겹치고 가운데 오목한 점을 얹는다. A·B는 윗면이 볼록한 옆모양을 돌려(`LatheGeometry`) 만든다. SELECT·START는 모서리를 깎은 알약을 25° 기울인다. 버튼마다 몸체에 둘레 홈(조금 어두운 판)을 깐다. 튀어나온 높이는 A·B 4.2, 십자 3.4, SELECT·START 2.2.
 - **스피커·제목:** 스피커는 30° 기운 짙은 긴 구멍 여섯, 제목은 오림 글자 캔버스를 입힌 판이다. 회사 이름·상표·글은 넣지 않는다.
-- **재질:** 플라스틱은 공용 PBR 스타일(`createPbrMaterial`, [shading.md](../rules/shading.md))을 쓰고 모든 파츠가 빛 방향 하나(`LIGHT_DIRECTION`)를 함께 쓴다. 액정과 제목은 조명을 받지 않는 `MeshBasicMaterial`이다.
+- **화면 렌즈:** 테두리 판 전체를 덮는 두께 0.4의 반투명 아크릴 판이 테두리 판 윗면에서 0.3 떠 있다 (`LENS`). 액정·두 줄·표시등이 그 아래로 비친다. 표시등은 렌즈 아래에 들어가게 납작하다.
+- **재질 (2026-11-30 사용자 요청):** 모두 공용 PBR 스타일(`createPbrMaterial`, [shading.md](../rules/shading.md))이고 빛 방향 하나(`LIGHT_DIRECTION`)를 함께 쓴다. 마감(`Finish`)은 넷이다: 케이스·테두리·홈·스피커는 고운 오돌토돌한 결이 있는 무광 플라스틱(`rough` → 표면 무늬 `plastic`), 십자·A·B·SELECT·START·표시등은 매끈하게 빛나는 플라스틱(`glossy` → `glossyPlastic`), 화면 렌즈는 반투명 아크릴(`lens` → `glass`, 불투명도 0.16, 비스듬히 볼수록 반사), 두 줄은 무늬 없는 `flat`. 결의 크기는 몸체 너비를 실제 기기의 9cm로 보고 맞춘다 (`METERS_PER_UNIT` 0.09). 액정과 제목은 조명을 받지 않는 `MeshBasicMaterial`이다.
 
 ### 놓임과 그리기
 

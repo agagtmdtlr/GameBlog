@@ -21,12 +21,12 @@ export function createCase(): Group {
     bevelSegments: 6,
     curveSegments: 32,
   });
-  const shell = new Mesh(geometry, plastic({ color: COLORS.body, roughness: 0.6 }));
+  const shell = new Mesh(geometry, plastic({ color: COLORS.body, finish: 'rough' }));
   shell.position.z = -(core + BODY.bevel);
   shell.castShadow = true;
   group.add(shell);
 
-  const grooveMaterial = plastic({ color: COLORS.groove, roughness: 0.7 });
+  const grooveMaterial = plastic({ color: COLORS.groove, finish: 'rough' });
   const ridge = new Mesh(new BoxGeometry(BODY.width - BODY.bevel * 2, 0.5, 0.2), grooveMaterial);
   ridge.position.set(0, toModel(0, RIDGE_Y)[1], 0.02);
   group.add(ridge);

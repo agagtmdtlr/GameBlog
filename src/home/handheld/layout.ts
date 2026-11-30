@@ -50,6 +50,12 @@ export const SCREEN: RoundedRect & { readonly recess: number } = {
   recess: 0.7,
 };
 
+/**
+ * 화면 렌즈: 테두리 판 전체를 덮는 반투명한 아크릴 판. 테두리 판 둘레에서 `inset`만큼 안쪽,
+ * 테두리 판 윗면에서 `gap` 떠 있고 두께는 `thickness`다. 액정·두 줄·표시등이 그 아래로 비친다.
+ */
+export const LENS = { inset: 0.6, gap: 0.3, thickness: 0.4 } as const;
+
 /** 테두리 판 위의 두 줄 (위에서부터) */
 export const STRIPES = [
   { x: 13, y: 14.2, width: 74, height: 0.7 },

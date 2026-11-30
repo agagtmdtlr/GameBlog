@@ -5,7 +5,7 @@
 //   tone: 바탕색에 곱하는 밝기 (1 둘레), height: 요철 높이 0~1, roughness·metallic: PBR 재질 값,
 //   bump: 요철을 법선에 얼마나 세게 넣을지 (surfaceBump의 strength로 넘긴다)
 // kind: 0 매끈한 칠, 1 나무, 2 마루(위를 보는 바닥, x 방향 널), 3 종이, 4 솔질한 금속, 5 회벽, 6 천,
-//       7 돌 타일, 8 잎, 9 풀, 10 유리, 11 흙(테라코타·살갗), 12 나무껍질
+//       7 돌 타일, 8 잎, 9 풀, 10 유리, 11 흙(테라코타·살갗), 12 나무껍질, 13 결 있는 무광 플라스틱, 14 매끈한 플라스틱
 //
 // surfaceBump(n, worldPos, height, strength): 화면 미분으로 요철만큼 법선을 기울인다 (조각 셰이더 전용, 고른 흐름에서 부른다).
 
@@ -153,6 +153,22 @@ void surfacePattern(int kind, vec3 p, vec3 n, vec3 axis, out float tone, out flo
     height = ridge;
     roughness = 0.9;
     bump = 0.03;
+  } else if (kind == 13) {
+    // 결 있는 무광 플라스틱: 기기 케이스처럼 모래알 같은 오돌토돌함 (0.6mm 남짓)과 옅은 얼룩
+    float grain = surfaceNoise(p * 1700.0);
+    float speck = surfaceNoise(p * 4200.0 + vec3(3.1, 7.7, 1.3));
+    float cloud = surfaceFbm(p * 40.0);
+    tone = 0.96 + 0.06 * (cloud - 0.5) - 0.05 * speck + 0.03 * grain;
+    height = grain * 0.7 + speck * 0.3;
+    roughness = 0.7 + 0.15 * grain;
+    bump = 0.00016;
+  } else if (kind == 14) {
+    // 매끈한 플라스틱: 광택 나는 사출면, 아주 옅은 물결(오렌지 껍질)만 있다
+    float peel = surfaceFbm(p * 300.0);
+    tone = 1.0;
+    height = peel;
+    roughness = 0.1 + 0.04 * peel;
+    bump = 0.00001;
   }
 }
 
