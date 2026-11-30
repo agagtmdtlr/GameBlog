@@ -28,6 +28,16 @@ vec3 pbrDirect(vec3 n, vec3 v, vec3 l, vec3 base, float metallic, float roughnes
   return (diffuse + specular) * lightColor * NoL * 3.14159265;
 }
 
+// 둘레 빛으로 비추기: 퍼지는 빛(diffuseLight, 법선 쪽에서 오는 빛)과 반사 빛(specularLight, 반사 방향에서 오는 빛)을 받아
+// 거칠기를 고려한 Schlick 프레넬로 나눈다. 반구 앰비언트(pbrAmbient)와 환경 큐브 맵 둘 다 이것으로 비춘다.
+vec3 pbrAmbientLit(vec3 n, vec3 v, vec3 base, float metallic, float roughness, vec3 diffuseLight, vec3 specularLight) {
+  float rough = clamp(roughness, 0.04, 1.0);
+  float NoV = max(dot(n, v), 1e-4);
+  vec3 F0 = pbrF0(base, metallic);
+  vec3 F = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - NoV, 5.0);
+  return diffuseLight * (1.0 - F) * (1.0 - metallic) * base + specularLight * F * (1.0 - rough * 0.7);
+}
+
 // 하늘·땅 반구 앰비언트. 퍼지는 빛은 법선 쪽 반구 색, 반사는 반사 방향의 반구 색을 쓰고
 // 거칠수록 반사를 법선 쪽 색으로 흐린다 (금속이 하늘과 땅, 밝은 지평선을 비춰 보이게).
 vec3 pbrAmbient(vec3 n, vec3 v, vec3 up, vec3 base, float metallic, float roughness, vec3 skyColor, vec3 groundColor) {
@@ -41,7 +51,5 @@ vec3 pbrAmbient(vec3 n, vec3 v, vec3 up, vec3 base, float metallic, float roughn
   vec3 specularLight = mix(groundColor, skyColor, mix(hemiR, hemiN, rough));
   // 지평선은 하늘보다 밝게 비친다: 매끈한 금속·유리에 밝은 띠가 진다.
   specularLight += skyColor * 0.8 * exp(-abs(dot(r, u)) * 7.0) * (1.0 - rough);
-  vec3 F0 = pbrF0(base, metallic);
-  vec3 F = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - NoV, 5.0);
-  return diffuseLight * (1.0 - F) * (1.0 - metallic) * base + specularLight * F * (1.0 - rough * 0.7);
+  return pbrAmbientLit(n, v, base, metallic, roughness, diffuseLight, specularLight);
 }

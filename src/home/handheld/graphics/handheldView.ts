@@ -13,7 +13,8 @@ import {
 } from 'three';
 import { BODY, MODEL_SCALE, POSE, fitDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
-import { LIGHT_DIRECTION } from './materials';
+import { createRoomEnvironment } from '../../../lib/shading';
+import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -50,6 +51,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.domElement.className = 'handheld-canvas';
   container.append(renderer.domElement);
+
+  // 둘레 반사광: 스튜디오 방 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
+  const environment = createRoomEnvironment(renderer);
+  ENVIRONMENT.map.value = environment.texture;
+  ENVIRONMENT.maxLod.value = environment.maxLod;
+  ENVIRONMENT.intensity.value = ENVIRONMENT_INTENSITY;
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 20);
@@ -194,6 +201,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
           material.dispose();
         }
       });
+      environment.dispose();
+      ENVIRONMENT.map.value = null;
+      ENVIRONMENT.intensity.value = 0;
       renderer.dispose();
       canvas.remove();
     },
