@@ -2,6 +2,7 @@ import { CanvasTexture, Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace } fr
 import { createPbrMaterial } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { windowLightMask } from './windowLight';
 
 /**
  * 게임기와 잡지를 올려 둔 나무 책상 (2026-11-30 사용자 요청, 그림자만 받던 투명 바닥을 대체).
@@ -128,6 +129,7 @@ export function createWoodDesk(): Mesh {
     envMap: ENVIRONMENT.map,
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
+    lightMask: windowLightMask(),
   });
   const desk = new Mesh(geometry, material);
   desk.name = 'desk';

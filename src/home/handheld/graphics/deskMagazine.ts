@@ -2,6 +2,7 @@ import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, Shado
 import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { maskWithWindowLight, windowLightMask } from './windowLight';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -319,6 +320,7 @@ export function createDeskMagazine(title: string, floorZ: number): Group {
       envMap: ENVIRONMENT.map,
       envMaxLod: ENVIRONMENT.maxLod,
       envIntensity: ENVIRONMENT.intensity,
+      lightMask: windowLightMask(),
     });
   };
 
@@ -341,7 +343,7 @@ export function createDeskMagazine(title: string, floorZ: number): Group {
 
   const shadow = new Mesh(
     new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),
-    new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity * 1.4 }),
+    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity * 1.4 })),
   );
   shadow.position.z = MAGAZINE.thickness + 0.001;
   shadow.receiveShadow = true;
