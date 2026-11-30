@@ -52,7 +52,7 @@ export interface PbrOptions {
   surface?: number;
   /** 월드 단위 1이 몇 미터인지. 표면 무늬의 크기와 요철 높이를 맞춘다. 기본 1 */
   metersPerUnit?: number;
-  /** 1보다 작으면 반투명하다 (비스듬히 볼수록 불투명). 기본 1 */
+  /** 1보다 작으면 반투명하다 (유리·아크릴: 반사는 그대로, 퍼지는 빛만 이만큼 덮음, 비스듬히 볼수록 불투명). 기본 1 */
   opacity?: number;
   /**
    * 환경 큐브 맵 (선형 RGB, 밉맵 있음. `createRoomEnvironment`). 공유 uniform으로 넘기면 맵을 나중에 만들어 넣어도 된다.
@@ -72,6 +72,8 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
   const opacity = options.opacity ?? d.opacity;
   return new ShaderMaterial({
     transparent: opacity < 1,
+    // 반투명하면 셰이더가 미리 곱한 알파로 내서 반사가 흐려지지 않는다.
+    premultipliedAlpha: opacity < 1,
     depthWrite: opacity >= 1,
     glslVersion: GLSL3,
     vertexShader: PBR_VERTEX_SHADER,
