@@ -3,7 +3,7 @@ import { clampIndex } from './cardArc';
 import { type CutContent, type CutPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from './comicContents';
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
-import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
+import { LCD_TEXEL, lcdBackground, loadingMask, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 
@@ -15,6 +15,11 @@ const SLIDE_MS = 220;
 
 /** 영상 미리 보기를 다시 그리는 간격(ms). 옛 액정처럼 뚝뚝 끊겨 보인다. */
 const VIDEO_FRAME_MS = 110;
+
+/** 로딩 화면을 적어도 이만큼(ms) 보여 준다 (빨리 끝나도 글자가 한 번은 읽히게) */
+const BOOT_MIN_MS = 1200;
+/** 로딩 글자 뒤 점이 하나씩 늘어나는 간격(ms) */
+const BOOT_DOT_MS = 320;
 
 /** 화면 양옆에 그리는 넘기기 화살표 (오른쪽 화살표 모양. 왼쪽은 뒤집는다) */
 const ARROW_ROWS = ['#', '##', '###', '####', '#####', '####', '###', '##', '#'];
@@ -158,6 +163,13 @@ export function showHandheld(root: HTMLElement): () => void {
   let frame = 0;
   let videoTimer = 0;
   let disposed = false;
+  // 로딩 화면 (2026-11-30 사용자 요청): 3D 모델과 지금 콘텐츠 미리 보기가 준비될 때까지 액정에 LOADING을 띄운다.
+  let booting = true;
+  const bootStart = performance.now();
+  let bootDots = 0;
+  let bootTimer = 0;
+  let bootMinTimer = 0;
+  let viewSettled = false;
 
   const setPixel = (mask: Uint8Array, x: number, y: number, dark: boolean) => {
     if (x >= 0 && x < LCD_WIDTH && y >= 0 && y < LCD_HEIGHT) mask[y * LCD_WIDTH + x] = dark ? 1 : 0;
@@ -188,6 +200,12 @@ export function showHandheld(root: HTMLElement): () => void {
     if (!lcdContext || !pixels) return;
     const current = masks.get(index) ?? blank;
     let composed: Uint8Array;
+    if (booting) {
+      paintLcd(loadingMask(LCD_WIDTH, LCD_HEIGHT, bootDots), LCD_WIDTH, LCD_HEIGHT, background, pixels.data);
+      lcdContext.putImageData(pixels, 0, 0);
+      view?.lcdChanged();
+      return;
+    }
     if (slide) {
       const t = Math.min(1, (now - slide.startTime) / SLIDE_MS);
       const eased = 1 - (1 - t) ** 3;
@@ -245,6 +263,7 @@ export function showHandheld(root: HTMLElement): () => void {
         if (disposed) return null;
         masks.set(i, sourceToMask(source, scratch));
         if (i === index) {
+          finishBoot();
           redraw();
           if (source instanceof HTMLVideoElement) playVideo();
         }
@@ -252,7 +271,10 @@ export function showHandheld(root: HTMLElement): () => void {
       })
       .catch(() => {
         masks.set(i, placeholderMask());
-        if (i === index) redraw();
+        if (i === index) {
+          finishBoot();
+          redraw();
+        }
         return null;
       });
     sources.set(i, loading);
@@ -278,9 +300,24 @@ export function showHandheld(root: HTMLElement): () => void {
     }
   };
 
+  /** 3D 모델(또는 평면 대체)과 지금 콘텐츠 그림이 준비되고 최소 시간이 지나면 로딩을 끝내고 카메라를 옮긴다. */
+  function finishBoot(): void {
+    if (!booting || disposed || !viewSettled || (count > 0 && !masks.has(index))) return;
+    const wait = BOOT_MIN_MS - (performance.now() - bootStart);
+    if (wait > 0) {
+      window.clearTimeout(bootMinTimer);
+      bootMinTimer = window.setTimeout(finishBoot, wait);
+      return;
+    }
+    booting = false;
+    window.clearInterval(bootTimer);
+    view?.playIntro();
+    redraw();
+  }
+
   const goTo = (next: number) => {
     const clamped = clampIndex(next, count);
-    if (count === 0 || clamped === index) return;
+    if (booting || count === 0 || clamped === index) return;
     slide = { from: index, direction: Math.sign(clamped - index), startTime: performance.now() };
     index = clamped;
     savePosition(index);
@@ -292,7 +329,7 @@ export function showHandheld(root: HTMLElement): () => void {
     redraw();
   };
   const open = () => {
-    if (count > 0) screenLink.click();
+    if (!booting && count > 0) screenLink.click();
   };
 
   /** 게임기의 각 버튼이 하는 일 */
@@ -362,6 +399,15 @@ export function showHandheld(root: HTMLElement): () => void {
   stage.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
 
+  // 3D가 뜨기 전에는 액정 그림을 화면 가득 평면으로 띄워 둔다. 3D가 뜨면 같은 구도(액정 정면)라 그대로 이어진다.
+  lcd.className = 'handheld-boot';
+  stage.append(lcd);
+  stage.classList.add('handheld-booting');
+  bootTimer = window.setInterval(() => {
+    bootDots = (bootDots + 1) % 4;
+    redraw();
+  }, BOOT_DOT_MS);
+
   root.replaceChildren(stage);
   root.hidden = false;
   updateLink();
@@ -381,20 +427,35 @@ export function showHandheld(root: HTMLElement): () => void {
         title: titleText,
         onPress: (control) => ACTIONS[control](),
         onSwipe: (direction) => goTo(index - direction),
+        intro: true,
       });
       view.lcdChanged();
+      // 3D가 첫 장면(액정 정면)을 그린 뒤 평면 액정을 걷는다.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          lcd.remove();
+          stage.classList.remove('handheld-booting');
+        }),
+      );
+      viewSettled = true;
+      finishBoot();
     })
     .catch(() => {
       if (disposed) return;
       lcd.className = 'handheld-flat';
       lcd.addEventListener('click', open);
+      stage.classList.remove('handheld-booting');
       stage.append(lcd);
+      viewSettled = true;
+      finishBoot();
     });
 
   return () => {
     disposed = true;
     window.removeEventListener('keydown', onKeyDown);
     window.clearInterval(videoTimer);
+    window.clearInterval(bootTimer);
+    window.clearTimeout(bootMinTimer);
     cancelAnimationFrame(frame);
     frame = 0;
     view?.dispose();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, fitDistance, fitPointsDistance, toModel } from './layout';
-import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
+import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance, toModel } from './layout';
+import { LCD_INK, LCD_TEXEL, lcdBackground, loadingMask, paintLcd } from './lcdPaint';
 
 describe('게임기 파츠 배치', () => {
   it('그림 좌표를 가운데 원점, y 위 모델 좌표로 옮긴다', () => {
@@ -68,5 +68,37 @@ describe('액정 텍스처', () => {
     expect(at(1, 1)).toEqual(Array.from(background.slice((1 * w + 1) * 4, (1 * w + 1) * 4 + 3)));
     const shadowIndex = ((LCD_TEXEL + 1) * w + LCD_TEXEL * 2 + 1) * 4;
     expect(out[shadowIndex]).toBeLessThan(background[shadowIndex]);
+  });
+});
+
+describe('로딩 화면', () => {
+  it('LOADING 글자가 액정 가운데에 있고, 점이 늘어도 글자 자리는 그대로다', () => {
+    const width = 160;
+    const height = 144;
+    const none = loadingMask(width, height, 0);
+    const three = loadingMask(width, height, 3);
+    const inked = (mask: Uint8Array) => mask.reduce((n, v) => n + v, 0);
+    expect(inked(none)).toBeGreaterThan(0);
+    expect(inked(three) - inked(none)).toBe(3 * 4);
+    for (let i = 0; i < none.length; i++) if (none[i]) expect(three[i]).toBe(1);
+    const rows = [...none.keys()].filter((i) => none[i]).map((i) => Math.floor(i / width));
+    expect(Math.abs((Math.min(...rows) + Math.max(...rows)) / 2 - height / 2)).toBeLessThanOrEqual(1);
+  });
+
+  it('액정 정면 거리에서 판이 화면의 좁은 쪽을 fill 몫만큼 채운다', () => {
+    const fov = Math.PI / 6;
+    const tan = Math.tan(fov / 2);
+    const wide = fitPlaneDistance(1, 0.9, fov, 2, 0.9);
+    expect(0.45 / wide).toBeCloseTo(tan * 0.9);
+    const tall = fitPlaneDistance(1, 0.9, fov, 0.5, 0.9);
+    expect(0.5 / tall).toBeCloseTo(tan * 0.5 * 0.9);
+  });
+
+  it('카메라 무빙 곡선은 0에서 1로 천천히 출발해 천천히 멈춘다', () => {
+    expect(easeInOutCubic(0)).toBe(0);
+    expect(easeInOutCubic(1)).toBe(1);
+    expect(easeInOutCubic(0.5)).toBeCloseTo(0.5);
+    expect(easeInOutCubic(0.1)).toBeLessThan(0.1);
+    expect(easeInOutCubic(2)).toBe(1);
   });
 });

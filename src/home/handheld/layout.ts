@@ -145,3 +145,18 @@ export function fitPointsDistance(
   }
   return distance;
 }
+
+/**
+ * 너비·높이가 `width` × `height`인 판을 정면에서 볼 때 화면에 `fill` 몫만큼 차게(넘치지 않게) 들어가는 카메라 거리.
+ * 로딩 화면에서 액정을 화면 가득 띄울 때 쓴다.
+ */
+export function fitPlaneDistance(width: number, height: number, fovY: number, aspect: number, fill: number): number {
+  const tanY = Math.tan(fovY / 2) * fill;
+  return Math.max(height / 2 / tanY, width / 2 / (tanY * aspect));
+}
+
+/** 천천히 출발해 천천히 멈추는 0~1 곡선 (카메라 무빙) */
+export function easeInOutCubic(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+}
