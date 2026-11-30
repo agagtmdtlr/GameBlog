@@ -60,8 +60,16 @@ const NOMINAL_CAMERA_DISTANCE = 4.6;
 const PORTRAIT_FILL = 0.94;
 /** 로딩 화면에서 액정이 화면의 좁은 쪽을 채우는 몫 (2026-11-30 사용자 요청) */
 const INTRO_FILL = 0.92;
-/** 로딩이 끝나고 액정 앞에서 지금 구도로 옮겨 가는 시간(ms) */
-const INTRO_MS = 1900;
+/**
+ * 로딩이 끝난 뒤 카메라 무빙 (2026-11-30 사용자 요청): 액정 앞에서 뒤로 물러나 게임기 전체가 정면에서 다 보이는 구도(`front`)까지
+ * `PULL_MS` 동안 멀어지고, `FRONT_HOLD_MS` 머문 뒤 지금 구도로 `SETTLE_MS` 동안 옮겨 간다.
+ */
+const PULL_MS = 1300;
+const FRONT_HOLD_MS = 250;
+const SETTLE_MS = 1600;
+const INTRO_MS = PULL_MS + FRONT_HOLD_MS + SETTLE_MS;
+/** 정면 구도에서 게임기 앞면이 화면의 좁은 쪽을 채우는 몫 */
+const FRONT_FILL = 0.8;
 
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
@@ -176,6 +184,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const intro: { phase: 'hold' | 'moving' | 'done'; start: number } = { phase: options.intro ? 'hold' : 'done', start: 0 };
   const rest = { position: new Vector3(), quaternion: new Quaternion() };
   const start = { position: new Vector3(), quaternion: new Quaternion() };
+  const front = { position: new Vector3(), quaternion: new Quaternion() };
+  // 정면 구도는 몸체 앞면 가운데를 본다 (액정은 몸체 위쪽에 있어 액정 정면에서 내려오며 물러난다).
+  const bodyCenter = model.root.getWorldPosition(new Vector3());
   const screenUp = display ? new Vector3(0, 1, 0).transformDirection(display.matrixWorld) : new Vector3(0, 1, 0);
   const placeCamera = (now: number) => {
     if (intro.phase === 'done') {
@@ -183,9 +194,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       camera.quaternion.copy(rest.quaternion);
       return;
     }
-    const k = intro.phase === 'hold' ? 0 : easeInOutCubic((now - intro.start) / INTRO_MS);
-    camera.position.lerpVectors(start.position, rest.position, k);
-    camera.quaternion.slerpQuaternions(start.quaternion, rest.quaternion, k);
+    const elapsed = intro.phase === 'hold' ? 0 : now - intro.start;
+    const settle = elapsed - PULL_MS - FRONT_HOLD_MS;
+    const [from, to, k] =
+      settle <= 0
+        ? [start, front, easeInOutCubic(elapsed / PULL_MS)]
+        : [front, rest, easeInOutCubic(settle / SETTLE_MS)];
+    camera.position.lerpVectors(from.position, to.position, k);
+    camera.quaternion.slerpQuaternions(from.quaternion, to.quaternion, k);
   };
 
   const resize = () => {
@@ -202,6 +218,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     camera.lookAt(screenCenter);
     start.position.copy(camera.position);
     start.quaternion.copy(camera.quaternion);
+    // 정면 구도: 같은 방향(액정의 위가 화면 위)에서 몸체 전체가 들어가게 물러난다. 몸체 두께만큼 더 떨어뜨린다.
+    const far = fitPlaneDistance(BODY.width * MODEL_SCALE, BODY.height * MODEL_SCALE, fovY, camera.aspect, FRONT_FILL);
+    camera.position.copy(bodyCenter).addScaledVector(screenNormal, far + BODY.depth * MODEL_SCALE);
+    camera.lookAt(bodyCenter);
+    front.position.copy(camera.position);
+    front.quaternion.copy(camera.quaternion);
     camera.up.set(0, 1, 0);
     // 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다.
     const radius = (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08;
