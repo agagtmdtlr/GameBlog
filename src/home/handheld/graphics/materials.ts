@@ -80,7 +80,7 @@ export const COLORS = {
   well: 0xc2bdb1,
   groove: 0xa9a397,
   bezel: 0x666978,
-  lens: 0xdfe6ee,
+  lens: 0x1c2228,
   stripeTop: 0xe2552f,
   stripeBottom: 0xf2a65a,
   dpad: 0x2c2d33,

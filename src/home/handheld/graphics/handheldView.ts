@@ -9,12 +9,14 @@ import {
   Scene,
   ShadowMaterial,
   Vector2,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { BODY, MODEL_SCALE, POSE, fitDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createRoomEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
+import { REFLECTION_STRIP, ROOM_ROTATION, createReflectionStrip } from './studioLights';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -39,6 +41,8 @@ export interface HandheldView {
 /** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
 const SWIPE_THRESHOLD = 24;
 const FOV = 26;
+/** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
+const NOMINAL_CAMERA_DISTANCE = 4.6;
 
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
@@ -51,12 +55,6 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.domElement.className = 'handheld-canvas';
   container.append(renderer.domElement);
-
-  // 둘레 반사광: 스튜디오 방 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
-  const environment = createRoomEnvironment(renderer);
-  ENVIRONMENT.map.value = environment.texture;
-  ENVIRONMENT.maxLod.value = environment.maxLod;
-  ENVIRONMENT.intensity.value = ENVIRONMENT_INTENSITY;
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 20);
@@ -85,6 +83,23 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   light.shadow.bias = -0.0005;
   Object.assign(light.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 1, far: 8 });
   scene.add(light);
+
+  // 둘레 반사광: 스튜디오 방 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
+  // 화면 가운데에서 카메라 시선이 반사되는 방향을 구해, 그 방향을 사선으로 지나는 반사띠 판을 방에 더한다.
+  // 방은 천장 조명이 화면에 바로 비쳐 하얗게 번지지 않도록 뒤로 돌린다.
+  scene.updateMatrixWorld(true);
+  const display = model.root.getObjectByName('display');
+  const screenCenter = display ? display.getWorldPosition(new Vector3()) : new Vector3();
+  const screenNormal = display ? new Vector3(0, 0, 1).transformDirection(display.matrixWorld) : new Vector3(0, 0, 1);
+  const toEye = new Vector3(0, -0.06, NOMINAL_CAMERA_DISTANCE).sub(screenCenter).normalize();
+  const reflected = screenNormal.clone().multiplyScalar(2 * screenNormal.dot(toEye)).sub(toEye);
+  const environment = createRoomEnvironment(renderer, {
+    rotation: ROOM_ROTATION,
+    extras: [createReflectionStrip({ direction: reflected, ...REFLECTION_STRIP })],
+  });
+  ENVIRONMENT.map.value = environment.texture;
+  ENVIRONMENT.maxLod.value = environment.maxLod;
+  ENVIRONMENT.intensity.value = ENVIRONMENT_INTENSITY;
 
   // 움직일 것이 있을 때만 그린다.
   let frame = 0;

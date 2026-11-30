@@ -3,7 +3,8 @@
 // 표면 무늬(uSurface 0 이상)를 고르면 shading/surface의 무늬가 밝기·요철·거칠기·금속성을 정한다.
 // 환경 큐브 맵(uEnvIntensity 0보다 큼)을 주면 반구 앰비언트 대신 그 맵에서 둘레 빛을 읽는다: 반사는 반사 방향을 거칠수록 흐린 밉으로,
 // 퍼지는 빛은 법선 방향을 가장 흐린 밉 가까이에서 읽는다.
-// 불투명도(uOpacity)가 1보다 작으면 반투명하다. 비스듬히 볼수록(프레넬) 불투명해진다.
+// 불투명도(uOpacity)가 1보다 작으면 반투명하다 (유리·아크릴). 반사 빛은 불투명도와 상관없이 그대로 더하고(미리 곱한 알파),
+// 퍼지는 빛만 불투명도만큼 덮는다. 비스듬히 볼수록(프레넬) 반사가 세지고 뒤가 덜 비친다.
 
 #include <shading/color>
 #include <shading/pbr>
@@ -47,19 +48,33 @@ void main() {
     // 무늬의 요철 높이는 미터라서 월드 단위로 바꿔 넘긴다.
     n = surfaceBump(n, vWorldPos, height, bump / uMetersPerUnit);
   }
-  vec3 direct = pbrDirect(n, v, normalize(uLightDir), base, metallic, roughness, uLightColor);
+  vec3 l = normalize(uLightDir);
+  vec3 direct = pbrDirect(n, v, l, base, metallic, roughness, uLightColor);
+  vec3 diffuseLight = vec3(0.0);
+  vec3 specularLight = vec3(0.0);
   vec3 ambient;
   if (uEnvIntensity > 0.0) {
     float rough = clamp(roughness, 0.04, 1.0);
     vec3 r = reflect(-v, n);
-    vec3 specularLight = textureLod(uEnvMap, r, sqrt(rough) * uEnvMaxLod).rgb * uEnvIntensity;
-    vec3 diffuseLight = textureLod(uEnvMap, n, max(uEnvMaxLod - 2.0, 0.0)).rgb * uEnvIntensity;
+    specularLight = textureLod(uEnvMap, r, sqrt(rough) * uEnvMaxLod).rgb * uEnvIntensity;
+    diffuseLight = textureLod(uEnvMap, n, max(uEnvMaxLod - 2.0, 0.0)).rgb * uEnvIntensity;
     ambient = pbrAmbientLit(n, v, base, metallic, roughness, diffuseLight, specularLight);
   } else {
     ambient = pbrAmbient(n, v, uUp, base, metallic, roughness, uSkyColor, uGroundColor);
   }
   vec3 color = (direct + ambient + uEmissive) * uExposure;
   float alpha = 1.0;
-  if (uOpacity < 1.0) alpha = mix(uOpacity, 1.0, pow(1.0 - max(dot(n, v), 0.0), 5.0));
+  if (uOpacity < 1.0) {
+    // 반사만 따로 구한다: 바탕색이 검으면 유전체는 반사(F0 4%)만 남는다.
+    vec3 reflection = pbrDirect(n, v, l, vec3(0.0), 0.0, roughness, uLightColor);
+    reflection += uEnvIntensity > 0.0
+      ? pbrAmbientLit(n, v, vec3(0.0), 0.0, roughness, diffuseLight, specularLight)
+      : pbrAmbient(n, v, uUp, vec3(0.0), 0.0, roughness, uSkyColor, uGroundColor);
+    reflection *= uExposure;
+    float fresnel = pow(1.0 - max(dot(n, v), 0.0), 5.0);
+    alpha = mix(uOpacity, 1.0, fresnel);
+    // 미리 곱한 알파: 퍼지는 빛은 alpha만큼, 반사는 그대로 더한다 (재질의 premultipliedAlpha).
+    color = (color - reflection) * alpha + reflection;
+  }
   fragColor = vec4(linearToSrgb(acesFilm(color)), alpha);
 }
