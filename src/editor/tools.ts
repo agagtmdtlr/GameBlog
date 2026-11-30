@@ -3,7 +3,7 @@
  * 원문 파일 경로, 값 묶음(스냅숏) 옮기기, 프리셋 저장소, 화면 찍기 크기·자르기.
  * DOM에 의존하지 않아 테스트할 수 있다.
  */
-import type { Tuning, TuningFile } from '../lib/tuning';
+import { applyValues, type Tuning, type TuningFile } from '../lib/tuning';
 
 /** 저장소 기준 경로를 잇는다. `..`과 `.`을 풀고, 저장소 밖으로 나가면 null */
 export function joinPath(base: string, relative: string): string | null {
@@ -25,32 +25,8 @@ export const sourcePath = (tuningFile: string, file: string): string | null =>
 /** Vite 개발 서버가 원문 파일을 편집기로 여는 주소 */
 export const openInEditorUrl = (path: string): string => `/__open-in-editor?file=${encodeURIComponent(path)}`;
 
-/**
- * 값 묶음을 튜닝에 넣는다. 모르는 페이지·키와 맞지 않는 값은 건너뛰고 그 수를 돌려준다.
- * `only`를 주면 그 페이지만 넣는다.
- */
-export function applySnapshot(tuning: Tuning, file: TuningFile, only?: string): number {
-  let skipped = 0;
-  for (const [pageId, entries] of Object.entries(file)) {
-    if (only !== undefined && pageId !== only) continue;
-    if (!tuning.pageIds().includes(pageId)) {
-      skipped += Object.keys(entries ?? {}).length;
-      continue;
-    }
-    for (const [key, value] of Object.entries(entries ?? {})) {
-      if (!(key in tuning.page(pageId).params)) {
-        skipped++;
-        continue;
-      }
-      try {
-        tuning.set(pageId, key, value);
-      } catch {
-        skipped++;
-      }
-    }
-  }
-  return skipped;
-}
+/** 값 묶음을 튜닝에 넣는다. 맞지 않는 값은 건너뛰고 그 수를 돌려준다 (`lib/tuning`의 `applyValues`). */
+export const applySnapshot = (tuning: Tuning, file: TuningFile, only?: string): number => applyValues(tuning, file, only);
 
 /** 저장된 값(tuning.json에 있는 값)의 묶음 */
 export function savedSnapshot(tuning: Tuning): TuningFile {

@@ -33,7 +33,7 @@
 | 기차 | 행성 표면의 스플라인 선로(레일·침목), 노선 조절점, 선로를 도는 기차의 차량·빠르기·충돌, 굴뚝 연기 | 없음 | [analysis/train.md](analysis/train.md) |
 | 해 | 행성을 도는 해, 햇살 빌보드, 캐릭터를 보는 눈, 궤적 고리, 해와 맞춘 직사광 방향, 낮과 밤 | 없음 | [analysis/sun.md](analysis/sun.md) |
 | 공용 셰이더 | 게임·씬이 함께 쓰는 셰이더 엔진(`lib/shading/`), 툰·외곽선·PBR 스타일과 재질 만들기, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱, PBR 빛, 절차 재질 무늬)과 `#include <shading/...>`, 새 스타일 추가, 셰이더를 새로 만들기 전에 공용 먼저 쓰기 | [rules/shading.md](rules/shading.md) | [analysis/shading.md](analysis/shading.md) |
-| 셰이더 편집기와 튜닝 | 편집기 실행하기(개발 서버, 콘텐츠별 `&edit` 주소, 저장 폴더, 안 될 때), 콘텐츠의 보이는 값(셰이더 색·세기·거리·크기)을 셰이더 페이지별 스키마(`tuning.ts`)와 값(`tuning.json`)으로 두기(`lib/tuning/`), 개발 서버에서 `&edit`나 `` ` `` 키로 여는 편집기(`src/editor/`, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널), 값 바꾸기·저장(`tools/tuning/`, `/__tuning/save`), 원문 파일 열기·색 깜빡이기·A/B 비교·프리셋·화면 찍기, 새 값·콘텐츠를 튜닝으로 옮기기, 콘텐츠별 페이지 | [rules/shading.md](rules/shading.md), [rules/world.md](rules/world.md) | [analysis/tuningEditor.md](analysis/tuningEditor.md) |
+| 셰이더 편집기와 튜닝 | 콘텐츠 위쪽 설정 버튼(⚙)과 배포 사이트에서 값 바꾸기(보는 사람의 브라우저에 기억, 처음대로), 편집기 실행하기(개발 서버, 콘텐츠별 `&edit` 주소, 저장 폴더, 안 될 때), 콘텐츠의 보이는 값(셰이더 색·세기·거리·크기)을 셰이더 페이지별 스키마(`tuning.ts`)와 값(`tuning.json`)으로 두기(`lib/tuning/`), 개발 서버에서 `&edit`나 `` ` `` 키로 여는 편집기(`src/editor/`, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널), 값 바꾸기·저장(`tools/tuning/`, `/__tuning/save`), 원문 파일 열기·색 깜빡이기·A/B 비교·프리셋·화면 찍기, 새 값·콘텐츠를 튜닝으로 옮기기, 콘텐츠별 페이지 | [rules/shading.md](rules/shading.md), [rules/world.md](rules/world.md) | [analysis/tuningEditor.md](analysis/tuningEditor.md) |
 | three.js 렌더러 | 렌더러, 그림자 패스, 툰 셰이더와 재질, 셰이더 규약, three.js 버전 변경, 브라우저 확인 방법 | [rules/threejs.md](rules/threejs.md) | [analysis/threejs.md](analysis/threejs.md) |
 
 ## 프로젝트 전체

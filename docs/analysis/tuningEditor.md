@@ -4,11 +4,11 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(튜닝으로 옮기는 값, 가져오기 규칙), [rules/shading.md](../rules/shading.md)의 "조절 값은 튜닝으로"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
+- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
 
 ## 실행하기
 
-편집기는 개발 서버(`npm run dev`)에서만 열린다. 배포 사이트, `npm run preview`, `dist/`에는 들어 있지 않다.
+편집기는 개발 서버(`npm run dev`)와 배포 사이트 모두에서 열린다 (2026-11-30 사용자 결정). 둘은 값을 남기는 곳만 다르다: 개발 서버는 **저장**으로 콘텐츠 폴더의 `tuning.json` 파일에, 배포 사이트는 바꾸는 대로 보는 사람의 브라우저에 남긴다 (아래 "배포 사이트의 설정 버튼"). 이 절은 값을 파일에 남기는 개발 서버 쪽 절차다.
 
 ### 1. 개발 서버 띄우기
 
@@ -26,7 +26,7 @@ npm run dev
 
 ### 2. 편집기 열기
 
-콘텐츠 주소 뒤에 `&edit`를 붙여 연다. 콘텐츠를 연 뒤 `` ` `` 키(숫자 1 왼쪽)를 눌러도 열리고, 다시 누르면 닫힌다.
+콘텐츠 위쪽의 설정 버튼(⚙)을 누르거나, 콘텐츠 주소 뒤에 `&edit`를 붙여 연다. 콘텐츠를 연 뒤 `` ` `` 키(숫자 1 왼쪽)를 눌러도 열리고, 다시 누르면 닫힌다.
 
 | 콘텐츠 | 주소 |
 |---|---|
@@ -38,7 +38,7 @@ npm run dev
 | 룰렛 체스 | `http://localhost:5173/?game=chess&edit` |
 
 - 특정 셰이더 페이지부터 열려면 `&shader=<페이지 id>`를 더한다 (예: `?scene=meadow&edit&shader=grass`). 넘기다 보면 주소에 저절로 붙으므로, 다시 불러와도 보던 페이지가 뜬다.
-- 메인 화면(주소에 아무것도 없음)에는 편집기가 붙지 않는다 (`main.ts`가 씬·미니 게임을 연 뒤에만 불러온다). 2048은 셰이더가 없어 "페이지 없음"만 보인다.
+- 메인 화면(주소에 아무것도 없음)에는 편집기가 붙지 않는다 (`main.ts`가 씬·미니 게임을 연 뒤에만 불러온다). 2048은 셰이더가 없어 설정 버튼이 숨고, `&edit`로 열면 "페이지 없음"만 보인다.
 
 ### 3. 바꾸고 저장하기
 
@@ -50,7 +50,8 @@ npm run dev
 
 | 증상 | 까닭과 할 일 |
 |---|---|
-| `&edit`를 붙여도 패널이 안 뜬다 | 개발 서버가 아니거나(`npm run preview`, 배포 사이트) 메인 화면이다. `npm run dev`로 띄운 주소에 `?scene=`·`?game=`이 있는지 본다 |
+| `&edit`를 붙여도 패널이 안 뜬다 | 메인 화면이다. 주소에 `?scene=`·`?game=`이 있는지 본다 |
+| 저장 단추가 없고 "처음대로"만 있다 | 배포 사이트나 `npm run preview`(배포 빌드)로 열었다. 파일에 저장하려면 `npm run dev`로 띄운 주소로 연다 |
 | `` ` `` 키가 안 먹는다 | 글 입력칸에 포커스가 있다. 화면을 한 번 누르고 다시 누르거나 `&edit`로 연다 |
 | "페이지 없음" | 튜닝이 없는 콘텐츠(2048)이거나 주소의 id가 틀렸다. id는 위 표대로 쓴다 (타워 뱀은 `tower-snake`) |
 | 저장했는데 다른 브랜치의 파일이 바뀌었다 | 개발 서버를 다른 폴더에서 띄웠다. 패널 바닥의 저장 폴더를 보고, 작업 워크트리에서 다시 띄운다 |
@@ -66,13 +67,13 @@ src/<content|games>/<이름>/tuning.json ─ 값 (저장 대상, 커밋한다)
 src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 + 바뀜 알림 + 등록부
         ▲                                 ▲
         │ 값 읽기 (uniform, 게터, applyTuning) │ 등록부 읽기, 값 쓰기
-콘텐츠 graphics/                     src/editor/ (개발 서버 전용 패널)
+콘텐츠 graphics/                     src/editor/ (설정 패널)
                                           │ POST /__tuning/save
                                           ▼
                             tools/tuning/ (Vite 개발 서버 플러그인, 파일 쓰기)
 ```
 
-- 배포 빌드에서 튜닝은 그냥 JSON을 읽은 값이다. 편집기는 `main.ts`가 `import.meta.env.DEV`일 때만 `import('./editor')`로 불러와 배포 묶음(`dist/`)에 없다. 저장 경로도 개발 서버에만 붙는다(`apply: 'serve'`).
+- 배포 빌드에서 튜닝은 JSON을 읽은 값에 보는 사람이 바꿔 기억해 둔 값(`lib/tuning/local.ts`)을 얹은 것이다. 편집기는 개발 서버와 배포 사이트 모두에 붙고, 값을 남기는 곳만 `TUNING_SAVES_TO`(`'file'` 또는 `'browser'`, `import.meta.env.DEV`로 정함)로 다르다. 파일 저장 경로(`tools/tuning/`)는 개발 서버에만 붙는다(`apply: 'serve'`).
 - 게임 규칙 수치(빠르기, 체력, 점수)와 모양·배치(크기, 개수, 카메라)는 튜닝하지 않는다. 다룬 것은 보이는 모습을 정하는 값이다 (계획서 D1).
 
 ## 수정할 파일
@@ -81,17 +82,18 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 |---|---|
 | 값 종류·적용 방식·페이지 꼴, 저장 값 맞추기(범위 자르기, 종류 검사) | `src/lib/tuning/schema.ts` |
 | 값 객체, 바꾸기·알림·되돌리기·바뀐 값·저장 파일 내용, 쓰이는 셰이더 표시 | `src/lib/tuning/tuning.ts` (`Tuning`) |
-| 만들기와 등록부 (`defineTuning`, `findTuning`, `listTunings`, `onTuningsChanged`) | `src/lib/tuning/index.ts` |
+| 만들기와 등록부 (`defineTuning`, `findTuning`, `listTunings`, `onTuningsChanged`), 값을 남기는 곳(`TUNING_SAVES_TO`) | `src/lib/tuning/index.ts` |
+| 배포 사이트에서 바꾼 값을 브라우저에 기억하기·읽기·지우기, 값 묶음 넣기(`applyValues`) | `src/lib/tuning/local.ts` |
 | 저장 경로 검사, JSON 쓰기 꼴, 로컬 요청 검사, `/__tuning/save`·`/__tuning/info` | `tools/tuning/save.mjs` |
 | 개발 서버에 붙이기, 편집기가 쓴 `tuning.json`의 HMR 건너뛰기 | `tools/tuning/vitePlugin.mjs` (`vite.config.ts`에 등록) |
-| 편집기 열고 닫기, 주소 상태, 패널 폭, 입력 막기 | `src/editor/index.ts` |
+| 편집기 열고 닫기, 설정 버튼(⚙), 패널 늦게 내려받기, 주소 상태, 패널 폭, 입력 막기 | `src/editor/index.ts` |
 | 패널 화면(머리줄, 원문 파일, 값 칸, 저장 줄, 편의 기능) | `src/editor/panel.ts` (`EditorPanel`) |
 | 주소 상태·페이지 넘기기·패널 폭·색공간·슬라이더 한 칸 (순수) | `src/editor/state.ts` |
 | 원문 파일 경로, 값 묶음, 깜빡일 색, 프리셋 저장소, 화면 찍기 자르기·이름 (순수) | `src/editor/tools.ts` |
-| 나눈 화면과 패널 모양 | `src/editor/editor.css` |
+| 나눈 화면(좁은 화면은 아래쪽 판), 패널, 설정 버튼 모양 | `src/editor/editor.css` |
 | 콘텐츠의 값 목록과 값 | 콘텐츠 폴더의 `tuning.ts`, `tuning.json` (아래 "콘텐츠별 페이지") |
 
-테스트: `src/lib/tuning/tuning.test.ts`, `tools/tuning/save.test.mjs`, `src/editor/state.test.ts`, `src/editor/tools.test.ts`(모두 `shared`), 콘텐츠마다 "튜닝 문제 없음"(`problems`가 빈 배열) 검사, `src/layers.test.ts`(가져오기 규칙).
+테스트: `src/lib/tuning/tuning.test.ts`, `src/lib/tuning/local.test.ts`, `tools/tuning/save.test.mjs`, `src/editor/state.test.ts`, `src/editor/tools.test.ts`(모두 `shared`), 콘텐츠마다 "튜닝 문제 없음"(`problems`가 빈 배열) 검사, `src/layers.test.ts`(가져오기 규칙).
 
 ## 튜닝 (`lib/tuning/`)
 
@@ -157,6 +159,18 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 ### 나눈 화면
 
 편집기가 `<html>`에 `is-editing`과 `--te-width`를 붙이면 CSS가 콘텐츠 영역(엔진의 `#game`·`#video-layer`·`#screen`·`#pause-button`, 미니 게임의 `#play`)의 오른쪽 끝을 패널 폭만큼 당긴다. 엔진 렌더러는 프레임마다 캔버스 `clientWidth`를 읽고 미니 게임은 `ResizeObserver`로 셸을 따르므로 콘텐츠 코드는 그대로다. 가상 조이스틱의 왼쪽·오른쪽은 캔버스 가운데로 나눈다 (`engine/input.ts`). 패널 안의 키·마우스·휠·터치는 게임으로 가지 않고, 패널에서 누른 채 끄는 동안 엔진의 마우스 시점 돌리기를 막는다.
+
+## 배포 사이트의 설정 버튼 (2026-11-30)
+
+배포된 블로그에서도 보는 사람이 콘텐츠의 셰이더 값을 바꿔 볼 수 있다 (2026-11-30 사용자 요청과 결정: 값은 보는 사람의 브라우저에, 패널은 개발 패널 그대로).
+
+- **설정 버튼(⚙):** 셰이더 페이지가 있는 콘텐츠의 위쪽에 둔다. 씬은 위쪽 가운데(초원 캠코더 화면의 귀퉁이 표시와 녹화 표시를 피해서, 패널이 열리면 왼쪽 칸 가운데), 미니 게임은 왼쪽 위 홈 버튼 바로 아래에 게임 버튼 모양(흰 바탕, 잉크 테두리, 누르면 노랑)으로 둔다. 홈 버튼 오른쪽은 좁은 화면에서 점수 칸과 겹쳐 쓰지 않는다. 튜닝이 없는 콘텐츠(2048)에서는 숨는다. 누르면 편집기를 열고 닫는다 (`` ` `` 키, `&edit`와 같음). 개발 서버에도 같은 버튼이 있다.
+- **내려받기:** `main.ts`는 씬·미니 게임을 연 뒤 편집기 입구(`editor/index.ts`와 CSS, 배포 빌드에서 약 4.5 KB)만 불러온다. 패널(`panel.ts`와 lil-gui, 약 46 KB)은 처음 열 때 내려받는다. 메인 화면은 편집기를 내려받지 않는다.
+- **값 기억:** 값을 바꾸면 0.3초 뒤 블로그에 올린 값(`tuning.json`)과 다른 값만 `localStorage`의 `gameblog.tuning.<콘텐츠 id>`에 쓴다 (`writeLocal`). 다시 열면 `defineTuning`이 콘텐츠가 값을 읽기 전에 그 값을 넣으므로(`readLocal`, `applyValues`) `reload` 값도 처음부터 들어간다. 나중에 올린 값이 바뀌어도 보는 사람이 건드리지 않은 값은 새 값을 따른다. 깨졌거나 스키마에 없는 값은 건너뛴다. 저장소를 못 쓰면 상태 줄에 알리고, 다시 불러오면 블로그 값으로 돌아간다.
+- **패널의 다른 점:** 저장·기본값(코드 기본값)·값마다 ⌂·원문 파일 열기(이름은 글자로만)·화면 찍기·저장 폴더 줄을 숨긴다. "되돌리기"는 "처음대로"(모든 값을 블로그 값으로, 기억도 지움)가 되고, ↺·A/B 비교는 "블로그 값"과 견준다. `reload` 값을 바꾸면 "다시 불러오기" 단추가 바로 나온다. 프리셋과 색 깜빡이기는 같다. 바뀐 값 표시(`•`)는 블로그 값과 다르다는 뜻이다.
+- **좁은 화면:** 폭 640px 이하에서는 패널이 아래쪽 판(화면 높이의 55%)이 되고 콘텐츠는 위쪽 칸에서 돈다. 경계 끌기는 없다.
+- **확인하는 법:** `npm run build`, `npm run preview`로 배포 빌드를 띄우면 배포 사이트와 같이 브라우저에 기억한다. 개발 서버는 늘 파일 저장이다.
+- 화면의 글자를 줄이는 컨셉([rules/world.md](../rules/world.md)의 "컨셉")의 예외다. 설정 버튼은 그림(톱니)만 있고, 글은 누른 뒤의 패널에만 있다.
 
 ## 저장 경로 (`tools/tuning/`)
 

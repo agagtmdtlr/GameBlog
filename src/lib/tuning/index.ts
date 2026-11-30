@@ -4,10 +4,18 @@
  * 배포 빌드에서는 그냥 JSON을 읽은 값이고, 개발 서버의 편집기(`src/editor/`)가 등록부로 찾아 값을 바꾸고 저장한다.
  */
 import type { ShaderPages } from './schema';
+import { applyValues, browserStore, readLocal } from './local';
 import { Tuning } from './tuning';
 
 export * from './schema';
 export { Tuning, type TuningChange, type TuningFile, type TuningListener } from './tuning';
+export * from './local';
+
+/**
+ * 값을 어디에 남기나. 개발 서버는 콘텐츠 폴더의 `tuning.json` 파일(`tools/tuning/`),
+ * 배포 사이트는 보는 사람의 브라우저(`local.ts`)다 (2026-11-30 사용자 결정).
+ */
+export const TUNING_SAVES_TO: 'file' | 'browser' = import.meta.env.DEV ? 'file' : 'browser';
 
 const registry = new Map<string, Tuning>();
 const registryListeners = new Set<() => void>();
@@ -30,6 +38,8 @@ export function defineTuning<const P extends ShaderPages>(content: string, file:
   if (tuning.problems.length > 0) {
     console.warn(`튜닝 ${content} (${file}):\n  ${tuning.problems.join('\n  ')}`);
   }
+  // 배포 사이트: 보는 사람이 바꿔 기억해 둔 값을 콘텐츠가 값을 읽기 전에 넣는다 (`reload` 값도 이때 들어간다).
+  if (TUNING_SAVES_TO === 'browser') applyValues(tuning as unknown as Tuning, readLocal(browserStore(), content));
   registry.set(content, tuning as unknown as Tuning);
   for (const listener of registryListeners) listener();
   return tuning;

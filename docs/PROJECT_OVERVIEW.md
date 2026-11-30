@@ -39,8 +39,8 @@ npm run assets:add -- <이름> <파일>   # 리소스를 R2에 올리고 assets/
 GameBlog/
 ├─ index.html                  메인 페이지 자리, 캔버스, 시작·일시 정지 화면(메인으로 링크)의 뼈대
 ├─ src/
-│  ├─ main.ts                  진입점: ?game= 이면 미니 게임, ?scene= 이면 App과 씬을 동적으로 불러와 올리고, 둘 다 없으면 메인 페이지. 개발 서버에서는 씬·게임에 편집기를 붙임
-│  ├─ editor/                  셰이더 편집기 (개발 전용): 왼쪽 콘텐츠·오른쪽 패널로 나눈 화면, 셰이더 페이지를 한 장씩 넘김, lil-gui 값 칸, 저장 ([analysis/tuningEditor.md](analysis/tuningEditor.md))
+│  ├─ main.ts                  진입점: ?game= 이면 미니 게임, ?scene= 이면 App과 씬을 동적으로 불러와 올리고, 둘 다 없으면 메인 페이지. 씬·게임에 편집기(위쪽 설정 버튼 ⚙)를 붙임
+│  ├─ editor/                  셰이더 편집기 (설정 버튼 ⚙, 개발 서버는 tuning.json에 저장, 배포 사이트는 브라우저에 기억): 왼쪽 콘텐츠·오른쪽 패널로 나눈 화면, 셰이더 페이지를 한 장씩 넘김, lil-gui 값 칸 ([analysis/tuningEditor.md](analysis/tuningEditor.md))
 │  ├─ games/                   엔진 없는 미니 게임 (?game=<id>, [analysis/coloring.md](analysis/coloring.md))
 │  │  ├─ game.ts, index.ts     GameDefinition, GAMES
 │  │  ├─ coloring/             색칠 놀이: 집 배치·문·벽(house.ts), 자유 시점(freeCamera.ts), 색 묶음, 판 상태, 기록(records.ts), three.js 그리기(graphics/, shaders/)
@@ -283,6 +283,7 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 | [`chess.test.ts`](../src/games/chess/chess.test.ts) | 25 | 표준 수 개수(perft), 무르기 복원, 표준 끝 판정, 캐슬링·앙파상·승진, 룰렛 규칙(되돌리기 금지, 번갈아 두기, 체크메이트, 떠나온 칸뿐인 메이트, 판 기록), 컴퓨터(메이트 우선, 퀸 잡기, 되돌리기 금지, 판 복원), 기록 누적·검사·옮기기 |
 | [`shading.test.ts`](../src/lib/shading/shading.test.ts) | 14 | 공용 셰이더: 조각 풀기·중복·모르는 이름, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 스타일마다 재질 uniform과 셰이더 선언 일치, 공유 uniform 참조 |
 | [`tuning.test.ts`](../src/lib/tuning/tuning.test.ts) | 13 | 튜닝 값: 저장 파일 읽기·기본값·범위 자르기·문제 알림, 스키마 검사, set·onChange·uniform, 배열 제자리 고치기, 바뀐 값·되돌리기·저장 표시, 등록부 |
+| [`local.test.ts`](../src/lib/tuning/local.test.ts) | 4 | 배포 사이트에서 바꾼 튜닝 값: 블로그 값과 다른 값만 브라우저에 기억·다시 넣기, 되돌리면 지우기, 깨졌거나 맞지 않는 값 건너뛰기, 저장소 없음 |
 | [`save.test.mjs`](../tools/tuning/save.test.mjs) | 8 | 튜닝 저장: 받는 경로·거절하는 경로, JSON 형식, 로컬 요청만, 미들웨어의 저장·거절·info |
 | [`save.test.ts`](../src/lib/save/save.test.ts) | 18 | 플레이 기록장: IndexedDB·메모리 저장소의 쌓기, 누적, 최근 순서, 게임별 분리, 하다 만 판, 거래 실패, 형식 버전, 다시 열기, 동시 쓰기 |
 | [`vertexLayout.test.ts`](../src/engine/render/vertexLayout.test.ts) | 8 | 셰이더 정점 속성 맞추기, 속성 정점 수 검사, 사용자 속성을 가진 GeometryData 변환, 엔진 기본 메시 속성, uniform 변환, 툰 재질 uniform |
