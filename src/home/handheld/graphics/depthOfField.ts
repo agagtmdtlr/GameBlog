@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  DataTexture,
   DepthTexture,
   Float32BufferAttribute,
   GLSL3,
@@ -19,6 +20,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { resolveShading } from '../../../lib/shading';
+import type { DepthOfFieldOverlay } from './godRays';
 
 /**
  * 피사계 심도(DOF) 후처리 (2026-11-30 사용자 요청, 게임기에 초점이 더 모이게).
@@ -69,6 +71,8 @@ uniform vec2 uFocus;
 uniform float uScale;
 /** 가장 큰 흐림 반지름 (픽셀) */
 uniform float uMaxRadius;
+/** 흐린 장면 위에 더하는 그림 (선형 RGB, 부피 빛줄기). 없으면 검은 그림이다. */
+uniform sampler2D uOverlay;
 
 in vec2 vUv;
 out vec4 fragColor;
@@ -110,7 +114,7 @@ void main() {
     color += mix(color / total, sceneColor(uv), weight);
     total += 1.0;
   }
-  fragColor = vec4(linearToSrgb(color / total), 1.0);
+  fragColor = vec4(linearToSrgb(color / total + texture(uOverlay, vUv).rgb), 1.0);
 }
 `;
 
@@ -126,10 +130,16 @@ export interface DepthOfField {
 /**
  * `focus`(월드 좌표)에 초점을 맞추는 DOF 후처리를 만든다. 선명한 구간은 `focusPoints`(월드 좌표 x, y, z를 이어 놓은 배열)가
  * 걸친 깊이 구간을 `focus` 둘레로 `focusSpread`만큼 줄인 것이다.
+ * `overlay`가 있으면 장면을 그린 뒤 그 깊이로 그림(부피 빛줄기)을 그려 흐린 장면 위에 더한다.
  * `scene`의 내장 재질(`MeshBasicMaterial`, `ShadowMaterial` 등)은 렌더 타깃에도 sRGB 값을 쓰게 고친다:
  * three.js는 렌더 타깃에 그릴 때 내장 재질의 sRGB 변환을 끄지만, 공용 PBR 재질은 언제나 sRGB 값을 쓴다.
  */
-export function createDepthOfField(scene: Object3D, focus: Vector3, focusPoints: readonly number[]): DepthOfField {
+export function createDepthOfField(
+  scene: Object3D,
+  focus: Vector3,
+  focusPoints: readonly number[],
+  overlay?: DepthOfFieldOverlay,
+): DepthOfField {
   scene.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     for (const material of [object.material].flat() as Material[]) {
@@ -137,6 +147,9 @@ export function createDepthOfField(scene: Object3D, focus: Vector3, focusPoints:
     }
   });
 
+  // 더할 그림이 없을 때 쓰는 검은 한 점
+  const black = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  black.needsUpdate = true;
   const target = new WebGLRenderTarget(1, 1, { samples: MSAA, depthBuffer: true, depthTexture: new DepthTexture(1, 1) });
   const size = new Vector2();
   const geometry = new BufferGeometry();
@@ -156,6 +169,7 @@ export function createDepthOfField(scene: Object3D, focus: Vector3, focusPoints:
       uFocus: { value: new Vector2(0, 1) },
       uScale: { value: 0 },
       uMaxRadius: { value: 0 },
+      uOverlay: { value: black },
     },
     blending: NoBlending,
     depthTest: false,
@@ -201,6 +215,7 @@ export function createDepthOfField(scene: Object3D, focus: Vector3, focusPoints:
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(mainScene, camera);
+      if (overlay) uniforms.uOverlay.value = overlay.render(renderer, camera, target.depthTexture!, size);
       renderer.setRenderTarget(null);
       renderer.render(postScene, postCamera);
     },
@@ -209,6 +224,8 @@ export function createDepthOfField(scene: Object3D, focus: Vector3, focusPoints:
       target.dispose();
       geometry.dispose();
       material.dispose();
+      black.dispose();
+      overlay?.dispose();
     },
   };
 }
