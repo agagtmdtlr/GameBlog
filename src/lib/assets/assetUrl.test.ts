@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type AssetManifest, DEV_ASSET_PREFIX, resolveAssetUrl } from './assetUrl';
+import { ASSET_ID_PATTERN, type AssetManifest, DEV_ASSET_PREFIX, resolveAssetUrl } from './assetUrl';
 
 /** 개발 서버 플러그인(`tools/assets/`)이 쓰는 경로 */
 const TOOL_SOURCE = Object.values(
@@ -20,6 +20,10 @@ describe('리소스 주소', () => {
   it('개발 서버는 캐시 경로를 쓴다', () => {
     expect(resolveAssetUrl(manifest, 'character', true)).toBe(`/__assets/${FILE}`);
     expect(TOOL_SOURCE).toContain(`export const DEV_PREFIX = '${DEV_ASSET_PREFIX}';`);
+  });
+
+  it('리소스 이름 꼴이 도구와 같다', () => {
+    expect(TOOL_SOURCE).toContain(`export const ID_PATTERN = /${ASSET_ID_PATTERN.source}/;`);
   });
 
   it('목록에 없는 이름이나 비어 있는 공개 주소는 알린다', () => {

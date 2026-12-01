@@ -109,14 +109,14 @@ describe('화면 찍기', () => {
     expect(coverCrop(600, 900, 900, 600)).toEqual({ sx: 0, sy: 250, sw: 600, sh: 400 });
   });
 
-  it('파일 이름은 메인 페이지 미리 보기 이름(JPEG), 없으면 콘텐츠 id', () => {
+  it('파일 이름은 미리 보기 리소스 이름의 끝 + .jpg, 없으면 콘텐츠 id', () => {
     const contents = {
       contents: [
-        { preview: { image: 'planet.jpg' }, open: { scene: 'planet' } },
-        { preview: { image: '2048.svg' }, open: { game: '2048' } },
+        { preview: { image: 'preview/planet' }, open: { scene: 'planet' } },
+        { preview: { image: 'preview/2048' }, open: { game: '2048' } },
       ],
     };
-    expect(previewImageOf(contents, 'planet')).toBe('planet.jpg');
+    expect(previewImageOf(contents, 'planet')).toBe('preview/planet');
     expect(shotName('planet', previewImageOf(contents, 'planet'))).toBe('planet.jpg');
     expect(shotName('2048', previewImageOf(contents, '2048'))).toBe('2048.jpg');
     expect(shotName('meadow', null)).toBe('meadow.jpg');

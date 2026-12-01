@@ -9,7 +9,7 @@
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
-git log --oneline d8e4e9b..HEAD -- src/games/chess src/home/previews/chess.jpg
+git log --oneline d8e4e9b..HEAD -- src/games/chess assets/manifest.json
 ```
 
 ## 놀이
@@ -102,7 +102,7 @@ three.js는 `graphics/`에서만 쓴다 (`src/layers.test.ts`). 런타임 라이
 ## 메인 페이지
 
 - 메인 페이지 콘텐츠 목록에 `룰렛 체스`로 넣었다 (`contents.json`, `open.game: "chess"`). 놓이는 컷은 더한 날 순서로 정해진다 ([home.md](home.md)의 "지금 놓인 순서"). 처음 넣을 때는 컷 `f`였다.
-- 미리 보기 `src/home/previews/chess.jpg`(900 × 615)는 룰렛 체스로 다시 찍었다 (2026-11-29): 개발 서버를 1080 × 720으로 열고 `__chess.setGame({ moves: ['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','c2c3','g8f6','d2d4','e5d4'], players: 'ucucucucuc', next: 'u' })`로 이탈리안 시작을 내 차례(노란 바탕)로 놓고, 판이 돈 뒤 `__chess.press(21)`로 f3 나이트를 골랐다. 캔버스(바탕색 포함, 위쪽 룰렛은 DOM이라 빠짐)의 가운데(가로 10~90%, 세로 13~95%)를 잘라 저장했다. 찍는 방법은 [home.md](home.md)의 행성 미리 보기 설명.
+- 미리 보기 리소스 `preview/chess`(900 × 615)는 룰렛 체스로 다시 찍었다 (2026-11-29): 개발 서버를 1080 × 720으로 열고 `__chess.setGame({ moves: ['e2e4','e7e5','g1f3','b8c6','f1c4','f8c5','c2c3','g8f6','d2d4','e5d4'], players: 'ucucucucuc', next: 'u' })`로 이탈리안 시작을 내 차례(노란 바탕)로 놓고, 판이 돈 뒤 `__chess.press(21)`로 f3 나이트를 골랐다. 캔버스(바탕색 포함, 위쪽 룰렛은 DOM이라 빠짐)의 가운데(가로 10~90%, 세로 13~95%)를 잘라 저장했다. 찍는 방법은 [home.md](home.md)의 행성 미리 보기 설명.
 
 ## 브라우저 확인 (2026-11-28, 개발 서버, 크기 변화 없는 180도 회전)
 

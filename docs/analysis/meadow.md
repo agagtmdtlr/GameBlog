@@ -37,7 +37,7 @@
 | HUD 도형(모서리 테 길이, 조준, 눈금, 배터리)과 트래킹 띠 | `content/meadow/shaders/camcorder.frag` |
 | HUD 글자(글꼴, 아틀라스 칸) | `content/meadow/graphics/camcorderLayer.ts` |
 | 1인칭 눈 높이, 시야각, 위아래로 볼 수 있는 각, 마우스 감도, 눈 높이가 따라가는 빠르기 | `content/meadow/firstPersonCamera.ts`의 `FIRST_PERSON` |
-| 메인 페이지 컷과 미리 보기 | `src/home/contents.json`의 콘텐츠, `src/home/previews/meadow.jpg` (900×600. 2026-11-29에 개발 서버를 1080×720으로 열고 `?scene=meadow`를 시작해 `__game.camera.pitch = 0.25`로 조금 올려다보게 해(텔레비전을 매단 줄이 보이게) 4초쯤 지난 캔버스 전체(캠코더 HUD 포함)를 줄여 저장. 찍는 방법은 [home.md](home.md)의 행성 미리 보기 설명) |
+| 메인 페이지 컷과 미리 보기 | `src/home/contents.json`의 콘텐츠, 리소스 `preview/meadow` (900×600. 2026-11-29에 개발 서버를 1080×720으로 열고 `?scene=meadow`를 시작해 `__game.camera.pitch = 0.25`로 조금 올려다보게 해(텔레비전을 매단 줄이 보이게) 4초쯤 지난 캔버스 전체(캠코더 HUD 포함)를 줄여 저장. 찍는 방법은 [home.md](home.md)의 행성 미리 보기 설명) |
 
 ## 파일
 

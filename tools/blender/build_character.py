@@ -3,8 +3,10 @@
 실행 (저장소 루트에서):
     blender --background --factory-startup --python tools/blender/build_character.py
 
-결과: src/assets/character.glb (스킨 메시 Leg, 뼈 Thigh, Shin, Foot)
-`--save-blend`를 붙이면 같은 장면을 tools/blender/character.blend로도 저장한다.
+결과: .assets/build/character.glb (스킨 메시 Leg, 뼈 Thigh, Shin, Foot). git이 무시하는 폴더다.
+게임에 쓰려면 `npm run assets:add -- character .assets/build/character.glb`로 R2에 올린다 (assets/README.md).
+`--save-blend`를 붙이면 같은 장면을 .assets/build/character.blend로도 저장한다. 원본으로 남기려면
+`npm run assets:add -- character-blend .assets/build/character.blend --source`.
     blender --background --factory-startup --python tools/blender/build_character.py -- --save-blend
 
 다리 하나를 오른쪽 다리의 서 있는 자세(기본 자세)로 만든다. 게임은 왼쪽 다리에도 같은 메시를 쓴다.
@@ -39,8 +41,8 @@ SHIN_MID = 0.53
 HIP_INSET = (-0.1, -0.1)
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / "src" / "assets" / "character.glb"
-BLEND_OUTPUT = Path(__file__).resolve().parent / "character.blend"
+OUTPUT = ROOT / ".assets" / "build" / "character.glb"
+BLEND_OUTPUT = ROOT / ".assets" / "build" / "character.blend"
 
 WEIGHT_POWER = 6
 MIN_WEIGHT = 0.01

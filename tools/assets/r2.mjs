@@ -2,7 +2,7 @@
 // 업로드 키는 저장소 밖의 키 파일에만 둔다. 저장소에는 그 경로만 적은 로컬 파일(r2-keys-path.local)을 둔다
 // (2026-12-01 사용자 결정, 실수로라도 키가 git에 들어가지 않게). 찾는 순서는 findKeysFile에 있다.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,8 @@ export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const KEYS_PATH_FILE = 'r2-keys-path.local';
 /** 경로 파일이 없을 때 찾는 기본 키 파일 */
 export const DEFAULT_KEYS_FILE = join(homedir(), '.gameblog', 'r2-keys.env');
+/** 경로가 폴더를 가리키면 그 안에서 찾는 키 파일 이름 */
+export const KEYS_FILE_NAME = 'r2-keys.env';
 /** 경로를 바로 주는 환경 변수 (경로 파일보다 먼저 본다) */
 export const KEYS_ENV = 'GAMEBLOG_R2_KEYS';
 
@@ -57,17 +59,22 @@ export function readKeysPath(pointer) {
   return resolve(dirname(pointer), line.replace(/^["']|["']$/g, ''));
 }
 
+/** 경로가 폴더면 그 안의 r2-keys.env를 가리킨다 */
+function keysFileAt(path) {
+  return existsSync(path) && statSync(path).isDirectory() ? join(path, KEYS_FILE_NAME) : path;
+}
+
 /**
- * 키 파일 경로를 찾는다.
+ * 키 파일 경로를 찾는다. 경로가 폴더면 그 안의 r2-keys.env다.
  * 1. 환경 변수 GAMEBLOG_R2_KEYS
  * 2. 이 작업 폴더의 r2-keys-path.local
  * 3. 주 체크아웃(워크트리면 원래 저장소 폴더)의 r2-keys-path.local
  * 4. 기본 위치 ~/.gameblog/r2-keys.env (있을 때만)
  */
 export function findKeysFile({ env = process.env, root = REPO_ROOT, mainRoot = mainCheckoutRoot(root), defaultFile = DEFAULT_KEYS_FILE } = {}) {
-  if (env[KEYS_ENV]) return resolve(env[KEYS_ENV]);
+  if (env[KEYS_ENV]) return keysFileAt(resolve(env[KEYS_ENV]));
   for (const dir of [root, mainRoot]) {
-    if (dir && existsSync(join(dir, KEYS_PATH_FILE))) return readKeysPath(join(dir, KEYS_PATH_FILE));
+    if (dir && existsSync(join(dir, KEYS_PATH_FILE))) return keysFileAt(readKeysPath(join(dir, KEYS_PATH_FILE)));
   }
   if (existsSync(defaultFile)) return defaultFile;
   throw new Error(`R2 키 파일을 찾지 못했습니다. ${HELP}`);

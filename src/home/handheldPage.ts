@@ -1,3 +1,4 @@
+import { assetUrl } from '../lib/assets/assetUrl';
 import { createRansomCanvas } from '../lib/ransomText';
 import { clampIndex } from './cardArc';
 import { type CutContent, type CutPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from './comicContents';
@@ -42,24 +43,25 @@ function savePosition(index: number): void {
   }
 }
 
-/** 미리 보기 원본(그림·영상)을 불러온다. YouTube 썸네일은 CORS로 받아야 픽셀을 읽을 수 있다. */
+/** 미리 보기 원본(그림·영상)을 불러온다. 픽셀을 읽으므로 모두 CORS로 받는다 (리소스는 R2, 썸네일은 YouTube에 있다). */
 function loadSource(preview: CutPreview): Promise<HTMLImageElement | HTMLVideoElement> {
   return new Promise((resolve, reject) => {
     if (preview.kind === 'video') {
       const video = document.createElement('video');
       Object.assign(video, { muted: true, loop: true, autoplay: true, playsInline: true });
+      video.crossOrigin = 'anonymous';
       video.addEventListener('loadeddata', () => resolve(video), { once: true });
       video.addEventListener('error', () => reject(new Error('video')), { once: true });
-      video.src = previewFileUrl(preview.file);
+      video.src = previewFileUrl(preview.asset);
       void video.play().catch(() => {});
       return;
     }
     const image = new Image();
     image.decoding = 'async';
+    image.crossOrigin = 'anonymous';
     image.addEventListener('load', () => resolve(image), { once: true });
     if (preview.kind === 'youtube') {
       const { large, fallback } = youtubeThumbnails(preview.videoId);
-      image.crossOrigin = 'anonymous';
       image.addEventListener(
         'error',
         () => {
@@ -71,7 +73,7 @@ function loadSource(preview: CutPreview): Promise<HTMLImageElement | HTMLVideoEl
       image.src = large;
     } else {
       image.addEventListener('error', () => reject(new Error('image')), { once: true });
-      image.src = previewFileUrl(preview.file);
+      image.src = previewFileUrl(preview.asset);
     }
   });
 }
@@ -101,7 +103,7 @@ function sourceToMask(source: HTMLImageElement | HTMLVideoElement, scratch: Canv
   }
 }
 
-/** 개발용: 찍은 정면샷을 `bootShot.webp`로 내려받는다. `src/home/handheld/bootShot.webp`에 넣는다. */
+/** 개발용: 찍은 정면샷을 `bootShot.webp`로 내려받는다. `npm run assets:add -- handheld/boot-shot <파일>`로 올린다. */
 function downloadBootShot(url: string): void {
   // 자동으로 받아 갈 수 있게 창에도 남긴다.
   (window as unknown as { bootShot?: string }).bootShot = url;
@@ -422,7 +424,7 @@ export function showHandheld(root: HTMLElement): () => void {
   shot.decoding = 'async';
   shot.setAttribute('fetchpriority', 'high');
   shot.style.setProperty('--shot-scale', String(BOOT_SHOT.spread / INTRO_FILL));
-  shot.src = new URL('./handheld/bootShot.webp', import.meta.url).href;
+  shot.src = assetUrl('handheld/boot-shot');
   lcd.className = 'handheld-boot';
   if (!capturing) stage.append(shot);
   stage.append(lcd);

@@ -2,7 +2,7 @@
 // 사용법과 원리는 assets/README.md, docs/plans/assetStore.md에 있다.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   CACHE_DIR, ID_PATTERN, IMMUTABLE_CACHE, assetEntry, contentTypeOf, readManifest, sha256, sourceEntry, writeManifest,
 } from './manifest.mjs';
@@ -82,21 +82,30 @@ function storeVerified(entry, bytes) {
   writeFileSync(cacheFile(entry.file), bytes);
 }
 
+/** 원본을 편집할 수 있게 원래 이름으로 꺼내 두는 곳: .assets/sources/<이름>/<원래 파일 이름> */
+const sourceCopy = (id, entry) => new URL(`sources/${id}/${entry.name}`, CACHE_DIR);
+
 async function pull(source) {
   const manifest = readManifest();
-  const missing = Object.entries(manifest[sectionOf(source)]).filter(([, entry]) => !existsSync(cacheFile(entry.file)));
-  if (missing.length === 0) return console.log('받을 파일이 없습니다');
+  const entries = Object.entries(manifest[sectionOf(source)]);
+  const missing = entries.filter(([, entry]) => !existsSync(cacheFile(entry.file)));
 
   if (source) {
     // 원본은 공개 주소가 없어 키로 받는다.
-    const config = r2Config();
-    const r2 = createR2(config);
-    for (const [id, entry] of missing) {
-      storeVerified(entry, await r2.get(bucketFor(config, true), entry.file));
-      console.log(`${id} → .assets/${entry.file} (${entry.name})`);
+    if (missing.length > 0) {
+      const config = r2Config();
+      const r2 = createR2(config);
+      for (const [, entry] of missing) storeVerified(entry, await r2.get(bucketFor(config, true), entry.file));
+    }
+    for (const [id, entry] of entries) {
+      const copy = sourceCopy(id, entry);
+      mkdirSync(new URL('.', copy), { recursive: true });
+      copyFileSync(cacheFile(entry.file), copy);
+      console.log(`${id} → ${fileURLToPath(copy)}`);
     }
     return;
   }
+  if (missing.length === 0) return console.log('받을 파일이 없습니다');
   if (!manifest.baseUrl) throw new Error('assets/manifest.json의 baseUrl(공개 주소)이 비어 있습니다');
   for (const [id, entry] of missing) {
     const response = await fetch(manifest.baseUrl + entry.file);

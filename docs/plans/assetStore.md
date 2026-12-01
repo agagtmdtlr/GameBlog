@@ -4,7 +4,7 @@
 
 로직(스크립트, 셰이더)은 git에 두고, 리소스(텍스처, 모델, 영상, 원본 파일)는 Cloudflare R2에 두어 따로 관리하는 계획이다.
 
-- **상태:** 진행 중. "9. 결정"의 D1~D5를 사용자가 제안대로 정했다 (2026-11-29). 단계 1·2를 마쳤다 (2026-11-29, 리소스는 아직 옮기지 않음). 단계 0과 3은 "8. 사용자가 준비할 것"이 끝나야 한다.
+- **상태:** 단계 0~4, 6 완료 (2026-12-01). 리소스 10개(처음 9개와 2026-11-30에 더해진 로딩 화면 정면샷)와 원본 1개를 R2로 옮겼다. 현재 구조는 [analysis/assets.md](../analysis/assets.md), 규칙은 [rules/assets.md](../rules/assets.md)에 있다. 단계 5(배포본 확인)는 병합 뒤에 한다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조", [rules/threejs.md](../rules/threejs.md)
 - **브랜치:** `feature/asset-store`
 
@@ -117,13 +117,13 @@ export function assetUrl(id: AssetId): string;
 
 | 단계 | 내용 | 테스트 |
 |---|---|---|
-| 0 | 사용자 준비 ("8") 확인. `r2.dev` 주소로 시험 파일 하나를 브라우저에서 불러와 CORS·캐시 헤더를 확인한다 | 수동 |
+| 0 | 사용자 준비 ("8") 확인. `r2.dev` 주소로 시험 파일 하나를 브라우저에서 불러와 CORS·캐시 헤더를 확인한다. **완료 (2026-12-01)** | 수동 |
 | 1 | `assets/manifest.json` 형식, `tools/assets/` 명령, `.gitignore`에 `.assets/`, 키 경로 파일과 `.env*`. **완료 (2026-11-29)** | `tools/assets/manifest.test.mjs` (`shared`) |
 | 2 | `lib/assets/assetUrl`, 개발 서버 플러그인, `billboardRenderer.loadImage`에 `crossOrigin = 'anonymous'`. **완료 (2026-11-29)** | `shared` |
-| 3 | 공개 주소를 목록의 `baseUrl`과 `index.html`의 `preconnect`에 넣는다. 리소스 9개를 R2로 옮기고 쓰는 곳을 바꾼다: `character`, `astronaut-sticker`, 미리 보기 6개(`contents.json`의 `preview` 파일 이름 → 리소스 이름), `comicHome.test.ts`의 `previews/` 검사 → 목록 검사. git에서 원래 파일을 지운다 | `npm test` |
-| 4 | 규칙: `src/` 아래에 그림·모델·영상·소리 파일을 두지 않는다는 검사(`layers.test.ts`)와 [rules/assets.md](../rules/assets.md) | `layers` |
+| 3 | 공개 주소를 목록의 `baseUrl`과 `index.html`의 `preconnect`에 넣는다. 리소스 9개를 R2로 옮기고 쓰는 곳을 바꾼다: `character`, `astronaut-sticker`, 미리 보기 6개(`contents.json`의 `preview` 파일 이름 → 리소스 이름), `comicHome.test.ts`의 `previews/` 검사 → 목록 검사. git에서 원래 파일을 지운다. **완료 (2026-12-01)** | `npm test` |
+| 4 | 규칙: git에 그림·모델·영상·소리·원본 파일을 두지 않는다는 검사(`tools/assets/manifest.test.mjs`, 저장소 전체)와 [rules/assets.md](../rules/assets.md). **완료 (2026-12-01)** | `shared` |
 | 5 | 배포본 확인: Pages에서 모든 리소스가 R2에서 오는지, 콘솔 오류가 없는지, 두 번째 방문 때 캐시에서 오는지 | 브라우저 |
-| 6 | 문서: `analysis/assets.md`, 색인, `PROJECT_OVERVIEW.md`, README의 시작 방법, 리소스를 쓰는 분석 문서(character, astronaut, home)의 경로 | - |
+| 6 | 문서: `analysis/assets.md`, 색인, `PROJECT_OVERVIEW.md`, README의 시작 방법, 리소스를 쓰는 분석 문서(character, astronaut, home)의 경로. **완료 (2026-12-01)** | - |
 
 단계 3까지는 원래 파일을 지우기 전에 배포본에서 R2 리소스가 불러와지는지 확인한다. 문제가 생기면 그 커밋만 되돌리면 된다.
 

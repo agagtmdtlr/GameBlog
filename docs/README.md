@@ -32,6 +32,7 @@
 | 바람 부는 초원 | 새 지형 씬(`content/meadow/`, `?scene=meadow`), 큰 구로 만든 넓은 분지의 높이 함수·가장자리, GPU 해시로 만드는 카메라 둘레 잔디 격자, 바람(방향·세기·돌풍 띠), 잎 휘기·떨림·꽃, 몸이 잔디 밀어내기, 하늘에 절차적으로 스폰되는 검은 텔레비전(「골콩드」)과 텔레비전을 매단 줄, 비, 번개, 바다처럼 너울지는 땅, 안개 속을 걷는 원경의 거인, 사람 눈 높이의 1인칭 카메라(캐릭터 모델 없음), 캠코더 화면(뷰파인더 HUD, 실시간 녹화 시간, 필름 그레인, 렌즈 왜곡·젖은 렌즈 흐림·렌즈 빗방울 후처리(Élie Michel의 셰이더를 옮김)), `Environment.worldCenter`·`shadowCenter`·`fog`(거리 안개), 잔디 가시거리 | [rules/world.md](rules/world.md) | [analysis/meadow.md](analysis/meadow.md) |
 | 기차 | 행성 표면의 스플라인 선로(레일·침목), 노선 조절점, 선로를 도는 기차의 차량·빠르기·충돌, 굴뚝 연기 | 없음 | [analysis/train.md](analysis/train.md) |
 | 해 | 행성을 도는 해, 햇살 빌보드, 캐릭터를 보는 눈, 궤적 고리, 해와 맞춘 직사광 방향, 낮과 밤 | 없음 | [analysis/sun.md](analysis/sun.md) |
+| 리소스 저장소 | 그림·모델·영상·원본 파일을 git 대신 Cloudflare R2에 두기, `assets/manifest.json`(이름 → 해시 이름), `assets:add`·`push`·`pull`·`check` 명령, `assetUrl`로 부르기, CORS·캐시 헤더, 개발 서버의 `/__assets/`, 업로드 키 파일(저장소 밖)과 경로 파일, 미리 보기 올리기 | [rules/assets.md](rules/assets.md) | [analysis/assets.md](analysis/assets.md) |
 | 공용 셰이더 | 게임·씬이 함께 쓰는 셰이더 엔진(`lib/shading/`), 툰·외곽선·PBR 스타일과 재질 만들기, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱, PBR 빛, 절차 재질 무늬)과 `#include <shading/...>`, 새 스타일 추가, 셰이더를 새로 만들기 전에 공용 먼저 쓰기 | [rules/shading.md](rules/shading.md) | [analysis/shading.md](analysis/shading.md) |
 | 셰이더 편집기와 튜닝 | 콘텐츠 위쪽 설정 버튼(⚙)과 배포 사이트에서 값 바꾸기(보는 사람의 브라우저에 기억, 처음대로), 편집기 실행하기(개발 서버, 콘텐츠별 `&edit` 주소, 저장 폴더, 안 될 때), 콘텐츠의 보이는 값(셰이더 색·세기·거리·크기)을 셰이더 페이지별 스키마(`tuning.ts`)와 값(`tuning.json`)으로 두기(`lib/tuning/`), 개발 서버에서 `&edit`나 `` ` `` 키로 여는 편집기(`src/editor/`, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널), 값 바꾸기·저장(`tools/tuning/`, `/__tuning/save`), 원문 파일 열기·색 깜빡이기·A/B 비교·프리셋·화면 찍기, 새 값·콘텐츠를 튜닝으로 옮기기, 콘텐츠별 페이지 | [rules/shading.md](rules/shading.md), [rules/world.md](rules/world.md) | [analysis/tuningEditor.md](analysis/tuningEditor.md) |
 | three.js 렌더러 | 렌더러, 그림자 패스, 툰 셰이더와 재질, 셰이더 규약, three.js 버전 변경, 브라우저 확인 방법 | [rules/threejs.md](rules/threejs.md) | [analysis/threejs.md](analysis/threejs.md) |
@@ -41,7 +42,7 @@
 - [../README.md](../README.md): 저장소 소개, 조작, 시작 방법
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 현재 구조, 기능, 명령어, 알려진 한계
 - [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md): 결정 배경과 앞으로의 계획
-- [plans/assetStore.md](plans/assetStore.md): 리소스 저장소 분리(로직은 git, 텍스처·모델·영상은 Cloudflare R2), 해시 이름 목록·올리기 명령·실행 시 주소, 사용자가 준비할 것과 결정 (2026-11-29, 단계 1·2 완료)
+- [plans/assetStore.md](plans/assetStore.md): 리소스 저장소 분리(로직은 git, 텍스처·모델·영상은 Cloudflare R2), 해시 이름 목록·올리기 명령·실행 시 주소, 사용자가 준비할 것과 결정 (2026-12-01 리소스 옮기기 완료)
 - [plans/shaderEditor.md](plans/shaderEditor.md): 셰이더 파라미터 편집기(개발 서버에서 콘텐츠의 셰이더·시각 값을 실시간으로 바꾸고 콘텐츠 폴더의 `tuning.json`에 저장), 지금 값이 흩어진 곳, 구조, 단계, 확인할 결정, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널 화면 구상 (2026-11-29 완료, 지금 구조는 [analysis/tuningEditor.md](analysis/tuningEditor.md))
 - [plans/towerSnake.md](plans/towerSnake.md): 타워 뱀(뱀 변형, 몸 마디마다 타워를 싣고 몰려오는 적을 막는 미니 게임) 개발 계획서 (2026-11-28 완료)
 

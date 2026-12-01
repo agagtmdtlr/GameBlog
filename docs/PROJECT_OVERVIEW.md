@@ -57,8 +57,7 @@ GameBlog/
 │  │  ├─ comicLayout.ts        컷 배치(볼록 다각형)와 컷 사이 여백 계산
 │  │  ├─ contents.json         넣을 콘텐츠 목록(더한 날, 최신화한 때, 미리 보기, 누르면 갈 곳). 최근에 최신화한 것부터 첫 컷에 놓는다
 │  │  ├─ comicContents.ts      contents.json 읽기·검사, 최근 것부터 컷에 놓기, 링크 주소
-│  │  ├─ comicPage.ts          DOM 그리기
-│  │  └─ previews/             컷 미리 보기 그림
+│  │  └─ comicPage.ts          DOM 그리기
 │  ├─ style.css                오버레이 스타일
 │  ├─ layers.test.ts           계층 가져오기 규칙 검사
 │  ├─ engine/                  코어 엔진: 어떤 씬이 있는지 모른다
@@ -103,7 +102,6 @@ GameBlog/
 │     │     ├─ characterGraphics.ts  다리 모델(glb)과 피라미드 메시 등록
 │     │     ├─ characterDraw.ts  캐릭터 몸·다리 그리기 항목 (행성·초원 씬이 함께 씀)
 │     ├─ common/tv/          아날로그 텔레비전 모양(`tvShape.ts`)과 부품 지오메트리(`tvGraphics.ts`). 행성 표면 텔레비전과 초원 하늘 텔레비전이 함께 씀
-│     │     └─ character.glb   Blender에서 내보낸 다리 스킨 메시
 │     ├─ meadow/               바람 부는 초원 씬: 큰 분지 땅, GPU로 만드는 잔디 격자, 바람, 플레이어 둘레에 절차적으로 스폰되어 하늘에서 내려온 줄에 매달린 검은 하늘 텔레비전, 바람에 비스듬히 내리는 비, 장면을 비추는 번개, 바다처럼 너울지는 땅, 안개 속을 걷는 원경의 거인, 사람 눈 높이의 1인칭 시점, 옛날 캠코더 화면과 렌즈 왜곡, 렌즈에 맺히는 빗방울 ([analysis/meadow.md](analysis/meadow.md))
 │     └─ planet/               행성 씬
 │        ├─ index.ts           planetScene: 그래픽 등록, World·카메라·영상 소리 진행
@@ -135,13 +133,14 @@ GameBlog/
 │        │  ├─ billboardImages.ts  빌보드 그림 목록과 그리기 함수
 │        │  └─ bubbleLayer.ts  비눗방울을 인스턴스 한 번으로 가산 혼합해 그리는 셰이더 층
 │        ├─ shaders/           bubble.vert, bubble.frag
-│        ├─ scenes/surface.json  행성 표면에 놓는 객체(텔레비전·로켓)의 장면 파일
-│        └─ assets/astronaut-sticker.png  잡지에서 오린 스티커 꼴의 우주인 그림
+│        └─ scenes/surface.json  행성 표면에 놓는 객체(텔레비전·로켓)의 장면 파일
 ├─ README.md                  저장소 소개, 조작, 시작 방법
-├─ tools/blender/build_character.py  캐릭터 다리 모델(character.glb)을 만드는 Blender 스크립트
+├─ assets/                    리소스 목록 manifest.json(이름 → 해시 이름). 그림·모델·영상 파일은 git이 아니라 Cloudflare R2에 있다 ([assets/README.md](../assets/README.md), [rules/assets.md](rules/assets.md))
+├─ tools/assets/              리소스 명령(assets:add·push·pull·check), 개발 서버의 /__assets/, R2 업로드
+├─ tools/blender/build_character.py  캐릭터 다리 모델(리소스 character)을 만드는 Blender 스크립트
 ├─ tools/test/                      테스트 프로젝트 목록(projects.mjs)과 하나만 돌리는 스크립트(only.mjs)
 ├─ tools/tuning/                    개발 서버의 튜닝 저장 경로(/__tuning/save, /__tuning/info): 콘텐츠·게임 폴더의 tuning.json만 고쳐 씀 ([analysis/tuningEditor.md](analysis/tuningEditor.md))
-├─ tools/sticker/                    우주인 원본 사진과 스티커 그림을 만드는 Python 스크립트
+├─ tools/sticker/                    우주인 스티커 그림을 만드는 Python 스크립트 (원본 사진은 R2 원본 버킷)
 ├─ docs/
 │  ├─ README.md                기능별 규칙과 분석 문서의 색인
 │  ├─ rules/                   기능별 규칙
