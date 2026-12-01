@@ -1,25 +1,98 @@
-// Cloudflare R2(S3 호환 API) 올리기·확인·내려받기. 키는 저장소 폴더의 .env.local에만 둔다 (docs/plans/assetStore.md "8").
+// Cloudflare R2(S3 호환 API) 올리기·확인·내려받기.
+// 업로드 키는 저장소 밖의 키 파일에만 둔다. 저장소에는 그 경로만 적은 로컬 파일(r2-keys-path.local)을 둔다
+// (2026-12-01 사용자 결정, 실수로라도 키가 git에 들어가지 않게). 찾는 순서는 findKeysFile에 있다.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 import { AwsClient } from 'aws4fetch';
+
+/** 저장소(작업 폴더) 루트 */
+export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+/** 키 파일 경로를 적는 로컬 파일 이름. 경로 한 줄만 담는다. git이 무시한다 */
+export const KEYS_PATH_FILE = 'r2-keys-path.local';
+/** 경로 파일이 없을 때 찾는 기본 키 파일 */
+export const DEFAULT_KEYS_FILE = join(homedir(), '.gameblog', 'r2-keys.env');
+/** 경로를 바로 주는 환경 변수 (경로 파일보다 먼저 본다) */
+export const KEYS_ENV = 'GAMEBLOG_R2_KEYS';
 
 const REQUIRED = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'];
 
-/** .env.local을 읽어 R2 설정을 돌려준다. 원본 버킷(`R2_SOURCE_BUCKET`)은 원본 파일을 다룰 때만 필요하다. */
-export function r2Config(envFile = new URL('../../.env.local', import.meta.url)) {
+const HELP = `키 파일을 저장소 밖(예: ${DEFAULT_KEYS_FILE})에 두고, 저장소 폴더의 ${KEYS_PATH_FILE}에 그 경로를 한 줄로 적습니다. assets/README.md를 봅니다.`;
+
+/** git 작업 폴더(워크트리 포함)의 주 체크아웃 루트. git이 없으면 null */
+export function mainCheckoutRoot(root = REPO_ROOT) {
   try {
-    process.loadEnvFile(envFile);
-  } catch (error) {
-    if (error?.code !== 'ENOENT') throw error;
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return dirname(common);
+  } catch {
+    return null;
   }
-  const missing = REQUIRED.filter((name) => !process.env[name]);
-  if (missing.length > 0) {
-    throw new Error(`.env.local에 ${missing.join(', ')}가 없습니다. docs/plans/assetStore.md의 "8. 사용자가 준비할 것"을 봅니다.`);
+}
+
+/** 경로가 어떤 git 작업 폴더 안에 있으면 true */
+export function insideGitWorkTree(path) {
+  let dir = dirname(resolve(path));
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  try {
+    return execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
+  } catch {
+    return false;
   }
+}
+
+const isInside = (path, root) => {
+  const rel = relative(resolve(root), resolve(path));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+
+/** 경로 파일을 읽어 키 파일 경로를 돌려준다. 상대 경로는 경로 파일이 있는 폴더 기준이다 */
+export function readKeysPath(pointer) {
+  const line = readFileSync(pointer, 'utf8').split(/\r?\n/).map((s) => s.trim()).find((s) => s && !s.startsWith('#'));
+  if (!line) throw new Error(`${pointer}에 키 파일 경로가 없습니다. ${HELP}`);
+  return resolve(dirname(pointer), line.replace(/^["']|["']$/g, ''));
+}
+
+/**
+ * 키 파일 경로를 찾는다.
+ * 1. 환경 변수 GAMEBLOG_R2_KEYS
+ * 2. 이 작업 폴더의 r2-keys-path.local
+ * 3. 주 체크아웃(워크트리면 원래 저장소 폴더)의 r2-keys-path.local
+ * 4. 기본 위치 ~/.gameblog/r2-keys.env (있을 때만)
+ */
+export function findKeysFile({ env = process.env, root = REPO_ROOT, mainRoot = mainCheckoutRoot(root), defaultFile = DEFAULT_KEYS_FILE } = {}) {
+  if (env[KEYS_ENV]) return resolve(env[KEYS_ENV]);
+  for (const dir of [root, mainRoot]) {
+    if (dir && existsSync(join(dir, KEYS_PATH_FILE))) return readKeysPath(join(dir, KEYS_PATH_FILE));
+  }
+  if (existsSync(defaultFile)) return defaultFile;
+  throw new Error(`R2 키 파일을 찾지 못했습니다. ${HELP}`);
+}
+
+/** 키 파일이 저장소나 다른 git 작업 폴더 안에 있으면 거절한다 */
+export function assertKeysFileOutsideGit(keysFile, roots = [REPO_ROOT, mainCheckoutRoot()]) {
+  if (roots.some((root) => root && isInside(keysFile, root)) || insideGitWorkTree(keysFile)) {
+    throw new Error(`키 파일 ${keysFile}이 git 작업 폴더 안에 있습니다. 실수로 커밋되지 않게 저장소 밖으로 옮깁니다. ${HELP}`);
+  }
+}
+
+/** 키 파일을 읽어 R2 설정을 돌려준다. 원본 버킷(`R2_SOURCE_BUCKET`)은 원본 파일을 다룰 때만 필요하다 */
+export function r2Config(keysFile = findKeysFile()) {
+  assertKeysFileOutsideGit(keysFile);
+  if (!existsSync(keysFile)) throw new Error(`키 파일 ${keysFile}이 없습니다. ${HELP}`);
+  const values = parseEnv(readFileSync(keysFile, 'utf8'));
+  const missing = REQUIRED.filter((name) => !values[name]);
+  if (missing.length > 0) throw new Error(`키 파일 ${keysFile}에 ${missing.join(', ')}가 없습니다.`);
   return {
-    accountId: process.env.R2_ACCOUNT_ID,
-    accessKeyId: process.env.R2_ACCESS_KEY_ID,
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
-    bucket: process.env.R2_BUCKET,
-    sourceBucket: process.env.R2_SOURCE_BUCKET ?? '',
+    accountId: values.R2_ACCOUNT_ID,
+    accessKeyId: values.R2_ACCESS_KEY_ID,
+    secretAccessKey: values.R2_SECRET_ACCESS_KEY,
+    bucket: values.R2_BUCKET,
+    sourceBucket: values.R2_SOURCE_BUCKET ?? '',
   };
 }
 

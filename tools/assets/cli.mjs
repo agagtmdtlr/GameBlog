@@ -16,7 +16,7 @@ const sectionOf = (source) => (source ? 'sources' : 'assets');
 
 function bucketFor(config, source) {
   if (!source) return config.bucket;
-  if (!config.sourceBucket) throw new Error('.env.local에 R2_SOURCE_BUCKET(원본 파일 버킷)이 없습니다');
+  if (!config.sourceBucket) throw new Error('키 파일에 R2_SOURCE_BUCKET(원본 파일 버킷)이 없습니다');
   return config.sourceBucket;
 }
 
