@@ -102,3 +102,25 @@ describe('로딩 화면', () => {
     expect(easeInOutCubic(2)).toBe(1);
   });
 });
+
+describe('책상 위 옛 키보드', () => {
+  it('키는 키 배열 안에 겹치지 않게 놓인다', async () => {
+    const { KEY_AREA, keyboardLayout } = await import('./graphics/deskKeyboard');
+    const keys = keyboardLayout();
+    expect(keys.length).toBe(101);
+    for (const key of keys) {
+      expect(key.x).toBeGreaterThanOrEqual(0);
+      expect(key.y).toBeGreaterThanOrEqual(0);
+      expect(key.x + key.w).toBeLessThanOrEqual(KEY_AREA.width + 1e-9);
+      expect(key.y + key.h).toBeLessThanOrEqual(KEY_AREA.depth + 1e-9);
+    }
+    for (let i = 0; i < keys.length; i++) {
+      for (let j = i + 1; j < keys.length; j++) {
+        const a = keys[i];
+        const b = keys[j];
+        const overlap = a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
+        expect(overlap, `${a.legend.join(' ')} / ${b.legend.join(' ')}`).toBe(false);
+      }
+    }
+  });
+});

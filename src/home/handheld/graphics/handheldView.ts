@@ -20,8 +20,11 @@ import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials
 import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
 import { createDeskDiscs } from './deskDiscs';
+import { createDeskKeyboard } from './deskKeyboard';
 import { maskWithWindowLight } from './windowLight';
 import { createDepthOfField } from './depthOfField';
+import { createDustMotes } from './dustMotes';
+import { createGodRays } from './godRays';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -78,7 +81,7 @@ const FRONT_FILL = 0.8;
 
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
- * 움직일 것이 있을 때만 그린다. 버튼·화면 누르기는 레이캐스트로 고른다.
+ * 움직일 것이 있을 때만 그린다 (떠다니는 먼지가 있어 움직임 줄이기를 켜지 않았으면 늘 그린다). 버튼·화면 누르기는 레이캐스트로 고른다.
  */
 export function createHandheldView(container: HTMLElement, options: HandheldViewOptions): HandheldView {
   const shooting = Boolean(options.onBootShot);
@@ -118,8 +121,15 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
 
   // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
   table.add(createDeskMagazine(options.title, floor.position.z));
+  // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
+  table.add(createDeskKeyboard(floor.position.z));
   // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
   table.add(createDeskDiscs(floor.position.z));
+
+  // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
+  // 정면샷은 멈춘 그림이라 먼지를 넣지 않고, 움직임 줄이기를 켰으면 멈춘 채로 둔다.
+  const dust = shooting ? null : createDustMotes(floor.position.z);
+  if (dust) table.add(dust.points);
 
   const light = new DirectionalLight(0xffffff, 1);
   light.position.copy(LIGHT_DIRECTION).multiplyScalar(4);
@@ -149,6 +159,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   let frame = 0;
   let lastTime = 0;
   let shot = false;
+  const focusOffset = new Vector3();
+  const viewDirection = new Vector3();
   const tick = (now: number) => {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
@@ -158,6 +170,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       if (t >= 1) intro.phase = 'done';
       else moving = true;
       placeCamera(now);
+    }
+    if (dust) {
+      // 초점은 액정 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
+      const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
+      dust.update(reduceMotion ? 0 : now / 1000, focus);
+      if (!reduceMotion) moving = true;
     }
     depthOfField.render(renderer, scene, camera, shooting ? 1 / BOOT_SHOT.spread : 1);
     if (shooting && !moving && !shot) {
@@ -193,7 +211,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const outlineCenter = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
 
   // 피사계 심도: 게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게 (2026-11-30 사용자 요청)
-  const depthOfField = createDepthOfField(scene, screenCenter, outline);
+  // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기를 흐린 장면 위에 더한다 (2026-12-01 사용자 요청).
+  const depthOfField = createDepthOfField(scene, screenCenter, outline, createGodRays(table, floor.position.z));
 
   // 카메라 자리: 지금 구도(rest)와 로딩 화면 구도(액정 정면, start). 로딩이 끝나면 start에서 rest로 옮겨 간다.
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -265,6 +284,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     rest.quaternion.copy(camera.quaternion);
     placeCamera(performance.now());
     camera.updateProjectionMatrix();
+    dust?.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
   };
   const observer = new ResizeObserver(resize);
