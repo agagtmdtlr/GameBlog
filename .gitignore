@@ -4,3 +4,7 @@ dist/
 .DS_Store
 # 리소스 캐시 (assets/manifest.json의 파일, npm run assets:pull)
 .assets/
+# 비밀값 (R2 업로드 키 등). 절대 커밋하지 않는다. tools/assets/secrets.test.mjs가 검사한다.
+.env
+.env.*
+!.env.example
