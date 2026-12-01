@@ -4,8 +4,7 @@ import { GAMES } from '../games';
 import { loadContents, loadCutContents, loadPageTitle, placeContents, targetLink, titleLineOptions, type CutContent } from './comicContents';
 import { COMIC_LAYOUT, insetPolygon, isConvex, MIN_PAGE_ASPECT, naturalAspect, placeCuts, signedArea, type Point } from './comicLayout';
 import contentsData from './contents.json';
-
-const PREVIEW_FILES = Object.keys(import.meta.glob('./previews/*')).map((path) => path.slice('./previews/'.length));
+import { assetEntryOf } from '../lib/assets/assetUrl';
 
 describe('코믹 프레임 배치', () => {
   const { width, height } = COMIC_LAYOUT;
@@ -93,7 +92,7 @@ describe('컷 콘텐츠 (contents.json)', () => {
       title,
       added,
       updated,
-      preview: { kind: 'image', file: 'a.png' },
+      preview: { kind: 'image', asset: 'preview/a' },
       open: { kind: 'game', gameId: title },
     });
     const placed = placeContents(
@@ -119,16 +118,20 @@ describe('컷 콘텐츠 (contents.json)', () => {
     expect(contents.get(cutIds[0])?.updated).toBe(freshest.updated);
   });
 
-  it('씬으로 들어가는 컷은 있는 씬을 가리키고, 미리 보기 파일이 previews/에 있다', () => {
+  it('씬으로 들어가는 컷은 있는 씬을 가리키고, 미리 보기는 리소스 목록에 있는 알맞은 종류다', () => {
     for (const [id, content] of contents) {
       if (content.open.kind === 'scene') expect(SCENES.map((s) => s.id), id).toContain(content.open.sceneId);
       if (content.open.kind === 'game') expect(GAMES.map((g) => g.id), id).toContain(content.open.gameId);
-      if (content.preview.kind !== 'youtube') expect(PREVIEW_FILES, id).toContain(content.preview.file);
+      if (content.preview.kind !== 'youtube') {
+        const entry = assetEntryOf(content.preview.asset);
+        expect(entry, `${id}: ${content.preview.asset}`).toBeDefined();
+        expect(entry?.kind, id).toBe(content.preview.kind === 'image' ? 'texture' : 'video');
+      }
     }
   });
 
   it('hidden: true인 콘텐츠는 메인 페이지에 놓지 않는다', () => {
-    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'a.png' }, open: { scene: 'planet' } };
+    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'preview/a' }, open: { scene: 'planet' } };
     const list = loadContents({ contents: [cut, { ...cut, title: 'h', hidden: true }, { ...cut, title: 'v', hidden: false }] });
     expect(list.map((c) => c.title)).toEqual(['t', 'v']);
   });
@@ -143,7 +146,7 @@ describe('컷 콘텐츠 (contents.json)', () => {
   });
 
   it('모양이 틀린 콘텐츠를 알린다', () => {
-    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'a.png' }, open: { scene: 'planet' } };
+    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'preview/a' }, open: { scene: 'planet' } };
     expect(() => loadContents({ contents: [cut] })).not.toThrow();
     expect(() => loadContents({ contents: [{ ...cut, updated: '2026-11-28' }] })).not.toThrow();
     expect(() => loadContents({ contents: [{ ...cut, updated: undefined }] })).toThrow('contents[0].updated');
@@ -154,7 +157,7 @@ describe('컷 콘텐츠 (contents.json)', () => {
     expect(() => loadContents({ cuts: { a: cut } })).toThrow('contents');
     expect(() => loadContents({ contents: [{ ...cut, hidden: 'yes' }] })).toThrow('contents[0].hidden');
     expect(() => loadContents({ contents: [{ ...cut, hidden: true, added: '11/28' }] })).toThrow('contents[0].added');
-    expect(() => loadContents({ contents: [{ ...cut, preview: { image: 'a.png', youtube: 'x' } }] })).toThrow(
+    expect(() => loadContents({ contents: [{ ...cut, preview: { image: 'preview/a', youtube: 'x' } }] })).toThrow(
       'contents[0].preview',
     );
     expect(() => loadContents({ contents: [{ ...cut, preview: { youtube: 'short' } }] })).toThrow(

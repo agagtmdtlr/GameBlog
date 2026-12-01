@@ -118,9 +118,9 @@ export function coverCrop(width: number, height: number, targetWidth: number, ta
 /** 미리 보기가 없을 때 찍는 크기 (home.md "미리 보기 최신화": 긴 변 900px 안팎) */
 export const DEFAULT_SHOT = { width: 900, height: 600 } as const;
 
-/** 찍은 그림 파일 이름: 메인 페이지의 미리 보기 이름(JPEG만), 없으면 콘텐츠 id */
-export function shotName(contentId: string, previewImage: string | null): string {
-  return previewImage && /\.jpe?g$/i.test(previewImage) ? previewImage : `${contentId}.jpg`;
+/** 찍은 그림 파일 이름: 메인 페이지 미리 보기 리소스 이름(`preview/<이름>`)의 끝 + `.jpg`, 없으면 콘텐츠 id */
+export function shotName(contentId: string, previewAsset: string | null): string {
+  return `${previewAsset ? previewAsset.split('/').pop() : contentId}.jpg`;
 }
 
 interface ContentEntry {
@@ -128,7 +128,7 @@ interface ContentEntry {
   open?: { scene?: string; game?: string };
 }
 
-/** contents.json에서 콘텐츠의 미리 보기 그림 이름 */
+/** contents.json에서 콘텐츠의 미리 보기 그림 리소스 이름 (`preview/<이름>`) */
 export function previewImageOf(contents: { contents: readonly ContentEntry[] }, contentId: string): string | null {
   const entry = contents.contents.find((c) => c.open?.scene === contentId || c.open?.game === contentId);
   return entry?.preview?.image ?? null;

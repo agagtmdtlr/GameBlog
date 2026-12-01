@@ -1,10 +1,30 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ID_PATTERN, assetEntry, hashedFileName, readManifest, sha256, sourceEntry, validateManifest } from './manifest.mjs';
+import { FILE_TYPES, ID_PATTERN, assetEntry, hashedFileName, readManifest, sha256, sourceEntry, validateManifest } from './manifest.mjs';
 
 const bytes = new TextEncoder().encode('hello');
 const HELLO = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824';
 
 const manifest = (patch = {}) => ({ version: 1, baseUrl: '', assets: {}, sources: {}, ...patch });
+
+/** git에 두지 않는 리소스 확장자: 실행 리소스 전부와 흔한 원본 형식 */
+const BINARY = new Set([...Object.keys(FILE_TYPES).filter((ext) => ext !== 'gltf'), 'blend', 'fbx', 'obj', 'psd', 'tga', 'tif', 'tiff']);
+
+describe('리소스 저장소 규칙', () => {
+  it('git에 리소스 파일이 없다 (R2에 두고 assets/manifest.json에 적는다)', () => {
+    const tracked = execFileSync('git', ['ls-files'], { cwd: new URL('../../', import.meta.url), encoding: 'utf8' }).split('\n');
+    const binaries = tracked.filter((path) => BINARY.has(path.split('.').pop()?.toLowerCase() ?? ''));
+    expect(binaries).toEqual([]);
+  });
+
+  it('index.html이 리소스 공개 주소에 미리 연결한다', () => {
+    const { baseUrl } = readManifest();
+    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(baseUrl).not.toBe('');
+    expect(html).toContain(`<link rel="preconnect" href="${new URL(baseUrl).origin}" crossorigin />`);
+  });
+});
 
 describe('리소스 목록', () => {
   it('저장소의 목록이 형식에 맞다', () => {

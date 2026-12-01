@@ -10,17 +10,20 @@
  * - `updated`: 마지막으로 최신화한(보이는 모습이나 놀이를 바꾼) 때 (`YYYY-MM-DDTHH:mm`, 시각은 빼도 된다). 놓이는 순서를 정한다.
  *   같으면 더한 날(`added`)이 늦은 것, 그것도 같으면 목록에서 뒤에 있는 것이 먼저다.
  * - `added`: 더한 날 (`YYYY-MM-DD`). 새 콘텐츠는 목록 끝에 더하고 `updated`도 같은 때로 적는다.
- * - `preview`: `{ "image": "<previews/의 파일>" }`, `{ "video": "<previews/의 파일>" }`(소리 없이 반복),
- *   `{ "youtube": "<영상 id>" }`(YouTube 썸네일) 중 하나
+ * - `preview`: `{ "image": "<리소스 이름>" }`, `{ "video": "<리소스 이름>" }`(소리 없이 반복),
+ *   `{ "youtube": "<영상 id>" }`(YouTube 썸네일) 중 하나. 리소스 이름은 `assets/manifest.json`의 이름(`preview/<콘텐츠>`)이다.
+ *   그림·영상 파일은 git에 없고 R2에 있다 (`assets/README.md`).
  * - `open`: `{ "scene": "<씬 id>" }`(이 사이트의 3D 씬으로 들어감), `{ "game": "<게임 id>" }`(이 사이트의 미니 게임),
  *   `{ "youtube": "<영상 id>" }`, `{ "url": "https://..." }`(새 탭) 중 하나
  * - `title`: 화면에 글로 쓰지 않고 스크린 리더와 마우스 툴팁에만 쓴다.
  * - `hidden`: `true`면 모양은 검사하되 메인 페이지에 놓지 않는다 (주소로는 그대로 열린다). 빼면 `false`.
  */
 
+import { ASSET_ID_PATTERN } from '../lib/assets/assetUrl';
+
 export type CutPreview =
-  | { readonly kind: 'image'; readonly file: string }
-  | { readonly kind: 'video'; readonly file: string }
+  | { readonly kind: 'image'; readonly asset: string }
+  | { readonly kind: 'video'; readonly asset: string }
   | { readonly kind: 'youtube'; readonly videoId: string };
 
 export type CutTarget =
@@ -40,7 +43,6 @@ export interface CutContent {
 }
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
-const FILE_NAME = /^[\w.-]+\.(png|jpe?g|webp|gif|svg|mp4|webm)$/i;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,8 +64,8 @@ function readPreview(value: unknown, where: string): CutPreview {
     if (!YOUTUBE_ID.test(text)) throw new Error(`${where}.youtube: 11자 영상 id여야 합니다`);
     return { kind: 'youtube', videoId: text };
   }
-  if (!FILE_NAME.test(text)) throw new Error(`${where}.${key}: previews/ 안의 그림·영상 파일 이름이어야 합니다`);
-  return key === 'image' ? { kind: 'image', file: text } : { kind: 'video', file: text };
+  if (!ASSET_ID_PATTERN.test(text)) throw new Error(`${where}.${key}: 리소스 이름(assets/manifest.json, 예: preview/planet)이어야 합니다`);
+  return key === 'image' ? { kind: 'image', asset: text } : { kind: 'video', asset: text };
 }
 
 function readTarget(value: unknown, where: string): CutTarget {

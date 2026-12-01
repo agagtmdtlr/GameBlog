@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, type SkinnedMesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Graphics } from '../../../engine/render/graphics';
 import type { SkinSource } from '../../../engine/skinning';
-import characterModelUrl from './character.glb?url';
+import { assetUrl } from '../../../lib/assets/assetUrl';
 import { LEG_BONE_COUNT } from './walker';
 
 /** `walker.ts`의 뼈 순서 [허벅지, 정강이, 발]에 맞춘 glTF 뼈 이름 */
@@ -18,12 +18,12 @@ export function defineCharacterMeshes(graphics: Graphics): Promise<void> {
 }
 
 /**
- * Blender에서 내보낸 캐릭터 모델(`tools/blender/build_character.py`)을 불러와 다리 스킨 메시를 채운다.
+ * Blender에서 내보낸 캐릭터 모델(`tools/blender/build_character.py`, 리소스 `character`)을 불러와 다리 스킨 메시를 채운다.
  * 메시 Leg의 기본 자세 정점과 뼈 번호·가중치만 쓰고, 내보낸 뼈의 변환은 쓰지 않는다.
  * 뼈 번호는 이름으로 찾아 [Thigh, Shin, Foot] 순서로 바꾼다.
  */
 async function loadLeg(graphics: Graphics): Promise<void> {
-  const gltf = await new GLTFLoader().loadAsync(characterModelUrl);
+  const gltf = await new GLTFLoader().loadAsync(assetUrl('character'));
   // instanceof 대신 isSkinnedMesh로 확인한다. 개발 서버의 의존성 최적화 중에는 three.js가 두 번 불러와질 수 있다.
   const leg = gltf.scene.getObjectByName('Leg') as SkinnedMesh | undefined;
   if (!leg?.isSkinnedMesh) throw new Error('캐릭터 모델에 Leg 스킨 메시가 없습니다.');

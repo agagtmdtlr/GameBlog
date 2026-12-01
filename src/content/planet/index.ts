@@ -1,9 +1,9 @@
 import { add, length, scale, sub, type Vec3 } from '../../engine/math';
 import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
 import type { Graphics } from '../../engine/render/graphics';
+import { assetUrl } from '../../lib/assets/assetUrl';
 import { CameraRig } from '../common/cameraRig';
 import { defineCharacterMeshes } from '../common/character/characterGraphics';
-import astronautStickerUrl from './assets/astronaut-sticker.png?url';
 import { PLANET_BILLBOARD_IMAGES } from './graphics/billboardImages';
 import { BubbleLayer } from './graphics/bubbleLayer';
 import { definePlanetMeshes } from './graphics/meshes';
@@ -40,7 +40,7 @@ class PlanetScene implements SceneInstance {
     graphics.setSkybox(drawSkyboxFaces());
     graphics.setBillboardImages(PLANET_BILLBOARD_IMAGES);
     // 우주인 스티커 그림도 비동기로 불러온다. 실패해도 스티커만 빠지므로 플레이는 계속한다.
-    graphics.loadBillboardImage('astronaut', astronautStickerUrl).catch((error: unknown) => console.error(error));
+    graphics.loadBillboardImage('astronaut', assetUrl('astronaut-sticker')).catch((error: unknown) => console.error(error));
     graphics.addLayer(this.bubbles);
 
     // 텔레비전 화면의 YouTube 영상. 음소거로 재생하다가 플레이 중에 가까이 가면 소리가 난다.

@@ -17,7 +17,7 @@
 
 ## 스티커 그림
 
-`src/content/planet/assets/astronaut-sticker.png`(512×512, 투명 배경)는 `tools/sticker/make_astronaut_sticker.py`가 원본 `tools/sticker/astronaut-source.png`(466×580)에서 만든다. 같은 입력이면 같은 파일이 나온다 (고정 씨앗).
+리소스 `astronaut-sticker`(PNG 512×512, 투명 배경)는 `tools/sticker/make_astronaut_sticker.py`가 원본 리소스 `astronaut-source`(PNG 466×580, 비공개 원본 버킷)에서 만든다. 둘 다 git이 아니라 R2에 있다: 원본은 `npm run assets:pull -- --source`로 `.assets/sources/astronaut-source/`에 받고, 결과는 `npm run assets:add -- astronaut-sticker <파일>`로 올린다. 같은 입력이면 같은 파일이 나온다 (고정 씨앗).
 
 1. 균일한 배경색(245, 245, 247)을 가장자리부터 채워 우주인만 남긴다. 닫힌 틈은 남는다.
 2. 둘레를 약 11px 넓히고, 외곽선을 따서 곧은 선분으로 줄인 뒤 조금 흔들어 가위로 오린 종이 테두리를 만든다.
@@ -36,7 +36,7 @@
 | `engine/render/billboardAtlas.ts` | `astronaut` 칸은 처음에 비워 두고, `drawImageIntoCell`이 불러온 그림을 칸에 그린다 |
 | `engine/render/billboardRenderer.ts` | `BillboardBatch.loadImage`: 그림을 불러와 아틀라스 캔버스에 그리고 텍스처를 다시 올린다 |
 | `engine/render/renderer.ts` | `loadBillboardImage`가 `BillboardBatch.loadImage`를 부른다 |
-| `content/planet/index.ts` | `assets/astronaut-sticker.png?url`을 `graphics.loadBillboardImage('astronaut', …)`로 불러온다. 실패하면 콘솔에만 남기고 플레이는 계속한다 |
+| `content/planet/index.ts` | `assetUrl('astronaut-sticker')`를 `graphics.loadBillboardImage('astronaut', …)`로 불러온다. 실패하면 콘솔에만 남기고 플레이는 계속한다 |
 | `tools/sticker/` | 원본 사진과 스티커를 만드는 스크립트 |
 
 ## 테스트

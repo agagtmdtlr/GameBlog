@@ -62,6 +62,11 @@ describe('비밀값', () => {
     expect(findKeysFile(none)).toBe(keys);
 
     expect(findKeysFile({ ...none, env: { [KEYS_ENV]: join(outside, 'env.env') } })).toBe(join(outside, 'env.env'));
+
+    // 경로가 폴더면 그 안의 r2-keys.env
+    writeFileSync(join(here, KEYS_PATH_FILE), `${outside}
+`);
+    expect(findKeysFile(none)).toBe(join(outside, 'r2-keys.env'));
   });
 
   it('키 파일의 값을 읽고 process.env는 건드리지 않는다', () => {

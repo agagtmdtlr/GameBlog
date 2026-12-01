@@ -22,6 +22,8 @@ export const FILE_TYPES = {
   jpeg: ['texture', 'image/jpeg'],
   webp: ['texture', 'image/webp'],
   avif: ['texture', 'image/avif'],
+  gif: ['texture', 'image/gif'],
+  svg: ['texture', 'image/svg+xml'],
   ktx2: ['texture', 'image/ktx2'],
   hdr: ['texture', 'image/vnd.radiance'],
   exr: ['texture', 'image/x-exr'],

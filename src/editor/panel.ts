@@ -1,4 +1,5 @@
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
+import { assetEntryOf, findAssetUrl } from '../lib/assets/assetUrl';
 import { applyOf, browserStore, TUNING_SAVES_TO, writeLocal, type Param, type Tuning, type TuningFile, type Value } from '../lib/tuning';
 import { autoStep, displayColor, initialPage, stepPage, storedColor } from './state';
 import {
@@ -596,7 +597,8 @@ export class EditorPanel {
     const id = this.contentId ?? 'screen';
     const image = this.contentId ? await previewImage(this.contentId) : null;
     const name = shotName(id, image);
-    const size = image && name === image ? await imageSize(`/src/home/previews/${image}`) : null;
+    // 지금 미리 보기가 JPEG면 그 크기를 따른다.
+    const size = image && /\.jpe?g$/i.test(assetEntryOf(image)?.file ?? '') ? await imageSize(findAssetUrl(image)) : null;
     const { width, height } = size ?? DEFAULT_SHOT;
     // three.js 캔버스는 그린 직후에만 읽을 수 있다. 지금 건 프레임 요청은 콘텐츠가 그린 뒤에 돈다.
     const blob = await new Promise<Blob | null>((resolve) =>
@@ -622,7 +624,7 @@ export class EditorPanel {
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     this.setStatus(
-      `찍음: ${name} (${width}×${height}). 미리 보기로 쓰려면 src/home/previews/${name}에 덮어쓰고 커밋할 때 contents.json의 updated를 고친다.`,
+      `찍음: ${name} (${width}×${height}). 미리 보기로 쓰려면 npm run assets:add -- ${image ?? `preview/${id}`} <내려받은 ${name}>로 올리고 커밋할 때 contents.json의 updated를 고친다.`,
     );
   }
 

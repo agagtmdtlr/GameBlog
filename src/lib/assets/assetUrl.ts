@@ -20,6 +20,9 @@ export interface AssetManifest {
   readonly assets: Readonly<Record<string, AssetEntry>>;
 }
 
+/** 리소스 이름 꼴 (`tools/assets/manifest.mjs`의 `ID_PATTERN`과 같아야 한다). 예: `character`, `preview/meadow` */
+export const ASSET_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
+
 /** 목록에 있는 리소스 이름. 이름을 잘못 쓰면 타입 검사가 잡는다. */
 export type AssetId = Extract<keyof typeof manifestJson.assets, string>;
 
@@ -36,4 +39,15 @@ export function resolveAssetUrl(manifest: AssetManifest, id: string, dev: boolea
 
 export function assetUrl(id: AssetId): string {
   return resolveAssetUrl(manifestJson as AssetManifest, id, import.meta.env.DEV);
+}
+
+/** 목록의 리소스 항목. 글로 받은 이름(`contents.json` 등)을 확인할 때 쓴다. 없으면 undefined */
+export function assetEntryOf(id: string): AssetEntry | undefined {
+  const { assets } = manifestJson as AssetManifest;
+  return Object.hasOwn(assets, id) ? assets[id] : undefined;
+}
+
+/** 글로 받은 리소스 이름의 주소. 목록에 없으면 빈 글 */
+export function findAssetUrl(id: string): string {
+  return assetEntryOf(id) ? resolveAssetUrl(manifestJson as AssetManifest, id, import.meta.env.DEV) : '';
 }

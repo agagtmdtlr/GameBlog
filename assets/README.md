@@ -40,7 +40,7 @@ npm run assets:check                           공개 주소의 파일·CORS·�
    R2_BUCKET=gameblog-assets
    R2_SOURCE_BUCKET=gameblog-sources
    ```
-2. 다른 곳에 두었으면 저장소 폴더에 `r2-keys-path.local`을 만들고 키 파일 경로를 한 줄로 적는다 (`#`로 시작하는 줄은 설명). 기본 위치에 두었으면 이 파일은 없어도 된다.
+2. 다른 곳에 두었으면 저장소 폴더에 `r2-keys-path.local`을 만들고 키 파일 경로를 한 줄로 적는다 (`#`로 시작하는 줄은 설명). 폴더를 적으면 그 안의 `r2-keys.env`를 쓴다. 기본 위치에 두었으면 이 파일은 없어도 된다.
    ```
    D:\Secrets\gameblog\r2-keys.env
    ```

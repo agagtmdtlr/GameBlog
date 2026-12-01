@@ -52,7 +52,7 @@ npm run dev
 
 3D 공간에서는 브라우저 콘솔에 `window.__game`을 입력해 월드, 카메라, 입력, WebGL 컨텍스트를 살펴볼 수 있습니다.
 
-메인 화면에 콘텐츠를 추가하려면 `src/home/contents.json`에 항목을 하나 추가하고, 미리 보기 그림을 `src/home/previews/`에 넣으면 됩니다. 자세한 방법은 [docs/analysis/home.md](docs/analysis/home.md)를 참고하세요.
+메인 화면에 콘텐츠를 추가하려면 `src/home/contents.json`에 항목을 하나 추가하고, 미리 보기 그림을 `npm run assets:add -- preview/<이름> <파일>`로 리소스 저장소(R2)에 올리면 됩니다. 리소스는 git에 넣지 않습니다 ([assets/README.md](assets/README.md)). 자세한 방법은 [docs/analysis/home.md](docs/analysis/home.md)를 참고하세요.
 
 ### 셰이더 편집기
 
