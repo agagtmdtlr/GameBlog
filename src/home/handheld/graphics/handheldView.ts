@@ -19,6 +19,7 @@ import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
 import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
+import { createDeskKeyboard } from './deskKeyboard';
 import { maskWithWindowLight } from './windowLight';
 import { createDepthOfField } from './depthOfField';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
@@ -117,6 +118,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
 
   // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
   table.add(createDeskMagazine(options.title, floor.position.z));
+  // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
+  table.add(createDeskKeyboard(floor.position.z));
 
   const light = new DirectionalLight(0xffffff, 1);
   light.position.copy(LIGHT_DIRECTION).multiplyScalar(4);
