@@ -19,6 +19,7 @@ import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
 import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
+import { createDeskDiscs } from './deskDiscs';
 import { createDeskKeyboard } from './deskKeyboard';
 import { maskWithWindowLight } from './windowLight';
 import { createDepthOfField } from './depthOfField';
@@ -122,6 +123,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   table.add(createDeskMagazine(options.title, floor.position.z));
   // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
   table.add(createDeskKeyboard(floor.position.z));
+  // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
+  table.add(createDeskDiscs(floor.position.z));
 
   // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
   // 정면샷은 멈춘 그림이라 먼지를 넣지 않고, 움직임 줄이기를 켰으면 멈춘 채로 둔다.
