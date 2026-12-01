@@ -1,6 +1,6 @@
 # 리소스 저장소 분석
 
-> 기준 커밋: `7928aca` 위의 `feature/asset-migrate` (2026-12-01). 규칙은 [rules/assets.md](../rules/assets.md), 사용법은 [assets/README.md](../../assets/README.md)에 있다.
+> 기준 커밋: `05b124d` (2026-12-01). 규칙은 [rules/assets.md](../rules/assets.md), 사용법은 [assets/README.md](../../assets/README.md), Cloudflare 쪽 설정과 운영 절차(토큰 바꾸기, 도메인으로 옮기기, 비용, 문제 해결)는 [analysis/r2.md](r2.md)에 있다.
 
 리소스 파일은 Cloudflare R2에 내용 해시 이름(`<SHA-256>.<확장자>`)으로 있고, git에는 이름 → 해시 이름 목록(`assets/manifest.json`)만 있다. 배포본은 목록을 번들에 넣어 R2 공개 주소에서 받는다.
 
@@ -38,7 +38,7 @@ assets:add <이름> <파일> ──▶ .assets/<해시>.<확장자> (캐시) ─
 
 ## 응답 헤더
 
-`assets:check`가 확인한다. 2026-12-01에 r2.dev 주소에서 확인한 값이다.
+`assets:check`가 확인한다. 2026-12-01에 r2.dev 주소와 배포본(`dc608cf`, GitHub Pages)에서 확인한 값이다.
 
 | 헤더 | 값 |
 |---|---|

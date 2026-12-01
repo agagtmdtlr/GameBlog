@@ -1,7 +1,12 @@
 # 리소스 목록
 
 텍스처, 모델, 영상, 소리, 원본 파일(`.blend`, 원본 사진)은 git에 넣지 않고 Cloudflare R2에 둔다.
-git에는 이 폴더의 `manifest.json`(리소스 이름 → 해시 이름)만 둔다. 계획과 원리는 [docs/plans/assetStore.md](../docs/plans/assetStore.md)에 있다.
+git에는 이 폴더의 `manifest.json`(리소스 이름 → 해시 이름)만 둔다.
+
+- 규칙: [docs/rules/assets.md](../docs/rules/assets.md)
+- 저장소 쪽 구조: [docs/analysis/assets.md](../docs/analysis/assets.md)
+- Cloudflare 설정, 하는 일별 절차, 토큰 바꾸기, 비용, 문제 해결: [docs/analysis/r2.md](../docs/analysis/r2.md)
+- 처음 계획과 결정의 까닭: [docs/plans/assetStore.md](../docs/plans/assetStore.md)
 
 ## 목록 (`manifest.json`)
 

@@ -16,6 +16,7 @@
 |---|---|
 | 그래픽스 | three.js 0.187 (WebGL2). 직접 작성한 툰 셰이더(`toon.frag`)를 `RawShaderMaterial`로 사용. 적용 내용은 [analysis/threejs.md](analysis/threejs.md). 게임·씬이 함께 쓰는 셰이더는 공용 셰이더 엔진(`lib/shading/`, [analysis/shading.md](analysis/shading.md)) |
 | 개발 도구 | TypeScript, Vite, Vitest, `@types/three` (모두 개발 시에만 사용) |
+| 리소스 | 그림·모델·영상은 git이 아니라 Cloudflare R2(공개 버킷, r2.dev 주소)에 두고 `assets/manifest.json`으로 부른다. 올리기는 사용자 PC에서만 ([analysis/assets.md](analysis/assets.md), [analysis/r2.md](analysis/r2.md)) |
 | 배포 | `main` 푸시 시 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 배포 |
 | 코드 규모 | TypeScript 7,633줄(엔진 2,343줄, 콘텐츠 5,276줄), 셰이더 413줄, CSS 232줄, 테스트 2,364줄 (2026-11-24) |
 | 빌드 크기 | 메인 페이지 JS 14.66KB (gzip 6.45KB, 오림 글자 포함), 씬을 열 때 받는 JS 776.79KB(엔진 `app` 391.88KB, `frame` 267.00KB, 콘텐츠 117.91KB, gzip 합 212.51KB), CSS 5.13KB, 행성 미리 보기 69.41KB, 캐릭터 모델 43.48KB, 우주인 스티커 251.48KB (2026-11-24) |
@@ -348,4 +349,5 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 | 낮과 밤 | 해가 48초에 한 바퀴 돌아 어느 곳이든 한동안 밤이 된다. 밤에는 간접광만 남는다 |
 | 초원 잔디 | 그림자를 받지도 드리우지도 않고 하프톤 점이 없다 ([analysis/meadow.md](analysis/meadow.md)) |
 | 모바일 | 터치로 플레이할 수 있지만 그림자 해상도와 픽셀 비율은 PC와 같다. 성능을 측정하지 않았다 |
+| 리소스 주소 | 리소스를 R2의 r2.dev 개발 주소에서 받는다. 요청 수 제한이 있고 CDN 캐시를 거치지 않는다. 방문자가 늘면 도메인으로 옮긴다 ([analysis/r2.md](analysis/r2.md)) |
 | 문서 | 저장소 루트 `README.md`는 소개, 조작, 시작 방법을 담고, 문서 색인은 `docs/README.md`다. 개발 계획서는 첫 버전 계획이며, 이후 바뀐 결정은 규칙 문서와 이 문서에 있다 |
