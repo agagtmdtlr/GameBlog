@@ -13,7 +13,7 @@
 ## 모델
 
 - 다리는 엉덩이에서 발끝까지 하나로 이어진 스킨 메시다. 관절에서 끊기거나 겹쳐 보이지 않아야 한다 (2026-11-21 사용자 요청).
-- 다리는 Blender로 만든다. 원본은 `tools/blender/build_character.py`이며, 결과 리소스 `character`(glb, R2)는 스크립트로 다시 만들어 `npm run assets:add -- character .assets/build/character.glb`로 올린다. glb만 손으로 고치지 않는다.
+- 다리는 Blender로 만든다. 원본은 `tools/blender/build_character.py`이며, 결과 리소스 `character`(glb, R2)는 스크립트로 다시 만든다 (`npm run assets:build -- character`로 로컬 시험 자리에서 보고, 작업 브랜치에서 `npm run assets:promote -- character`로 확정). glb만 손으로 고치지 않는다.
 - 기본 자세와 치수는 스크립트와 `content/common/character/walker.ts`의 `LEG_REST`, `LEG`가 같아야 한다. 한쪽을 바꾸면 다른 쪽도 고친다.
 - 모델과 설계 치수는 배율 1로 두고, 캐릭터 크기는 `CHARACTER_SCALE` 하나로 바꾼다 (2026-11-21 사용자 요청으로 1.5배). 새 거리 값을 넣을 때도 이 배율을 곱한다.
 

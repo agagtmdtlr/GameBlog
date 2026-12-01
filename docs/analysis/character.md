@@ -15,7 +15,7 @@ git log --oneline cc0d160..HEAD -- tools/blender assets/manifest.json src/conten
 
 | 단계 | 파일 | 하는 일 |
 |---|---|---|
-| 모델링 | `tools/blender/build_character.py` | Blender 스크립트로 다리 스킨 메시 `Leg`와 뼈 `Thigh`, `Shin`, `Foot`을 만들어 `.assets/build/character.glb`로 내보낸다. `npm run assets:add -- character <파일>`로 R2에 올리고, `characterGraphics.ts`가 `assetUrl('character')`로 불러온다 |
+| 모델링 | `tools/blender/build_character.py` | Blender 스크립트로 다리 스킨 메시 `Leg`와 뼈 `Thigh`, `Shin`, `Foot`을 만들어 glb로 내보낸다. `npm run assets:build -- character`가 결과를 로컬 시험 자리(`.assets/local/character.glb`)에 넣어 개발 서버가 바로 쓰고, `npm run assets:promote -- character`로 R2에 확정한다. `characterGraphics.ts`가 `assetUrl('character')`로 불러온다 |
 | 물리 | `content/common/character/player.ts` | 반지름 0.88 × `CHARACTER_SCALE`(1.32)의 보이지 않는 충돌 구. 중심이 몸의 중심이고, 반지름이 다리가 몸을 받치는 높이다. 굴러가는 회전은 계산하지 않는다. 행성 말고도 `obstacles`로 받은 상자(지금은 텔레비전과 로켓 자리)와 충돌한다 |
 | 클립 | `content/common/character/characterClips.ts`, `content/common/character/keyframes.ts` | 서기·걷기·내딛기 키프레임 클립과 트랙 샘플링 |
 | 걸음 | `content/common/character/walker.ts` | 물리 결과(위치, 속도, 접지)를 보고 클립을 재생해 몸의 위치·엉덩이 기울기와 두 발의 위치를 정한다. 그릴 때 두 마디 IK로 무릎을 풀어 다리마다 뼈 3개의 위치와 축을 낸다 |
@@ -43,13 +43,15 @@ git log --oneline cc0d160..HEAD -- tools/blender assets/manifest.json src/conten
 - 게임은 내보낸 뼈의 변환과 역바인드 행렬을 쓰지 않는다. 뼈 번호는 이름으로 [Thigh, Shin, Foot] 순서에 맞춘다.
 - 내보내는 속성은 `POSITION`, `NORMAL`, `JOINTS_0`, `WEIGHTS_0`이다. 색과 거칠기는 `World`의 `PLAYER_COLOR`, `PLAYER_ROUGHNESS`로 준다.
 
-다시 만드는 명령:
+다시 만드는 명령 (Blender는 `C:/Program Files/Blender Foundation/Blender <판>/blender.exe`에서 찾고, 환경 변수 `BLENDER`로 바꿀 수 있다):
 
 ```bash
-"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" --background --factory-startup --python tools/blender/build_character.py
+npm run assets:build -- character    # 한 번 만들어 로컬 시험 자리에
+npm run assets:watch -- character    # 스크립트를 고칠 때마다 다시 만들기
+npm run assets:promote -- character  # 마음에 들면 확정 (작업 브랜치에서)
 ```
 
-`-- --save-blend`를 붙이면 `tools/blender/character.blend`도 저장한다. 원본은 스크립트이므로 Blender에서 직접 고친 내용은 스크립트에 옮겨야 남는다.
+직접 돌릴 때는 `blender --background --factory-startup --python tools/blender/build_character.py -- --out <경로.glb>`이고, `--save-blend`를 붙이면 결과 옆에 `character.blend`도 저장한다. 원본은 스크립트이므로 Blender에서 직접 고친 내용은 스크립트에 옮겨야 남는다.
 
 ## 키프레임 클립 (`characterClips.ts`, `keyframes.ts`)
 

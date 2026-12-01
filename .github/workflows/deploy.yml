@@ -24,6 +24,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # 목록이 가리키는 리소스가 R2 공개 주소에 다 있는지, 남은 초안이 없는지 (키 필요 없음)
+      - run: npm run assets:check
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3

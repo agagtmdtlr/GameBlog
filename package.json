@@ -9,10 +9,17 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:only": "node tools/test/only.mjs",
+    "prepare": "node tools/git/setup.mjs",
     "assets:add": "node tools/assets/cli.mjs add",
+    "assets:draft": "node tools/assets/cli.mjs draft",
+    "assets:promote": "node tools/assets/cli.mjs promote",
+    "assets:status": "node tools/assets/cli.mjs status",
     "assets:push": "node tools/assets/cli.mjs push",
     "assets:pull": "node tools/assets/cli.mjs pull",
-    "assets:check": "node tools/assets/cli.mjs check"
+    "assets:check": "node tools/assets/cli.mjs check",
+    "assets:gc": "node tools/assets/cli.mjs gc",
+    "assets:build": "node tools/assets/cli.mjs build",
+    "assets:watch": "node tools/assets/cli.mjs watch"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",

@@ -1,6 +1,7 @@
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 import { assetEntryOf, findAssetUrl } from '../lib/assets/assetUrl';
 import { applyOf, browserStore, TUNING_SAVES_TO, writeLocal, type Param, type Tuning, type TuningFile, type Value } from '../lib/tuning';
+import { AssetSection, putLocalAsset } from './assetsSection';
 import { autoStep, displayColor, initialPage, stepPage, storedColor } from './state';
 import {
   applySnapshot,
@@ -129,6 +130,8 @@ export class EditorPanel {
   private deleteArmed = 0;
   /** 배포 사이트에서 브라우저에 기억하기를 기다리는 타이머 */
   private rememberTimer = 0;
+  /** 리소스 칸 (개발 서버에서만) */
+  private readonly assets: AssetSection | null;
 
   constructor(
     private readonly contentId: string | null,
@@ -163,10 +166,17 @@ export class EditorPanel {
 
     this.compareButton = button('te-action te-compare', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
     this.compareButton.title = `고친 값과 ${SAVED}을 번갈아 본다`;
-    const shot = button('te-action', '화면 찍기', '왼쪽 화면을 메인 페이지 미리 보기 크기의 JPEG로 내려받는다', () => void this.capture());
+    const shot = button('te-action', '화면 찍기', '왼쪽 화면을 메인 페이지 미리 보기 크기의 JPEG로 내려받는다', () => void this.capture('download'));
     shot.hidden = LIVE;
+    const shotLocal = button(
+      'te-action',
+      '미리 보기 자리에',
+      '왼쪽 화면을 찍어 이 콘텐츠의 미리 보기 리소스로 로컬 시험 자리에 넣는다. 메인 페이지에서 보고 리소스 칸에서 확정한다',
+      () => void this.capture('local'),
+    );
+    shotLocal.hidden = LIVE;
     const tools = el('div', 'te-actions te-tools');
-    tools.append(this.compareButton, shot);
+    tools.append(this.compareButton, shot, shotLocal);
 
     const presets = el('details', 'te-presets');
     this.presetSelect.title = '저장해 둔 프리셋 (이 브라우저에만 있다)';
@@ -182,7 +192,15 @@ export class EditorPanel {
     make.append(this.presetName, add);
     presets.append(this.presetSummary, pick, make);
 
-    this.foot.append(actions, tools, presets, this.status);
+    this.assets = LIVE
+      ? null
+      : new AssetSection(
+          (text, error) => this.setStatus(text, error),
+          () => {
+            this.reloadButton.hidden = false;
+          },
+        );
+    this.foot.append(actions, tools, presets, ...(this.assets ? [this.assets.root] : []), this.status);
 
     this.root.append(el('div', 'te-resizer'), this.head, this.meta, this.body, this.foot);
     if (LIVE) this.setStatus('바꾼 값은 이 브라우저에 기억한다. 처음대로를 누르면 블로그 값으로 돌아간다.');
@@ -585,10 +603,11 @@ export class EditorPanel {
   }
 
   /**
-   * 왼쪽 화면을 찍어 JPEG(품질 0.85)로 내려받는다. 크기와 이름은 메인 페이지의 지금 미리 보기를 따르고,
+   * 왼쪽 화면을 찍어 JPEG(품질 0.85)로 만든다. 크기와 이름은 메인 페이지의 지금 미리 보기를 따르고,
    * 비율이 다르면 가운데를 자른다 (docs/analysis/home.md "미리 보기 최신화"). 파일을 `src/`에 바로 쓰지 않는다 (D6).
+   * `download`는 내려받고, `local`은 미리 보기 리소스로 로컬 시험 자리(`.assets/local/preview/<콘텐츠>.jpg`)에 넣는다.
    */
-  private async capture(): Promise<void> {
+  private async capture(mode: 'download' | 'local'): Promise<void> {
     const canvas = contentCanvas();
     if (!canvas) {
       this.setStatus('찍을 캔버스가 없다.', true);
@@ -615,6 +634,23 @@ export class EditorPanel {
     );
     if (!blob) {
       this.setStatus('화면을 찍지 못했다.', true);
+      return;
+    }
+    if (mode === 'local') {
+      const previewId = image ?? `preview/${id}`;
+      if (!assetEntryOf(previewId)) {
+        this.setStatus(`${previewId}가 리소스 목록에 없다. 새 미리 보기는 npm run assets:draft -- ${previewId} <파일>로 초안을 만든다.`, true);
+        return;
+      }
+      try {
+        const path = await putLocalAsset(previewId, 'jpg', blob);
+        this.setStatus(
+          `찍어 넣음: ${path} (${width}×${height}). 메인 페이지에서 보고, 리소스 칸에서 ${previewId}를 확정한다. 커밋할 때 contents.json의 updated를 고친다.`,
+        );
+        void this.assets?.refresh();
+      } catch (error) {
+        this.setStatus(`넣지 못했다: ${(error as Error).message}`, true);
+      }
       return;
     }
     const url = URL.createObjectURL(blob);

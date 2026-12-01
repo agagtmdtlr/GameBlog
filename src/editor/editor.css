@@ -368,3 +368,37 @@
     left: calc(50% - 22px);
   }
 }
+
+/* 리소스 칸 (개발 서버, src/editor/assetsSection.ts) */
+.te-asset-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.te-asset {
+  padding: 6px;
+  border: 1px solid var(--te-line);
+  border-radius: 4px;
+  background: var(--te-surface);
+}
+
+.te-asset.te-asset-drop {
+  border-color: var(--te-accent);
+}
+
+.te-asset-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.te-asset-state {
+  color: var(--te-dim);
+  white-space: nowrap;
+}
+
+.te-asset > .te-actions {
+  margin-top: 4px;
+}

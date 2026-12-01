@@ -16,7 +16,7 @@
 |---|---|
 | 그래픽스 | three.js 0.187 (WebGL2). 직접 작성한 툰 셰이더(`toon.frag`)를 `RawShaderMaterial`로 사용. 적용 내용은 [analysis/threejs.md](analysis/threejs.md). 게임·씬이 함께 쓰는 셰이더는 공용 셰이더 엔진(`lib/shading/`, [analysis/shading.md](analysis/shading.md)) |
 | 개발 도구 | TypeScript, Vite, Vitest, `@types/three` (모두 개발 시에만 사용) |
-| 리소스 | 그림·모델·영상은 git이 아니라 Cloudflare R2(공개 버킷, r2.dev 주소)에 두고 `assets/manifest.json`으로 부른다. 올리기는 사용자 PC에서만 ([analysis/assets.md](analysis/assets.md), [analysis/r2.md](analysis/r2.md)) |
+| 리소스 | 그림·모델·영상은 git이 아니라 Cloudflare R2(공개 버킷, r2.dev 주소)에 두고 `assets/manifest.json`으로 부른다. 고치는 동안에는 로컬 시험 자리(`.assets/local/`)에서 보고, 작업 브랜치에서 확정할 때 한 번 올린다. 올리기는 사용자 PC에서만 ([analysis/assets.md](analysis/assets.md), [analysis/r2.md](analysis/r2.md)) |
 | 배포 | `main` 푸시 시 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 배포 |
 | 코드 규모 | TypeScript 7,633줄(엔진 2,343줄, 콘텐츠 5,276줄), 셰이더 413줄, CSS 232줄, 테스트 2,364줄 (2026-11-24) |
 | 빌드 크기 | 메인 페이지 JS 14.66KB (gzip 6.45KB, 오림 글자 포함), 씬을 열 때 받는 JS 776.79KB(엔진 `app` 391.88KB, `frame` 267.00KB, 콘텐츠 117.91KB, gzip 합 212.51KB), CSS 5.13KB, 행성 미리 보기 69.41KB, 캐릭터 모델 43.48KB, 우주인 스티커 251.48KB (2026-11-24) |
@@ -29,7 +29,9 @@ npm test         # 단위 테스트 전부
 npm run test:only chess   # 게임·콘텐츠 하나(와 계층 규칙)만. 이름 없이 돌리면 목록을 보여 준다
 npm run build    # 타입 검사 후 dist/ 생성
 npm run preview  # 빌드 결과 미리 보기
-npm run assets:add -- <이름> <파일>   # 리소스를 R2에 올리고 assets/manifest.json에 적기 (assets/README.md)
+npm run assets:status                  # 로컬 시험 자리에서 고치는 리소스 (assets/README.md)
+npm run assets:promote -- <이름>        # 고친 리소스를 R2에 올리고 assets/manifest.json에 적기 (작업 브랜치에서)
+npm run assets:draft -- <이름> <파일>   # 새 리소스 초안
 ```
 
 ## 3. 폴더 구조
@@ -137,7 +139,8 @@ GameBlog/
 │        └─ scenes/surface.json  행성 표면에 놓는 객체(텔레비전·로켓)의 장면 파일
 ├─ README.md                  저장소 소개, 조작, 시작 방법
 ├─ assets/                    리소스 목록 manifest.json(이름 → 해시 이름). 그림·모델·영상 파일은 git이 아니라 Cloudflare R2에 있다 ([assets/README.md](../assets/README.md), [rules/assets.md](rules/assets.md))
-├─ tools/assets/              리소스 명령(assets:add·push·pull·check), 개발 서버의 /__assets/, R2 업로드
+├─ tools/assets/              리소스 명령(assets:add·draft·promote·status·push·pull·check·gc·build·watch), 개발 서버의 /__assets/(로컬 시험 자리·캐시·R2), R2 업로드, 목록 병합 드라이버
+├─ tools/git/setup.mjs             git 설정 등록(목록 병합 드라이버). npm install의 prepare가 돌린다
 ├─ tools/blender/build_character.py  캐릭터 다리 모델(리소스 character)을 만드는 Blender 스크립트
 ├─ tools/test/                      테스트 프로젝트 목록(projects.mjs)과 하나만 돌리는 스크립트(only.mjs)
 ├─ tools/tuning/                    개발 서버의 튜닝 저장 경로(/__tuning/save, /__tuning/info): 콘텐츠·게임 폴더의 tuning.json만 고쳐 씀 ([analysis/tuningEditor.md](analysis/tuningEditor.md))
@@ -260,15 +263,16 @@ main.ts ─┬─ content/index.ts ─ content/<씬>/ ─┬─ content/common/ 
 |---|---|---|
 | 게임 폴더 이름 (`chess`, `coloring`, `game2048`, `snake`, `towerSnake`) | `src/games/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | 콘텐츠 폴더 이름 (`planet`, `meadow`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
-| `shared` | 위 폴더와 `layers.test.ts`를 뺀 나머지: `engine/`, `lib/`, `home/`, `content/common/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
+| `shared` | 위 폴더와 `layers.test.ts`, `repo.test.mjs`를 뺀 나머지: `engine/`, `lib/`, `home/`, `content/common/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙: 게임끼리 가져오지 않기 등) | `test:only`가 늘 함께 돌린다 |
+| `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음, `preconnect`) | `test:only`가 늘 함께 돌린다 |
 
 - 프로젝트 목록은 `tools/test/projects.mjs`가 `src/games/`, `src/content/`의 폴더에서 만든다. 게임 폴더를 더하면 프로젝트도 저절로 생긴다.
 - `npm run test:only`(`tools/test/only.mjs`)는 이름을 여러 개 받을 수 있고, 모르는 이름이면 목록을 보여 주고 실패한다 (Vitest만으로는 오타가 `layers`만 돌고 통과해 버린다).
 - 어느 것을 돌릴지는 [CLAUDE.md](../CLAUDE.md)의 "브랜치와 커밋" 4번을 따른다. `npm test`는 여전히 전부 돌린다.
 - 확인 (2026-11-28): `npm test` 369개, `test:only chess` 34개(체스 25 + layers 9), `test:only snake game2048` 30개, `test:only planet` 141개, `test:only shared` 112개, `test:only nope`은 목록을 보이고 실패.
 
-`npm test` 기준 33개 파일, 413개가 모두 통과한다 (2026-11-29, 공용 셰이더 엔진 뒤. 봇으로 수치를 보는 `towerSnake/balance.test.ts` 1개는 `TOWER_SNAKE_BALANCE=1`일 때만 돌아 건너뛴다). 아래 표는 주요 파일만 적었다. `npm run build`의 타입 검사와 빌드도 오류가 없다 (청크 크기 경고만 있다).
+`npm test` 기준 55개 파일, 544개가 모두 통과한다 (2026-12-01, 리소스 편집 과정 뒤. 봇으로 수치를 보는 `towerSnake/balance.test.ts` 1개는 `TOWER_SNAKE_BALANCE=1`일 때만 돌아 건너뛴다). 아래 표는 주요 파일만 적었다. `npm run build`의 타입 검사와 빌드도 오류가 없다 (청크 크기 경고만 있다).
 
 | 파일 | 개수 | 대상 |
 |---|---|---|

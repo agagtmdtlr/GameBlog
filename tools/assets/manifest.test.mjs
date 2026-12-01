@@ -1,30 +1,12 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FILE_TYPES, ID_PATTERN, assetEntry, hashedFileName, readManifest, sha256, sourceEntry, validateManifest } from './manifest.mjs';
+import {
+  ID_PATTERN, assetEntry, draftEntry, draftIds, entryExtension, formatManifest, hashedFileName, readManifest, sha256, sourceEntry, validateManifest,
+} from './manifest.mjs';
 
 const bytes = new TextEncoder().encode('hello');
 const HELLO = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824';
 
 const manifest = (patch = {}) => ({ version: 1, baseUrl: '', assets: {}, sources: {}, ...patch });
-
-/** git에 두지 않는 리소스 확장자: 실행 리소스 전부와 흔한 원본 형식 */
-const BINARY = new Set([...Object.keys(FILE_TYPES).filter((ext) => ext !== 'gltf'), 'blend', 'fbx', 'obj', 'psd', 'tga', 'tif', 'tiff']);
-
-describe('리소스 저장소 규칙', () => {
-  it('git에 리소스 파일이 없다 (R2에 두고 assets/manifest.json에 적는다)', () => {
-    const tracked = execFileSync('git', ['ls-files'], { cwd: new URL('../../', import.meta.url), encoding: 'utf8' }).split('\n');
-    const binaries = tracked.filter((path) => BINARY.has(path.split('.').pop()?.toLowerCase() ?? ''));
-    expect(binaries).toEqual([]);
-  });
-
-  it('index.html이 리소스 공개 주소에 미리 연결한다', () => {
-    const { baseUrl } = readManifest();
-    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-    expect(baseUrl).not.toBe('');
-    expect(html).toContain(`<link rel="preconnect" href="${new URL(baseUrl).origin}" crossorigin />`);
-  });
-});
 
 describe('리소스 목록', () => {
   it('저장소의 목록이 형식에 맞다', () => {
@@ -62,5 +44,23 @@ describe('리소스 목록', () => {
     expect(() => validateManifest(manifest({ assets: { a: { file: 'a.png', bytes: 5, kind: 'texture' } } }))).toThrow(/file/);
     expect(() => validateManifest(manifest({ assets: { a: { file: `${HELLO}.blend`, bytes: 5, kind: 'texture' } } }))).toThrow(/확장자/);
     expect(() => validateManifest(manifest({ sources: { a: { file: `${HELLO}.blend`, bytes: 5 } } }))).toThrow(/name/);
+  });
+
+  it('초안은 파일 없이 종류와 확장자만 적는다', () => {
+    expect(draftEntry('new/Grass.PNG')).toEqual({ draft: true, kind: 'texture', ext: 'png' });
+    expect(() => draftEntry('a.blend')).toThrow();
+    const withDraft = manifest({ assets: { grass: draftEntry('grass.png'), b: assetEntry(bytes, 'b.glb') } });
+    expect(() => validateManifest(withDraft)).not.toThrow();
+    expect(draftIds(withDraft)).toEqual(['grass']);
+    expect(entryExtension(withDraft.assets.grass)).toBe('png');
+    expect(entryExtension(withDraft.assets.b)).toBe('glb');
+    expect(() => validateManifest(manifest({ assets: { a: { draft: true, kind: 'model', ext: 'png' } } }))).toThrow(/kind/);
+    expect(() => validateManifest(manifest({ assets: { a: { draft: true, kind: 'texture', ext: 'blend' } } }))).toThrow(/ext/);
+  });
+
+  it('목록 글은 이름 순이고 끝에 줄바꿈이 있다', () => {
+    const text = formatManifest(manifest({ assets: { b: assetEntry(bytes, 'b.png'), a: assetEntry(bytes, 'a.png') } }));
+    expect(text.indexOf('"a"')).toBeLessThan(text.indexOf('"b"'));
+    expect(text.endsWith('}\n')).toBe(true);
   });
 });

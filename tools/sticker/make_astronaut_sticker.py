@@ -1,9 +1,11 @@
 """우주인 사진을 잡지에서 오린 스티커 그림으로 만든다 (Pillow, NumPy).
 
-python -I tools/sticker/make_astronaut_sticker.py .assets/sources/astronaut-source/astronaut-source.png astronaut-sticker.png preview.png
+실행: `npm run assets:build -- astronaut-sticker` (한 번) 또는 `npm run assets:watch -- astronaut-sticker` (고칠 때마다).
+결과는 로컬 시험 자리 .assets/local/astronaut-sticker.png에 들어가 개발 서버가 바로 보여 준다 (tools/assets/builders.mjs).
+원본은 R2의 원본 버킷에 있다: 먼저 `npm run assets:pull -- --source`로 받는다.
+마음에 들면 작업 브랜치에서 `npm run assets:promote -- astronaut-sticker`로 확정한다 (assets/README.md).
 
-원본은 R2의 원본 버킷에 있다: `npm run assets:pull -- --source`로 받는다.
-결과는 `npm run assets:add -- astronaut-sticker astronaut-sticker.png`로 올린다 (assets/README.md).
+직접 돌릴 때: python -I tools/sticker/make_astronaut_sticker.py <원본.png> <결과.png> <미리보기.png> [허용 오차]
 
 1. 균일한 배경색(245, 245, 247)을 가장자리부터 채워(허용 오차 6) 우주인만 남긴다.
 2. 둘레를 넓혀 외곽선을 따고, 곧은 선분 여러 개로 줄여 가위로 오린 듯한 종이 테두리를 만든다.

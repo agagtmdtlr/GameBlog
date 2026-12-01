@@ -1,13 +1,15 @@
 """플레이어 캐릭터의 다리를 하나로 이어진 스킨 메시로 만들어 glTF로 내보낸다.
 
-실행 (저장소 루트에서):
-    blender --background --factory-startup --python tools/blender/build_character.py
+실행: `npm run assets:build -- character` (한 번) 또는 `npm run assets:watch -- character` (이 파일을 고칠 때마다).
+결과는 로컬 시험 자리 .assets/local/character.glb에 들어가 개발 서버가 바로 보여 준다 (tools/assets/builders.mjs).
+마음에 들면 작업 브랜치에서 `npm run assets:promote -- character`로 확정한다 (assets/README.md).
 
-결과: .assets/build/character.glb (스킨 메시 Leg, 뼈 Thigh, Shin, Foot). git이 무시하는 폴더다.
-게임에 쓰려면 `npm run assets:add -- character .assets/build/character.glb`로 R2에 올린다 (assets/README.md).
-`--save-blend`를 붙이면 같은 장면을 .assets/build/character.blend로도 저장한다. 원본으로 남기려면
-`npm run assets:add -- character-blend .assets/build/character.blend --source`.
-    blender --background --factory-startup --python tools/blender/build_character.py -- --save-blend
+직접 돌릴 때 (저장소 루트에서, 결과는 --out 경로. 없으면 .assets/build/character.glb):
+    blender --background --factory-startup --python tools/blender/build_character.py -- --out <경로.glb>
+`--save-blend`를 붙이면 같은 장면을 결과 옆의 character.blend로도 저장한다. 원본으로 남기려면
+`npm run assets:add -- character-blend <character.blend> --source`.
+
+결과는 스킨 메시 Leg, 뼈 Thigh, Shin, Foot이다.
 
 다리 하나를 오른쪽 다리의 서 있는 자세(기본 자세)로 만든다. 게임은 왼쪽 다리에도 같은 메시를 쓴다.
 기본 자세 규약 (glTF 좌표). 게임의 `game/walker.ts`의 `LEG_REST`와 같아야 한다.
@@ -41,8 +43,22 @@ SHIN_MID = 0.53
 HIP_INSET = (-0.1, -0.1)
 
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = ROOT / ".assets" / "build" / "character.glb"
-BLEND_OUTPUT = ROOT / ".assets" / "build" / "character.blend"
+
+
+def script_args():
+    """Blender 인자에서 `--` 뒤의 것만 (스크립트 인자)"""
+    return sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+
+
+def output_path():
+    args = script_args()
+    if "--out" in args:
+        return Path(args[args.index("--out") + 1]).resolve()
+    return ROOT / ".assets" / "build" / "character.glb"
+
+
+OUTPUT = output_path()
+BLEND_OUTPUT = OUTPUT.with_name("character.blend")
 
 WEIGHT_POWER = 6
 MIN_WEIGHT = 0.01
@@ -173,7 +189,7 @@ def build():
     )
     print(f"exported {OUTPUT}")
 
-    if "--save-blend" in sys.argv:
+    if "--save-blend" in script_args():
         bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_OUTPUT))
         print(f"saved {BLEND_OUTPUT}")
 
