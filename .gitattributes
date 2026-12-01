@@ -1,0 +1,2 @@
+# 리소스 목록은 리소스 이름별로 병합한다 (tools/assets/mergeManifest.mjs, 드라이버 설정은 tools/git/setup.mjs).
+assets/manifest.json merge=asset-manifest

@@ -95,7 +95,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 
 ### 컷에 콘텐츠를 넣는 절차
 
-1. 미리 보기 그림(컷 상자 비율에 가깝게, 900px 안팎 JPEG)을 `npm run assets:add -- preview/<콘텐츠> <파일>`로 올리고, `preview`에 그 리소스 이름을 적는다. YouTube 썸네일을 쓰면 필요 없다.
+1. 미리 보기 그림(컷 상자 비율에 가깝게, 900px 안팎 JPEG)을 작업 브랜치에서 `npm run assets:draft -- preview/<콘텐츠> <파일>`로 초안으로 넣고, `preview`에 그 리소스 이름을 적는다. 메인 페이지에서 잘 보이면 `npm run assets:promote -- preview/<콘텐츠>`로 확정한다 (병합 전에). YouTube 썸네일을 쓰면 필요 없다.
 2. `contents.json`의 `contents` 목록 **끝에** 오늘 날짜(`added`)와 지금 시각(`updated`)으로 항목을 더한다. 메인 페이지 첫 컷에 놓이고, 나머지는 한 칸씩 뒤로 밀린다.
 
 콘텐츠를 최신화하면(보이는 모습이나 놀이가 바뀌면) 같은 작업에서 그 항목의 `updated`만 지금 시각으로 고친다. 그 콘텐츠가 첫 컷으로 올라간다.
@@ -108,9 +108,9 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 콘텐츠(씬·미니 게임)를 바꿔 보이는 모습(장면, 색, 모양, 화면 구성, 카메라)이 달라지면, 같은 작업에서 그 콘텐츠의 미리 보기 그림을 새 화면으로 다시 찍는다 (2026-11-29 사용자 요청, [rules/world.md](../rules/world.md)의 "완료 조건"). 수치·내부 구조만 바뀌어 화면이 그대로면 다시 찍지 않는다.
 
 1. 개발 서버에서 그 콘텐츠를 열고, 그 콘텐츠의 특징이 잘 보이는 장면을 만든다. 버튼·안내 같은 HUD는 숨기거나 잘라 낸다.
-2. 캔버스를 JPEG(품질 0.85 안팎, 긴 변 900px 안팎)로 저장한다. 브라우저에서 `canvas.toDataURL('image/jpeg', 0.85)`를 로컬 일회용 수신 서버로 보내 파일로 쓴다. 튜닝 편집기의 "화면 찍기"를 써도 된다 ([tuningEditor.md](tuningEditor.md)). three.js 캔버스는 그린 직후에 읽어야 빈 그림이 안 나온다 (`preserveDrawingBuffer`가 없으면 `render` 바로 뒤에 읽는다).
+2. 캔버스를 JPEG(품질 0.85 안팎, 긴 변 900px 안팎)로 저장한다. 브라우저에서 `canvas.toDataURL('image/jpeg', 0.85)`를 로컬 일회용 수신 서버로 보내 파일로 쓴다. 튜닝 편집기의 "미리 보기 자리에" 버튼이 지금 화면을 찍어 그 콘텐츠의 `preview/<콘텐츠>` 로컬 시험 자리에 바로 넣는다 ([tuningEditor.md](tuningEditor.md)). "화면 찍기"는 파일로 받는다. three.js 캔버스는 그린 직후에 읽어야 빈 그림이 안 나온다 (`preserveDrawingBuffer`가 없으면 `render` 바로 뒤에 읽는다).
 3. 같은 그림이 코믹 컷(가로로 긴 컷부터 세로로 긴 컷까지)과 카드 목록(세로 0.7 비율)에 `object-fit: cover`로, 게임기 액정에 10:9로 잘려 들어간다 (게임기는 160 × 144로 줄여 어두운/빈 픽셀로 처리). 주인공(캐릭터, 판, 집)을 가운데에 두어 어느 쪽으로 잘려도 보이게 한다.
-4. `npm run assets:add -- preview/<콘텐츠> <파일>`로 같은 리소스 이름에 올린다. 해시가 바뀌어 새 파일로 올라가고 `assets/manifest.json`이 바뀐다. 이 파일을 커밋한다. 이름을 바꾸면 `contents.json`의 `preview`도 고친다. `added`는 바꾸지 않고, `updated`는 지금 시각으로 고친다 (콘텐츠를 최신화한 작업이므로).
+4. 로컬 시험 자리에 들어간 그림을 메인 페이지에서 본다 (개발 서버가 R2 대신 그 파일을 쓴다). 마음에 들면 작업 브랜치에서 `npm run assets:promote -- preview/<콘텐츠>`(편집기 리소스 칸의 "확정"도 같다)로 확정한다. 파일로 받았으면 `.assets/local/preview/<콘텐츠>.jpg`에 두거나 `npm run assets:add -- preview/<콘텐츠> <파일>`로 바로 올린다. 해시가 바뀌어 새 파일로 올라가고 `assets/manifest.json`이 바뀐다. 이 파일을 커밋한다. 이름을 바꾸면 `contents.json`의 `preview`도 고친다. `added`는 바꾸지 않고, `updated`는 지금 시각으로 고친다 (콘텐츠를 최신화한 작업이므로).
 5. 그 콘텐츠의 분석 문서에 찍은 방법(화면 크기, 카메라, 장면 만들기, 자르기)과 날짜를 고쳐 적어, 다음에 같은 구도로 다시 찍을 수 있게 한다. 아래 표의 "미리 보기" 칸도 고친다.
 6. 메인 페이지에서 코믹 컷과 카드 목록 둘 다로 새 그림이 잘 잘려 보이는지 본다. 테스트는 콘텐츠 폴더와 `home/`이 함께 바뀌었으므로 [CLAUDE.md](../../CLAUDE.md)의 규칙대로 돌린다.
 

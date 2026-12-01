@@ -5,12 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { AwsClient } from 'aws4fetch';
+import { REPO_ROOT, mainCheckoutRoot } from './paths.mjs';
 
-/** 저장소(작업 폴더) 루트 */
-export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+export { REPO_ROOT, mainCheckoutRoot };
 /** 키 파일 경로를 적는 로컬 파일 이름. 경로 한 줄만 담는다. git이 무시한다 */
 export const KEYS_PATH_FILE = 'r2-keys-path.local';
 /** 경로 파일이 없을 때 찾는 기본 키 파일 */
@@ -23,18 +22,6 @@ export const KEYS_ENV = 'GAMEBLOG_R2_KEYS';
 const REQUIRED = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'];
 
 const HELP = `키 파일을 저장소 밖(예: ${DEFAULT_KEYS_FILE})에 두고, 저장소 폴더의 ${KEYS_PATH_FILE}에 그 경로를 한 줄로 적습니다. assets/README.md를 봅니다.`;
-
-/** git 작업 폴더(워크트리 포함)의 주 체크아웃 루트. git이 없으면 null */
-export function mainCheckoutRoot(root = REPO_ROOT) {
-  try {
-    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
-      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return dirname(common);
-  } catch {
-    return null;
-  }
-}
 
 /** 경로가 어떤 git 작업 폴더 안에 있으면 true */
 export function insideGitWorkTree(path) {
@@ -130,5 +117,40 @@ export function createR2(config) {
       if (!response.ok) throw new Error(`GET ${bucket}/${key}: ${response.status} ${response.statusText}`);
       return new Uint8Array(await response.arrayBuffer());
     },
+    /** 버킷의 모든 객체: [{ key, size, lastModified(ms) }] (ListObjectsV2, 1000개씩) */
+    async list(bucket) {
+      const objects = [];
+      let token = '';
+      do {
+        const query = new URLSearchParams({ 'list-type': '2', 'max-keys': '1000' });
+        if (token) query.set('continuation-token', token);
+        const response = await client.fetch(`${endpoint}/${encodeURIComponent(bucket)}?${query}`);
+        const xml = await response.text();
+        if (!response.ok) throw new Error(`LIST ${bucket}: ${response.status} ${xml}`);
+        const page = parseListObjects(xml);
+        objects.push(...page.objects);
+        token = page.nextToken;
+      } while (token);
+      return objects;
+    },
+    async remove(bucket, key) {
+      const response = await client.fetch(objectUrl(bucket, key), { method: 'DELETE' });
+      if (!response.ok && response.status !== 404) throw new Error(`DELETE ${bucket}/${key}: ${response.status} ${await response.text()}`);
+    },
   };
+}
+
+const unescapeXml = (text) =>
+  text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const tag = (xml, name) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1] ?? '';
+
+/** ListObjectsV2 응답 XML에서 객체 목록과 다음 쪽 토큰을 꺼낸다 */
+export function parseListObjects(xml) {
+  const objects = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map(([, body]) => ({
+    key: unescapeXml(tag(body, 'Key')),
+    size: Number(tag(body, 'Size')),
+    lastModified: Date.parse(tag(body, 'LastModified')),
+  }));
+  const truncated = tag(xml, 'IsTruncated') === 'true';
+  return { objects, nextToken: truncated ? unescapeXml(tag(xml, 'NextContinuationToken')) : '' };
 }

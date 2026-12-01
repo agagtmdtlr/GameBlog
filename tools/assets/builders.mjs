@@ -1,0 +1,115 @@
+// 스크립트로 만드는 리소스 (docs/plans/assetEditing.md "③"). 만드는 방법(코드)은 git에, 결과는 로컬 시험 자리에 쓴다.
+//   npm run assets:build -- <이름>   한 번 만들기 → .assets/local/<이름>.<확장자> (개발 서버가 바로 보여 준다)
+//   npm run assets:watch -- <이름>   입력이 바뀔 때마다 다시 만들기
+// 마음에 들면 작업 브랜치에서 npm run assets:promote -- <이름>으로 확정한다.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, watch } from 'node:fs';
+import { join } from 'node:path';
+import { writeLocal } from './local.mjs';
+import { readManifest } from './manifest.mjs';
+import { REPO_ROOT, assetHome } from './paths.mjs';
+
+/** Blender 실행 파일: 환경 변수 BLENDER, 없으면 Windows 기본 설치 폴더의 가장 새 버전, 없으면 PATH의 blender */
+export function blenderPath(env = process.env) {
+  if (env.BLENDER) return env.BLENDER;
+  const base = 'C:/Program Files/Blender Foundation';
+  if (existsSync(base)) {
+    const versions = readdirSync(base)
+      .map((name) => ({ name, version: (/(\d+)\.(\d+)/.exec(name) ?? []).slice(1).map(Number) }))
+      .filter(({ name, version }) => version.length === 2 && existsSync(join(base, name, 'blender.exe')))
+      .sort((a, b) => b.version[0] - a.version[0] || b.version[1] - a.version[1]);
+    if (versions.length > 0) return join(base, versions[0].name, 'blender.exe');
+  }
+  return 'blender';
+}
+
+const python = (env = process.env) => env.PYTHON ?? 'python';
+
+/**
+ * 리소스 이름 → 만드는 법.
+ * - inputs: 바뀌면 다시 만드는 저장소 파일
+ * - sources: 입력으로 쓰는 원본 리소스 (npm run assets:pull -- --source로 .assets/sources/에 꺼내 둔다)
+ * - ext: 결과 확장자
+ * - command(out, sourcePaths, temp): [실행 파일, 인자들]
+ */
+export const BUILDERS = {
+  character: {
+    inputs: ['tools/blender/build_character.py'],
+    sources: [],
+    ext: 'glb',
+    command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python', 'tools/blender/build_character.py', '--', '--out', out]],
+  },
+  'astronaut-sticker': {
+    inputs: ['tools/sticker/make_astronaut_sticker.py'],
+    sources: ['astronaut-source'],
+    ext: 'png',
+    command: (out, sources, temp) => [python(), ['-I', 'tools/sticker/make_astronaut_sticker.py', sources['astronaut-source'], out, join(temp, 'preview.png')]],
+  },
+};
+
+function builderOf(id) {
+  const builder = BUILDERS[id];
+  if (!builder) throw new Error(`${id ?? ''}: 만드는 법이 없습니다. 있는 것: ${Object.keys(BUILDERS).join(', ')} (tools/assets/builders.mjs)`);
+  return builder;
+}
+
+/** 원본 리소스를 꺼내 둔 경로들. 없으면 받는 법을 알린다 */
+function sourcePaths(builder, home) {
+  const manifest = readManifest();
+  const paths = {};
+  for (const id of builder.sources) {
+    const entry = manifest.sources[id];
+    if (!entry) throw new Error(`원본 ${id}가 목록(sources)에 없습니다`);
+    const path = join(home, 'sources', ...id.split('/'), entry.name);
+    if (!existsSync(path)) throw new Error(`원본 ${id}가 없습니다: ${path}. npm run assets:pull -- --source로 받습니다`);
+    paths[id] = path;
+  }
+  return paths;
+}
+
+/** 한 번 만들어 로컬 시험 자리에 넣는다. 다 만든 뒤에 옮겨 개발 서버가 반쯤 쓴 파일을 보지 않게 한다 */
+export function buildAsset(id, { home = assetHome(), root = REPO_ROOT } = {}) {
+  const builder = builderOf(id);
+  const temp = join(home, 'build', ...id.split('/'));
+  mkdirSync(temp, { recursive: true });
+  const out = join(temp, `result.${builder.ext}`);
+  rmSync(out, { force: true });
+  const [program, args] = builder.command(out, sourcePaths(builder, home), temp);
+  const started = Date.now();
+  const result = spawnSync(program, args, { cwd: root, stdio: 'inherit' });
+  if (result.error) throw new Error(`${program}을 실행하지 못했습니다: ${result.error.message}`);
+  if (result.status !== 0 || !existsSync(out)) throw new Error(`${id}: 만들기 실패 (종료 코드 ${result.status})`);
+  const local = writeLocal(home, id, builder.ext, readFileSync(out));
+  console.log(`${id} → ${local.path} (${((Date.now() - started) / 1000).toFixed(1)}초)`);
+  return local;
+}
+
+/** 입력이 바뀔 때마다 다시 만든다 (Ctrl+C로 끝낸다) */
+export function watchAsset(id, { home = assetHome(), root = REPO_ROOT } = {}) {
+  const builder = builderOf(id);
+  const run = () => {
+    try {
+      buildAsset(id, { home, root });
+    } catch (error) {
+      console.error(error.message);
+    }
+  };
+  run();
+  let timer = null;
+  const files = [...builder.inputs.map((input) => join(root, input)), ...Object.values(safeSources(builder, home))];
+  for (const file of files) {
+    watch(file, () => {
+      clearTimeout(timer);
+      timer = setTimeout(run, 300);
+    });
+  }
+  console.log(`지켜보는 중: ${files.join(', ')}`);
+}
+
+function safeSources(builder, home) {
+  try {
+    return sourcePaths(builder, home);
+  } catch {
+    return {};
+  }
+}

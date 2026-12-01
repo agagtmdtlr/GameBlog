@@ -4,7 +4,7 @@
 
 리소스 파일(그림, 모델, 영상, 소리, 글꼴, 원본 파일, 큰 데이터)이 지금은 물론 **앞으로도** git에 들어가지 않도록, 막는 시점을 "푸시 뒤"에서 "커밋 전"으로 당기는 계획이다. 리소스를 R2에 두는 구조([analysis/assets.md](../analysis/assets.md))는 그대로 둔다.
 
-- **상태:** 계획. 결정(G1~G5)을 기다린다.
+- **상태:** 계획. 결정(G1~G5)을 기다린다. 단계 2(늘 도는 `repo` 프로젝트)는 [assetEditing](assetEditing.md) 작업에서 만들었다 (2026-12-01, `tools/assets/repo.test.mjs`). `prepare` 스크립트도 있다(`tools/git/setup.mjs`, 목록 병합 드라이버 등록): 단계 3의 훅 등록은 여기에 더한다.
 - **지킬 규칙:** [rules/assets.md](../rules/assets.md), CLAUDE.md의 "브랜치와 커밋"
 - **브랜치:** `feature/asset-guard`
 

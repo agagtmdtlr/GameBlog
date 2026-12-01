@@ -4,7 +4,12 @@
 
 리소스(그림, 모델, 영상)를 고치는 동안에는 R2에 올리지 않고 개발 화면에서 바로 확인하고, 확정할 때 한 번만 올리게 하는 계획이다. 리소스를 R2에 두고 `assets/manifest.json`으로 버전을 고정하는 구조([analysis/assets.md](../analysis/assets.md))는 그대로 둔다.
 
-- **상태:** 계획. 결정(E1~E8)을 기다린다. 2026-12-01에 브랜치 작업 방식(CLAUDE.md "브랜치와 커밋")과의 충돌을 검토해 E1·E3을 바꾸고 E7·E8을 더했다 ("6").
+- **상태:** 완료 (2026-12-01). 결정 E1~E8을 제안대로 정했다 (2026-12-01 사용자 요청 "계획을 자동으로 진행"). 지금 구조는 [analysis/assets.md](../analysis/assets.md), 절차는 [analysis/r2.md](../analysis/r2.md)에 있다. 2026-12-01에 브랜치 작업 방식(CLAUDE.md "브랜치와 커밋")과의 충돌을 검토해 E1·E3을 바꾸고 E7·E8을 더했다 ("6").
+- **계획과 다르게 한 것:**
+  - 리소스 "페이지"(②)는 셰이더 페이지 사이에 넣지 않고 편집기 바닥의 접이 칸 "리소스"로 두었다. 셰이더가 없는 콘텐츠에서도 보인다.
+  - 개발 주소는 해시 이름(`/__assets/<해시>`)이 아니라 리소스 이름(`/__assets/<이름>.<확장자>`)이다. 해시 → 이름 바꾸기가 필요 없고 초안도 같은 길로 내준다.
+  - 단계 3에 필요한 [assetGuard](assetGuard.md) 단계 2(늘 도는 `repo` 프로젝트)를 이 작업에서 만들었다.
+  - 스크립트 리소스 결과는 `.assets/build/<이름>/`에서 만든 뒤 로컬 자리로 옮긴다 (개발 서버가 반쯤 쓴 파일을 보지 않게).
 - **지킬 규칙:** [rules/assets.md](../rules/assets.md), [rules/shading.md](../rules/shading.md)(튜닝 편집기)
 - **브랜치:** `feature/asset-editing`
 - **함께 볼 계획:** [plans/assetGuard.md](assetGuard.md) (리소스 git 유입 막기). 둘 다 `tools/assets/`와 `vite.config.ts`를 고치므로 한 번에 하나씩 한다.

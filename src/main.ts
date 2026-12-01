@@ -39,3 +39,6 @@ async function main(): Promise<void> {
 }
 
 void main();
+
+// 개발 서버에서만: 로컬 시험 자리의 리소스를 쓰는 중이면 화면 구석에 알린다 (lib/assets/devBadge.ts).
+if (import.meta.env.DEV) void import('./lib/assets/devBadge').then((badge) => badge.showLocalAssetBadge());
