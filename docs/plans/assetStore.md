@@ -46,7 +46,7 @@
 - **공개 주소:** 처음에는 버킷의 공개 개발 URL(`https://pub-<id>.r2.dev/`)을 쓴다 (D1). 무료이고 도메인이 필요 없지만, 요청 수 제한이 있고 CDN 캐시를 거치지 않는다. 방문자가 늘거나 큰 리소스를 더할 때 도메인을 사서 버킷에 연결하고 `baseUrl`만 바꾼다. 그때도 `r2.dev` 주소는 켜 두어 이전 커밋이 돌아가게 한다.
 - **CORS:** WebGL은 다른 출처의 픽셀과 바이트를 읽으려면 서버의 허락이 있어야 한다. 버킷의 CORS 정책에 페이지 출처와 개발 서버 출처를 넣는다. 로더는 `crossOrigin = 'anonymous'`로 요청한다.
 - **해시 이름:** 파일 이름이 내용의 SHA-256 해시라서, 같은 이름의 내용은 바뀌지 않는다. 그래서 `Cache-Control: public, max-age=31536000, immutable`을 붙인다. 리소스를 고치면 새 이름으로 올라가고 목록만 바뀐다. 이전 커밋과 이전 배포본은 이전 파일을 그대로 가리킨다.
-- **키:** 방문자는 읽기만 하므로 키가 필요 없다. 업로드 키는 사용자 PC의 `.env.local`에만 둔다 (D4). 클라이언트 코드와 git에는 넣지 않는다.
+- **키:** 방문자는 읽기만 하므로 키가 필요 없다. 업로드 키는 사용자 PC의 저장소 밖 키 파일에만 두고, 저장소에는 그 경로만 `r2-keys-path.local`에 적는다 (D4, 2026-12-01 사용자 결정. 처음에는 저장소의 `.env.local`이었다). 클라이언트 코드와 git에는 넣지 않는다.
 
 ## 4. 폴더와 파일
 
@@ -118,7 +118,7 @@ export function assetUrl(id: AssetId): string;
 | 단계 | 내용 | 테스트 |
 |---|---|---|
 | 0 | 사용자 준비 ("8") 확인. `r2.dev` 주소로 시험 파일 하나를 브라우저에서 불러와 CORS·캐시 헤더를 확인한다 | 수동 |
-| 1 | `assets/manifest.json` 형식, `tools/assets/` 명령, `.gitignore`에 `.assets/` (`.env.local`은 `*.local`로 이미 무시). **완료 (2026-11-29)** | `tools/assets/manifest.test.mjs` (`shared`) |
+| 1 | `assets/manifest.json` 형식, `tools/assets/` 명령, `.gitignore`에 `.assets/`, 키 경로 파일과 `.env*`. **완료 (2026-11-29)** | `tools/assets/manifest.test.mjs` (`shared`) |
 | 2 | `lib/assets/assetUrl`, 개발 서버 플러그인, `billboardRenderer.loadImage`에 `crossOrigin = 'anonymous'`. **완료 (2026-11-29)** | `shared` |
 | 3 | 공개 주소를 목록의 `baseUrl`과 `index.html`의 `preconnect`에 넣는다. 리소스 9개를 R2로 옮기고 쓰는 곳을 바꾼다: `character`, `astronaut-sticker`, 미리 보기 6개(`contents.json`의 `preview` 파일 이름 → 리소스 이름), `comicHome.test.ts`의 `previews/` 검사 → 목록 검사. git에서 원래 파일을 지운다 | `npm test` |
 | 4 | 규칙: `src/` 아래에 그림·모델·영상·소리 파일을 두지 않는다는 검사(`layers.test.ts`)와 [rules/assets.md](../rules/assets.md) | `layers` |
@@ -129,7 +129,7 @@ export function assetUrl(id: AssetId): string;
 
 ## 8. 사용자가 준비할 것
 
-키와 비밀값은 채팅에 붙이지 않는다. `.env.local`에 직접 넣는다.
+키와 비밀값은 채팅에 붙이지 않는다. 저장소 밖의 키 파일에 직접 넣는다 ([assets/README.md](../../assets/README.md)의 "키 파일").
 
 1. **Cloudflare 계정과 R2 켜기.** R2는 무료 범위 안에서 써도 결제 수단을 등록해야 켜진다. 무료 범위(저장 용량, 요청 수)는 켤 때 요금표에서 확인한다.
 2. **버킷 두 개 만들기.** 위치는 자동으로 둔다.
@@ -151,7 +151,7 @@ export function assetUrl(id: AssetId): string;
      "MaxAgeSeconds": 86400
    }]
    ```
-5. **API 토큰.** R2 → API 토큰 관리 → "객체 읽기 및 쓰기", 위 두 버킷에만. 받은 값을 저장소 폴더의 `.env.local`에 넣는다.
+5. **API 토큰.** R2 → API 토큰 관리 → "객체 읽기 및 쓰기", 위 두 버킷에만. 받은 값을 저장소 밖의 키 파일(기본 `~/.gameblog/r2-keys.env`)에 넣는다. 다른 곳에 두면 저장소 폴더의 `r2-keys-path.local`에 그 경로를 적는다.
    ```
    R2_ACCOUNT_ID=...
    R2_ACCESS_KEY_ID=...
@@ -170,7 +170,7 @@ export function assetUrl(id: AssetId): string;
 | D1 | 공개 주소 | 버킷의 공개 개발 URL(`r2.dev`)로 시작한다 (2026-11-29 사용자 결정, 도메인 구매 비용 때문). 처음 제안은 도메인의 하위 도메인이었다 | 무료이고 바로 쓸 수 있다. 요청 수 제한과 캐시 없음은 방문자가 적은 지금은 괜찮다. 나중에 도메인으로 옮길 때는 `baseUrl`과 `preconnect`만 바꾸고, `r2.dev`는 켜 둔다 |
 | D2 | 원본 파일(`.blend`, 원본 사진) | 공개하지 않는 버킷(`gameblog-sources`)을 하나 더 두고, 같은 명령에 `--source`를 붙여 올린다 | 공개 버킷에 두면 누구나 받을 수 있다. git에 두면 큰 원본 때문에 같은 문제가 다시 생긴다 |
 | D3 | 옮길 범위 | 리소스 9개 전부 (미리 보기 포함) | 규칙을 "`src/`에 바이너리 없음" 하나로 단순하게 둘 수 있다 |
-| D4 | 업로드하는 곳 | 사용자 PC에서만 (`.env.local`) | CI는 목록만 있으면 빌드할 수 있어 비밀값이 필요 없다. 키가 퍼질 곳이 줄어든다 |
+| D4 | 업로드하는 곳 | 사용자 PC에서만 (저장소 밖 키 파일) | CI는 목록만 있으면 빌드할 수 있어 비밀값이 필요 없다. 키가 퍼질 곳이 줄어든다 |
 | D5 | 이전 배포본·이전 커밋의 리소스 | 버킷에서 지우지 않는다 | 해시 이름이라 지우지 않으면 모든 커밋이 그대로 돌아간다. 쌓인 용량이 커지면 그때 정리 명령을 만든다 |
 
 ## 10. 이번 범위가 아닌 것
