@@ -43,6 +43,7 @@
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 현재 구조, 기능, 명령어, 알려진 한계
 - [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md): 결정 배경과 앞으로의 계획
 - [plans/assetStore.md](plans/assetStore.md): 리소스 저장소 분리(로직은 git, 텍스처·모델·영상은 Cloudflare R2), 해시 이름 목록·올리기 명령·실행 시 주소, 사용자가 준비할 것과 결정 (2026-12-01 완료, 지금 구조는 [analysis/assets.md](analysis/assets.md), 운영은 [analysis/r2.md](analysis/r2.md))
+- [plans/assetEditing.md](plans/assetEditing.md): 리소스 편집 과정(고치는 동안 R2에 올리지 않기), 로컬 시험 자리 `.assets/local/`, 초안 항목, 튜닝 편집기의 리소스 페이지와 화면 찍기 → 미리 보기 자리, 스크립트 리소스 자동 다시 만들기, 버린 파일 정리 `assets:gc`, 개발 서버가 R2를 받아 내주기, 롤백하지 않는 까닭, 결정 E1~E6 (2026-12-01 계획)
 - [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기(검사 하나를 커밋 전 훅·늘 도는 테스트·CI에서 같이 쓰기, 확장자·내용·크기·인라인 base64 기준, `.gitignore`), 지금 빈틈과 실험, 결정 G1~G5 (2026-12-01 계획)
 - [plans/shaderEditor.md](plans/shaderEditor.md): 셰이더 파라미터 편집기(개발 서버에서 콘텐츠의 셰이더·시각 값을 실시간으로 바꾸고 콘텐츠 폴더의 `tuning.json`에 저장), 지금 값이 흩어진 곳, 구조, 단계, 확인할 결정, 왼쪽 콘텐츠·오른쪽 셰이더 한 장씩 넘기는 패널 화면 구상 (2026-11-29 완료, 지금 구조는 [analysis/tuningEditor.md](analysis/tuningEditor.md))
 - [plans/towerSnake.md](plans/towerSnake.md): 타워 뱀(뱀 변형, 몸 마디마다 타워를 싣고 몰려오는 적을 막는 미니 게임) 개발 계획서 (2026-11-28 완료)
