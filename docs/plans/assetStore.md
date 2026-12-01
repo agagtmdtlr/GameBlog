@@ -4,7 +4,7 @@
 
 로직(스크립트, 셰이더)은 git에 두고, 리소스(텍스처, 모델, 영상, 원본 파일)는 Cloudflare R2에 두어 따로 관리하는 계획이다.
 
-- **상태:** 단계 0~4, 6 완료 (2026-12-01). 리소스 10개(처음 9개와 2026-11-30에 더해진 로딩 화면 정면샷)와 원본 1개를 R2로 옮겼다. 현재 구조는 [analysis/assets.md](../analysis/assets.md), 규칙은 [rules/assets.md](../rules/assets.md)에 있다. 단계 5(배포본 확인)는 병합 뒤에 한다.
+- **상태:** 모든 단계 완료 (2026-12-01). 리소스 10개(처음 9개와 2026-11-30에 더해진 로딩 화면 정면샷)와 원본 1개를 R2로 옮겼다. 현재 구조는 [analysis/assets.md](../analysis/assets.md), 규칙은 [rules/assets.md](../rules/assets.md)에 있다. 단계 5: 배포본(`dc608cf`)의 플래닛 장면과 메인 페이지에서 캐릭터 모델·스티커·미리 보기·정면샷이 r2.dev에서 오고, 콘솔 오류가 없고, 응답에 `Cache-Control: public, max-age=31536000, immutable`이 붙는 것을 확인했다. 두 번째 방문의 캐시 적중은 R2가 `Timing-Allow-Origin`을 보내지 않아 성능 기록으로는 확인하지 못했다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조", [rules/threejs.md](../rules/threejs.md)
 - **브랜치:** `feature/asset-store`
 
