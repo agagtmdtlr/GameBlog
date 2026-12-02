@@ -1,7 +1,10 @@
 import {
+  Box3,
   DirectionalLight,
   Group,
+  Matrix4,
   Mesh,
+  type Object3D,
   PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -27,6 +30,7 @@ import { maskWithWindowLight } from './windowLight';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING } from '../tuning';
+import { defineEditScene, type Bounds, type EditableObject } from '../../../lib/editable';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -122,11 +126,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   table.add(desk);
 
   // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
-  table.add(createDeskMagazine(options.title, floor.position.z));
+  const magazine = createDeskMagazine(options.title, floor.position.z);
+  table.add(magazine);
   // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
-  table.add(createDeskKeyboard(floor.position.z));
+  const keyboard = createDeskKeyboard(floor.position.z);
+  table.add(keyboard);
   // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
-  table.add(createDeskDiscs(floor.position.z));
+  const discs = createDeskDiscs(floor.position.z);
+  table.add(discs);
   // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기마다 늘 보이는 자리를 고른다 (`resize`).
   // 정면샷은 멈춘 그림이라 시계를 넣지 않는다 (찍은 때의 시각이 남지 않게, 정면샷 구도 밖이기도 하다).
   const clock = createDeskClock(floor.position.z);
@@ -305,6 +312,53 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     dust?.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
   };
+  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/plans/contentEditor.md "5.2"). 정면샷은 편집하지 않는다.
+  // 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
+  // 크기를 빼므로 상자 크기는 월드 단위다.
+  const box = new Box3();
+  const part = new Box3();
+  const ownFrame = new Matrix4();
+  const fromFrame = new Matrix4();
+  const toFrame = new Matrix4();
+  const framePosition = new Vector3();
+  const frameRotation = new Quaternion();
+  const frameScale = new Vector3();
+  const unitScale = new Vector3(1, 1, 1);
+  const boundsOf = (object: Object3D) => (): Bounds | null => {
+    if (!object.visible) return null;
+    object.updateWorldMatrix(true, true);
+    object.matrixWorld.decompose(framePosition, frameRotation, frameScale);
+    ownFrame.compose(framePosition, frameRotation, unitScale);
+    fromFrame.copy(ownFrame).invert();
+    box.makeEmpty();
+    object.traverseVisible((child) => {
+      const geometry = (child as Mesh).geometry;
+      if (!geometry) return;
+      geometry.boundingBox ?? geometry.computeBoundingBox();
+      if (!geometry.boundingBox) return;
+      // 부품 → 제 좌표를 한 행렬로 묶어 한 번만 옮긴다 (월드를 거치면 상자가 두 번 부푼다).
+      part.copy(geometry.boundingBox).applyMatrix4(toFrame.multiplyMatrices(fromFrame, child.matrixWorld));
+      box.union(part);
+    });
+    return box.isEmpty() ? null : { min: box.min.toArray(), max: box.max.toArray(), matrix: ownFrame.toArray() };
+  };
+  const editables: EditableObject[] = [
+    { id: 'handheld', label: '게임기', bounds: boundsOf(model.root) },
+    { id: 'magazine', label: '잡지', group: '책상 소품', bounds: boundsOf(magazine) },
+    { id: 'keyboard', label: '옛 키보드', group: '책상 소품', bounds: boundsOf(keyboard) },
+    { id: 'discs', label: '게임 디스크 무더기', group: '책상 소품', bounds: boundsOf(discs) },
+    { id: 'clock', label: '탁상 시계', group: '책상 소품', bounds: boundsOf(clock.group) },
+    { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
+  ];
+  const viewProjection = new Matrix4();
+  const stopEditing = shooting
+    ? () => {}
+    : defineEditScene({
+        content: 'home',
+        canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
+        viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
+        objects: () => editables,
+      });
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
   const stopTuning = HOME_TUNING.onChange(() => invalidate());
   // 시계: 0.5초 경계마다 시각을 읽어 숫자나 콜론이 바뀌었을 때만 다시 그린다. 움직임 줄이기를 켰으면 콜론은 깜빡이지 않는다.
@@ -399,6 +453,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     dispose() {
       observer.disconnect();
       stopTuning();
+      stopEditing();
       window.clearTimeout(clockTimer);
       cancelAnimationFrame(frame);
       for (const timer of flashTimers) window.clearTimeout(timer);

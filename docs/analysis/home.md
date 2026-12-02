@@ -149,7 +149,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/handheld/discPile.test.ts` | 떨어뜨린 무더기 쌓기(판판하게 놓이기·걸쳐 기울기)와 디스크 무더기가 책상을 뚫지 않고 낮게 흐트러지는지 검사 |
 | `src/home/handheld/graphics/parts/` | 파츠 하나에 파일 하나: `caseShell.ts`(케이스, 위 홈, 전원 스위치 자리), `bezel.ts`(화면 테두리와 두 줄), `display.ts`(액정), `led.ts`(전원 표시등), `titlePlate.ts`(오림 글자 제목 스티커), `dpad.ts`(십자 버튼), `faceButton.ts`(A·B), `pillButton.ts`(SELECT·START), `speaker.ts`(스피커 구멍), `lens.ts`(화면 렌즈) |
 | `src/home/handheld/graphics/handheldModel.ts` | 파츠를 한 몸으로 합치고, 누른 곳 찾기(`controlAt`)와 버튼 눌림 움직임(`hold`, `update`) |
-| `src/home/handheld/graphics/handheldView.ts` | 렌더러·카메라·그림자 빛·바닥·DOF 후처리, 책상 위에 눕히기, 화면 크기 맞추기, 레이캐스트 누르기·화면 밀기 |
+| `src/home/handheld/graphics/handheldView.ts` | 렌더러·카메라·그림자 빛·바닥·DOF 후처리, 책상 위에 눕히기, 화면 크기 맞추기, 레이캐스트 누르기·화면 밀기, 편집기 오브젝트 모드의 편집 대상(게임기·잡지·옛 키보드·디스크 무더기·탁상 시계·책상, 정면샷 빼고. [tuningEditor.md](tuningEditor.md)의 "편집 대상 등록부") |
 | `src/home/handheld/graphics/materials.ts`, `shapes.ts` | 파츠가 함께 쓰는 플라스틱 재질·색·빛 방향, 둥근 사각형·알약 윤곽 |
 | `src/home/handheld/graphics/deskMagazine.ts` | 게임기 옆 책상에 놓인 옛 게임 잡지 소품(`createDeskMagazine`, 자리·크기 `MAGAZINE`, 표지 그림 `drawMagazineCover`) |
 | `src/home/handheld/graphics/deskDiscs.ts` | 게임기 오른쪽에 어지럽게 쌓인 옛 게임 디스크 무더기(`createDeskDiscs`, 자리·크기 `DISCS`, 떨어뜨린 차례 `PIECES`, 받침 `pileSupports`, 표지·라벨·기록 면 그림 `drawCover`·`drawLabel`·`drawDataSide`) |
