@@ -21,7 +21,15 @@
 - 튜닝으로 옮겨도 기본값이 옛 상수와 같으면 화면은 그대로다. 이때는 `updated`와 미리 보기를 고치지 않는다.
 - 엔진 툰 셰이더의 값은 엔진이 아니라 씬의 튜닝이 `Environment`와 재질(`Material`)로 넘긴다. 엔진은 튜닝을 모른다.
 - 공용 스타일(`toon`, `outline`)의 옵션에는 튜닝 값을 공유 uniform으로 넘긴다 (`{ value: 튜닝 배열 }`, `Tuning.uniform(페이지, 키)`). 배열을 그대로 넘기면 복사되어 편집기에서 바꿔도 따라가지 않는다.
-- 튜닝으로 옮긴 콘텐츠: 초원(`content/meadow/`), 행성(`content/planet/`), 뱀·타워 뱀·색칠 놀이·체스(`games/`). 2048은 셰이더가 없다(DOM).
+- 튜닝으로 옮긴 콘텐츠: 초원(`content/meadow/`), 행성(`content/planet/`), 뱀·타워 뱀·색칠 놀이·체스(`games/`), 메인 페이지의 스크린 패스(`home/handheld/`, 2026-12-02). 2048은 셰이더가 없다(DOM).
+
+## 후처리는 체인 모듈로
+
+- 화면 전체 후처리(흐림, 빛줄기, 렌즈, 필름 룩, 색 보정 같은)는 콘텐츠마다 렌더 타깃과 셰이더를 따로 만들지 않고 스크린 패스 모듈(`lib/shading/post/passes/<이름>/`)로 만들어 `ScreenPassChain`에 늘어놓는다 (2026-12-02 사용자 요청). 엔진 씬은 `Graphics.setScreenPasses`, 엔진 밖은 체인을 직접 쓴다. 구조와 새 모듈 절차는 [analysis/screenPass.md](../analysis/screenPass.md)에 있다.
+- 모듈은 성질(`needsDepth`, `warps`, `needsMipmaps`, `needsHdr`)을 정직하게 밝힌다. 체인이 이 값으로 순서를 검사하고(휜 뒤에 깊이 읽기 금지, display는 맨 뒤) 깊이·밉맵을 붙인다.
+- linear 모듈은 선형 RGB로 계산하고 입출력은 `screenRead`·`screenWrite`로만 한다. sRGB 변환을 모듈이 직접 하지 않는다. 알파는 가운데 픽셀 것을 그대로 낸다.
+- 모듈의 보이는 값은 모듈 폴더의 `params.ts` 조각으로 두고, 쓰는 콘텐츠의 튜닝에 페이지로 넣는다. 한 콘텐츠에만 맞는 값(초점 구간 몫 같은)은 그 콘텐츠 페이지에 더한다.
+- 체인 본체(`chain.ts`, `screenPass.ts`, `fullscreen.ts`, `screenPass` 조각)를 고치면 `npm test`(전부)를 돌리고 체인을 쓰는 콘텐츠(초원, 메인 페이지)를 브라우저에서 본다.
 
 ## 공용 셰이더 엔진 안
 

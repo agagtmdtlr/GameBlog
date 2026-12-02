@@ -2,7 +2,7 @@
 
 화면 전체 후처리를 모듈(패스)로 나누고, 콘텐츠가 모듈을 골라 순서대로 늘어놓아 쓰게 하는 공용 체인의 개발 계획이다.
 
-- **상태:** 진행 중 (2026-12-02). "9. 결정"의 P1~P11을 사용자가 정했다 (2026-12-02). 단계 0(계획서), 단계 1(`lib/shading/post/` 체인 뼈대, 2026-12-02), 단계 2(엔진 `setScreenPasses`와 초원 모듈 `lensDistortion`·`wetLens`·`filmLook`, 2026-12-02)를 마쳤다. 단계 2에서 체인 본체 버그(메인 타깃에 `depthTexture: undefined`를 넘겨 three.js가 깨짐)를 찾아 `fix/screen-pass-chain-depth`로 먼저 병합했다. 초원 튜닝의 옛 키(`lens`, `camcorder`의 화면 값)는 옮기지 않았다: 기본값이 같아 저장 파일만 새 페이지로 고쳤고, 배포 사이트 사용자가 브라우저에 기억해 둔 옛 값은 버려진다.
+- **상태:** 완료 (2026-12-02). 지금 구조는 [analysis/screenPass.md](../analysis/screenPass.md)에 있다. "9. 결정"의 P1~P11을 사용자가 정했다 (2026-12-02). 단계 0(계획서), 단계 1(`lib/shading/post/` 체인 뼈대), 단계 2(엔진 `setScreenPasses`와 초원 모듈 `lensDistortion`·`wetLens`·`filmLook`), 단계 3(메인 페이지 모듈 `depthOfField`·`lightShafts`와 튜닝 `home`), 단계 4(문서)를 마쳤다. 단계 3에서 메인 페이지 편집기 열기는 하지 않았다 (편집기가 `?scene`·`?game`에서만 켜져, 켜면 배포 메인 페이지에 ⚙가 생기므로 따로 정한다). 프레임 시간은 재지 않았다. 단계 2에서 체인 본체 버그(메인 타깃에 `depthTexture: undefined`를 넘겨 three.js가 깨짐)를 찾아 `fix/screen-pass-chain-depth`로 먼저 병합했다. 초원 튜닝의 옛 키(`lens`, `camcorder`의 화면 값)는 옮기지 않았다: 기본값이 같아 저장 파일만 새 페이지로 고쳤고, 배포 사이트 사용자가 브라우저에 기억해 둔 옛 값은 버려진다.
 - **기준 커밋:** `93290df` (2026-12-02, `main`)
 - **지킬 규칙:** [rules/shading.md](../rules/shading.md)(공용 셰이더 먼저, 조절 값은 튜닝으로), [rules/threejs.md](../rules/threejs.md), [rules/world.md](../rules/world.md)(계층), [rules/assets.md](../rules/assets.md)(미리 보기 다시 찍기)
 - **관련 분석:** [analysis/meadow.md](../analysis/meadow.md)(렌즈 후처리, 캠코더 층), [analysis/home.md](../analysis/home.md)(피사계 심도, 부피 빛줄기, 먼지), [analysis/architecture.md](../analysis/architecture.md)(`Graphics`, `RenderLayer`), [analysis/shading.md](../analysis/shading.md)(공용 조각), [analysis/tuningEditor.md](../analysis/tuningEditor.md)(튜닝 스키마)
