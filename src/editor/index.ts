@@ -9,9 +9,10 @@
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
 import { storageKey } from '../lib/storage/namespace';
+import { findEditScene, onEditScenesChanged } from '../lib/editable';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel } from './panel';
-import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState } from './state';
+import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState, type EditorUrlState } from './state';
 import './editor.css';
 
 const WIDTH_KEY = storageKey('gameblog.tuningEditor.width');
@@ -27,6 +28,14 @@ const GEAR_ICON =
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+
+/** 실행 취소(-1)·다시 하기(1) 단축키인지. 글 입력칸에서는 브라우저의 실행 취소에 맡긴다. */
+function undoKey(event: KeyboardEvent): -1 | 1 | 0 {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || isTyping(event.target)) return 0;
+  if (event.code === 'KeyZ') return event.shiftKey ? 1 : -1;
+  if (event.code === 'KeyY' && !event.shiftKey) return 1;
+  return 0;
+}
 
 function readWidth(): number {
   try {
@@ -49,6 +58,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   let panel: EditorPanel | null = null;
   let width = clampPanelWidth(readWidth(), window.innerWidth);
   let stopRegistry: (() => void) | null = null;
+  let stopScenes: (() => void) | null = null;
   /** 패널에서 누른 채 끄는 중인지 (끄는 동안 엔진의 마우스 시점 돌리기를 막는다) */
   let dragging = false;
   /** 닫을 때 보던 페이지. ` 키로 다시 열면 그 페이지부터 */
@@ -58,14 +68,17 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   const launcher = createLauncher(() => (panel ? close() : void open(lastPage)));
 
   const updateUrl = () => {
-    history.replaceState(history.state, '', writeEditorState(location.href, { open: panel !== null, shader: panel?.page ?? null }));
+    const state: EditorUrlState = { open: panel !== null, shader: panel?.page ?? null };
+    if (panel?.mode === 'objects') state.mode = 'objects';
+    if (panel?.object) state.object = panel.object;
+    history.replaceState(history.state, '', writeEditorState(location.href, state));
   };
 
   const applyWidth = () => {
     document.documentElement.style.setProperty('--te-width', `${width}px`);
   };
 
-  const open = async (wantedPage: string | null) => {
+  const open = async (wantedPage: string | null, initial: Pick<EditorUrlState, 'mode' | 'object'> = {}) => {
     if (panel || opening) return;
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
@@ -90,6 +103,12 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     stopRegistry = onTuningsChanged(() => {
       if (panel && contentId) panel.attach(findTuning(contentId) ?? null, panel.page);
     });
+    // 오브젝트 모드: 콘텐츠가 올린 편집 장면 (메인 페이지는 보기를 바꾸면 내려가고 다시 올라온다)
+    panel.attachScene(contentId ? (findEditScene(contentId) ?? null) : null, initial.object ?? null);
+    if (initial.mode === 'objects') panel.setMode('objects');
+    stopScenes = onEditScenesChanged(() => {
+      if (panel && contentId) panel.attachScene(findEditScene(contentId) ?? null);
+    });
     updateUrl();
     window.dispatchEvent(new Event('resize'));
   };
@@ -98,6 +117,8 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     if (!panel) return;
     stopRegistry?.();
     stopRegistry = null;
+    stopScenes?.();
+    stopScenes = null;
     lastPage = panel.page;
     panel.dispose();
     panel = null;
@@ -107,7 +128,25 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     window.dispatchEvent(new Event('resize'));
   };
 
+  /** 편집기 단축키 (패널 안팎 공통). 처리했으면 `true` */
+  const editorKey = (event: KeyboardEvent): boolean => {
+    if (!panel) return false;
+    const undo = undoKey(event);
+    if (undo) {
+      event.preventDefault();
+      if (undo < 0) panel.undo();
+      else panel.redo();
+      return true;
+    }
+    if (event.code === 'Escape' && !isTyping(event.target) && panel.clearSelection()) {
+      event.preventDefault();
+      return true;
+    }
+    return false;
+  };
+
   const onPanelKey = (event: KeyboardEvent) => {
+    if (editorKey(event)) return;
     if (event.code === TOGGLE_KEY && !isTyping(event.target)) {
       event.preventDefault();
       close();
@@ -138,6 +177,14 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     });
   };
 
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      // 콘텐츠가 같은 키(Esc는 일시 정지)를 받기 전에 편집기가 먼저 받는다.
+      if (editorKey(event)) event.stopImmediatePropagation();
+    },
+    true,
+  );
   window.addEventListener('keydown', (event) => {
     if (event.code !== TOGGLE_KEY || isTyping(event.target) || event.repeat) return;
     if (panel) close();
@@ -161,7 +208,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   document.body.append(launcher);
 
   const state = readEditorState(location.search);
-  if (state.open) void open(state.shader);
+  if (state.open) void open(state.shader, { mode: state.mode, object: state.object });
 }
 
 /** 콘텐츠 위쪽의 설정 버튼(⚙). 누르면 편집기를 열고 닫는다. */
