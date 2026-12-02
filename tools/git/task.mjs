@@ -1,0 +1,569 @@
+// 병합 대기열 도구: npm run task:<명령> (docs/analysis/gitFlow.md).
+// 여러 세션의 main 반영(병합·푸시·정리)을 도구 하나가 차례대로 한다. 충돌은 그 브랜치 세션이 자기 워크트리에서 푼다.
+//   start <feature|fix|docs/주제>  원래 폴더에서: 최신 main으로 워크트리·브랜치·node_modules 정션 만들기
+//   sync                          워크트리에서: 최신 main을 브랜치로 병합, 의존성 비교, 겹칠 파일 미리 알림
+//   check [--allow-local]         워크트리에서: sync → 바뀐 곳 테스트 → build → 리소스·기록 확인 → 통과 기록
+//   land                          워크트리에서: 번호표·잠금 → 확인 → main에 --no-ff 병합 → push → 정리
+//   preview [--release]           워크트리에서: 미리 보기 자리(wt-1~wt-6) 받기·돌려주기
+//   overlay [대상 --arg … --env K=V --clear | 대상 --promote '<JSON>' | promote]   세션별 로컬 기록
+//   status                        작업·대기·잠금·자리·남은 폴더
+//   drop [브랜치] [--force]         작업 버리기
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, readdirSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs';
+import { connect } from 'node:net';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { branchAssetsPending, pruneBranchAssets } from '../assets/cli.mjs';
+import { assetHome } from '../assets/paths.mjs';
+import { contentFolders } from '../test/projects.mjs';
+import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
+import { canSkipRetest, testPlan } from './scope.mjs';
+import {
+  BRANCH_PATTERN, SLOT_COUNT, appendLog, branchOf, branchSlug, claimSlot, git, leaveQueue, listSlots, mainRootOf, readCheck,
+  readJson, readQueue, readTasks, releaseSlot, removeCheck, slotOf, stateDir, takeTicket, topLevel, topicOf, tryGit, tryLock,
+  updateTasks, worktreesHome, writeCheck,
+} from './state.mjs';
+
+/** main을 바꿀 때 붙이는 환경 변수. .githooks/reference-transaction이 이것 없이는 main을 못 바꾸게 한다 */
+export const LAND_ENV = { GAMEBLOG_LAND: '1' };
+/** 아직 반영하지 않았을 때(차례를 기다림)의 종료 코드 */
+export const EXIT_WAIT = 75;
+
+export class TaskError extends Error {}
+const fail = (message) => {
+  throw new TaskError(message);
+};
+
+const samePath = (a, b) => {
+  const [x, y] = [resolve(a), resolve(b)];
+  return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y;
+};
+const isInside = (file, dir) => {
+  const rel = relative(resolve(dir), resolve(file));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+
+/** 명령이 도는 자리: { top, mainRoot, dir, branch } */
+function context(cwd) {
+  const top = topLevel(cwd);
+  const mainRoot = mainRootOf(cwd);
+  return { top, mainRoot, dir: stateDir(cwd), branch: branchOf(top) };
+}
+
+function requireWorktree(ctx) {
+  if (samePath(ctx.top, ctx.mainRoot) || !ctx.branch || ctx.branch === 'main') {
+    fail('작업 브랜치 워크트리에서 돌립니다. 새 작업은 원래 폴더에서 npm run task:start -- feature/<주제>');
+  }
+}
+
+const hasOrigin = (mainRoot) => tryGit(['remote', 'get-url', 'origin'], mainRoot) !== null;
+const revParse = (ref, cwd) => tryGit(['rev-parse', '--verify', '-q', `${ref}^{commit}`], cwd);
+const isAncestor = (a, b, cwd) => tryGit(['merge-base', '--is-ancestor', a, b], cwd) !== null;
+const changedFiles = (from, to, cwd) => {
+  const out = git(['diff', '--name-only', from, to], cwd);
+  return out === '' ? [] : out.split('\n');
+};
+const dirtyFiles = (cwd, { untracked = true } = {}) => {
+  const out = git(['status', '--porcelain', ...(untracked ? [] : ['--untracked-files=no'])], cwd);
+  return out === '' ? [] : out.split('\n').map((line) => line.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
+};
+
+function fetchOrigin(mainRoot) {
+  if (!hasOrigin(mainRoot)) return;
+  try {
+    git(['fetch', '--quiet', 'origin'], mainRoot);
+  } catch (error) {
+    fail(`git fetch origin에 실패했습니다: ${error.message}`);
+  }
+}
+
+/** 원래 폴더의 main을 origin/main으로 빨리 감는다 (도구 밖에서 반영된 커밋). main에 푸시 안 한 커밋이 있으면 멈춘다 */
+function catchUpMain(mainRoot) {
+  const main = revParse('main', mainRoot);
+  const origin = revParse('origin/main', mainRoot);
+  if (!origin || origin === main) return main;
+  if (isAncestor(origin, main, mainRoot)) fail('원래 폴더의 main에 푸시 안 한 커밋이 있습니다. 사용자에게 알리고 멈춥니다 (git log origin/main..main)');
+  if (!isAncestor(main, origin, mainRoot)) fail('원래 폴더의 main과 origin/main이 갈라졌습니다. 사용자에게 알리고 멈춥니다');
+  if (branchOf(mainRoot) !== 'main') fail('원래 폴더가 main이 아닙니다. 사용자에게 알리고 멈춥니다');
+  git(['merge', '--ff-only', '--quiet', 'origin/main'], mainRoot, { env: LAND_ENV });
+  return origin;
+}
+
+// ---------- node_modules 정션 (M14) ----------
+
+function isLink(path) {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** 링크만 지운다 (가리키는 폴더는 그대로) */
+function removeLink(path) {
+  if (!isLink(path)) return false;
+  try {
+    unlinkSync(path);
+  } catch {
+    rmdirSync(path);
+  }
+  return true;
+}
+
+function linkModules(mainRoot, worktree) {
+  const target = join(mainRoot, 'node_modules');
+  const link = join(worktree, 'node_modules');
+  if (!existsSync(target) || existsSync(link)) return false;
+  symlinkSync(target, link, 'junction');
+  return true;
+}
+
+const lockBlob = (ref, cwd) => tryGit(['rev-parse', `${ref}:package-lock.json`], cwd);
+
+/** 브랜치의 package-lock.json이 main과 다르면 정션을 떼고, 같아졌으면 다시 건다 */
+function syncModules(ctx, log) {
+  const link = join(ctx.top, 'node_modules');
+  const same = lockBlob('HEAD', ctx.top) === lockBlob('main', ctx.mainRoot);
+  if (!same && isLink(link)) {
+    removeLink(link);
+    log('의존성(package-lock.json)이 main과 달라 공용 node_modules 정션을 뗐습니다. 다음: 이 워크트리에서 npm ci (2분을 넘길 수 있어 백그라운드로)');
+    return 'own';
+  }
+  if (same && !existsSync(link) && linkModules(ctx.mainRoot, ctx.top)) log('node_modules 정션을 다시 걸었습니다.');
+  return same ? 'shared' : 'own';
+}
+
+// ---------- start ----------
+
+export function startTask({ branch, cwd = process.cwd(), now = Date.now(), log = console.log } = {}) {
+  if (!branch || !BRANCH_PATTERN.test(branch)) fail('사용법: npm run task:start -- <feature|fix|docs>/<주제> (주제는 소문자·숫자·-)');
+  const mainRoot = mainRootOf(cwd);
+  const dir = stateDir(mainRoot);
+  fetchOrigin(mainRoot);
+  const lock = tryLock(join(dir, 'lock'), { branch: 'task:start' });
+  try {
+    if (lock.release) catchUpMain(mainRoot);
+    else if (revParse('origin/main', mainRoot) && !isAncestor('main', 'origin/main', mainRoot)) fail('원래 폴더의 main에 푸시 안 한 커밋이 있습니다. 사용자에게 알리고 멈춥니다');
+  } finally {
+    lock.release?.();
+  }
+  const path = join(worktreesHome(mainRoot), topicOf(branch));
+  if (existsSync(path)) fail(`${path}가 이미 있습니다. npm run task:status로 남은 작업을 봅니다`);
+  if (revParse(`refs/heads/${branch}`, mainRoot)) fail(`${branch} 브랜치가 이미 있습니다`);
+  git(['worktree', 'add', '--quiet', path, '-b', branch, 'main'], mainRoot);
+  const linked = linkModules(mainRoot, path);
+  updateTasks(dir, (tasks) => {
+    tasks[branch] = { path, startedAt: now };
+  });
+  log(`${branch} → ${path}${linked ? ' (node_modules 정션)' : ''}`);
+  log('워크트리 경로에서 고치고 경로를 골라 커밋한 뒤 npm run task:check (백그라운드로), npm run task:land');
+  return { path, branch };
+}
+
+// ---------- sync ----------
+
+/** 다른 진행 중 브랜치와 미리 합쳐 보고 부딪힐 파일: [{ branch, files }] */
+function overlaps(ctx) {
+  const found = [];
+  for (const other of Object.keys(readTasks(ctx.dir))) {
+    if (other === ctx.branch || !revParse(`refs/heads/${other}`, ctx.top)) continue;
+    try {
+      git(['merge-tree', '--write-tree', '--name-only', '--no-messages', 'HEAD', other], ctx.top);
+    } catch (error) {
+      if (error.status !== 1) continue;
+      const files = error.stdout.trim().split('\n').slice(1).filter(Boolean);
+      if (files.length > 0) found.push({ branch: other, files });
+    }
+  }
+  return found;
+}
+
+export function syncTask({ cwd = process.cwd(), log = console.log } = {}) {
+  const ctx = context(cwd);
+  requireWorktree(ctx);
+  const dirty = dirtyFiles(ctx.top);
+  if (dirty.length > 0) fail(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}. 경로를 골라 커밋하거나 되돌린 뒤 다시 합니다`);
+  fetchOrigin(ctx.mainRoot);
+  const main = revParse('main', ctx.mainRoot);
+  const origin = revParse('origin/main', ctx.mainRoot);
+  // 원래 폴더의 main이 뒤처졌으면(도구 밖에서 반영됨) origin/main을 기준으로 삼는다. land가 main을 따라잡게 한다.
+  const base = origin && origin !== main && isAncestor(main, origin, ctx.mainRoot) ? origin : main;
+  let merged = false;
+  if (!isAncestor(base, 'HEAD', ctx.top)) {
+    try {
+      git(['merge', '--no-edit', '--quiet', base], ctx.top);
+      merged = true;
+    } catch {
+      const conflicts = git(['diff', '--name-only', '--diff-filter=U'], ctx.top).split('\n').filter(Boolean);
+      appendLog(join(ctx.dir, 'conflicts.log'), `${ctx.branch} sync ${conflicts.join(' ')}`);
+      fail(`main과 부딪혔습니다: ${conflicts.join(', ')}. 이 워크트리에서 풀고(git add <경로>, git commit) 다시 npm run task:sync`);
+    }
+  }
+  const modules = syncModules(ctx, log);
+  const ahead = overlaps(ctx);
+  for (const item of ahead) log(`미리 알림: ${item.branch}와 ${item.files.join(', ')}가 부딪힐 수 있습니다 (나중에 반영하는 쪽이 sync에서 풉니다)`);
+  log(merged ? `main(${base.slice(0, 7)})을 병합했습니다` : `이미 최신 main(${base.slice(0, 7)}) 위에 있습니다`);
+  return { base, merged, modules, overlaps: ahead };
+}
+
+// ---------- check ----------
+
+function npmRunner(args, cwd) {
+  return spawnSync('npm', args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' }).status;
+}
+
+export function checkTask({
+  cwd = process.cwd(),
+  allowLocal = false,
+  runner = npmRunner,
+  folders = contentFolders(),
+  assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
+  now = Date.now(),
+  log = console.log,
+} = {}) {
+  const { base } = syncTask({ cwd, log });
+  const ctx = context(cwd);
+  const files = changedFiles(base, 'HEAD', ctx.top);
+  const plan = testPlan(files, folders);
+  if (plan.kind === 'none') fail('main과 다른 변경이 없습니다');
+  const pending = pendingPromotes(ctx.dir, ctx.branch);
+  if (pending.length > 0) {
+    fail(`버전 파일에 반영하지 않은 세션별 기록이 있습니다: ${pending.map((item) => `${item.file} ${item.count}건`).join(', ')}. npm run task:overlay -- promote 뒤 그 파일을 커밋합니다`);
+  }
+  const local = assetsPending(ctx.top, ctx.branch);
+  if (local.length > 0 && !allowLocal) {
+    fail(`이 브랜치의 리소스 시험 자리에 확정 안 한 파일이 있습니다: ${local.join(', ')}. 사용자에게 확정할지 묻고, 확정(npm run assets:promote)하거나 사용자가 남기기로 하면 --allow-local`);
+  }
+  const testArgs = plan.kind === 'all' ? ['test'] : ['run', 'test:only', ...plan.names];
+  log(`테스트: npm ${testArgs.join(' ')}`);
+  if (runner(testArgs, ctx.top) !== 0) fail('테스트가 실패했습니다');
+  log('빌드: npm run build');
+  if (runner(['run', 'build'], ctx.top) !== 0) fail('빌드가 실패했습니다');
+  const record = { branch: ctx.branch, head: revParse('HEAD', ctx.top), main: base, files, plan, at: now };
+  writeCheck(ctx.dir, ctx.branch, record);
+  log(`통과: ${record.head.slice(0, 7)} (main ${base.slice(0, 7)} 위). 다음은 npm run task:land`);
+  return record;
+}
+
+// ---------- land ----------
+
+/** 포트에 서버가 떠 있는지 */
+export function portInUse(port, host = '127.0.0.1') {
+  return new Promise((done) => {
+    const socket = connect({ port, host });
+    const finish = (used) => {
+      socket.destroy();
+      done(used);
+    };
+    socket.setTimeout(400, () => finish(false));
+    socket.once('connect', () => finish(true));
+    socket.once('error', () => finish(false));
+  });
+}
+
+/** 잠금 안에서 main에 병합하고 푸시한다. 병합 커밋 */
+function landLocked(ctx, record, folders, log) {
+  fetchOrigin(ctx.mainRoot);
+  const tip = catchUpMain(ctx.mainRoot);
+  if (record.main !== tip) {
+    const theirs = changedFiles(record.main, tip, ctx.mainRoot);
+    if (!canSkipRetest(record.files, theirs, folders)) {
+      fail(`check 뒤 main에 함께 쓰는 곳이나 같은 폴더의 변경이 들어왔습니다 (${theirs.slice(0, 5).join(', ')}${theirs.length > 5 ? ' …' : ''}). npm run task:check를 다시`);
+    }
+    log(`check 뒤 들어온 main 변경이 서로 다른 곳이라 다시 테스트하지 않습니다 (${theirs.length}개 파일)`);
+  }
+  try {
+    git(['merge-tree', '--write-tree', '--no-messages', 'main', ctx.branch], ctx.mainRoot);
+  } catch (error) {
+    if (error.status !== 1) throw error;
+    fail('main과 부딪힙니다. npm run task:sync로 이 워크트리에서 풀고 check를 다시');
+  }
+  if (branchOf(ctx.mainRoot) !== 'main') fail('원래 폴더가 main이 아닙니다. 사용자에게 알리고 멈춥니다');
+  const dirty = dirtyFiles(ctx.mainRoot, { untracked: false });
+  const touched = git(['diff', '--name-only', `${tip}...${ctx.branch}`], ctx.mainRoot).split('\n').filter(Boolean);
+  const overlap = dirty.filter((file) => touched.includes(file));
+  if (overlap.length > 0) fail(`원래 폴더에 커밋 안 한 변경이 있고 이 병합과 겹칩니다: ${overlap.join(', ')}. 사용자에게 알리고 멈춥니다`);
+  if (dirty.length > 0) log(`알림: 원래 폴더에 커밋 안 한 변경이 있습니다 (이 병합과 겹치지 않아 그대로 둡니다): ${dirty.join(', ')}`);
+  try {
+    git(['merge', '--no-ff', '--no-edit', '--quiet', '-m', `Merge branch '${ctx.branch}'`, ctx.branch], ctx.mainRoot, { env: LAND_ENV });
+  } catch (error) {
+    tryGit(['merge', '--abort'], ctx.mainRoot, { env: LAND_ENV });
+    fail(`main에 병합하지 못했습니다: ${error.message}`);
+  }
+  const merge = revParse('main', ctx.mainRoot);
+  if (hasOrigin(ctx.mainRoot)) {
+    try {
+      git(['push', '--quiet', 'origin', 'main'], ctx.mainRoot, { env: LAND_ENV });
+    } catch (error) {
+      git(['reset', '--keep', tip], ctx.mainRoot, { env: LAND_ENV });
+      fail(`push가 거절되어 main을 되돌렸습니다: ${error.message}`);
+    }
+  }
+  return merge;
+}
+
+export async function landTask({
+  cwd = process.cwd(),
+  folders = contentFolders(),
+  checkPort = portInUse,
+  cleanupMode = 'auto',
+  log = console.log,
+} = {}) {
+  const ctx = context(cwd);
+  requireWorktree(ctx);
+  const head = revParse('HEAD', ctx.top);
+  let merge = null;
+  if (!isAncestor(head, 'main', ctx.mainRoot)) {
+    const record = readCheck(ctx.dir, ctx.branch);
+    if (!record || record.head !== head) fail('이 커밋으로 통과한 check가 없습니다. npm run task:check를 다시 (백그라운드로)');
+    const dirty = dirtyFiles(ctx.top);
+    if (dirty.length > 0) fail(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}`);
+    const ticket = takeTicket(ctx.dir, ctx.branch);
+    if (ticket.position > 0) {
+      log(`아직 반영하지 않았습니다: ${ticket.position + 1}번째 차례입니다 (앞: ${ticket.ahead.join(', ')}). 조금 뒤 npm run task:land를 다시`);
+      return { waiting: ticket.position };
+    }
+    const lock = tryLock(join(ctx.dir, 'lock'), { branch: ctx.branch });
+    if (!lock.release) {
+      log(`아직 반영하지 않았습니다: ${lock.holder?.branch ?? '다른 작업'}이 반영하는 중입니다. 조금 뒤 npm run task:land를 다시`);
+      return { waiting: 'lock' };
+    }
+    try {
+      merge = landLocked(ctx, record, folders, log);
+    } finally {
+      lock.release();
+      leaveQueue(ctx.dir, ctx.branch);
+    }
+    log(`${ctx.branch}를 main에 병합하고 푸시했습니다 (${merge.slice(0, 7)})`);
+  } else {
+    log(`${ctx.branch}는 이미 main에 들어 있습니다. 정리만 합니다`);
+  }
+  const cleaned = await cleanupTask(ctx, { checkPort, mode: cleanupMode, deleteBranch: 'merged', log });
+  return { merge, cleaned };
+}
+
+// ---------- 정리 ----------
+
+/** 워크트리와 브랜치를 지운다. 정션은 먼저 떼어 원래 폴더 node_modules를 지키고, 폴더가 쥐여 있으면 몇 번 다시 해 본다 */
+export function removeWorktree(mainRoot, path, branch, { force = false, deleteBranch = 'merged', tries = 1, waitMs = 500 } = {}) {
+  removeLink(join(path, 'node_modules'));
+  if (!existsSync(join(mainRoot, 'node_modules')) && existsSync(join(mainRoot, 'package.json'))) {
+    // 정션이 아닌 것을 지웠을 리는 없지만, 원래 폴더 모듈이 없으면 알려 둔다.
+    appendLog(join(stateDir(mainRoot), 'cleanup.log'), `경고: ${join(mainRoot, 'node_modules')}가 없습니다`);
+  }
+  let removed = !existsSync(path);
+  for (let attempt = 0; !removed && attempt < tries; attempt++) {
+    if (attempt > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+    if (tryGit(['worktree', 'remove', ...(force ? ['--force'] : []), path], mainRoot) !== null) removed = true;
+    else if (existsSync(path) && readdirSync(path).length === 0) {
+      try {
+        rmdirSync(path);
+        removed = true;
+      } catch {
+        // 아직 쥐여 있다
+      }
+    }
+  }
+  tryGit(['worktree', 'prune'], mainRoot);
+  let branchDeleted = false;
+  if (deleteBranch && removed) branchDeleted = tryGit(['branch', deleteBranch === 'force' ? '-D' : '-d', branch], mainRoot) !== null;
+  return { removed, branchDeleted };
+}
+
+async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = false, log }) {
+  const slot = slotOf(ctx.dir, ctx.branch);
+  if (slot && (await checkPort(slot.port))) {
+    log(`미리 보기 자리 wt-${slot.n}(포트 ${slot.port})의 서버가 아직 켜져 있어 정리를 미룹니다. preview_stop 한 뒤 같은 명령을 다시`);
+    return false;
+  }
+  releaseSlot(ctx.dir, ctx.branch);
+  removeOverlay(ctx.dir, ctx.branch);
+  removeCheck(ctx.dir, ctx.branch);
+  leaveQueue(ctx.dir, ctx.branch);
+  // 워크트리가 이미 없어도 되게 원래 폴더 기준으로 본다 (main의 목록·리소스 자리는 원래 폴더에 있다).
+  const left = pruneBranchAssets({ root: ctx.mainRoot, home: assetHome({ root: ctx.mainRoot }), branch: ctx.branch });
+  if (left.length > 0) log(`리소스 브랜치 자리에 병합 안 된 파일이 남아 지우지 않았습니다: ${left.join(', ')}`);
+  removeLink(join(ctx.top, 'node_modules'));
+  updateTasks(ctx.dir, (tasks) => {
+    delete tasks[ctx.branch];
+  });
+  const options = { force, deleteBranch };
+  // 이 프로세스(와 npm)가 워크트리 안에서 돌면 Windows는 그 폴더를 지우지 못한다: 따로 떨어진 프로세스가 끝나기를 기다려 지운다.
+  if (mode === 'detached' || (mode === 'auto' && isInside(process.cwd(), ctx.top))) {
+    const script = fileURLToPath(new URL('./cleanup.mjs', import.meta.url));
+    const child = spawn(process.execPath, [script, ctx.mainRoot, ctx.top, ctx.branch, JSON.stringify(options)], {
+      cwd: ctx.mainRoot,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.unref();
+    log(`워크트리(${ctx.top})와 브랜치는 이 명령이 끝난 뒤 지웁니다. 결과는 npm run task:status`);
+    return true;
+  }
+  const result = removeWorktree(ctx.mainRoot, ctx.top, ctx.branch, { ...options, tries: 3 });
+  log(result.removed ? `워크트리를 지웠습니다${result.branchDeleted ? ', 브랜치도 지웠습니다' : ''}` : `워크트리를 지우지 못했습니다: ${ctx.top}`);
+  return result.removed;
+}
+
+// ---------- drop ----------
+
+export async function dropTask({ branch, cwd = process.cwd(), force = false, checkPort = portInUse, cleanupMode = 'auto', log = console.log } = {}) {
+  const here = context(cwd);
+  const name = branch ?? here.branch;
+  if (!name || name === 'main') fail('사용법: npm run task:drop -- [브랜치] [--force]');
+  const task = readTasks(here.dir)[name];
+  const top = task?.path ?? (here.branch === name ? here.top : join(worktreesHome(here.mainRoot), topicOf(name)));
+  const ctx = { ...here, top, branch: name };
+  if (existsSync(top) && !force) {
+    const dirty = dirtyFiles(top);
+    if (dirty.length > 0) fail(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}. 버리려면 --force`);
+  }
+  return cleanupTask(ctx, { checkPort, mode: cleanupMode, deleteBranch: force ? 'force' : 'merged', force, log });
+}
+
+// ---------- preview ----------
+
+export async function previewTask({ cwd = process.cwd(), release = false, checkPort = portInUse, log = console.log } = {}) {
+  const ctx = context(cwd);
+  requireWorktree(ctx);
+  if (release) {
+    const slot = slotOf(ctx.dir, ctx.branch);
+    if (!slot) return log('가진 미리 보기 자리가 없습니다'), null;
+    if (await checkPort(slot.port)) fail(`wt-${slot.n} 서버가 켜져 있습니다. preview_stop 한 뒤 다시`);
+    releaseSlot(ctx.dir, ctx.branch);
+    log(`wt-${slot.n}을 돌려주었습니다`);
+    return slot;
+  }
+  const slot = claimSlot(ctx.dir, ctx.branch, ctx.top);
+  if (!slot) {
+    const used = listSlots(ctx.dir).map((item) => `wt-${item.n} ${item.branch}`).join(', ');
+    fail(`빈 미리 보기 자리가 없습니다 (${used}). npm run task:status로 버려진 자리를 봅니다`);
+  }
+  log(`미리 보기 자리 wt-${slot.n} → http://localhost:${slot.port}/  (앱에서 preview_start {name: "wt-${slot.n}"})`);
+  const run = effectiveRun(ctx.dir, ctx.branch, 'launch');
+  if (run.args.length > 0 || Object.keys(run.env).length > 0) log(`이 브랜치 기록: 인자 ${JSON.stringify(run.args)}, 환경 변수 ${JSON.stringify(run.env)}`);
+  return slot;
+}
+
+// ---------- overlay ----------
+
+export function overlayTask({ cwd = process.cwd(), argv = [], log = console.log } = {}) {
+  const ctx = context(cwd);
+  requireWorktree(ctx);
+  const [first, ...rest] = argv;
+  if (!first) {
+    for (const name of Object.keys(TARGETS)) {
+      const overlay = readOverlay(ctx.dir, ctx.branch, name);
+      log(`${name} (${TARGETS[name].file}): run 인자 ${JSON.stringify(overlay.run.args)}, 환경 변수 ${JSON.stringify(overlay.run.env)}, promote ${overlay.promote.length}건`);
+    }
+    return null;
+  }
+  if (first === 'promote') {
+    const changed = promoteOverlay(ctx.dir, ctx.branch, ctx.top);
+    log(changed.length > 0 ? `반영했습니다: ${changed.join(', ')}. git add ${changed.join(' ')} 하고 커밋합니다` : '반영할 기록이 없습니다');
+    return changed;
+  }
+  if (!TARGETS[first]) fail(`모르는 대상: ${first}. 사용법: npm run task:overlay -- [${Object.keys(TARGETS).join('|')} --arg <값> --env <이름=값> --clear | <대상> --promote '<JSON>' | promote]`);
+  const args = [];
+  const env = {};
+  let clear = false;
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i];
+    if (flag === '--clear') clear = true;
+    else if (flag === '--arg') args.push(rest[++i]);
+    else if (flag === '--env') {
+      const [key, ...value] = String(rest[++i]).split('=');
+      env[key] = value.join('=');
+    } else if (flag === '--promote') {
+      let item;
+      try {
+        item = JSON.parse(rest[++i]);
+      } catch (error) {
+        fail(`--promote 뒤에는 JSON 항목을 줍니다: ${error.message}`);
+      }
+      addPromote(ctx.dir, ctx.branch, first, item);
+      log(`${first}: 병합 전에 반영할 항목을 적었습니다 (${item.name}). npm run task:overlay -- promote 뒤 커밋합니다`);
+    } else fail(`모르는 옵션: ${flag}`);
+  }
+  if (args.some((arg) => /^--(port|strictPort)\b/.test(arg))) fail('포트는 미리 보기 자리마다 고정이라 바꾸지 않습니다');
+  if (clear || args.length > 0 || Object.keys(env).length > 0) {
+    const overlay = setRun(ctx.dir, ctx.branch, first, { args, env, clear });
+    log(`${first} run: 인자 ${JSON.stringify(overlay.run.args)}, 환경 변수 ${JSON.stringify(overlay.run.env)}. 자기 미리 보기 서버만 다시 띄웁니다`);
+  }
+  return readOverlay(ctx.dir, ctx.branch, first);
+}
+
+// ---------- status ----------
+
+export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, log = console.log } = {}) {
+  const mainRoot = mainRootOf(cwd);
+  const dir = stateDir(mainRoot);
+  const tasks = readTasks(dir);
+  const registered = git(['worktree', 'list', '--porcelain'], mainRoot)
+    .split('\n')
+    .filter((line) => line.startsWith('worktree '))
+    .map((line) => resolve(line.slice('worktree '.length)));
+  log('진행 중인 작업:');
+  if (Object.keys(tasks).length === 0) log('  없음');
+  for (const [branch, task] of Object.entries(tasks)) {
+    const check = readCheck(dir, branch);
+    const head = revParse(`refs/heads/${branch}`, mainRoot);
+    const state = !existsSync(task.path) ? '폴더 없음 (task:drop)' : !check ? 'check 전' : check.head === head ? 'check 통과' : 'check 뒤 커밋 있음';
+    const slot = slotOf(dir, branch);
+    log(`  ${branch}  ${task.path}  ${state}${slot ? `  wt-${slot.n}` : ''}`);
+  }
+  const queue = readQueue(dir);
+  if (queue.length > 0) log(`대기: ${queue.map((ticket) => ticket.branch).join(' → ')}`);
+  const lock = readJson(join(dir, 'lock'), null);
+  if (lock) log(`반영 중: ${lock.branch} (pid ${lock.pid}, ${new Date(lock.at).toLocaleTimeString()})`);
+  log('미리 보기 자리:');
+  for (const slot of listSlots(dir)) {
+    if (slot.free) continue;
+    const gone = !existsSync(slot.worktree);
+    log(`  wt-${slot.n} (${slot.port})  ${slot.branch}${gone ? '  주인 워크트리 없음 (다음 받기 때 다시 준다)' : ''}${(await checkPort(slot.port)) ? '  켜짐' : ''}`);
+  }
+  const home = worktreesHome(mainRoot);
+  const leftovers = existsSync(home)
+    ? readdirSync(home, { withFileTypes: true })
+        .filter((item) => item.isDirectory())
+        .map((item) => join(home, item.name))
+        .filter((path) => !registered.some((known) => samePath(known, path)))
+    : [];
+  if (leftovers.length > 0) log(`git에 없는 남은 폴더 (비었는지 보고 사용자에게 알린다): ${leftovers.join(', ')}`);
+  const knownSlugs = new Set(Object.keys(tasks).map(branchSlug));
+  const strayOverlays = overlaySlugs(dir).filter((slug) => !knownSlugs.has(slug));
+  if (strayOverlays.length > 0) log(`작업 없는 세션별 기록: ${strayOverlays.join(', ')}`);
+  return { tasks, queue, lock, leftovers };
+}
+
+// ---------- 명령 ----------
+
+async function main(argv) {
+  const [command, ...rest] = argv;
+  const flag = (name) => rest.includes(name);
+  const positional = rest.filter((arg) => !arg.startsWith('--'));
+  switch (command) {
+    case 'start': return startTask({ branch: positional[0] });
+    case 'sync': return syncTask();
+    case 'check': return checkTask({ allowLocal: flag('--allow-local') });
+    case 'land': {
+      const result = await landTask();
+      if (result.waiting !== undefined) process.exitCode = EXIT_WAIT;
+      return result;
+    }
+    case 'preview': return previewTask({ release: flag('--release') });
+    case 'overlay': return overlayTask({ argv: rest });
+    case 'status': return statusTask();
+    case 'drop': return dropTask({ branch: positional[0], force: flag('--force') });
+    default:
+      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | land | preview [--release] | overlay … | status | drop [브랜치] [--force] (자리 ${SLOT_COUNT}개)`);
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main(process.argv.slice(2)).catch((error) => {
+    console.error(error instanceof TaskError ? error.message : error.stack ?? error);
+    process.exitCode = 1;
+  });
+}

@@ -18,8 +18,8 @@ export function contentFolders() {
   };
 }
 
-/** `test:only`로 고를 수 있는 프로젝트 이름. `layers`(계층 규칙)는 늘 함께 돈다. */
+/** `test:only`로 고를 수 있는 프로젝트 이름. `layers`(계층 규칙)는 늘 함께 돈다. `gitflow`는 병합 대기열 도구(tools/git/) */
 export function projectNames() {
   const { games, contents } = contentFolders();
-  return [...games, ...contents, 'shared'];
+  return [...games, ...contents, 'shared', 'gitflow'];
 }

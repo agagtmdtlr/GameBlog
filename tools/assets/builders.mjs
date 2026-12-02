@@ -5,9 +5,10 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, watch } from 'node:fs';
 import { join } from 'node:path';
+import { branchSlug } from '../git/state.mjs';
 import { writeLocal } from './local.mjs';
 import { readManifest } from './manifest.mjs';
-import { REPO_ROOT, assetHome } from './paths.mjs';
+import { REPO_ROOT, assetBranch, assetHome } from './paths.mjs';
 
 /** Blender 실행 파일: 환경 변수 BLENDER, 없으면 Windows 기본 설치 폴더의 가장 새 버전, 없으면 PATH의 blender */
 export function blenderPath(env = process.env) {
@@ -67,10 +68,13 @@ function sourcePaths(builder, home) {
   return paths;
 }
 
-/** 한 번 만들어 로컬 시험 자리에 넣는다. 다 만든 뒤에 옮겨 개발 서버가 반쯤 쓴 파일을 보지 않게 한다 */
-export function buildAsset(id, { home = assetHome(), root = REPO_ROOT } = {}) {
+/**
+ * 한 번 만들어 이 브랜치의 로컬 시험 자리에 넣는다. 다 만든 뒤에 옮겨 개발 서버가 반쯤 쓴 파일을 보지 않게 한다.
+ * 중간 결과도 브랜치마다 따로 둔다 (.assets/build/@<브랜치>/<이름>/, M12)
+ */
+export function buildAsset(id, { home = assetHome(), root = REPO_ROOT, branch = assetBranch({ root }) } = {}) {
   const builder = builderOf(id);
-  const temp = join(home, 'build', ...id.split('/'));
+  const temp = join(home, 'build', ...(branch ? [`@${branchSlug(branch)}`] : []), ...id.split('/'));
   mkdirSync(temp, { recursive: true });
   const out = join(temp, `result.${builder.ext}`);
   rmSync(out, { force: true });
@@ -79,17 +83,17 @@ export function buildAsset(id, { home = assetHome(), root = REPO_ROOT } = {}) {
   const result = spawnSync(program, args, { cwd: root, stdio: 'inherit' });
   if (result.error) throw new Error(`${program}을 실행하지 못했습니다: ${result.error.message}`);
   if (result.status !== 0 || !existsSync(out)) throw new Error(`${id}: 만들기 실패 (종료 코드 ${result.status})`);
-  const local = writeLocal(home, id, builder.ext, readFileSync(out));
+  const local = writeLocal(home, id, builder.ext, readFileSync(out), branch);
   console.log(`${id} → ${local.path} (${((Date.now() - started) / 1000).toFixed(1)}초)`);
   return local;
 }
 
 /** 입력이 바뀔 때마다 다시 만든다 (Ctrl+C로 끝낸다) */
-export function watchAsset(id, { home = assetHome(), root = REPO_ROOT } = {}) {
+export function watchAsset(id, { home = assetHome(), root = REPO_ROOT, branch = assetBranch({ root }) } = {}) {
   const builder = builderOf(id);
   const run = () => {
     try {
-      buildAsset(id, { home, root });
+      buildAsset(id, { home, root, branch });
     } catch (error) {
       console.error(error.message);
     }

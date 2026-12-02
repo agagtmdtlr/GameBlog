@@ -97,6 +97,16 @@ describe('튜닝 저장 미들웨어', () => {
     expect((await call(middleware, { headers: json, body: outside })).status).toBe(400);
   });
 
+  it('원래 폴더(main) 서버에서는 저장을 거절한다 (M9)', async () => {
+    const onMain = createTuningMiddleware(root, () => {}, { branchOf: () => 'main' });
+    const file = 'src/content/meadow/tuning.json';
+    const before = readFileSync(join(root, file), 'utf8');
+    const result = await call(onMain, { headers: json, body: JSON.stringify({ file, values: { grass: { saturation: 0.1 } } }) });
+    expect(result.status).toBe(409);
+    expect(result.body.error).toMatch(/task:preview/);
+    expect(readFileSync(join(root, file), 'utf8')).toBe(before);
+  });
+
   it('info는 작업 폴더를 알려 준다', async () => {
     const result = await call(middleware, { method: 'GET', url: '/__tuning/info' });
     expect(result).toEqual({ status: 200, body: { root } });

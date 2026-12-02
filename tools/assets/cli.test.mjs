@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { assetStatus, draftAsset, promoteAsset } from './cli.mjs';
+import { assetStatus, branchAssetsPending, draftAsset, promoteAsset, pruneBranchAssets } from './cli.mjs';
 import { findLocal, writeLocal } from './local.mjs';
 import { formatManifest, readManifest, sha256 } from './manifest.mjs';
 
@@ -38,8 +38,46 @@ describe('리소스 명령', { timeout: 30_000 }, () => {
     expect(ws.uploads[0]).toMatchObject({ bucket: 'gameblog-assets', key: file });
     expect(ws.uploads[0].headers['Cache-Control']).toContain('immutable');
     expect(readManifest(ws.manifestUrl).assets.character.file).toBe(file);
-    expect(findLocal(ws.home, 'character')).not.toBeNull();
+    // 공용 자리의 파일을 확정하면 그 브랜치 자리로 옮겨, 병합까지 남기되 다른 브랜치 서버에는 안 보이게 한다 (M12).
+    expect(result.spot).toBe('common');
+    expect(findLocal(ws.home, 'character')).toBeNull();
+    expect(findLocal(ws.home, 'character', 'feature/x')).not.toBeNull();
     expect(existsSync(join(ws.home, file))).toBe(true);
+  });
+
+  it('브랜치 자리: 브랜치 자리의 파일을 공용 자리보다 먼저 확정하고, 다른 브랜치 자리는 보지 않는다', async () => {
+    const ws = workspace('feature/x');
+    writeLocal(ws.home, 'character', 'glb', Buffer.from('common'));
+    writeLocal(ws.home, 'character', 'glb', Buffer.from('mine'), 'feature/x');
+    writeLocal(ws.home, 'other', 'png', Buffer.from('theirs'), 'feature/y');
+    const result = await promoteAsset({ id: 'character', ...ws });
+    expect(result.spot).toBe('branch');
+    expect(result.entry.file).toBe(`${sha256(Buffer.from('mine'))}.glb`);
+    expect(findLocal(ws.home, 'character')).not.toBeNull();
+    await expect(promoteAsset({ id: 'other', ...ws })).rejects.toThrow(/로컬 시험 자리/);
+    const status = assetStatus({ ...ws, main: null });
+    expect(status.local.map((item) => [item.spot, item.id])).toEqual([['branch', 'character'], ['common', 'character']]);
+    expect(status.otherSpots).toEqual([{ slug: 'feature--y', count: 1 }]);
+  });
+
+  it('상태: 리소스가 아닌 파일도 보여 준다', () => {
+    const ws = workspace('feature/x');
+    mkdirSync(join(ws.home, 'local', 'earphone', 'source'), { recursive: true });
+    writeFileSync(join(ws.home, 'local', 'earphone', 'source', 'WiredEarphone.blend'), 'x');
+    writeFileSync(join(ws.home, 'local', 'earphone', 'copyright.txt'), 'x');
+    expect(assetStatus({ ...ws, main: null }).unknown).toEqual(['earphone/copyright.txt', 'earphone/source/WiredEarphone.blend']);
+  });
+
+  it('확정 안 한 브랜치 자리 파일과, 병합 뒤 브랜치 자리 치우기', async () => {
+    const ws = workspace('feature/x');
+    writeLocal(ws.home, 'character', 'glb', Buffer.from('legs'), 'feature/x');
+    writeLocal(ws.home, 'wip', 'png', Buffer.from('wip'), 'feature/x');
+    expect(branchAssetsPending({ ...ws, branch: 'feature/x' })).toEqual(['character.glb', 'wip.png']);
+    const { entry } = await promoteAsset({ id: 'character', ...ws });
+    expect(branchAssetsPending({ ...ws, branch: 'feature/x' })).toEqual(['wip.png']);
+    expect(pruneBranchAssets({ ...ws, branch: 'feature/x', main: { assets: { character: entry } } })).toEqual(['wip.png']);
+    expect(findLocal(ws.home, 'character', 'feature/x')).toBeNull();
+    expect(findLocal(ws.home, 'wip', 'feature/x')).not.toBeNull();
   });
 
   it('main에서는 확정·초안을 거절한다 (원래 폴더의 목록이 커밋 안 된 채 바뀌지 않게)', async () => {
@@ -66,8 +104,8 @@ describe('리소스 명령', { timeout: 30_000 }, () => {
     writeFileSync(file, 'grass');
     expect(draftAsset({ id: 'meadow/grass', path: file, ...ws }).created).toBe(true);
     expect(readManifest(ws.manifestUrl).assets['meadow/grass']).toEqual({ draft: true, kind: 'texture', ext: 'png' });
-    expect(readFileSync(findLocal(ws.home, 'meadow/grass').path, 'utf8')).toBe('grass');
-    expect(assetStatus({ ...ws, main: null }).local).toMatchObject([{ id: 'meadow/grass', state: 'draft' }]);
+    expect(readFileSync(findLocal(ws.home, 'meadow/grass', 'feature/x').path, 'utf8')).toBe('grass');
+    expect(assetStatus({ ...ws, main: null }).local).toMatchObject([{ id: 'meadow/grass', state: 'draft', spot: 'branch' }]);
     await promoteAsset({ id: 'meadow/grass', ...ws });
     expect(readManifest(ws.manifestUrl).assets['meadow/grass'].draft).toBeUndefined();
   });
@@ -79,8 +117,8 @@ describe('리소스 명령', { timeout: 30_000 }, () => {
     const { entry } = await promoteAsset({ id: 'character', ...ws });
     const main = { assets: { character: entry } };
     const status = assetStatus({ ...ws, main, prune: true });
-    expect(status.pruned).toEqual(['character']);
+    expect(status.pruned).toEqual(['@feature--x/character']);
     expect(status.local.map((item) => [item.id, item.state])).toEqual([['other', 'unlisted']]);
-    expect(findLocal(ws.home, 'character')).toBeNull();
+    expect(findLocal(ws.home, 'character', 'feature/x')).toBeNull();
   });
 });

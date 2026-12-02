@@ -73,10 +73,14 @@ const send = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
+/** 원래 폴더(main) 서버에서 저장을 거절할 때의 안내 (docs/analysis/gitFlow.md M9) */
+export const MAIN_REFUSED = '원래 폴더(main) 개발 서버에서는 tuning.json에 저장하지 않습니다 (커밋 안 한 변경이 main 폴더에 남아 다른 세션의 병합을 막습니다). 작업 워크트리의 미리 보기 자리(npm run task:preview)에서 저장합니다';
+
 /**
  * 연결(connect) 미들웨어. `onWrite(absolutePath)`는 파일을 쓰기 직전에 부른다 (플러그인이 그 파일의 HMR을 건너뛰게).
+ * `branchOf()`가 'main'이면(원래 폴더 서버) 저장을 거절한다. 리소스 확정의 main 거절과 같다.
  */
-export function createTuningMiddleware(root, onWrite = () => {}) {
+export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = () => null } = {}) {
   return async (req, res, next) => {
     const path = (req.url ?? '').split('?')[0];
     if (path !== SAVE_PATH && path !== INFO_PATH) return next();
@@ -86,6 +90,7 @@ export function createTuningMiddleware(root, onWrite = () => {}) {
       return send(res, 200, { root: resolve(root) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'POST만 받는다' });
+    if (branchOf() === 'main') return send(res, 409, { error: MAIN_REFUSED });
     if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
       return send(res, 415, { error: 'application/json만 받는다' });
     }

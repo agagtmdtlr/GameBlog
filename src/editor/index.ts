@@ -8,12 +8,13 @@
  * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?game=`이나 `?scene=`이고,
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
+import { storageKey } from '../lib/storage/namespace';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel } from './panel';
 import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState } from './state';
 import './editor.css';
 
-const WIDTH_KEY = 'gameblog.tuningEditor.width';
+const WIDTH_KEY = storageKey('gameblog.tuningEditor.width');
 const TOGGLE_KEY = 'Backquote';
 const PAGE_KEYS: Record<string, number> = { BracketLeft: -1, BracketRight: 1, PageUp: -1, PageDown: 1 };
 

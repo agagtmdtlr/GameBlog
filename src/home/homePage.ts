@@ -1,3 +1,4 @@
+import { storageKey } from '../lib/storage/namespace';
 import { showCardList } from './cardListPage';
 import { showComicPage } from './comicPage';
 import { showHandheld } from './handheldPage';
@@ -20,7 +21,7 @@ const SHOW_VIEW: Record<HomeView, (root: HTMLElement) => () => void> = {
 
 const nextView = (view: HomeView): HomeView => VIEW_ORDER[(VIEW_ORDER.indexOf(view) + 1) % VIEW_ORDER.length];
 
-const VIEW_KEY = 'gameblog.homeView';
+const VIEW_KEY = storageKey('gameblog.homeView');
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
