@@ -34,26 +34,32 @@ import { windowLightMask } from './windowLight';
  */
 export const CLOCK = {
   /**
-   * 놓을 자리 후보: 게임기 가운데 기준 책상(바닥) 위 눕힌 판의 x·y, 돌린 각(시계 반대, 앞면이 화면 가운데 쪽을 보게), 크기 배율.
-   * 화면 크기가 바뀔 때마다 앞에서부터 몸체가 화면 안(가장자리 `margin` 안쪽)에 다 들어오는 첫 자리를 고르고 (`place`),
-   * 그런 자리가 없으면 숫자 창만이라도 다 보이는 첫 자리를 고른다 (몸체는 다른 소품처럼 화면 가장자리에 걸친다).
-   * 넓은 화면은 게임기 왼쪽 아래, 좁아지면 더 작게 게임기 왼쪽 아래 앞으로, 게임기가 화면 가로를 채우는 세로 휴대폰은 게임기 아래 앞 책상,
-   * 아래 책상이 거의 안 보이는 세로 태블릿(3:4 안팎)은 게임기 너머 책상이다. 비율 0.42~2.4에서 게임기·키보드·잡지·디스크와 겹쳐 보이지 않게 골랐다.
+   * 놓을 자리 후보: 게임기 가운데 기준 책상(바닥) 위 눕힌 판의 x·y, 돌린 각(시계 반대, 앞면이 화면 가운데 쪽을 보게), 크기 배율,
+   * 곁에 둔 물컵(`deskGlass.ts`, 2026-12-03 사용자 요청)의 자리 `glass`(시계 좌표, 배율 전. 시계와 함께 돌고 커진다).
+   * 화면 크기가 바뀔 때마다 앞에서부터 시계 몸체가 화면 안(가장자리 `margin` 안쪽)에 다 들어오고 물컵 가운데 기둥(바닥·입)도 보이는 첫 자리를 고르고 (`place`),
+   * 없으면 시계 숫자 창과 물컵 기둥이 보이는 첫 자리, 그것도 없으면 숫자 창만이라도 보이는 첫 자리를 고른다 (몸체는 다른 소품처럼 화면 가장자리에 걸친다).
+   * 넓은 화면은 게임기 왼쪽 아래(컵은 시계 뒤 조금 왼쪽), 좁아질수록 더 작게, 세로 휴대폰은 게임기 아래 앞 책상,
+   * 아래 책상이 거의 안 보이는 세로 화면(9:16~0.85)은 게임기 너머 오른쪽 책상이다(컵은 시계 왼쪽 뒤).
+   * 비율 0.46~2.4에서 시계·컵이 게임기·키보드·잡지·디스크와 겹쳐 보이지 않고, 컵이 숫자 창을 가리지 않고, 위쪽 가운데 ⚙ 버튼을 가리지 않게
+   * 개발 서버의 실제 카메라로 비춰 보며 골랐다.
    */
   spots: [
-    // 16:9 안팎
-    { x: -0.98, y: -0.78, turn: 0.32, scale: 1 },
-    // 3:2, 4:3
-    { x: -0.86, y: -0.86, turn: 0.3, scale: 0.92 },
-    { x: -0.74, y: -0.9, turn: 0.3, scale: 0.78 },
-    { x: -0.68, y: -0.92, turn: 0.3, scale: 0.68 },
+    // 16:9보다 넓은 화면
+    { x: -1.02, y: -0.84, turn: 0.32, scale: 0.9, glass: { x: -0.4, y: 0.95 } },
+    // 16:10, 3:2
+    { x: -0.78, y: -0.9, turn: 0.32, scale: 0.8, glass: { x: -0.4, y: 0.95 } },
+    // 4:3 안팎
+    { x: -0.9, y: -0.96, turn: 0.05, scale: 0.7, glass: { x: 0, y: 0.95 } },
+    { x: -0.75, y: -0.96, turn: 0.05, scale: 0.7, glass: { x: -0.1, y: 0.95 } },
+    { x: -0.72, y: -0.96, turn: 0.05, scale: 0.6, glass: { x: -0.1, y: 0.95 } },
     // 정사각형 안팎
-    { x: -0.6, y: -0.92, turn: 0.3, scale: 0.58 },
-    // 세로 화면: 게임기 아래 앞 책상
-    { x: 0.14, y: -1.5, turn: 0.05, scale: 0.78 },
-    { x: 0.1, y: -1.34, turn: 0.05, scale: 0.6 },
-    // 세로 태블릿: 아래가 모자라 게임기 너머 책상 (키보드와 잡지 사이, 위쪽 가운데 설정 버튼을 비켜 오른쪽)
-    { x: 0.48, y: 1.3, turn: -0.1, scale: 0.6 },
+    { x: -0.72, y: -0.84, turn: -0.15, scale: 0.5, glass: { x: -0.3, y: 0.95 } },
+    { x: -0.6, y: -0.84, turn: 0.05, scale: 0.45, glass: { x: 0, y: 0.95 } },
+    // 세로 휴대폰: 게임기 아래 앞 책상 (컵은 시계 오른쪽 뒤)
+    { x: -0.24, y: -1.46, turn: -0.15, scale: 0.7, glass: { x: 0.85, y: 0.4 } },
+    { x: -0.36, y: -1.32, turn: 0.05, scale: 0.5, glass: { x: -0.3, y: 0.95 } },
+    // 세로 태블릿·좁은 휴대폰: 아래가 모자라 게임기 너머 오른쪽 책상 (컵은 시계 왼쪽 뒤, ⚙ 버튼을 비켜)
+    { x: 0.52, y: 0.98, turn: -0.2, scale: 0.4, glass: { x: -0.9, y: 0.2 } },
   ],
   /** 화면 가장자리 여백 (정규 장치 좌표, 화면 반폭이 1) */
   margin: 0.03,
@@ -279,8 +285,11 @@ export interface DeskClock {
   update(time: Date, blink: boolean): boolean;
 }
 
-/** 책상 위 디지털 탁상 시계. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다. */
-export function createDeskClock(floorZ: number): DeskClock {
+/**
+ * 책상 위 디지털 탁상 시계. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다.
+ * `cup`(곁에 둔 물컵, 원점이 바닥 가운데이고 높이 `height`)을 주면 시계 그룹에 넣어 자리마다 `spot.glass`에 세운다.
+ */
+export function createDeskClock(floorZ: number, cup?: { readonly object: Object3D; readonly height: number }): DeskClock {
   const { width, depth, height, lean, colors } = CLOCK;
   const group = new Group();
   group.name = 'clock';
@@ -362,11 +371,14 @@ export function createDeskClock(floorZ: number): DeskClock {
   };
   update(new Date(), true);
 
-  // 몸체를 감싼 상자의 꼭짓점 (그룹 좌표)와 숫자 창의 네 귀퉁이 (숫자 창 좌표)
+  if (cup) group.add(cup.object);
+
+  // 몸체를 감싼 상자의 꼭짓점 (그룹 좌표), 숫자 창의 네 귀퉁이 (숫자 창 좌표), 물컵 가운데 기둥의 바닥·입 (물컵 좌표)
   const bodyCorners: Vector3[] = [];
   for (const x of [-width / 2, width / 2]) for (const y of [0, depth]) for (const z of [0, height]) bodyCorners.push(new Vector3(x, y, z));
   const displayCorners: Vector3[] = [];
   for (const x of [-DISPLAY.width / 2, DISPLAY.width / 2]) for (const y of [-DISPLAY.height / 2, DISPLAY.height / 2]) displayCorners.push(new Vector3(x, y, 0));
+  const cupColumn = cup ? [new Vector3(0, 0, 0), new Vector3(0, 0, cup.height)] : [];
   const point = new Vector3();
   const inView = (camera: Camera, owner: Object3D, corners: readonly Vector3[]): boolean => {
     const limit = 1 - CLOCK.margin;
@@ -380,13 +392,16 @@ export function createDeskClock(floorZ: number): DeskClock {
     group.position.y = spot.y;
     group.rotation.z = spot.turn;
     group.scale.setScalar(spot.scale);
+    cup?.object.position.set(spot.glass.x, spot.glass.y, 0);
     group.updateMatrixWorld(true);
   };
-  // 몸체가 다 들어가는 첫 자리, 없으면 숫자 창만이라도 다 보이는 첫 자리, 그것도 없으면 첫 자리
+  const cupInView = (camera: Camera) => !cup || inView(camera, cup.object, cupColumn);
+  // 몸체와 컵 기둥이 다 들어가는 첫 자리, 없으면 숫자 창과 컵 기둥, 그다음 숫자 창만, 그것도 없으면 첫 자리
   const place = (camera: Camera) => {
     group.parent?.updateMatrixWorld(true);
     const found =
-      CLOCK.spots.find((spot) => (put(spot), inView(camera, group, bodyCorners))) ??
+      CLOCK.spots.find((spot) => (put(spot), inView(camera, group, bodyCorners) && cupInView(camera))) ??
+      CLOCK.spots.find((spot) => (put(spot), inView(camera, display, displayCorners) && cupInView(camera))) ??
       CLOCK.spots.find((spot) => (put(spot), inView(camera, display, displayCorners))) ??
       CLOCK.spots[0];
     put(found);
