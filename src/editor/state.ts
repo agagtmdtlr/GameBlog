@@ -6,13 +6,21 @@
 export interface EditorUrlState {
   open: boolean;
   shader: string | null;
+  /** 오브젝트 모드면 `objects` (`&mode=objects`). 없으면 셰이더 모드 */
+  mode?: 'objects';
+  /** 고른 오브젝트 id (`&object=`) */
+  object?: string;
 }
 
 /** 주소의 검색 문자열에서 편집기 상태를 읽는다. `&edit`는 값이 없어도 켜짐이다. */
 export function readEditorState(search: string): EditorUrlState {
   const params = new URLSearchParams(search);
   const edit = params.get('edit');
-  return { open: edit !== null && edit !== '0' && edit !== 'false', shader: params.get('shader') };
+  const state: EditorUrlState = { open: edit !== null && edit !== '0' && edit !== 'false', shader: params.get('shader') };
+  if (params.get('mode') === 'objects') state.mode = 'objects';
+  const object = params.get('object');
+  if (object) state.object = object;
+  return state;
 }
 
 /** 주소에 편집기 상태를 쓴 새 주소. 다른 검색 값과 해시는 그대로 둔다. */
@@ -23,6 +31,10 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
   else params.delete('edit');
   if (state.open && state.shader) params.set('shader', state.shader);
   else params.delete('shader');
+  if (state.open && state.mode === 'objects') params.set('mode', 'objects');
+  else params.delete('mode');
+  if (state.open && state.object) params.set('object', state.object);
+  else params.delete('object');
   // `edit=`보다 `edit`가 읽기 좋다.
   url.search = params.toString().replace(/(^|&)edit=(&|$)/, '$1edit$2');
   return url.toString();

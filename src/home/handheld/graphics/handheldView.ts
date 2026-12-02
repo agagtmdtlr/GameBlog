@@ -1,7 +1,10 @@
 import {
+  Box3,
   DirectionalLight,
   Group,
+  Matrix4,
   Mesh,
+  type Object3D,
   PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -28,6 +31,7 @@ import { maskWithWindowLight } from './windowLight';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING } from '../tuning';
+import { defineEditScene, type Bounds, type EditableObject } from '../../../lib/editable';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -123,11 +127,15 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   table.add(desk);
 
   // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
-  table.add(createDeskMagazine(options.title, floor.position.z));
+  const magazine = createDeskMagazine(options.title, floor.position.z);
+  table.add(magazine);
   // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
-  table.add(createDeskKeyboard(floor.position.z));
+  // 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
+  const keyboard = createDeskKeyboard(floor.position.z);
+  table.add(keyboard.group);
   // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
-  table.add(createDeskDiscs(floor.position.z));
+  const discs = createDeskDiscs(floor.position.z);
+  table.add(discs);
   // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기마다 늘 보이는 자리를 고른다 (`resize`).
   // 정면샷은 멈춘 그림이라 시계를 넣지 않는다 (찍은 때의 시각이 남지 않게, 정면샷 구도 밖이기도 하다).
   // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 자리마다 함께 옮겨진다.
@@ -174,6 +182,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
     let moving = model.update(dt);
+    if (keyboard.update(dt)) moving = true;
     if (intro.phase === 'moving') {
       const t = (now - intro.start) / INTRO_MS;
       if (t >= 1) intro.phase = 'done';
@@ -307,6 +316,53 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     dust?.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
   };
+  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/plans/contentEditor.md "5.2"). 정면샷은 편집하지 않는다.
+  // 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
+  // 크기를 빼므로 상자 크기는 월드 단위다.
+  const box = new Box3();
+  const part = new Box3();
+  const ownFrame = new Matrix4();
+  const fromFrame = new Matrix4();
+  const toFrame = new Matrix4();
+  const framePosition = new Vector3();
+  const frameRotation = new Quaternion();
+  const frameScale = new Vector3();
+  const unitScale = new Vector3(1, 1, 1);
+  const boundsOf = (object: Object3D) => (): Bounds | null => {
+    if (!object.visible) return null;
+    object.updateWorldMatrix(true, true);
+    object.matrixWorld.decompose(framePosition, frameRotation, frameScale);
+    ownFrame.compose(framePosition, frameRotation, unitScale);
+    fromFrame.copy(ownFrame).invert();
+    box.makeEmpty();
+    object.traverseVisible((child) => {
+      const geometry = (child as Mesh).geometry;
+      if (!geometry) return;
+      geometry.boundingBox ?? geometry.computeBoundingBox();
+      if (!geometry.boundingBox) return;
+      // 부품 → 제 좌표를 한 행렬로 묶어 한 번만 옮긴다 (월드를 거치면 상자가 두 번 부푼다).
+      part.copy(geometry.boundingBox).applyMatrix4(toFrame.multiplyMatrices(fromFrame, child.matrixWorld));
+      box.union(part);
+    });
+    return box.isEmpty() ? null : { min: box.min.toArray(), max: box.max.toArray(), matrix: ownFrame.toArray() };
+  };
+  const editables: EditableObject[] = [
+    { id: 'handheld', label: '게임기', bounds: boundsOf(model.root) },
+    { id: 'magazine', label: '잡지', group: '책상 소품', bounds: boundsOf(magazine) },
+    { id: 'keyboard', label: '옛 키보드', group: '책상 소품', bounds: boundsOf(keyboard.group) },
+    { id: 'discs', label: '게임 디스크 무더기', group: '책상 소품', bounds: boundsOf(discs) },
+    { id: 'clock', label: '탁상 시계', group: '책상 소품', bounds: boundsOf(clock.group) },
+    { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
+  ];
+  const viewProjection = new Matrix4();
+  const stopEditing = shooting
+    ? () => {}
+    : defineEditScene({
+        content: 'home',
+        canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
+        viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
+        objects: () => editables,
+      });
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
   const stopTuning = HOME_TUNING.onChange(() => invalidate());
   // 시계: 0.5초 경계마다 시각을 읽어 숫자나 콜론이 바뀌었을 때만 다시 그린다. 움직임 줄이기를 켰으면 콜론은 깜빡이지 않는다.
@@ -324,45 +380,57 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 누르기: 버튼은 누르는 순간 움직이고 동작한다. 화면은 뗄 때 밀었는지 눌렀는지 가린다.
   const raycaster = new Raycaster();
   const pointer = new Vector2();
-  const pick = (event: PointerEvent): HandheldControl | null => {
+  /** 누른 곳: 게임기 버튼·화면, 또는 책상 위 키보드의 키캡 */
+  type Target = { kind: 'handheld'; control: HandheldControl } | { kind: 'key'; mesh: Mesh };
+  const pickables = [...model.pickables, ...keyboard.keys];
+  const keyMeshes = new Set<object>(keyboard.keys);
+  const pick = (event: PointerEvent): Target | null => {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(model.pickables as never[], false)[0];
-    return hit ? model.controlAt(hit) : null;
+    const hit = raycaster.intersectObjects(pickables as never[], false)[0];
+    if (!hit) return null;
+    if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
+    const control = model.controlAt(hit);
+    return control ? { kind: 'handheld', control } : null;
   };
 
-  let down: { id: number; control: HandheldControl; x: number; y: number } | null = null;
+  let down: { id: number; target: Target; x: number; y: number } | null = null;
   const release = () => {
-    if (down) model.hold(down.control, false);
+    if (down?.target.kind === 'handheld') model.hold(down.target.control, false);
+    else if (down?.target.kind === 'key') keyboard.hold(down.target.mesh, false);
     down = null;
     invalidate();
   };
   const onPointerDown = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0 || intro.phase !== 'done') return;
-    const control = pick(event);
-    if (!control) return;
+    const target = pick(event);
+    if (!target) return;
     event.preventDefault();
-    down = { id: event.pointerId, control, x: event.clientX, y: event.clientY };
+    down = { id: event.pointerId, target, x: event.clientX, y: event.clientY };
     try {
       renderer.domElement.setPointerCapture(event.pointerId);
     } catch {
       // 붙잡지 못해도 누르기는 된다.
     }
-    if (control !== 'screen') {
-      model.hold(control, true);
-      options.onPress(control);
+    if (target.kind === 'key') keyboard.hold(target.mesh, true);
+    else if (target.control !== 'screen') {
+      model.hold(target.control, true);
+      options.onPress(target.control);
     }
     invalidate();
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!down || event.pointerId !== down.id) return;
-    const { control, x, y } = down;
+    const { target, x, y } = down;
     release();
-    if (control !== 'screen') return;
+    if (target.kind !== 'handheld' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
-    else if (pick(event) === 'screen') options.onPress('screen');
+    else {
+      const again = pick(event);
+      if (again?.kind === 'handheld' && again.control === 'screen') options.onPress('screen');
+    }
   };
   const onPointerMove = (event: PointerEvent) => {
     if (down || intro.phase !== 'done') return;
@@ -401,6 +469,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     dispose() {
       observer.disconnect();
       stopTuning();
+      stopEditing();
       window.clearTimeout(clockTimer);
       cancelAnimationFrame(frame);
       for (const timer of flashTimers) window.clearTimeout(timer);

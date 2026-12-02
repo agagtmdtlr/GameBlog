@@ -32,6 +32,16 @@ describe('편집기 주소 상태', () => {
     expect(writeEditorState(base, { open: true, shader: null })).toBe('http://localhost:5173/?scene=meadow&edit#x');
   });
 
+  it('오브젝트 모드와 고른 오브젝트를 주소에 남긴다', () => {
+    expect(readEditorState('?edit&mode=objects&object=magazine')).toEqual({ open: true, shader: null, mode: 'objects', object: 'magazine' });
+    expect(readEditorState('?edit&mode=other')).toEqual({ open: true, shader: null });
+    const base = 'http://localhost:5173/';
+    const url = writeEditorState(base, { open: true, shader: 'post', mode: 'objects', object: 'magazine' });
+    expect(url).toBe('http://localhost:5173/?edit&shader=post&mode=objects&object=magazine');
+    expect(writeEditorState(url, { open: true, shader: 'post' })).toBe('http://localhost:5173/?edit&shader=post');
+    expect(writeEditorState(url, { open: false, shader: null })).toBe(base);
+  });
+
   it('콘텐츠 id는 ?game=이나 ?scene=이다', () => {
     expect(contentIdOf('?game=snake&edit')).toBe('snake');
     expect(contentIdOf('?scene=meadow')).toBe('meadow');

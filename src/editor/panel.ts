@@ -12,7 +12,10 @@ import {
   type TuningFile,
   type Value,
 } from '../lib/tuning';
+import type { EditScene } from '../lib/editable';
 import { AssetSection, putLocalAsset } from './assetsSection';
+import { ObjectsView } from './objectsView';
+import { UndoHistory, type UndoChange } from './undo';
 import { autoStep, displayColor, initialPage, insertWhereValid, moveItem, stepPage, storedColor } from './state';
 import {
   applySnapshot,
@@ -85,6 +88,11 @@ const button = (className: string, text: string, title: string, onClick: () => v
   return node;
 };
 
+/** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/plans/contentEditor.md "5.6") */
+export type EditorMode = 'shader' | 'objects';
+
+const copyValue = (value: Value): Value => (Array.isArray(value) ? ([...value] as Value) : value);
+
 /** 화면에 그린 값 하나: 패널 값(sRGB 색 등)과 튜닝 값 사이를 옮긴다. */
 interface Row {
   key: string;
@@ -144,11 +152,39 @@ export class EditorPanel {
   /** 리소스 칸 (개발 서버에서만) */
   private readonly assets: AssetSection | null;
 
+  // 단계 2: 모드, 오브젝트 고르기, 실행 취소 (docs/plans/contentEditor.md)
+  private readonly modes = el('nav', 'te-modes');
+  private readonly shaderTab: HTMLButtonElement;
+  private readonly objectTab: HTMLButtonElement;
+  private readonly objects: ObjectsView;
+  private modeValue: EditorMode = 'shader';
+  /** 주소로 열 때 바란 모드·오브젝트. 편집 장면이 나중에 올라와도(메인 페이지) 그때 맞춘다. */
+  private wantedMode: EditorMode | null = null;
+  private wantedObject: string | null = null;
+  private readonly history = new UndoHistory<Value>();
+  /** 값마다 바로 앞 값 (바뀜 알림에는 새 값만 오므로) */
+  private previous: TuningFile = {};
+  /** 이번 차례에 바뀐 값 (차례가 끝나면 한 묶음으로 남긴다) */
+  private burst: UndoChange<Value>[] = [];
+  /** 실행 취소·다시 하기가 값을 넣는 중 (남기지 않는다) */
+  private replaying = false;
+  private readonly undoButton: HTMLButtonElement;
+  private readonly redoButton: HTMLButtonElement;
+
   constructor(
     private readonly contentId: string | null,
     private readonly onPageChange: (pageId: string | null) => void,
   ) {
     this.root.setAttribute('aria-label', '셰이더 편집기');
+    this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
+    this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
+    // 배포 사이트는 셰이더 값만 바꾼다 (결정 C4).
+    this.objectTab.hidden = LIVE;
+    this.modes.append(this.shaderTab, this.objectTab);
+    this.objects = new ObjectsView(
+      () => this.onPageChange(this.page),
+      (text, error) => this.setStatus(text, error),
+    );
     const prev = button('te-step', '◀', '앞 셰이더 ([, PageUp)', () => this.step(-1));
     const next = button('te-step', '▶', '다음 셰이더 (], PageDown)', () => this.step(1));
     const label = el('div', 'te-label');
@@ -172,8 +208,10 @@ export class EditorPanel {
     this.reloadButton.hidden = true;
     defaults.hidden = LIVE;
     this.saveButton.hidden = LIVE;
+    this.undoButton = button('te-action te-undo', '↶', '실행 취소 (Ctrl+Z)', () => this.undo());
+    this.redoButton = button('te-action te-undo', '↷', '다시 하기 (Ctrl+Shift+Z, Ctrl+Y)', () => this.redo());
     const actions = el('div', 'te-actions');
-    actions.append(revert, defaults, this.saveButton, this.reloadButton);
+    actions.append(this.undoButton, this.redoButton, revert, defaults, this.saveButton, this.reloadButton);
 
     this.compareButton = button('te-action te-compare', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
     this.compareButton.title = `고친 값과 ${SAVED}을 번갈아 본다`;
@@ -213,7 +251,8 @@ export class EditorPanel {
         );
     this.foot.append(actions, tools, presets, ...(this.assets ? [this.assets.root] : []), this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.head, this.meta, this.body, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.modes, this.head, this.meta, this.body, this.objects.root, this.foot);
+    this.renderModes();
     if (LIVE) this.setStatus('바꾼 값은 이 브라우저에 기억한다. 처음대로를 누르면 블로그 값으로 돌아간다.');
     else void this.loadInfo();
   }
@@ -226,8 +265,12 @@ export class EditorPanel {
     this.compare = null;
     this.tuning = tuning;
     this.reloadPending = false;
+    this.history.clear();
+    this.burst = [];
+    this.previous = tuning?.toJSON() ?? {};
     if (tuning) {
       this.unsubscribeAll = tuning.onChange((change) => {
+        this.recordChange(change.page, change.key, change.value);
         if (this.applying) return;
         // 저장된 값을 보다가 손으로 고치면 그 값이 새 편집이다.
         if (this.compare) {
@@ -252,6 +295,98 @@ export class EditorPanel {
     return this.pageId ?? this.wanted;
   }
 
+  get mode(): EditorMode {
+    return this.modeValue;
+  }
+
+  /** 오브젝트 모드에서 고른 것 */
+  get object(): string | null {
+    return this.objects.selection;
+  }
+
+  /** 콘텐츠의 편집 장면(`lib/editable`)을 붙인다. 없으면 오브젝트 탭이 꺼진다. */
+  attachScene(scene: EditScene | null, wantedObject: string | null = null): void {
+    if (wantedObject) this.wantedObject = wantedObject;
+    this.objects.attach(scene, this.wantedObject ?? this.objects.selection);
+    if (scene && this.objects.selection) this.wantedObject = null;
+    this.objectTab.disabled = !scene;
+    this.objectTab.title = scene ? '화면이나 목록에서 오브젝트를 고른다' : '이 콘텐츠는 아직 오브젝트를 올리지 않았다';
+    if (!scene && this.modeValue === 'objects') {
+      this.setMode('shader');
+      this.wantedMode = 'objects';
+    } else if (scene && this.wantedMode === 'objects' && this.modeValue !== 'objects') {
+      this.setMode('objects');
+    }
+  }
+
+  setMode(mode: EditorMode): void {
+    this.wantedMode = mode;
+    if (mode === 'objects' && (LIVE || this.objectTab.disabled)) mode = 'shader';
+    this.modeValue = mode;
+    this.renderModes();
+    this.objects.setActive(mode === 'objects');
+    this.onPageChange(this.page);
+  }
+
+  /** 오브젝트 모드에서 고르기를 푼다 (Esc). 풀 것이 있었으면 `true` */
+  clearSelection(): boolean {
+    if (this.modeValue !== 'objects' || this.objects.selection === null) return false;
+    this.objects.select(null);
+    return true;
+  }
+
+  private renderModes(): void {
+    this.root.classList.toggle('te-mode-objects', this.modeValue === 'objects');
+    this.shaderTab.classList.toggle('te-on', this.modeValue === 'shader');
+    this.objectTab.classList.toggle('te-on', this.modeValue === 'objects');
+    this.modes.hidden = LIVE;
+  }
+
+  /** 값 하나가 바뀌었다: 앞 값을 이번 차례 묶음에 넣는다 (편집기가 스스로 바꾼 깜빡이기·A/B와 실행 취소는 빼고). */
+  private recordChange(page: string, key: string, value: Value): void {
+    const before = this.previous[page]?.[key];
+    this.previous[page] ??= {};
+    this.previous[page][key] = copyValue(value);
+    if (this.applying || this.replaying || before === undefined) return;
+    if (this.burst.length === 0) {
+      queueMicrotask(() => {
+        this.history.push(this.burst, performance.now());
+        this.burst = [];
+        this.refreshMarks();
+      });
+    }
+    this.burst.push({ page, key, before, after: copyValue(value) });
+  }
+
+  undo(): void {
+    this.replay(this.history.undo(), 'before', '실행 취소');
+  }
+
+  redo(): void {
+    this.replay(this.history.redo(), 'after', '다시 하기');
+  }
+
+  private replay(group: readonly UndoChange<Value>[] | null, side: 'before' | 'after', name: string): void {
+    const tuning = this.tuning;
+    if (!tuning || !group) return;
+    this.stopFlash();
+    const changes = side === 'before' ? [...group].reverse() : group;
+    this.replaying = true;
+    let skipped = 0;
+    for (const change of changes) {
+      try {
+        tuning.set(change.page, change.key, change[side]);
+        if (applyOf(tuning.param(change.page, change.key)) === 'reload') this.reloadPending = true;
+      } catch {
+        skipped++;
+      }
+    }
+    this.replaying = false;
+    const where = group.length === 1 ? `${group[0].page}.${group[0].key}` : `값 ${group.length}개`;
+    this.setStatus(`${name}: ${where}${skipped ? ` (${skipped}개는 넣지 못했다)` : ''}`);
+    this.refreshMarks();
+  }
+
   step(direction: number): void {
     if (!this.tuning) return;
     this.show(stepPage(this.tuning.pageIds(), this.pageId, direction));
@@ -263,6 +398,7 @@ export class EditorPanel {
   }
 
   dispose(): void {
+    this.objects.dispose();
     window.clearInterval(this.timer);
     this.stopFlash();
     if (this.compare) this.toggleCompare();
@@ -603,6 +739,8 @@ export class EditorPanel {
       option.textContent = `${dirty.has(option.value) ? '• ' : ''}${label}${off}`;
     }
     this.saveButton.disabled = dirty.size === 0;
+    this.undoButton.disabled = !this.history.canUndo;
+    this.redoButton.disabled = !this.history.canRedo;
     if (LIVE) this.reloadButton.hidden = !this.reloadPending;
     this.compareButton.disabled = !this.compare && dirty.size === 0;
     this.compareButton.classList.toggle('te-on', this.compare !== null);

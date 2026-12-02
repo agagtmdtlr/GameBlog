@@ -4,7 +4,7 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(튜닝으로 옮기는 값, 가져오기 규칙), [rules/shading.md](../rules/shading.md)의 "조절 값은 튜닝으로"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
+- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1), 오브젝트 모드·편집 대상 등록부·실행 취소는 `feature/object-picking` (2026-12-03, 같은 계획서 단계 2). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
 
 ## 실행하기
 
@@ -39,6 +39,7 @@ npm run task:preview                         # 받은 자리 wt-n (포트 518n)
 | 메인 페이지 (게임기 보기의 후처리 순서·피사계 심도·빛줄기) | `http://localhost:5173/?edit` |
 
 - 특정 셰이더 페이지부터 열려면 `&shader=<페이지 id>`를 더한다 (예: `?scene=meadow&edit&shader=grass`). 넘기다 보면 주소에 저절로 붙으므로, 다시 불러와도 보던 페이지가 뜬다.
+- 오브젝트 모드로 열려면 `&mode=objects`, 고른 것까지는 `&object=<id>`를 더한다 (예: `?edit&mode=objects&object=magazine`). 이것도 주소에 저절로 붙는다.
 - 메인 화면(주소에 아무것도 없음)에는 편집기가 붙지 않는다 (`main.ts`가 씬·미니 게임을 연 뒤에만 불러온다). 2048은 셰이더가 없어 설정 버튼이 숨고, `&edit`로 열면 "페이지 없음"만 보인다.
 
 ### 3. 바꾸고 저장하기
@@ -88,14 +89,18 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 | 배포 사이트에서 바꾼 값을 브라우저에 기억하기·읽기·지우기, 값 묶음 넣기(`applyValues`) | `src/lib/tuning/local.ts` |
 | 저장 경로 검사, JSON 쓰기 꼴, 로컬 요청 검사, `/__tuning/save`·`/__tuning/info` | `tools/tuning/save.mjs` |
 | 개발 서버에 붙이기, 편집기가 쓴 `tuning.json`의 HMR 건너뛰기 | `tools/tuning/vitePlugin.mjs` (`vite.config.ts`에 등록) |
-| 편집기 열고 닫기, 설정 버튼(⚙), 패널 늦게 내려받기, 주소 상태, 패널 폭, 입력 막기 | `src/editor/index.ts` |
-| 패널 화면(머리줄, 원문 파일, 값 칸, 저장 줄, 편의 기능) | `src/editor/panel.ts` (`EditorPanel`) |
+| 편집기 열고 닫기, 설정 버튼(⚙), 패널 늦게 내려받기, 주소 상태, 패널 폭, 입력 막기, 실행 취소·`Esc` 단축키, 편집 장면 붙이기 | `src/editor/index.ts` |
+| 패널 화면(모드 탭, 머리줄, 원문 파일, 값 칸, 저장 줄, 편의 기능, 실행 취소 기록) | `src/editor/panel.ts` (`EditorPanel`) |
+| 오브젝트 모드(목록, 고른 것 정보, 겹 캔버스의 고르기·상자 그리기) | `src/editor/objectsView.ts` (`ObjectsView`) |
+| 실행 취소·다시 하기 기록 (순수) | `src/editor/undo.ts` (`UndoHistory`) |
+| 편집 대상 등록부(`defineEditScene`, `findEditScene`, `onEditScenesChanged`)와 고르기 계산(광선, 상자, 투영) | `src/lib/editable/index.ts`, `src/lib/editable/pick.ts` |
+| 메인 페이지의 편집 대상(소품 목록, 상자 재기) | `src/home/handheld/graphics/handheldView.ts` |
 | 주소 상태·페이지 넘기기·패널 폭·색공간·슬라이더 한 칸 (순수) | `src/editor/state.ts` |
 | 원문 파일 경로, 값 묶음, 깜빡일 색, 프리셋 저장소, 화면 찍기 자르기·이름 (순수) | `src/editor/tools.ts` |
 | 나눈 화면(좁은 화면은 아래쪽 판), 패널, 설정 버튼 모양 | `src/editor/editor.css` |
 | 콘텐츠의 값 목록과 값 | 콘텐츠 폴더의 `tuning.ts`, `tuning.json` (아래 "콘텐츠별 페이지") |
 
-테스트: `src/lib/tuning/tuning.test.ts`, `src/lib/tuning/local.test.ts`, `tools/tuning/save.test.mjs`, `src/editor/state.test.ts`, `src/editor/tools.test.ts`(모두 `shared`), 콘텐츠마다 "튜닝 문제 없음"(`problems`가 빈 배열) 검사, `src/layers.test.ts`(가져오기 규칙).
+테스트: `src/lib/tuning/tuning.test.ts`, `src/lib/tuning/local.test.ts`, `tools/tuning/save.test.mjs`, `src/editor/state.test.ts`, `src/editor/tools.test.ts`, `src/editor/undo.test.ts`, `src/lib/editable/editable.test.ts`(모두 `shared`), 콘텐츠마다 "튜닝 문제 없음"(`problems`가 빈 배열) 검사, `src/layers.test.ts`(가져오기 규칙).
 
 ## 튜닝 (`lib/tuning/`)
 
@@ -159,6 +164,42 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 - 체인에 없는 모듈의 페이지는 바로 가기 목록에 `(꺼짐)`으로 보인다.
 - 저장·되돌리기·A/B·프리셋·↺·⌂는 다른 값과 같다. 바꾸면 바로 보인다 (콘텐츠가 `post.chain` 바뀜을 받아 체인을 다시 짠다).
 - **배포 사이트:** 순서는 보이기만 하고 바꾸지 않는다 (결정 C4). 켜기 칸은 쓸 수 있다.
+
+### 오브젝트 모드 (2026-12-03)
+
+패널 맨 위 탭으로 "셰이더"와 "오브젝트"를 오간다. 오브젝트 탭은 콘텐츠가 편집 장면을 올렸을 때 쓸모가 있고(지금은 메인 페이지 게임기 보기만), 배포 사이트에서는 숨는다 (결정 C4). 옮기기·돌리기·크기는 단계 3에서 붙는다 ([plans/contentEditor.md](../plans/contentEditor.md)).
+
+- **목록:** 콘텐츠가 밝힌 차례와 무리(예: "책상 소품", "바닥")로 보인다. 지금 상자가 없는(안 보이는) 것은 흐리게 막힌다. 고르면 아래에 id·무리·가운데(월드)·크기(제 좌표, 월드 단위)가 나온다.
+- **화면에서 고르기:** 모드에 있는 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스(`.te-overlay`)를 덮는다. 누르기(4px 안에서 떼기)로 고르고, 누르기·끌기·휠은 콘텐츠로 가지 않는다 (게임기 단추가 눌리지 않고 시점도 돌지 않는다). 콘텐츠를 조작하려면 셰이더 탭으로 돌아간다.
+- **겹친 것:** 광선이 닿는 상자를 가까운 것부터 늘어놓고, 같은 자리를 다시 누르면 지금 고른 것 다음 것을 고른다 (게임기 → 책상 → 게임기). 겹친 수는 상태 줄에 보인다.
+- **표시:** 가리킨 것은 흰 점선, 고른 것은 노란 선과 이름표. 매 프레임 콘텐츠의 지금 카메라로 다시 그린다.
+- **`Esc`:** 고르기를 푼다 (고른 것이 없으면 편집기 다른 키로 넘긴다).
+- 주소에 `&mode=objects&object=<id>`가 남아, 다시 불러와도 같은 것을 고른 채 열린다. 편집기가 콘텐츠보다 먼저 열려도 편집 장면이 올라오면 그 모드로 붙는다.
+
+### 실행 취소 (2026-12-03)
+
+- `Ctrl+Z`(맥 `Cmd+Z`) 되돌리기, `Ctrl+Shift+Z`·`Ctrl+Y` 다시 하기, 또는 바닥 ↶ ↷. 글 입력칸에 포커스가 있으면 브라우저의 실행 취소에 맡긴다.
+- 기록은 콘텐츠의 모든 페이지 값 바뀜이다 (셰이더 값, 후처리 순서, 켜기 칸). 같은 차례에 함께 바뀐 값(되돌리기·기본값·프리셋 불러오기)이 한 묶음, 같은 값 하나를 잇달아 바꾸면 0.6초 안의 것은 한 묶음으로 합친다 (`UndoHistory`, 200 묶음까지). 편집기가 잠깐 바꿨다 되돌리는 A/B 비교와 색 깜빡이기는 기록하지 않는다.
+- 되돌린 값은 다른 바꿈처럼 들어가 `•` 표시와 저장 단추가 따라온다 (모두 되돌리면 저장 단추가 꺼진다). 저장은 기록을 지우지 않는다. 다른 콘텐츠로 붙으면 기록을 비운다.
+- 오브젝트 고르기는 값을 바꾸지 않아 기록에 들지 않는다.
+
+## 편집 대상 등록부 (`lib/editable/`)
+
+콘텐츠가 편집기에서 고를 수 있는 오브젝트를 밝히는 곳이다. 편집기는 콘텐츠를 모른 채 이 등록부만 본다. `lib/`이라 three.js·엔진·콘텐츠를 가져오지 않고 수만 다룬다 (`layers.test.ts`).
+
+```ts
+const stop = defineEditScene({
+  content: 'home',                                  // 튜닝과 같은 콘텐츠 id
+  canvas: () => renderer.domElement,                // 고르기를 받고 겹쳐 그릴 캔버스, 안 보이면 null
+  viewProjection: () => vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
+  objects: () => [{ id: 'magazine', label: '잡지', group: '책상 소품', bounds: () => boundsOf(magazine) }],
+});
+// 보기를 치울 때 stop()
+```
+
+- **경계(`Bounds`):** 제 좌표의 축 정렬 상자 `min`·`max`와 상자 좌표 → 월드 행렬 `matrix`(열 우선 16개, 없으면 월드 상자). 기울어진 판 위나 돌려 놓은 것은 제 좌표로 주어야 상자가 몸에 붙는다. 안 보이면 `null`(고를 수 없음). 메인 페이지는 오브젝트의 월드 자리·회전(크기는 뺌)을 행렬로, 그 좌표로 옮긴 메시 상자들의 합을 상자로 준다. 메시마다 "메시 → 제 좌표" 행렬을 먼저 곱해 한 번만 옮긴다 (월드를 거쳐 두 번 옮기면 상자가 부푼다).
+- **고르기 계산(`pick.ts`):** `rayFromScreen`(투영 × 뷰의 역으로 가까운·먼 면 점을 이은 광선), `rayHitsBounds`(광선을 상자 좌표로 옮겨 slab 검사, 거리는 월드 거리), `hitsAlongRay`(가까운 차례), `nextPick`(같은 자리 다시 누르기), `projectBoxEdges`(모서리 12개를 화면 선분으로, 카메라 뒤는 뺌), `boxSize`.
+- **새 콘텐츠에 붙이기:** 보기를 만드는 `graphics/` 쪽에서 `defineEditScene`을 부르고 치울 때 돌려받은 함수를 부른다. 엔진 씬은 엔진 카메라의 행렬로 같은 꼴을 주면 된다 (단계 5에서 붙인다). id는 뒤 단계에서 저장 값의 키가 되므로 바꾸지 않는다.
 
 ### 편의 기능
 

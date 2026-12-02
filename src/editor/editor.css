@@ -493,3 +493,94 @@
   min-width: 0;
   height: 30px;
 }
+
+/* 모드 (docs/plans/contentEditor.md "5.6"): 셰이더 | 오브젝트 */
+.te-modes {
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px 0;
+}
+
+.te .te-mode {
+  flex: 1;
+  height: 28px;
+}
+
+.te-modes[hidden] {
+  display: none;
+}
+
+.te:not(.te-mode-objects) .te-objects,
+.te.te-mode-objects .te-head,
+.te.te-mode-objects .te-meta,
+.te.te-mode-objects .te-body {
+  display: none;
+}
+
+.te-objects {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 10px;
+}
+
+.te-object-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.te-object-group {
+  margin: 8px 0 2px;
+  color: var(--te-dim);
+  font-size: 12px;
+}
+
+.te .te-object-item {
+  height: 28px;
+  padding: 0 8px;
+  text-align: left;
+}
+
+.te .te-object-item:disabled {
+  opacity: 0.45;
+}
+
+.te-object-info {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--te-line);
+}
+
+.te-object-title {
+  color: var(--te-accent);
+}
+
+.te-object-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+
+.te-object-facts dt {
+  color: var(--te-dim);
+}
+
+.te-object-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+.te .te-undo {
+  width: 30px;
+  padding: 0;
+}
+
+/* 오브젝트 모드에서 콘텐츠 캔버스 위에 덮는 겹 캔버스: 누르기를 받고 경계 상자를 그린다. 설정 버튼(999) 아래 */
+.te-overlay {
+  position: fixed;
+  z-index: 998;
+  touch-action: none;
+}
