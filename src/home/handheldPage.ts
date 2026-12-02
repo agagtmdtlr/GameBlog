@@ -1,5 +1,6 @@
 import { assetUrl } from '../lib/assets/assetUrl';
 import { createRansomCanvas } from '../lib/ransomText';
+import { storageKey } from '../lib/storage/namespace';
 import { clampIndex } from './cardArc';
 import { type CutContent, type CutPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from './comicContents';
 import contentsData from './contents.json';
@@ -10,7 +11,7 @@ import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
-const POSITION_KEY = 'gameblog.handheldIndex';
+const POSITION_KEY = storageKey('gameblog.handheldIndex');
 
 /** 콘텐츠를 넘길 때 화면이 미끄러지는 시간(ms) */
 const SLIDE_MS = 220;

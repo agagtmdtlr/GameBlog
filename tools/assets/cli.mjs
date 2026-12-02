@@ -5,12 +5,13 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildAsset, watchAsset } from './builders.mjs';
 import { collectReferences, gcCandidates } from './gc.mjs';
-import { findLocal, listLocal, removeLocal, localState, writeLocal } from './local.mjs';
+import { branchSpots, findLocalFor, listLocal, listUnknown, localDir, localState, moveLocal, removeEmptySpot, removeLocal, writeLocal } from './local.mjs';
 import {
   ID_PATTERN, IMMUTABLE_CACHE, MANIFEST_URL, assetEntry, contentTypeOf, draftEntry, draftIds, extensionOf, isDraft,
   readManifest, sha256, sourceEntry, validateManifest, writeManifest,
 } from './manifest.mjs';
-import { REPO_ROOT, assertWorkBranch, assetHome, git } from './paths.mjs';
+import { REPO_ROOT, assertWorkBranch, assetBranch, assetHome, git } from './paths.mjs';
+import { branchSlug } from '../git/state.mjs';
 import { createR2, r2Config } from './r2.mjs';
 
 /** check가 CORS를 확인할 때 쓰는 출처 (배포 페이지) */
@@ -77,22 +78,27 @@ export async function addAsset({ id, path, source = false, root = REPO_ROOT, hom
   return storeAndList({ id, path, source, home, manifestUrl, storage: storage ?? openStorage() });
 }
 
-/** 로컬 시험 자리의 파일을 확정한다: 올리고 목록을 고친다. 로컬 파일은 병합 뒤 status --prune이 지운다 (E3) */
-export async function promoteAsset({ id, root = REPO_ROOT, home = assetHome(), manifestUrl = MANIFEST_URL, storage }) {
+/**
+ * 로컬 시험 자리의 파일을 확정한다: 올리고 목록을 고친다. 브랜치 자리 → 공용 자리 차례로 찾는다 (M12).
+ * 공용 자리의 파일을 확정하면 그 브랜치 자리로 옮겨 다른 브랜치 서버에 안 보이게 한다. 병합 뒤 land(또는 status --prune)가 지운다 (E3)
+ */
+export async function promoteAsset({ id, root = REPO_ROOT, home = assetHome(), manifestUrl = MANIFEST_URL, storage, branch = assetBranch({ root }) }) {
   checkId(id);
   assertWorkBranch(root);
-  const local = findLocal(home, id);
-  if (!local) throw new Error(`로컬 시험 자리에 ${id}가 없습니다 (${join(home, 'local')})`);
+  const local = findLocalFor(home, id, branch);
+  if (!local) throw new Error(`로컬 시험 자리에 ${id}가 없습니다 (${branch ? `${localDir(home, branch)}, ` : ''}${localDir(home)})`);
   const manifest = readManifest(manifestUrl);
   const current = manifest.assets[id];
   if (current && current.kind !== assetEntry(Buffer.alloc(0), local.path).kind) {
     throw new Error(`${id}: 목록의 종류(${current.kind})와 로컬 파일(${local.ext})이 다릅니다`);
   }
-  return storeAndList({ id, path: local.path, source: false, home, manifestUrl, storage: storage ?? openStorage() });
+  const result = await storeAndList({ id, path: local.path, source: false, home, manifestUrl, storage: storage ?? openStorage() });
+  const moved = local.spot === 'common' && branch ? moveLocal(home, id, branch) : null;
+  return { ...result, spot: local.spot, moved: moved?.path ?? null };
 }
 
-/** 새 리소스의 초안: 파일을 로컬 시험 자리에 넣고, 목록에 없으면 초안 항목을 만든다 (올리지 않는다) */
-export function draftAsset({ id, path, root = REPO_ROOT, home = assetHome(), manifestUrl = MANIFEST_URL }) {
+/** 새 리소스의 초안: 파일을 이 브랜치의 로컬 시험 자리에 넣고, 목록에 없으면 초안 항목을 만든다 (올리지 않는다) */
+export function draftAsset({ id, path, root = REPO_ROOT, home = assetHome(), manifestUrl = MANIFEST_URL, branch = assetBranch({ root }) }) {
   if (!id || !path) throw new Error('사용법: npm run assets:draft -- <이름> <파일>');
   checkId(id);
   assertWorkBranch(root);
@@ -100,7 +106,7 @@ export function draftAsset({ id, path, root = REPO_ROOT, home = assetHome(), man
   const manifest = readManifest(manifestUrl);
   const current = manifest.assets[id];
   if (current && current.kind !== draft.kind) throw new Error(`${id}: 목록의 종류(${current.kind})와 파일(${draft.ext})이 다릅니다`);
-  const local = writeLocal(home, id, draft.ext, readFileSync(path));
+  const local = writeLocal(home, id, draft.ext, readFileSync(path), branch);
   if (!current) {
     manifest.assets[id] = draft;
     writeManifest(manifest, manifestUrl);
@@ -117,21 +123,59 @@ export function mainManifest(root = REPO_ROOT) {
   }
 }
 
-/** 로컬 시험 자리의 상태. prune이면 main 목록과 같아진(병합된) 로컬 파일을 지운다 */
-export function assetStatus({ prune = false, root = REPO_ROOT, home = assetHome(), manifestUrl = MANIFEST_URL, main = mainManifest(root) } = {}) {
+/**
+ * 로컬 시험 자리의 상태: 이 브랜치 자리(spot 'branch')와 공용 자리(spot 'common')의 파일, 다른 브랜치 자리, 리소스가 아닌 파일.
+ * prune이면 main 목록과 같아진(병합된) 로컬 파일을 이 브랜치 자리와 공용 자리에서 지운다.
+ */
+export function assetStatus({ prune = false, root = REPO_ROOT, home = assetHome(), manifestUrl = MANIFEST_URL, main = mainManifest(root), branch = assetBranch({ root }) } = {}) {
   const manifest = readManifest(manifestUrl);
-  const local = listLocal(home).map((item) => ({ ...item, ...localState(item, manifest.assets[item.id], main?.assets[item.id]) }));
+  const spots = branch ? [['branch', branch], ['common', null]] : [['common', null]];
+  const local = spots.flatMap(([spot, owner]) =>
+    listLocal(home, owner).map((item) => ({ ...item, spot, ...localState(item, manifest.assets[item.id], main?.assets[item.id]) })),
+  );
   const pruned = [];
   if (prune) {
-    for (const item of local) if (item.merged && removeLocal(home, item.id)) pruned.push(item.id);
+    for (const item of local) {
+      if (item.merged && removeLocal(home, item.id, item.spot === 'branch' ? branch : null)) pruned.push(`${item.spot === 'branch' ? `@${branchSlug(branch)}/` : ''}${item.id}`);
+    }
+    if (branch) removeEmptySpot(home, branch);
   }
   const localIds = new Set(local.map((item) => item.id));
+  const own = branch ? branchSlug(branch) : null;
   return {
     home,
-    local: local.filter((item) => !pruned.includes(item.id)),
+    branch,
+    local: local.filter((item) => !pruned.includes(`${item.spot === 'branch' ? `@${branchSlug(branch)}/` : ''}${item.id}`)),
     pruned,
     draftsWithoutFile: draftIds(manifest).filter((id) => !localIds.has(id)),
+    otherSpots: branchSpots(home).filter((spot) => spot.slug !== own),
+    unknown: listUnknown(home),
   };
+}
+
+/** 이 브랜치 자리에서 확정 안 한 파일 (task:check가 막는다): ['<이름>.<확장자>', ...] */
+export function branchAssetsPending({ root = REPO_ROOT, home = assetHome(), manifestUrl = MANIFEST_URL, branch = assetBranch({ root }) } = {}) {
+  if (!branch) return [];
+  const manifest = readManifest(manifestUrl);
+  return listLocal(home, branch)
+    .filter((item) => {
+      const { state } = localState(item, manifest.assets[item.id], null);
+      return state !== 'promoted';
+    })
+    .map((item) => `${item.id}.${item.ext}`);
+}
+
+/** 병합이 끝난 브랜치 자리를 치운다 (task:land·drop). main 목록과 같은 파일만 지우고, 남은 파일 이름을 돌려준다 */
+export function pruneBranchAssets({ root = REPO_ROOT, home = assetHome(), branch, main = mainManifest(root) } = {}) {
+  if (!branch || !existsSync(localDir(home, branch))) return [];
+  const left = [];
+  for (const item of listLocal(home, branch)) {
+    const { merged } = localState(item, null, main?.assets[item.id]);
+    if (merged) removeLocal(home, item.id, branch);
+    else left.push(`${item.id}.${item.ext}`);
+  }
+  removeEmptySpot(home, branch);
+  return left;
 }
 
 const STATE_TEXT = {
@@ -142,13 +186,16 @@ const STATE_TEXT = {
 };
 
 function printStatus(status) {
-  console.log(`로컬 시험 자리: ${join(status.home, 'local')}`);
+  console.log(`로컬 시험 자리: ${localDir(status.home)}${status.branch ? ` (이 브랜치 자리: ${localDir(status.home, status.branch)})` : ''}`);
   for (const id of status.pruned) console.log(`  지움 ${id} (main에 병합됨)`);
   if (status.local.length === 0 && status.pruned.length === 0) console.log('  비어 있음');
   for (const item of status.local) {
-    console.log(`  ${item.id}.${item.ext}  ${item.merged ? '병합됨 (--prune으로 지운다)' : STATE_TEXT[item.state]}`);
+    const spot = item.spot === 'branch' ? '[브랜치]' : '[공용]';
+    console.log(`  ${spot} ${item.id}.${item.ext}  ${item.merged ? '병합됨 (--prune으로 지운다)' : STATE_TEXT[item.state]}`);
   }
   for (const id of status.draftsWithoutFile) console.warn(`  ${id}: 초안인데 로컬 파일이 없습니다`);
+  for (const spot of status.otherSpots) console.log(`  다른 브랜치 자리 @${spot.slug}: ${spot.count}개`);
+  for (const path of status.unknown) console.warn(`  리소스가 아닌 파일 (누가 두었는지 보고 옮기거나 지운다): ${path}`);
 }
 
 async function push() {
@@ -287,7 +334,7 @@ async function main(argv) {
       const ids = flag('--all') ? assetStatus().local.filter((item) => item.state === 'changed' || item.state === 'draft').map((item) => item.id) : rest;
       if (ids.length === 0) throw new Error('사용법: npm run assets:promote -- <이름> [이름...] | --all');
       for (const id of ids) console.log(describe('assets', id, await promoteAsset({ id })));
-      return console.log('바뀐 assets/manifest.json을 커밋합니다. 로컬 파일은 병합 뒤 npm run assets:status -- --prune으로 지웁니다');
+      return console.log('바뀐 assets/manifest.json을 커밋합니다. 로컬 파일은 병합 뒤 npm run task:land가 브랜치 자리에서 지웁니다 (공용 자리는 npm run assets:status -- --prune)');
     }
     case 'draft': {
       const { local, created } = draftAsset({ id: rest[0], path: rest[1] && resolve(rest[1]) });

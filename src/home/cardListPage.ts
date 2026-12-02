@@ -1,4 +1,5 @@
 import { createRansomCanvas } from '../lib/ransomText';
+import { storageKey } from '../lib/storage/namespace';
 import { type ArcLayout, arcLayout, cardPose, clampIndex, rubberBand, snapIndex } from './cardArc';
 import { type CutContent, type CutTarget, loadContents, loadPageTitle, newestFirst, targetLink } from './comicContents';
 import contentsData from './contents.json';
@@ -7,7 +8,7 @@ import { previewElement } from './previewMedia';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** 마지막으로 포커스한 카드. 콘텐츠에 들어갔다가 돌아오면 그 카드에서 다시 시작한다. */
-const POSITION_KEY = 'gameblog.cardIndex';
+const POSITION_KEY = storageKey('gameblog.cardIndex');
 
 /** 이만큼(px) 넘게 움직여야 누르기가 아니라 끌기로 본다. */
 const DRAG_THRESHOLD = 6;

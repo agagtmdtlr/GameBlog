@@ -1,2 +1,6 @@
 # 리소스 목록은 리소스 이름별로 병합한다 (tools/assets/mergeManifest.mjs, 드라이버 설정은 tools/git/setup.mjs).
 assets/manifest.json merge=asset-manifest
+# 개발 서버 설정은 설정 이름(name)별로 병합한다 (tools/git/mergeLaunch.mjs, docs/analysis/gitFlow.md M10).
+.claude/launch.json merge=launch-config
+# git 훅은 sh 스크립트라 줄 끝을 LF로 둔다 (CRLF면 sh가 읽지 못한다).
+.githooks/* text eol=lf

@@ -3,6 +3,8 @@
  * 서버로 보내지 않는다 (2026-11-25 사용자 결정, 서버 연동 보류).
  */
 
+import { databaseName } from '../storage/namespace';
+
 /** 형식 버전을 붙인 값 */
 export interface Versioned {
   readonly version: number;
@@ -39,7 +41,8 @@ export interface SaveBackend {
   countPlays(game: string): Promise<number>;
 }
 
-export const DB_NAME = 'gameblog';
+/** 작업 브랜치 개발 서버에서는 브랜치마다 다른 DB를 쓴다 (`lib/storage/namespace.ts`, M13) */
+export const DB_NAME = databaseName('gameblog');
 const DB_VERSION = 1;
 
 const request = <T>(req: IDBRequest<T>) =>

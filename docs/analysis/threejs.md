@@ -148,7 +148,7 @@ three.js의 톤 매핑과 출력 색공간 변환은 내장 재질과 셰이더 
 
 ## 브라우저 확인 방법
 
-서버는 `.claude/launch.json`의 `gameblog`다. 개발 서버에서만 `window.__game`을 쓸 수 있다. 엔진이 `scene`(씬 id), `app`, `input`, `gl`, `getState`를, 행성 씬이 `world`, `camera`를 넣는다. 씬을 다시 올리려면 `__game.app.load((await import('/src/content/index.ts')).findScene('planet'))`.
+서버는 `.claude/launch.json`의 `gameblog`(원래 폴더, 5173)다. 작업 워크트리의 코드를 볼 때는 워크트리에서 `npm run task:preview`로 자리를 받고 알려 준 `wt-n`(5181~5186)을 띄운다. `launch.json`은 고치지 않는다 ([analysis/gitFlow.md](gitFlow.md) "미리 보기 자리"). 개발 서버에서만 `window.__game`을 쓸 수 있다. 엔진이 `scene`(씬 id), `app`, `input`, `gl`, `getState`를, 행성 씬이 `world`, `camera`를 넣는다. 씬을 다시 올리려면 `__game.app.load((await import('/src/content/index.ts')).findScene('planet'))`.
 
 1. "시작하기" 버튼을 클릭한다. 상태가 `playing`이어야 물리가 돈다.
 2. 캐릭터를 옮기려면 물리 몸체의 위치를 바꾼다. 다리(`Walker`)는 발이 멀어지면 회복 걸음으로 따라온다.

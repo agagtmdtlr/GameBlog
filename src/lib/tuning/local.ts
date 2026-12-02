@@ -4,6 +4,7 @@
  * 그래서 나중에 올린 값이 바뀌어도 보는 사람이 건드리지 않은 값은 새 값을 따른다.
  * 개발 서버는 값을 `tuning.json` 파일에 저장하므로 이것을 쓰지 않는다 (`index.ts`의 `defineTuning`).
  */
+import { storageKey } from '../storage/namespace';
 import type { Tuning, TuningFile } from './tuning';
 
 /** `localStorage`와 같은 꼴의 저장소 (테스트에서는 가짜를 넘긴다) */
@@ -13,7 +14,7 @@ export interface KeyValueStore {
   removeItem(key: string): void;
 }
 
-export const localKey = (content: string): string => `gameblog.tuning.${content}`;
+export const localKey = (content: string): string => storageKey(`gameblog.tuning.${content}`);
 
 /** 브라우저 저장소. 없거나(테스트, 막힌 브라우저) 못 쓰면 null */
 export function browserStore(): KeyValueStore | null {

@@ -46,7 +46,7 @@ git log --oneline cd13d4c..HEAD -- src/lib/save src/games/*/records.ts
 - 판 기록은 번호가 늘어나기만 해서, 색인을 뒤에서부터 읽으면 최근 판부터 나온다.
 - 구조를 바꾸면 `DB_VERSION`을 올리고 `onupgradeneeded`에 옛 구조에서 옮기는 단계를 더한다.
 - 처음 열 때 `navigator.storage.persist()`로 저장 공간이 모자라도 지우지 말아 달라고 부탁한다 (브라우저가 거절할 수 있다).
-- 개발자 도구 → Application → IndexedDB → `gameblog`에서 값을 볼 수 있다.
+- 개발자 도구 → Application → IndexedDB → `gameblog`에서 값을 볼 수 있다. 작업 브랜치의 개발 서버(미리 보기 자리)에서는 DB 이름이 `gameblog@<브랜치>`다 (`databaseName`, [analysis/gitFlow.md](gitFlow.md) M13). 같은 포트를 다음 브랜치가 써도 기록이 섞이지 않는다. 배포본과 원래 폴더 서버는 `gameblog` 그대로다.
 
 ### 형식 버전과 검사
 

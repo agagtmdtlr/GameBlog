@@ -38,6 +38,17 @@ export function currentBranch(root = REPO_ROOT) {
   }
 }
 
+/** 작업 브랜치면 그 이름, main·브랜치 아님·git 없음이면 null */
+export const workBranch = (branch) => (branch && branch !== 'main' && branch !== 'HEAD' ? branch : null);
+
+/**
+ * 이 명령·개발 서버가 쓰는 리소스 브랜치 자리의 브랜치 (docs/analysis/gitFlow.md M12).
+ * 미리 보기 자리 실행기가 넘기는 GAMEBLOG_BRANCH가 먼저, 없으면 이 체크아웃의 브랜치. main이면 null(공용 자리만)
+ */
+export function assetBranch({ env = process.env, root = REPO_ROOT } = {}) {
+  return workBranch(env.GAMEBLOG_BRANCH || currentBranch(root));
+}
+
 /**
  * 리소스를 확정(올리고 목록 고치기)해도 되는 브랜치인지. `main`이나 브랜치가 아닌 곳에서는 거절한다.
  * 원래 폴더(`main`)의 목록이 커밋 안 된 채 바뀌면 다른 세션의 병합이 멈춘다 (docs/plans/assetEditing.md "6").

@@ -3,6 +3,7 @@
  * 원문 파일 경로, 값 묶음(스냅숏) 옮기기, 프리셋 저장소, 화면 찍기 크기·자르기.
  * DOM에 의존하지 않아 테스트할 수 있다.
  */
+import { storageKey } from '../lib/storage/namespace';
 import { applyValues, type Tuning, type TuningFile } from '../lib/tuning';
 
 /** 저장소 기준 경로를 잇는다. `..`과 `.`을 풀고, 저장소 밖으로 나가면 null */
@@ -65,7 +66,7 @@ export interface KeyValueStore {
   setItem(key: string, value: string): void;
 }
 
-export const presetKey = (contentId: string): string => `gameblog.tuningEditor.presets.${contentId}`;
+export const presetKey = (contentId: string): string => storageKey(`gameblog.tuningEditor.presets.${contentId}`);
 
 /** 콘텐츠의 프리셋 목록. 저장소가 없거나 깨졌으면 빈 목록 */
 export function readPresets(store: KeyValueStore | null, contentId: string): PresetBook {

@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 /** 임시 리소스 폴더·목록으로 미들웨어를 띄운다 */
-async function start({ assets, fetchImpl, promote } = {}) {
+async function start({ assets, fetchImpl, promote, branch = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'gameblog-dev-'));
   const home = join(dir, '.assets');
   const manifestUrl = join(dir, 'manifest.json');
@@ -37,6 +37,7 @@ async function start({ assets, fetchImpl, promote } = {}) {
     home,
     manifestUrl,
     root: dir,
+    branch,
     fetchImpl: fetchImpl ?? (async (url) => {
       fetched.push(url);
       return new Response(R2_BYTES);
@@ -59,6 +60,23 @@ describe('개발 서버의 /__assets/', () => {
     expect(parseAssetPath('preview/meadow.jpg')).toEqual({ id: 'preview/meadow', ext: 'jpg' });
     expect(parseAssetPath('character.blend')).toBeNull();
     expect(parseAssetPath('Bad.png')).toBeNull();
+  });
+
+  it('작업 브랜치 서버는 브랜치 자리를 먼저 내주고, 편집기가 쓰는 곳도 브랜치 자리다 (M12)', async () => {
+    const { get, home } = await start({ branch: 'feature/x' });
+    writeLocal(home, 'character', 'glb', Buffer.from('common'));
+    expect((await get('/__assets/character.glb')).headers.get('x-asset-source')).toBe('local');
+    writeLocal(home, 'character', 'glb', Buffer.from('mine'), 'feature/x');
+    writeLocal(home, 'character', 'glb', Buffer.from('theirs'), 'feature/y');
+    const own = await get('/__assets/character.glb');
+    expect(own.headers.get('x-asset-source')).toBe('local-branch');
+    expect(Buffer.from(await own.arrayBuffer()).toString()).toBe('mine');
+    await get('/__assets/_local/grass.png', { method: 'PUT', body: 'grass' });
+    expect(findLocal(home, 'grass', 'feature/x')).not.toBeNull();
+    expect(findLocal(home, 'grass')).toBeNull();
+    await get('/__assets/_local/character', { method: 'DELETE' });
+    expect(findLocal(home, 'character', 'feature/x')).toBeNull();
+    expect(findLocal(home, 'character')).not.toBeNull();
   });
 
   it('다른 경로는 넘긴다', async () => {

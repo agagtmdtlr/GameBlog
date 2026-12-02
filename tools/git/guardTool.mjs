@@ -1,0 +1,168 @@
+// Claude Code PreToolUse 가드 (docs/analysis/gitFlow.md "훅"). .claude/settings.json이 도구를 쓰기 전에 부른다.
+// 입력(stdin): {tool_name, tool_input, cwd}. 막을 때는 이유를 stderr에 쓰고 2로 끝난다 (Claude가 이유를 읽는다).
+// 막는 것:
+// - `git add -A` / `--all` / `.` (다른 세션의 파일까지 담긴다)
+// - 원래 폴더(main)에서 브랜치·작업 폴더를 바꾸는 git 명령 (checkout, switch, restore, merge, rebase, reset, commit, pull, push, stash, cherry-pick, revert)
+// - GAMEBLOG_LAND= (병합 대기열만 쓰는 열쇠)
+// - node_modules가 원래 폴더의 연결(junction)인 워크트리에서 npm install류 (원래 폴더의 패키지가 바뀐다)
+// - node_modules가 연결인 워크트리의 git worktree remove (연결을 따라가 원래 폴더의 node_modules가 지워진다)
+// - 원래 폴더 안 파일의 Edit·Write (`.assets/local/@<브랜치>/`는 제외)
+import { execFileSync } from 'node:child_process';
+import { lstatSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const MAIN_GIT = new Set(['checkout', 'switch', 'restore', 'merge', 'rebase', 'reset', 'commit', 'pull', 'push', 'stash', 'cherry-pick', 'revert']);
+const NPM_CHANGE = new Set(['install', 'i', 'add', 'ci', 'uninstall', 'remove', 'rm', 'un', 'update', 'up', 'upgrade']);
+const START = '작업은 작업 브랜치 워크트리에서 합니다: npm run task:start <feature|fix|docs/주제> (docs/analysis/gitFlow.md)';
+
+/** `/d/AgentD/x` → `D:/AgentD/x`, 따옴표 없는 경로를 cwd 기준으로 푼다 */
+export function toPath(text, cwd) {
+  let path = text.replace(/^~(?=$|[\\/])/, process.env.USERPROFILE ?? process.env.HOME ?? '~');
+  const drive = /^\/([a-zA-Z])(\/|$)/.exec(path);
+  if (drive && process.platform === 'win32') path = `${drive[1].toUpperCase()}:/${path.slice(3)}`;
+  return isAbsolute(path) ? resolve(path) : resolve(cwd, path);
+}
+
+export const isInside = (root, path) => {
+  const rel = relative(root, path);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+
+/** 셸 명령을 토막(구분자 && || ; | 줄바꿈)으로, 토막을 낱말로 나눈다. 따옴표는 벗긴다 */
+export function splitCommand(command) {
+  const segments = [];
+  let words = [];
+  let word = null;
+  const push = () => {
+    if (word !== null) words.push(word);
+    word = null;
+  };
+  const end = () => {
+    push();
+    if (words.length > 0) segments.push(words);
+    words = [];
+  };
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i];
+    if (c === "'" || c === '"') {
+      const close = command.indexOf(c, i + 1);
+      const stop = close === -1 ? command.length : close;
+      word = (word ?? '') + command.slice(i + 1, stop);
+      i = stop;
+    } else if (c === '\\' && i + 1 < command.length && /["'\s$`]/.test(command[i + 1])) {
+      word = (word ?? '') + command[++i];
+    } else if (c === '\n' || c === ';' || c === '|' || c === '&') {
+      end();
+      if ((c === '&' || c === '|') && command[i + 1] === c) i++;
+    } else if (/\s/.test(c)) {
+      push();
+    } else {
+      word = (word ?? '') + c;
+    }
+  }
+  end();
+  return segments;
+}
+
+/** git 낱말들에서 -C 경로와 하위 명령을 찾는다 */
+function parseGit(words, cwd) {
+  let dir = cwd;
+  let i = 1;
+  while (i < words.length && words[i].startsWith('-')) {
+    const option = words[i];
+    if (option === '-C') dir = toPath(words[(i += 1)] ?? '.', dir);
+    else if (option === '-c' || option === '--git-dir' || option === '--work-tree' || option === '--namespace') i++;
+    i++;
+  }
+  return { dir, sub: words[i], rest: words.slice(i + 1) };
+}
+
+/**
+ * 도구 호출을 보고 막을 이유를 돌려준다. 괜찮으면 null.
+ * `mainRoot`는 원래 폴더, `isJunction(path)`는 그 경로가 연결(junction·심볼릭 링크)인지.
+ */
+export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = process.cwd() }, { mainRoot, isJunction = defaultIsJunction }) {
+  const inMain = (path) => mainRoot && isInside(mainRoot, path);
+  if (tool === 'Edit' || tool === 'Write' || tool === 'NotebookEdit' || tool === 'MultiEdit') {
+    const file = input.file_path ?? input.notebook_path;
+    if (!file || !mainRoot) return null;
+    const path = toPath(file, cwd);
+    if (!inMain(path)) return null;
+    const rel = relative(mainRoot, path).split('\\').join('/');
+    if (/^\.assets\/local\/@[^/]+\//.test(rel)) return null;
+    return `원래 폴더(main)의 파일은 고치지 않습니다: ${rel}. ${START}`;
+  }
+  if (tool !== 'Bash' && tool !== 'PowerShell') return null;
+  const command = String(input.command ?? '');
+  if (/\bGAMEBLOG_LAND\s*=|\$env:GAMEBLOG_LAND\b/.test(command)) return 'GAMEBLOG_LAND는 병합 대기열(npm run task:land)만 씁니다';
+  let here = cwd;
+  for (let words of splitCommand(command)) {
+    while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words = words.slice(1);
+    const [head] = words;
+    if (!head) continue;
+    const name = head.replace(/\.(exe|cmd)$/i, '').toLowerCase();
+    if (name === 'cd' || name === 'set-location' || name === 'pushd' || name === 'sl') {
+      const target = words.slice(1).find((word) => !word.startsWith('-'));
+      if (target) here = toPath(target, here);
+      continue;
+    }
+    if (name === 'git') {
+      const { dir, sub, rest } = parseGit(words, here);
+      if (sub === 'add' && rest.some((word) => word === '-A' || word === '--all' || word === '.' || word === ':/' || word === '-u')) {
+        return `git add ${rest.join(' ')}: 이 작업에서 바꾼 파일만 경로로 골라 담습니다 (다른 세션의 변경이 섞입니다)`;
+      }
+      if (sub && MAIN_GIT.has(sub) && inMain(dir) && !(sub === 'stash' && ['list', 'show'].includes(rest[0]))) {
+        return `원래 폴더(main)에서 git ${sub}는 하지 않습니다 (다른 세션이 쓰는 폴더입니다). 병합은 npm run task:land, ${START}`;
+      }
+      if (sub === 'worktree' && rest[0] === 'remove') {
+        const target = rest.slice(1).find((word) => !word.startsWith('-'));
+        if (target && isJunction(join(toPath(target, dir), 'node_modules'))) {
+          return 'node_modules가 원래 폴더의 연결이라 git worktree remove가 원래 폴더의 패키지를 지웁니다. npm run task:drop으로 정리합니다';
+        }
+      }
+      continue;
+    }
+    if (name === 'npm' || name === 'pnpm' || name === 'yarn') {
+      const sub = words.slice(1).find((word) => !word.startsWith('-'));
+      if (sub && NPM_CHANGE.has(sub) && !inMain(here) && isJunction(join(here, 'node_modules'))) {
+        return `이 워크트리의 node_modules는 원래 폴더의 연결이라 npm ${sub}가 원래 폴더의 패키지를 바꿉니다. cmd /c rmdir node_modules로 연결을 끊고 다시 합니다 (docs/analysis/gitFlow.md M14)`;
+      }
+    }
+  }
+  return null;
+}
+
+function defaultIsJunction(path) {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** cwd의 원래 폴더. git 저장소가 아니면 null */
+export function mainRootFor(cwd) {
+  try {
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return dirname(resolve(common));
+  } catch {
+    return null;
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  let payload;
+  try {
+    payload = JSON.parse(readFileSync(0, 'utf8'));
+  } catch {
+    process.exit(0); // 읽지 못하면 막지 않는다.
+  }
+  const cwd = payload.cwd || process.cwd();
+  const mainRoot = mainRootFor(cwd) ?? (process.env.CLAUDE_PROJECT_DIR ? mainRootFor(process.env.CLAUDE_PROJECT_DIR) : null);
+  const reason = checkTool({ ...payload, cwd }, { mainRoot });
+  if (reason) {
+    process.stderr.write(`${reason}\n`);
+    process.exit(2);
+  }
+}

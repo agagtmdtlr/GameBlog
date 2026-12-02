@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# vite 의존성 캐시 (워크트리마다 따로, vite.config.ts의 cacheDir)
+.vite/
 *.local
 .DS_Store
 # 리소스 캐시 (assets/manifest.json의 파일, npm run assets:pull)

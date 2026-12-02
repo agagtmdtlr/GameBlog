@@ -4,20 +4,95 @@
     {
       "name": "gameblog",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
       "port": 5173
     },
     {
       "name": "gameblog-dev-alt",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "5174", "--strictPort"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
       "port": 5174
     },
     {
       "name": "gameblog-production",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "preview", "--", "--port", "4173", "--strictPort"],
+      "runtimeArgs": [
+        "run",
+        "preview",
+        "--",
+        "--port",
+        "4173",
+        "--strictPort"
+      ],
       "port": 4173
+    },
+    {
+      "name": "wt-1",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev/slot.mjs",
+        "1"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "wt-2",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev/slot.mjs",
+        "2"
+      ],
+      "port": 5182
+    },
+    {
+      "name": "wt-3",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev/slot.mjs",
+        "3"
+      ],
+      "port": 5183
+    },
+    {
+      "name": "wt-4",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev/slot.mjs",
+        "4"
+      ],
+      "port": 5184
+    },
+    {
+      "name": "wt-5",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev/slot.mjs",
+        "5"
+      ],
+      "port": 5185
+    },
+    {
+      "name": "wt-6",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/dev/slot.mjs",
+        "6"
+      ],
+      "port": 5186
     }
   ]
 }

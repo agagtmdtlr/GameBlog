@@ -9,9 +9,10 @@ import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { isLocalRequest } from '../tuning/save.mjs';
 import { assetStatus, promoteAsset, storeVerified } from './cli.mjs';
-import { findLocal, localDir, removeLocal, writeLocal } from './local.mjs';
+import { branchSlug } from '../git/state.mjs';
+import { findLocal, findLocalFor, localDir, removeLocal, writeLocal } from './local.mjs';
 import { DEV_PREFIX, FILE_TYPES, ID_PATTERN, MANIFEST_URL, contentTypeOf, extensionOf, isDraft, readManifest } from './manifest.mjs';
-import { REPO_ROOT, assetHome, currentBranch } from './paths.mjs';
+import { REPO_ROOT, assetBranch, assetHome, currentBranch } from './paths.mjs';
 
 /** 편집기에서 받는 파일 한도 */
 const MAX_UPLOAD = 200 * 1024 * 1024;
@@ -66,14 +67,17 @@ export function parseAssetPath(path) {
 /**
  * 연결(connect) 미들웨어. 테스트는 리소스 폴더·목록·fetch·확정을 바꿔 넣는다.
  * onOwnWrite(path)는 편집기 요청으로 로컬 파일을 쓰거나 지우기 직전에 부른다.
+ * branch가 있으면(작업 브랜치 서버) 그 브랜치 자리를 먼저 보고, 편집기가 쓰고 지우는 곳도 그 자리다 (M12).
+ * 없으면(원래 폴더 main 서버) 공용 자리만 쓴다.
  */
 export function createAssetMiddleware({
   home = assetHome(),
   manifestUrl = MANIFEST_URL,
   root = REPO_ROOT,
+  branch = null,
   fetchImpl = (url) => fetch(url),
-  promote = (id) => promoteAsset({ id, root, home, manifestUrl }),
-  status = () => assetStatus({ root, home, manifestUrl }),
+  promote = (id) => promoteAsset({ id, root, home, manifestUrl, branch }),
+  status = () => assetStatus({ root, home, manifestUrl, branch }),
   onOwnWrite = () => {},
 } = {}) {
   const inflight = new Map();
@@ -101,12 +105,12 @@ export function createAssetMiddleware({
     const manifest = readManifest(manifestUrl);
     const entry = manifest.assets[parsed.id];
     if (!entry) return sendText(res, 404, `리소스 목록에 ${parsed.id}가 없습니다 (assets/manifest.json)`);
-    const local = findLocal(home, parsed.id);
+    const local = findLocalFor(home, parsed.id, branch);
     if (local) {
       if (FILE_TYPES[local.ext][0] !== entry.kind) {
         return sendText(res, 409, `${local.path}: 목록의 종류(${entry.kind})와 다른 파일입니다`);
       }
-      return sendFile(req, res, local.path, 'no-store', 'local');
+      return sendFile(req, res, local.path, 'no-store', local.spot === 'branch' ? 'local-branch' : 'local');
     }
     if (isDraft(entry)) return sendText(res, 404, `${parsed.id}는 초안인데 로컬 시험 자리에 파일이 없습니다 (${localDir(home)})`);
     const path = await ensureCached(manifest, entry);
@@ -123,9 +127,9 @@ export function createAssetMiddleware({
       const target = rest.slice('_local/'.length);
       if (req.method === 'DELETE') {
         if (!ID_PATTERN.test(target)) return sendJson(res, 400, { error: `리소스 이름 꼴이 아닙니다: ${target}` });
-        const local = findLocal(home, target);
+        const local = findLocal(home, target, branch);
         if (local) onOwnWrite(local.path);
-        return sendJson(res, 200, { id: target, removed: removeLocal(home, target) });
+        return sendJson(res, 200, { id: target, removed: removeLocal(home, target, branch) });
       }
       if (req.method !== 'PUT') return sendJson(res, 405, { error: 'PUT·DELETE만 받는다' });
       const parsed = parseAssetPath(target);
@@ -134,8 +138,8 @@ export function createAssetMiddleware({
       if (!entry) return sendJson(res, 404, { error: `목록에 ${parsed.id}가 없습니다. 새 리소스는 npm run assets:draft로 초안을 만든다` });
       if (FILE_TYPES[parsed.ext][0] !== entry.kind) return sendJson(res, 400, { error: `${parsed.id}는 ${entry.kind}인데 ${parsed.ext} 파일입니다` });
       const bytes = await readBytes(req, MAX_UPLOAD);
-      onOwnWrite(join(localDir(home), ...parsed.id.split('/')) + `.${parsed.ext}`);
-      const local = writeLocal(home, parsed.id, parsed.ext, bytes);
+      onOwnWrite(join(localDir(home, branch), ...parsed.id.split('/')) + `.${parsed.ext}`);
+      const local = writeLocal(home, parsed.id, parsed.ext, bytes, branch);
       return sendJson(res, 200, { id: parsed.id, path: local.path, bytes: bytes.length });
     }
     if (rest.startsWith('_promote/')) {
@@ -174,9 +178,11 @@ export function assetStore() {
     configureServer(server) {
       const home = assetHome();
       const dir = localDir(home);
+      const branch = assetBranch();
+      const ownSpot = branch ? `@${branchSlug(branch)}` : null;
       mkdirSync(dir, { recursive: true });
       const ownWrites = new Map();
-      server.middlewares.use(createAssetMiddleware({ home, onOwnWrite: (path) => ownWrites.set(resolve(path), Date.now()) }));
+      server.middlewares.use(createAssetMiddleware({ home, branch, onOwnWrite: (path) => ownWrites.set(resolve(path), Date.now()) }));
 
       // 로컬 시험 자리를 사람·스크립트(assets:build)가 바꾸면 페이지를 다시 불러온다.
       server.watcher.add(dir);
@@ -185,6 +191,9 @@ export function assetStore() {
         // 폴더가 생기고 지워지는 것만으로는 리소스가 바뀌지 않는다 (편집기가 새 폴더에 쓸 때도 생긴다).
         if (event === 'addDir' || event === 'unlinkDir') return;
         if (!isInside(file, dir) || file.endsWith('.tmp')) return;
+        // 다른 브랜치 자리가 바뀐 것은 이 서버의 화면과 상관없다.
+        const spot = relative(dir, resolve(file)).split(/[\\/]/)[0];
+        if (spot.startsWith('@') && spot !== ownSpot) return;
         const at = ownWrites.get(resolve(file));
         if (at !== undefined && Date.now() - at < OWN_WRITE_MS) return;
         clearTimeout(timer);

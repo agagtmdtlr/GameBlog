@@ -49,9 +49,10 @@
 | 자리 | 담는 것 |
 |---|---|
 | `.assets/<해시>.<확장자>` | R2에서 받았거나 올린 파일의 캐시. 받을 때 해시를 확인한다 |
-| `.assets/local/<이름>.<확장자>` | 로컬 시험 자리. 고치는 중인 파일. 이름 하나에 확장자 하나만 둔다 |
+| `.assets/local/<이름>.<확장자>` | 공용 시험 자리. 사람이 내보내는 곳. 이름 하나에 확장자 하나만 둔다 |
+| `.assets/local/@<브랜치>/<이름>.<확장자>` | 브랜치 자리 (M12). 작업 브랜치의 세션·서버가 쓴다. 서버는 브랜치 → 공용 → 캐시 → R2 차례로 찾는다 (`X-Asset-Source: local-branch`) |
 | `.assets/sources/<이름>/<원래 이름>` | `pull --source`로 꺼낸 원본 |
-| `.assets/build/<이름>/` | 빌더가 만드는 중간 파일 |
+| `.assets/build/@<브랜치>/<이름>/` | 빌더가 만드는 중간 파일 (브랜치마다) |
 
 워크트리에 `.assets`를 정션으로 걸지 않는다. 도구가 `git rev-parse --git-common-dir`로 원래 폴더를 찾는다. 정션을 걸면 `git worktree remove`가 그 안을 지운다.
 
@@ -64,7 +65,7 @@
 | `changed` | 목록의 파일과 내용이 다르다. 확정하면 올라간다 |
 | `promoted` | 목록의 파일과 같다 (확정했다). `merged`이면 `main`의 목록도 같아 `--prune`이 지운다 |
 
-`--prune`은 `main`의 목록(`git show main:assets/manifest.json`)과 같은 로컬 파일만 지운다. 아직 병합하지 않은 작업의 파일은 남는다.
+`--prune`은 `main`의 목록(`git show main:assets/manifest.json`)과 같은 로컬 파일만 지운다. 아직 병합하지 않은 작업의 파일은 남는다. 상태는 자리(`[브랜치]`·`[공용]`), 다른 브랜치 자리 수, 이름 꼴이 아닌 모르는 파일을 함께 보여 준다. `task:land`·`task:drop`이 그 브랜치 자리의 병합된 파일을 지우고(`pruneBranchAssets`), `task:check`는 확정 안 한 파일이 있으면 멈춘다(`branchAssetsPending`). 구조는 [analysis/gitFlow.md](gitFlow.md).
 
 ## 개발 서버
 
