@@ -1,5 +1,8 @@
 import { defineTuning } from '../../lib/tuning';
 import saved from './tuning.json';
+import { LENS_DISTORTION_PARAMS } from '../../lib/shading/post/passes/lensDistortion/params';
+import { WET_LENS_PARAMS } from '../../lib/shading/post/passes/wetLens/params';
+import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
 
 /**
  * 초원의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
@@ -166,33 +169,28 @@ export const MEADOW_TUNING = defineTuning(
       },
     },
     camcorder: {
-      label: '캠코더 화면',
+      label: '캠코더 HUD',
       files: ['shaders/camcorder.vert', 'shaders/camcorder.frag'],
       params: {
-        grain: { type: 'number', default: 0.11, min: 0, max: 0.5, label: '그레인 세기', group: '화면' },
-        grainPixels: { type: 'number', default: 1.6, min: 0.5, max: 8, step: 0.1, label: '그레인 알갱이(픽셀)', group: '화면' },
-        scanline: { type: 'number', default: 0.07, min: 0, max: 0.5, label: '주사선', group: '화면' },
-        vignette: { type: 'number', default: 0.55, min: 0, max: 1, label: '비네트', group: '화면' },
-        washColor: { type: 'color', default: [0.32, 0.29, 0.22], space: 'srgb', label: '바랜 색', group: '화면' },
-        washAmount: { type: 'number', default: 0.1, min: 0, max: 1, label: '바랜 몫', group: '화면' },
-        flicker: { type: 'number', default: 0.035, min: 0, max: 0.3, label: '밝기 떨림', group: '화면' },
         margin: { type: 'number', default: 40, min: 0, max: 200, step: 1, label: '모서리 테 여백', group: 'HUD' },
         exposureKick: { type: 'number', default: 55, min: 0, max: 200, step: 1, label: '번개 때 노출 튐', group: 'HUD' },
         blinkSeconds: { type: 'number', default: 1, min: 0.1, max: 5, step: 0.05, label: 'REC 깜빡임 주기(초)', group: 'HUD' },
       },
     },
-    lens: {
-      label: '렌즈 후처리',
-      files: ['shaders/lens.frag'],
-      params: {
-        edge: { type: 'number', default: 0.1, min: 0, max: 0.5, label: '가장자리 눌림', group: '왜곡' },
-        chroma: { type: 'number', default: 0.006, min: 0, max: 0.05, step: 0.0005, label: '색 번짐', group: '왜곡' },
-        dropBlur: { type: 'number', default: 2.5, min: 0, max: 6, step: 0.05, label: '방울 밖 흐림(밉맵)', group: '빗방울' },
-        dropDensity: { type: 'number', default: 0.015, min: 0.002, max: 0.06, step: 0.0005, label: '격자 밀도', group: '빗방울' },
-        dropLayers: { type: 'int', default: 4, min: 0, max: 8, label: '겹 수', group: '빗방울' },
-        dropChance: { type: 'number', default: 0.08, min: 0, max: 0.4, label: '켜질 확률 기울기', group: '빗방울' },
-        dropRefraction: { type: 'number', default: 0.3, min: 0, max: 1, label: '굴절', group: '빗방울' },
-      },
+    lensDistortion: {
+      label: '렌즈 왜곡 (스크린 패스)',
+      files: ['../../lib/shading/post/passes/lensDistortion/lensDistortion.frag'],
+      params: LENS_DISTORTION_PARAMS,
+    },
+    wetLens: {
+      label: '젖은 렌즈 (스크린 패스)',
+      files: ['../../lib/shading/post/passes/wetLens/wetLens.frag'],
+      params: WET_LENS_PARAMS,
+    },
+    filmLook: {
+      label: '필름 룩 (스크린 패스)',
+      files: ['../../lib/shading/post/passes/filmLook/filmLook.frag'],
+      params: FILM_LOOK_PARAMS,
     },
   },
   saved,

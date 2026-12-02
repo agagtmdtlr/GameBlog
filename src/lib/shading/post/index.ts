@@ -6,3 +6,4 @@ export * from './screenPass';
 export { ScreenPassChain, createCopyPass } from './chain';
 export { bindPassIO, createPassMaterial, FullscreenQuad, FULLSCREEN_VERTEX, PASS_UNIFORMS } from './fullscreen';
 export { writeSrgbToTarget, writeSrgbToTargets } from './srgbTarget';
+export * from './passes';
