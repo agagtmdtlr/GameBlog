@@ -124,7 +124,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
   table.add(createDeskMagazine(options.title, floor.position.z));
   // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
-  table.add(createDeskKeyboard(floor.position.z));
+  // 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
+  const keyboard = createDeskKeyboard(floor.position.z);
+  table.add(keyboard.group);
   // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
   table.add(createDeskDiscs(floor.position.z));
   // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기마다 늘 보이는 자리를 고른다 (`resize`).
@@ -172,6 +174,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
     let moving = model.update(dt);
+    if (keyboard.update(dt)) moving = true;
     if (intro.phase === 'moving') {
       const t = (now - intro.start) / INTRO_MS;
       if (t >= 1) intro.phase = 'done';
@@ -322,45 +325,57 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 누르기: 버튼은 누르는 순간 움직이고 동작한다. 화면은 뗄 때 밀었는지 눌렀는지 가린다.
   const raycaster = new Raycaster();
   const pointer = new Vector2();
-  const pick = (event: PointerEvent): HandheldControl | null => {
+  /** 누른 곳: 게임기 버튼·화면, 또는 책상 위 키보드의 키캡 */
+  type Target = { kind: 'handheld'; control: HandheldControl } | { kind: 'key'; mesh: Mesh };
+  const pickables = [...model.pickables, ...keyboard.keys];
+  const keyMeshes = new Set<object>(keyboard.keys);
+  const pick = (event: PointerEvent): Target | null => {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(model.pickables as never[], false)[0];
-    return hit ? model.controlAt(hit) : null;
+    const hit = raycaster.intersectObjects(pickables as never[], false)[0];
+    if (!hit) return null;
+    if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
+    const control = model.controlAt(hit);
+    return control ? { kind: 'handheld', control } : null;
   };
 
-  let down: { id: number; control: HandheldControl; x: number; y: number } | null = null;
+  let down: { id: number; target: Target; x: number; y: number } | null = null;
   const release = () => {
-    if (down) model.hold(down.control, false);
+    if (down?.target.kind === 'handheld') model.hold(down.target.control, false);
+    else if (down?.target.kind === 'key') keyboard.hold(down.target.mesh, false);
     down = null;
     invalidate();
   };
   const onPointerDown = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0 || intro.phase !== 'done') return;
-    const control = pick(event);
-    if (!control) return;
+    const target = pick(event);
+    if (!target) return;
     event.preventDefault();
-    down = { id: event.pointerId, control, x: event.clientX, y: event.clientY };
+    down = { id: event.pointerId, target, x: event.clientX, y: event.clientY };
     try {
       renderer.domElement.setPointerCapture(event.pointerId);
     } catch {
       // 붙잡지 못해도 누르기는 된다.
     }
-    if (control !== 'screen') {
-      model.hold(control, true);
-      options.onPress(control);
+    if (target.kind === 'key') keyboard.hold(target.mesh, true);
+    else if (target.control !== 'screen') {
+      model.hold(target.control, true);
+      options.onPress(target.control);
     }
     invalidate();
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!down || event.pointerId !== down.id) return;
-    const { control, x, y } = down;
+    const { target, x, y } = down;
     release();
-    if (control !== 'screen') return;
+    if (target.kind !== 'handheld' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
-    else if (pick(event) === 'screen') options.onPress('screen');
+    else {
+      const again = pick(event);
+      if (again?.kind === 'handheld' && again.control === 'screen') options.onPress('screen');
+    }
   };
   const onPointerMove = (event: PointerEvent) => {
     if (down || intro.phase !== 'done') return;

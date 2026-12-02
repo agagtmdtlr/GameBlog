@@ -62,6 +62,11 @@ export const KEYBOARD = {
    * 노을 그늘에 묻혀 초콜릿색으로 보여, 바랜 베이지색이 드러나게 키운다 (책상의 `DESK.sunBoost`와 같은 꾀).
    */
   roomBoost: 1.9,
+  /**
+   * 누르기 (2026-12-03 사용자 요청): 키를 누르고 있는 동안 키캡이 `travel`(월드, 약 5mm. 실제 4mm보다 조금 과장해 멀리서도 보이게)만큼 내려가고, 떼면 올라온다.
+   * 내려갈 때는 `downSpeed`, 올라올 때는 `upSpeed`(1/초)로 다가간다 (스프링이 밀어 올리는 듯 조금 느리게).
+   */
+  press: { travel: 0.056, downSpeed: 45, upSpeed: 22 },
   /** 무광 ABS 키캡의 거칠기 (결 무늬가 정하므로 참고 값) */
   roughness: 0.55,
 } as const;
@@ -355,11 +360,11 @@ function pushKeycap(
   quad(top[0], top[1], top[2], top[3], uvTop[0], uvTop[1], uvTop[2], uvTop[3]);
 }
 
-/** 모든 키캡을 한 메시로 합친 모양 (키 칸 단위 자리를 월드로, 바닥 z 0) */
-export function keycapGeometry(keys: readonly Key[], cells: readonly Cell[], canvasSize: { width: number; height: number }): BufferGeometry {
+/** 키캡 하나의 모양 (키 칸 단위 자리를 월드로, 바닥 z 0). 키마다 따로 메시를 두어 하나씩 눌린다. */
+export function keycapGeometry(key: Key, cell: Cell, canvasSize: { width: number; height: number }): BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
-  keys.forEach((key, i) => pushKeycap(positions, uvs, key, cells[i], canvasSize));
+  pushKeycap(positions, uvs, key, cell, canvasSize);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
@@ -437,8 +442,19 @@ function topHeight(y: number, depth: number): number {
   return frontHeight + ((backHeight - frontHeight) * y) / depth;
 }
 
+/** 책상 위 옛 키보드와 누를 수 있는 키캡 */
+export interface DeskKeyboard {
+  readonly group: Group;
+  /** 누를 수 있는 키캡 메시 (레이캐스트 대상). `userData.key`에 키가 있다. */
+  readonly keys: readonly Mesh[];
+  /** 키캡을 누르고 있는지 정한다. 움직임은 `update`가 따라간다. */
+  hold(key: Mesh, held: boolean): void;
+  /** 키 움직임을 한 프레임 나아간다. 아직 움직이는 중이면 true */
+  update(dt: number): boolean;
+}
+
 /** 책상 위 옛 키보드. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다. */
-export function createDeskKeyboard(floorZ: number): Group {
+export function createDeskKeyboard(floorZ: number): DeskKeyboard {
   const { unit, margin, colors } = KEYBOARD;
   const { width, depth } = keyboardSize();
   const group = new Group();
@@ -470,10 +486,17 @@ export function createDeskKeyboard(floorZ: number): Group {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
-  const caps = new Mesh(keycapGeometry(keys, cells, canvas), material({ color: 0xffffff, map: texture, surface: SURFACE_KINDS.glossyPlastic }));
-  caps.position.z = 0.014;
-  caps.castShadow = true;
-  deck.add(caps);
+  const capMaterial = material({ color: 0xffffff, map: texture, surface: SURFACE_KINDS.glossyPlastic });
+  const CAP_REST = 0.014;
+  const caps = keys.map((key, i) => {
+    const cap = new Mesh(keycapGeometry(key, cells[i], canvas), capMaterial);
+    cap.name = `key:${key.legend.join(' ') || 'space'}`;
+    cap.userData.key = key;
+    cap.position.z = CAP_REST;
+    cap.castShadow = true;
+    deck.add(cap);
+    return cap;
+  });
 
   // 오른쪽 위 표시등 셋 (기능 키 줄 오른쪽, 숫자 키 위)
   const ledGeometry = new CylinderGeometry(0.018, 0.018, 0.01, 16).rotateX(Math.PI / 2);
@@ -502,7 +525,30 @@ export function createDeskKeyboard(floorZ: number): Group {
   cable.castShadow = true;
   group.add(cable);
 
-  return group;
+  const held = new Set<Mesh>();
+  const { travel, downSpeed, upSpeed } = KEYBOARD.press;
+  return {
+    group,
+    keys: caps,
+    hold(key, isHeld) {
+      if (isHeld) held.add(key);
+      else held.delete(key);
+    },
+    update(dt) {
+      let moving = false;
+      for (const cap of caps) {
+        const down = held.has(cap);
+        const target = down ? CAP_REST - travel : CAP_REST;
+        const z = cap.position.z;
+        if (z === target) continue;
+        const k = 1 - Math.exp(-dt * (down ? downSpeed : upSpeed));
+        const next = z + (target - z) * k;
+        cap.position.z = Math.abs(target - next) < 1e-4 ? target : next;
+        if (cap.position.z !== target) moving = true;
+      }
+      return moving;
+    },
+  };
 }
 
 /** 키 밑 판 윤곽 (키 배열 둘레를 조금 넓힌 사각형, 기운 판 좌표) */
