@@ -14,7 +14,12 @@ import {
   lensSourceScale,
   LIGHT_SHAFTS_PARAMS,
   PASS_UNIFORMS,
+  passChainParam,
+  passOrderProblem,
+  PASS_MODULES,
   planChain,
+  ScreenPassList,
+  standalonePassFactories,
   type ScreenPass,
   validatePassOrder,
   WET_LENS_PARAMS,
@@ -200,6 +205,19 @@ describe('모듈 성질', () => {
       createFilmLook(FILM_LOOK_DEFAULTS),
     ];
     expect(() => validatePassOrder(passes)).not.toThrow();
+    // 모듈 목록(GPU 없이 순서를 검사하는 정보)의 성질이 만든 모듈과 같다.
+    for (const p of passes) {
+      const info = PASS_MODULES[p.name as keyof typeof PASS_MODULES];
+      expect(info, p.name).toBeDefined();
+      expect([info.kind, 'needsDepth' in info, 'warps' in info, 'needsMipmaps' in info, 'needsHdr' in info], p.name).toEqual([
+        p.kind,
+        p.needsDepth === true,
+        p.warps === true,
+        p.needsMipmaps === true,
+        p.needsHdr === true,
+      ]);
+    }
+    expect(Object.keys(PASS_MODULES).sort()).toEqual(passes.map((p) => p.name).sort());
     expect(passes.map((p) => [p.kind, p.needsDepth === true, p.warps === true, p.needsMipmaps === true])).toEqual([
       ['linear', true, false, false],
       ['linear', true, false, false],
@@ -208,5 +226,83 @@ describe('모듈 성질', () => {
       ['display', false, false, false],
     ]);
     for (const p of passes) p.dispose();
+  });
+});
+
+describe('체인 순서 값', () => {
+  it('이름 목록의 순서 문제를 찾는다', () => {
+    expect(passOrderProblem(['depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'])).toBeNull();
+    expect(passOrderProblem([])).toBeNull();
+    expect(passOrderProblem(['lensDistortion', 'depthOfField'])).toMatch(/휘는/);
+    expect(passOrderProblem(['filmLook', 'lensDistortion'])).toMatch(/display/);
+    expect(passOrderProblem(['nope'])).toMatch(/모르는/);
+  });
+
+  it('튜닝 목록 값은 순서 규칙을 검사한다', () => {
+    const param = passChainParam(['depthOfField', 'lensDistortion', 'filmLook'], ['depthOfField', 'filmLook']);
+    expect(param.type).toBe('list');
+    expect(param.check?.(['lensDistortion', 'depthOfField'])).toMatch(/휘는/);
+    expect(param.check?.(['depthOfField', 'lensDistortion', 'filmLook'])).toBeNull();
+  });
+
+  it('혼자 도는 모듈만 튜닝 값으로 만들 수 있다', () => {
+    const standalone = Object.values(PASS_MODULES).filter((m) => m.standalone).map((m) => m.name).sort();
+    expect(standalone).toEqual(['filmLook', 'lensDistortion', 'wetLens']);
+    const factories = standalonePassFactories({ lensDistortion: LENS_DISTORTION_DEFAULTS, filmLook: FILM_LOOK_DEFAULTS });
+    expect(Object.keys(factories).sort()).toEqual(['filmLook', 'lensDistortion']);
+  });
+});
+
+describe('스크린 패스 목록', () => {
+  const counted = () => {
+    const made: string[] = [];
+    const disposed: string[] = [];
+    const factory = (name: string, extra: Partial<ScreenPass> & Record<string, unknown> = {}) => () => {
+      made.push(name);
+      return pass(name, { dispose: () => disposed.push(name), ...extra });
+    };
+    return { made, disposed, factory };
+  };
+
+  it('새로 들어온 모듈만 만들고 남은 모듈은 그대로 쓴다', () => {
+    const { made, disposed, factory } = counted();
+    const list = new ScreenPassList({ a: factory('a'), b: factory('b') }, true);
+    const first = list.update(['a', 'b']);
+    const second = list.update(['b', 'a']);
+    expect(made).toEqual(['a', 'b']);
+    expect(second).toEqual([first[1], first[0]]);
+    // 빠지면 지우고, 다시 들어오면 새로 만든다.
+    list.update(['b']);
+    expect(disposed).toEqual(['a']);
+    expect(list.get('a')).toBeUndefined();
+    list.update(['a', 'b']);
+    expect(made).toEqual(['a', 'b', 'a']);
+    list.dispose();
+    expect(disposed.sort()).toEqual(['a', 'a', 'b']);
+    expect(() => list.update(['c'])).toThrow(/만들 수 없다/);
+  });
+
+  it('엔진에 맡기면 빠진 모듈을 지우지 않는다', () => {
+    const { disposed, factory } = counted();
+    const list = new ScreenPassList({ a: factory('a') }, false);
+    list.update(['a']);
+    list.update([]);
+    list.dispose();
+    expect(disposed).toEqual([]);
+  });
+
+  it('시각을 따라가는 모듈에 시각을 넣는다', () => {
+    const seen: string[] = [];
+    const list = new ScreenPassList(
+      {
+        film: () => Object.assign(pass('film'), { setClock: (s: number) => seen.push(`clock ${s}`) }),
+        wet: () => Object.assign(pass('wet'), { setTime: (s: number) => seen.push(`time ${s}`) }),
+      },
+      true,
+    );
+    list.update(['film', 'wet']);
+    list.tick({ clock: 5, scene: 2 });
+    list.tick({ clock: 7 });
+    expect(seen).toEqual(['clock 5', 'time 2', 'clock 7', 'time 7']);
   });
 });

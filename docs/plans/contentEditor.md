@@ -2,7 +2,7 @@
 
 콘텐츠(씬·미니 게임·메인 페이지)의 오브젝트를 실행 중인 화면에서 손으로 옮기고·돌리고·키우고, 셰이더 값과 재질을 바꾸고, 화면 후처리 모듈을 더하고 순서를 바꾼 뒤, 그 결과를 데이터 파일로 저장해 개발 서버에서 확인하고 그대로 배포하는 편집 환경의 개발 계획이다.
 
-- **상태:** 설계 확정 (2026-12-02). "10. 결정"의 C1~C9를 사용자가 제안대로 정했다. 다음은 단계 1(후처리 체인 데이터화)이다.
+- **상태:** 단계 1 완료 (2026-12-03, 후처리 체인 데이터화). "10. 결정"의 C1~C9는 사용자가 제안대로 정했다 (2026-12-02). 다음은 단계 2(편집 대상 등록과 고르기)다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "컨셉", "구조", [rules/shading.md](../rules/shading.md)(조절 값은 튜닝으로, 후처리는 체인 모듈로), [rules/threejs.md](../rules/threejs.md), [rules/assets.md](../rules/assets.md)
 - **관련 분석:** [analysis/tuningEditor.md](../analysis/tuningEditor.md)(지금 편집기와 튜닝), [analysis/screenPass.md](../analysis/screenPass.md)(후처리 체인), [analysis/architecture.md](../analysis/architecture.md)(엔진 `DrawItem`, `Graphics`), [analysis/shading.md](../analysis/shading.md)(공용 스타일과 표면 무늬), [analysis/surfaceScene.md](../analysis/surfaceScene.md)(행성 장면 파일), [analysis/home.md](../analysis/home.md)(메인 페이지 책상 장면)
 - **바탕 계획:** [plans/shaderEditor.md](shaderEditor.md)(결정 D1~D9), [plans/screenPass.md](screenPass.md)(결정 P1~P11)
@@ -163,7 +163,7 @@
 | 단계 | 내용 | 끝났다는 기준 |
 |---|---|---|
 | 0 | "10. 결정" C1~C9를 정한다 | 완료 (2026-12-02, 모두 제안대로) |
-| 1 | 후처리 체인 데이터화: 모듈 등록부, `post.chain` 값, 메인 페이지·초원이 목록으로 체인 만들기, 편집기 후처리 모드(켜고 끄기, 끌어 순서 바꾸기, 더하기·빼기, 미리 순서 검사) | 지금 화면과 같고, 편집기에서 순서를 바꾸면 바로 보이며 저장이 된다. 바탕이 거의 있어 가장 싸고 효과가 크다 |
+| 1 | (완료 2026-12-03) 후처리 체인 데이터화: 모듈 등록부, `post.chain` 값, 메인 페이지·초원이 목록으로 체인 만들기, 편집기 후처리 모드(켜고 끄기, 끌어 순서 바꾸기, 더하기·빼기, 미리 순서 검사) | 지금 화면과 같고, 편집기에서 순서를 바꾸면 바로 보이며 저장이 된다. 바탕이 거의 있어 가장 싸고 효과가 크다 |
 | 2 | 편집 대상 등록부, 고르기(광선·경계 상자), 고른 것 표시, 오브젝트 목록, 실행 취소 스택. 엔진 씬 편집 창구 정하기 | 메인 페이지 소품을 화면과 목록에서 고를 수 있다 |
 | 3 | `transform` 값 종류, 기즈모, 놓이는 공간 변환, 메인 페이지 소품의 자리 상수를 튜닝으로 옮기기 | 소품을 끌어 옮기고 저장하면 다시 불러와도 그 자리다. 기본값 그대로면 지금 화면과 같다 |
 | 4 | 재질 프리셋 목록, `materialRef`, 재질 슬롯, 메인 페이지 소품 재질 바꾸기 | 잡지 표지·키보드 몸통 재질을 바꿔 저장할 수 있다 |
@@ -172,6 +172,19 @@
 | 7 | 분석 문서: [analysis/tuningEditor.md](../analysis/tuningEditor.md)와 [analysis/screenPass.md](../analysis/screenPass.md)를 고치고, 이 계획서를 완료로 표시 | 색인 반영 |
 
 단계마다 작업 브랜치 하나로 `task:start` → `task:check` → `task:land`한다.
+
+### 단계 1 결과 (2026-12-03)
+
+`feature/post-chain-editor`. 지금 구조는 [analysis/screenPass.md](../analysis/screenPass.md)의 "체인 순서 데이터", 편집기 쓰는 법은 [analysis/tuningEditor.md](../analysis/tuningEditor.md)의 "후처리 순서 페이지"에 있다.
+
+- 튜닝 값 종류 `list`(`ListParam`: `options`, 겹침 없음, 목록 규칙 `check`)를 더했다. 계획의 `passList`를 일반 목록 값으로 만든 것이다.
+- **계획과 달라진 점 1:** 목록 값은 **모듈 이름만** 담는다 (`["depthOfField", "lightShafts"]`). 켜짐은 이미 있는 모듈 페이지의 `enabled`가 맡아, 같은 값을 두 곳에 두지 않는다 (D8과 같은 까닭).
+- **계획과 달라진 점 2:** "후처리 모드" 대신 셰이더 페이지들 사이에 "후처리 순서" 페이지(`post`)를 두었다. 모드가 하나뿐이라 탭을 만들지 않았고, 모듈 페이지와 바로 오가며 저장·A/B·프리셋을 그대로 쓴다. 모드 나누기는 오브젝트 모드가 생기는 단계 2에서 한다.
+- 모듈 목록 `PASS_MODULES`(GPU 없이 성질·튜닝 조각·`standalone`), `passOrderProblem`, `passChainParam`, `ScreenPassList`, `standalonePassFactories`를 `lib/shading/post/`에 더했다. `validatePassOrder`는 성질만 받고 이름으로 겹침을 본다.
+- 초원과 메인 페이지가 `post.chain`으로 체인을 만들고 바뀌면 다시 짠다. 메인 페이지는 렌즈 왜곡·젖은 렌즈·필름 룩도 더할 수 있다 (처음에는 꺼짐, 화면은 그대로).
+- 저장 파일 꼴: 목록은 한 줄(`"chain": ["lensDistortion", "wetLens", "filmLook"]`), 이름 글자만 받는다.
+- **고친 버그:** 저장 경로가 `src/home/<이름>/tuning.json`을 받지 않아 메인 페이지 편집기의 저장이 400으로 실패하고 있었다. 받게 고쳤다.
+- 확인: 테스트(`lib/tuning`, `lib/shading/post`, `editor`, `tools/tuning`, 초원·메인 페이지 튜닝 문제 없음), 개발 서버에서 두 콘텐츠의 더하기·옮기기·거절·빼기·저장·다시 불러오기 ([analysis/screenPass.md](../analysis/screenPass.md)의 "확인"). 배포 빌드에서 순서가 읽기 전용으로 보이는지는 브라우저로 보지 않았다. 프레임 시간은 재지 않았다.
 
 ## 8. 테스트와 확인
 

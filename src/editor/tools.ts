@@ -4,7 +4,7 @@
  * DOM에 의존하지 않아 테스트할 수 있다.
  */
 import { storageKey } from '../lib/storage/namespace';
-import { applyValues, type Tuning, type TuningFile } from '../lib/tuning';
+import { applyValues, type Tuning, type TuningFile, type Value } from '../lib/tuning';
 
 /** 저장소 기준 경로를 잇는다. `..`과 `.`을 풀고, 저장소 밖으로 나가면 null */
 export function joinPath(base: string, relative: string): string | null {
@@ -36,7 +36,7 @@ export function savedSnapshot(tuning: Tuning): TuningFile {
     file[pageId] = {};
     for (const key of Object.keys(tuning.page(pageId).params)) {
       const value = tuning.savedOf(pageId, key);
-      file[pageId][key] = Array.isArray(value) ? [...value] : value;
+      file[pageId][key] = Array.isArray(value) ? ([...value] as Value) : value;
     }
   }
   return file;

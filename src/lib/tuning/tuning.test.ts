@@ -188,3 +188,47 @@ describe('튜닝 등록부', () => {
     warn.mockRestore();
   });
 });
+
+describe('목록 값', () => {
+  const noLensBeforeDepth = (list: readonly string[]) =>
+    list.indexOf('lens') >= 0 && list.indexOf('depth') > list.indexOf('lens') ? 'depth는 lens 앞에' : null;
+  const pages = {
+    post: {
+      label: '후처리',
+      params: {
+        chain: { type: 'list', default: ['depth', 'lens'], options: ['depth', 'lens', 'film'], check: noLensBeforeDepth },
+      },
+    },
+  } as const satisfies ShaderPages;
+
+  it('저장된 목록을 읽고, 같은 배열 객체를 고쳐 쓴다 (길이가 바뀌어도)', () => {
+    const tuning = new Tuning('t-list', 'x.json', pages, { post: { chain: ['lens'] } });
+    expect(tuning.problems).toEqual([]);
+    const list = tuning.values.post.chain;
+    expect(list).toEqual(['lens']);
+    tuning.set('post', 'chain', ['depth', 'lens', 'film']);
+    expect(tuning.values.post.chain).toBe(list);
+    expect(list).toEqual(['depth', 'lens', 'film']);
+    expect(tuning.isDirty('post', 'chain')).toBe(true);
+    tuning.resetToSaved();
+    expect(list).toEqual(['lens']);
+    expect(tuning.toJSON().post.chain).toEqual(['lens']);
+  });
+
+  it('모르는 것·겹침·규칙 위반은 받지 않는다', () => {
+    const tuning = new Tuning('t-list2', 'x.json', pages, { post: { chain: ['lens', 'depth'] } });
+    expect(tuning.problems).toEqual(['post.chain: depth는 lens 앞에']);
+    expect(tuning.values.post.chain).toEqual(['depth', 'lens']);
+    expect(() => tuning.set('post', 'chain', ['nope'])).toThrow();
+    expect(() => tuning.set('post', 'chain', ['film', 'film'])).toThrow();
+    expect(() => tuning.set('post', 'chain', 'depth')).toThrow();
+    tuning.set('post', 'chain', []);
+    expect(tuning.values.post.chain).toEqual([]);
+  });
+
+  it('기본값이 규칙을 어기면 스키마 잘못이다', () => {
+    expect(
+      () => new Tuning('t-list3', 'x.json', { p: { label: 'p', params: { c: { type: 'list', default: ['b'], options: ['a'] } } } }, {}),
+    ).toThrow(/기본값/);
+  });
+});

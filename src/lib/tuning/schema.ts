@@ -65,7 +65,19 @@ export interface SelectParam extends ParamBase {
   options: readonly string[];
 }
 
-export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam;
+/**
+ * 고를 것(`options`) 중 몇 개를 순서대로 늘어놓은 목록 (예: 스크린 패스 체인의 순서). 같은 것을 두 번 넣을 수 없다.
+ * `check`가 문제를 돌려주면 그 목록은 받지 않는다 (저장 파일에 있으면 기본값을 쓰고 `problems`에 적는다).
+ */
+export interface ListParam extends ParamBase {
+  type: 'list';
+  default: readonly string[];
+  options: readonly string[];
+  /** 목록 전체의 규칙 검사. 괜찮으면 `null`, 아니면 까닭 */
+  check?: (list: readonly string[]) => string | null;
+}
+
+export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam | ListParam;
 
 /** 셰이더 하나의 페이지 (패널의 한 장) */
 export interface ShaderPage {
@@ -82,7 +94,9 @@ export interface ShaderPage {
 /** 페이지 id → 페이지. 넣은 순서가 패널에서 넘기는 순서다. */
 export type ShaderPages = Record<string, ShaderPage>;
 
-export type ParamValue<P extends Param> = P extends BoolParam
+export type ParamValue<P extends Param> = P extends ListParam
+  ? string[]
+  : P extends BoolParam
   ? boolean
   : P extends NumberParam | IntParam
     ? number
@@ -100,7 +114,7 @@ export type PageValues<S extends ShaderPage> = { [K in keyof S['params']]: Param
 export type TuningValues<P extends ShaderPages> = { [K in keyof P]: PageValues<P[K]> };
 
 /** 값 하나 (저장 파일의 JSON 값) */
-export type Value = number | boolean | string | number[];
+export type Value = number | boolean | string | number[] | string[];
 
 const VECTOR_SIZE = { vec2: 2, vec3: 3, vec4: 4, color: 3 } as const;
 const APPLIES: readonly Apply[] = ['live', 'rebuild', 'reload'];
@@ -143,14 +157,28 @@ export function assertParam(name: string, param: Param): void {
     case 'select':
       if (param.options.length === 0 || !param.options.includes(param.default)) fail('기본값이 고를 것에 없다');
       return;
+    case 'list': {
+      if (param.options.length === 0 || new Set(param.options).size !== param.options.length) fail('고를 것이 비었거나 겹친다');
+      const problem = listProblem(param, param.default);
+      if (problem) fail(`기본값: ${problem}`);
+      return;
+    }
     default:
       fail(`모르는 종류 ${String((param as { type: unknown }).type)}`);
   }
 }
 
+/** 목록 값이 고를 것에 있고 겹치지 않으며 `check`를 지키는지. 괜찮으면 `null` */
+export function listProblem(param: ListParam, list: readonly string[]): string | null {
+  const unknown = list.filter((item) => !param.options.includes(item));
+  if (unknown.length > 0) return `고를 것(${param.options.join(', ')})에 없다: ${unknown.join(', ')}`;
+  if (new Set(list).size !== list.length) return '같은 것을 두 번 넣었다';
+  return param.check?.(list) ?? null;
+}
+
 /** 기본값의 복사본 (배열은 새 배열) */
 export const defaultValue = (param: Param): Value =>
-  Array.isArray(param.default) ? [...(param.default as readonly number[])] : (param.default as Value);
+  Array.isArray(param.default) ? ([...param.default] as Value) : (param.default as Value);
 
 /**
  * 들어온 값을 스키마에 맞춘다. 종류가 틀리면 `value`가 없고, 범위를 벗어나면 잘라서 `problem`과 함께 준다.
@@ -169,6 +197,11 @@ export function coerce(param: Param, raw: unknown): { value?: Value; problem?: s
       return typeof raw === 'boolean' ? { value: raw } : { problem: '참거짓이 아니다' };
     case 'select':
       return typeof raw === 'string' && param.options.includes(raw) ? { value: raw } : { problem: `고를 것(${param.options.join(', ')})에 없다` };
+    case 'list': {
+      if (!Array.isArray(raw) || !raw.every((item) => typeof item === 'string')) return { problem: '글자 목록이 아니다' };
+      const problem = listProblem(param, raw as string[]);
+      return problem ? { problem } : { value: [...(raw as string[])] };
+    }
     default: {
       const size = VECTOR_SIZE[param.type];
       if (!Array.isArray(raw) || raw.length !== size || !raw.every((c) => typeof c === 'number' && Number.isFinite(c))) {
@@ -184,6 +217,6 @@ export function coerce(param: Param, raw: unknown): { value?: Value; problem?: s
 
 /** 두 값이 같은지 (배열은 성분마다) */
 export function sameValue(a: Value, b: Value): boolean {
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((c, i) => c === b[i]);
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && (a as unknown[]).every((c, i) => c === b[i]);
   return a === b;
 }

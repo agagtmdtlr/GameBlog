@@ -5,7 +5,9 @@ import {
   contentIdOf,
   displayColor,
   initialPage,
+  insertWhereValid,
   linearToSrgb,
+  moveItem,
   readEditorState,
   srgbToLinear,
   stepPage,
@@ -78,5 +80,22 @@ describe('패널 값', () => {
     expect(autoStep(0, 500)).toBe(0.5);
     expect(autoStep(-2, 2)).toBeCloseTo(0.005);
     expect(autoStep(1, 1)).toBe(0.001);
+  });
+});
+
+describe('목록 고치기', () => {
+  it('항목을 다른 자리로 옮긴다', () => {
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+    expect(moveItem(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'b', 'c']);
+    expect(moveItem(['a', 'b'], 0, 5)).toEqual(['a', 'b']);
+  });
+
+  it('규칙에 맞는 가장 뒤 자리에 더한다', () => {
+    // 'z'는 늘 맨 뒤여야 한다
+    const zLast = (list: readonly string[]) => (list.includes('z') && list[list.length - 1] !== 'z' ? 'z는 맨 뒤' : null);
+    expect(insertWhereValid(['a', 'z'], 'b', zLast)).toEqual(['a', 'b', 'z']);
+    expect(insertWhereValid(['a'], 'b', zLast)).toEqual(['a', 'b']);
+    expect(insertWhereValid(['a'], 'b', () => '안 됨')).toBeNull();
   });
 });

@@ -3,6 +3,10 @@ import saved from './tuning.json';
 import { LENS_DISTORTION_PARAMS } from '../../lib/shading/post/passes/lensDistortion/params';
 import { WET_LENS_PARAMS } from '../../lib/shading/post/passes/wetLens/params';
 import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
+import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
+
+/** 초원 체인에 넣을 수 있는 스크린 패스 (docs/plans/contentEditor.md "5.5"). 모두 튜닝 값만으로 돈다. */
+export const MEADOW_PASS_OPTIONS: readonly PassModuleName[] = ['lensDistortion', 'wetLens', 'filmLook'];
 
 /**
  * 초원의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
@@ -175,6 +179,12 @@ export const MEADOW_TUNING = defineTuning(
         margin: { type: 'number', default: 40, min: 0, max: 200, step: 1, label: '모서리 테 여백', group: 'HUD' },
         exposureKick: { type: 'number', default: 55, min: 0, max: 200, step: 1, label: '번개 때 노출 튐', group: 'HUD' },
         blinkSeconds: { type: 'number', default: 1, min: 0.1, max: 5, step: 0.05, label: 'REC 깜빡임 주기(초)', group: 'HUD' },
+      },
+    },
+    post: {
+      label: '후처리 순서 (스크린 패스)',
+      params: {
+        chain: passChainParam(MEADOW_PASS_OPTIONS, ['lensDistortion', 'wetLens', 'filmLook']),
       },
     },
     lensDistortion: {

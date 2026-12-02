@@ -1,0 +1,94 @@
+import type { ScreenPass } from './screenPass';
+import { createFilmLook, type FilmLookValues } from './passes/filmLook';
+import { createLensDistortion, type LensDistortionValues } from './passes/lensDistortion';
+import { createWetLens, type WetLensValues } from './passes/wetLens';
+import type { PassModuleName } from './passes/modules';
+
+/** 모듈 하나를 만드는 함수. 목록에 처음 들어올 때(빠졌다 다시 들어올 때도) 부른다. */
+export type PassFactory = () => ScreenPass;
+
+/** 콘텐츠 없이 만들 수 있는 모듈(`PASS_MODULES`의 `standalone`)의 튜닝 값 */
+export interface StandalonePassValues {
+  lensDistortion?: LensDistortionValues;
+  wetLens?: WetLensValues;
+  filmLook?: FilmLookValues;
+}
+
+/** 튜닝 값이 있는 혼자 도는 모듈의 만드는 함수. 콘텐츠 튜닝에 그 모듈 페이지가 있으면 값을 넘긴다. */
+export function standalonePassFactories(values: StandalonePassValues): Partial<Record<PassModuleName, PassFactory>> {
+  const factories: Partial<Record<PassModuleName, PassFactory>> = {};
+  const { lensDistortion, wetLens, filmLook } = values;
+  if (lensDistortion) factories.lensDistortion = () => createLensDistortion(lensDistortion);
+  if (wetLens) factories.wetLens = () => createWetLens(wetLens);
+  if (filmLook) factories.filmLook = () => createFilmLook(filmLook);
+  return factories;
+}
+
+/** 모듈이 따라가는 시각 (초) */
+export interface PassTime {
+  /** 실제 시계. 일시 정지해도 흐른다 (필름 룩의 그레인·떨림) */
+  readonly clock: number;
+  /** 콘텐츠 시간. 일시 정지하면 멈춘다 (젖은 렌즈의 빗방울). 없으면 `clock` */
+  readonly scene?: number;
+}
+
+/**
+ * 이름 목록(콘텐츠 튜닝의 체인 순서 값)으로 스크린 패스 배열을 만든다 (docs/plans/contentEditor.md "5.5").
+ * 목록이 바뀌면 `update`가 새로 들어온 모듈만 만들고, 남은 모듈은 그대로 쓴다.
+ *
+ * 빠진 모듈: `owns`가 `true`면 이 목록이 지운다 (`ScreenPassChain`을 직접 쓰는 메인 페이지).
+ * `false`면 지우지 않고 잊기만 한다 (엔진 `setScreenPasses`가 빠진 모듈을 지운다).
+ */
+export class ScreenPassList {
+  private readonly made = new Map<string, ScreenPass>();
+
+  constructor(
+    private readonly factories: Partial<Record<string, PassFactory>>,
+    private readonly owns: boolean,
+  ) {}
+
+  /** 이 목록이 만들 수 있는 모듈 이름 */
+  get names(): string[] {
+    return Object.keys(this.factories).filter((name) => this.factories[name]);
+  }
+
+  /** 이름 목록대로 모듈 배열을 돌려준다. 만드는 함수가 없는 이름은 예외 (콘텐츠 튜닝의 `options`와 맞지 않음) */
+  update(names: readonly string[]): ScreenPass[] {
+    const passes = names.map((name) => {
+      let pass = this.made.get(name);
+      if (!pass) {
+        const factory = this.factories[name];
+        if (!factory) throw new Error(`스크린 패스 ${name}를 만들 수 없다 (이 콘텐츠의 만드는 함수에 없다)`);
+        pass = factory();
+        this.made.set(name, pass);
+      }
+      return pass;
+    });
+    for (const [name, pass] of this.made) {
+      if (names.includes(name)) continue;
+      this.made.delete(name);
+      if (this.owns) pass.dispose();
+    }
+    return passes;
+  }
+
+  /** 목록에 있는 모듈 (없으면 `undefined`). 콘텐츠가 값을 먹이는 모듈을 찾는다. */
+  get<T extends ScreenPass = ScreenPass>(name: string): T | undefined {
+    return this.made.get(name) as T | undefined;
+  }
+
+  /** 시각을 따라가는 모듈에 시각을 넣는다 (필름 룩 `setClock`, 젖은 렌즈 `setTime`). */
+  tick(time: PassTime): void {
+    for (const pass of this.made.values()) {
+      const timed = pass as ScreenPass & { setClock?: (seconds: number) => void; setTime?: (seconds: number) => void };
+      timed.setClock?.(time.clock);
+      timed.setTime?.(time.scene ?? time.clock);
+    }
+  }
+
+  /** `owns`면 남은 모듈을 지운다. */
+  dispose(): void {
+    if (this.owns) for (const pass of this.made.values()) pass.dispose();
+    this.made.clear();
+  }
+}

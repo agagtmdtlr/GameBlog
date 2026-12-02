@@ -8,12 +8,15 @@ import { createTuningMiddleware, formatTuning, isLocalRequest, tuningTarget } fr
 const root = mkdtempSync(join(tmpdir(), 'tuning-'));
 mkdirSync(join(root, 'src/content/meadow'), { recursive: true });
 mkdirSync(join(root, 'src/games/snake'), { recursive: true });
+mkdirSync(join(root, 'src/home/handheld'), { recursive: true });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('튜닝 저장 경로', () => {
   it('콘텐츠·게임 폴더의 tuning.json만 받는다', () => {
     expect(tuningTarget(root, 'src/content/meadow/tuning.json')).toBe(join(root, 'src/content/meadow/tuning.json'));
     expect(tuningTarget(root, 'src/games/snake/tuning.json')).toBe(join(root, 'src/games/snake/tuning.json'));
+    // 메인 페이지의 게임기 보기 (src/home/handheld/tuning.json)
+    expect(tuningTarget(root, 'src/home/handheld/tuning.json')).toBe(join(root, 'src/home/handheld/tuning.json'));
     for (const bad of [
       'src/content/meadow/other.json',
       'src/content/../../x/tuning.json',
@@ -32,6 +35,14 @@ describe('튜닝 저장 경로', () => {
     const text = formatTuning({ grass: { saturation: 0.7, wind: [1, 0], on: true, mode: 'soft' } });
     expect(text).toBe('{\n  "grass": {\n    "saturation": 0.7,\n    "wind": [1, 0],\n    "on": true,\n    "mode": "soft"\n  }\n}\n');
     expect(JSON.parse(text).grass.wind).toEqual([1, 0]);
+  });
+
+  it('목록 값(스크린 패스 순서)은 이름 글자만, 한 줄로 쓴다', () => {
+    const text = formatTuning({ post: { chain: ['lensDistortion', 'filmLook'], none: [] } });
+    expect(text).toBe('{\n  "post": {\n    "chain": ["lensDistortion", "filmLook"],\n    "none": []\n  }\n}\n');
+    expect(JSON.parse(text).post.chain).toEqual(['lensDistortion', 'filmLook']);
+    expect(() => formatTuning({ post: { chain: ['a b'] } })).toThrow(/받지 않는 값/);
+    expect(() => formatTuning({ post: { chain: ['a', 1] } })).toThrow(/받지 않는 값/);
   });
 
   it('페이지 → 키 → 값 꼴이 아니면 받지 않는다', () => {

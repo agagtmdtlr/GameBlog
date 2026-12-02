@@ -4,3 +4,4 @@ export * from './lightShafts';
 export * from './lensDistortion';
 export * from './wetLens';
 export * from './filmLook';
+export * from './modules';
