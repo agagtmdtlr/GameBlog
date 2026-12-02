@@ -22,7 +22,7 @@
 |---|---|---|---|
 | 엔진 공용 후처리 | `engine/render/postProcess.ts`, `graphics.ts`의 `PostProcess`, `setPostProcess` | 메인 패스를 MSAA 4 렌더 타깃에 그리고, 콘텐츠의 조각 셰이더 **하나**로 화면에 옮긴다. 밉맵은 고를 수 있다. 깊이 텍스처는 없다 | 렌더 타깃에 sRGB 출력값을 담고 그대로 낸다 |
 | 초원 렌즈 | `content/meadow/graphics/lensGraphics.ts`, `shaders/lens.frag` | 배럴 왜곡, 색 번짐, 젖은 렌즈 흐림(밉맵), 렌즈 빗방울(Élie Michel, CC BY 3.0)을 셰이더 하나에서 한다 | sRGB 값 그대로 섞는다 (밉맵 평균도 sRGB) |
-| 초원 캠코더 층 | `graphics/camcorderLayer.ts`, `shaders/camcorder.frag` | `overlay` 층이다. 장면을 읽지 않고 혼합만으로 그레인·주사선·비네트·바랜 색·밝기 떨림·번개 노출과 HUD를 덧입힌다 | 화면 출력값 기준 |
+| 초원 캠코더 층 | `graphics/camcorderLayer.ts`, `shaders/camcorder.frag` | `overlay` 층이다. 장면을 읽지 않고 혼합만으로 바랜 색·비네트·주사선·밝기 떨림·트래킹 띠·그레인과 HUD를 덧입힌다. 번개 밝기(`uExposure`)는 HUD 노출 눈금의 삼각형 자리에만 쓴다 | 화면 출력값 기준 |
 | 메인 페이지 DOF | `home/handheld/graphics/depthOfField.ts` | 엔진 없이 자체 렌더 타깃(MSAA 4 + 깊이 텍스처)에 그리고 72표본 모으기 보케 흐림을 건다. 내장 재질에 sRGB 고침(`writeSrgbToTarget`)을 단다. 알파는 1로 쓴다 | 표본마다 sRGB → 선형으로 풀어 섞고 sRGB로 낸다 |
 | 메인 페이지 빛줄기 | `home/handheld/graphics/godRays.ts` | DOF의 `overlay`로 끼어, 깊이로 절반 크기 Half-float 그림을 레이마칭해 흐린 장면에 더한다 | 선형 |
 
@@ -37,7 +37,7 @@
 **목표**
 
 - 공용 인터페이스 `ScreenPass`와 실행기 `ScreenPassChain`을 `lib/shading/post/`에 둔다. 엔진, 메인 페이지, (나중에) 미니 게임이 같은 것을 쓴다.
-- 지금 효과 다섯 묶음을 모듈로 옮긴다: 피사계 심도, 부피 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩(그레인·주사선·비네트·바랜 색·떨림·노출).
+- 지금 효과 다섯 묶음을 모듈로 옮긴다: 피사계 심도, 부피 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩(그레인·주사선·비네트·바랜 색·떨림·트래킹 띠).
 - 모듈 사이에는 선형 Half-float을 넘기고, 색 변환은 체인이 맡는다.
 - 모듈 값을 튜닝 스키마로 밝히고, 편집기에서 모듈을 켜고 끌 수 있게 한다.
 
@@ -132,7 +132,7 @@ class ScreenPassChain {
 
 - 모듈이 쓰는 셰이더는 `createPassMaterial(fragment, uniforms)`로 만든다. 공통 정점 셰이더(`vUv`), `uInputSrgb`/`uOutputSrgb`, `uResolution`을 넣고 `resolveShading`으로 조각을 푼다. 모듈은 `render`에서 자기 uniform을 채우고 `renderer.render`만 부른다.
 - 모듈 안에서 렌더 타깃을 여러 장 써도 된다 (빛줄기의 절반 크기 그림, 앞으로 블룸의 줄인 단계들). 체인은 입력 하나와 출력 하나만 본다.
-- 씬마다 다른 입력(초점 거리, 빛 상자, 마스크, 시간, 번개 밝기)은 모듈의 메서드로 콘텐츠가 넣는다. 모듈은 콘텐츠를 모른다.
+- 씬마다 다른 입력(초점 거리, 빛 상자, 마스크, 시간)은 모듈의 메서드로 콘텐츠가 넣는다. 모듈은 콘텐츠를 모른다.
 - **모듈을 누가 지우나 (2026-12-02 검토):**
   - 체인은 모듈을 빌려 쓰기만 한다. `ScreenPassChain.dispose`는 자기 타깃(메인, 핑퐁, 입구 변환)과 전체 화면 삼각형만 지운다. `setPasses`로 목록을 바꿀 때도 빠진 모듈을 지우지 않는다.
   - 모듈은 만든 쪽이 `dispose`한다. 그래서 한 모듈을 여러 체인에 번갈아 넣거나, 꺼 두었다가 다시 쓸 수 있다.
@@ -204,14 +204,15 @@ class ScreenPassChain {
 | `lightShafts` | linear | needsDepth, 내부 절반 크기 Half-float 타깃 | `godRays.ts` | 상자 행렬·범위, 마스크와 행렬, 빛 색 | `density`, `edgeFade`, `floorBoost`, `steps`(reload), `resolution`(reload) |
 | `lensDistortion` | linear | warps | `lens.frag`의 `lensColor` | (없음) | `edge`, `chroma` |
 | `wetLens` | linear | warps, needsMipmaps | `lens.frag`의 빗방울·흐림 | `setTime`, 노이즈 텍스처(모듈이 만듦) | `blur`, `density`, `layers`, `chance`, `refraction` |
-| `filmLook` | display | | `camcorder.frag`의 화면 효과 | `setClock`, `setExposure` | `grain`, `grainPixels`, `scanline`, `scanlineHeight`, `vignette`, `washColor`, `washAmount`, `flicker`, `tracking`, `trackingSpeed`, `exposureKick` |
+| `filmLook` | display | | `camcorder.frag`의 화면 효과 | `setClock` (실제 시계, 일시 정지해도 흐름) | `grain`, `grainPixels`, `scanline`, `scanlineHeight`, `vignette`, `washColor`, `washAmount`, `flicker`, `tracking`, `trackingSpeed` |
 
 - **빛줄기를 DOF와 떼기:** 지금은 흐린 장면(선형)에 빛줄기 그림을 더하고 sRGB로 묶는다. 같은 일을 "DOF → `lightShafts`(빛 그림을 그려 입력에 더함)" 순서가 한다. 결과는 같다. 빛줄기는 DOF 뒤에 두어야 지금처럼 흐려지지 않는다. 두 모듈 모두 `needsDepth`이고 `warps`가 아니라 순서 검사에 걸리지 않는다.
 - **렌즈를 둘로 나누기 (P5):** `wetLens`는 `lensDistortion`이 이미 휜 화면을 입력으로 읽는다.
   - 빗방울 안: 지금은 `lensColor(u - 비낌, 0)`을 읽는다. 나눈 뒤에는 휜 화면을 `u - 비낌`에서 읽는다. **값이 같다.**
   - 방울 밖 흐림: 지금은 "원본 밉맵을 휜 좌표로" 읽는다. 나눈 뒤에는 "휜 화면의 밉맵"을 읽는다. 가장자리에서 아주 조금 다르다. 또 밉맵이 선형 평균이 되어 밝은 곳(번개)이 흐려질 때 조금 더 밝게 남는다.
   - 출처 주석(Élie Michel, CC BY 3.0, Shadertoy ldSBWW)은 `wetLens` 셰이더로 옮긴다.
-- **필름 룩 (P6):** 그레인·주사선·비네트·바랜 색·밝기 떨림·번개 노출을 `filmLook`으로 옮긴다. 캠코더 층에는 HUD(모서리 테, 조준, 노출 눈금, 녹화 시간, REC, 배터리, 글자)만 남긴다. 번개 노출(`exposureKick`)이 HUD 노출 눈금에도 쓰이면 두 곳이 같은 튜닝 값을 읽는다.
+- **필름 룩 (P6):** 바랜 색·비네트·주사선·밝기 떨림·트래킹 띠·그레인을 `filmLook`으로 옮긴다. 캠코더 층에는 HUD(모서리 테, 조준, 노출 눈금, 녹화 시간, REC, 배터리, 글자)만 남긴다.
+  - **번개 노출은 옮기지 않는다 (2026-12-02 검토):** `camcorder.frag`에서 `uExposure × uExposureKick`은 HUD 노출 눈금의 삼각형 높이에만 쓰이고 화면 밝기는 바꾸지 않는다. 그래서 `setExposure`와 튜닝 `exposureKick`은 캠코더(HUD) 층과 `camcorder` 튜닝 페이지에 그대로 남는다. `filmLook`은 번개를 모른다.
   - **HUD 단위에서 떼기 (2026-12-02 검토):** 지금 주사선 간격은 `max(2, 2.5 × uUnit)` 픽셀이다. `uUnit`은 HUD 기준 화면(`CAMCORDER.designSize` 1280 × 720)에서 나온 HUD 단위다. `filmLook`은 HUD를 모르므로 단위를 해상도에서 직접 구한다. 지금 `hudUnit`은 `min(화면 폭 / 1280, 화면 높이 / 720)`이다. `filmLook`은 기준 화면 크기를 튜닝 `scanlineHeight`(기준 높이, 기본 720)로 받고, 기준 폭은 16:9로 셈한다(높이 × 16 / 9). 단위는 `min(화면 폭 / 기준 폭, 화면 높이 / 기준 높이)`이다. 기본값이면 지금과 같은 값이 나온다.
   - **트래킹 띠 (2026-12-02 검토):** 위로 천천히 흘러가는 희미한 트래킹 띠가 있다. 세기 0.06, 빠르기 0.06(화면 높이/초), 띠 폭 0.012가 GLSL에 박혀 있다. 이 띠도 `filmLook`으로 옮기고, 세기는 `tracking`, 빠르기는 `trackingSpeed`라는 튜닝 값으로 밝힌다 ([rules/shading.md](../rules/shading.md)의 "조절 값은 튜닝으로"). 기본값은 지금 값과 같게 둔다. 띠 폭은 모양 상수라 그대로 둔다.
 - 초원 체인: `[lensDistortion, wetLens, filmLook]`. 메인 페이지 체인: `[dof, lightShafts]`.
