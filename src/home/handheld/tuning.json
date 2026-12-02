@@ -1,0 +1,17 @@
+{
+  "depthOfField": {
+    "enabled": true,
+    "aperture": 2.2,
+    "maxRadius": 0.03,
+    "samples": 72,
+    "focusSpread": 0.8
+  },
+  "lightShafts": {
+    "enabled": true,
+    "density": 0.04,
+    "edgeFade": 0.22,
+    "floorBoost": 1.3,
+    "steps": 40,
+    "resolution": 0.5
+  }
+}

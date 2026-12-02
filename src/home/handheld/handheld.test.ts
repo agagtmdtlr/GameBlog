@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, loadingMask, paintLcd } from './lcdPaint';
+import { HOME_TUNING } from './tuning';
 
 describe('게임기 파츠 배치', () => {
   it('그림 좌표를 가운데 원점, y 위 모델 좌표로 옮긴다', () => {
@@ -122,5 +123,11 @@ describe('책상 위 옛 키보드', () => {
         expect(overlap, `${a.legend.join(' ')} / ${b.legend.join(' ')}`).toBe(false);
       }
     }
+  });
+});
+
+describe('메인 페이지 튜닝', () => {
+  it('저장된 tuning.json이 스키마와 맞는다', () => {
+    expect(HOME_TUNING.problems).toEqual([]);
   });
 });

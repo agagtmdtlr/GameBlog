@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { MeshBasicMaterial, ShaderMaterial, ZeroFactor } from 'three';
+import { Matrix4, MeshBasicMaterial, Object3D, ShaderMaterial, Texture, Vector3, ZeroFactor } from 'three';
 import { SHADING_CHUNKS } from '../chunks';
 import {
+  createDepthOfField,
   createFilmLook,
+  createLightShafts,
+  DEPTH_OF_FIELD_PARAMS,
   createLensDistortion,
   createPassMaterial,
   createWetLens,
   FILM_LOOK_PARAMS,
   LENS_DISTORTION_PARAMS,
   lensSourceScale,
+  LIGHT_SHAFTS_PARAMS,
   PASS_UNIFORMS,
   planChain,
   type ScreenPass,
@@ -25,6 +29,8 @@ const defaults = <P extends Record<string, Param>>(params: P) =>
 const LENS_DISTORTION_DEFAULTS = defaults(LENS_DISTORTION_PARAMS);
 const WET_LENS_DEFAULTS = defaults(WET_LENS_PARAMS);
 const FILM_LOOK_DEFAULTS = defaults(FILM_LOOK_PARAMS);
+const DEPTH_OF_FIELD_DEFAULTS = defaults(DEPTH_OF_FIELD_PARAMS);
+const LIGHT_SHAFTS_DEFAULTS = defaults(LIGHT_SHAFTS_PARAMS);
 
 function pass(name: string, options: Partial<ScreenPass> = {}): ScreenPass {
   return { name, kind: 'linear', enabled: true, render() {}, dispose() {}, ...options };
@@ -181,15 +187,25 @@ describe('렌즈 모듈 계산', () => {
 describe('모듈 성질', () => {
   it('모듈의 순서 성질이 체인 규칙과 맞는다', () => {
     const passes = [
+      createDepthOfField(DEPTH_OF_FIELD_DEFAULTS),
+      createLightShafts(LIGHT_SHAFTS_DEFAULTS, {
+        box: new Object3D(),
+        min: new Vector3(-1, -1, 0),
+        max: new Vector3(1, 1, 1),
+        mask: { texture: new Texture(), matrix: new Matrix4() },
+        color: [1, 1, 1],
+      }),
       createLensDistortion(LENS_DISTORTION_DEFAULTS),
       createWetLens(WET_LENS_DEFAULTS),
       createFilmLook(FILM_LOOK_DEFAULTS),
     ];
     expect(() => validatePassOrder(passes)).not.toThrow();
-    expect(passes.map((p) => [p.kind, p.warps === true, p.needsMipmaps === true])).toEqual([
-      ['linear', true, false],
-      ['linear', true, true],
-      ['display', false, false],
+    expect(passes.map((p) => [p.kind, p.needsDepth === true, p.warps === true, p.needsMipmaps === true])).toEqual([
+      ['linear', true, false, false],
+      ['linear', true, false, false],
+      ['linear', false, true, false],
+      ['linear', false, true, true],
+      ['display', false, false, false],
     ]);
     for (const p of passes) p.dispose();
   });

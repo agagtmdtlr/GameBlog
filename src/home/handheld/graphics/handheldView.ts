@@ -22,9 +22,8 @@ import { createDeskMagazine } from './deskMagazine';
 import { createDeskDiscs } from './deskDiscs';
 import { createDeskKeyboard } from './deskKeyboard';
 import { maskWithWindowLight } from './windowLight';
-import { createDepthOfField } from './depthOfField';
 import { createDustMotes } from './dustMotes';
-import { createGodRays } from './godRays';
+import { createHandheldScreenPasses } from './screenPasses';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -177,7 +176,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       dust.update(reduceMotion ? 0 : now / 1000, focus);
       if (!reduceMotion) moving = true;
     }
-    depthOfField.render(renderer, scene, camera, shooting ? 1 / BOOT_SHOT.spread : 1);
+    screenPasses.render(renderer, scene, camera, shooting ? 1 / BOOT_SHOT.spread : 1);
     if (shooting && !moving && !shot) {
       shot = true;
       options.onBootShot?.(renderer.domElement.toDataURL('image/webp', 0.82));
@@ -210,9 +209,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   }
   const outlineCenter = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
 
-  // 피사계 심도: 게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게 (2026-11-30 사용자 요청)
-  // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기를 흐린 장면 위에 더한다 (2026-12-01 사용자 요청).
-  const depthOfField = createDepthOfField(scene, screenCenter, outline, createGodRays(table, floor.position.z));
+  // 스크린 패스: 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청) →
+  // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 값은 `../tuning.json`에 있다.
+  const screenPasses = createHandheldScreenPasses(scene, table, floor.position.z, screenCenter, outline);
 
   // 카메라 자리: 지금 구도(rest)와 로딩 화면 구도(액정 정면, start). 로딩이 끝나면 start에서 rest로 옮겨 간다.
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -385,7 +384,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
           material.dispose();
         }
       });
-      depthOfField.dispose();
+      screenPasses.dispose();
       environment.dispose();
       ENVIRONMENT.map.value = null;
       ENVIRONMENT.intensity.value = 0;
