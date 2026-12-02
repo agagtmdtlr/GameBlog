@@ -133,6 +133,10 @@ class ScreenPassChain {
 - 모듈이 쓰는 셰이더는 `createPassMaterial(fragment, uniforms)`로 만든다. 공통 정점 셰이더(`vUv`), `uInputSrgb`/`uOutputSrgb`, `uResolution`을 넣고 `resolveShading`으로 조각을 푼다. 모듈은 `render`에서 자기 uniform을 채우고 `renderer.render`만 부른다.
 - 모듈 안에서 렌더 타깃을 여러 장 써도 된다 (빛줄기의 절반 크기 그림, 앞으로 블룸의 줄인 단계들). 체인은 입력 하나와 출력 하나만 본다.
 - 씬마다 다른 입력(초점 거리, 빛 상자, 마스크, 시간, 번개 밝기)은 모듈의 메서드로 콘텐츠가 넣는다. 모듈은 콘텐츠를 모른다.
+- **모듈을 누가 지우나 (2026-12-02 검토):**
+  - 체인은 모듈을 빌려 쓰기만 한다. `ScreenPassChain.dispose`는 자기 타깃(메인, 핑퐁, 입구 변환)과 전체 화면 삼각형만 지운다. `setPasses`로 목록을 바꿀 때도 빠진 모듈을 지우지 않는다.
+  - 모듈은 만든 쪽이 `dispose`한다. 그래서 한 모듈을 여러 체인에 번갈아 넣거나, 꺼 두었다가 다시 쓸 수 있다.
+  - 예외는 엔진이다. `Graphics.setScreenPasses`로 넘긴 모듈은 엔진이 맡는다. 다음 `setScreenPasses`로 바꿀 때와 씬을 바꿀 때(`resetContent`) 엔진이 그 모듈들의 `dispose`를 부른다. 지금 `setPostProcess`가 `PostProcess.dispose`를 부르는 것과 같아서, 콘텐츠(초원)는 지금처럼 지우기를 챙기지 않아도 된다.
 - **원본 장면 읽기(`ctx.scene`)는 두지 않는다.** 지금 모듈 중 필요한 것이 없다 (4.6의 렌즈 참고). 필요해지면 핑퐁 밖에 세 번째 타깃을 두는 식으로 넓힌다.
 
 ### 4.4 체인 실행
@@ -200,7 +204,7 @@ class ScreenPassChain {
 | `lightShafts` | linear | needsDepth, 내부 절반 크기 Half-float 타깃 | `godRays.ts` | 상자 행렬·범위, 마스크와 행렬, 빛 색 | `density`, `edgeFade`, `floorBoost`, `steps`(reload), `resolution`(reload) |
 | `lensDistortion` | linear | warps | `lens.frag`의 `lensColor` | (없음) | `edge`, `chroma` |
 | `wetLens` | linear | warps, needsMipmaps | `lens.frag`의 빗방울·흐림 | `setTime`, 노이즈 텍스처(모듈이 만듦) | `blur`, `density`, `layers`, `chance`, `refraction` |
-| `filmLook` | display | | `camcorder.frag`의 화면 효과 | `setClock`, `setExposure` | `grain`, `grainPixels`, `scanline`, `vignette`, `washColor`, `washAmount`, `flicker`, `exposureKick` |
+| `filmLook` | display | | `camcorder.frag`의 화면 효과 | `setClock`, `setExposure` | `grain`, `grainPixels`, `scanline`, `scanlineHeight`, `vignette`, `washColor`, `washAmount`, `flicker`, `tracking`, `trackingSpeed`, `exposureKick` |
 
 - **빛줄기를 DOF와 떼기:** 지금은 흐린 장면(선형)에 빛줄기 그림을 더하고 sRGB로 묶는다. 같은 일을 "DOF → `lightShafts`(빛 그림을 그려 입력에 더함)" 순서가 한다. 결과는 같다. 빛줄기는 DOF 뒤에 두어야 지금처럼 흐려지지 않는다. 두 모듈 모두 `needsDepth`이고 `warps`가 아니라 순서 검사에 걸리지 않는다.
 - **렌즈를 둘로 나누기 (P5):** `wetLens`는 `lensDistortion`이 이미 휜 화면을 입력으로 읽는다.
@@ -208,6 +212,8 @@ class ScreenPassChain {
   - 방울 밖 흐림: 지금은 "원본 밉맵을 휜 좌표로" 읽는다. 나눈 뒤에는 "휜 화면의 밉맵"을 읽는다. 가장자리에서 아주 조금 다르다. 또 밉맵이 선형 평균이 되어 밝은 곳(번개)이 흐려질 때 조금 더 밝게 남는다.
   - 출처 주석(Élie Michel, CC BY 3.0, Shadertoy ldSBWW)은 `wetLens` 셰이더로 옮긴다.
 - **필름 룩 (P6):** 그레인·주사선·비네트·바랜 색·밝기 떨림·번개 노출을 `filmLook`으로 옮긴다. 캠코더 층에는 HUD(모서리 테, 조준, 노출 눈금, 녹화 시간, REC, 배터리, 글자)만 남긴다. 번개 노출(`exposureKick`)이 HUD 노출 눈금에도 쓰이면 두 곳이 같은 튜닝 값을 읽는다.
+  - **HUD 단위에서 떼기 (2026-12-02 검토):** 지금 주사선 간격은 `max(2, 2.5 × uUnit)` 픽셀이다. `uUnit`은 HUD 기준 화면(`CAMCORDER.designSize` 1280 × 720)에서 나온 HUD 단위다. `filmLook`은 HUD를 모르므로 단위를 해상도에서 직접 구한다. 지금 `hudUnit`은 `min(화면 폭 / 1280, 화면 높이 / 720)`이다. `filmLook`은 기준 화면 크기를 튜닝 `scanlineHeight`(기준 높이, 기본 720)로 받고, 기준 폭은 16:9로 셈한다(높이 × 16 / 9). 단위는 `min(화면 폭 / 기준 폭, 화면 높이 / 기준 높이)`이다. 기본값이면 지금과 같은 값이 나온다.
+  - **트래킹 띠 (2026-12-02 검토):** 위로 천천히 흘러가는 희미한 트래킹 띠가 있다. 세기 0.06, 빠르기 0.06(화면 높이/초), 띠 폭 0.012가 GLSL에 박혀 있다. 이 띠도 `filmLook`으로 옮기고, 세기는 `tracking`, 빠르기는 `trackingSpeed`라는 튜닝 값으로 밝힌다 ([rules/shading.md](../rules/shading.md)의 "조절 값은 튜닝으로"). 기본값은 지금 값과 같게 둔다. 띠 폭은 모양 상수라 그대로 둔다.
 - 초원 체인: `[lensDistortion, wetLens, filmLook]`. 메인 페이지 체인: `[dof, lightShafts]`.
 
 ## 6. 단계
@@ -222,7 +228,8 @@ class ScreenPassChain {
 | 3 | 메인 페이지: `dof`, `lightShafts` 모듈, `handheldView`가 체인 사용, `home/handheld/tuning.ts`, 편집기가 메인 페이지를 받을 수 있는지 확인 | 알파 외엔 같아야 함 | `npm test` (lib·home) |
 | 4 | 문서: `analysis/screenPass.md`(구조, 새 모듈 추가 절차), `rules/shading.md`에 "후처리는 체인 모듈로" 규칙, `meadow.md`·`home.md`·`architecture.md`·`threejs.md` 고치기, 색인. 이 계획서 상태를 완료로 | 그대로 | `test:only shared` |
 
-- 단계 2와 3은 서로 다른 파일을 고치므로 단계 1이 병합된 뒤 나란히 해도 된다.
+- 단계 2와 3은 서로 다른 파일을 고치므로 단계 1이 병합된 뒤 나란히 해도 된다. 두 단계 모두 `lib/shading/post/passes/` 아래에 자기 모듈 폴더만 더한다.
+- **체인 본체를 고쳐야 할 때 (2026-12-02 검토):** 단계 2나 3을 하다가 체인 본체(`chain.ts`, `screenPass.ts`, `fullscreen.ts`, `screenPass` 조각)의 버그를 찾거나 인터페이스를 바꿔야 하면, 그 고침을 모듈 작업에 섞지 않는다. 따로 브랜치(`fix/screen-pass-chain-…`)로 먼저 `main`에 병합하고, 진행 중인 다른 단계 브랜치는 `main`을 받아 이어 간다. 두 단계가 같은 본체 파일을 서로 다르게 고쳐 병합 때 부딪히는 것을 막는다.
 - **엔진 API 변경과 초원 옮기기는 같은 단계(2)에서 한다.** 따로 하면 그 사이에 초원 렌즈가 깨진다.
 
 ## 7. 확인과 리소스 (P10)
@@ -232,7 +239,7 @@ class ScreenPassChain {
   - 메인 페이지: 차이가 없어야 한다.
   - 둘 다 차이가 난 곳과 까닭을 해당 분석 문서에 적는다.
 - **미리 보기 다시 찍기:** 화면이 바뀐 콘텐츠는 같은 작업에서 미리 보기를 다시 찍어 확정하고(`preview/meadow`), `contents.json`의 `updated`를 고친다. 메인 페이지가 조금이라도 바뀌면 `handheld/boot-shot`(빛줄기가 들어 있음, 먼지는 없음)을 다시 찍는다. 절차는 [analysis/home.md](../analysis/home.md)의 "미리 보기 최신화"와 "다시 찍기"에 있다.
-- **성능:** 초원은 화면 전체 패스가 1번에서 2번으로 는다 (`lensDistortion`, `wetLens`). `filmLook`은 지금 캠코더 층처럼 혼합 한 번이다. 메인 페이지는 화면 전체 패스가 1번에서 2번으로 늘고, 절반 크기 빛 그림은 그대로다. 휴대폰 크기(375 × 812)와 데스크톱에서 프레임 시간을 단계 전후로 재어 분석 문서에 적는다. 많이 느려지면 "선형 모듈 합치기"(아래 위험)를 그 단계에서 한다.
+- **성능:** 초원은 화면 전체 패스가 1번에서 2번으로 는다 (`lensDistortion`, `wetLens`). `filmLook`은 지금 캠코더 층처럼 혼합 한 번이다. 메인 페이지는 화면 전체 패스가 1번에서 2번으로 늘고, 절반 크기 빛 그림은 그대로다. 늘어나는 까닭은 이렇다 (2026-12-02 검토). 지금은 DOF 셰이더가 흐린 색에 빛 그림(`uOverlay`)을 한 번 더 읽어 더하므로 더하기가 거의 공짜다. 나누면 `lightShafts`가 DOF 결과를 화면 전체에서 다시 읽고 빛 그림을 더해 쓰는 패스가 하나 생긴다. 휴대폰 크기(375 × 812)와 데스크톱에서 프레임 시간을 단계 전후로 재어 분석 문서에 적는다. 많이 느려지면 "선형 모듈 합치기"(아래 위험)를 그 단계에서 한다.
 - **파일 리소스:** 새로 필요한 파일은 없다. 노이즈(`DataTexture`), 빛 가림 그림(`CanvasTexture`), 검은 점은 지금처럼 코드로 만든다.
 
 ## 8. 넓히기 (이번 범위 아님)
@@ -265,7 +272,7 @@ class ScreenPassChain {
 
 ## 10. 위험
 
-- **패스 수:** 모듈을 잘게 나눌수록 화면 전체를 그리는 횟수가 는다. 가벼운 linear 모듈(왜곡, 픽셀화처럼 한 번 읽는 것)이 이어지면, 체인이 셰이더를 이어 붙여 한 패스로 합치는 최적화가 필요할 수 있다. 지금은 하지 않고 성능을 잰 뒤 정한다.
+- **패스 수:** 모듈을 잘게 나눌수록 화면 전체를 그리는 횟수가 는다. 가벼운 linear 모듈(왜곡, 픽셀화처럼 한 번 읽는 것)이 이어지면, 체인이 셰이더를 이어 붙여 한 패스로 합치는 최적화가 필요할 수 있다. 지금은 하지 않고 성능을 잰 뒤 정한다. 합친다면 첫 후보는 메인 페이지의 `dof` + `lightShafts`다. 지금 코드가 이미 한 패스로 하고 있어 되돌리기 쉽고, 메인 페이지는 첫 화면이라 휴대폰에서 가장 자주 그려진다. 이때도 두 모듈과 튜닝 페이지는 나눈 채로 두고, 체인이 "다음 모듈의 더할 그림을 받는" 꼴로 한 셰이더에서 그린다.
 - **MSAA와 깊이 텍스처:** MSAA 타깃의 깊이 텍스처는 three.js가 풀어 준다 (메인 페이지가 지금 쓰고 있음). 엔진 메인 타깃에도 붙이면 깊이 풀기 비용이 는다. 그래서 `needsDepth` 모듈이 있을 때만 붙인다.
 - **튜닝 키 이름 변경:** 초원의 `lens`, `camcorder` 페이지를 나누면 배포 사이트 사용자가 브라우저에 기억해 둔 값이 맞지 않게 된다. 이 값은 `local.ts`가 모르는 키로 버린다. 단계 2에서 옛 키 옮기기를 둘지 정한다.
 - **메인 페이지 편집기:** 편집기를 메인 페이지에 붙이는 일이 생각보다 크면 P9의 "편집기에서 바꿀 수 있게"는 다음 작업으로 미룬다. 값은 튜닝 파일에 들어가므로 손으로는 바꿀 수 있다.
