@@ -3,6 +3,7 @@ import toonGlsl from './chunks/toon.glsl?raw';
 import instancingGlsl from './chunks/instancing.glsl?raw';
 import pbrGlsl from './chunks/pbr.glsl?raw';
 import surfaceGlsl from './chunks/surface.glsl?raw';
+import screenPassGlsl from './chunks/screenPass.glsl?raw';
 
 /**
  * 공용 GLSL 조각. 셰이더 원문에 `#include <shading/<이름>>` 줄을 쓰고 `resolveShading`으로 풀어 쓴다.
@@ -19,6 +20,8 @@ export const SHADING_CHUNKS = {
   pbr: pbrGlsl,
   /** `surfacePattern`(나무·종이·금속 등 절차 재질), `surfaceBump`(화면 미분 범프), `surfaceNoise`, `surfaceFbm`, `surfacePlane` */
   surface: surfaceGlsl,
+  /** `screenRead`, `screenReadLod`, `screenWrite` (스크린 패스 입출력, `post/`의 `createPassMaterial`이 넣는다). `color` 조각 뒤에 둔다 */
+  screenPass: screenPassGlsl,
 } as const;
 
 export type ShadingChunk = keyof typeof SHADING_CHUNKS;

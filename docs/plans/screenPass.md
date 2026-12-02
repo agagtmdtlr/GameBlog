@@ -2,7 +2,7 @@
 
 화면 전체 후처리를 모듈(패스)로 나누고, 콘텐츠가 모듈을 골라 순서대로 늘어놓아 쓰게 하는 공용 체인의 개발 계획이다.
 
-- **상태:** 계획 (2026-12-02). "9. 결정"의 P1~P11을 사용자가 정했다 (2026-12-02). 아직 단계 0도 시작하지 않았다.
+- **상태:** 진행 중 (2026-12-02). "9. 결정"의 P1~P11을 사용자가 정했다 (2026-12-02). 단계 0(계획서), 단계 1(`lib/shading/post/` 체인 뼈대, 2026-12-02)을 마쳤다.
 - **기준 커밋:** `93290df` (2026-12-02, `main`)
 - **지킬 규칙:** [rules/shading.md](../rules/shading.md)(공용 셰이더 먼저, 조절 값은 튜닝으로), [rules/threejs.md](../rules/threejs.md), [rules/world.md](../rules/world.md)(계층), [rules/assets.md](../rules/assets.md)(미리 보기 다시 찍기)
 - **관련 분석:** [analysis/meadow.md](../analysis/meadow.md)(렌즈 후처리, 캠코더 층), [analysis/home.md](../analysis/home.md)(피사계 심도, 부피 빛줄기, 먼지), [analysis/architecture.md](../analysis/architecture.md)(`Graphics`, `RenderLayer`), [analysis/shading.md](../analysis/shading.md)(공용 조각), [analysis/tuningEditor.md](../analysis/tuningEditor.md)(튜닝 스키마)
