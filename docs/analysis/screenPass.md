@@ -123,6 +123,5 @@ chain.end(renderer, camera);
 
 ## 남은 일
 
-- 메인 페이지에서 튜닝 편집기 열기: 편집기는 `?scene`·`?game` 주소에서만 켜진다. 메인 페이지 값(`home`)은 지금 `tuning.json`을 손으로 고친다.
 - 프레임 시간 재기, 느리면 linear 모듈 합치기 ([계획서](../plans/screenPass.md)의 "위험").
 - 블룸·톤 매핑·색 보정 같은 새 모듈 ([계획서](../plans/screenPass.md)의 "넓히기").

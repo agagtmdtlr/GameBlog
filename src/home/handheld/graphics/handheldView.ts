@@ -24,6 +24,7 @@ import { createDeskKeyboard } from './deskKeyboard';
 import { maskWithWindowLight } from './windowLight';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
+import { HOME_TUNING } from '../tuning';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -286,6 +287,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     dust?.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
   };
+  // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
+  const stopTuning = HOME_TUNING.onChange(() => invalidate());
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();
@@ -369,6 +372,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     },
     dispose() {
       observer.disconnect();
+      stopTuning();
       cancelAnimationFrame(frame);
       for (const timer of flashTimers) window.clearTimeout(timer);
       scene.traverse((object) => {
