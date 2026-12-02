@@ -19,7 +19,8 @@ export interface HandheldScreenPasses {
 /**
  * 메인 페이지의 스크린 패스 (docs/plans/screenPass.md 3단계): 피사계 심도 → 창 틈새 빛줄기.
  * 피사계 심도(2026-11-30 사용자 요청): 액정(`focus`)에 초점을 두고 게임기 몸체(`focusPoints`, 월드 x, y, z를 이어 놓은 배열)가
- * 걸친 깊이 구간을 `focusSpread`만큼 줄여 선명하게 두며, 책상·잡지는 흐린다.
+ * 걸친 깊이 구간을 `focusSpread`만큼 줄여 선명하게 두며, 책상·잡지는 흐린다. `keepSharp`가 주는 점(책상 위 시계의 숫자 창, 2026-12-02)이
+ * 그 구간 밖이면 구간을 그 점까지 늘여 읽을 수 있게 둔다.
  * 빛줄기(2026-12-01 사용자 요청): 창 틈새 햇빛이 공기 중에 보이는 빛기둥을 흐린 장면 위에 더한다. 빛 상자는 `table`(눕힌 책상 판) 좌표로,
  * `floorZ`(책상 면 높이)부터 잰다. 장면을 다 꾸민 뒤 만든다 (내장 재질을 렌더 타깃에도 sRGB로 쓰게 고친다).
  */
@@ -29,6 +30,7 @@ export function createHandheldScreenPasses(
   floorZ: number,
   focus: Vector3,
   focusPoints: readonly number[],
+  keepSharp?: (target: Vector3) => Vector3,
 ): HandheldScreenPasses {
   writeSrgbToTargets(scene);
   const depthOfField = createDepthOfField(TUNED.depthOfField);
@@ -44,6 +46,7 @@ export function createHandheldScreenPasses(
 
   const point = new Vector3();
   const forward = new Vector3();
+  const sharp = new Vector3();
 
   return {
     render(renderer, mainScene, camera, blurScale) {
@@ -60,7 +63,14 @@ export function createHandheldScreenPasses(
         far = Math.max(far, distance);
       }
       const spread = TUNED.depthOfField.focusSpread;
-      depthOfField.setFocus(Math.max(center - (center - near) * spread, camera.near), center + (far - center) * spread);
+      let from = center - (center - near) * spread;
+      let to = center + (far - center) * spread;
+      if (keepSharp) {
+        const distance = keepSharp(sharp).sub(camera.position).dot(forward);
+        from = Math.min(from, distance);
+        to = Math.max(to, distance);
+      }
+      depthOfField.setFocus(Math.max(from, camera.near), to);
       depthOfField.setBlurScale(blurScale);
 
       renderer.setRenderTarget(chain.begin(renderer));
