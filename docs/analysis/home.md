@@ -145,6 +145,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/handheld/layout.ts` | 몸체 치수와 파츠 자리·높이(그림 좌표), 눕힌 각, 모델 좌표 바꾸기(`toModel`), 십자 팔 고르기(`dpadDirection`), 카메라 거리(`fitDistance`, 윤곽에 붙여 맞추는 `fitPointsDistance`, 액정 정면 `fitPlaneDistance`), 카메라 무빙 곡선(`easeInOutCubic`). three.js·DOM 없음 |
 | `src/home/handheld/lcdPaint.ts` | 마스크를 액정 텍스처로 칠하기(`paintLcd`, 바탕 `lcdBackground`), 로딩 글자 마스크(`loadingMask`). DOM 없음 |
 | `src/home/handheld/handheld.test.ts` | 파츠 배치, 십자 팔 고르기, 카메라 거리, 액정 텍스처, 책상 위 키보드 키 배열 검사 |
+| `src/home/handheld/clockFace.ts`, `clockFace.test.ts` | 책상 위 탁상 시계의 표시 내용(`clockReading`: 24시간 네 자리, 깜빡이는 콜론), 7세그먼트 숫자 꼴(`digitSegments`), 다시 볼 때(`msUntilNextTick`)와 그 검사. three.js·DOM 없음 |
 | `src/home/handheld/discPile.test.ts` | 떨어뜨린 무더기 쌓기(판판하게 놓이기·걸쳐 기울기)와 디스크 무더기가 책상을 뚫지 않고 낮게 흐트러지는지 검사 |
 | `src/home/handheld/graphics/parts/` | 파츠 하나에 파일 하나: `caseShell.ts`(케이스, 위 홈, 전원 스위치 자리), `bezel.ts`(화면 테두리와 두 줄), `display.ts`(액정), `led.ts`(전원 표시등), `titlePlate.ts`(오림 글자 제목 스티커), `dpad.ts`(십자 버튼), `faceButton.ts`(A·B), `pillButton.ts`(SELECT·START), `speaker.ts`(스피커 구멍), `lens.ts`(화면 렌즈) |
 | `src/home/handheld/graphics/handheldModel.ts` | 파츠를 한 몸으로 합치고, 누른 곳 찾기(`controlAt`)와 버튼 눌림 움직임(`hold`, `update`) |
@@ -154,9 +155,10 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/handheld/graphics/deskDiscs.ts` | 게임기 오른쪽에 어지럽게 쌓인 옛 게임 디스크 무더기(`createDeskDiscs`, 자리·크기 `DISCS`, 떨어뜨린 차례 `PIECES`, 받침 `pileSupports`, 표지·라벨·기록 면 그림 `drawCover`·`drawLabel`·`drawDataSide`) |
 | `src/home/handheld/graphics/discPile.ts` | 물리 엔진 없이 물건을 차례로 떨어뜨려 놓인 자리를 구하는 무더기 쌓기(`dropPile`, 기울기 찾는 범위 `PILE_SEARCH`) |
 | `src/home/handheld/graphics/deskKeyboard.ts` | 게임기 왼쪽 위 책상에 놓인 옛 키보드 소품(`createDeskKeyboard`, 자리·크기·색 `KEYBOARD`, 101키 배열 `keyboardLayout`, 키캡 그림 `drawKeycaps`, 키캡 모양 `keycapGeometry`) |
+| `src/home/handheld/graphics/deskClock.ts` | 책상 위 디지털 탁상 시계 소품(`createDeskClock`, 크기·색·자리 후보 `CLOCK`, 숫자 창 그림 `drawClockDisplay`, 화면 안 자리 고르기 `place`, 시각 맞추기 `update`) |
 | `src/home/handheld/graphics/woodDesk.ts` | 게임기와 잡지를 올려 둔 나무 책상 판(`createWoodDesk`, 크기·색 `DESK`) |
 | `src/home/handheld/graphics/windowLight.ts` | 창 틈새로만 드는 햇빛: 빛 가림 그림과 자리(`WINDOW_LIGHT`, `windowLightMask`), 기본 재질(그림자 판·잡지)에 같은 무늬 입히기(`maskWithWindowLight`) |
-| `src/home/handheld/graphics/screenPasses.ts` | 메인 페이지의 스크린 패스 체인(`createHandheldScreenPasses`: 피사계 심도 → 창 틈새 빛줄기), 매 프레임 초점 구간 구하기, 빛 상자 `LIGHT_SHAFT_BOX` |
+| `src/home/handheld/graphics/screenPasses.ts` | 메인 페이지의 스크린 패스 체인(`createHandheldScreenPasses`: 피사계 심도 → 창 틈새 빛줄기), 매 프레임 초점 구간 구하기(시계 숫자 창까지 늘이기 `keepSharp`), 빛 상자 `LIGHT_SHAFT_BOX` |
 | `src/home/handheld/graphics/dustMotes.ts` | 책상 위 공기에 떠다니는 먼지(`createDustMotes`, 수·크기·빠르기·색 `DUST_MOTES`), 창 틈새 빛줄기 안에서만 반짝이기 |
 | `src/home/handheld/tuning.ts`, `tuning.json` | 메인 페이지 튜닝 값 `HOME_TUNING`(콘텐츠 id `home`): 피사계 심도·빛줄기 모듈 값과 초점 구간 몫 `focusSpread` |
 | `src/home/handheld/graphics/duskRoom.ts` | 해 질 녘 실내 조명 값(`DUSK`), 환경 맵용 방(`createDuskRoom`), 렌즈 반사띠 판(`createReflectionStrip`) |
@@ -188,6 +190,11 @@ three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.t
   - **쌓는 방법 (`dropPile`):** `PIECES`의 차례대로 하나씩 떨어뜨린다. 물건 바닥면의 격자 점(9 × 9, 원은 둘레 점 더함)마다 아래에 이미 놓인 물건·받침(잡지 윗면, 게임기 몸체 윗면)·책상(0)의 윗면 높이를 재고, 그 점들을 모두 넘는 바닥 평면 가운데 가운데 높이가 가장 낮은 기울기(지역 축 기울기 ±0.7, 0.02 간격)를 고른다. 무게중심이 가장 낮은 자리 = 중력에 내려앉은 자리라, 다 올라타면 판판하게 얹히고 일부만 걸치면 걸친 쪽이 들려 기댄다. 미끄러짐은 없다.
   - **자리 (`DISCS.x`·`y` = (1.75, -0.3)):** 피사계 심도 초점이 맞는 깊이가 게임기 옆 줄이라, 게임기 오른쪽 잡지 아래쪽 위에 얹고 오른쪽 아래로 화면 밖까지 흘러내리게 했다. 카메라 쪽(눕힌 판 y가 낮은 쪽)으로 두면 크게 흐려지고, 높이 쌓거나 카메라 쪽으로 기운 케이스는 화면을 벽처럼 가린다. 넓은 화면(1440 × 900)에서 게임기 오른쪽에 보이는 책상은 x 0.7~1.8, y -1.05~0.3 정도라 무더기의 왼쪽 위 귀퉁이가 보이고, 세로 화면에서는 잡지처럼 오른쪽 가장자리에 조금 걸친다. 왼쪽은 키보드 소품 자리로 비워 둔다. 누르기 대상(`pickables`)이 아니다.
 - **책상 위 키보드 (2026-12-01 사용자 요청, `deskKeyboard.ts`):** 게임기 왼쪽 위 책상에 80년대 사무용 꼴의 옛 키보드를 오른쪽이 내려가게 비스듬히(`turn` -0.4 rad) 놓아, 잡지와 짝을 이루며 화면 왼쪽 위 가장자리에 걸쳐 일부(숫자 키·편집 키·글자 키 오른쪽)만 보인다. 세로 화면에서는 귀퉁이만 보인다. 크기는 실제 키보드 비율(키 한 칸 19.05mm, 101키, 케이스 약 45 × 16cm)이고, 앞이 낮고(0.24) 뒤가 높은(0.4) 쐐기꼴 케이스를 옆 그림에서 밀어 만들어 모서리를 둥글게 깎았다. 누렇게 바랜 베이지 케이스, 크림색 글자 키, 회갈색 기능 키, 주황 Esc의 레트로 색이다. 키캡 101개는 위가 좁아지고 맨 위 모서리를 깎은 사다리꼴을 한 메시로 합쳤고, 키마다 캔버스 그림 한 칸(선반 쌓기, 2048 × 512)을 윗면에 입힌다: 바램 정도·손때·잔 얼룩이 조금씩 다른 바탕에 왼쪽 위 인쇄 글자(한 글자는 크게, 위·아래 기호 두 줄, 이름은 작게)를 그리고 군데군데 닳게 지운다. 케이스는 `plastic`, 키캡은 손때로 반들거리는 `glossyPlastic` 결의 공용 PBR 재질이다. 숫자 키 위에 초록 표시등 셋(둘 켜짐), 뒤로 꼬불꼬불한 선이 나간다. 상표·로고는 없다. 창 틈새 빛줄기 밖이라 방 빛만으로는 초콜릿색으로 묻혀, 키보드만 방 빛(환경 맵 세기)을 `roomBoost`(1.9)배 받는다 (책상의 `sunBoost`와 같은 꾀). 케이스·키캡·선은 그림자를 드리운다. 누르기 대상이 아니다.
+- **디지털 탁상 시계 (2026-12-02 사용자 요청, `deskClock.ts`·`clockFace.ts`):** 화면에 늘 보이는 책상 자리에 80년대 LED 탁상 시계를 두고, 숫자 창에 보는 사람의 기기 시각을 24시간 `HH:MM`으로 보인다. 크기는 8 × 5 × 3.4cm(0.89 × 0.56 × 0.38)이고, 앞면이 뒤로 22° 누운 짙은 쐐기꼴 몸체(옆 그림을 밀어 모서리를 깎음, `plastic`), 앞면의 검은 광택 판, 그 위 숫자 창(조명을 받지 않는 `MeshBasicMaterial`, 768px 캔버스), 숫자 창을 덮는 연기빛 아크릴(`glass`, 불투명도 0.18), 위의 알람 끄는 막대 버튼이다. 숫자 창 그림은 짙은 바탕에 살짝 기운 빨간 7세그먼트 넷과 콜론이고, 꺼진 세그먼트가 희미하게 비치며 켜진 세그먼트는 번짐(`shadowBlur`)과 밝은 속으로 빛난다. 숫자 빛이 앞 책상에 붉게 번지는 판(더하기 섞기, `spill` 0.32)을 깐다. 빛줄기 밖에서 몸체가 묻히지 않게 방 빛을 `roomBoost`(1.6)배 받는다. 상표·로고는 없다. 누르기 대상이 아니다.
+  - **시각 맞추기:** `handheldView`가 0.5초 경계마다(`msUntilNextTick`) 시각을 읽어 숫자나 콜론이 바뀌었을 때만 캔버스를 다시 그리고 화면을 다시 그린다 (`update`가 참일 때). 콜론은 1초마다 깜빡이고(앞 0.5초 켜짐), 움직임 줄이기를 켰으면 늘 켜져 있다. 탭이 가려지면 브라우저가 타이머를 늦추지만 돌아오면 다음 틱에 맞춰진다.
+  - **자리 고르기 (`place`):** 화면 크기가 바뀔 때마다(`resize`) 지금 구도(로딩 화면 구도가 아니라) 카메라로 `CLOCK.spots`의 후보를 앞에서부터 비춰 보고, 몸체 상자의 꼭짓점이 모두 화면 안(가장자리 `margin` 0.03 안쪽)에 드는 첫 자리를 고른다. 그런 자리가 없으면 숫자 창의 네 귀퉁이가 화면 안에 드는 첫 자리(몸체는 다른 소품처럼 화면 가장자리에 걸친다), 그것도 없으면 첫 자리다. 후보는 넓은 화면(16:9 안팎)의 게임기 왼쪽 아래(배율 1), 3:2·4:3·정사각형으로 좁아질수록 작게(0.92·0.78·0.68·0.58) 게임기 왼쪽 아래 앞, 세로 휴대폰의 게임기 아래 앞 책상(0.78·0.6), 아래 책상이 거의 안 보이는 세로 태블릿(3:4 안팎)의 게임기 너머 책상(키보드와 잡지 사이, 위쪽 가운데 ⚙ 버튼을 비켜 오른쪽, 0.6) 순이다. 비율 0.42~2.4에서 게임기·키보드·잡지·디스크와 겹쳐 보이지 않고 ⚙ 버튼을 가리지 않게 계산으로 골랐다 (게임기 몸체 꼭짓점과 소품 바닥 윤곽으로 따져, 런타임은 화면 안에 드는지만 본다). 후보를 바꾸면 여러 비율에서 다시 확인한다.
+  - **피사계 심도:** 세로 화면에서는 시계가 초점 구간(게임기 몸체 깊이) 밖이라 크게 흐려지므로, `createHandheldScreenPasses`의 `keepSharp`가 매 프레임 시계 숫자 창의 깊이까지 초점 구간을 늘인다. 그래서 세로 화면에서는 게임기와 시계 사이 책상도 선명해진다. 넓은 화면에서는 시계가 이미 구간 안이라 그대로다.
+  - **정면샷:** 로딩 화면 정면샷(`?capture=boot-shot`)에는 시계를 넣지 않고(`visible` 끔, 찍은 때의 시각이 남지 않게) 초점 구간도 늘이지 않는다. 시계가 정면샷 구도 밖이기도 해서 시계 때문에 정면샷을 다시 찍지 않는다.
 - WebGL을 못 쓰거나 모델 코드를 못 불러오면 액정 그림만 평면으로 보여 준다 (`.handheld-flat`).
 
 ### 액정
@@ -239,6 +246,18 @@ three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.t
 | 콘솔 오류 | 없음 |
 
 확인하지 않은 것: 실제 터치 기기, `video` 미리 보기(아직 쓰는 컷 없음), YouTube 새 탭 열림(링크 속성만 확인).
+
+### 디지털 탁상 시계 (2026-12-02, 개발 서버)
+
+| 항목 | 결과 |
+|---|---|
+| 1440×900 (16:10) | 게임기 왼쪽 아래에 시계(배율 0.92), 숫자 창에 기기 시각(19:56)이 선명하게 보이고 콜론이 깜빡임 |
+| 800×600 (4:3), 800×800 | 게임기 왼쪽 아래에 작게(0.78, 0.58) 다 들어옴 |
+| 375×812 (세로 휴대폰) | 게임기 아래 앞 책상에 보이고, 초점 구간을 늘여 숫자가 읽힘 |
+| 768×1024 (세로 태블릿) | 게임기 너머 오른쪽 위 책상에 숫자 창이 다 보이고 ⚙ 버튼을 가리지 않음 (몸체 윗부분은 화면 위 가장자리에 걸침) |
+| 콘솔 오류 | 없음 |
+
+확인하지 않은 것: 실제 기기, 21:9 화면(계산으로만 확인), 움직임 줄이기를 켰을 때의 콜론, 자정 넘어갈 때.
 
 ### 게임기 3D 모델 (2026-11-29, 개발 서버)
 

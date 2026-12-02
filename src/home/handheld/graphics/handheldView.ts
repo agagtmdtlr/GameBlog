@@ -21,6 +21,8 @@ import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
 import { createDeskDiscs } from './deskDiscs';
 import { createDeskKeyboard } from './deskKeyboard';
+import { createDeskClock } from './deskClock';
+import { msUntilNextTick } from '../clockFace';
 import { maskWithWindowLight } from './windowLight';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
@@ -125,6 +127,11 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   table.add(createDeskKeyboard(floor.position.z));
   // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
   table.add(createDeskDiscs(floor.position.z));
+  // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기마다 늘 보이는 자리를 고른다 (`resize`).
+  // 정면샷은 멈춘 그림이라 시계를 넣지 않는다 (찍은 때의 시각이 남지 않게, 정면샷 구도 밖이기도 하다).
+  const clock = createDeskClock(floor.position.z);
+  clock.group.visible = !shooting;
+  table.add(clock.group);
 
   // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
   // 정면샷은 멈춘 그림이라 먼지를 넣지 않고, 움직임 줄이기를 켰으면 멈춘 채로 둔다.
@@ -212,7 +219,15 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
 
   // 스크린 패스: 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청) →
   // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 값은 `../tuning.json`에 있다.
-  const screenPasses = createHandheldScreenPasses(scene, table, floor.position.z, screenCenter, outline);
+  // 책상 위 시계의 숫자 창은 초점 구간 밖(세로 화면에서는 게임기 앞 책상)이어도 읽히게 선명하게 둔다.
+  const screenPasses = createHandheldScreenPasses(
+    scene,
+    table,
+    floor.position.z,
+    screenCenter,
+    outline,
+    shooting ? undefined : (target) => clock.display.getWorldPosition(target),
+  );
 
   // 카메라 자리: 지금 구도(rest)와 로딩 화면 구도(액정 정면, start). 로딩이 끝나면 start에서 rest로 옮겨 간다.
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -282,13 +297,24 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     camera.lookAt(x, y, 0);
     rest.position.copy(camera.position);
     rest.quaternion.copy(camera.quaternion);
-    placeCamera(performance.now());
     camera.updateProjectionMatrix();
+    // 시계는 지금 구도에서 화면 안에 다 들어오는 자리에 둔다 (로딩 화면 구도가 아니라).
+    camera.updateMatrixWorld();
+    clock.place(camera);
+    placeCamera(performance.now());
     dust?.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
   };
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
   const stopTuning = HOME_TUNING.onChange(() => invalidate());
+  // 시계: 0.5초 경계마다 시각을 읽어 숫자나 콜론이 바뀌었을 때만 다시 그린다. 움직임 줄이기를 켰으면 콜론은 깜빡이지 않는다.
+  let clockTimer = 0;
+  const tickClock = () => {
+    const now = new Date();
+    if (clock.update(now, !reduceMotion)) invalidate();
+    clockTimer = window.setTimeout(tickClock, msUntilNextTick(now) + 5);
+  };
+  if (!shooting) tickClock();
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();
@@ -373,6 +399,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     dispose() {
       observer.disconnect();
       stopTuning();
+      window.clearTimeout(clockTimer);
       cancelAnimationFrame(frame);
       for (const timer of flashTimers) window.clearTimeout(timer);
       scene.traverse((object) => {
