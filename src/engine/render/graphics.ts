@@ -1,4 +1,5 @@
 import type { BufferGeometry, Object3D } from 'three';
+import type { ScreenPass } from '../../lib/shading/post/screenPass';
 import type { CameraView, Environment, MeshKind } from '../frame';
 import type { Mat4 } from '../math';
 import type { ShaderKind, ShaderSpec } from '../shader';
@@ -15,26 +16,10 @@ export interface RenderLayer {
   update(view: { camera: CameraView; environment: Environment }): void;
   dispose?(): void;
   /**
-   * 화면에 덧그리는 층(HUD 같은 것)이면 `true`. 후처리(`setPostProcess`)가 있으면 후처리 뒤에 화면에 바로 그려 왜곡되지 않는다.
-   * 후처리가 없으면 다른 층과 같이 더한 순서대로 그린다.
+   * 화면에 덧그리는 층(HUD 같은 것)이면 `true`. 스크린 패스(`setScreenPasses`)가 있으면 패스를 다 그린 뒤 화면에 바로 그려 왜곡되지 않는다.
+   * 스크린 패스가 없으면 다른 층과 같이 더한 순서대로 그린다.
    */
   readonly overlay?: boolean;
-}
-
-/**
- * 화면 전체 후처리. 메인 패스(배경, 장면, 빌보드, `overlay`가 아닌 층)를 렌더 타깃에 그린 뒤 이 조각 셰이더로 화면에 옮긴다.
- * 셰이더는 GLSL3이고, 엔진이 `in vec2 vUv`(0~1 화면 좌표)와 `uniform sampler2D uScene`(메인 패스 결과, 화면 출력값),
- * `uniform vec2 uResolution`(그리기 버퍼 픽셀 크기)을 준다. 셰이더가 이 둘을 선언하고 `out vec4`로 쓴다.
- * 캔버스 알파(영상 화면 구멍)를 지키려면 읽은 알파를 그대로 쓴다.
- */
-export interface PostProcess {
-  fragmentShader: string;
-  /** 셰이더의 다른 uniform. 콘텐츠가 `value`를 바꾸면 다음 프레임에 반영된다. */
-  uniforms?: Record<string, { value: unknown }>;
-  /** `true`면 `uScene`에 밉맵을 만들어 `textureLod`로 흐리게 읽을 수 있다. 프레임마다 한 번 만든다. */
-  mipmaps?: boolean;
-  /** 후처리를 끄거나 바꿀 때 부른다. 콘텐츠가 만든 텍스처 같은 것을 지운다. */
-  dispose?(): void;
 }
 
 /**
@@ -65,8 +50,12 @@ export interface Graphics {
   setSkybox(faces: readonly HTMLCanvasElement[] | null): void;
   /** 콘텐츠의 셰이더로 그리는 층을 더한다. */
   addLayer(layer: RenderLayer): void;
-  /** 화면 전체 후처리를 정한다. `null`이면 끈다. 씬을 바꾸면 꺼진다. */
-  setPostProcess(post: PostProcess | null): void;
+  /**
+   * 화면 전체 후처리 모듈(스크린 패스, `lib/shading/post`)을 순서대로 정한다. 빈 배열이면 끈다. 순서 규칙을 어기면 예외를 던진다.
+   * 넘긴 모듈은 엔진이 맡는다: 다음 `setScreenPasses`로 빠질 때와 씬을 바꿀 때 엔진이 `dispose`를 부른다.
+   * 메인 패스(배경, 장면, 빌보드, `overlay`가 아닌 층)를 렌더 타깃에 그린 뒤 모듈을 거쳐 화면에 내고, `overlay` 층을 그 위에 그린다.
+   */
+  setScreenPasses(passes: readonly ScreenPass[]): void;
   /**
    * 등록한 메시 `screenMesh`를 `model` 자리에 놓고 그 자리의 캔버스를 뚫어, 캔버스 뒤의 YouTube 영상이 보이게 한다.
    * 영상은 `place`에 맞춰 놓는다.

@@ -35,13 +35,13 @@ const ATLAS_SLOTS: Record<HudText, readonly [number, number, number, number]> = 
 const TEXT_ORDER: readonly HudText[] = ['timecode', 'rec', 'raw', 'hd', '4k'];
 
 /**
- * 캠코더 화면 층. 화면을 덮는 삼각형 하나를 마지막에 그려, 이미 그려진 장면 위에 그레인·주사선·비네트·바랜 색과
+ * 캠코더 HUD 층. 화면을 덮는 삼각형 하나를 마지막에 그려, 스크린 패스(렌즈 왜곡·젖은 렌즈·필름 룩)를 다 거친 화면 위에
  * 뷰파인더 HUD를 덧입힌다 (`shaders/camcorder.frag`). 장면을 다시 읽지 않고 혼합만 쓰므로 렌더 타깃이 없다.
  * 글자(녹화 시간, REC, 4K·HD·RAW)는 캔버스 아틀라스에 써 두고, 녹화 시간이 바뀔 때(초마다)만 다시 쓴다.
  */
 export class CamcorderLayer implements RenderLayer {
   readonly object: Mesh<BufferGeometry, RawShaderMaterial>;
-  /** 렌즈 왜곡(후처리) 뒤에 화면에 바로 그려 HUD가 휘지 않는다. */
+  /** 스크린 패스 뒤에 화면에 바로 그려 HUD가 휘지 않고 그레인이 끼지 않는다. */
   readonly overlay = true;
   private readonly canvas = document.createElement('canvas');
   private readonly context: CanvasRenderingContext2D;
@@ -73,7 +73,6 @@ export class CamcorderLayer implements RenderLayer {
       const [x, y, w, h] = ATLAS_SLOTS[name];
       return new Vector4(x / aw, 1 - (y + h) / ah, (x + w) / aw, 1 - y / ah);
     });
-    const { wash } = CAMCORDER;
     this.object = new Mesh(
       geometry,
       new RawShaderMaterial({
@@ -84,18 +83,12 @@ export class CamcorderLayer implements RenderLayer {
           uResolution: { value: new Vector2(1, 1) },
           uUnit: { value: 1 },
           uTime: { value: 0 },
-          uClock: { value: 0 },
           uRecOn: { value: 1 },
           uExposure: { value: 0 },
           uAtlas: { value: this.atlas },
           uTextScreen: { value: TEXT_ORDER.map(() => new Vector4()) },
           uTextAtlas: { value: atlasRects },
           uMargin: { value: CAMCORDER.margin },
-          uGrain: { value: new Vector2(CAMCORDER.grain, CAMCORDER.grainPixels) },
-          uScanline: { value: CAMCORDER.scanline },
-          uVignette: { value: CAMCORDER.vignette },
-          uWash: { value: new Vector4(...wash.color, wash.amount) },
-          uFlicker: { value: CAMCORDER.flicker },
           uExposureKick: { value: CAMCORDER.exposureKick },
         },
         transparent: true,
@@ -129,18 +122,10 @@ export class CamcorderLayer implements RenderLayer {
     const timecode = formatTimecode(this.recordTime);
     if (timecode !== this.timecode) this.drawTimecode(timecode);
     u.uTime.value = this.recordTime;
-    // 그레인은 일시 정지해도 살아 움직이도록 실제 시계를 쓴다.
-    u.uClock.value = (performance.now() / 1000) % 1000;
     u.uRecOn.value = recDotOn(this.recordTime) ? 1 : 0;
     u.uExposure.value = this.exposure;
     // 튜닝 값(`tuning.ts`의 camcorder)은 편집기에서 바꾸면 다음 프레임에 보인다.
-    const { wash } = CAMCORDER;
     u.uMargin.value = CAMCORDER.margin;
-    u.uGrain.value.set(CAMCORDER.grain, CAMCORDER.grainPixels);
-    u.uScanline.value = CAMCORDER.scanline;
-    u.uVignette.value = CAMCORDER.vignette;
-    u.uWash.value.set(...wash.color, wash.amount);
-    u.uFlicker.value = CAMCORDER.flicker;
     u.uExposureKick.value = CAMCORDER.exposureKick;
   }
 

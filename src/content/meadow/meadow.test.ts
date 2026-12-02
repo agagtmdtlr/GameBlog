@@ -3,7 +3,10 @@ import { dot, length, normalize, sub, type Vec3 } from '../../engine/math';
 import { groundNormal, groundRadius } from '../../engine/physics/collision';
 import { PLAYER_RADIUS } from '../common/character/player';
 import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
-import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, lensNoiseData, lensSourceScale, recDotOn } from './objects/camcorder';
+import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn } from './objects/camcorder';
+import { filmLookUnit } from '../../lib/shading/post/passes/filmLook/params';
+import { createPassRandom } from '../../lib/shading/post/passes/random';
+import { createRandom } from '../../engine/random';
 import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
@@ -11,7 +14,7 @@ import { growScale, SKY_TVS, SkyTvField, skyTvAt } from './objects/skyTvs';
 import { Wind, windDirection, windStrength, WIND } from './objects/wind';
 import { FIRST_PERSON, FirstPersonCamera } from './firstPersonCamera';
 import { MEADOW_SPAWN, MeadowWorld } from './world';
-import { MEADOW_TUNING } from './tuning';
+import { MEADOW_TUNING, TUNED } from './tuning';
 
 describe('초원 땅', () => {
   it('땅 위의 점이 캐릭터가 걷는 땅의 높이와 맞는다', () => {
@@ -407,53 +410,26 @@ describe('캠코더 화면', () => {
   });
 });
 
-describe('렌즈의 빗방울', () => {
-  it('맺힌 방울의 노이즈 텍스처는 고정 시드로 늘 같고, 네 값이 고르게 퍼진다', () => {
-    const size = 64;
-    const data = lensNoiseData(size, 7);
-    expect(data).toHaveLength(size * size * 4);
-    expect(lensNoiseData(size, 7)).toEqual(data);
-    expect(lensNoiseData(size, 8)).not.toEqual(data);
-    for (let channel = 0; channel < 4; channel++) {
-      let sum = 0;
-      let low = 0;
-      for (let i = channel; i < data.length; i += 4) {
-        sum += data[i];
-        if (data[i] < 64) low++;
-      }
-      const count = data.length / 4;
-      expect(sum / count).toBeGreaterThan(118);
-      expect(sum / count).toBeLessThan(138);
-      expect(low / count).toBeGreaterThan(0.2);
-      expect(low / count).toBeLessThan(0.3);
-    }
-  });
-
+describe('초원 스크린 패스', () => {
   it('맺힌 방울은 큰 겹일수록 자주 켜지고, 켜질 확률이 1을 넘지 않는다', () => {
-    const { layers, chance } = CAMCORDER.drops;
+    const { layers, chance } = TUNED.wetLens;
     for (let r = 1; r <= layers; r++) {
       const p = (layers + 1 - r) * chance;
       expect(p).toBeGreaterThan(0);
       expect(p).toBeLessThanOrEqual(1);
     }
   });
-});
 
-describe('렌즈 왜곡', () => {
-  it('모서리는 모서리를 읽고, 가운데는 거의 고르며, 가장자리로 갈수록 눌린다', () => {
-    expect(lensSourceScale(1)).toBeCloseTo(1, 9);
-    // 화면 밖을 읽지 않는다: 읽는 반지름이 늘 화면 안이고 바깥으로 갈수록 커진다.
-    let previous = 0;
-    for (let r = 0.05; r <= 1; r += 0.05) {
-      const source = r * lensSourceScale(r * r);
-      expect(source).toBeLessThanOrEqual(1 + 1e-9);
-      expect(source).toBeGreaterThan(previous);
-      previous = source;
+  it('빗방울 노이즈 난수가 엔진 난수와 같은 식이라 예전 빗방울 무늬와 같다', () => {
+    const a = createPassRandom(2017);
+    const b = createRandom(2017);
+    for (let i = 0; i < 16; i++) expect(a()).toBe(b());
+  });
+
+  it('필름 룩의 주사선 단위가 예전 HUD 단위와 같다', () => {
+    for (const [w, h] of [[1280, 720], [1920, 1080], [390, 844], [2560, 1080]]) {
+      expect(filmLookUnit(w, h, TUNED.filmLook.scanlineHeight)).toBeCloseTo(hudUnit(w, h), 9);
     }
-    // 가운데 절반은 배율이 1% 안에서만 바뀐다 (거의 곧다).
-    expect(lensSourceScale(0.25) / lensSourceScale(0)).toBeLessThan(1.01);
-    // 가장자리는 확실히 눌린다.
-    expect(lensSourceScale(1) / lensSourceScale(0)).toBeCloseTo(1 + CAMCORDER.lens.edge, 9);
   });
 });
 

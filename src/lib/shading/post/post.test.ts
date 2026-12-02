@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { MeshBasicMaterial, ShaderMaterial, ZeroFactor } from 'three';
 import { SHADING_CHUNKS } from '../chunks';
-import { createPassMaterial, PASS_UNIFORMS, planChain, type ScreenPass, validatePassOrder, writeSrgbToTarget } from '.';
+import {
+  createFilmLook,
+  createLensDistortion,
+  createPassMaterial,
+  createWetLens,
+  FILM_LOOK_PARAMS,
+  LENS_DISTORTION_PARAMS,
+  lensSourceScale,
+  PASS_UNIFORMS,
+  planChain,
+  type ScreenPass,
+  validatePassOrder,
+  WET_LENS_PARAMS,
+  wetLensNoiseData,
+  writeSrgbToTarget,
+} from '.';
+import type { Param } from '../../tuning/schema';
+
+/** 튜닝 조각의 기본값 묶음 */
+const defaults = <P extends Record<string, Param>>(params: P) =>
+  Object.fromEntries(Object.entries(params).map(([k, p]) => [k, Array.isArray(p.default) ? [...p.default] : p.default])) as never;
+const LENS_DISTORTION_DEFAULTS = defaults(LENS_DISTORTION_PARAMS);
+const WET_LENS_DEFAULTS = defaults(WET_LENS_PARAMS);
+const FILM_LOOK_DEFAULTS = defaults(FILM_LOOK_PARAMS);
 
 function pass(name: string, options: Partial<ScreenPass> = {}): ScreenPass {
   return { name, kind: 'linear', enabled: true, render() {}, dispose() {}, ...options };
@@ -112,5 +135,62 @@ describe('렌더 타깃 sRGB 고침', () => {
     expect(shader.fragmentShader.match(/sRGBTransferOETF/g)).toHaveLength(1);
     expect(material.customProgramCacheKey()).toContain('srgb-target');
     expect(new ShaderMaterial()).toBeInstanceOf(ShaderMaterial);
+  });
+});
+
+describe('렌즈 모듈 계산', () => {
+  it('렌즈 왜곡: 모서리는 모서리를 읽고, 가운데는 거의 고르며, 가장자리로 갈수록 눌린다', () => {
+    const edge = LENS_DISTORTION_PARAMS.edge.default;
+    expect(lensSourceScale(1, edge)).toBeCloseTo(1, 9);
+    // 화면 밖을 읽지 않는다: 읽는 반지름이 늘 화면 안이고 바깥으로 갈수록 커진다.
+    let previous = 0;
+    for (let r = 0.05; r <= 1; r += 0.05) {
+      const source = r * lensSourceScale(r * r, edge);
+      expect(source).toBeLessThanOrEqual(1 + 1e-9);
+      expect(source).toBeGreaterThan(previous);
+      previous = source;
+    }
+    // 가운데 절반은 배율이 1% 안에서만 바뀐다 (거의 곧다).
+    expect(lensSourceScale(0.25, edge) / lensSourceScale(0, edge)).toBeLessThan(1.01);
+    // 가장자리는 확실히 눌린다.
+    expect(lensSourceScale(1, edge) / lensSourceScale(0, edge)).toBeCloseTo(1 + edge, 9);
+  });
+
+  it('젖은 렌즈의 노이즈 텍스처는 고정 시드로 늘 같고, 네 값이 고르게 퍼진다', () => {
+    const size = 64;
+    const data = wetLensNoiseData(size, 7);
+    expect(data).toHaveLength(size * size * 4);
+    expect(wetLensNoiseData(size, 7)).toEqual(data);
+    expect(wetLensNoiseData(size, 8)).not.toEqual(data);
+    for (let channel = 0; channel < 4; channel++) {
+      let sum = 0;
+      let low = 0;
+      for (let i = channel; i < data.length; i += 4) {
+        sum += data[i];
+        if (data[i] < 64) low++;
+      }
+      const count = data.length / 4;
+      expect(sum / count).toBeGreaterThan(118);
+      expect(sum / count).toBeLessThan(138);
+      expect(low / count).toBeGreaterThan(0.2);
+      expect(low / count).toBeLessThan(0.3);
+    }
+  });
+});
+
+describe('모듈 성질', () => {
+  it('모듈의 순서 성질이 체인 규칙과 맞는다', () => {
+    const passes = [
+      createLensDistortion(LENS_DISTORTION_DEFAULTS),
+      createWetLens(WET_LENS_DEFAULTS),
+      createFilmLook(FILM_LOOK_DEFAULTS),
+    ];
+    expect(() => validatePassOrder(passes)).not.toThrow();
+    expect(passes.map((p) => [p.kind, p.warps === true, p.needsMipmaps === true])).toEqual([
+      ['linear', true, false],
+      ['linear', true, true],
+      ['display', false, false],
+    ]);
+    for (const p of passes) p.dispose();
   });
 });

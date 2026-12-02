@@ -80,24 +80,34 @@
     "brighten": 0.6
   },
   "camcorder": {
-    "grain": 0.11,
-    "grainPixels": 1.6,
-    "scanline": 0.07,
-    "vignette": 0.55,
-    "washColor": [0.32, 0.29, 0.22],
-    "washAmount": 0.1,
-    "flicker": 0.035,
     "margin": 40,
     "exposureKick": 55,
     "blinkSeconds": 1
   },
-  "lens": {
+  "lensDistortion": {
+    "enabled": true,
     "edge": 0.1,
-    "chroma": 0.006,
-    "dropBlur": 2.5,
-    "dropDensity": 0.015,
-    "dropLayers": 4,
-    "dropChance": 0.08,
-    "dropRefraction": 0.3
+    "chroma": 0.006
+  },
+  "wetLens": {
+    "enabled": true,
+    "blur": 2.5,
+    "density": 0.015,
+    "layers": 4,
+    "chance": 0.08,
+    "refraction": 0.3
+  },
+  "filmLook": {
+    "enabled": true,
+    "grain": 0.11,
+    "grainPixels": 1.6,
+    "scanline": 0.07,
+    "scanlineHeight": 720,
+    "vignette": 0.55,
+    "washColor": [0.32, 0.29, 0.22],
+    "washAmount": 0.1,
+    "flicker": 0.035,
+    "tracking": 0.06,
+    "trackingSpeed": 0.06
   }
 }

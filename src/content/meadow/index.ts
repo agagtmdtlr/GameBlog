@@ -6,9 +6,9 @@ import { FirstPersonCamera } from './firstPersonCamera';
 import { CamcorderLayer } from './graphics/camcorderLayer';
 import { GiantLayer } from './graphics/giantLayer';
 import { GrassLayer } from './graphics/grassLayer';
-import { LensPostProcess } from './graphics/lensGraphics';
 import { LightningLayer } from './graphics/lightningLayer';
 import { RainLayer } from './graphics/rainLayer';
+import { MeadowScreenPasses } from './graphics/screenPasses';
 import { GroundLayer } from './graphics/groundLayer';
 import { SkyTvLayer } from './graphics/skyTvLayer';
 import { MEADOW_CENTER } from './objects/meadowTerrain';
@@ -36,7 +36,7 @@ class MeadowScene implements SceneInstance {
   private readonly rain = new RainLayer();
   private readonly lightning = new LightningLayer();
   private readonly camcorder = new CamcorderLayer();
-  private readonly lens = new LensPostProcess();
+  private readonly screen = new MeadowScreenPasses();
   private direction: Vec3 = [0, 0, 0];
 
   readonly debug = { world: this.world, camera: this.camera };
@@ -50,10 +50,10 @@ class MeadowScene implements SceneInstance {
     // 번개와 비는 반투명이라 불투명한 텔레비전·잔디 다음에 그린다. 앞의 비가 먼 번개 위에 덮인다.
     graphics.addLayer(this.lightning);
     graphics.addLayer(this.rain);
-    // 캠코더 화면은 다 그린 장면 위에 덮으므로 맨 마지막이다.
+    // 캠코더 HUD는 스크린 패스 뒤에 화면에 바로 덮는다 (overlay).
     graphics.addLayer(this.camcorder);
-    // 렌즈 왜곡과 렌즈의 빗방울은 장면을 다시 읽으므로 후처리로 한다. 캠코더 HUD는 그 뒤에 덮는다.
-    graphics.setPostProcess(this.lens);
+    // 렌즈 왜곡, 젖은 렌즈, 필름 룩은 스크린 패스로 한다. 캠코더 HUD(overlay)는 그 뒤에 덮는다.
+    graphics.setScreenPasses(this.screen.passes);
   }
 
   applyControls({ forward, strafe, lookX, lookY }: Controls): void {
@@ -81,7 +81,7 @@ class MeadowScene implements SceneInstance {
     this.skyTvs.set(world.skyTvList(), world.time);
     this.giants.set(world.giantSegments());
     this.camcorder.set(world.time, world.lightningFlash());
-    this.lens.setTime(world.time);
+    this.screen.set(world.time);
     return {
       items: world.buildDrawList(),
       billboards: [],

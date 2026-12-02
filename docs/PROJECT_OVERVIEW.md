@@ -54,7 +54,7 @@ GameBlog/
 │  ├─ lib/ransomText/          오림 글자: 찢어 오린 종이 글자로 만든 영어 제목 ([analysis/ransomText.md](analysis/ransomText.md))
 │  ├─ lib/gridSnake/           칸 위의 뱀 몸 움직임: 방향 받기, 나아가기, 늘이기, 마디 잃기. 뱀과 타워 뱀이 함께 씀 ([analysis/snake.md](analysis/snake.md))
 │  ├─ lib/save/                플레이 기록: 이 기기의 IndexedDB에 누적 수치·판 기록·하다 만 판 ([analysis/saveRecords.md](analysis/saveRecords.md))
-│  ├─ lib/shading/             공용 셰이더 엔진: 툰·외곽선·PBR 스타일, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱) ([analysis/shading.md](analysis/shading.md))
+│  ├─ lib/shading/             공용 셰이더 엔진: 툰·외곽선·PBR 스타일, 공용 GLSL 조각(톤 매핑·sRGB, 툰 단계, 인스턴싱), 스크린 패스 체인과 후처리 모듈(post/) ([analysis/shading.md](analysis/shading.md), [plans/screenPass.md](plans/screenPass.md))
 │  ├─ lib/tuning/              튜닝: 콘텐츠의 셰이더 값을 셰이더 페이지별 스키마와 tuning.json 값으로 모음, 등록부 ([analysis/tuningEditor.md](analysis/tuningEditor.md))
 │  ├─ home/                    메인 페이지: 휴대용 게임기 보기, 코믹 프레임 컷마다 콘텐츠 미리 보기, 아치형 카드 목록 보기 ([analysis/home.md](analysis/home.md))
 │  │  ├─ comicLayout.ts        컷 배치(볼록 다각형)와 컷 사이 여백 계산
@@ -79,7 +79,6 @@ GameBlog/
 │  │  │  └─ fixedStepper.ts    고정 시간 간격과 보간 비율
 │  │  ├─ render/
 │  │  │  ├─ renderer.ts        three.js 렌더러: 그림자 패스, 메인 패스, 콘텐츠 등록(Graphics 구현)
-│  │  │  ├─ postProcess.ts     화면 전체 후처리 패스 (렌더 타깃과 콘텐츠 조각 셰이더)
 │  │  │  ├─ graphics.ts        콘텐츠 등록 창구 Graphics와 셰이더 층 RenderLayer
 │  │  │  ├─ geometry.ts        지오메트리 도우미 (GeometryData 변환, 회전체, 배열, 밀어낸 구, 부품 합치기, 엔진 기본 메시)
 │  │  │  ├─ toonShader.ts      엔진 툰 셰이더 등록 모양과 툰 재질 → uniform

@@ -1,13 +1,12 @@
-import { createRandom } from '../../../engine/random';
 import { TUNED } from '../tuning';
 
 const tuned = TUNED.camcorder;
-const lens = TUNED.lens;
 
 /**
- * 옛날 캠코더로 찍는 것 같은 화면 (2026-11-29 사용자 요청). 장면 위에 필름 그레인·주사선·비네트·바랜 색을 덧입히고,
- * 뷰파인더 HUD(모서리 테, 가운데 조준, 노출 눈금, 녹화 시간, 깜빡이는 REC, 배터리, 4K·HD·RAW)를 그린다.
- * 이 파일은 값과 계산만 둔다. 화면 효과·렌즈 값은 튜닝(`tuning.ts`의 camcorder, lens)을 읽는다. GPU와 DOM에 의존하지 않는다. 그리기는 `graphics/camcorderLayer.ts`가 맡는다.
+ * 옛날 캠코더로 찍는 것 같은 화면 (2026-11-29 사용자 요청)의 뷰파인더 HUD(모서리 테, 가운데 조준, 노출 눈금, 녹화 시간, 깜빡이는 REC, 배터리, 4K·HD·RAW).
+ * 필름 그레인·주사선·비네트·바랜 색과 렌즈 왜곡·빗방울은 공용 스크린 패스 모듈(`lib/shading/post`의 filmLook, lensDistortion, wetLens)이
+ * 그리고, 값은 튜닝(`tuning.ts`의 같은 이름 페이지)에 있다 (`graphics/screenPasses.ts`).
+ * 이 파일은 HUD 값과 계산만 둔다. 값은 튜닝(`tuning.ts`의 camcorder)을 읽는다. GPU와 DOM에 의존하지 않는다. 그리기는 `graphics/camcorderLayer.ts`가 맡는다.
  */
 export const CAMCORDER = {
   /** HUD의 기준 화면 크기. 화면이 이보다 크거나 작으면 HUD 단위를 그만큼 키우고 줄인다. */
@@ -20,69 +19,9 @@ export const CAMCORDER = {
   get blinkSeconds() {
     return tuned.blinkSeconds;
   },
-  /** 필름 그레인 세기 (화면 출력값에 더하고 빼는 최대치) */
-  get grain() {
-    return tuned.grain;
-  },
-  /** 그레인 알갱이 크기 (화면 픽셀) */
-  get grainPixels() {
-    return tuned.grainPixels;
-  },
-  /** 주사선이 어둡게 하는 몫 */
-  get scanline() {
-    return tuned.scanline;
-  },
-  /** 가장자리가 어두워지는 최대 몫 */
-  get vignette() {
-    return tuned.vignette;
-  },
-  /** 바랜 색: 장면 위에 덮는 따뜻한 색과 그 몫. 검은 곳이 들뜨고 색이 바랜다. */
-  get wash() {
-    return { color: tuned.washColor as [number, number, number], amount: tuned.washAmount };
-  },
-  /** 화면 밝기가 떨리는 몫 */
-  get flicker() {
-    return tuned.flicker;
-  },
   /** 번개가 치면 노출 눈금 표시가 이만큼(HUD 단위) 위로 튄다 */
   get exposureKick() {
     return tuned.exposureKick;
-  },
-  /**
-   * 렌즈 왜곡 (2026-11-29 사용자 요청). 가장자리로 갈수록 화면이 눌리는 배럴 왜곡이고, 가운데는 거의 곧다.
-   * `edge`는 반지름⁴ 항의 세기, `chroma`는 가장자리 색 번짐(빨강은 바깥, 파랑은 안쪽에서 읽는다)의 세기다. `lensSourceScale` 참고.
-   */
-  get lens() {
-    return { edge: lens.edge, chroma: lens.chroma };
-  },
-  /**
-   * 렌즈 유리에 맺힌 빗방울 (2026-11-29 사용자 요청). 맺힌 방울은 사용자가 준 Élie Michel의 셰이더(CC BY 3.0, 2017)를 옮겼다.
-   * 맺힌 방울: 격자 `layers`겹(겹마다 칸 수가 1~`layers`배)에서 노이즈 텍스처로 칸마다 켤지·크기·주기를 정하고, 사인 무늬의 봉우리가 방울이 된다.
-   * 방울은 생겼다가 주기의 절반 동안 작아져 사라진다. 방울 밖의 장면은 젖은 렌즈처럼 흐리고(`blur`), 방울 안은 또렷하게 비친다.
-   */
-  drops: {
-    /** 방울 밖 장면의 흐림 (밉맵 단계, 화면 높이 720 기준). 원본은 2.5다. */
-    get blur() {
-      return lens.dropBlur;
-    },
-    /** 격자 칸 수 = 화면 크기(높이 720 기준 픽셀) × 겹 번호 × 이 값. 원본은 0.015다. */
-    get density() {
-      return lens.dropDensity;
-    },
-    /** 맺힌 방울 격자의 겹 수. 겹 번호가 작을수록 칸이 크다(방울이 크다). */
-    get layers() {
-      return lens.dropLayers;
-    },
-    /** 겹 번호 r의 칸이 켜질 확률 = (layers + 1 - r) × 이 값. 큰 방울일수록 자주 켜진다. */
-    get chance() {
-      return lens.dropChance;
-    },
-    /** 방울 속을 읽는 자리를 법선 방향으로 미는 양 (화면 좌표). 원본은 0.3이다. */
-    get refraction() {
-      return lens.dropRefraction;
-    },
-    /** 방울 무늬를 흔드는 노이즈 텍스처의 한 변 (픽셀)과 시드 */
-    noise: { size: 256, seed: 2017 },
   },
 };
 
@@ -129,25 +68,4 @@ export function hudTextRects(w: number, h: number): Record<HudText, HudRect> {
     hd: [right - 48, bottom + 26 + 10, 48, 24],
     '4k': [right - 48, bottom + 26 + 10 + 24 + 8, 48, 24],
   };
-}
-
-/**
- * 렌즈 왜곡: 화면의 한 점이 장면의 어디를 읽는지. 화면 가운데에서의 거리 제곱 `r2`(화면 모서리가 1)에 대해
- * 가운데 기준 좌표에 곱하는 배율이다. 모서리는 모서리를 읽어(배율 1) 화면 밖을 읽지 않고, 안쪽일수록 조금 확대되며,
- * 반지름⁴ 항이라 가운데는 거의 고르게 확대되고 가장자리만 눌린다. 셰이더(`shaders/lens.frag`)도 같은 식이다.
- */
-export function lensSourceScale(r2: number): number {
-  const k = CAMCORDER.lens.edge;
-  return (1 + k * r2 * r2) / (1 + k);
-}
-
-/**
- * 렌즈 빗방울 셰이더가 읽는 노이즈 텍스처의 값 (RGBA 바이트, 칸마다 네 값이 따로 고르다). Shadertoy의 RGBA 노이즈 텍스처를 대신한다.
- * 고정 시드라 늘 같다.
- */
-export function lensNoiseData(size = CAMCORDER.drops.noise.size, seed = CAMCORDER.drops.noise.seed): Uint8Array {
-  const random = createRandom(seed);
-  const data = new Uint8Array(size * size * 4);
-  for (let i = 0; i < data.length; i++) data[i] = Math.floor(random() * 256);
-  return data;
 }
