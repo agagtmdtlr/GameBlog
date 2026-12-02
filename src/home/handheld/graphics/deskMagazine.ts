@@ -3,6 +3,7 @@ import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { maskWithWindowLight, windowLightMask } from './windowLight';
+import { deskPlacement, placeOnDesk } from './deskPlacement';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -16,10 +17,7 @@ export const MAGAZINE = {
   width: 2.33,
   height: 3.1,
   thickness: 0.03,
-  /** 책상(바닥) 위 자리: 게임기 가운데 기준, 눕힌 판의 x·y와 돌린 각 */
-  x: 2.02,
-  y: 0.5,
-  turn: -0.42,
+  // 책상(바닥) 위 자리는 튜닝 `objects.magazine` (`deskPlacement.ts`)
   /** 광택 코팅 표지의 거칠기 */
   coverRoughness: 0.3,
   /** 인쇄면 요철 높이 (미터, 굵은 글자·그림 자리가 살짝 도드라진다) */
@@ -301,8 +299,7 @@ export function drawMagazineCover(title: string): HTMLCanvasElement {
 export function createDeskMagazine(title: string, floorZ: number): Group {
   const group = new Group();
   group.name = 'magazine';
-  group.position.set(MAGAZINE.x, MAGAZINE.y, floorZ);
-  group.rotation.z = MAGAZINE.turn;
+  placeOnDesk(group, deskPlacement('magazine'), floorZ);
 
   const pbr = (options: { color?: number; map?: CanvasTexture; roughness?: number; surface?: number; bump?: number }): ShaderMaterial => {
     const c = new Color(options.color ?? 0xffffff);

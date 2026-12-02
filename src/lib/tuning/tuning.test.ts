@@ -232,3 +232,38 @@ describe('목록 값', () => {
     ).toThrow(/기본값/);
   });
 });
+
+describe('기준 자리 값', () => {
+  const pages = {
+    objects: {
+      label: '배치',
+      kind: 'objects',
+      params: {
+        box: { type: 'transform', space: 'plane', default: [1, 2, 0.5, 1], extent: 5 },
+        pile: { type: 'transform', space: 'plane', default: [0, 0, 0, 1], extent: 5, axes: ['x', 'y', 'turn'] },
+      },
+    },
+  } as const satisfies ShaderPages;
+
+  it('수 넷을 읽고 범위에 맞추며, 바꿀 수 없는 축은 기본값으로 둔다', () => {
+    const tuning = new Tuning('t-transform', 'x.json', pages, { objects: { box: [9, -1, 7, 0.1], pile: [1, 1, 0.2, 3] } });
+    expect(tuning.values.objects.box).toEqual([5, -1, 2 * Math.PI, 0.25]);
+    expect(tuning.values.objects.pile).toEqual([1, 1, 0.2, 1]);
+    expect(tuning.problems).toHaveLength(2);
+    tuning.set('objects', 'box', [2, 3, 0.1, 1.5]);
+    expect(tuning.values.objects.box).toEqual([2, 3, 0.1, 1.5]);
+    expect(tuning.toJSON().objects.box).toEqual([2, 3, 0.1, 1.5]);
+  });
+
+  it('틀린 꼴은 받지 않는다', () => {
+    const tuning = new Tuning('t-transform-bad', 'x.json', pages, { objects: { box: [1, 2, 3] } });
+    expect(tuning.values.objects.box).toEqual([1, 2, 0.5, 1]);
+    expect(tuning.problems[0]).toContain('수 4개');
+    expect(
+      () =>
+        new Tuning('t-transform-schema', 'x.json', {
+          objects: { label: '배치', params: { a: { type: 'transform', space: 'plane', default: [9, 0, 0, 1], extent: 5 } } },
+        }, {}),
+    ).toThrow('범위 밖');
+  });
+});

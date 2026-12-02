@@ -1,4 +1,4 @@
-import { defineTuning } from '../../lib/tuning';
+import { defineTuning, type TransformParam } from '../../lib/tuning';
 import saved from './tuning.json';
 import { DEPTH_OF_FIELD_PARAMS } from '../../lib/shading/post/passes/depthOfField/params';
 import { LIGHT_SHAFTS_PARAMS } from '../../lib/shading/post/passes/lightShafts/params';
@@ -13,8 +13,20 @@ import { passChainParam, type PassModuleName } from '../../lib/shading/post/pass
  */
 export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'];
 
+/** 책상 소품의 기준 자리 (판 좌표: 게임기 가운데 기준 눕힌 책상 판의 x·y, 돌린 각, 크기). 책상(16 × 16) 안쪽 */
+const onDesk = (label: string, help: string, at: TransformParam['default'], axes?: TransformParam['axes']): TransformParam => ({
+  type: 'transform',
+  space: 'plane',
+  label,
+  help,
+  default: at,
+  extent: 7,
+  scale: [0.5, 2],
+  ...(axes ? { axes } : {}),
+});
+
 /**
- * 메인 페이지(게임기)의 튜닝 값 (docs/analysis/tuningEditor.md). 지금은 스크린 패스의 순서와 모듈 값만 둔다.
+ * 메인 페이지(게임기)의 튜닝 값 (docs/analysis/tuningEditor.md). 책상 소품의 기준 자리, 스크린 패스의 순서와 모듈 값을 둔다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값(옮기기 전의 상수)을 둔다.
  *
  * GPU와 DOM에 의존하지 않는다.
@@ -23,6 +35,22 @@ export const HOME_TUNING = defineTuning(
   'home',
   'src/home/handheld/tuning.json',
   {
+    // 편집기의 오브젝트 모드에서 바꾼다 (docs/plans/contentEditor.md 단계 3). 키는 `handheldView`의 편집 대상 id다.
+    // 게임기·책상은 화면 구도와 빛의 기준이라, 탁상 시계는 화면 크기마다 자리를 고르므로 옮기지 않는다.
+    objects: {
+      label: '오브젝트 배치',
+      kind: 'objects',
+      params: {
+        magazine: onDesk('잡지', '게임기 오른쪽 위에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다', [2.02, 0.5, -0.42, 1]),
+        keyboard: onDesk('옛 키보드', '게임기 왼쪽 위에 놓인 옛 키보드. 화면 가장자리에 걸쳐 일부만 보인다', [-3.25, 0.97, -0.4, 1]),
+        discs: onDesk(
+          '게임 디스크 무더기',
+          '무더기 가운데. 옮기거나 돌리면 잡지·게임기 위로 다시 떨어뜨려 쌓는다 (크기는 바꾸지 않는다)',
+          [1.75, -0.3, 0, 1],
+          ['x', 'y', 'turn'],
+        ),
+      },
+    },
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {

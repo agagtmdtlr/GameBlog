@@ -20,6 +20,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { maskWithWindowLight, windowLightMask } from './windowLight';
 import { dropPile, type PileItem, type PileShape, type PileSupport } from './discPile';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
+import { deskPlacement, type DeskPlacement } from './deskPlacement';
 
 /**
  * 게임기 옆 책상에 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청).
@@ -31,9 +32,7 @@ import { BODY, MODEL_SCALE, POSE } from '../layout';
  * 단위: 월드 1 = 9cm (게임기 몸체 너비). 자리는 게임기 가운데 기준 눕힌 판의 x·y다.
  */
 export const DISCS = {
-  /** 무더기 가운데: 게임기 오른쪽, 잡지 아래쪽 위 (초점이 맞는 깊이). 오른쪽 아래로 화면 밖까지 흘러내린다 */
-  x: 1.75,
-  y: -0.3,
+  // 무더기 가운데(게임기 오른쪽, 잡지 아래쪽 위, 오른쪽 아래로 화면 밖까지 흘러내린다)와 돌린 각은 튜닝 `objects.discs` (`deskPlacement.ts`)
   /** 주얼 케이스 (14.2 × 12.5 × 1.0cm): 가로, 세로, 두께, 왼쪽 경첩 너비 */
   caseWidth: 1.58,
   caseDepth: 1.39,
@@ -76,21 +75,25 @@ function shapeOf(piece: PieceKind): PileShape {
     : { kind: 'disc', radius: DISCS.discRadius };
 }
 
-/** 떨어뜨릴 물건 목록 (책상 좌표) */
-export function discPileItems(): PileItem[] {
+/** 떨어뜨릴 물건 목록 (책상 좌표). 무더기 가운데 `center`의 x·y로 옮기고 그 둘레로 돌린다 */
+export function discPileItems(center: DeskPlacement = deskPlacement('discs')): PileItem[] {
+  const [cx, cy, turn] = center;
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
   return PIECES.map((p) => ({
     shape: shapeOf(p),
     thickness: p.kind === 'case' ? DISCS.caseThickness : DISCS.discThickness,
-    x: DISCS.x + p.x,
-    y: DISCS.y + p.y,
-    turn: p.turn,
+    x: cx + c * p.x - s * p.y,
+    y: cy + s * p.x + c * p.y,
+    turn: p.turn + turn,
   }));
 }
 
-/** 받침으로 치는 잡지 윗면과 게임기 몸체 윗면 (무더기가 이것들을 뚫지 않고 걸친다) */
-export function pileSupports(): PileSupport[] {
+/** 받침으로 치는 잡지 윗면과 게임기 몸체 윗면 (무더기가 이것들을 뚫지 않고 걸친다). 잡지는 기준 자리 `magazine`에 있다 */
+export function pileSupports(magazine: DeskPlacement = deskPlacement('magazine')): PileSupport[] {
+  const [x, y, turn, scale] = magazine;
   return [
-    { x: MAGAZINE.x, y: MAGAZINE.y, turn: MAGAZINE.turn, width: MAGAZINE.width, depth: MAGAZINE.height, top: MAGAZINE.thickness },
+    { x, y, turn, width: MAGAZINE.width * scale, depth: MAGAZINE.height * scale, top: MAGAZINE.thickness * scale },
     { x: 0, y: 0, turn: POSE.turnZ, width: BODY.width * MODEL_SCALE, depth: BODY.height * MODEL_SCALE, top: BODY.depth * MODEL_SCALE },
   ];
 }
@@ -454,22 +457,36 @@ function createDisc(art: Art, face: 'label' | 'data'): Group {
 }
 
 /** 디스크 무더기 (책상 판 위 `floorZ`에 놓는다) */
-export function createDeskDiscs(floorZ: number): Group {
+export interface DeskDiscs {
+  readonly group: Group;
+  /** 무더기 가운데와 잡지 자리로 다시 떨어뜨려 쌓는다 (편집기에서 옮길 때). 메시는 그대로 두고 자리만 바꾼다 */
+  place(center: DeskPlacement, magazine: DeskPlacement): void;
+}
+
+export function createDeskDiscs(floorZ: number): DeskDiscs {
   const root = new Group();
   root.name = 'discs';
   root.position.z = floorZ;
-  const poses = dropPile(discPileItems(), pileSupports());
-  const up = new Vector3(0, 0, 1);
-  poses.forEach((pose, i) => {
-    const piece = PIECES[i];
+  const meshes = PIECES.map((piece) => {
     const mesh = piece.kind === 'case' ? createCase(piece.art) : createDisc(piece.art, piece.face);
-    // 바닥 평면 z = c + slopeU·u + slopeV·v 의 법선으로 눕힌 뒤 돌린다
-    const normal = new Vector3(-pose.slopeU, -pose.slopeV, 1).normalize();
-    const tilt = new Quaternion().setFromUnitVectors(up, normal);
-    const turn = new Quaternion().setFromAxisAngle(up, pose.turn);
-    mesh.quaternion.copy(turn.multiply(tilt));
-    mesh.position.set(pose.x, pose.y, pose.z);
     root.add(mesh);
+    return mesh;
   });
-  return root;
+  const up = new Vector3(0, 0, 1);
+  const normal = new Vector3();
+  const tilt = new Quaternion();
+  const turn = new Quaternion();
+  const place = (center: DeskPlacement, magazine: DeskPlacement) => {
+    dropPile(discPileItems(center), pileSupports(magazine)).forEach((pose, i) => {
+      const mesh = meshes[i];
+      // 바닥 평면 z = c + slopeU·u + slopeV·v 의 법선으로 눕힌 뒤 돌린다
+      normal.set(-pose.slopeU, -pose.slopeV, 1).normalize();
+      tilt.setFromUnitVectors(up, normal);
+      turn.setFromAxisAngle(up, pose.turn);
+      mesh.quaternion.copy(turn.multiply(tilt));
+      mesh.position.set(pose.x, pose.y, pose.z);
+    });
+  };
+  place(deskPlacement('discs'), deskPlacement('magazine'));
+  return { group: root, place };
 }

@@ -9,7 +9,7 @@
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
 import { storageKey } from '../lib/storage/namespace';
-import { findEditScene, onEditScenesChanged } from '../lib/editable';
+import { findEditScene, onEditScenesChanged, type PlaceTool } from '../lib/editable';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel } from './panel';
 import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState, type EditorUrlState } from './state';
@@ -25,6 +25,8 @@ const GEAR_ICON =
   '<circle cx="12" cy="12" r="3.2"/>' +
   '<path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>' +
   '<circle cx="12" cy="12" r="6.6"/></svg>';
+
+const PLACE_KEYS: Readonly<Record<string, PlaceTool>> = { KeyW: 'move', KeyE: 'turn', KeyR: 'scale' };
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
@@ -139,6 +141,12 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       return true;
     }
     if (event.code === 'Escape' && !isTyping(event.target) && panel.clearSelection()) {
+      event.preventDefault();
+      return true;
+    }
+    // 오브젝트 모드의 끌기 도구: W 옮기기, E 돌리기, R 크기 (콘텐츠의 WASD로 가지 않는다)
+    const tool = PLACE_KEYS[event.code];
+    if (tool && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && panel.setPlaceTool(tool)) {
       event.preventDefault();
       return true;
     }

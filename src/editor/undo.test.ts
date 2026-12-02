@@ -40,4 +40,19 @@ describe('실행 취소', () => {
     expect(history.undo()).toEqual([change('a', 1, 5)]);
     expect(history.undo()).toEqual([change('a', 0, 1)]);
   });
+
+  it('같은 동작 번호의 바뀜은 시간과 상관없이 한 묶음이고, 다른 동작과는 합치지 않는다', () => {
+    const history = new UndoHistory<number[]>(600);
+    history.push([{ page: 'objects', key: 'a', before: [0], after: [1] }], 0, 1);
+    history.push([{ page: 'objects', key: 'a', before: [1], after: [2] }], 5000, 1);
+    history.push([{ page: 'objects', key: 'b', before: [7], after: [8] }], 9000, 1);
+    // 다음 끌기는 바로 이어도 새 묶음이다
+    history.push([{ page: 'objects', key: 'a', before: [2], after: [3] }], 9100, 2);
+    expect(history.undo()).toEqual([{ page: 'objects', key: 'a', before: [2], after: [3] }]);
+    expect(history.undo()).toEqual([
+      { page: 'objects', key: 'a', before: [0], after: [2] },
+      { page: 'objects', key: 'b', before: [7], after: [8] },
+    ]);
+    expect(history.canUndo).toBe(false);
+  });
 });

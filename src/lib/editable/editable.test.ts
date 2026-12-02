@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Box3, Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, Euler, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import {
   boxCorners,
   boxSize,
   defineEditScene,
+  dragPlacement,
   findEditScene,
+  framePoints,
+  placementFrame,
+  planeHit,
+  roundPlacement,
+  wrapAngle,
   hitsAlongRay,
   invert4,
   multiply4,
@@ -157,5 +163,56 @@ describe('편집 장면 등록부', () => {
     expect(findEditScene('t-editable')).toBeUndefined();
     expect(listener).toHaveBeenCalledTimes(3);
     stopListening();
+  });
+});
+
+describe('기준 자리 옮기기', () => {
+  // 눕힌 책상 판처럼 x축으로 기울고 위로 0.5 올라간 판
+  const frame = new Matrix4().makeRotationFromEuler(new Euler(-1.1, 0, 0)).setPosition(0, 0.5, 0).elements;
+
+  it('광선이 기운 판에 닿는 판 좌표를 구한다', () => {
+    const [target] = framePoints(frame, [[1.2, -0.7]]);
+    const origin: [number, number, number] = [3, 4, 6];
+    const d = [target[0] - origin[0], target[1] - origin[1], target[2] - origin[2]];
+    const length = Math.hypot(d[0], d[1], d[2]);
+    const hit = planeHit({ origin, direction: [d[0] / length, d[1] / length, d[2] / length] }, frame);
+    expect(hit?.[0]).toBeCloseTo(1.2, 6);
+    expect(hit?.[1]).toBeCloseTo(-0.7, 6);
+    // 판과 나란하거나 판에서 멀어지는 광선은 닿지 않는다
+    const away = framePoints(frame, [[0, 0]])[0];
+    expect(planeHit({ origin: [away[0], away[1] + 1, away[2] + 1], direction: [0, Math.sin(1.1), Math.cos(1.1)] }, frame)).toBeNull();
+  });
+
+  it('옮기기는 끈 만큼, 돌리기는 자리 둘레 각만큼, 크기는 거리 비만큼 바꾼다', () => {
+    const start = [1, 2, 0.3, 1] as const;
+    expect(dragPlacement('move', start, [1.5, 2.5], [2, 2])).toEqual([1.5, 1.5, 0.3, 1]);
+    const turned = dragPlacement('turn', start, [2, 2], [1, 3]);
+    expect(turned[2]).toBeCloseTo(0.3 + Math.PI / 2, 9);
+    expect(dragPlacement('scale', start, [2, 2], [3, 2])[3]).toBeCloseTo(2, 9);
+    // 자리 위를 누르면 크기는 그대로
+    expect(dragPlacement('scale', start, [1, 2], [3, 2])).toEqual(start);
+  });
+
+  it('Shift 맞춤은 0.05, 15°, 0.05 칸이다', () => {
+    const start = [0, 0, 0, 1] as const;
+    const moved = dragPlacement('move', start, [0, 0], [0.123, -0.071], true);
+    expect(moved[0]).toBeCloseTo(0.1, 9);
+    expect(moved[1]).toBeCloseTo(-0.05, 9);
+    const turned = dragPlacement('turn', start, [1, 0], [Math.cos(0.3), Math.sin(0.3)], true);
+    expect(turned[2]).toBeCloseTo(Math.PI / 12, 9);
+    expect(dragPlacement('scale', start, [1, 0], [1.33, 0], true)[3]).toBeCloseTo(1.35, 9);
+  });
+
+  it('각은 (-π, π]로 감고, 값은 0.0001 칸으로 줄인다', () => {
+    expect(wrapAngle(Math.PI * 3)).toBeCloseTo(Math.PI, 9);
+    expect(wrapAngle(-Math.PI)).toBeCloseTo(Math.PI, 9);
+    expect(wrapAngle(-0.5)).toBe(-0.5);
+    expect(roundPlacement([1.234567, -0.00001, 0.1, 1])).toEqual([1.2346, 0, 0.1, 1]);
+  });
+
+  it('기준 자리 좌표계는 판 위 자리로 옮기고 돌린 것이다', () => {
+    const local = new Matrix4().makeRotationZ(0.7).setPosition(1, -2, 0);
+    const expected = new Matrix4().fromArray(frame).multiply(local).elements;
+    placementFrame(frame, [1, -2, 0.7, 3]).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 9));
   });
 });
