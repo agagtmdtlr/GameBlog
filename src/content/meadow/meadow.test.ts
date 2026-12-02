@@ -319,7 +319,8 @@ describe('원경의 거인', () => {
     }
     expect(moved).toBeGreaterThan(1000);
     for (const g of giants) expect(Math.hypot(g.x - player[0], g.z - player[2])).toBeGreaterThan(GIANTS.keepAway - 40);
-  });
+    // 10분(36,000걸음)을 흉내 내 혼자서도 3초쯤 걸린다. 전체 테스트를 함께 돌리면 기본 5초를 넘기므로 넉넉히 둔다 (2026-12-03).
+  }, 20_000);
 
   it('거인의 몸은 땅에 선 사람 모양이다: 발이 땅 가까이, 머리가 키만큼 위에 있다', () => {
     for (const g of createGiants()) {
