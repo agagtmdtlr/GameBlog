@@ -15,9 +15,9 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 
 ```
 / (주소에 ?scene= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다. 엔진·씬 코드는 내려받지 않는다 (게임기 보기만 three.js를 따로 내려받는다)
-   │   ├─ handheldPage.ts 휴대용 게임기 (기본)
-   │   ├─ comicPage.ts    코믹 프레임
-   │   └─ cardListPage.ts 아치형 카드 목록
+   │   ├─ handheldPage.ts 휴대용 게임기 (지금 보여 주는 하나뿐인 보기)
+   │   ├─ comicPage.ts    코믹 프레임 (숨김, 2026-12-02)
+   │   └─ cardListPage.ts 아치형 카드 목록 (숨김, 2026-12-02)
    │ 컷·카드·게임기 화면 클릭
    ├─ open.scene  → ?scene=<id>  ── main.ts가 engine/app.ts와 content/를 동적으로 불러와 그 씬을 올린다
    ├─ open.game   → ?game=<id>   ── main.ts가 games/를 동적으로 불러와 미니 게임을 연다 ([coloring.md](coloring.md))
@@ -37,7 +37,7 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/comicLayout.ts` | 컷 배치 `COMIC_LAYOUT`(페이지 크기, 바깥 여백, 컷 사이 여백, 제목 띠 높이, 컷 다각형), 볼록 다각형 줄이기(`insetPolygon`), 종이 좌표로 옮기기(`placeCuts`). DOM 없음 |
 | `src/home/contents.json` | 페이지 제목(`title`, 영어)과 컷 id마다 넣을 콘텐츠 |
 | `src/home/comicContents.ts` | `contents.json` 읽기·검사(`loadCutContents`), 누르면 갈 주소(`targetLink`), YouTube 썸네일 주소. DOM 없음 |
-| `src/home/homePage.ts` | 보기 고르기와 보기 바꾸기 버튼 (`showHomePage`). 버튼은 게임기 → 카드 목록 → 코믹 프레임 순서로 돈다. 고른 보기는 `localStorage`의 `gameblog.homeView`(`handheld`·`cards`·`comic`)에 두고, 없으면 게임기 보기다 |
+| `src/home/homePage.ts` | 보기 고르기와 보기 바꾸기 버튼 (`showHomePage`). 보여 줄 보기는 `VIEW_ORDER`이고, 지금은 게임기(`handheld`) 하나뿐이라 버튼을 그리지 않는다 (2026-12-02 사용자 요청으로 카드 목록·코믹 프레임을 숨김). 둘 이상 넣으면 버튼이 그 순서로 돈다 (숨기기 전에는 게임기 → 카드 목록 → 코믹 프레임). 고른 보기는 `localStorage`의 `gameblog.homeView`에 두고, 없거나 숨긴 보기면 첫 보기(게임기)다 |
 | `src/home/handheldPage.ts`, `src/home/handheld/` | 휴대용 게임기 보기 (`showHandheld`). 파츠별 3D 모델과 파일 목록은 아래 "휴대용 게임기 보기" |
 | `src/home/lcdDither.ts` | 미리 보기를 액정용 어두운/빈 픽셀 마스크로 바꾸는 후처리(`ditherToLcd`), 가운데 자르기(`coverCrop`). DOM 없음 |
 | `src/home/lcdDither.test.ts` | 후처리 검사 |
@@ -50,6 +50,8 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/style.css`의 "메인 페이지" 부분 | 종이·컷·테두리·망점·재생 표시 스타일, 카드 목록(`.card-list`, `.arc-card`), 게임기 캔버스·접근성 요소(`.handheld-*`)와 보기 바꾸기 버튼(`.home-view-toggle`) 스타일 |
 
 ## 컷 배치 (`comicLayout.ts`)
+
+코믹 프레임 보기는 2026-12-02부터 숨겼다 (`VIEW_ORDER`에서 뺌, 위 `homePage.ts`). 콘텐츠 목록(`contents.json`, `comicContents.ts`)은 게임기 보기도 함께 쓴다.
 
 - 컷은 안쪽 영역(가로 100 × 세로 150) 좌표의 **볼록 다각형**이고, 이웃 컷과 **변을 함께 쓰도록 틈 없이** 적는다. 컷 사이 여백(`gutter` 2)은 `placeCuts`가 각 컷의 변을 안쪽으로 `gutter / 2`씩 밀어 만든다. 바깥 여백은 `margin`(3)이다.
 - 기본 배치는 사용자가 보여 준 그림을 따른 세 줄 여덟 컷이다.
@@ -210,7 +212,7 @@ three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.t
 
 ## 카드 목록 보기 (`cardArc.ts`, `cardListPage.ts`)
 
-사용자가 보여 준 타로 카드 그림을 따라 2026-11-29에 더했다. 오른쪽 아래 둥근 버튼(`.home-view-toggle`)이 코믹 프레임과 카드 목록을 오간다. 버튼에는 바꿀 보기의 그림(부채꼴 카드 셋, 사선으로 나눈 컷)을 그린다.
+2026-12-02부터 숨겼다 (`VIEW_ORDER`에서 뺌, 위 `homePage.ts`). 사용자가 보여 준 타로 카드 그림을 따라 2026-11-29에 더했다. 오른쪽 아래 둥근 버튼(`.home-view-toggle`)이 코믹 프레임과 카드 목록을 오간다. 버튼에는 바꿀 보기의 그림(부채꼴 카드 셋, 사선으로 나눈 컷)을 그린다.
 
 - **순서:** `contents.json`의 콘텐츠를 `newestFirst`로 최근에 최신화한 것부터 늘어놓는다. 맨 앞(왼쪽 끝)이 가장 최근에 최신화한 콘텐츠다. 컷 수 제한이 없어 콘텐츠를 모두 보여 준다.
 - **카드:** 비율 0.7(`CARD_ASPECT`)의 종이색 카드 안에 둥근 그림 칸을 두고, 그림 칸의 왼쪽 위·오른쪽 아래 모서리에 홈을 파서 가는 곳 표시를 그린다 (씬은 고리 행성, 미니 게임은 네 갈래 별, YouTube는 재생 삼각형, 외부 주소는 화살표). 제목 글은 쓰지 않고 `title`·`aria-label`에만 둔다. 위에는 코믹 프레임과 같은 오림 글자 제목을 한 줄로 둔다.

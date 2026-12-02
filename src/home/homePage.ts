@@ -5,8 +5,12 @@ import { showHandheld } from './handheldPage';
 /** 메인 페이지 보기: 휴대용 게임기(`handheld`, 기본), 코믹 프레임(`comic`), 아치형 카드 목록(`cards`) */
 export type HomeView = 'handheld' | 'comic' | 'cards';
 
-/** 전환 버튼을 누를 때마다 이 순서로 돈다. */
-const VIEW_ORDER: readonly HomeView[] = ['handheld', 'cards', 'comic'];
+/**
+ * 보여 줄 보기. 전환 버튼을 누를 때마다 이 순서로 돈다. 보기가 하나면 버튼을 그리지 않는다.
+ * 카드 목록(`cards`)과 코믹 프레임(`comic`)은 2026-12-02 사용자 요청으로 숨겼다 (메인 페이지는 게임기 하나만).
+ * 코드는 남겨 두었으니 이 목록에 다시 넣으면 돌아온다.
+ */
+const VIEW_ORDER: readonly HomeView[] = ['handheld'];
 
 const SHOW_VIEW: Record<HomeView, (root: HTMLElement) => () => void> = {
   handheld: showHandheld,
@@ -65,8 +69,8 @@ function drawIcon(button: HTMLButtonElement, view: HomeView): void {
 }
 
 /**
- * 메인 페이지. 게임기·카드 목록·코믹 프레임 가운데 고른 보기를 그리고, 구석의 버튼으로 차례로 바꾼다.
- * 고른 보기는 이 브라우저에 기억해 다음에 열 때 그대로 쓴다.
+ * 메인 페이지. `VIEW_ORDER`의 보기 가운데 고른 보기를 그리고, 보기가 둘 이상이면 구석의 버튼으로 차례로 바꾼다.
+ * 고른 보기는 이 브라우저에 기억해 다음에 열 때 그대로 쓴다. 기억한 보기가 숨긴 보기면 첫 보기(게임기)로 연다.
  */
 export function showHomePage(root: HTMLElement): void {
   const button = document.createElement('button');
@@ -80,6 +84,7 @@ export function showHomePage(root: HTMLElement): void {
     dispose();
     view = next;
     dispose = SHOW_VIEW[view](root);
+    if (VIEW_ORDER.length < 2) return;
     const other = nextView(view);
     drawIcon(button, other);
     button.setAttribute('aria-label', VIEW_LABELS[other]);
