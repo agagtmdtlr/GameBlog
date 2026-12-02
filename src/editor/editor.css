@@ -573,6 +573,44 @@
   word-break: break-all;
 }
 
+/* 고른 것의 기준 자리 (단계 3): 도구 단추, x·y·돌린 각·크기 칸, ↺ ⌂ */
+.te-place {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.te-place-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+}
+
+.te-place-label {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--te-dim);
+}
+
+.te .te-place-field {
+  width: 100%;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--te-line);
+  border-radius: 4px;
+  background: var(--te-surface);
+  color: var(--te-text);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.te .te-place-field:disabled {
+  opacity: 0.45;
+}
+
 .te .te-undo {
   width: 30px;
   padding: 0;

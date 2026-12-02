@@ -1,13 +1,24 @@
 import {
   boxSize,
+  dragPlacement,
+  framePoints,
   hitsAlongRay,
   nextPick,
+  placementFrame,
+  planeHit,
   projectBoxEdges,
+  projectPoint,
   rayFromScreen,
+  roundPlacement,
   type Bounds,
   type EditableObject,
+  type EditablePlacement,
   type EditScene,
+  type PlaceTool,
+  type Placement,
+  type Ray,
 } from '../lib/editable';
+import { TRANSFORM_AXES, transformAxisEditable, type TransformParam, type Tuning } from '../lib/tuning';
 
 /** 이만큼(px) 넘게 움직이면 누르기가 아니라 끌기로 본다 */
 const CLICK_SLOP = 4;
@@ -20,6 +31,33 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 };
 
 const fixed = (n: number) => (Math.abs(n) < 1e-9 ? '0' : n.toFixed(3));
+
+const DEG = 180 / Math.PI;
+
+/** 끌어서 바꾸는 것의 이름과 단축키 */
+const TOOLS: readonly { tool: PlaceTool; label: string; key: string; help: string }[] = [
+  { tool: 'move', label: '옮기기', key: 'W', help: '고른 것을 끌어 놓인 면 위에서 옮긴다' },
+  { tool: 'turn', label: '돌리기', key: 'E', help: '고른 것을 끌어 놓인 면의 법선 둘레로 돌린다' },
+  { tool: 'scale', label: '크기', key: 'R', help: '고른 것을 끌어 가운데에서 멀어지면 커지고 가까워지면 작아진다' },
+];
+
+/** 자리 칸 (값 차례 x, y, turn, scale). 돌린 각은 도(°)로 보인다 */
+const FIELDS: readonly { label: string; step: number; scale: number }[] = [
+  { label: 'x', step: 0.01, scale: 1 },
+  { label: 'y', step: 0.01, scale: 1 },
+  { label: '돌린 각 (°)', step: 1, scale: DEG },
+  { label: '크기', step: 0.01, scale: 1 },
+];
+
+/** 끄는 중인 기준 자리 */
+interface Drag {
+  readonly placement: EditablePlacement;
+  readonly frame: readonly number[];
+  readonly start: Placement;
+  readonly grab: readonly [number, number];
+  point: readonly [number, number];
+  moved: boolean;
+}
 
 /**
  * 편집기의 오브젝트 모드 (docs/plans/contentEditor.md "5.2", 단계 2): 콘텐츠가 올린 편집 장면(`lib/editable`)의 오브젝트를
@@ -39,29 +77,68 @@ export class ObjectsView {
   private down: { x: number; y: number } | null = null;
   /** 목록 단추 (id → 단추). 보이는지·고른 것 표시를 매 프레임 맞춘다 */
   private buttons = new Map<string, HTMLButtonElement>();
+  private tool: PlaceTool = 'move';
+  private drag: Drag | null = null;
+  /** 고른 것의 자리 칸 (값 차례), 도구 단추, ↺ ⌂. 고른 것에 자리가 없으면 비었다 */
+  private fields: HTMLInputElement[] = [];
+  private toolButtons = new Map<PlaceTool, HTMLButtonElement>();
+  private placeButtons: { saved: HTMLButtonElement; reset: HTMLButtonElement } | null = null;
+  private shownValue = '';
 
   constructor(
     private readonly onSelect: (id: string | null) => void,
     private readonly setStatus: (text: string, error?: boolean) => void,
+    /** 편집기가 붙인 콘텐츠의 튜닝 (기준 자리 값이 있는 곳) */
+    private readonly tuning: () => Tuning | null,
+    /** 끌기를 시작하고 끝낼 때 (그동안의 바뀜을 실행 취소 한 묶음으로) */
+    private readonly onDragging: (dragging: boolean) => void = () => {},
   ) {
     this.root.append(el('p', 'te-chain-help', '왼쪽 화면이나 목록에서 고른다. 같은 자리를 다시 누르면 뒤에 겹친 것, Esc는 고르기 풀기.'), this.list, this.info);
     this.overlay.setAttribute('aria-hidden', 'true');
     this.overlay.addEventListener('pointerdown', (event) => {
       if (!event.isPrimary || event.button !== 0) return;
       this.down = { x: event.clientX, y: event.clientY };
+      this.drag = this.startDrag(event.clientX, event.clientY);
+      if (this.drag) {
+        this.onDragging(true);
+        // 캔버스 밖으로 끌어도 받는다 (펜·터치 등에서 잡을 수 없는 포인터면 그냥 둔다)
+        try {
+          this.overlay.setPointerCapture(event.pointerId);
+        } catch {
+          // 잡지 못해도 겹 캔버스 안에서는 끌린다
+        }
+      }
       event.preventDefault();
     });
     this.overlay.addEventListener('pointerup', (event) => {
       const down = this.down;
+      const drag = this.drag;
       this.down = null;
+      this.drag = null;
+      if (drag) this.onDragging(false);
+      if (this.overlay.hasPointerCapture(event.pointerId)) this.overlay.releasePointerCapture(event.pointerId);
+      if (drag?.moved) {
+        this.setStatus(`${this.labelOf(this.selected)}: ${describe(this.placementValue(drag.placement) ?? drag.start)}. 저장해야 파일에 남는다.`);
+        return;
+      }
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP) return;
       const hits = this.hitsAt(event.clientX, event.clientY);
       this.select(nextPick(hits, this.selected));
       if (hits.length > 1) this.setStatus(`여기 겹친 것 ${hits.length}개. 다시 누르면 다음 것을 고른다.`);
     });
+    this.overlay.addEventListener('pointercancel', () => {
+      if (this.drag) this.onDragging(false);
+      this.down = null;
+      this.drag = null;
+    });
     this.overlay.addEventListener('pointermove', (event) => {
+      if (this.drag && this.down) {
+        this.moveDrag(this.drag, event.clientX, event.clientY, event.shiftKey);
+        return;
+      }
       this.hovered = this.hitsAt(event.clientX, event.clientY)[0] ?? null;
-      this.overlay.style.cursor = this.hovered ? 'pointer' : '';
+      const grabbable = this.hovered !== null && this.hovered === this.selected && this.placementOf(this.selected) !== null;
+      this.overlay.style.cursor = grabbable ? (this.tool === 'move' ? 'move' : 'grab') : this.hovered ? 'pointer' : '';
     });
     this.overlay.addEventListener('pointerleave', () => (this.hovered = null));
     // 겹 캔버스의 입력은 콘텐츠·창으로 가지 않는다.
@@ -72,6 +149,14 @@ export class ObjectsView {
 
   get selection(): string | null {
     return this.selected;
+  }
+
+  /** 끌어서 바꿀 것 (W 옮기기, E 돌리기, R 크기) */
+  setTool(tool: PlaceTool): void {
+    this.tool = tool;
+    for (const [name, item] of this.toolButtons) item.classList.toggle('te-on', name === tool);
+    const meta = TOOLS.find((t) => t.tool === tool);
+    if (meta) this.setStatus(`${meta.label} (${meta.key}): ${meta.help}. Shift는 격자 맞춤.`);
   }
 
   /** 콘텐츠의 편집 장면을 붙인다 (없으면 빈 목록). 고른 것이 새 장면에 없으면 푼다. */
@@ -121,15 +206,65 @@ export class ObjectsView {
     return new Map(this.objects().map((o) => [o.id, o.bounds()]));
   }
 
-  /** 화면 좌표(client px)에서 닿는 오브젝트 id, 가까운 것부터 */
-  private hitsAt(clientX: number, clientY: number): string[] {
+  /** 화면 좌표(client px)에서 장면으로 나가는 광선 */
+  private rayAt(clientX: number, clientY: number): Ray | null {
     const canvas = this.scene?.canvas();
     const viewProjection = this.scene?.viewProjection();
-    if (!canvas || !viewProjection) return [];
+    if (!canvas || !viewProjection) return null;
     const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return [];
-    const ray = rayFromScreen(viewProjection, ((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
+    if (!rect.width || !rect.height) return null;
+    return rayFromScreen(viewProjection, ((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
+  }
+
+  /** 화면 좌표(client px)에서 닿는 오브젝트 id, 가까운 것부터 */
+  private hitsAt(clientX: number, clientY: number): string[] {
+    const ray = this.rayAt(clientX, clientY);
     return ray ? hitsAlongRay(ray, this.boxes()) : [];
+  }
+
+  private labelOf(id: string | null): string {
+    return this.objects().find((o) => o.id === id)?.label ?? id ?? '';
+  }
+
+  /** 오브젝트의 기준 자리 연결과 그 값의 스키마. 튜닝에 맞는 값이 없으면 `null` */
+  private placementOf(id: string | null): { link: EditablePlacement; param: TransformParam } | null {
+    const link = this.objects().find((o) => o.id === id)?.placement;
+    const tuning = this.tuning();
+    if (!link || !tuning || !tuning.pageIds().includes(link.page)) return null;
+    const param = tuning.page(link.page).params[link.key];
+    return param?.type === 'transform' ? { link, param } : null;
+  }
+
+  private placementValue(link: EditablePlacement): Placement | null {
+    const value = this.tuning()?.get(link.page as never, link.key as never) as unknown;
+    return Array.isArray(value) && value.length === 4 ? (value as unknown as Placement) : null;
+  }
+
+  private setPlacement(link: EditablePlacement, value: Placement): void {
+    this.tuning()?.set(link.page, link.key, [...roundPlacement(value)]);
+  }
+
+  /** 고른 것을 누르면 끌기를 시작한다 (자리를 바꿀 수 있고, 누른 점이 그 상자 위일 때) */
+  private startDrag(clientX: number, clientY: number): Drag | null {
+    const found = this.placementOf(this.selected);
+    if (!found || !this.hitsAt(clientX, clientY).includes(this.selected as string)) return null;
+    const ray = this.rayAt(clientX, clientY);
+    const frame = [...found.link.frame()];
+    const grab = ray ? planeHit(ray, frame) : null;
+    const start = this.placementValue(found.link);
+    if (!grab || !start) return null;
+    return { placement: found.link, frame, start, grab, point: grab, moved: false };
+  }
+
+  private moveDrag(drag: Drag, clientX: number, clientY: number, snap: boolean): void {
+    const down = this.down;
+    if (!drag.moved && down && Math.hypot(clientX - down.x, clientY - down.y) <= CLICK_SLOP) return;
+    const ray = this.rayAt(clientX, clientY);
+    const point = ray ? planeHit(ray, drag.frame) : null;
+    if (!point) return;
+    drag.moved = true;
+    drag.point = point;
+    this.setPlacement(drag.placement, dragPlacement(this.tool, drag.start, drag.grab, point, snap));
   }
 
   private renderList(): void {
@@ -175,7 +310,96 @@ export class ObjectsView {
     }
     const table = el('dl', 'te-object-facts');
     for (const [name, value] of rows) table.append(el('dt', undefined, name), el('dd', undefined, value));
-    this.info.replaceChildren(el('strong', 'te-object-title', object.label), table, el('p', 'te-chain-help', '옮기기·돌리기·크기는 다음 단계에서 붙는다.'));
+    this.info.replaceChildren(el('strong', 'te-object-title', object.label), table, this.renderPlacement(object));
+  }
+
+  /** 기준 자리 칸: 도구 단추, x·y·돌린 각·크기, ↺ ⌂. 자리를 바꿀 수 없는 것은 그 까닭 */
+  private renderPlacement(object: EditableObject): HTMLElement {
+    this.fields = [];
+    this.toolButtons.clear();
+    this.placeButtons = null;
+    this.shownValue = '';
+    const found = this.placementOf(object.id);
+    if (!found) return el('p', 'te-chain-help', object.placement ? '이 콘텐츠의 튜닝에 이 오브젝트의 자리 값이 없다.' : '이것은 자리를 바꾸지 않는다 (고르기만 된다).');
+    const { link, param } = found;
+    const wrap = el('section', 'te-place');
+    const tools = el('div', 'te-actions te-place-tools');
+    for (const meta of TOOLS) {
+      const item = el('button', 'te-action', `${meta.label} ${meta.key}`);
+      item.type = 'button';
+      item.title = `${meta.help} (${meta.key})`;
+      item.classList.toggle('te-on', meta.tool === this.tool);
+      item.addEventListener('click', () => this.setTool(meta.tool));
+      this.toolButtons.set(meta.tool, item);
+      tools.append(item);
+    }
+    const grid = el('div', 'te-place-fields');
+    TRANSFORM_AXES.forEach((axis, i) => {
+      const meta = FIELDS[i];
+      const input = el('input', 'te-place-field');
+      input.type = 'number';
+      input.step = String(meta.step);
+      input.disabled = !transformAxisEditable(param, axis);
+      input.title = input.disabled ? '이 오브젝트는 이 축을 바꾸지 않는다' : '';
+      input.addEventListener('change', () => {
+        const value = this.placementValue(link);
+        const number = Number(input.value);
+        if (!value || !Number.isFinite(number)) return;
+        const next = [...value] as [number, number, number, number];
+        next[i] = number / meta.scale;
+        this.setPlacement(link, next);
+      });
+      const label = el('label', 'te-place-label', meta.label);
+      label.append(input);
+      grid.append(label);
+      this.fields.push(input);
+    });
+    const tuning = this.tuning();
+    const saved = el('button', 'te-action', '↺ 저장된 자리');
+    saved.type = 'button';
+    saved.title = '저장 파일의 자리로 되돌린다';
+    saved.addEventListener('click', () => tuning?.resetToSaved(link.page, link.key));
+    const reset = el('button', 'te-action', '⌂ 기본 자리');
+    reset.type = 'button';
+    reset.title = '코드의 기본 자리로 되돌린다';
+    reset.addEventListener('click', () => tuning?.resetToDefault(link.page, link.key));
+    this.placeButtons = { saved, reset };
+    const actions = el('div', 'te-actions');
+    actions.append(saved, reset);
+    const help = el('p', 'te-chain-help', '화면에서 고른 것을 끌어 바꾼다. Shift는 격자 맞춤(0.05, 15°). 저장해야 파일에 남는다.');
+    if (param.help) wrap.title = param.help;
+    wrap.append(tools, grid, actions, help);
+    this.syncPlacement();
+    return wrap;
+  }
+
+  /** 자리 칸을 지금 값으로 맞춘다 (입력 중인 칸은 건드리지 않는다) */
+  private syncPlacement(): void {
+    const found = this.placementOf(this.selected);
+    if (!found || this.fields.length === 0) return;
+    const value = this.placementValue(found.link);
+    if (!value) return;
+    const tuning = this.tuning();
+    const key = value.join(',');
+    if (key !== this.shownValue) {
+      this.shownValue = key;
+      this.fields.forEach((input, i) => {
+        if (document.activeElement !== input) input.value = String(Math.round(value[i] * FIELDS[i].scale * 1000) / 1000);
+      });
+      // 크기·가운데 줄도 새 자리를 따른다
+      const box = this.objects().find((o) => o.id === this.selected)?.bounds();
+      const facts = this.info.querySelectorAll('.te-object-facts dd');
+      if (box && facts.length >= 4) {
+        const { size, center } = boxSize(box);
+        facts[2].textContent = center.map(fixed).join(', ');
+        facts[3].textContent = size.map(fixed).join(' × ');
+      }
+    }
+    if (this.placeButtons && tuning) {
+      this.placeButtons.saved.disabled = !tuning.isDirty(found.link.page, found.link.key);
+      const fallback = tuning.defaultOf(found.link.page, found.link.key) as number[];
+      this.placeButtons.reset.disabled = value.every((c, i) => c === fallback[i]);
+    }
   }
 
   /** 겹 캔버스를 콘텐츠 캔버스에 맞추고 가리킨 것·고른 것의 상자를 그린다. */
@@ -221,6 +445,8 @@ export class ObjectsView {
     };
     if (this.hovered !== this.selected) stroke(this.hovered, 'rgba(255, 255, 255, 0.85)', 1, [4, 3]);
     const lines = stroke(this.selected, '#ffcf5a', 2, []);
+    this.drawHandles(context, viewProjection, boxes.get(this.selected ?? '') ?? null, width, height, ratio);
+    this.syncPlacement();
     const object = this.objects().find((o) => o.id === this.selected);
     if (lines?.length && object) {
       // 이름표: 상자 그림의 왼쪽 위
@@ -235,4 +461,57 @@ export class ObjectsView {
       context.fillText(text, x + 4 * ratio, y);
     }
   }
+
+  /** 고른 것의 기준 자리 손잡이: 판 위 x(빨강)·y(초록) 축, 돌리기 고리, 크기 선. 지금 도구를 밝게 그린다 */
+  private drawHandles(context: CanvasRenderingContext2D, viewProjection: readonly number[], box: Bounds | null, width: number, height: number, ratio: number): void {
+    const found = this.placementOf(this.selected);
+    const value = found ? this.placementValue(found.link) : null;
+    if (!found || !value || !box) return;
+    const frame = placementFrame(found.link.frame(), value);
+    const { size } = boxSize(box);
+    const reach = Math.max(0.3, Math.max(size[0], size[1]) * 0.6);
+    const toScreen = (points: readonly (readonly [number, number])[]) =>
+      framePoints(frame, points).map((p) => projectPoint(viewProjection, p, width, height));
+    const line = (points: readonly (readonly [number, number])[], color: string, lineWidth: number, dash: number[] = [], close = false) => {
+      const screen = toScreen(points);
+      if (screen.some((p) => !p)) return;
+      context.save();
+      context.strokeStyle = color;
+      context.lineWidth = lineWidth * ratio;
+      context.setLineDash(dash.map((d) => d * ratio));
+      context.beginPath();
+      screen.forEach((p, i) => (i === 0 ? context.moveTo(p![0], p![1]) : context.lineTo(p![0], p![1])));
+      if (close) context.closePath();
+      context.stroke();
+      context.restore();
+    };
+    const active = (tool: PlaceTool) => this.tool === tool;
+    const circle = Array.from({ length: 64 }, (_, i): [number, number] => [Math.cos((i / 64) * Math.PI * 2) * reach, Math.sin((i / 64) * Math.PI * 2) * reach]);
+    line(circle, active('turn') ? '#5ad1ff' : 'rgba(90, 209, 255, 0.35)', active('turn') ? 2 : 1, [], true);
+    const arrow = (x: number, y: number, color: string) => {
+      line([[0, 0], [x, y]], color, active('move') ? 2.5 : 1.2);
+      line([[x * 0.82 - y * 0.08, y * 0.82 + x * 0.08], [x, y], [x * 0.82 + y * 0.08, y * 0.82 - x * 0.08]], color, active('move') ? 2.5 : 1.2);
+    };
+    arrow(reach * 0.8, 0, active('move') ? '#ff6b6b' : 'rgba(255, 107, 107, 0.5)');
+    arrow(0, reach * 0.8, active('move') ? '#7ee08a' : 'rgba(126, 224, 138, 0.5)');
+    if (active('scale')) {
+      const s = reach * 0.7;
+      line([[-s, -s], [s, -s], [s, s], [-s, s]], '#ffcf5a', 1.5, [5, 4], true);
+    }
+    const drag = this.drag;
+    if (drag?.moved && (this.tool === 'turn' || this.tool === 'scale')) {
+      const [x, y] = value;
+      // 끄는 점은 판 좌표다. 기준 자리 둘레 좌표로 옮겨 그린다
+      const c = Math.cos(-value[2]);
+      const s = Math.sin(-value[2]);
+      const dx = drag.point[0] - x;
+      const dy = drag.point[1] - y;
+      line([[0, 0], [c * dx - s * dy, s * dx + c * dy]], '#ffffff', 1, [3, 3]);
+    }
+  }
+}
+
+/** 상태 줄에 보일 자리 */
+function describe([x, y, turn, scale]: Placement): string {
+  return `x ${x.toFixed(2)}, y ${y.toFixed(2)}, 돌린 각 ${(turn * DEG).toFixed(1)}°, 크기 ${scale.toFixed(2)}`;
 }

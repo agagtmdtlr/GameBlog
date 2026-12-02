@@ -12,7 +12,7 @@ import {
   type TuningFile,
   type Value,
 } from '../lib/tuning';
-import type { EditScene } from '../lib/editable';
+import type { EditScene, PlaceTool } from '../lib/editable';
 import { AssetSection, putLocalAsset } from './assetsSection';
 import { ObjectsView } from './objectsView';
 import { UndoHistory, type UndoChange } from './undo';
@@ -166,6 +166,9 @@ export class EditorPanel {
   private previous: TuningFile = {};
   /** 이번 차례에 바뀐 값 (차례가 끝나면 한 묶음으로 남긴다) */
   private burst: UndoChange<Value>[] = [];
+  /** 끌기처럼 오래 걸리는 한 동작의 번호 (그동안 바뀐 값은 한 묶음). 없으면 `undefined` */
+  private action: number | undefined;
+  private actions = 0;
   /** 실행 취소·다시 하기가 값을 넣는 중 (남기지 않는다) */
   private replaying = false;
   private readonly undoButton: HTMLButtonElement;
@@ -184,6 +187,8 @@ export class EditorPanel {
     this.objects = new ObjectsView(
       () => this.onPageChange(this.page),
       (text, error) => this.setStatus(text, error),
+      () => this.tuning,
+      (dragging) => (this.action = dragging ? ++this.actions : undefined),
     );
     const prev = button('te-step', '◀', '앞 셰이더 ([, PageUp)', () => this.step(-1));
     const next = button('te-step', '▶', '다음 셰이더 (], PageDown)', () => this.step(1));
@@ -287,7 +292,7 @@ export class EditorPanel {
     this.renderPresets();
     this.wanted = wantedPage ?? this.pageId ?? this.wanted;
     this.renderJump();
-    this.show(initialPage(tuning?.pageIds() ?? [], this.wanted));
+    this.show(initialPage(shaderPageIds(tuning), this.wanted));
   }
 
   /** 지금 보이는 페이지 */
@@ -328,6 +333,13 @@ export class EditorPanel {
     this.onPageChange(this.page);
   }
 
+  /** 오브젝트 모드에서 끌어 바꿀 것 (W·E·R). 오브젝트 모드가 아니면 `false` */
+  setPlaceTool(tool: PlaceTool): boolean {
+    if (this.modeValue !== 'objects') return false;
+    this.objects.setTool(tool);
+    return true;
+  }
+
   /** 오브젝트 모드에서 고르기를 푼다 (Esc). 풀 것이 있었으면 `true` */
   clearSelection(): boolean {
     if (this.modeValue !== 'objects' || this.objects.selection === null) return false;
@@ -349,8 +361,9 @@ export class EditorPanel {
     this.previous[page][key] = copyValue(value);
     if (this.applying || this.replaying || before === undefined) return;
     if (this.burst.length === 0) {
+      const action = this.action;
       queueMicrotask(() => {
-        this.history.push(this.burst, performance.now());
+        this.history.push(this.burst, performance.now(), action);
         this.burst = [];
         this.refreshMarks();
       });
@@ -389,7 +402,7 @@ export class EditorPanel {
 
   step(direction: number): void {
     if (!this.tuning) return;
-    this.show(stepPage(this.tuning.pageIds(), this.pageId, direction));
+    this.show(stepPage(shaderPageIds(this.tuning), this.pageId, direction));
   }
 
   /** 꺼진 셰이더·바뀐 값 표시처럼 저절로 바뀌는 것을 다시 그린다. */
@@ -434,7 +447,7 @@ export class EditorPanel {
     }
 
     const page = tuning.page(pageId);
-    const ids = tuning.pageIds();
+    const ids = shaderPageIds(tuning);
     this.title.textContent = page.label;
     this.count.textContent = `${ids.indexOf(pageId) + 1} / ${ids.length}`;
     this.jump.value = pageId;
@@ -555,6 +568,8 @@ export class EditorPanel {
         break;
       case 'list':
         throw new Error(`목록 값 ${pageId}.${key}는 addListRow로 그린다`);
+      case 'transform':
+        throw new Error(`기준 자리 ${pageId}.${key}는 오브젝트 모드에서 바꾼다`);
       default:
         write = () => (proxy[key] = current());
         write();
@@ -698,7 +713,7 @@ export class EditorPanel {
 
   private renderJump(): void {
     this.jump.replaceChildren();
-    for (const id of this.tuning?.pageIds() ?? []) {
+    for (const id of shaderPageIds(this.tuning)) {
       const option = el('option', undefined, this.tuning?.page(id).label ?? id);
       option.value = id;
       this.jump.append(option);
@@ -1027,6 +1042,9 @@ const imageSize = (url: string): Promise<{ width: number; height: number } | nul
     image.onerror = () => resolve(null);
     image.src = url;
   });
+
+/** 셰이더 모드에서 넘기는 페이지 (오브젝트 배치 페이지 `kind: 'objects'`는 오브젝트 모드에서 바꾼다) */
+const shaderPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind !== 'objects') ?? [];
 
 const isBright = (value: Value): boolean => Array.isArray(value) && (value as unknown[]).some((c) => typeof c === 'number' && c > 1);
 

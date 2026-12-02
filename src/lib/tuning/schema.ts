@@ -77,7 +77,33 @@ export interface ListParam extends ParamBase {
   check?: (list: readonly string[]) => string | null;
 }
 
-export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam | ListParam;
+/** 판 위에 놓인 오브젝트의 기준 자리 축 (`TransformParam`의 값 차례) */
+export const TRANSFORM_AXES = ['x', 'y', 'turn', 'scale'] as const;
+export type TransformAxis = (typeof TRANSFORM_AXES)[number];
+
+/** 크기 범위의 기본값 */
+const SCALE_RANGE: readonly [number, number] = [0.25, 4];
+const TURN_LIMIT = 2 * Math.PI;
+
+/**
+ * 오브젝트가 처음 놓이는 기준 자리 (docs/plans/contentEditor.md "5.3", 결정 C2). 값은 **놓이는 공간**의 수 넷
+ * `[x, y, turn, scale]`이다. 지금 공간은 판 위(`plane`) 하나다: 판 좌표의 x·y, 판 법선 둘레로 돌린 각(rad, 시계 반대), 고른 크기.
+ * 판(놓이는 공간 → 월드)은 콘텐츠가 편집 대상(`lib/editable`의 `placement.frame()`)으로 밝힌다.
+ * 편집기는 셰이더 페이지 대신 오브젝트 모드에서 이 값을 바꾼다 (`kind: 'objects'` 페이지에 둔다).
+ */
+export interface TransformParam extends ParamBase {
+  type: 'transform';
+  space: 'plane';
+  default: readonly [number, number, number, number];
+  /** 바꿀 수 있는 축. 없으면 넷 다. 빠진 축은 늘 기본값이다 */
+  axes?: readonly TransformAxis[];
+  /** x·y가 갈 수 있는 거리 (판 가운데에서 ±) */
+  extent: number;
+  /** 크기 범위. 없으면 0.25~4 */
+  scale?: readonly [number, number];
+}
+
+export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam | ListParam | TransformParam;
 
 /** 셰이더 하나의 페이지 (패널의 한 장) */
 export interface ShaderPage {
@@ -87,6 +113,11 @@ export interface ShaderPage {
   files?: readonly string[];
   /** 이 셰이더가 읽는 다른 페이지의 값 (`<페이지>.<키>`, 예: `environment.fogNear`). 이름만 보여 주고 그 페이지로 보낸다 (D8). */
   shared?: readonly string[];
+  /**
+   * `objects`: 오브젝트 배치 페이지 (키 = 편집 대상 id, 값은 `transform`). 셰이더 페이지 넘기기에 들지 않고 편집기의 오브젝트 모드에서 바꾼다.
+   * 없으면 셰이더 페이지다.
+   */
+  kind?: 'objects';
   /** 키 순서가 패널과 저장 파일의 순서다. */
   params: Record<string, Param>;
 }
@@ -94,7 +125,9 @@ export interface ShaderPage {
 /** 페이지 id → 페이지. 넣은 순서가 패널에서 넘기는 순서다. */
 export type ShaderPages = Record<string, ShaderPage>;
 
-export type ParamValue<P extends Param> = P extends ListParam
+export type ParamValue<P extends Param> = P extends TransformParam
+  ? [number, number, number, number]
+  : P extends ListParam
   ? string[]
   : P extends BoolParam
   ? boolean
@@ -157,6 +190,16 @@ export function assertParam(name: string, param: Param): void {
     case 'select':
       if (param.options.length === 0 || !param.options.includes(param.default)) fail('기본값이 고를 것에 없다');
       return;
+    case 'transform': {
+      if (param.space !== 'plane') fail(`모르는 공간 ${String((param as { space: unknown }).space)}`);
+      if (param.default.length !== 4 || !param.default.every(Number.isFinite)) fail('기본값은 수 4개 [x, y, turn, scale]여야 한다');
+      if (!(param.extent > 0)) fail('extent는 0보다 커야 한다');
+      const [lo, hi] = param.scale ?? SCALE_RANGE;
+      if (!(lo > 0 && lo < hi)) fail('크기 범위는 0 < 최소 < 최대여야 한다');
+      if (param.axes && (param.axes.length === 0 || param.axes.some((axis) => !TRANSFORM_AXES.includes(axis)))) fail('axes는 x, y, turn, scale 중 하나 이상이다');
+      if (coerceTransform(param, param.default).problem) fail('기본값이 범위 밖이다');
+      return;
+    }
     case 'list': {
       if (param.options.length === 0 || new Set(param.options).size !== param.options.length) fail('고를 것이 비었거나 겹친다');
       const problem = listProblem(param, param.default);
@@ -174,6 +217,28 @@ export function listProblem(param: ListParam, list: readonly string[]): string |
   if (unknown.length > 0) return `고를 것(${param.options.join(', ')})에 없다: ${unknown.join(', ')}`;
   if (new Set(list).size !== list.length) return '같은 것을 두 번 넣었다';
   return param.check?.(list) ?? null;
+}
+
+/** 축 하나를 바꿀 수 있는지 */
+export const transformAxisEditable = (param: TransformParam, axis: TransformAxis): boolean => !param.axes || param.axes.includes(axis);
+
+/** 기준 자리 값을 범위에 맞춘다: x·y는 ±extent, 돌린 각은 ±2π, 크기는 범위, 바꿀 수 없는 축은 기본값 */
+function coerceTransform(param: TransformParam, raw: unknown): { value?: Value; problem?: string } {
+  if (!Array.isArray(raw) || raw.length !== 4 || !raw.every((c) => typeof c === 'number' && Number.isFinite(c))) {
+    return { problem: '수 4개 [x, y, turn, scale]가 아니다' };
+  }
+  const [lo, hi] = param.scale ?? SCALE_RANGE;
+  const limits: readonly (readonly [number, number])[] = [
+    [-param.extent, param.extent],
+    [-param.extent, param.extent],
+    [-TURN_LIMIT, TURN_LIMIT],
+    [lo, hi],
+  ];
+  const value = TRANSFORM_AXES.map((axis, i) =>
+    transformAxisEditable(param, axis) ? Math.min(limits[i][1], Math.max(limits[i][0], raw[i] as number)) : param.default[i],
+  );
+  if (value.some((c, i) => c !== raw[i])) return { value, problem: '범위 밖이거나 바꿀 수 없는 축을 맞췄다' };
+  return { value };
 }
 
 /** 기본값의 복사본 (배열은 새 배열) */
@@ -197,6 +262,8 @@ export function coerce(param: Param, raw: unknown): { value?: Value; problem?: s
       return typeof raw === 'boolean' ? { value: raw } : { problem: '참거짓이 아니다' };
     case 'select':
       return typeof raw === 'string' && param.options.includes(raw) ? { value: raw } : { problem: `고를 것(${param.options.join(', ')})에 없다` };
+    case 'transform':
+      return coerceTransform(param, raw);
     case 'list': {
       if (!Array.isArray(raw) || !raw.every((item) => typeof item === 'string')) return { problem: '글자 목록이 아니다' };
       const problem = listProblem(param, raw as string[]);

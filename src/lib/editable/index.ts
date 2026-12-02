@@ -15,6 +15,7 @@
 import type { Bounds } from './pick';
 
 export * from './pick';
+export * from './place';
 
 /** 편집기에서 고를 수 있는 오브젝트 하나 */
 export interface EditableObject {
@@ -26,6 +27,17 @@ export interface EditableObject {
   readonly group?: string;
   /** 지금 경계 상자(제 좌표 상자 + 월드 행렬, 또는 월드 상자). 보이지 않거나 없으면 `null` (고를 수 없다) */
   bounds(): Bounds | null;
+  /**
+   * 기준 자리를 편집기에서 바꿀 수 있으면 (단계 3): 값이 있는 튜닝(페이지·키, 값 종류 `transform`)과
+   * 놓이는 판(판 좌표 → 월드 행렬, 판 좌표 z = 0이 놓이는 면). 없으면 고르기만 된다.
+   */
+  readonly placement?: EditablePlacement;
+}
+
+export interface EditablePlacement {
+  readonly page: string;
+  readonly key: string;
+  frame(): readonly number[];
 }
 
 /** 콘텐츠 하나의 편집 장면 */

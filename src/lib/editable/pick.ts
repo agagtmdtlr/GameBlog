@@ -220,6 +220,13 @@ export function projectBoxEdges(
   return lines;
 }
 
+/** 월드 점 하나를 화면 픽셀로 (왼쪽 위 원점, y 아래). 카메라 뒤면 `null` */
+export function projectPoint(viewProjection: readonly number[], point: Vec3, width: number, height: number): [number, number] | null {
+  const [x, y, , w] = transform4(viewProjection, point);
+  if (w <= 1e-6) return null;
+  return [((x / w + 1) / 2) * width, ((1 - y / w) / 2) * height];
+}
+
 /** 상자의 크기(상자 좌표)와 가운데(월드 좌표) */
 export function boxSize(box: Bounds): { size: Vec3; center: Vec3 } {
   const size: Vec3 = [box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]];

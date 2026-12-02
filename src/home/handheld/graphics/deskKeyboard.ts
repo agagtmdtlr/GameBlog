@@ -20,6 +20,7 @@ import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { deskPlacement, placeOnDesk } from './deskPlacement';
 
 /**
  * 게임기 왼쪽 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -34,10 +35,7 @@ import { windowLightMask } from './windowLight';
 export const KEYBOARD = {
   /** 키 한 칸 (19.05mm) */
   unit: 0.01905 / 0.09,
-  /** 책상(바닥) 위 자리: 게임기 가운데 기준, 눕힌 판의 x·y와 돌린 각 (시계 반대) */
-  x: -3.25,
-  y: 0.97,
-  turn: -0.4,
+  // 책상(바닥) 위 자리는 튜닝 `objects.keyboard` (`deskPlacement.ts`)
   /** 케이스 둘레 여백 (키 칸 단위): 왼쪽·오른쪽, 앞, 뒤 */
   margin: { side: 0.55, front: 0.6, back: 1.25 },
   /** 케이스 높이: 앞, 뒤 (뒤가 높은 쐐기꼴) */
@@ -459,8 +457,7 @@ export function createDeskKeyboard(floorZ: number): DeskKeyboard {
   const { width, depth } = keyboardSize();
   const group = new Group();
   group.name = 'keyboard';
-  group.position.set(KEYBOARD.x, KEYBOARD.y, floorZ);
-  group.rotation.z = KEYBOARD.turn;
+  placeOnDesk(group, deskPlacement('keyboard'), floorZ);
 
   const body = new Mesh(caseGeometry(width, depth), material({ color: colors.case, surface: SURFACE_KINDS.plastic }));
   body.castShadow = true;
