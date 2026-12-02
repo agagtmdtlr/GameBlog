@@ -26,6 +26,7 @@ import { createDeskDiscs } from './deskDiscs';
 import { createDeskKeyboard } from './deskKeyboard';
 import { deskPlacement, placeOnDesk } from './deskPlacement';
 import { createDeskClock } from './deskClock';
+import { GLASS, createDeskGlass } from './deskGlass';
 import { msUntilNextTick } from '../clockFace';
 import { maskWithWindowLight } from './windowLight';
 import { createDustMotes } from './dustMotes';
@@ -138,7 +139,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   table.add(discs.group);
   // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기마다 늘 보이는 자리를 고른다 (`resize`).
   // 정면샷은 멈춘 그림이라 시계를 넣지 않는다 (찍은 때의 시각이 남지 않게, 정면샷 구도 밖이기도 하다).
-  const clock = createDeskClock(floor.position.z);
+  // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 자리마다 함께 옮겨진다.
+  const clock = createDeskClock(floor.position.z, { object: createDeskGlass(), height: GLASS.height });
   clock.group.visible = !shooting;
   table.add(clock.group);
 
