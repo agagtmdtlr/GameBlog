@@ -88,7 +88,8 @@ export class ScreenPassChain {
       this.main = new WebGLRenderTarget(width, height, {
         samples: MAIN_SAMPLES,
         depthBuffer: true,
-        depthTexture: plan.needsDepth ? new DepthTexture(width, height) : undefined,
+        // 옵션에 undefined를 넘기면 three.js가 깊이 텍스처 설정자를 불러 깨지므로, 필요할 때만 넣는다.
+        ...(plan.needsDepth ? { depthTexture: new DepthTexture(width, height) } : {}),
         minFilter: LinearFilter,
         magFilter: LinearFilter,
         generateMipmaps: false,
