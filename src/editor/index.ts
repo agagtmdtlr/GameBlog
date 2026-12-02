@@ -5,7 +5,8 @@
  * (2026-11-30 사용자 결정). 값은 개발 서버에서는 `tuning.json` 파일에, 배포 사이트에서는 보는 사람의 브라우저에 남는다.
  * 패널(`panel.ts`, lil-gui 포함)은 처음 열 때 내려받는다.
  *
- * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?game=`이나 `?scene=`이다.
+ * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?game=`이나 `?scene=`이고,
+ * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel } from './panel';
@@ -42,9 +43,8 @@ function storeWidth(width: number): void {
   }
 }
 
-/** 편집기를 설치한다. 주소에 `&edit`가 있으면 바로 연다. */
-export function installEditor(): void {
-  const contentId = contentIdOf(location.search);
+/** 편집기를 설치한다. 주소에 `&edit`가 있으면 바로 연다. `contentId`를 안 주면 주소에서 읽는다. */
+export function installEditor(contentId: string | null = contentIdOf(location.search)): void {
   let panel: EditorPanel | null = null;
   let width = clampPanelWidth(readWidth(), window.innerWidth);
   let stopRegistry: (() => void) | null = null;
