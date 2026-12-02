@@ -39,6 +39,7 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 | `styles/outline/` | 외곽선 스타일 (`createOutlineMaterial`) |
 | `styles/pbr/` | PBR 스타일 (`createPbrMaterial`, `PBR_DEFAULTS`) |
 | `environment.ts` | PBR 환경 큐브 맵 만들기 (`createRoomEnvironment`, `createSceneEnvironment`, 2026-11-30) |
+| `post/`, `chunks/screenPass.glsl` | 스크린 스페이스 후처리 체인과 모듈 (2026-12-02, [screenPass.md](screenPass.md)) |
 | `shading.test.ts` | 조각 풀기, 모르는 조각 예외, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 쓰는 조각이 모두 있음, 재질 번호마다 surface 무늬가 있음, 스타일 재질 uniform = 셰이더 선언, 공유 uniform 참조 |
 
 ## 스타일
