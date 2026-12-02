@@ -4,7 +4,7 @@
 
 여러 세션이 동시에 일할 때 `main`에 반영하는 과정(병합·푸시·정리)을 각 세션이 손으로 하지 않고, **도구 하나가 차례대로** 하도록 바꾸는 계획이다. 훅은 정해진 길 밖으로 나가는 것을 막는다. 세션마다 브랜치·워크트리로 나뉘는 구조는 그대로 둔다.
 
-- **상태:** 계획. 결정(M1~M9)을 기다린다. 같은 날 개발 서버 미리 보기에 대한 사용자 가설을 검증해 "미리 보기 자리"를 더했다 ("2", "3").
+- **상태:** 계획. 결정(M1~M11)을 기다린다. 같은 날 개발 서버 미리 보기에 대한 사용자 가설을 검증해 "미리 보기 자리"를 더했고 ("2", "3"), 사용자가 정리한 "세션별 로컬 기록 → 실행 인자로 참조 → 병합 때 버전에 반영" 흐름을 더했다 ("3"의 세션별 로컬 기록과 반영).
 - **지킬 규칙:** CLAUDE.md의 "브랜치와 커밋", [rules/assets.md](../rules/assets.md)
 - **함께 볼 계획:** [plans/assetGuard.md](assetGuard.md) (커밋 전 훅. `.githooks/`와 `core.hooksPath` 설정을 함께 쓴다)
 - **브랜치:** `feature/merge-queue`
@@ -18,6 +18,7 @@
 검토 결과 (같은 날): 방향은 맞다. 다만 상주 프로세스(데몬)보다 **잠금을 쓰는 명령 도구**로 시작하고, 충돌을 푸는 일은 도구가 아니라 **그 브랜치의 세션이 자기 워크트리에서** 한다.
 
 4. (같은 날 더함) 가설: 세션마다 개발 서버를 띄울 때 쓰는 설정이 달라서, 여러 세션이 병렬로 서버를 띄우면 충돌할 가능성이 높다. 세션마다 설정을 바꿀 수 있으면서 충돌을 피할 수 있는지 검토하고, 가설을 검증해 계획에 반영한다.
+5. (같은 날 더함) 방식: 세션에서 바꿔야 하는 것은 git에 들어가지 않는 로컬 파일 중 세션별로 나뉜 자리에 기록한다. 실행할 때는 그 기록을 가리키는 인자를 넘겨 참조하게 해서 충돌을 막는다. git·GitHub에 병합할 때는 버전에 남길 것을 버전 파일에 반영한다.
 
 ## 2. 지금 상태
 
@@ -88,7 +89,8 @@ tools/git/task.mjs              병합 대기열 도구 (npm run task:<명령>)
    ├─ sync    워크트리에서: 최신 main을 브랜치로 병합 (충돌은 여기서 세션이 푼다), 겹칠 파일 미리 알림
    ├─ check   워크트리에서: sync → 바뀐 곳 테스트 → build → assets:status → 통과 기록
    ├─ land    워크트리에서: 잠금 → 확인 → main에 --no-ff 병합 → push → 잠금 풀기 → 정리
-   ├─ preview 워크트리에서: 미리 보기 자리 받기·설정 바꾸기·돌려주기
+   ├─ overlay 워크트리에서: 원래 폴더에서 읽히는 설정을 이 브랜치 기록에 적기, promote(버전 파일에 반영), 기록 보기
+   ├─ preview 워크트리에서: 미리 보기 자리 받기·돌려주기
    ├─ status  진행 중인 작업, 대기 순서, 잠금, 미리 보기 자리, 남은 폴더
    └─ drop    작업 버리기 (워크트리·브랜치·기록·자리 지우기)
 
@@ -97,12 +99,13 @@ tools/git/task.mjs              병합 대기열 도구 (npm run task:<명령>)
    ├─ queue.json                대기 번호표
    ├─ tasks.json                진행 중인 작업 (브랜치, 경로, 시작 시각)
    ├─ checks/<브랜치>.json      check 통과 기록
-   ├─ preview/<n>.lock          미리 보기 자리 n의 주인 (브랜치, 워크트리, 시각)
-   ├─ preview/<n>.json          자리 n의 설정. 주인 작업만 고친다
+   ├─ preview/<n>.lock          미리 보기 자리 n의 주인 브랜치 (워크트리, 시각)
+   ├─ overlay/<브랜치>/<대상>.json  세션별 로컬 기록 (run: 실행만, promote: 병합 때 반영). 그 브랜치만 고친다
    └─ conflicts.log             sync·land에서 부딪힌 파일 기록 ("5")
 
 .claude/launch.json             고정. wt-1~wt-6 자리 항목 (아무도 고치지 않는다)
-tools/dev/slot.mjs              자리 항목이 띄우는 실행기: preview/<n>.json을 읽어 그 워크트리의 vite를 띄운다
+tools/dev/slot.mjs              자리 항목이 띄우는 실행기: 자리 번호 인자 → 주인 브랜치 → 그 브랜치 기록을 겹쳐 그 워크트리의 vite를 띄운다
+tools/git/mergeLaunch.mjs       .claude/launch.json 병합 드라이버: 항목 이름별로 합친다 (M10)
 
 .githooks/reference-transaction  git 훅: refs/heads/main은 land만 바꾼다 (사람에게도 적용)
 .claude/settings.json            Claude Code 훅: 손으로 병합·푸시하기, 원래 폴더 고치기를 막는다 (에이전트만)
@@ -130,7 +133,8 @@ tools/git/guardTool.mjs          위 Claude Code 훅이 부르는 검사
 3. `git diff --name-only main...HEAD`로 테스트 범위를 정한다. CLAUDE.md 규칙 그대로다: 게임·콘텐츠 폴더 하나면 `test:only <이름>`, 함께 쓰는 코드나 폴더 밖 파일이면 `shared`, 여러 곳이면 `npm test`. 범위 계산은 `tools/test/projects.mjs`를 다시 쓴다.
 4. `npm run build`.
 5. `npm run assets:status`로 이 작업의 리소스가 로컬에 남았는지 본다. 남았으면 실패하고 "사용자에게 확정할지 묻는다"를 알린다. 사용자가 정한 뒤 `--allow-local`로 넘길 수 있다.
-6. 통과하면 `checks/<브랜치>.json`에 `{ head, main, scopes, at }`을 적는다. `main`은 이 테스트가 올라선 `main` 커밋이다.
+6. 이 브랜치 기록(`overlay/<브랜치>/`)에 버전 파일에 반영하지 않은 `promote` 항목이 있으면 실패하고 `task:overlay -- promote`를 알린다 (M11).
+7. 통과하면 `checks/<브랜치>.json`에 `{ head, main, scopes, at }`을 적는다. `main`은 이 테스트가 올라선 `main` 커밋이다.
 
 테스트와 빌드는 2분을 넘길 수 있다. 세션은 `check`를 백그라운드로 돌린다.
 
@@ -146,7 +150,7 @@ tools/git/guardTool.mjs          위 Claude Code 훅이 부르는 검사
    5. 원래 폴더에서 `GAMEBLOG_LAND=1 git merge --no-ff <브랜치>`.
    6. `git push origin main`. 거절되면 `GAMEBLOG_LAND=1 git reset --keep <병합 전 커밋>`으로 되돌리고 멈춘다.
    7. 잠금을 풀고 번호표를 지운다.
-4. 잠금 밖에서 정리: 미리 보기 자리의 포트가 아직 열려 있으면(서버가 워크트리 폴더를 쥐고 있음) 정리를 미루고 "자기 미리 보기 서버를 끄고 `task:land`를 다시"를 알린다. 꺼져 있으면 자리를 돌려주고, 원래 폴더로 옮겨 정션을 먼저 지우고(원래 `node_modules/three`가 남았는지 확인), `git worktree remove`, `git branch -d`, 기록 지우기, 리소스를 확정했으면 `assets:status -- --prune`. 정리가 실패해도(개발 서버가 폴더를 쥐는 등) 반영은 되돌리지 않는다. 남은 것은 `status`가 보여 주고 `drop`으로 지운다.
+4. 잠금 밖에서 정리: 미리 보기 자리의 포트가 아직 열려 있으면(서버가 워크트리 폴더를 쥐고 있음) 정리를 미루고 "자기 미리 보기 서버를 끄고 `task:land`를 다시"를 알린다. 꺼져 있으면 자리를 돌려주고 이 브랜치 기록(`overlay/<브랜치>/`, 남은 것은 `run` 항목뿐)을 지운 뒤, 원래 폴더로 옮겨 정션을 먼저 지우고(원래 `node_modules/three`가 남았는지 확인), `git worktree remove`, `git branch -d`, 기록 지우기, 리소스를 확정했으면 `assets:status -- --prune`. 정리가 실패해도(개발 서버가 폴더를 쥐는 등) 반영은 되돌리지 않는다. 남은 것은 `status`가 보여 주고 `drop`으로 지운다.
 
 잠금 안에서는 오래 걸리는 일(테스트·빌드)을 하지 않는다. 가장 느린 일은 `push`이며, 잠금은 몇 초만 잡힌다. 그래서 대기가 짧고 데몬이 필요 없다 (M1).
 
@@ -155,6 +159,67 @@ tools/git/guardTool.mjs          위 Claude Code 훅이 부르는 검사
 - 잠금은 `<git 공용 폴더>/gameblog/lock`을 `wx`(있으면 실패)로 만든다. 내용은 `{ pid, branch, at }`.
 - 잠금을 잡은 프로세스가 죽었거나(`process.kill(pid, 0)` 실패) 10분을 넘겼으면 오래된 잠금으로 보고 치운다.
 - 번호표(`queue.json`)는 먼저 온 차례대로 준다. 15분 동안 다시 오지 않은 번호표는 지운다. 번호표를 고치는 동안에는 짧은 잠금을 따로 잡는다.
+
+### 세션별 로컬 기록과 반영 (M7, M10, M11)
+
+사용자가 정리한 방식("1"의 5)이다. 세션에서 바꿔야 하는 것은 **git 밖, 세션(브랜치)마다 나뉜 자리에 기록**한다. 실행할 때는 **그 기록을 가리키는 인자**를 넘겨 참조한다. git·GitHub에 병합할 때 **버전에 남길 것만 버전 파일에 반영**한다.
+
+```
+① 기록   세션 ─ task:overlay ─▶ <git 공용 폴더>/gameblog/overlay/<브랜치>/<대상>.json
+                                  (git 밖, 브랜치마다 따로, 쓰는 쪽은 그 브랜치 세션 하나)
+② 실행   실행기 <인자: 자리 번호 또는 --overlay <브랜치>>
+                 ─▶ 버전 파일(기본값) 위에 그 브랜치 기록을 겹쳐 쓴 설정으로 실행
+③ 반영   task:overlay -- promote (워크트리에서)
+                 ─▶ promote 항목을 워크트리의 버전 파일에 적용 ─▶ 경로 골라 커밋 ─▶ check ─▶ land (대기열이 차례로 병합)
+④ 정리   land·drop ─▶ 그 브랜치 기록 지우기 (run 항목은 버전에 남지 않고 버려진다)
+```
+
+#### 어디에 쓰는가
+
+워크트리 안의 파일은 이미 세션마다 따로다. 워크트리 자체가 세션별 자리이고, 병합 때 반영되는 것은 브랜치 커밋이다. 기록이 필요한 것은 **워크트리가 아니라 원래 폴더에서 읽히는 파일**이다. 여럿이 같은 파일 하나를 보기 때문이다.
+
+| 대상 | 누가 원래 폴더에서 읽나 | 지금 |
+|---|---|---|
+| `.claude/launch.json` | 앱의 `preview_start` | 세션들이 직접 고쳐 부딪힌다 ("2") |
+
+같은 꼴의 파일이 새로 생기면 이 표에 더하고, 그 파일을 읽는 실행기가 겹쳐 쓰기를 따르게 한다.
+
+#### 기록 항목의 두 꼴
+
+| 꼴 | 뜻 | 예 | 병합 때 |
+|---|---|---|---|
+| `run` (실행만) | 이 세션의 실행 환경에만 쓰는 값 | 띄울 워크트리, vite 옵션, 환경 변수 | 버전에 넣지 않고 버린다 |
+| `promote` (반영) | 모두가 쓸 버전에 남길 변경 | `launch.json`에 늘 둘 새 항목, 있는 항목 고치기 | 워크트리의 버전 파일에 적용해 커밋하고, 대기열로 병합한다 |
+
+실행할 때 값을 정하는 차례: **명령 인자 > 환경 변수 > 그 브랜치 기록 > 버전 파일(기본값)**.
+
+#### 인자 전달
+
+- 앱은 `launch.json` 항목을 이름으로만 부르므로 부를 때 인자를 바꿀 수 없다. 그래서 고정 항목(`wt-n`)이 자리 번호를 인자로 넘기고(`slot.mjs <n>`), 실행기가 **자리 번호 → 주인 브랜치(`preview/<n>.lock`) → 그 브랜치 기록(`overlay/<브랜치>/launch.json`)** 순서로 따라간다.
+- 명령 줄에서 직접 띄울 때는 `--overlay <브랜치>`로 기록을 바로 가리킨다.
+- 기록이 없으면 버전 파일 값만으로 실행한다.
+
+#### 반영 (M11)
+
+- `promote` 항목은 `check` 전에 반영한다. `task:overlay -- promote`가 **워크트리의** 버전 파일만 고친다 (원래 폴더는 건드리지 않는다). 세션이 그 파일을 경로로 골라 커밋하고, 반영한 항목은 기록에서 빠진다. 반영된 결과로 테스트하고, `land`의 잠금 안에서는 파일을 고치지 않는다.
+- 반영하지 않은 `promote` 항목이 남으면 `check`가 실패한다.
+- 여러 브랜치가 같은 버전 파일에 반영해도 병합 대기열이 차례로 합친다. `launch.json`에는 항목 이름별로 합치는 병합 드라이버를 둔다 (M10). 서로 다른 이름을 더하면 깨끗이 합쳐지고, 같은 이름을 다르게 바꾼 경우만 충돌로 남아 늦게 온 브랜치 세션이 `sync`에서 푼다.
+- 병합되어 원래 폴더의 버전 파일이 바뀌면, 그 뒤로 모든 세션의 실행기가 새 기본값을 본다.
+
+#### 선례: 리소스 흐름
+
+리소스는 이미 이 꼴로 움직인다 ([analysis/assets.md](../analysis/assets.md)).
+
+| 단계 | 리소스 | 세션별 기록 |
+|---|---|---|
+| git 밖 기록 | `.assets/local/` 시험 자리 | `overlay/<브랜치>/` |
+| 실행 때 참조 | 개발 서버가 시험 자리 파일을 먼저 내준다 | 실행기가 기록을 겹쳐 쓴다 |
+| 버전에 반영 | `assets:promote`가 `manifest.json`을 고침 → 커밋 | `task:overlay -- promote`가 버전 파일을 고침 → 커밋 |
+| 반영 안 한 것 막기 | 초안이 남으면 테스트가 막는다 | 반영 안 한 `promote`가 남으면 `check`가 막는다 |
+| 병합 충돌 줄이기 | `manifest.json` 이름별 병합 드라이버 (E7) | `launch.json` 이름별 병합 드라이버 (M10) |
+| 정리 | `assets:status -- --prune` | `land`·`drop`이 기록 지우기 |
+
+다른 점: 리소스 시험 자리는 리소스 이름마다 하나라 모든 워크트리가 함께 쓰고, 세션별 기록은 브랜치마다 따로다.
 
 ### 미리 보기 자리 (M7, M8)
 
@@ -168,13 +233,13 @@ tools/git/guardTool.mjs          위 Claude Code 훅이 부르는 검사
   wt-1 … wt-6           node tools/dev/slot.mjs <n>  5181 … 5186
 ```
 
-- **받기** (`npm run task:preview`, 워크트리에서): 비어 있는 첫 자리 n의 `preview/<n>.lock`을 `wx`로 만든다. 이 워크트리가 이미 자리를 가졌으면 그 자리를 그대로 알린다. 받으면 `preview/<n>.json`에 기본 설정(`{ worktree, args: [], env: {} }`)을 적고, 부를 이름(`preview_start {name: "wt-n"}`)을 알린다. 빈 자리가 없으면 쓰는 작업 목록을 보여 주고 멈춘다.
-- **세션별 설정** (`npm run task:preview -- --arg <vite 옵션> --env <이름=값>` 등): 자기 자리의 `<n>.json`만 고친다. 이 파일은 원래 폴더의 `.git` 아래에 있으므로 Edit·Write로 고치지 않고 명령으로 고친다 (훅이 원래 폴더 고치기를 막는다). 고친 뒤 자기 서버만 `preview_stop` → `preview_start`로 다시 띄운다.
-- **바꿀 수 없는 것**: 포트(자리마다 고정), `launch.json`, 다른 자리의 설정, 모드(개발 서버만. M8).
-- **실행기** (`tools/dev/slot.mjs <n>`): `launch.json`이 원래 폴더에서 부른다. `<n>.json`이 없으면 "빈 자리: 워크트리에서 `task:preview`를 먼저"를 알리고 끝난다. 있으면 그 워크트리를 작업 폴더로 삼아 그 워크트리의 vite를 `--port <자리 포트> --strictPort`로 띄운다. 그래서 워크트리의 설정 파일과 플러그인이 쓰이고, 튜닝 저장·리소스 확정이 그 워크트리로 간다 ("2"의 확인한 사실).
+- **받기** (`npm run task:preview`, 워크트리에서): 비어 있는 첫 자리 n의 `preview/<n>.lock`을 `wx`로 만든다. 이 워크트리가 이미 자리를 가졌으면 그 자리를 그대로 알린다. 받으면 이 브랜치 기록(`overlay/<브랜치>/launch.json`)에 `run` 항목으로 기본 설정(`{ worktree, args: [], env: {} }`)을 적고, 부를 이름(`preview_start {name: "wt-n"}`)을 알린다. 빈 자리가 없으면 쓰는 작업 목록을 보여 주고 멈춘다.
+- **세션별 설정** (`npm run task:overlay -- launch --arg <vite 옵션> --env <이름=값>` 등): 자기 브랜치 기록의 `run` 항목만 고친다. 기록은 원래 폴더의 `.git` 아래에 있으므로 Edit·Write로 고치지 않고 명령으로 고친다 (훅이 원래 폴더 고치기를 막는다). 모두가 쓸 항목으로 남기려면 `--promote`로 적고 병합 전에 반영한다 ("세션별 로컬 기록과 반영"). 고친 뒤 자기 서버만 `preview_stop` → `preview_start`로 다시 띄운다.
+- **바꿀 수 없는 것**: 포트(자리마다 고정), 원래 폴더의 `launch.json`을 직접 고치기(버전 반영은 `promote`로), 다른 브랜치의 기록, 모드(개발 서버만. M8).
+- **실행기** (`tools/dev/slot.mjs <n>`): `launch.json`이 원래 폴더에서 부른다. 자리 주인(`<n>.lock`)이 없으면 "빈 자리: 워크트리에서 `task:preview`를 먼저"를 알리고 끝난다. 있으면 주인 브랜치 기록을 겹쳐 쓴 설정으로, 그 워크트리를 작업 폴더로 삼아 그 워크트리의 vite를 `--port <자리 포트> --strictPort`로 띄운다. 그래서 워크트리의 설정 파일과 플러그인이 쓰이고, 튜닝 저장·리소스 확정이 그 워크트리로 간다 ("2"의 확인한 사실).
 - **주인 확인**: 자리는 프로세스가 아니라 작업(워크트리)에 묶인다. `task:start`가 끝나면 그 프로세스는 사라지므로 pid로 살았는지 볼 수 없다. 워크트리가 `tasks.json`과 디스크에 남아 있으면 살아 있는 자리이고, 아니면 `status`가 주인 없는 자리로 보여 주고 치운다.
 - **잘못 부를 때**: 다른 세션이 남의 자리 이름을 부르면 이미 서버가 그 포트를 쓰고 있으므로 `--strictPort`로 **눈에 보이게** 실패한다. 지금처럼 조용히 남의 서버를 보거나 항목을 덮어쓰는 일은 없다. 세션과 자리를 짝지어 `preview_start` 자체를 훅으로 막는 일은 세션 식별자를 도구에 넘기는 방법을 확인한 뒤에 본다 ("8").
-- **돌려주기**: `land`·`drop`이 포트가 닫혔는지 확인한 뒤 `<n>.lock`과 `<n>.json`을 지운다.
+- **돌려주기**: `land`·`drop`이 포트가 닫혔는지 확인한 뒤 `<n>.lock`을 지운다. 브랜치 기록도 같은 때 지운다.
 
 ### 다시 테스트 생략 규칙 (M4)
 
@@ -202,7 +267,7 @@ tools/git/guardTool.mjs          위 Claude Code 훅이 부르는 검사
 | Bash | `git add -A`, `git add --all`, `git add .` | 경로를 골라 `git add <경로>` |
 | Bash | 원래 폴더에서 `git checkout <브랜치>`, `switch`, `merge`, `rebase`, `reset`, `commit`, `pull`, `push`, `stash` | `task:start`, `task:land` |
 | Bash | 명령 안의 `GAMEBLOG_LAND=` | 사람만 쓴다 |
-| Edit·Write·NotebookEdit | 원래 폴더 안의 파일 (`.claude/launch.json` 포함, 예외 없음) | 워크트리 경로에서 고치기. 미리 보기는 `task:preview` |
+| Edit·Write·NotebookEdit | 원래 폴더 안의 파일 (`.claude/launch.json` 포함, 예외 없음) | 워크트리 경로에서 고치기. 원래 폴더에서 읽히는 설정은 `task:overlay`로 브랜치 기록에 적기 |
 
 - "원래 폴더에서"는 명령 앞의 `cd <경로> &&`/`git -C <경로>`를 보고, 없으면 훅 입력의 `cwd`를 본다.
 - 명령 문자열을 보고 고르는 방식이라 빠져나갈 수 있다. 실수를 일찍 알려 주는 장치이고, 보장은 git 훅이 한다.
@@ -214,6 +279,7 @@ tools/git/guardTool.mjs          위 Claude Code 훅이 부르는 검사
 ```
 npm run task:start -- feature/<주제>     (원래 폴더에서)
 npm run task:preview                     (화면을 볼 때. 알려 준 wt-n으로 preview_start)
+npm run task:overlay -- …                (원래 폴더에서 읽히는 설정을 바꿀 때. 브랜치 기록에 적고, 남길 것은 promote)
 … 워크트리에서 고치고 경로를 골라 커밋 …
 npm run task:check                       (백그라운드로)
 npm run task:land                        ("N번째"면 조금 뒤 다시)
@@ -240,13 +306,14 @@ npm run task:land                        ("N번째"면 조금 뒤 다시)
 | 1 | `tools/git/task.mjs` 바탕: 원래 폴더·공용 폴더 찾기, 잠금(오래된 잠금 치우기), 번호표, 기록 | `shared` (임시 디렉터리에서 두 프로세스가 잠금 다투기, 죽은 pid 잠금) |
 | 2 | `start`, `sync`, `check`, `status`, `drop`, 테스트 범위 계산 (`projects.mjs` 다시 쓰기) | `shared` (임시 저장소: 정션, 범위 계산 사례 표, 미리 합쳐 보기) |
 | 3 | `land`와 정리 | `shared` (임시 저장소 + 임시 bare 원격: 깨끗한 반영, `main`이 움직였을 때 생략·거절, 충돌 미리 확인, 푸시 거절 되돌리기, 동시에 두 `land` 중 하나만, 정리 실패해도 반영 유지) |
-| 4 | 미리 보기 자리: `launch.json`에 `wt-1`~`wt-6`, `tools/dev/slot.mjs`, `task:preview`, `land`·`drop`·`status`의 자리 처리. 원래 폴더에 남은 `launch.json` 줄 모양 차이를 되돌린다 (사용자 확인 뒤) | `shared` (두 프로세스가 같은 자리 다투기, 빈 자리 실행, 주인 없는 자리 치우기) + 수동 (두 세션이 동시에 `wt-1`·`wt-2` 띄우기, 워크트리 튜닝 저장이 워크트리로 가는지) |
-| 5 | (M9) 원래 폴더 개발 서버의 튜닝 저장 거절 (`tools/tuning/save.mjs`, 리소스 확정의 `main` 거절과 같은 꼴) | `shared` |
-| 6 | 문서: CLAUDE.md "브랜치와 커밋", `analysis/gitFlow.md`(새), [analysis/tuningEditor.md](../analysis/tuningEditor.md)(저장 자리), [analysis/threejs.md](../analysis/threejs.md)(브라우저 확인 방법), 색인, 메모리(branch-workflow, worktree-node-modules-junction) | - |
-| 7 | `.githooks/reference-transaction`, `setup.mjs`의 `core.hooksPath` | `shared` (임시 저장소: 손 병합 거절, `GAMEBLOG_LAND=1` 통과, fetch·브랜치 커밋 통과) |
-| 8 | `.claude/settings.json` 훅, `tools/git/guardTool.mjs` | `shared` (명령 문자열 사례 표: 막을 것·통과할 것) |
-| 9 | 남은 빈 워크트리 폴더 정리 (`status`가 보여 준 것) | 수동 |
-| 10 | (나중) `conflicts.log`를 보고 병합 드라이버 ("5") | 별도 계획 |
+| 4 | 세션별 로컬 기록과 반영: `overlay/<브랜치>/`, `task:overlay`(기록·`promote`·보기), 실행 때 값 차례(인자 > 환경 변수 > 기록 > 버전 파일), `check`의 반영 검사, `land`·`drop`의 기록 정리, `launch.json` 항목 이름별 병합 드라이버(M10, `setup.mjs`로 등록) | `shared` (겹쳐 쓰기 차례, `promote`가 워크트리 버전 파일만 고치는지, 반영 안 한 `promote`면 `check` 실패, 드라이버를 임시 저장소로: 다른 이름 둘 → 깨끗이, 같은 이름 둘 → 충돌) |
+| 5 | 미리 보기 자리: `launch.json`에 `wt-1`~`wt-6`, `tools/dev/slot.mjs`, `task:preview`, `land`·`drop`·`status`의 자리 처리. 원래 폴더에 남은 `launch.json` 줄 모양 차이를 되돌린다 (사용자 확인 뒤) | `shared` (두 프로세스가 같은 자리 다투기, 빈 자리 실행, 주인 없는 자리 치우기) + 수동 (두 세션이 동시에 `wt-1`·`wt-2` 띄우기, 워크트리 튜닝 저장이 워크트리로 가는지) |
+| 6 | (M9) 원래 폴더 개발 서버의 튜닝 저장 거절 (`tools/tuning/save.mjs`, 리소스 확정의 `main` 거절과 같은 꼴) | `shared` |
+| 7 | 문서: CLAUDE.md "브랜치와 커밋", `analysis/gitFlow.md`(새), [analysis/tuningEditor.md](../analysis/tuningEditor.md)(저장 자리), [analysis/threejs.md](../analysis/threejs.md)(브라우저 확인 방법), 색인, 메모리(branch-workflow, worktree-node-modules-junction) | - |
+| 8 | `.githooks/reference-transaction`, `setup.mjs`의 `core.hooksPath` | `shared` (임시 저장소: 손 병합 거절, `GAMEBLOG_LAND=1` 통과, fetch·브랜치 커밋 통과) |
+| 9 | `.claude/settings.json` 훅, `tools/git/guardTool.mjs` | `shared` (명령 문자열 사례 표: 막을 것·통과할 것) |
+| 10 | 남은 빈 워크트리 폴더 정리 (`status`가 보여 준 것) | 수동 |
+| 11 | (나중) `conflicts.log`를 보고 병합 드라이버 ("5") | 별도 계획 |
 
 ## 7. 결정
 
@@ -258,9 +325,11 @@ npm run task:land                        ("N번째"면 조금 뒤 다시)
 | M4 | `check` 뒤 `main`이 움직였을 때 | 다시 테스트 생략 규칙을 둔다 ("3") | 세션 여럿이 돌면 매번 다시 테스트하느라 반영이 밀린다. 게임·콘텐츠는 서로 독립이라는 결정에 맞다 |
 | M5 | 대기 순서 | 번호표, 먼저 온 차례 | 먼저 잡는 쪽이 이기게 하면 다시 시도하는 때가 늦은 세션이 계속 밀릴 수 있다 |
 | M6 | 자주 부딪히는 파일 대책 | 기록부터 모으고 나중에 정한다 | 고친 횟수가 많다고 충돌이 많은 것은 아니다. 드라이버는 파일마다 따로 만들어야 한다 |
-| M7 | 워크트리 미리 보기 | 고정 자리(`wt-n`)와 자리마다 주인만 고치는 설정 파일 ("3"의 미리 보기 자리). `launch.json`은 아무도 고치지 않고 훅이 예외 없이 막는다 | 가설 검증 ("2"): 부딪힘은 서로 다른 설정을 함께 쓰는 파일·이름·포트에 넣어서 생긴다. 처음 제안(훅의 예외로 두기)은 그 구조를 그대로 남긴다 |
+| M7 | 세션마다 바꾸는 설정 (워크트리 미리 보기 포함) | 세션별 로컬 기록(`overlay/<브랜치>/`, git 밖)에 적고, 실행기가 인자로 그 기록을 찾아 겹쳐 쓴다. 버전에 남길 것만 `promote`로 워크트리의 버전 파일에 반영해 병합한다. 미리 보기는 고정 자리(`wt-n`)로 부른다. 원래 폴더의 `launch.json`은 아무도 직접 고치지 않고 훅이 예외 없이 막는다 ("3"의 세션별 로컬 기록과 반영, 미리 보기 자리) | 가설 검증 ("2"): 부딪힘은 서로 다른 설정을 함께 쓰는 파일·이름·포트에 넣어서 생긴다. 처음 제안(훅의 예외로 두기)은 그 구조를 그대로 남긴다 |
 | M8 | 자리 수·포트·모드 | 6자리, 5181~5186, 개발 서버 모드만 | 동시에 열린 워크트리가 5~7개였다. 5175~5180은 지난 세션들이 아무렇게나 쓰던 대역이라 남은 서버와 겹칠 수 있어 피한다. 개발 모드는 리소스를 같은 출처 `/__assets/`로 받아 R2 CORS를 고칠 필요가 없다. 빌드 결과 미리 보기는 지금처럼 원래 폴더의 4173만 쓴다 (자리에서도 쓰려면 5181~5186을 R2 CORS에 더해야 한다) |
 | M9 | 원래 폴더 개발 서버(5173)의 튜닝 저장 | `main`에서는 거절하고 "작업 워크트리의 자리 서버에서 저장"을 알린다 | 저장이 원래 폴더에 커밋 안 한 변경을 만든다. 리소스 확정은 이미 같은 까닭으로 거절한다. 사용자가 5173에서 값을 맞추던 습관이 바뀌므로 확인이 필요하다 |
+| M10 | `.claude/launch.json` 병합 드라이버 | 둔다 (`configurations`를 `name`별로 합치기, `tools/git/setup.mjs`로 등록) | 여러 브랜치가 `promote`로 항목을 더하면 배열 한 곳에 붙어 글자 단위로 충돌한다. `manifest.json` 드라이버(E7)와 같은 꼴이다. 드라이버가 없는 환경(GitHub 웹 등)에서는 보통 병합으로 돌아갈 뿐이다 |
+| M11 | 버전에 반영하는 때 | `check` 전에 워크트리에서 `promote` → 경로 골라 커밋. 반영 안 한 `promote`가 남으면 `check` 실패. `run` 항목은 `land`·`drop` 때 버린다 | 반영된 결과로 테스트한다. `land` 잠금 안에서 파일을 고치지 않아 잠금이 짧다. 리소스 흐름(초안이 남으면 테스트가 막음)과 같은 규칙이라 익히기 쉽다 |
 
 ## 8. 이번 범위가 아닌 것
 
