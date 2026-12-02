@@ -1,8 +1,19 @@
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 import { assetEntryOf, findAssetUrl } from '../lib/assets/assetUrl';
-import { applyOf, browserStore, TUNING_SAVES_TO, writeLocal, type Param, type Tuning, type TuningFile, type Value } from '../lib/tuning';
+import {
+  applyOf,
+  browserStore,
+  listProblem,
+  TUNING_SAVES_TO,
+  writeLocal,
+  type ListParam,
+  type Param,
+  type Tuning,
+  type TuningFile,
+  type Value,
+} from '../lib/tuning';
 import { AssetSection, putLocalAsset } from './assetsSection';
-import { autoStep, displayColor, initialPage, stepPage, storedColor } from './state';
+import { autoStep, displayColor, initialPage, insertWhereValid, moveItem, stepPage, storedColor } from './state';
 import {
   applySnapshot,
   coverCrop,
@@ -309,10 +320,16 @@ export class EditorPanel {
       this.meta.append(shared);
     }
 
-    const gui = new GUI({ container: this.body, title: page.label, autoPlace: false });
-    gui.domElement.classList.add('te-gui');
-    const folders = new Map<string, GUI>();
+    // 목록 값(스크린 패스 순서)은 lil-gui 칸 대신 직접 그린 목록이다.
     for (const [key, param] of Object.entries(page.params)) {
+      if (param.type === 'list') this.rows.push(this.addListRow(tuning, pageId, key, param));
+    }
+    const others = Object.entries(page.params).filter(([, param]) => param.type !== 'list');
+    const gui = others.length > 0 ? new GUI({ container: this.body, title: page.label, autoPlace: false }) : null;
+    gui?.domElement.classList.add('te-gui');
+    const folders = new Map<string, GUI>();
+    for (const [key, param] of others) {
+      if (!gui) break;
       let parent = gui;
       if (param.group) {
         let folder = folders.get(param.group);
@@ -327,6 +344,8 @@ export class EditorPanel {
     this.gui = gui;
     this.unsubscribe = tuning.onChange((change) => {
       if (change.page === pageId) this.rows.find((row) => row.key === change.key)?.refresh();
+      // 목록은 다른 페이지의 값(모듈의 켜기)도 보이므로 늘 다시 그린다.
+      for (const row of this.rows) if (row.param.type === 'list' && row.key !== change.key) row.refresh();
       this.refreshMarks();
     });
     this.refreshMarks();
@@ -398,6 +417,8 @@ export class EditorPanel {
         controller = loose(gui).add(proxy, key);
         read = () => proxy[key];
         break;
+      case 'list':
+        throw new Error(`목록 값 ${pageId}.${key}는 addListRow로 그린다`);
       default:
         write = () => (proxy[key] = current());
         write();
@@ -415,6 +436,128 @@ export class EditorPanel {
         controller.updateDisplay();
       },
     };
+  }
+
+  /**
+   * 목록 값 하나 (스크린 패스 체인 순서, docs/plans/contentEditor.md "5.5"). 항목은 같은 이름의 튜닝 페이지(모듈)이고,
+   * 끌어 놓기나 ▲▼로 순서를 바꾸고, ✕로 빼고, 아래 고르기로 더한다. 규칙(`check`)에 맞지 않는 순서는 넣지 않고 까닭을 보인다.
+   * 모듈 이름을 누르면 그 페이지로 가고, 칸은 그 모듈의 `enabled` 값이다.
+   * 배포 사이트에서는 순서를 바꾸지 않는다 (결정 C4). 보이기와 켜기만 한다.
+   */
+  private addListRow(tuning: Tuning, pageId: string, key: string, param: ListParam): Row {
+    const wrap = el('section', 'te-chain');
+    const head = el('div', 'te-chain-head', param.label ?? key);
+    if (param.help) head.title = param.help;
+    const items = el('ol', 'te-chain-list');
+    const add = el('select', 'te-chain-add');
+    add.title = '체인에 더할 모듈';
+    const addButton = button('te-action', '더하기', '고른 모듈을 규칙에 맞는 가장 뒤 자리에 더한다', () => {
+      const name = add.value;
+      if (!name) return;
+      const next = insertWhereValid(current(), name, (list) => listProblem(param, list));
+      if (!next) {
+        this.setStatus(`${labelOf(name)}을(를) 넣을 자리가 없다: ${listProblem(param, [...current(), name])}`, true);
+        return;
+      }
+      commit(next, `${labelOf(name)}을(를) 더했다.`);
+    });
+    const adder = el('div', 'te-actions te-chain-adder');
+    adder.append(add, addButton);
+    wrap.append(head, items);
+    if (param.help) wrap.append(el('p', 'te-chain-help', param.help));
+    if (LIVE) wrap.append(el('p', 'te-chain-help', '순서는 개발 서버의 편집기에서 바꾼다.'));
+    else wrap.append(adder);
+    this.body.append(wrap);
+
+    const current = () => tuning.get(pageId, key) as string[];
+    const labelOf = (name: string) => (tuning.pageIds().includes(name) ? tuning.page(name).label : name);
+    const hasEnabled = (name: string) => tuning.pageIds().includes(name) && tuning.page(name).params.enabled?.type === 'bool';
+    const commit = (next: string[], done: string) => {
+      const problem = listProblem(param, next);
+      if (problem) {
+        this.setStatus(`순서를 바꾸지 않았다: ${problem}`, true);
+        return;
+      }
+      tuning.set(pageId, key, next);
+      this.setStatus(done);
+      this.refreshMarks();
+    };
+    let dragFrom = -1;
+
+    const render = () => {
+      const list = current();
+      items.replaceChildren(
+        ...list.map((name, index) => {
+          const item = el('li', 'te-chain-item');
+          const enabled = hasEnabled(name) ? (tuning.get(name, 'enabled') as boolean) : true;
+          item.classList.toggle('te-off', !enabled);
+          const toggle = el('input', 'te-chain-toggle');
+          toggle.type = 'checkbox';
+          toggle.checked = enabled;
+          toggle.disabled = !hasEnabled(name);
+          toggle.title = '켜기 (그 모듈 페이지의 켜기 값)';
+          toggle.addEventListener('change', () => tuning.set(name, 'enabled', toggle.checked));
+          const link = button('te-link te-chain-name', `${index + 1}. ${labelOf(name)}`, `${labelOf(name)} 페이지로`, () => {
+            if (tuning.pageIds().includes(name)) this.show(name);
+          });
+          item.append(toggle, link);
+          if (!LIVE) {
+            const grip = el('span', 'te-chain-grip', '≡');
+            grip.title = '끌어서 순서를 바꾼다';
+            item.prepend(grip);
+            item.draggable = true;
+            item.addEventListener('dragstart', (event) => {
+              dragFrom = index;
+              event.dataTransfer?.setData('text/plain', name);
+              item.classList.add('te-dragging');
+            });
+            item.addEventListener('dragend', () => {
+              dragFrom = -1;
+              item.classList.remove('te-dragging');
+            });
+            item.addEventListener('dragover', (event) => {
+              if (dragFrom < 0) return;
+              event.preventDefault();
+              item.classList.add('te-drop');
+            });
+            item.addEventListener('dragleave', () => item.classList.remove('te-drop'));
+            item.addEventListener('drop', (event) => {
+              event.preventDefault();
+              item.classList.remove('te-drop');
+              if (dragFrom < 0 || dragFrom === index) return;
+              commit(moveItem(current(), dragFrom, index), `${labelOf(current()[dragFrom])}을(를) ${index + 1}번째로 옮겼다.`);
+            });
+            const up = button('te-row', '▲', '앞으로', () => commit(moveItem(current(), index, index - 1), `${labelOf(name)}을(를) 앞으로 옮겼다.`));
+            const down = button('te-row', '▼', '뒤로', () => commit(moveItem(current(), index, index + 1), `${labelOf(name)}을(를) 뒤로 옮겼다.`));
+            const remove = button('te-row', '✕', '체인에서 뺀다 (값은 남는다)', () =>
+              commit(
+                current().filter((n) => n !== name),
+                `${labelOf(name)}을(를) 뺐다.`,
+              ),
+            );
+            up.disabled = index === 0;
+            down.disabled = index === list.length - 1;
+            const tools = el('span', 'te-chain-tools');
+            tools.append(up, down, remove);
+            item.append(tools);
+          }
+          return item;
+        }),
+      );
+      if (list.length === 0) items.append(el('li', 'te-chain-empty', '비었다. 후처리 없이 그린다.'));
+      const rest = param.options.filter((name) => !list.includes(name));
+      add.replaceChildren(
+        ...rest.map((name) => {
+          const option = el('option', undefined, labelOf(name));
+          option.value = name;
+          return option;
+        }),
+      );
+      add.disabled = rest.length === 0;
+      addButton.disabled = rest.length === 0;
+    };
+    render();
+    return { key, param, element: head, refresh: render };
   }
 
   private renderJump(): void {
@@ -747,7 +890,7 @@ const imageSize = (url: string): Promise<{ width: number; height: number } | nul
     image.src = url;
   });
 
-const isBright = (value: Value): boolean => Array.isArray(value) && value.some((c) => c > 1);
+const isBright = (value: Value): boolean => Array.isArray(value) && (value as unknown[]).some((c) => typeof c === 'number' && c > 1);
 
 const numberStep = (param: Param): number | undefined => {
   if (param.type === 'number') return param.step ?? autoStep(param.min, param.max);

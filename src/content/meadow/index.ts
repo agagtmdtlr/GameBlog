@@ -53,7 +53,13 @@ class MeadowScene implements SceneInstance {
     // 캠코더 HUD는 스크린 패스 뒤에 화면에 바로 덮는다 (overlay).
     graphics.addLayer(this.camcorder);
     // 렌즈 왜곡, 젖은 렌즈, 필름 룩은 스크린 패스로 한다. 캠코더 HUD(overlay)는 그 뒤에 덮는다.
-    graphics.setScreenPasses(this.screen.passes);
+    // 순서는 튜닝 `post.chain`이고, 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다).
+    graphics.setScreenPasses(this.screen.passes());
+    this.screen.watch((passes) => graphics.setScreenPasses(passes));
+  }
+
+  dispose(): void {
+    this.screen.dispose();
   }
 
   applyControls({ forward, strafe, lookX, lookY }: Controls): void {

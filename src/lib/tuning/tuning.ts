@@ -27,7 +27,7 @@ export type TuningFile = Record<string, Record<string, Value>>;
 type PageId<P> = keyof P & string;
 type KeyOf<P extends ShaderPages, K extends keyof P> = keyof P[K]['params'] & string;
 
-const copy = (value: Value): Value => (Array.isArray(value) ? [...value] : value);
+const copy = (value: Value): Value => (Array.isArray(value) ? ([...value] as Value) : value);
 
 /**
  * 콘텐츠 하나의 튜닝 값. 셰이더 페이지마다 살아 있는 값 객체(`values`)를 가진다.
@@ -148,7 +148,8 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
     const page = (this.values as Record<string, Record<string, Value>>)[pageId];
     const current = page[key];
     if (Array.isArray(current) && Array.isArray(value)) {
-      for (let i = 0; i < current.length; i++) current[i] = value[i];
+      // 같은 배열 객체를 고쳐 쓴다 (목록 값은 길이가 바뀔 수 있다).
+      (current as unknown[]).splice(0, current.length, ...value);
     } else {
       page[key] = value;
     }

@@ -59,7 +59,7 @@
 | `graphics/giantLayer.ts`, `shaders/giant.*` | 거인 층 (캡슐 마디 인스턴스) |
 | `objects/camcorder.ts` | 캠코더 HUD 값(`CAMCORDER`), 녹화 시간 글자(`formatTimecode`), REC 깜빡임(`recDotOn`), HUD 단위(`hudUnit`)와 글자 칸 자리(`hudTextRects`) |
 | `graphics/camcorderLayer.ts`, `shaders/camcorder.*` | 캠코더 HUD 층 (화면을 덮는 삼각형, 글자 아틀라스). 스크린 패스 뒤에 그리는 `overlay` 층이다 |
-| `graphics/screenPasses.ts` | 스크린 패스 (`MeadowScreenPasses`): 공용 모듈 `lensDistortion`, `wetLens`, `filmLook`(`lib/shading/post/passes/`)을 튜닝 값으로 만들고, 빗방울 씬 시간과 그레인 실제 시계를 넣는다 |
+| `graphics/screenPasses.ts` | 스크린 패스 (`MeadowScreenPasses`): 튜닝 `post.chain` 순서(처음 `lensDistortion`, `wetLens`, `filmLook`)로 공용 모듈(`lib/shading/post/passes/`)을 튜닝 값으로 만들고(`ScreenPassList`), 바뀌면 엔진에 다시 넘긴다. 빗방울 씬 시간과 그레인 실제 시계를 넣는다 |
 | `objects/rain.ts` | 비 값(`RAIN`)과 바람에 따른 빗줄기 속도(`rainVelocity`) |
 | `graphics/rainLayer.ts`, `shaders/rain.*` | 비 층 |
 | `graphics/groundLayer.ts`, `shaders/ground.*` | 카메라를 따라가는 땅 격자 층 (한 변 240칸, 간격 1.25, 정점 약 5만 8천). 정점 셰이더가 너울 위로 올린다 |

@@ -84,6 +84,9 @@
     "exposureKick": 55,
     "blinkSeconds": 1
   },
+  "post": {
+    "chain": ["lensDistortion", "wetLens", "filmLook"]
+  },
   "lensDistortion": {
     "enabled": true,
     "edge": 0.1,

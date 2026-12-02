@@ -52,14 +52,17 @@ export interface ScreenPass {
   dispose(): void;
 }
 
-/** 순서 규칙을 어기면 예외를 던진다. 켜짐(`enabled`)과 상관없이 전체 목록으로 검사한다. */
-export function validatePassOrder(passes: readonly ScreenPass[]): void {
-  const seen = new Set<ScreenPass>();
-  let warped: ScreenPass | null = null;
-  let display: ScreenPass | null = null;
+/** 순서 검사에 쓰는 모듈 성질 (만든 모듈이 아니어도 된다: 모듈 목록 `PASS_MODULES`의 정보) */
+export type PassTraits = Pick<ScreenPass, 'name' | 'kind' | 'needsDepth' | 'needsMipmaps' | 'warps'>;
+
+/** 순서 규칙을 어기면 예외를 던진다. 켜짐(`enabled`)과 상관없이 전체 목록으로 검사한다. 같은 이름의 모듈은 한 번만 넣는다. */
+export function validatePassOrder(passes: readonly PassTraits[]): void {
+  const seen = new Set<string>();
+  let warped: PassTraits | null = null;
+  let display: PassTraits | null = null;
   for (const pass of passes) {
-    if (seen.has(pass)) throw new Error(`스크린 패스 ${pass.name}를 두 번 넣었다`);
-    seen.add(pass);
+    if (seen.has(pass.name)) throw new Error(`스크린 패스 ${pass.name}를 두 번 넣었다`);
+    seen.add(pass.name);
     if (pass.kind === 'display') {
       if (pass.needsDepth || pass.needsMipmaps || pass.warps) {
         throw new Error(`display 패스 ${pass.name}는 입력을 읽지 않으므로 needsDepth, needsMipmaps, warps를 쓸 수 없다`);

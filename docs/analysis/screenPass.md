@@ -5,7 +5,7 @@
 - **규칙:** [rules/shading.md](../rules/shading.md)의 "후처리는 체인 모듈로", [rules/threejs.md](../rules/threejs.md)
 - **계획과 결정:** [plans/screenPass.md](../plans/screenPass.md) (결정 P1~P11, 2026-12-02 완료)
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `main` 커밋 `23a0770` (2026-12-02, 단계 3 병합 뒤)
+- **분석 기준:** `main` 커밋 `23a0770` (2026-12-02, 단계 3 병합 뒤). 모듈 목록·체인 순서 데이터는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1)
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
@@ -22,6 +22,8 @@ git log --oneline 23a0770..HEAD -- src/lib/shading/post src/lib/shading/chunks/s
 |---|---|
 | `post/index.ts` | 공개 창구. 아래 전부와 모듈(`passes/`)을 내보낸다 |
 | `post/screenPass.ts` | 타입 `PassKind`, `PassContext`, `PassIO`, `ScreenPass`, 순서 검사 `validatePassOrder`, GPU 없이 프레임 차례를 정하는 `planChain` |
+| `post/passes/modules.ts` | 모듈 목록 `PASS_MODULES`(이름 → 이름표, 성질, 튜닝 조각, 셰이더 파일, `standalone`), 이름 목록의 순서 문제 `passOrderProblem`, 콘텐츠 튜닝의 체인 순서 값 `passChainParam`. GPU 없이 읽는다 |
+| `post/passList.ts` | `ScreenPassList`(이름 목록 → 모듈 배열, 새로 들어온 모듈만 만들고 빠진 모듈은 지우거나 잊음, `tick`으로 시각 넣기), `standalonePassFactories`(튜닝 값만으로 만드는 모듈) |
 | `post/chain.ts` | `ScreenPassChain`(메인 타깃, 사이 타깃 두 자리 × 밉맵 여부, 입구 변환, 덧입히기), 시험용 `createCopyPass` |
 | `post/fullscreen.ts` | 화면을 덮는 삼각형 정점 셰이더 `FULLSCREEN_VERTEX`, 모듈 재질 `createPassMaterial(kind, fragment, uniforms)`, 체인 입출력 넣기 `bindPassIO`, 공용 삼각형을 그리는 `FullscreenQuad`, 체인 uniform 이름 `PASS_UNIFORMS` |
 | `post/srgbTarget.ts` | `writeSrgbToTargets(root)`, `writeSrgbToTarget(material)`: three.js 내장 재질이 렌더 타깃에도 sRGB 값을 쓰게 고치기 |
@@ -71,6 +73,21 @@ interface ScreenPass {
 
 `PassContext`는 `renderer`, `size`(그리기 버퍼 px), `depth`(깊이 텍스처 또는 `null`), `camera`(`near`, `far`, `projectionMatrixInverse`, `matrixWorld`)다. `PassIO`는 `input`, `inputSrgb`, `output`(`null`이면 캔버스), `outputSrgb`다. 모듈 안에서 렌더 타깃을 더 써도 된다 (빛줄기의 절반 크기 빛 그림).
 
+### 체인 순서 데이터 (2026-12-03)
+
+체인의 순서와 들어가는 모듈은 콘텐츠 튜닝의 목록 값 `post.chain`이 정한다 (결정 C3). 콘텐츠는 그 목록으로 `ScreenPassList.update`를 불러 모듈 배열을 얻고, `post.chain`이 바뀌면(편집기) 다시 불러 체인에 넘긴다.
+
+- **넣을 수 있는 모듈:** 콘텐츠가 `passChainParam(options, defaults)`의 `options`로 밝힌다. 튜닝에는 `options`의 모든 모듈 페이지를 미리 두고, 체인에 없는 페이지는 `setActive(false)`로 꺼짐을 보인다.
+- **혼자 도는 모듈 (`standalone`):** 렌즈 왜곡, 젖은 렌즈, 필름 룩. 튜닝 값만으로 만들고(`standalonePassFactories`), 시각은 `ScreenPassList.tick({ clock, scene })`이 넣는다 (필름 룩 `setClock` ← `clock`, 젖은 렌즈 `setTime` ← `scene`, 없으면 `clock`). 어느 콘텐츠에나 더할 수 있다 (결정 C7).
+- **콘텐츠가 먹이는 모듈:** 피사계 심도(매 프레임 `setFocus`), 빛줄기(빛 상자·가림 그림). 콘텐츠가 만드는 함수를 넘기고, 매 프레임 `list.get('depthOfField')`로 찾아 값을 넣는다 (빠져 있으면 `undefined`).
+- **소유:** 메인 페이지는 `new ScreenPassList(…, true)`로 빠진 모듈을 목록이 지운다. 초원(엔진)은 `false`로 잊기만 하고, 엔진 `setScreenPasses`가 지운다. 다시 들어오면 새로 만든다.
+- **순서 검사:** `validatePassOrder`는 만든 모듈이 아니어도 성질(`PassTraits`)만 있으면 검사하고, 같은 **이름**을 두 번 넣지 못하게 한다. 튜닝 목록 값은 `passOrderProblem`(모듈 목록의 성질로 검사)을 `check`로 쓰므로 규칙을 어긴 순서는 저장 파일에서도 받지 않고 기본 순서를 쓴다.
+
+| 콘텐츠 | `options` | 처음 순서 |
+|---|---|---|
+| 초원 | `lensDistortion`, `wetLens`, `filmLook` | 같음 |
+| 메인 페이지 | `depthOfField`, `lightShafts`, `lensDistortion`, `wetLens`, `filmLook` | `depthOfField`, `lightShafts` |
+
 ### 쓰는 법
 
 엔진 씬은 `Graphics.setScreenPasses([...])`로 넘긴다 (렌더러가 체인을 돌린다, [threejs.md](threejs.md)). 엔진 밖(메인 페이지, 미니 게임)은 체인을 직접 쓴다.
@@ -98,17 +115,17 @@ chain.end(renderer, camera);
 
 | 콘텐츠 | 체인 | 자리 |
 |---|---|---|
-| 초원 | `[lensDistortion, wetLens, filmLook]` | `content/meadow/graphics/screenPasses.ts`, 엔진 `setScreenPasses` ([meadow.md](meadow.md)) |
-| 메인 페이지 | `[depthOfField, lightShafts]` | `home/handheld/graphics/screenPasses.ts`, 체인 직접 ([home.md](home.md)) |
+| 초원 | 튜닝 `post.chain` (처음 `[lensDistortion, wetLens, filmLook]`) | `content/meadow/graphics/screenPasses.ts`(`MeadowScreenPasses.passes`·`watch`), 엔진 `setScreenPasses` ([meadow.md](meadow.md)) |
+| 메인 페이지 | 튜닝 `post.chain` (처음 `[depthOfField, lightShafts]`) | `home/handheld/graphics/screenPasses.ts`, 체인 직접 `setPasses` ([home.md](home.md)) |
 
 ## 새 모듈 추가
 
 1. `src/lib/shading/post/passes/<이름>/params.ts`에 튜닝 조각 `<이름>_PARAMS`(`enabled` bool 포함, `satisfies Record<string, Param>`)과 값 타입을 둔다. three.js를 가져오지 않는다.
 2. `<이름>.frag`에 셰이더를 쓴다. linear는 자기 uniform 선언과 `main`만 쓰고 `screenRead`로 읽어 `screenWrite`로 낸다. `precision`, `vUv`, `fragColor`, `uInput`, `uInputSrgb`, `uOutputSrgb`, `uResolution`은 `createPassMaterial`이 머리말로 넣으므로 선언하지 않는다. 알파는 가운데 픽셀 것을 그대로 낸다. display는 미리 곱한 색과 덮는 몫을 낸다.
 3. `index.ts`에 `create<이름>(values, …)`를 둔다. `createPassMaterial`과 `FullscreenQuad`로 그리고, linear는 `bindPassIO`로 입출력을 넣는다. 성질(`needsDepth`, `warps`, `needsMipmaps`, `needsHdr`)을 정직하게 밝힌다. 순서 검사가 이 값을 믿는다.
-4. `passes/index.ts`에서 내보낸다.
+4. `passes/index.ts`에서 내보낸다. `passes/modules.ts`의 `PASS_MODULES`에 성질·튜닝 조각·셰이더 파일·`standalone`을 적고, 튜닝 값만으로 만들 수 있으면 `passList.ts`의 `standalonePassFactories`(시각을 따라가면 `tick`)에 더한다.
 5. `post.test.ts`의 "모듈 성질" 목록에 더한다. 계산 함수가 있으면 따로 시험한다.
-6. 쓰는 콘텐츠의 `tuning.ts`에 페이지(`files`에 셰이더 경로)를 넣고 `tuning.json`을 고친다.
+6. 쓰는 콘텐츠의 `tuning.ts`에 페이지(`files`에 셰이더 경로)를 넣고, 체인 순서 값(`passChainParam`)의 `options`에 더하고, `tuning.json`을 고친다. 콘텐츠가 먹이는 모듈이면 그 콘텐츠의 만드는 함수에 더한다.
 7. 브라우저에서 콘솔 오류와 화면을 본다. 기존 효과를 옮긴 것이면 옮기기 전과 같은 크기로 찍어 비교한다.
 8. 이 문서의 "모듈" 표를 고친다.
 
@@ -118,6 +135,8 @@ chain.end(renderer, camera);
 |---|---|
 | 초원 (1600 × 900, HUD 숨김) | 옮기기 전과 거의 같다. 젖은 렌즈 흐림 속 밝은 곳이 조금 더 밝다 (밉맵을 sRGB가 아니라 선형으로 평균함). 미리 보기를 다시 찍어 확정했다 |
 | 메인 페이지 (1280 × 800, 390 × 844, 정면샷 `?capture=boot-shot`) | 옮기기 전과 같다 (먼지 자리만 무작위로 다름). 캔버스 알파는 이제 메인 타깃 것을 그대로 내지만(예전에는 1), 책상이 화면을 다 덮어 투명한 곳이 없다. 정면샷은 다시 찍지 않았다 |
+
+| 체인 순서 편집 (2026-12-03, 개발 서버 1280 × 800 안팎) | 메인 페이지: 필름 룩·렌즈 왜곡을 더하면 바로 보이고, 빛줄기 앞으로 렌즈 왜곡을 옮기면 거절, 저장 → 다시 불러오기 → 빼고 저장으로 파일이 처음과 같다. 초원: 렌즈 왜곡·젖은 렌즈 맞바꾸기, 필름 룩 앞으로 옮기기 거절, 젖은 렌즈 빼기·다시 더하기(엔진이 지운 뒤 새로 만듦), 되돌리기. 콘솔 오류 없음. 처음 순서는 옮기기 전과 같은 모듈 배열이라 화면이 같다 |
 
 확인하지 않은 것: 프레임 시간. 계획은 단계 전후로 재기로 했으나 재지 않았다. 패스는 초원이 화면 전체 1번 → 2번, 메인 페이지가 1번 → 2번으로 늘었다.
 

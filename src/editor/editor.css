@@ -418,3 +418,78 @@
 .te-asset > .te-actions {
   margin-top: 4px;
 }
+
+/* 목록 값: 스크린 패스 체인 순서 (docs/plans/contentEditor.md "5.5") */
+.te-chain {
+  padding: 8px 10px;
+}
+
+.te-chain-head {
+  display: flex;
+  align-items: center;
+  color: var(--te-dim);
+  font-size: 12px;
+}
+
+.te-chain-head.te-dirty::after {
+  content: ' •';
+  color: var(--te-accent);
+}
+
+.te-chain-list {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.te-chain-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--te-line);
+  border-radius: 4px;
+}
+
+.te-chain-item.te-off .te-chain-name {
+  color: var(--te-dim);
+  text-decoration: line-through;
+}
+
+.te-chain-item.te-dragging {
+  opacity: 0.4;
+}
+
+.te-chain-item.te-drop {
+  border-color: var(--te-accent);
+}
+
+.te-chain-grip {
+  color: var(--te-dim);
+  cursor: grab;
+  user-select: none;
+}
+
+.te .te-chain-name {
+  flex: 1;
+  margin: 0;
+  text-align: left;
+}
+
+.te-chain-tools {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.te-chain-empty,
+.te-chain-help {
+  color: var(--te-dim);
+  font-size: 12px;
+}
+
+.te-chain-add {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+}

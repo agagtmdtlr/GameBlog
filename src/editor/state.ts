@@ -77,3 +77,24 @@ export function autoStep(min: number, max: number): number {
   const unit = [1, 2, 5, 10].find((m) => m * power >= raw) ?? 10;
   return unit * power;
 }
+
+/** 목록에서 `from` 자리의 것을 `to` 자리로 옮긴 새 목록 (자리가 틀리면 그대로) */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  const next = [...list];
+  if (from < 0 || from >= next.length || to < 0 || to >= next.length || from === to) return next;
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+/**
+ * `item`을 넣을 수 있는 가장 뒤 자리에 넣은 새 목록. `problem`이 모든 자리를 거절하면 `null`.
+ * 스크린 패스 체인에 모듈을 더할 때 덧입히기 모듈 앞, 깊이를 읽으면 휘는 모듈 앞처럼 규칙에 맞는 자리를 찾는다.
+ */
+export function insertWhereValid<T>(list: readonly T[], item: T, problem: (list: readonly T[]) => string | null): T[] | null {
+  for (let at = list.length; at >= 0; at--) {
+    const next = [...list.slice(0, at), item, ...list.slice(at)];
+    if (problem(next) === null) return next;
+  }
+  return null;
+}

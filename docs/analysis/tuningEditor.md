@@ -4,7 +4,7 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(튜닝으로 옮기는 값, 가져오기 규칙), [rules/shading.md](../rules/shading.md)의 "조절 값은 튜닝으로"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
+- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
 
 ## 실행하기
 
@@ -36,7 +36,7 @@ npm run task:preview                         # 받은 자리 wt-n (포트 518n)
 | 타워 뱀 | `http://localhost:5173/?game=tower-snake&edit` |
 | 색칠 놀이 | `http://localhost:5173/?game=coloring&edit` |
 | 룰렛 체스 | `http://localhost:5173/?game=chess&edit` |
-| 메인 페이지 (게임기 보기의 피사계 심도·빛줄기) | `http://localhost:5173/?edit` |
+| 메인 페이지 (게임기 보기의 후처리 순서·피사계 심도·빛줄기) | `http://localhost:5173/?edit` |
 
 - 특정 셰이더 페이지부터 열려면 `&shader=<페이지 id>`를 더한다 (예: `?scene=meadow&edit&shader=grass`). 넘기다 보면 주소에 저절로 붙으므로, 다시 불러와도 보던 페이지가 뜬다.
 - 메인 화면(주소에 아무것도 없음)에는 편집기가 붙지 않는다 (`main.ts`가 씬·미니 게임을 연 뒤에만 불러온다). 2048은 셰이더가 없어 설정 버튼이 숨고, `&edit`로 열면 "페이지 없음"만 보인다.
@@ -102,7 +102,7 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 - **셰이더 페이지:** 값은 셰이더 하나에 한 페이지로 묶는다. 페이지는 `label`, 원문 파일 `files`(튜닝 파일 폴더 기준 경로, `../../lib/...`도 된다), 함께 쓰는 값 `shared`(`'environment.fogNear'`처럼, 편집기에서 그 페이지로 가는 링크), 값 스키마 `params`를 가진다. 넣은 순서가 편집기에서 넘기는 순서다.
 - **환경 페이지:** 여러 셰이더가 함께 읽는 값(해 방향·빛 색, 앰비언트, 안개, 종이·잉크색)과 셰이더에 닿지 않는 보이는 값은 맨 앞의 "환경 (공용)" 페이지에 둔다. 같은 값을 두 곳에서 고치지 않게 다른 페이지에는 `shared` 링크만 둔다 (D8).
 - **공용 스타일:** 여러 쓰임이 쓰는 공용 셰이더(뱀의 판·몸·먹이가 모두 `toon`)는 페이지 하나에 두고 `group`으로 쓰임별 무리를 나눈다 (D9).
-- **값 종류:** `number`(min, max, step), `int`, `bool`, `vec2`·`vec3`·`vec4`, `color`(`space: 'linear' | 'srgb'`, 편집기 색 고르기는 sRGB로 보여 주고 콘텐츠 색공간으로 넣는다), `select`(`options`). 벡터·색 값의 타입은 튜플(`[number, number, number]`)이다.
+- **값 종류:** `number`(min, max, step), `int`, `bool`, `vec2`·`vec3`·`vec4`, `color`(`space: 'linear' | 'srgb'`, 편집기 색 고르기는 sRGB로 보여 주고 콘텐츠 색공간으로 넣는다), `select`(`options`), `list`(`options` 중 몇 개를 순서대로 늘어놓은 글자 목록, 겹침 없음, 목록 전체 규칙 `check`. 스크린 패스 체인 순서에 쓴다). 벡터·색 값의 타입은 튜플(`[number, number, number]`), 목록은 `string[]`이다. 목록 값도 같은 배열 객체를 고쳐 쓴다(길이가 바뀌어도).
 - **적용 방식 `apply`:** `live`(기본, 값만 바꾸면 다음 프레임에 보임), `rebuild`(손을 뗄 때 넣음, 콘텐츠가 바뀜 알림으로 다시 만든다), `reload`(지오메트리·상태에 구워 넣어 다시 불러와야 보이는 값).
 - **값 객체:** `TUNING.values.<페이지>.<키>`. 배열 값은 늘 같은 배열 객체를 고쳐 쓰므로, uniform이나 재질이 그 배열을 쥐고 있으면 따로 옮기지 않아도 바뀐다. 숫자 값은 `TUNING.uniform(페이지, 키)`가 돌려주는 `{ value }`를 uniform으로 넘기면 따라간다.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 문제가 있으면 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 비어 있기를 기대한다.
@@ -129,12 +129,13 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 
 | 콘텐츠 (id) | 튜닝 파일 | 페이지 (넘기는 순서) | 분석 문서 |
 |---|---|---|---|
-| 바람 부는 초원 (`meadow`) | `src/content/meadow/tuning.json` | 환경 (공용), 땅, 잔디, 하늘 텔레비전, 텔레비전 빛 번짐, 텔레비전 매단 줄, 거인, 번개, 비, 캠코더 화면, 렌즈 후처리 (값 80개) | [meadow.md](meadow.md) |
+| 바람 부는 초원 (`meadow`) | `src/content/meadow/tuning.json` | 환경 (공용), 땅, 잔디, 하늘 텔레비전, 텔레비전 빛 번짐, 텔레비전 매단 줄, 거인, 번개, 비, 캠코더 화면, 후처리 순서, 렌즈 왜곡, 젖은 렌즈, 필름 룩 (값 81개) | [meadow.md](meadow.md) |
 | 행성 산책 (`planet`) | `src/content/planet/tuning.json` | 환경 (공용), 툰 (엔진), 비눗방울 (값 32개) | [terrain.md](terrain.md), [sun.md](sun.md), [bubbles.md](bubbles.md) |
 | 뱀 (`snake`) | `src/games/snake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용) | [snake.md](snake.md) |
 | 타워 뱀 (`tower-snake`) | `src/games/towerSnake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용), 사거리 원, 번개·터짐 (three.js 기본) | [towerSnake.md](towerSnake.md) |
 | 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용) | [coloring.md](coloring.md) |
 | 룰렛 체스 (`chess`) | `src/games/chess/tuning.json` | 환경 (공용), 툰 (three.js MeshToonMaterial), 외곽선 (뒷면 껍데기) | [chess.md](chess.md) |
+| 메인 페이지 (`home`) | `src/home/handheld/tuning.json` | 후처리 순서, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡·젖은 렌즈·필름 룩(체인에 더하면 쓰임, 처음에는 꺼짐) | [home.md](home.md) |
 | 2048 (`2048`) | 없음 | 셰이더 없음(DOM). 편집기를 열면 "페이지 없음" | [game2048.md](game2048.md) |
 
 옮기지 않은 값(엔진 `toon.frag`의 파스텔 물결·툰 단계, 초원 툰 단계·꽃 색·방송 빛, 행성의 위성·기차·캐릭터 색, 색칠 놀이 팔레트, 체스 차례 바탕색 등)은 계획서의 단계 3~5 결과에 적혀 있다.
@@ -147,6 +148,17 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 4. 값을 바꾸면 `live` 값은 끄는 동안, `rebuild`·`reload` 값은 손을 뗄 때 들어간다. 저장된 값과 다른 값은 `•`, 그 페이지는 바로 가기 목록에 `•`가 붙는다. 값마다 ↺(저장된 값으로)·⌂(기본값으로), 바닥에 되돌리기(모든 페이지를 저장된 값으로)·기본값(이 페이지를 코드 기본값으로)이 있다.
 5. **저장**은 그 콘텐츠의 모든 페이지를 `tuning.json` 하나에 쓴다 (스키마 순서, 2칸 들여쓰기, 벡터는 한 줄). 페이지는 다시 불러와지지 않는다. `reload` 값을 바꿨으면 "다시 불러오기" 단추가 나온다.
 6. 보이는 모습이 바뀌었으면 커밋할 때 `contents.json`의 `updated`를 고치고 미리 보기를 다시 찍는다. 편집기는 알리기만 한다 (D6, [home.md](home.md)의 "미리 보기 최신화").
+
+### 후처리 순서 페이지 (2026-12-03)
+
+스크린 패스 체인이 있는 콘텐츠(초원, 메인 페이지)는 맨 앞 모듈 페이지 앞에 "후처리 순서 (스크린 패스)" 페이지(`post`)가 있다. 값은 목록 값 `chain` 하나이고, 패널은 lil-gui 칸 대신 목록을 그린다 (`panel.ts`의 `addListRow`, 순수 도우미는 `state.ts`의 `moveItem`·`insertWhereValid`).
+
+- **항목:** 체인 차례대로 번호와 모듈 이름. 이름을 누르면 그 모듈 페이지로 가고, 칸은 그 모듈의 `enabled`다. 끄면 이름에 줄이 그어진다.
+- **순서 바꾸기:** ≡를 끌어 놓거나 ▲▼. **빼기:** ✕ (모듈 값은 남는다). **더하기:** 아래 고르기에서 골라 "더하기". 순서 규칙에 맞는 가장 뒤 자리에 들어간다 (덧입히기 모듈 앞, 깊이를 읽으면 휘는 모듈 앞).
+- **규칙:** 깊이를 읽는 모듈이 휘는 모듈 뒤, 덧입히기 모듈이 중간에 오는 순서는 넣지 않고 상태 줄에 까닭을 보인다 (`passChainParam`의 `check`).
+- 체인에 없는 모듈의 페이지는 바로 가기 목록에 `(꺼짐)`으로 보인다.
+- 저장·되돌리기·A/B·프리셋·↺·⌂는 다른 값과 같다. 바꾸면 바로 보인다 (콘텐츠가 `post.chain` 바뀜을 받아 체인을 다시 짠다).
+- **배포 사이트:** 순서는 보이기만 하고 바꾸지 않는다 (결정 C4). 켜기 칸은 쓸 수 있다.
 
 ### 편의 기능
 
@@ -178,7 +190,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 
 ## 저장 경로 (`tools/tuning/`)
 
-- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json` 꼴만 받는다 (그 밖, `..`, 절대 경로는 400). JSON만, 1MB까지. 다른 출처(로컬 호스트 밖 `Origin`)는 403.
+- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`, `src/home/<이름>/tuning.json` 꼴만 받는다 (메인 페이지 `src/home/handheld/tuning.json`은 2026-12-03까지 빠져 있어 저장이 400으로 실패했다) (그 밖, `..`, 절대 경로는 400). JSON만, 1MB까지. 다른 출처(로컬 호스트 밖 `Origin`)는 403.
 - `GET /__tuning/info`: 저장 폴더(개발 서버 작업 폴더).
 - 편집기가 쓴 지 2초 안의 `tuning.json` 변경은 HMR을 건너뛰어 페이지가 다시 불러와지지 않는다. 손으로 `tuning.json`을 고치면 Vite가 평소처럼 다시 불러온다.
 

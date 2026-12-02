@@ -1,11 +1,11 @@
 // 튜닝 저장 (docs/plans/shaderEditor.md "4.5"). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
-// 경로는 src/content/<이름>/tuning.json, src/games/<이름>/tuning.json만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
+// 경로는 src/content/<이름>/tuning.json, src/games/<이름>/tuning.json, src/home/<이름>/tuning.json만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 export const SAVE_PATH = '/__tuning/save';
 export const INFO_PATH = '/__tuning/info';
-export const TUNING_FILE = /^src\/(content|games)\/[A-Za-z0-9_-]+\/tuning\.json$/;
+export const TUNING_FILE = /^src\/(content|games|home)\/[A-Za-z0-9_-]+\/tuning\.json$/;
 const MAX_BODY = 1024 * 1024;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -24,7 +24,9 @@ const isValue = (v) =>
   (typeof v === 'number' && Number.isFinite(v)) ||
   typeof v === 'boolean' ||
   typeof v === 'string' ||
-  (Array.isArray(v) && v.length >= 2 && v.length <= 4 && v.every((c) => typeof c === 'number' && Number.isFinite(c)));
+  (Array.isArray(v) && v.length >= 2 && v.length <= 4 && v.every((c) => typeof c === 'number' && Number.isFinite(c))) ||
+  // 목록 값 (스크린 패스 순서 같은 것): 이름 글자만
+  (Array.isArray(v) && v.length <= 32 && v.every((c) => typeof c === 'string' && /^[A-Za-z0-9_-]+$/.test(c)));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** 페이지 → 키 → 값 꼴인지 보고, 들여쓰기 2칸 JSON(끝 줄바꿈)으로 만든다. 순서는 받은 그대로(스키마 순서)다. */
@@ -36,9 +38,9 @@ export function formatTuning(values) {
       if (!isValue(value)) throw new Error(`${page}.${key}: 받지 않는 값 ${JSON.stringify(value)}`);
     }
   }
-  // 벡터는 한 줄에 둔다 (git 차이가 작게).
+  // 벡터와 목록은 한 줄에 둔다 (git 차이가 작게). 목록의 이름 글자는 따옴표만 풀면 된다 (isValue가 이름 글자만 받는다).
   const text = JSON.stringify(values, (_, v) => (Array.isArray(v) ? `\u0000${JSON.stringify(v)}` : v), 2);
-  return `${text.replace(/"\\u0000(\[[^\]]*\])"/g, (_, array) => array.replace(/,/g, ', '))}\n`;
+  return `${text.replace(/"\\u0000(\[[^\]]*\])"/g, (_, array) => array.replace(/\\"/g, '"').replace(/,/g, ', '))}\n`;
 }
 
 /** 로컬 페이지에서 온 요청인지. Origin이 없으면(같은 출처의 일부 요청) 받는다. */
