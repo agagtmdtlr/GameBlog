@@ -1,14 +1,16 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createTuningMiddleware, formatTuning, isLocalRequest, tuningTarget } from './save.mjs';
+import { createTuningMiddleware, formatScene, formatTuning, isLocalRequest, tuningTarget } from './save.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'tuning-'));
 mkdirSync(join(root, 'src/content/meadow'), { recursive: true });
 mkdirSync(join(root, 'src/games/snake'), { recursive: true });
 mkdirSync(join(root, 'src/home/handheld'), { recursive: true });
+mkdirSync(join(root, 'src/content/planet/scenes'), { recursive: true });
+writeFileSync(join(root, 'src/content/planet/scenes/surface.json'), '{ "objects": [] }\n');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('튜닝 저장 경로', () => {
@@ -29,6 +31,37 @@ describe('튜닝 저장 경로', () => {
       expect(() => tuningTarget(root, bad), String(bad)).toThrow(/받지 않는/);
     }
     expect(() => tuningTarget(root, 'src/content/nope/tuning.json')).toThrow(/폴더가 없다/);
+  });
+
+  it('씬 장면 파일(결정 C8)은 이미 있는 src/content/<이름>/scenes/*.json만 받는다', () => {
+    expect(tuningTarget(root, 'src/content/planet/scenes/surface.json')).toBe(join(root, 'src/content/planet/scenes/surface.json'));
+    expect(() => tuningTarget(root, 'src/content/planet/scenes/new.json')).toThrow(/장면 파일이 없다/);
+    for (const bad of ['src/games/snake/scenes/surface.json', 'src/content/planet/scenes/a/b.json', 'src/content/planet/scenes/../tuning2.json']) {
+      expect(() => tuningTarget(root, bad), bad).toThrow(/받지 않는/);
+    }
+  });
+
+  it('장면 파일은 들여쓰기 2칸, 수 배열과 작은 객체는 한 줄', () => {
+    const scene = { objects: [{ id: 'tv', placement: { latitude: 66, longitude: 180 }, heading: 15, size: [6.6, 6, 5], collides: true }] };
+    expect(formatScene(scene)).toBe(
+      [
+        '{',
+        '  "objects": [',
+        '    {',
+        '      "id": "tv",',
+        '      "placement": { "latitude": 66, "longitude": 180 },',
+        '      "heading": 15,',
+        '      "size": [6.6, 6, 5],',
+        '      "collides": true',
+        '    }',
+        '  ]',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    expect(JSON.parse(formatScene(scene))).toEqual(scene);
+    expect(() => formatScene([])).toThrow(/객체/);
+    expect(() => formatScene({ a: { b: undefined } })).toThrow(/JSON 값/);
   });
 
   it('JSON은 들여쓰기 2칸, 벡터는 한 줄, 끝 줄바꿈', () => {
@@ -96,6 +129,14 @@ describe('튜닝 저장 미들웨어', () => {
     expect(result.status).toBe(200);
     expect(readFileSync(join(root, file), 'utf8')).toBe('{\n  "grass": {\n    "saturation": 0.6\n  }\n}\n');
     expect(written).toEqual([join(root, file)]);
+  });
+
+  it('장면 파일은 장면 꼴로 쓴다', async () => {
+    const file = 'src/content/planet/scenes/surface.json';
+    const values = { objects: [{ id: 'rocket', placement: { under: 'moon' } }] };
+    const result = await call(middleware, { headers: json, body: JSON.stringify({ file, values }) });
+    expect(result.status).toBe(200);
+    expect(JSON.parse(readFileSync(join(root, file), 'utf8'))).toEqual(values);
   });
 
   it('잘못된 요청은 거절한다', async () => {

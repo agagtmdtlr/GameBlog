@@ -4,8 +4,19 @@ import {
   boxCorners,
   boxSize,
   defineEditScene,
+  dragInSpace,
   dragPlacement,
   findEditScene,
+  placementFrameIn,
+  placementSpace,
+  spaceHit,
+  spacePointToWorld,
+  sphereHit,
+  surfaceAxes,
+  surfaceDirection,
+  surfaceFrame,
+  surfaceLatLon,
+  wrapLongitude,
   framePoints,
   placementFrame,
   planeHit,
@@ -22,6 +33,7 @@ import {
   rayHitsBox,
   type Aabb,
   type EditScene,
+  type Vec3,
 } from '.';
 
 /** 원점을 +z에서 보는 카메라의 투영 × 뷰 행렬 (three.js로 만들어 같은 꼴인지 본다) */
@@ -214,5 +226,65 @@ describe('기준 자리 옮기기', () => {
     const local = new Matrix4().makeRotationZ(0.7).setPosition(1, -2, 0);
     const expected = new Matrix4().fromArray(frame).multiply(local).elements;
     placementFrame(frame, [1, -2, 0.7, 3]).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 9));
+  });
+});
+
+describe('구 표면 기준 자리', () => {
+  const sphere = { center: [0, 0, 0] as const, radius: 18 };
+  const space = { kind: 'sphere', sphere } as const;
+  const close = (a: readonly number[], b: readonly number[], digits = 6) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], digits));
+
+  it('위도·경도와 방향이 오간다 (위도 90 = +Y, 경도 180 = -Z, 경도 90 = +X)', () => {
+    close(surfaceDirection(90, 0), [0, 1, 0]);
+    close(surfaceDirection(0, 180), [0, 0, -1]);
+    close(surfaceDirection(0, 90), [1, 0, 0]);
+    close(surfaceLatLon(surfaceDirection(66, 180)), [66, 180]);
+    close(surfaceLatLon(surfaceDirection(-31.5, -152.25)), [-31.5, -152.25]);
+    expect(wrapLongitude(190)).toBeCloseTo(-170);
+    expect(wrapLongitude(-180)).toBe(180);
+  });
+
+  it('표면 축: 방향 0이면 앞이 위도 90 쪽이고, 방향은 위 둘레 오른손 돌림이다', () => {
+    const { up, front, side } = surfaceAxes(66, 180, 0);
+    expect(front[1]).toBeGreaterThan(0);
+    expect(Math.abs(up[0] * front[0] + up[1] * front[1] + up[2] * front[2])).toBeLessThan(1e-9);
+    const turned = surfaceAxes(66, 180, Math.PI / 2).front;
+    // 위 둘레 오른손 90°: 앞 → 위 × 앞 = -옆
+    close(turned, [-side[0], -side[1], -side[2]]);
+    const frame = surfaceFrame(sphere, [66, 180, 0, 1]);
+    close(frame.slice(12, 15), up.map((c) => c * 18));
+  });
+
+  it('광선이 구에 닿는 점, 비껴가면 가장 가까운 표면 점', () => {
+    close(sphereHit({ origin: [0, 0, 50], direction: [0, 0, -1] }, sphere), [0, 0, 18]);
+    close(sphereHit({ origin: [30, 0, 50], direction: [0, 0, -1] }, sphere), [18, 0, 0]);
+  });
+
+  it('옮기기: 누른 점을 끈 만큼 표면을 따라 돌려 위도·경도를 바꾼다', () => {
+    const start = [10, 20, 0.3, 1] as const;
+    const grab = surfaceFrame(sphere, start).slice(12, 15) as unknown as Vec3;
+    const target = surfaceDirection(-5, 60).map((c) => c * 18) as unknown as Vec3;
+    const moved = dragInSpace(space, 'move', start, grab, target);
+    close(moved.slice(0, 2), [-5, 60], 4);
+    expect(moved[2]).toBe(0.3);
+    const snapped = dragInSpace(space, 'move', start, grab, surfaceDirection(-5.3, 60.4).map((c) => c * 18) as unknown as Vec3, true);
+    close(snapped.slice(0, 2), [-5, 60], 9);
+  });
+
+  it('돌리기: 기준 자리 접평면에서 돈 각만큼 방향을 더하고 자리는 그대로다', () => {
+    const start = [40, -30, 0, 1] as const;
+    const frame = surfaceFrame(sphere, start);
+    const at = (x: number, y: number) => framePoints(frame, [[x, y]])[0];
+    const turned = dragInSpace(space, 'turn', start, at(2, 0), at(0, 2));
+    close(turned, [40, -30, Math.PI / 2, 1]);
+  });
+
+  it('공간 묶음: 판은 판 좌표, 구는 월드 점이고 기준 자리 좌표계가 같은 꼴이다', () => {
+    const plane = { kind: 'plane', frame: new Matrix4().makeTranslation(1, 2, 3).toArray() } as const;
+    close(spaceHit(plane, { origin: [1.5, 2.5, 10], direction: [0, 0, -1] }) ?? [], [0.5, 0.5, 0]);
+    close(spacePointToWorld(plane, [0.5, 0.5, 0]), [1.5, 2.5, 3]);
+    close(placementFrameIn(plane, [0.5, 0.5, 0, 1]), placementFrame(plane.frame, [0.5, 0.5, 0, 1]));
+    close(placementFrameIn(space, [10, 20, 0, 1]), surfaceFrame(sphere, [10, 20, 0, 1]));
+    expect(placementSpace({ page: 'objects', key: 'tv', sphere: () => sphere })).toEqual(space);
   });
 });

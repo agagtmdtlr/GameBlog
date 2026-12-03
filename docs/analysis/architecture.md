@@ -58,6 +58,8 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 | `addLayer(layer)` | 씬 셰이더로 그리는 `RenderLayer`(three.js 객체와 프레임마다의 `update`)를 빌보드 다음에 그린다. `overlay`인 층은 후처리 뒤에 그린다 |
 | `setScreenPasses(passes)` | 화면 전체 후처리 모듈(`ScreenPass`, `lib/shading/post`)을 순서대로 정한다. 메인 패스를 렌더 타깃에 그린 뒤 모듈을 거쳐 화면에 내고 `overlay` 층을 그 위에 그린다. 빈 배열이면 끈다. 넘긴 모듈은 엔진이 맡아 빠질 때·씬을 바꿀 때 `dispose`한다 ([threejs.md](threejs.md), [analysis/screenPass.md](screenPass.md)) |
 | `addVideoScreen(videoId, screenMesh, model, place)` | 등록한 메시 자리의 캔버스를 뚫고 뒤에 YouTube 영상을 놓는다 |
+| `moveVideoScreen(screen, model, place)` | 더한 영상 화면의 구멍과 영상을 새 자리로 옮긴다 (편집기에서 텔레비전을 옮길 때, 2026-12-04) |
+| `canvas`, `viewProjection()` | 편집기 창구 (2026-12-04, [plans/contentEditor.md](../plans/contentEditor.md) 단계 5): 그리는 캔버스와 지난 프레임 카메라의 투영 × 뷰 행렬(열 우선 16개, 그리기 전 `null`). 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때 넘긴다. 엔진은 콘텐츠를 모른 채 행렬만 내준다 |
 
 엔진 기본 메시는 `sphere`, `box`, `cylinder`뿐이다 (`frame.ts`의 `ENGINE_MESHES`). 등록되지 않은 이름을 그리면 콘솔에 한 번 알리고 빈 지오메트리로 그린다. 지오메트리 도우미(`arrayGeometry`, `triangleGeometry`, `latheGeometry`, `displacedSphereGeometry`, `mergeParts`)는 `engine/render/geometry.ts`에 있다.
 

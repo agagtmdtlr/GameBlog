@@ -13,6 +13,7 @@
  * ```
  */
 import type { Bounds } from './pick';
+import type { PlacementSpace, Sphere } from './place';
 
 export * from './pick';
 export * from './place';
@@ -28,8 +29,8 @@ export interface EditableObject {
   /** 지금 경계 상자(제 좌표 상자 + 월드 행렬, 또는 월드 상자). 보이지 않거나 없으면 `null` (고를 수 없다) */
   bounds(): Bounds | null;
   /**
-   * 기준 자리를 편집기에서 바꿀 수 있으면 (단계 3): 값이 있는 튜닝(페이지·키, 값 종류 `transform`)과
-   * 놓이는 판(판 좌표 → 월드 행렬, 판 좌표 z = 0이 놓이는 면). 없으면 고르기만 된다.
+   * 기준 자리를 편집기에서 바꿀 수 있으면 (단계 3·5): 값이 있는 튜닝(페이지·키, 값 종류 `transform`)과 놓이는 공간.
+   * 판이면 `frame()`(판 좌표 → 월드 행렬, 판 좌표 z = 0이 놓이는 면), 구 표면이면 `sphere()`(가운데·반지름). 없으면 고르기만 된다.
    */
   readonly placement?: EditablePlacement;
   /** 재질 슬롯 (단계 4): 값이 있는 튜닝(페이지·키, 값 종류 `material`)과 패널에 보일 이름. 콘텐츠가 값 바뀜을 받아 재질을 바꾼다 */
@@ -42,11 +43,14 @@ export interface EditableMaterial {
   readonly label: string;
 }
 
-export interface EditablePlacement {
+export type EditablePlacement = {
   readonly page: string;
   readonly key: string;
-  frame(): readonly number[];
-}
+} & ({ frame(): readonly number[]; sphere?: never } | { sphere(): Sphere; frame?: never });
+
+/** 기준 자리의 지금 놓이는 공간 */
+export const placementSpace = (placement: EditablePlacement): PlacementSpace =>
+  placement.sphere ? { kind: 'sphere', sphere: placement.sphere() } : { kind: 'plane', frame: placement.frame!() };
 
 /** 콘텐츠 하나의 편집 장면 */
 export interface EditScene {
