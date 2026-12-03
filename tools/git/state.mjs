@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
-/** 작업 브랜치 이름 꼴 (CLAUDE.md "브랜치와 커밋") */
+/** 작업 브랜치 이름 꼴 (CLAUDE.md "작업 흐름") */
 export const BRANCH_PATTERN = /^(feature|fix|docs)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /**
  * 미리 보기 자리 (M8): 하나뿐이고 포트도 하나다. 쓰고 있으면 다음 브랜치는 번호표를 받고 기다린다.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaOf, canSkipRetest, testPlan } from './scope.mjs';
+import { areaOf, canSkipRetest, contentsToRefresh, testPlan } from './scope.mjs';
 
 const folders = { games: ['snake', 'game2048'], contents: ['meadow', 'common'] };
 
@@ -36,5 +36,15 @@ describe('바뀐 파일의 테스트 범위', () => {
     expect(canSkipRetest(['src/games/snake/a.ts'], ['src/lib/b.ts'], folders)).toBe(false);
     expect(canSkipRetest(['package.json'], ['docs/x.md'], folders)).toBe(false);
     expect(canSkipRetest(['tools/git/a.mjs'], ['src/games/snake/a.ts'], folders)).toBe(false);
+  });
+
+  it('updated를 고치지 않은 콘텐츠', () => {
+    const list = (snake, meadow) => ({ contents: [{ open: { game: 'snake' }, updated: snake }, { open: { scene: 'meadow' }, updated: meadow }] });
+    const idOf = (type, folder) => folder;
+    const files = ['src/games/snake/index.ts', 'src/content/meadow/scene.ts', 'src/games/game2048/board.test.ts', 'docs/a.md'];
+    expect(contentsToRefresh(files, folders, { before: list('a', 'b'), after: list('a', 'c'), idOf })).toEqual([{ folder: 'snake', id: 'snake' }]);
+    expect(contentsToRefresh(files, folders, { before: list('a', 'b'), after: list('x', 'c'), idOf })).toEqual([]);
+    expect(contentsToRefresh(['src/games/game2048/a.ts'], folders, { before: list('a', 'b'), after: list('a', 'b'), idOf })).toEqual([]);
+    expect(contentsToRefresh(files, folders, { before: null, after: null, idOf })).toEqual([]);
   });
 });
