@@ -2,7 +2,7 @@
 
 콘텐츠(씬·미니 게임·메인 페이지)의 오브젝트를 실행 중인 화면에서 손으로 옮기고·돌리고·키우고, 셰이더 값과 재질을 바꾸고, 화면 후처리 모듈을 더하고 순서를 바꾼 뒤, 그 결과를 데이터 파일로 저장해 개발 서버에서 확인하고 그대로 배포하는 편집 환경의 개발 계획이다.
 
-- **상태:** 단계 5 완료 (2026-12-04, 행성 표면 객체 옮기기와 장면 파일 저장). 단계 1(후처리 체인 데이터화)·단계 2(편집 대상 등록과 고르기·실행 취소)·단계 3(기준 자리 값과 끌기 손잡이)·단계 4(재질 프리셋과 재질 슬롯)는 2026-12-03 완료. "10. 결정"의 C1~C9는 사용자가 제안대로 정했다 (2026-12-02). 단계 6(다른 콘텐츠로 넓히기)은 진행 중이다: 색칠 놀이 방 안 가구 완료 (2026-12-04).
+- **상태:** 완료 (2026-12-04). 단계 1(후처리 체인 데이터화)·단계 2(편집 대상 등록과 고르기·실행 취소)·단계 3(기준 자리 값과 끌기 손잡이)·단계 4(재질 프리셋과 재질 슬롯)는 2026-12-03, 단계 5(행성 표면 객체와 장면 파일 저장)·단계 6(색칠 놀이 방 안 가구)·단계 7(문서)은 2026-12-04 완료. "10. 결정"의 C1~C9는 사용자가 제안대로 정했다 (2026-12-02). 지금 구조와 쓰는 법은 [analysis/tuningEditor.md](../analysis/tuningEditor.md)(새 콘텐츠를 붙이는 절차 포함)와 [analysis/screenPass.md](../analysis/screenPass.md)에 있다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "컨셉", "구조", [rules/shading.md](../rules/shading.md)(조절 값은 튜닝으로, 후처리는 체인 모듈로), [rules/threejs.md](../rules/threejs.md), [rules/assets.md](../rules/assets.md)
 - **관련 분석:** [analysis/tuningEditor.md](../analysis/tuningEditor.md)(지금 편집기와 튜닝), [analysis/screenPass.md](../analysis/screenPass.md)(후처리 체인), [analysis/architecture.md](../analysis/architecture.md)(엔진 `DrawItem`, `Graphics`), [analysis/shading.md](../analysis/shading.md)(공용 스타일과 표면 무늬), [analysis/surfaceScene.md](../analysis/surfaceScene.md)(행성 장면 파일), [analysis/home.md](../analysis/home.md)(메인 페이지 책상 장면)
 - **바탕 계획:** [plans/shaderEditor.md](shaderEditor.md)(결정 D1~D9), [plans/screenPass.md](screenPass.md)(결정 P1~P11)
@@ -169,8 +169,8 @@
 | 3 | (완료 2026-12-03) `transform` 값 종류, 기즈모, 놓이는 공간 변환, 메인 페이지 소품의 자리 상수를 튜닝으로 옮기기 | 소품을 끌어 옮기고 저장하면 다시 불러와도 그 자리다. 기본값 그대로면 지금 화면과 같다 |
 | 4 | (완료 2026-12-03) 재질 프리셋 목록, `materialRef`, 재질 슬롯, 메인 페이지 소품 재질 바꾸기 | 잡지 표지·키보드 몸통 재질을 바꿔 저장할 수 있다 |
 | 5 | (완료 2026-12-04) 행성 표면 객체(C8 방식), 엔진 씬 기즈모·덧그리기, 충돌 상자 따라오기 | 텔레비전·로켓을 표면을 따라 옮기고 돌릴 수 있고 충돌이 따라온다 |
-| 6 | (진행 중) 다른 콘텐츠로 넓히기 (색칠 놀이 집 가구, 초원 소품 등. 콘텐츠마다 따로 작업) | 콘텐츠별. 색칠 놀이 완료 (2026-12-04) |
-| 7 | 분석 문서: [analysis/tuningEditor.md](../analysis/tuningEditor.md)와 [analysis/screenPass.md](../analysis/screenPass.md)를 고치고, 이 계획서를 완료로 표시 | 색인 반영 |
+| 6 | (완료 2026-12-04) 다른 콘텐츠로 넓히기 (색칠 놀이 집 가구. 초원·다른 미니 게임은 정적인 기준 자리가 없어 뺌) | 콘텐츠별. 색칠 놀이 완료. 새 콘텐츠는 분석 문서의 절차를 따른다 |
+| 7 | (완료 2026-12-04) 분석 문서: [analysis/tuningEditor.md](../analysis/tuningEditor.md)와 [analysis/screenPass.md](../analysis/screenPass.md)를 고치고, 이 계획서를 완료로 표시 | 색인 반영 |
 
 단계마다 작업 브랜치 하나로 `task:start` → `task:check` → `task:land`한다.
 
@@ -251,6 +251,14 @@
 - **넓히지 않은 콘텐츠:** 초원은 거인(걸어 다님)·하늘 텔레비전(절차로 생김)·번개뿐이라 정적인 기준 자리가 없다 (결정 C2: 시뮬레이션이 정하는 자리는 뺀다). 다른 미니 게임(뱀, 타워 뱀, 2048, 체스)은 판·칸이 게임 규칙 배치라 뺀다.
 - 기본값이 옮기기 전 상수와 같아 화면은 그대로다. 미리 보기·`updated`는 바꾸지 않았다.
 - 확인: 테스트(색칠 놀이 기본 자리 = 옮기기 전 상수, 바닥 판 좌표와 `rotation.y`, 스탠드 등 따라가기, 튜닝 문제 없음, 계층 검사). 브라우저(2026-12-04, 포트 25180): 오브젝트 모드 목록에 가구 여덟이 보이고, 탁자를 고르면 집 안 제자리에 상자·손잡이가 뜨며, x를 0.6 → 1.6으로 바꾸면 가운데가 따라가고 되돌리기로 돌아온다. 저장은 하지 않았다. 콘솔 오류 없음.
+
+### 단계 7 결과: 문서 (2026-12-04)
+
+- 단계마다 그 단계의 분석 문서를 함께 고쳐 왔으므로("11. 구현하며 고칠 문서"), 남은 빈틈만 메웠다.
+- [analysis/tuningEditor.md](../analysis/tuningEditor.md): 분석 기준에 단계 4·6 브랜치와 이 계획서, "한눈에"의 배치 규칙(D1 → C2), 오브젝트 탭이 쓰이는 콘텐츠(메인 페이지, 행성, 색칠 놀이), "수정할 파일"에 색칠 놀이 줄, 새 절차 "콘텐츠 오브젝트를 편집기에 붙이는 절차".
+- [rules/world.md](../rules/world.md): 튜닝 저장 경로(메인 페이지, 장면 파일)와 정적 오브젝트 배치·재질도 튜닝으로 둔다는 규칙 (C2·C3·C8). [rules/shading.md](../rules/shading.md): 편집기에서 바꿀 재질은 공용 PBR 슬롯과 프리셋을 쓴다 (C6).
+- [analysis/screenPass.md](../analysis/screenPass.md)는 단계 1에서 모듈 목록·체인 순서 데이터·새 모듈 추가를 이미 적어 고칠 것이 없었다. [analysis/surfaceScene.md](../analysis/surfaceScene.md)·[analysis/home.md](../analysis/home.md)·[analysis/coloring.md](../analysis/coloring.md)도 각 단계에서 고쳤다.
+- [README.md](../README.md) 색인의 이 계획서 줄을 완료로 고쳤다.
 
 ## 8. 테스트와 확인
 
