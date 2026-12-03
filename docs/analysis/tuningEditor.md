@@ -4,7 +4,7 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(튜닝으로 옮기는 값, 가져오기 규칙), [rules/shading.md](../rules/shading.md)의 "조절 값은 튜닝으로"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1), 오브젝트 모드·편집 대상 등록부·실행 취소는 `feature/object-picking` (2026-12-03, 같은 계획서 단계 2), 기준 자리 값(`transform`)·끌기 손잡이는 `feature/object-transform` (2026-12-03, 단계 3), 구 표면 자리·장면 파일 저장·엔진 씬 편집 창구는 `feature/surface-placement` (2026-12-04, 단계 5). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
+- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1), 오브젝트 모드·편집 대상 등록부·실행 취소는 `feature/object-picking` (2026-12-03, 같은 계획서 단계 2), 기준 자리 값(`transform`)·끌기 손잡이는 `feature/object-transform` (2026-12-03, 단계 3), 재질 값·재질 슬롯은 `feature/object-materials` (2026-12-03, 단계 4), 구 표면 자리·장면 파일 저장·엔진 씬 편집 창구는 `feature/surface-placement` (2026-12-04, 단계 5), 색칠 놀이 방 안 가구는 `feature/coloring-furniture` (2026-12-04, 단계 6). 설계 배경, 결정, 단계마다 옮긴 값과 확인 기록은 개발 계획서에 남아 있다: 셰이더 편집기는 [plans/shaderEditor.md](../plans/shaderEditor.md)(D1~D9, 2026-11-29 완료), 오브젝트·후처리 모드는 [plans/contentEditor.md](../plans/contentEditor.md)(C1~C9, 2026-12-04 완료).
 
 ## 실행하기
 
@@ -77,7 +77,8 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 ```
 
 - 배포 빌드에서 튜닝은 JSON을 읽은 값에 보는 사람이 바꿔 기억해 둔 값(`lib/tuning/local.ts`)을 얹은 것이다. 편집기는 개발 서버와 배포 사이트 모두에 붙고, 값을 남기는 곳만 `TUNING_SAVES_TO`(`'file'` 또는 `'browser'`, `import.meta.env.DEV`로 정함)로 다르다. 파일 저장 경로(`tools/tuning/`)는 개발 서버에만 붙는다(`apply: 'serve'`).
-- 게임 규칙 수치(빠르기, 체력, 점수)와 모양·배치(크기, 개수, 카메라)는 튜닝하지 않는다. 다룬 것은 보이는 모습을 정하는 값이다 (계획서 D1).
+- 게임 규칙 수치(빠르기, 체력, 점수)와 모양(크기, 개수, 카메라)은 튜닝하지 않는다. 다룬 것은 보이는 모습을 정하는 값이다 (계획서 D1).
+- 배치는 **정적인 오브젝트의 기준 자리·회전·크기와 재질만** 튜닝한다 (`objects` 페이지, 2026-12-02 결정 C2가 D1의 "배치는 튜닝하지 않는다"를 바꿈). 걸어 다니거나 절차로 생기는 것처럼 시뮬레이션이 정하는 자리, 게임 판·칸처럼 규칙이 정하는 배치는 넣지 않는다.
 
 ## 수정할 파일
 
@@ -96,6 +97,7 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 | 편집 대상 등록부(`defineEditScene`, `findEditScene`, `onEditScenesChanged`)와 고르기 계산(광선, 상자, 투영) | `src/lib/editable/index.ts`, `src/lib/editable/pick.ts` |
 | 기준 자리 끌기 계산(판에 닿는 점, 옮기기·돌리기·크기, 격자 맞춤, 자리 좌표계, 구 표면 위도·경도·방향) | `src/lib/editable/place.ts` |
 | 행성 표면 객체의 편집 대상(텔레비전·로켓, 충돌 상자가 경계, 구 표면 자리)과 영상 화면 따라 옮기기 | `src/content/planet/index.ts`, 장면 파일 ↔ 자리 값 `objects/surfaceSceneFile.ts`, 자리 바뀜 받기 `objects/surfaceScene.ts` |
+| 색칠 놀이 방 안 가구의 편집 대상(바닥 판 자리, 가구 조각 묶기)과 메시·스탠드 등 옮기기 | `src/games/coloring/graphics/houseView.ts` (`attachEditor`), 자리 계산 `src/games/coloring/house.ts` (`FLOOR_FRAME`, `furniturePose`) |
 | 메인 페이지의 편집 대상(소품 목록, 상자 재기, 놓이는 판, 재질 슬롯, 자리·재질 바뀜 받기) | `src/home/handheld/graphics/handheldView.ts`, 소품 놓기 `deskPlacement.ts`, 재질 슬롯 `deskMaterials.ts` |
 | 재질 프리셋 목록(스타일별 이름·색·거칠기·금속성·무늬, 처음 재질) | `src/lib/shading/materialPresets.ts` |
 | PBR 재질 슬롯(프리셋 uniform 끼우기·처음 것 되돌리기) | `src/lib/shading/styles/pbr/pbrMaterial.ts`의 `pbrLookSlot` |
@@ -174,7 +176,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 
 ### 오브젝트 모드 (2026-12-03)
 
-패널 맨 위 탭으로 "셰이더"와 "오브젝트"를 오간다. 오브젝트 탭은 콘텐츠가 편집 장면을 올렸을 때 쓸모가 있고(지금은 메인 페이지 게임기 보기만), 배포 사이트에서는 숨는다 (결정 C4).
+패널 맨 위 탭으로 "셰이더"와 "오브젝트"를 오간다. 오브젝트 탭은 콘텐츠가 편집 장면을 올렸을 때 쓸모가 있고(지금은 메인 페이지 게임기 보기, 행성 산책, 색칠 놀이), 배포 사이트에서는 숨는다 (결정 C4).
 
 - **목록:** 콘텐츠가 밝힌 차례와 무리(예: "책상 소품", "바닥")로 보인다. 지금 상자가 없는(안 보이는) 것은 흐리게 막힌다. 고르면 아래에 id·무리·가운데(월드)·크기(제 좌표, 월드 단위)가 나온다.
 - **화면에서 고르기:** 모드에 있는 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스(`.te-overlay`)를 덮는다. 누르기(4px 안에서 떼기)로 고르고, 누르기·끌기·휠은 콘텐츠로 가지 않는다 (게임기 단추가 눌리지 않고 시점도 돌지 않는다). 콘텐츠를 조작하려면 셰이더 탭으로 돌아간다.
@@ -276,3 +278,16 @@ const stop = defineEditScene({
 5. 콘텐츠 테스트에 `expect(TUNING.problems).toEqual([])`를 더한다.
 6. 옮기기 전(`main`)과 뒤 화면을 같은 자리에서 비교해 같으면 `updated`와 미리 보기는 고치지 않는다. 편집기에서 페이지를 넘기며 값을 바꿔 바로 보이는지 본다.
 7. 그 콘텐츠의 분석 문서 "수정할 파일"에 `tuning.ts`, `tuning.json` 줄을 두고, 문서에 적힌 수치가 튜닝 값이면 "기본값, 튜닝 `<페이지>`"로 적는다. 위 "콘텐츠별 페이지" 표도 고친다.
+
+## 콘텐츠 오브젝트를 편집기에 붙이는 절차 (2026-12-04)
+
+메인 페이지 책상 소품, 행성 표면 객체, 색칠 놀이 방 안 가구가 이 순서로 붙었다. 새 콘텐츠도 같다.
+
+1. **고를 것 정하기:** 정적인 오브젝트만 넣는다 (결정 C2). 걸어 다니거나 절차로 생기는 것, 게임 판·칸처럼 규칙이 정하는 배치는 뺀다. 구도·빛의 기준이라 옮기면 안 되는 것은 고르기만 되게 `placement` 없이 둔다 (메인 페이지 게임기·책상).
+2. **`objects` 페이지:** `tuning.ts`에 `kind: 'objects'` 페이지를 두고, 키를 편집 대상 id로 `transform` 값을 늘어놓는다. 놓이는 곳이 판이면 `space: 'plane'`(+ `extent`), 구 표면이면 `space: 'sphere'`다. 바꾸면 안 되는 축은 `axes`에서 뺀다 (모양 값이 크기를 정하면 `scale`을 뺀다). 재질을 바꿀 면이 있으면 같은 페이지에 `material` 값(`style: 'pbr'`, 기본 `original`)을 둔다. 기본값은 옮기기 전 상수 그대로다.
+3. **장면 파일이 있는 콘텐츠:** 값을 장면 파일에 두려면 페이지에 `store`(`{ file, saved, write }`)를 주고, 저장 경로가 그 파일 꼴을 받는지 `tools/tuning/save.mjs`를 본다 (결정 C8, 행성 `scenes/surface.json`).
+4. **편집 장면 올리기:** 보기를 만드는 `graphics/` 쪽(엔진 씬은 씬 `index.ts`)에서 `defineEditScene({ content, canvas, viewProjection, objects })`를 부르고, 치울 때 돌려받은 함수를 부른다. 편집 대상마다 `bounds()`(제 좌표 상자 + 행렬), `placement`(`{ page, key, frame() }` 또는 `{ page, key, sphere() }`), 재질이 있으면 `materials`를 준다. 엔진 씬은 `Graphics.canvas`·`viewProjection()`을 넘긴다.
+5. **바뀜 받기:** 튜닝 `onChange`(그 페이지)에서 오브젝트를 새 자리로 옮기고, 그 자리에서 계산하는 것(충돌 상자, 달린 빛, 영상 화면, 쌓기)도 함께 옮긴다. 같은 값을 그리기·충돌이 함께 읽게 한다.
+6. **테스트:** `TUNING.problems`가 빈 배열, 기본값으로 만든 자리가 옮기기 전 상수와 같다, 값을 바꾸면 따라오는 것(충돌 상자·빛)이 따라온다. 장면 파일이면 다시 쓰기 왕복을 본다.
+7. **브라우저:** 미리 보기 자리에서 `&edit&mode=objects`로 열어 목록·상자·손잡이를 보고, 값을 바꿔 따라오는지, 저장 → 다시 불러오기를 본다. 확인만 했으면 바뀐 파일은 되돌린다. 기본값이 그대로면 화면이 같으니 `updated`와 미리 보기는 고치지 않는다.
+8. **문서:** 위 "콘텐츠별 페이지" 표의 그 콘텐츠 줄, "기준 자리 바꾸기"의 지금 목록, "수정할 파일" 표, 그 콘텐츠 분석 문서를 고친다.
