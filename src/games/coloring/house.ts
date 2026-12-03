@@ -9,6 +9,8 @@
  * 좌표는 미터, y가 위, 건물 가운데가 원점이고 문은 +z 쪽 벽에 있다. 해는 -z 쪽 지평선 조금 위(건물 오른쪽 뒤)다.
  */
 
+import { TUNED } from './tuning';
+
 export type Vec3 = readonly [number, number, number];
 
 /** 기본 도형 하나. 위치·회전은 조각의 주인 자리 기준 */
@@ -28,7 +30,13 @@ export type PartGeometry =
 
 /** 어디에 붙어 움직이는지 */
 export type PartOwner =
-  | { readonly kind: 'static'; readonly position: Vec3; readonly rotationY: number }
+  | {
+      readonly kind: 'static';
+      readonly position: Vec3;
+      readonly rotationY: number;
+      /** 편집기에서 옮기는 가구면 그 자리 값의 키 (튜닝 `objects`). 그 값이 바뀌면 그리기 쪽이 메시를 옮긴다 */
+      readonly furniture?: FurnitureKey;
+    }
   | { readonly kind: 'walker'; readonly index: number }
   /** 문 경첩에 붙어 열릴 때 돈다 */
   | { readonly kind: 'door' };
@@ -175,6 +183,24 @@ export function walkerPose(walker: Walker, time: number): MoverPose {
 // ─── 칠할 조각 ──────────────────────────────────────────
 
 const at = (position: Vec3, rotationY = 0): PartOwner => ({ kind: 'static', position, rotationY });
+
+/** 편집기에서 옮기는 방 안 가구 (튜닝 `objects`의 키). 같은 키의 조각은 함께 움직인다 */
+export type FurnitureKey = keyof typeof TUNED.objects;
+export const FURNITURE_KEYS = Object.keys(TUNED.objects) as FurnitureKey[];
+
+/**
+ * 가구가 놓이는 바닥 판 → 월드 (열 우선 16개). 판 좌표 x = 월드 x, y = 월드 -z, z = 월드 y라 판 법선 둘레로 돌린 각이
+ * `rotationY`와 같다.
+ */
+export const FLOOR_FRAME: readonly number[] = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];
+
+/** 가구의 지금 자리 (바닥 위 높이 `y`) */
+export function furniturePose(key: FurnitureKey, y = 0): { position: Vec3; rotationY: number } {
+  const [x, planeY, turn] = TUNED.objects[key];
+  return { position: [x, y, -planeY], rotationY: turn };
+}
+
+const furnitureAt = (key: FurnitureKey): PartOwner => ({ kind: 'static', ...furniturePose(key), furniture: key });
 const ORIGIN = at([0, 0, 0]);
 const solids = (...list: Solid[]): PartGeometry => ({ kind: 'solids', solids: list });
 
@@ -304,10 +330,10 @@ function insideParts(): PaintPart[] {
       ),
     ),
   ];
-  const item = (name: string, group: string, geometry: PartGeometry, position: Vec3, rotationY = 0, glow = false): PaintPart => ({
+  const item = (name: string, group: string, geometry: PartGeometry, place: Vec3 | FurnitureKey, glow = false): PaintPart => ({
     name,
     geometry,
-    owner: at(position, rotationY),
+    owner: typeof place === 'string' ? furnitureAt(place) : at(place),
     group,
     inside: true,
     glow,
@@ -329,11 +355,11 @@ function insideParts(): PaintPart[] {
     }
   });
   parts.push(
-    item('rug', 'rug', solids({ box: [3.6, 0.02, 2.6], at: [0, 0.05, 0] }), [0.6, 0, 0.4]),
-    item('tableTop', 'table', solids({ box: [1.8, 0.08, 1], at: [0, 0.78, 0] }), [0.6, 0, 0.4]),
-    item('tableLegs', 'table', solids(...legs(0.8, 0.42, 0.74, 0.05)), [0.6, 0, 0.4]),
-    item('chairLeft', 'table', chair, [-0.75, 0, 0.4]),
-    item('chairRight', 'table', chair, [1.95, 0, 0.4], Math.PI),
+    item('rug', 'rug', solids({ box: [3.6, 0.02, 2.6], at: [0, 0.05, 0] }), 'rug'),
+    item('tableTop', 'table', solids({ box: [1.8, 0.08, 1], at: [0, 0.78, 0] }), 'table'),
+    item('tableLegs', 'table', solids(...legs(0.8, 0.42, 0.74, 0.05)), 'table'),
+    item('chairLeft', 'table', chair, 'chairLeft'),
+    item('chairRight', 'table', chair, 'chairRight'),
     item(
       'sofa',
       'sofa',
@@ -343,10 +369,10 @@ function insideParts(): PaintPart[] {
         { box: [0.25, 0.65, 0.95], at: [-1.5, 0.45, 0] },
         { box: [0.25, 0.65, 0.95], at: [1.5, 0.45, 0] },
       ),
-      [1.6, 0, -3.0],
+      'sofa',
     ),
-    item('cushionLeft', 'sofa', solids({ box: [1.3, 0.18, 0.7], at: [-0.68, 0.61, 0.08] }), [1.6, 0, -3.0]),
-    item('cushionRight', 'sofa', solids({ box: [1.3, 0.18, 0.7], at: [0.68, 0.61, 0.08] }), [1.6, 0, -3.0]),
+    item('cushionLeft', 'sofa', solids({ box: [1.3, 0.18, 0.7], at: [-0.68, 0.61, 0.08] }), 'sofa'),
+    item('cushionRight', 'sofa', solids({ box: [1.3, 0.18, 0.7], at: [0.68, 0.61, 0.08] }), 'sofa'),
     item(
       'bookshelf',
       'shelf',
@@ -356,13 +382,13 @@ function insideParts(): PaintPart[] {
         { box: [2, 0.03, 0.5], at: [0, 1.3, -0.24] },
         ...[0.04, 0.92, 1.77, 2.58].map((y): Solid => ({ box: [2, 0.05, 0.5], at: [0, y, 0] })),
       ),
-      [-3.2, 0, -3.35],
+      'shelf',
     ),
-    item('books', 'shelf', solids(...books), [-3.2, 0, -3.35]),
-    item('standPole', 'stand', solids({ cylinder: [0.25, 0.25, 0.05], at: [0, 0.03, 0] }, { cylinder: [0.04, 0.04, 1.7], at: [0, 0.88, 0] }), [4.0, 0, -3.0]),
-    item('standShade', 'stand', solids({ cylinder: [0.22, 0.38, 0.45], at: [0, 1.88, 0] }), [4.0, 0, -3.0], 0, true),
-    item('plantPot', 'plant', solids({ cylinder: [0.3, 0.22, 0.55], at: [0, 0.28, 0] }), [-3.9, 0, 2.8]),
-    item('plantLeaves', 'plant', solids({ blob: 0.55, at: [0, 1.05, 0] }, { blob: 0.4, at: [0.2, 1.5, 0.1] }), [-3.9, 0, 2.8]),
+    item('books', 'shelf', solids(...books), 'shelf'),
+    item('standPole', 'stand', solids({ cylinder: [0.25, 0.25, 0.05], at: [0, 0.03, 0] }, { cylinder: [0.04, 0.04, 1.7], at: [0, 0.88, 0] }), 'stand'),
+    item('standShade', 'stand', solids({ cylinder: [0.22, 0.38, 0.45], at: [0, 1.88, 0] }), 'stand', true),
+    item('plantPot', 'plant', solids({ cylinder: [0.3, 0.22, 0.55], at: [0, 0.28, 0] }), 'plant'),
+    item('plantLeaves', 'plant', solids({ blob: 0.55, at: [0, 1.05, 0] }, { blob: 0.4, at: [0.2, 1.5, 0.1] }), 'plant'),
     item('pictureFrame', 'picture', solids({ box: [2, 1.3, 0.06], at: [0, 0, 0] }), [1.6, 2.6, -Z + 0.08]),
     item('picture', 'picture', solids({ box: [1.7, 1, 0.03], at: [0, 0, 0.04] }), [1.6, 2.6, -Z + 0.08]),
     item('clock', 'clock', solids({ cylinder: [0.38, 0.38, 0.06], at: [0, 0, 0], rotation: [0, 0, Math.PI / 2] }), [-X + 0.08, 3, 0.5]),
@@ -455,13 +481,23 @@ export interface LampLight {
   readonly cone: number;
   readonly range: number;
   readonly inside: boolean;
+  /** 가구에 달린 등이면 그 가구 (자리는 가구 자리 + `position`의 높이). 가구를 옮기면 따라간다 */
+  readonly furniture?: FurnitureKey;
 }
+
+/** 스탠드 등이 바닥에서 뜬 높이 */
+const STAND_LIGHT_HEIGHT = 1.85;
 
 export const LAMP_LIGHTS: readonly LampLight[] = [
   { position: [-6.4, 3.75, 5.4], cone: 0.72, range: 9, inside: false },
   { position: [6.4, 3.75, 5.4], cone: 0.72, range: 9, inside: false },
-  { position: [4.0, 1.85, -3.0], cone: -0.35, range: 6.5, inside: true },
+  { position: furniturePose('stand', STAND_LIGHT_HEIGHT).position, cone: -0.35, range: 6.5, inside: true, furniture: 'stand' },
 ];
+
+/** 등의 지금 자리 (가구에 달린 등은 가구의 지금 자리를 따른다) */
+export function lampPosition(lamp: LampLight): Vec3 {
+  return lamp.furniture ? furniturePose(lamp.furniture, lamp.position[1]).position : lamp.position;
+}
 
 const FEATURE_PARTS: readonly { kind: FeatureKind; index: number; parts: readonly string[]; color: string }[] = [
   { kind: 'sun', index: 0, parts: ['sun'], color: 'sun' },

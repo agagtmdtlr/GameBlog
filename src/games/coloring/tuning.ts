@@ -13,8 +13,17 @@ const amount = (value: number, label: string, group?: string, max = 1, help?: st
   ({ type: 'number', default: value, min: 0, max, label, group, help }) as const;
 
 /**
+ * 방 안 가구의 기준 자리 (docs/plans/contentEditor.md 단계 6). 바닥 판 위 `[x, y, 돌린 각, 크기]`이고 판 좌표는
+ * x = 월드 x, y = 월드 -z다 (그래서 돌린 각이 three.js `rotation.y`와 같다, `house.ts`의 `FLOOR_FRAME`). 크기는 바꾸지 않는다.
+ * 기본값은 옮기기 전 `house.ts`의 상수다.
+ */
+const furniture = (x: number, y: number, turn: number, label: string) =>
+  ({ type: 'transform', space: 'plane', default: [x, y, turn, 1], extent: 5, axes: ['x', 'y', 'turn'], label }) as const;
+
+/**
  * 색칠 놀이의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
  * 색은 모두 sRGB다 (칠하기·하늘 셰이더는 sRGB를 그대로 낸다). 팔레트(`palette.ts`)와 집 모양(`house.ts`)은 넣지 않는다.
+ * 방 안 가구의 자리는 `objects` 페이지에 두고 편집기 오브젝트 모드에서 바꾼다.
  */
 export const COLORING_TUNING = defineTuning(
   'coloring',
@@ -98,6 +107,20 @@ export const COLORING_TUNING = defineTuning(
       shared: ['environment.ink'],
       params: {
         thickness: { type: 'number', default: 2.2, min: 0, max: 8, step: 0.1, label: '선 굵기 (px)' },
+      },
+    },
+    objects: {
+      label: '가구 배치',
+      kind: 'objects',
+      params: {
+        rug: furniture(0.6, -0.4, 0, '깔개'),
+        table: furniture(0.6, -0.4, 0, '탁자'),
+        chairLeft: furniture(-0.75, -0.4, 0, '왼쪽 의자'),
+        chairRight: furniture(1.95, -0.4, Math.PI, '오른쪽 의자'),
+        sofa: furniture(1.6, 3, 0, '소파'),
+        shelf: furniture(-3.2, 3.35, 0, '책장'),
+        stand: furniture(4, 3, 0, '스탠드'),
+        plant: furniture(-3.9, -2.8, 0, '화분'),
       },
     },
   },
