@@ -17,7 +17,7 @@ import { branchAssetsPending, pruneBranchAssets } from '../assets/cli.mjs';
 import { assetHome } from '../assets/paths.mjs';
 import { contentFolders } from '../test/projects.mjs';
 import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
-import { canSkipRetest, testPlan } from './scope.mjs';
+import { canSkipRetest, contentsToRefresh, testPlan } from './scope.mjs';
 import {
   BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, leaveQueue, mainRootOf, previewOf,
   readCheck, readJson, readPreview, readPreviewQueue, readQueue, readTasks, releasePreview, removeCheck, stateDir, takeTicket, topLevel,
@@ -212,6 +212,22 @@ function npmRunner(args, cwd) {
   return spawnSync('npm', args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' }).status;
 }
 
+/** check 알림용: main과 HEAD의 contents.json, 폴더의 게임·씬 id (index.ts의 id, 못 찾으면 폴더 이름) */
+function contentsLists(base, top) {
+  const read = (ref) => {
+    try {
+      return JSON.parse(tryGit(['show', `${ref}:src/home/contents.json`], top) ?? 'null');
+    } catch {
+      return null;
+    }
+  };
+  const idOf = (type, folder) => {
+    const source = tryGit(['show', `HEAD:src/${type === 'game' ? 'games' : 'content'}/${folder}/index.ts`], top) ?? '';
+    return /\bid:\s*['"]([^'"]+)['"]/.exec(source)?.[1] ?? folder;
+  };
+  return { before: read(base), after: read('HEAD'), idOf };
+}
+
 export function checkTask({
   cwd = process.cwd(),
   allowLocal = false,
@@ -239,6 +255,9 @@ export function checkTask({
   if (runner(testArgs, ctx.top) !== 0) fail('테스트가 실패했습니다');
   log('빌드: npm run build');
   if (runner(['run', 'build'], ctx.top) !== 0) fail('빌드가 실패했습니다');
+  for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) {
+    log(`알림: ${folder}(${id})를 바꿨는데 src/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/analysis/home.md "미리 보기 최신화")`);
+  }
   const record = { branch: ctx.branch, head: revParse('HEAD', ctx.top), main: base, files, plan, at: now };
   writeCheck(ctx.dir, ctx.branch, record);
   log(`통과: ${record.head.slice(0, 7)} (main ${base.slice(0, 7)} 위). 다음은 npm run task:land`);

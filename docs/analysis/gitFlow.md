@@ -1,17 +1,17 @@
 # 브랜치·병합 대기열 분석
 
 > 기준 커밋: `c9e1e3c` + `feature/merge-queue`
-> 규칙: CLAUDE.md "브랜치와 커밋", [rules/assets.md](../rules/assets.md)
+> 규칙: CLAUDE.md "작업 흐름", [rules/assets.md](../rules/assets.md)
 > 계획(완료): [plans/mergeQueue.md](../plans/mergeQueue.md). 결정 M1~M14를 이 문서에서 번호로 부른다.
 
-여러 세션이 같은 저장소에서 동시에 일한다. 세션마다 브랜치·워크트리로 나뉘고, `main` 반영(병합·푸시·정리)은 **잠금을 쓰는 명령 도구 하나**(`npm run task:*`)가 차례대로 한다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1).
+여러 세션이 같은 저장소에서 동시에 일한다. `main`에서 직접 작업하지 않고 (2026-11-21 사용자 결정), 브랜치 만들기·병합·푸시·정리는 이 도구가 차례대로 한다 (2026-12-02 사용자 요청). 세션마다 브랜치·워크트리로 나뉘고, `main` 반영(병합·푸시·정리)은 **잠금을 쓰는 명령 도구 하나**(`npm run task:*`)가 차례대로 한다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1).
 
 ## 쓰는 법 (세션)
 
 ```
 npm run task:start -- feature/<주제>     원래 폴더에서. ../GameBlog-wt/<주제>에 워크트리·브랜치·node_modules 정션
 npm run task:preview                     화면을 볼 때 자리 받기. preview_start {name: "preview"}. 남이 쓰면 기다림(종료 코드 75)
-npm run task:preview -- --release       확인이 끝나면 preview_stop 뒤 자리 돌려주기
+npm run task:preview -- --release       자리 돌려주기. preview_stop 하면 훅이 대신 한다
 npm run task:overlay -- launch --arg …   이 세션의 미리 보기 실행 설정 (원래 폴더 파일을 고치지 않는다)
 … 워크트리에서 고치고 경로를 골라 커밋 …
 npm run task:check                       백그라운드로. sync → 바뀐 곳 테스트 → build → 통과 기록
@@ -20,7 +20,7 @@ npm run task:status                      진행 중인 작업, 대기, 잠금, �
 npm run task:drop -- [브랜치] [--force]  작업 버리기
 ```
 
-명령은 모두 워크트리 안에서 돌린다 (`start`·`status`·`drop`은 원래 폴더에서도 된다). 미리 보기 최신화, `contents.json`의 `updated`, 리소스 확정 규칙은 CLAUDE.md 그대로이며, 확정 안 한 리소스는 `check`가 막는다.
+명령은 모두 워크트리 안에서 돌린다 (`start`·`status`·`drop`은 원래 폴더에서도 된다). 미리 보기 최신화, `contents.json`의 `updated`, 리소스 확정 규칙은 CLAUDE.md "콘텐츠·리소스"이며, 확정 안 한 리소스는 `check`가 막고 `updated`를 빠뜨린 콘텐츠는 `check`가 알린다.
 
 ## 파일
 
@@ -32,10 +32,11 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | `tools/git/overlay.mjs` | 세션별 로컬 기록 (`run`, `promote`), 대상 표(`TARGETS`, 지금은 `launch`) |
 | `tools/git/mergeLaunch.mjs` | `.claude/launch.json` 병합 드라이버 (설정 이름별 3방향, M10) |
 | `tools/git/cleanup.mjs` | 따로 떨어진 정리 프로세스 (명령이 워크트리 안에서 돌 때) |
-| `tools/git/guardTool.mjs` | Claude Code `PreToolUse` 가드 |
+| `tools/git/guardTool.mjs` | Claude Code `PreToolUse` 가드 (미리 보기 도구는 `PostToolUse`도) |
+| `tools/git/guardPreview.mjs` | 미리 보기 자리 훅: `preview_start` 앞 확인, `preview_stop` 뒤 돌려주기 |
 | `tools/git/setup.mjs` | git 설정 (`prepare`): 병합 드라이버 둘, `core.hooksPath=.githooks` |
 | `.githooks/reference-transaction` | git 훅: `refs/heads/main`은 `GAMEBLOG_LAND=1`인 git만 바꾼다 |
-| `.claude/settings.json` | 가드를 `Bash`·`PowerShell`·`Edit`·`Write`·`MultiEdit`·`NotebookEdit` 앞에 건다 |
+| `.claude/settings.json` | 가드를 `Bash`·`PowerShell`·`Edit`·`Write`·`MultiEdit`·`NotebookEdit`·`preview_start` 앞에, `preview_stop` 뒤에 건다 |
 | `.claude/launch.json` | 고정 항목: `gameblog`(25173), `gameblog-dev-alt`(25174), `gameblog-production`(4173), `preview`(25180) |
 | `tools/dev/slot.mjs` | 미리 보기 자리 실행기 |
 | `tools/dev/namespace.mjs`, `src/lib/storage/namespace.ts` | 브라우저 저장소 이름 공간 (M13) |
@@ -62,7 +63,9 @@ cleanup.log           따로 떨어진 정리의 결과
 
 **sync**: 커밋 안 한 변경이 있으면 멈춤 → fetch → 최신 `main`(원래 폴더가 뒤처졌으면 `origin/main`)을 브랜치로 병합. 부딪히면 그대로 두고 파일을 알리며 `conflicts.log`에 적는다 (세션이 풀고 커밋한 뒤 다시). 그다음 정션 맞추기(M14), 진행 중인 다른 브랜치와 `merge-tree`로 미리 합쳐 부딪힐 파일을 알린다 (막지 않는다).
 
-**check**: `sync` → 바뀐 파일(`main..HEAD`)로 범위 계산 → 반영 안 한 `promote`가 있으면 실패 (M11) → 이 브랜치 리소스 자리에 확정 안 한 파일이 있으면 실패 (사용자가 남기기로 하면 `--allow-local`) → 테스트 → `npm run build` → 통과 기록.
+**check**: `sync` → 바뀐 파일(`main..HEAD`)로 범위 계산 → 반영 안 한 `promote`가 있으면 실패 (M11) → 이 브랜치 리소스 자리에 확정 안 한 파일이 있으면 실패 (사용자가 남기기로 하면 `--allow-local`) → 테스트 → `npm run build` → 바뀐 게임·콘텐츠 폴더인데 `src/home/contents.json`의 그 `updated`가 그대로면 알림 (막지 않는다. 보이는 모습·놀이가 바뀌었는지는 세션이 판단, id는 폴더 `index.ts`의 `id`) → 통과 기록.
+
+테스트는 바뀐 곳만 돌린다 (2026-11-28 사용자 결정, 게임·콘텐츠는 서로 독립이다). 손으로 돌릴 때도 같은 표를 따른다. 이름 목록은 `npm run test:only`가 보여 주고, `test:only`는 저장소 검사(`layers`, `repo`)도 늘 함께 돌린다.
 
 | 바뀐 곳 | 테스트 |
 |---|---|
@@ -106,9 +109,9 @@ cleanup.log           따로 떨어진 정리의 결과
 
 - **받기:** `task:preview`가 `preview.lock`을 잠깐 잡고 `preview/owner.json`을 본다. 비었거나, 이미 내 자리거나, 넘겨받을 수 있으면 받는다. 아니면 미리 보기 번호표(`preview-queue.json`)를 받고 "N번째"를 알린 뒤 종료 코드 75로 끝난다. 조금 뒤 다시 친다 (15분 안 다시 오지 않은 번호표는 버린다). 자리가 나면 번호표 맨 앞 브랜치가 받는다.
 - **넘겨받기:** 주인 워크트리가 디스크에 없거나, 주인 서버가 꺼진 채 10분(`PREVIEW_IDLE_MS`)이 지났으면 기다리던 다음 브랜치가 받는다. "꺼진 지 얼마"는 주인 기록의 `seen`(받은 때, 실행기가 서버를 띄운 때, 누군가 `task:preview` 때 서버가 켜진 것을 본 때)으로 잰다.
-- **쥐는 동안:** 확인하는 동안만이다. 끝나면 `preview_stop` 뒤 `task:preview -- --release`로 돌려준다 (서버가 켜져 있으면 거절). `land`·`drop`도 돌려주고 번호표를 버린다 (서버가 켜져 있으면 정리를 미룬다).
+- **쥐는 동안:** 확인하는 동안만이다. 끝나면 `preview_stop` 한다. `PostToolUse` 훅이 이 세션이 받은 자리면 `--release`와 같이 돌려준다 (손으로는 `task:preview -- --release`, 서버가 켜져 있으면 거절). `land`·`drop`도 돌려주고 번호표를 버린다 (서버가 켜져 있으면 정리를 미룬다).
 - **실행:** `preview` 항목은 원래 폴더에서 `node tools/dev/slot.mjs`를 부른다. 실행기는 자리 주인 → 그 브랜치 기록을 따라가, **그 워크트리를 작업 폴더로** 그 워크트리의 `node_modules/vite/bin/vite.js`를 `<기록 인자> <명령 인자> --port 25180 --strictPort`로 띄운다. 환경 변수는 `{ 기록, 지금 환경, GAMEBLOG_BRANCH: <브랜치> }`. 그래서 워크트리의 설정·플러그인이 쓰이고 튜닝 저장·리소스가 그 워크트리·브랜치 자리로 간다. 띄울 때 첫 줄에 `preview: <브랜치> (<워크트리>)`를 찍는다.
-- **남의 화면을 보지 않게:** 자리를 넘겨받은 뒤 옛 주인이 `preview_start`만 하면 새 주인의 화면이 뜬다. 그래서 `preview_start` 직전에는 늘 `task:preview`를 친다. 빈 자리를 부르면 실행기가 안내하고 끝난다.
+- **남의 화면을 보지 않게:** 자리를 넘겨받은 뒤 옛 주인이 `preview_start`만 하면 새 주인의 화면이 뜬다. 그래서 `preview_start` 직전에는 늘 `task:preview`를 친다. `PreToolUse` 훅(`guardPreview.mjs`)이 대화 기록(`transcript_path`)에서 이 세션의 마지막 `task:preview` 명령과 그 폴더(`cd`·`Set-Location`을 따라감)를 찾아, 그것이 받기가 아니거나 지금 자리 주인의 워크트리가 아니면 `preview_start {name: "preview"}`를 막는다. 다른 이름의 `preview_start`(원래 폴더 25173 등)는 두고, 기록을 읽지 못하면 막지 않는다. 빈 자리를 부르면 실행기도 안내하고 끝난다.
 - **브라우저 저장소:** 같은 출처(`localhost:25180`)를 여러 브랜치가 차례로 쓰지만, 작업 브랜치 서버는 열쇠에 브랜치 이름 공간을 붙여 섞이지 않는다 (M13).
 - 개발 서버 모드만이다. 개발 서버는 리소스를 같은 출처 `/__assets/`로 내주어 R2 CORS를 고칠 필요가 없다. 빌드 결과 미리 보기는 원래 폴더 4173만 쓴다 (4173은 R2 CORS 정책에 있어 옮기지 않았다. 옮기려면 사용자가 R2 CORS에 새 출처를 먼저 더한다).
 
@@ -167,6 +170,9 @@ cleanup.log           따로 떨어진 정리의 결과
 | Bash·PowerShell | 정션이 걸린 워크트리에서 `npm`·`pnpm`·`yarn`의 `install`·`i`·`add`·`ci`·`uninstall`·`remove`·`update` 등 |
 | Bash·PowerShell | 정션이 걸린 워크트리의 `git worktree remove` (원래 폴더의 `node_modules`가 지워진다. `task:drop`을 쓴다) |
 | Edit·Write·MultiEdit·NotebookEdit | 원래 폴더 안의 파일 (`.assets/local/@<브랜치>/`만 예외) |
+| Edit·Write·MultiEdit·NotebookEdit | 어느 워크트리에서든 `.claude/launch.json` (`task:overlay`를 쓴다) |
+| `preview_start` (`name: "preview"`) | 이 세션이 받은 자리가 아닐 때 (위 "미리 보기 자리") |
+| `preview_stop` 뒤 (`PostToolUse`) | 막지 않고, 이 세션이 받은 자리면 돌려준다 |
 
 명령은 `&&`·`||`·`;`·`|`·줄바꿈으로 나누고, `cd`·`Set-Location`·`pushd`와 `git -C`로 폴더를 따라간다 (`/d/…`는 `D:/…`로). 문자열을 보고 고르는 방식이라 빠져나갈 수 있다. 실수를 일찍 알리는 장치이고 보장은 git 훅이 한다. 원래 폴더는 훅 입력의 `cwd`에서 `git rev-parse --git-common-dir`로 찾는다.
 
@@ -177,4 +183,4 @@ cleanup.log           따로 떨어진 정리의 결과
 
 ## 테스트
 
-`gitflow` 프로젝트: `state.test.mjs`(이름 꼴, 잠금 다툼·죽은 pid·오래된 잠금, 번호표, 자리), `scope.test.mjs`(범위·생략 규칙 사례), `overlay.test.mjs`(겹쳐 쓰기 차례, `promote`가 워크트리 파일만 고침), `mergeLaunch.test.mjs`(이름별 병합, git이 부르는 꼴), `guardTool.test.mjs`(막을 것·둘 것 사례 표), `hooks.test.mjs`(임시 저장소에서 훅), `task.test.mjs`(임시 저장소 + 맨 원격: start, check 범위·실패, land 거절·차례·잠금 대기·생략·다시 check, sync 충돌, 원래 폴더 변경 겹침, 도구 밖 커밋 따라잡기, drop). `shared`: `tools/dev/slot.test.mjs`, `tools/dev/namespace.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`(main 거절).
+`gitflow` 프로젝트: `state.test.mjs`(이름 꼴, 잠금 다툼·죽은 pid·오래된 잠금, 번호표, 자리), `scope.test.mjs`(범위·생략 규칙 사례), `overlay.test.mjs`(겹쳐 쓰기 차례, `promote`가 워크트리 파일만 고침), `mergeLaunch.test.mjs`(이름별 병합, git이 부르는 꼴), `guardTool.test.mjs`(막을 것·둘 것 사례 표), `guardPreview.test.mjs`(대화 기록에서 자리 받은 폴더 찾기, 막기·돌려주기 판단), `hooks.test.mjs`(임시 저장소에서 훅), `task.test.mjs`(임시 저장소 + 맨 원격: start, check 범위·실패, land 거절·차례·잠금 대기·생략·다시 check, sync 충돌, 원래 폴더 변경 겹침, 도구 밖 커밋 따라잡기, drop). `shared`: `tools/dev/slot.test.mjs`, `tools/dev/namespace.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`(main 거절).

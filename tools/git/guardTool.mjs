@@ -7,6 +7,8 @@
 // - node_modules가 원래 폴더의 연결(junction)인 워크트리에서 npm install류 (원래 폴더의 패키지가 바뀐다)
 // - node_modules가 연결인 워크트리의 git worktree remove (연결을 따라가 원래 폴더의 node_modules가 지워진다)
 // - 원래 폴더 안 파일의 Edit·Write (`.assets/local/@<브랜치>/`는 제외)
+// - 어느 워크트리에서든 `.claude/launch.json`의 Edit·Write (세션별 설정은 npm run task:overlay)
+// - 미리 보기 자리: preview_start 앞 확인, preview_stop 뒤 돌려주기 (guardPreview.mjs, PostToolUse로도 부른다)
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -88,6 +90,9 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
     const file = input.file_path ?? input.notebook_path;
     if (!file || !mainRoot) return null;
     const path = toPath(file, cwd);
+    if (/[\\/]\.claude[\\/]launch\.json$/i.test(path)) {
+      return `.claude/launch.json은 손으로 고치지 않습니다. 이 세션만의 실행 설정은 npm run task:overlay -- launch --arg <값> --env <이름=값>, 모두가 쓸 항목은 --promote '<JSON>' 뒤 task:overlay -- promote (docs/analysis/gitFlow.md "세션별 로컬 기록")`;
+    }
     if (!inMain(path)) return null;
     const rel = relative(mainRoot, path).split('\\').join('/');
     if (/^\.assets\/local\/@[^/]+\//.test(rel)) return null;
@@ -160,9 +165,27 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   const cwd = payload.cwd || process.cwd();
   const mainRoot = mainRootFor(cwd) ?? (process.env.CLAUDE_PROJECT_DIR ? mainRootFor(process.env.CLAUDE_PROJECT_DIR) : null);
-  const reason = checkTool({ ...payload, cwd }, { mainRoot });
-  if (reason) {
-    process.stderr.write(`${reason}\n`);
-    process.exit(2);
+  if (/preview_(start|stop)$/.test(String(payload.tool_name ?? ''))) {
+    // guardPreview가 이 파일을 불러 쓰므로 최상위 await 없이 부른다 (순환 import가 멈추지 않게).
+    import('./guardPreview.mjs')
+      .then(({ handlePreviewHook }) => handlePreviewHook(payload, mainRoot))
+      .catch(() => null)
+      .then((result) => {
+        if (result?.block) {
+          process.stderr.write(`${result.block}\n`);
+          process.exit(2);
+        }
+        if (result?.note) {
+          const hookEventName = payload.hook_event_name ?? 'PostToolUse';
+          process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: result.note } }));
+        }
+        process.exit(0);
+      });
+  } else {
+    const reason = checkTool({ ...payload, cwd }, { mainRoot });
+    if (reason) {
+      process.stderr.write(`${reason}\n`);
+      process.exit(2);
+    }
   }
 }
