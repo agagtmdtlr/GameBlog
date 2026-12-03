@@ -87,18 +87,19 @@ const TURN_LIMIT = 2 * Math.PI;
 
 /**
  * 오브젝트가 처음 놓이는 기준 자리 (docs/plans/contentEditor.md "5.3", 결정 C2). 값은 **놓이는 공간**의 수 넷
- * `[x, y, turn, scale]`이다. 지금 공간은 판 위(`plane`) 하나다: 판 좌표의 x·y, 판 법선 둘레로 돌린 각(rad, 시계 반대), 고른 크기.
- * 판(놓이는 공간 → 월드)은 콘텐츠가 편집 대상(`lib/editable`의 `placement.frame()`)으로 밝힌다.
+ * `[x, y, turn, scale]`이다.
+ * - 판 위(`plane`): 판 좌표의 x·y, 판 법선 둘레로 돌린 각(rad, 시계 반대), 고른 크기. 판은 콘텐츠가 편집 대상(`lib/editable`의 `placement.frame()`)으로 밝힌다.
+ * - 구 표면(`sphere`, 단계 5): 위도(°, ±90)·경도(°, ±180), 표면 법선 둘레로 돌린 방향(rad, 0이면 위도 90 쪽), 고른 크기. 구는 `placement.sphere()`로 밝힌다.
  * 편집기는 셰이더 페이지 대신 오브젝트 모드에서 이 값을 바꾼다 (`kind: 'objects'` 페이지에 둔다).
  */
 export interface TransformParam extends ParamBase {
   type: 'transform';
-  space: 'plane';
+  space: 'plane' | 'sphere';
   default: readonly [number, number, number, number];
   /** 바꿀 수 있는 축. 없으면 넷 다. 빠진 축은 늘 기본값이다 */
   axes?: readonly TransformAxis[];
-  /** x·y가 갈 수 있는 거리 (판 가운데에서 ±) */
-  extent: number;
+  /** 판 위에서 x·y가 갈 수 있는 거리 (판 가운데에서 ±). 판 위(`plane`)에만 쓰고 꼭 있어야 한다 */
+  extent?: number;
   /** 크기 범위. 없으면 0.25~4 */
   scale?: readonly [number, number];
 }
@@ -131,8 +132,23 @@ export interface ShaderPage {
    * 없으면 셰이더 페이지다.
    */
   kind?: 'objects';
+  /**
+   * 이 페이지의 값을 `tuning.json` 대신 콘텐츠의 다른 파일에 둔다 (결정 C8, 행성 장면 파일 `scenes/surface.json` 같은 것).
+   * 저장된 값은 콘텐츠가 그 파일을 읽어 넘기고, 저장할 때는 `write`가 만든 내용을 그 파일에 쓴다.
+   */
+  store?: PageStore;
   /** 키 순서가 패널과 저장 파일의 순서다. */
   params: Record<string, Param>;
+}
+
+/** 페이지 값을 따로 두는 파일 (`ShaderPage.store`) */
+export interface PageStore {
+  /** 저장소 기준 경로 (예: `src/content/planet/scenes/surface.json`). 저장 경로가 받는 꼴이어야 한다 (`tools/tuning/save.mjs`) */
+  readonly file: string;
+  /** 그 파일에 지금 적힌 이 페이지의 값 (키 → 값) */
+  readonly saved: Readonly<Record<string, unknown>>;
+  /** 이 페이지의 값을 넣은 파일 전체 내용 (JSON으로 쓸 객체). 잘못된 값이면 예외를 던진다 */
+  write(values: Readonly<Record<string, Value>>): unknown;
 }
 
 /** 페이지 id → 페이지. 넣은 순서가 패널에서 넘기는 순서다. */
@@ -208,9 +224,9 @@ export function assertParam(name: string, param: Param): void {
       if (param.options.length === 0 || !param.options.includes(param.default)) fail('기본값이 고를 것에 없다');
       return;
     case 'transform': {
-      if (param.space !== 'plane') fail(`모르는 공간 ${String((param as { space: unknown }).space)}`);
+      if (param.space !== 'plane' && param.space !== 'sphere') fail(`모르는 공간 ${String((param as { space: unknown }).space)}`);
       if (param.default.length !== 4 || !param.default.every(Number.isFinite)) fail('기본값은 수 4개 [x, y, turn, scale]여야 한다');
-      if (!(param.extent > 0)) fail('extent는 0보다 커야 한다');
+      if (param.space === 'plane' && !((param.extent ?? 0) > 0)) fail('판 위 자리의 extent는 0보다 커야 한다');
       const [lo, hi] = param.scale ?? SCALE_RANGE;
       if (!(lo > 0 && lo < hi)) fail('크기 범위는 0 < 최소 < 최대여야 한다');
       if (param.axes && (param.axes.length === 0 || param.axes.some((axis) => !TRANSFORM_AXES.includes(axis)))) fail('axes는 x, y, turn, scale 중 하나 이상이다');
@@ -239,15 +255,16 @@ export function listProblem(param: ListParam, list: readonly string[]): string |
 /** 축 하나를 바꿀 수 있는지 */
 export const transformAxisEditable = (param: TransformParam, axis: TransformAxis): boolean => !param.axes || param.axes.includes(axis);
 
-/** 기준 자리 값을 범위에 맞춘다: x·y는 ±extent, 돌린 각은 ±2π, 크기는 범위, 바꿀 수 없는 축은 기본값 */
+/** 기준 자리 값을 범위에 맞춘다: x·y는 ±extent(구 표면은 위도 ±90·경도 ±180), 돌린 각은 ±2π, 크기는 범위, 바꿀 수 없는 축은 기본값 */
 function coerceTransform(param: TransformParam, raw: unknown): { value?: Value; problem?: string } {
   if (!Array.isArray(raw) || raw.length !== 4 || !raw.every((c) => typeof c === 'number' && Number.isFinite(c))) {
     return { problem: '수 4개 [x, y, turn, scale]가 아니다' };
   }
   const [lo, hi] = param.scale ?? SCALE_RANGE;
+  const extent = param.extent ?? 0;
   const limits: readonly (readonly [number, number])[] = [
-    [-param.extent, param.extent],
-    [-param.extent, param.extent],
+    param.space === 'sphere' ? [-90, 90] : [-extent, extent],
+    param.space === 'sphere' ? [-180, 180] : [-extent, extent],
     [-TURN_LIMIT, TURN_LIMIT],
     [lo, hi],
   ];

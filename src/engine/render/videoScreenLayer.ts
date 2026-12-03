@@ -87,7 +87,7 @@ export class YouTubeScreen {
 export class VideoScreenLayer {
   private readonly css = new CSS3DRenderer();
   private readonly scene = new Scene();
-  private readonly screens: { object: CSS3DObject; center: Vector3; normal: Vector3 }[] = [];
+  private readonly screens: { screen: YouTubeScreen; object: CSS3DObject; center: Vector3; normal: Vector3 }[] = [];
   private readonly toCamera = new Vector3();
   private readonly forward = new Vector3();
 
@@ -103,15 +103,28 @@ export class VideoScreenLayer {
     const heightPx = Math.round((IFRAME_WIDTH_PX * place.height) / place.width);
     const screen = new YouTubeScreen(videoId, IFRAME_WIDTH_PX, heightPx);
     const object = new CSS3DObject(screen.element);
+    object.matrixAutoUpdate = false;
+    const entry = { screen, object, center: new Vector3(), normal: new Vector3() };
+    this.place(entry, place);
+    this.scene.add(object);
+    this.screens.push(entry);
+    return screen;
+  }
+
+  /** 더한 영상 화면을 새 자리로 옮긴다 (편집기에서 텔레비전을 옮길 때). 크기는 처음 그대로다 */
+  move(screen: YouTubeScreen, place: VideoScreenPlacement): void {
+    const entry = this.screens.find((s) => s.screen === screen);
+    if (entry) this.place(entry, place);
+  }
+
+  private place(entry: { object: CSS3DObject; center: Vector3; normal: Vector3 }, place: VideoScreenPlacement): void {
     const s = place.width / IFRAME_WIDTH_PX;
     const right = new Vector3(...place.right).multiplyScalar(s);
     const up = new Vector3(...place.up).multiplyScalar(s);
-    const normal = new Vector3(...place.normal);
-    object.matrixAutoUpdate = false;
-    object.matrix.copy(new Matrix4().makeBasis(right, up, normal).setPosition(...place.center));
-    this.scene.add(object);
-    this.screens.push({ object, center: new Vector3(...place.center), normal });
-    return screen;
+    entry.normal.set(...place.normal);
+    entry.center.set(...place.center);
+    entry.object.matrix.copy(new Matrix4().makeBasis(right, up, entry.normal).setPosition(...place.center));
+    entry.object.matrixWorldNeedsUpdate = true;
   }
 
   /** 영상 화면을 모두 뗀다. 장면에서 빠진 CSS3D 객체는 iframe도 문서에서 뗀다. */

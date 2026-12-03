@@ -1,17 +1,38 @@
 import { add, length, scale, sub, type Vec3 } from '../../engine/math';
 import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
 import type { Graphics } from '../../engine/render/graphics';
+import type { YouTubeScreen } from '../../engine/render/videoScreenLayer';
 import { assetUrl } from '../../lib/assets/assetUrl';
+import { defineEditScene, type Bounds, type EditableObject } from '../../lib/editable';
 import { CameraRig } from '../common/cameraRig';
 import { defineCharacterMeshes } from '../common/character/characterGraphics';
 import { PLANET_BILLBOARD_IMAGES } from './graphics/billboardImages';
 import { BubbleLayer } from './graphics/bubbleLayer';
 import { definePlanetMeshes } from './graphics/meshes';
-import { SURFACE_OBJECTS, tvVideoScreen, videoVolume } from './objects/surfaceScene';
+import { onSurfaceObjectMoved, SURFACE_OBJECTS, tvVideoScreen, videoVolume, type SurfaceObject } from './objects/surfaceScene';
+import { SURFACE_LABELS } from './objects/surfaceSceneFile';
 import { TERRAIN } from './objects/terrain';
 import { PLANET } from './planet';
 import { drawSkyboxFaces } from './shapes/skybox';
 import { World } from './world';
+
+/** 표면 객체의 편집 대상: 경계는 충돌 상자(제 좌표 상자 + 축 행렬), 자리는 튜닝 `objects`의 구 표면 값 */
+function editableSurfaceObject(o: SurfaceObject): EditableObject {
+  return {
+    id: o.id,
+    label: SURFACE_LABELS[o.id] ?? o.id,
+    group: '표면 객체',
+    bounds: (): Bounds => {
+      const { center, axes, halfExtents } = o.box;
+      return {
+        min: [-halfExtents[0], -halfExtents[1], -halfExtents[2]],
+        max: [...halfExtents],
+        matrix: [...axes[0], 0, ...axes[1], 0, ...axes[2], 0, ...center, 1],
+      };
+    },
+    placement: { page: 'objects', key: o.id, sphere: () => PLANET },
+  };
+}
 
 /**
  * 작은 행성 위를 걸어 다니는 씬. 해·위성·인공위성·비눗방울 띠·별이 떠 있고, 표면에 기차와 텔레비전이 있다.
@@ -28,8 +49,10 @@ class PlanetScene implements SceneInstance {
   private readonly world = new World();
   private readonly camera = new CameraRig(this.world.player.position, PLANET.center, TERRAIN);
   private readonly bubbles = new BubbleLayer();
-  private readonly videoScreens: { center: Vec3; player: { setVolume(volume: number): void } }[];
+  private readonly videoScreens: { id: string; center: Vec3; player: YouTubeScreen }[];
   private direction: Vec3 = [0, 0, 0];
+  /** 편집기 연결을 뗀다 (씬을 치울 때) */
+  private readonly stopEditing: (() => void)[] = [];
 
   readonly debug = { world: this.world, camera: this.camera };
 
@@ -46,8 +69,30 @@ class PlanetScene implements SceneInstance {
     // 텔레비전 화면의 YouTube 영상. 음소거로 재생하다가 플레이 중에 가까이 가면 소리가 난다.
     this.videoScreens = SURFACE_OBJECTS.flatMap((o) => {
       const place = tvVideoScreen(o);
-      return place ? [{ center: place.center, player: graphics.addVideoScreen(place.youtube, 'tvScreen', place.model, place) }] : [];
+      return place ? [{ id: o.id, center: place.center, player: graphics.addVideoScreen(place.youtube, 'tvScreen', place.model, place) }] : [];
     });
+
+    // 편집기 오브젝트 모드 (docs/plans/contentEditor.md 단계 5): 표면 객체를 고르고 표면을 따라 옮긴다.
+    // 자리는 튜닝 `objects`(장면 파일에 저장)이고, 바뀌면 `surfaceScene.ts`가 상자·충돌을 옮긴 뒤 여기서 영상 화면을 옮긴다.
+    this.stopEditing.push(
+      onSurfaceObjectMoved((o) => {
+        const screen = this.videoScreens.find((s) => s.id === o.id);
+        const place = tvVideoScreen(o);
+        if (!screen || !place) return;
+        screen.center = place.center;
+        graphics.moveVideoScreen(screen.player, place.model, place);
+      }),
+      defineEditScene({
+        content: 'planet',
+        canvas: () => graphics.canvas,
+        viewProjection: () => graphics.viewProjection(),
+        objects: () => SURFACE_OBJECTS.map(editableSurfaceObject),
+      }),
+    );
+  }
+
+  dispose(): void {
+    for (const stop of this.stopEditing.splice(0)) stop();
   }
 
   applyControls({ forward, strafe, lookX, lookY }: Controls): void {
