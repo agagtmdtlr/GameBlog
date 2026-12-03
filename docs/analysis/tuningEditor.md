@@ -145,7 +145,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 | 행성 산책 (`planet`) | `src/content/planet/tuning.json`, 표면 객체 배치는 `scenes/surface.json` | 환경 (공용), 툰 (엔진), 비눗방울 (값 32개), 표면 객체 배치(`objects`: 텔레비전·로켓의 위도·경도·방향, 장면 파일에 저장, 오브젝트 모드에서 바꿈) | [terrain.md](terrain.md), [sun.md](sun.md), [bubbles.md](bubbles.md), [surfaceScene.md](surfaceScene.md) |
 | 뱀 (`snake`) | `src/games/snake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용) | [snake.md](snake.md) |
 | 타워 뱀 (`tower-snake`) | `src/games/towerSnake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용), 사거리 원, 번개·터짐 (three.js 기본) | [towerSnake.md](towerSnake.md) |
-| 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용) | [coloring.md](coloring.md) |
+| 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용), 가구 배치(`objects`: 방 안 가구 여덟의 바닥 판 자리, 오브젝트 모드에서 바꿈) | [coloring.md](coloring.md) |
 | 룰렛 체스 (`chess`) | `src/games/chess/tuning.json` | 환경 (공용), 툰 (three.js MeshToonMaterial), 외곽선 (뒷면 껍데기) | [chess.md](chess.md) |
 | 메인 페이지 (`home`) | `src/home/handheld/tuning.json` | 오브젝트 배치(`objects`: 잡지·옛 키보드·디스크 무더기의 기준 자리와 잡지 표지·종이 옆면, 키보드 몸통·키캡 재질, 오브젝트 모드에서 바꿈), 후처리 순서, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡·젖은 렌즈·필름 룩(체인에 더하면 쓰임, 처음에는 꺼짐) | [home.md](home.md) |
 | 2048 (`2048`) | 없음 | 셰이더 없음(DOM). 편집기를 열면 "페이지 없음" | [game2048.md](game2048.md) |
@@ -185,7 +185,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 
 ### 기준 자리 바꾸기 (2026-12-03)
 
-편집 대상이 `placement`(튜닝의 `transform` 값과 놓이는 판)를 밝힌 것은 고르면 정보 아래에 자리 칸이 나온다. 지금은 메인 페이지의 잡지·옛 키보드·디스크 무더기다 (게임기·책상은 구도와 빛의 기준이라, 탁상 시계는 화면 크기마다 자리를 고르므로 옮기지 않는다. 고르기만 된다).
+편집 대상이 `placement`(튜닝의 `transform` 값과 놓이는 판)를 밝힌 것은 고르면 정보 아래에 자리 칸이 나온다. 지금은 메인 페이지의 잡지·옛 키보드·디스크 무더기, 행성의 텔레비전·로켓(구 표면, 아래), 색칠 놀이 방 안 가구(2026-12-04, 바닥 판, [coloring.md](coloring.md))다 (게임기·책상은 구도와 빛의 기준이라, 탁상 시계는 화면 크기마다 자리를 고르므로 옮기지 않는다. 고르기만 된다).
 
 - **끌기:** 고른 것의 상자 위를 눌러 끌면 지금 도구로 바꾼다. **옮기기 `W`** 는 누른 점이 판 위에서 움직인 만큼, **돌리기 `E`** 는 기준 자리 둘레로 돈 각만큼, **크기 `R`** 는 기준 자리에서 멀어진 비만큼. `Shift`는 격자 맞춤(0.05, 15°, 0.05). 끄는 동안 값이 바로 들어가 화면이 따라온다. 판 좌표로 계산하므로 기울어진 책상 위에서도 책상 면을 따라 움직인다 (`place.ts`의 `planeHit`, `dragPlacement`).
 - **손잡이 그림:** 기준 자리에 판 위 x축(빨강)·y축(초록) 화살표와 돌리기 고리(하늘색)를 겹 캔버스에 그리고, 지금 도구를 밝게 그린다. 크기 도구는 점선 네모, 돌리기·크기를 끄는 동안 기준 자리에서 누른 점까지 점선.

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { placementFrame } from '../../lib/editable';
+import { COLORING_TUNING } from './tuning';
 import {
   CAMERA_RADIUS,
   DOOR,
@@ -6,8 +8,11 @@ import {
   doorRegion,
   DOORWAY,
   featureComplete,
+  FLOOR_FRAME,
+  FURNITURE_KEYS,
   houseFeatures,
   LAMP_LIGHTS,
+  lampPosition,
   lampFlicker,
   HOUSE,
   houseParts,
@@ -328,5 +333,56 @@ describe('색칠 기록', () => {
     expect(again.restore([0, 0])).toBe(false);
     expect(again.restore([0, 9, 0])).toBe(false);
     expect(again.filledCount).toBe(1);
+  });
+});
+
+describe('방 안 가구 자리 (편집기)', () => {
+  const parts = houseParts();
+  const owner = (name: string) => {
+    const o = parts.find((part) => part.name === name)?.owner;
+    if (o?.kind !== 'static') throw new Error(`${name}이 없거나 고정 조각이 아니다`);
+    return o;
+  };
+
+  it('기본 자리가 옮기기 전 상수와 같다', () => {
+    const before: Record<string, [number, number, number, number]> = {
+      rug: [0.6, 0, 0.4, 0],
+      tableTop: [0.6, 0, 0.4, 0],
+      tableLegs: [0.6, 0, 0.4, 0],
+      chairLeft: [-0.75, 0, 0.4, 0],
+      chairRight: [1.95, 0, 0.4, Math.PI],
+      sofa: [1.6, 0, -3, 0],
+      cushionLeft: [1.6, 0, -3, 0],
+      bookshelf: [-3.2, 0, -3.35, 0],
+      books: [-3.2, 0, -3.35, 0],
+      standPole: [4, 0, -3, 0],
+      standShade: [4, 0, -3, 0],
+      plantPot: [-3.9, 0, 2.8, 0],
+      plantLeaves: [-3.9, 0, 2.8, 0],
+    };
+    for (const [name, [x, y, z, rotationY]] of Object.entries(before)) {
+      const o = owner(name);
+      expect([...o.position, o.rotationY], name).toEqual([x, y, z, rotationY]);
+      expect(o.furniture, name).toBeDefined();
+    }
+    expect(lampPosition(LAMP_LIGHTS[2])).toEqual([4, 1.85, -3]);
+    expect(FURNITURE_KEYS).toHaveLength(8);
+  });
+
+  it('바닥 판 좌표 → 월드: (x, y) → (x, 0, -y), 판 법선 둘레 돌린 각 = rotation.y', () => {
+    const frame = placementFrame(FLOOR_FRAME, [1, 2, Math.PI / 2, 1]);
+    expect(frame.slice(12, 15)).toEqual([1, 0, -2]);
+    // rotation.y = π/2면 +x가 -z로 간다
+    [0, 0, -1].forEach((c, i) => expect(frame[i]).toBeCloseTo(c, 9));
+  });
+
+  it('스탠드를 옮기면 달린 등도 따라간다', () => {
+    COLORING_TUNING.set('objects', 'stand', [-1, 2, 0, 1]);
+    try {
+      expect(lampPosition(LAMP_LIGHTS[2])).toEqual([-1, 1.85, -2]);
+    } finally {
+      COLORING_TUNING.resetToSaved('objects', 'stand');
+    }
+    expect(lampPosition(LAMP_LIGHTS[2])).toEqual([4, 1.85, -3]);
   });
 });

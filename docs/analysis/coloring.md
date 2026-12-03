@@ -76,13 +76,13 @@ git log --oneline f925b71..HEAD -- src/games src/main.ts
 |---|---|---|
 | `index.ts` | `coloringGame`. 화면 만들기, 입력(누르기·끌기·두 손가락·휠·키), 일시 정지, 문 열기와 드나들기(미끄러지기), 진행·클리어, 힌트, 개발용 `window.__coloring` | DOM |
 | `voice.ts` | 사람 목소리: 음절 만들기(`babble`)와 Web Audio 재잘거림(`Voice`) | 오디오 |
-| `house.ts` | 집 배치: 조각 재질(`Surface`, `SURFACE_RULES`, `surfaceOf`), 건물·방·문 크기(`HOUSE`, `ROOM`, `DOOR`), 문 열림 곡선(`doorOpenness`), 마당을 도는 사람(`WALKERS`, `walkerPose`), 칠할 조각 목록(`houseParts`), 문 영역(`doorRegion`), 카메라를 막는 벽(`houseWalls`, `insideWall`), 방 안 판정(`inRoom`), 드나드는 길(`DOORWAY`), 살아나는 물체(`houseFeatures`, `featureComplete`, `LAMP_LIGHTS`, `lampFlicker`) | 없음 |
+| `house.ts` | 집 배치: 조각 재질(`Surface`, `SURFACE_RULES`, `surfaceOf`), 건물·방·문 크기(`HOUSE`, `ROOM`, `DOOR`), 문 열림 곡선(`doorOpenness`), 마당을 도는 사람(`WALKERS`, `walkerPose`), 칠할 조각 목록(`houseParts`), 문 영역(`doorRegion`), 카메라를 막는 벽(`houseWalls`, `insideWall`), 방 안 판정(`inRoom`), 드나드는 길(`DOORWAY`), 살아나는 물체(`houseFeatures`, `featureComplete`, `LAMP_LIGHTS`, `lampPosition`, `lampFlicker`), 방 안 가구 자리(`FURNITURE_KEYS`, `furniturePose`, 바닥 판 `FLOOR_FRAME`) | 없음 |
 | `freeCamera.ts` | 자유 시점 카메라 상태(위치, yaw, pitch), 돌리기·움직이기·범위·벽 충돌 | 없음 |
 | `palette.ts` | 판마다의 색 묶음(`randomPalette`), HSL → sRGB | 없음 |
 | `coloringState.ts` | 한 판의 상태: 다음 색(`nextColor`), 칠할 수 있는지(`canPaint`, 칠한 조각은 잠김), 칠하기(`paint`), 진행, 완성, 저장·되돌리기(`snapshot`, `restore`) | 없음 |
 | `records.ts` | 기록 모양(누적 수치·판 기록·하다 만 판), 누적 계산, 저장된 값 검사(`COLORING_RECORDS`) | 없음 |
-| `graphics/houseView.ts` | three.js 그리기: 조각 지오메트리(기본 도형 합치기), 칠하기·하늘·테두리 재질, 사람 움직이기, 문 경첩 돌리기, 그림자 지도, 조명 빛과 빛줄기, 사람 눈, 누르기(광선), 색종이 | GPU |
-| `tuning.ts`, `tuning.json` | 보이는 값: 종이·잉크색(다시 불러와야 바뀜), 툰 빛 방향, 해 질 녘 빛·노을빛, 반짝임 색, 칠하기·하늘·빛줄기 셰이더 세기, 외곽선 굵기. 편집기(개발 서버 `&edit`)에서 바꾸고 저장한다 ([tuningEditor.md](tuningEditor.md)) | 없음 |
+| `graphics/houseView.ts` | three.js 그리기: 조각 지오메트리(기본 도형 합치기), 칠하기·하늘·테두리 재질, 사람 움직이기, 문 경첩 돌리기, 그림자 지도, 조명 빛과 빛줄기, 사람 눈, 누르기(광선), 색종이, 편집기 편집 장면(방 안 가구, 자리 바뀌면 메시·스탠드 등 옮기기) | GPU |
+| `tuning.ts`, `tuning.json` | 보이는 값: 종이·잉크색(다시 불러와야 바뀜), 툰 빛 방향, 해 질 녘 빛·노을빛, 반짝임 색, 칠하기·하늘·빛줄기 셰이더 세기, 외곽선 굵기, 방 안 가구 자리(`objects`). 편집기(개발 서버 `&edit`)에서 바꾸고 저장한다 ([tuningEditor.md](tuningEditor.md)) | 없음 |
 | `shaders/paint.*` | 칠하는 메시: 번지는 칠하기, PBR 빛(공용 `shading/pbr`)과 절차 재질(공용 `shading/surface`), 해 그림자, 조명 빛, 빛나는 조각, 힌트 반짝임 | GPU |
 | `shaders/beam.*` | 가로등 빛줄기: 가산 혼합 반투명 원뿔, 위에서 진하고 가장자리에서 흐림 | GPU |
 | `shaders/sky.*` | 하늘 구: 종이색 ↔ 칠한 색의 노을 그라데이션, 해 쪽 노을빛, 방향으로 번지기 | GPU |
@@ -101,6 +101,8 @@ git log --oneline f925b71..HEAD -- src/games src/main.ts
 - **칠할 조각 순서**(영역 번호 = 순서 + 1): 바깥 조각(하늘, 해, 땅, 마당, 앞길, 겉벽, 지붕, 문, 문틀, 차양, 간판, 창·화단·꽃·가로등 좌우, 나무, 벤치, 우체통, 사람) 다음 방 안 조각.
 - **막는 벽:** `houseWalls(문이 열렸나)`는 벽 다섯 상자(앞벽은 문 양옆과 위), 지붕(천장 높이부터)과, 닫혔으면 문틈 상자를 돌려준다. `insideWall`은 상자를 카메라 반지름만큼 넓혀 검사한다.
 - **드나드는 길(`DOORWAY`):** 들어갈 때는 지금 자리 → 문 앞 `[0, 1.7, 5.2]` → 방 안 `[0, 1.9, 2.9]`(조금 내려다봄). 나갈 때는 지금 자리 → 문 안쪽 `[0, 1.7, 2.7]` → 문 앞 → 마당 `[0, 2.6, 15]`. 둘 다 집 쪽(-z)을 본다. 들어가기 버튼은 건물 앞(z 4.2~22, |x| < 10)에서만 떠서 길이 벽을 지나지 않는다.
+
+- **방 안 가구 자리 (2026-12-04, [plans/contentEditor.md](../plans/contentEditor.md) 단계 6):** 깔개, 탁자(상판·다리), 왼쪽·오른쪽 의자, 소파(몸통·방석 둘), 책장(책장·책), 스탠드(기둥·갓), 화분(화분·잎)의 자리는 튜닝 `objects` 페이지의 바닥 판 값 `[x, y, 돌린 각, 1]`이다. 판 좌표 x = 월드 x, y = 월드 -z라 돌린 각이 `rotation.y`와 같다 (`FLOOR_FRAME`). 같은 키의 조각은 `PartOwner.furniture`로 묶여 함께 움직인다. 기본값은 옮기기 전 상수다. 편집기 오브젝트 모드(`?game=coloring&edit`, 무리 "방 안 가구")에서 끌어 옮기고(`W`) 돌린다(`E`). 크기는 막혀 있다. 바뀌면 그 메시들을 옮기고, 스탠드의 방 안 등(`LAMP_LIGHTS[2]`, 가구 자리 + 높이 1.85)도 따라간다. 가구는 카메라를 막지 않아 따로 따라올 충돌이 없다. 칠한 기록은 영역 번호(조각 순서)로 남아 자리를 바꿔도 그대로다. 벽에 건 그림·시계는 바닥 판이 아니라 넣지 않았다.
 
 물체를 더하려면 `houseParts`의 바깥·방 안 목록에 조각(`name`, 기본 도형, 주인 자리, 무리)을 더한다. 움직이는 물체는 `PartOwner`에 주인 종류를 두고 `HouseView.update`에서 자리를 옮긴다.
 
