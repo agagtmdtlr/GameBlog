@@ -10,7 +10,8 @@
 
 ```
 npm run task:start -- feature/<주제>     원래 폴더에서. ../GameBlog-wt/<주제>에 워크트리·브랜치·node_modules 정션
-npm run task:preview                     화면을 볼 때. 알려 준 wt-n으로 preview_start {name: "wt-n"}
+npm run task:preview                     화면을 볼 때 자리 받기. preview_start {name: "preview"}. 남이 쓰면 기다림(종료 코드 75)
+npm run task:preview -- --release       확인이 끝나면 preview_stop 뒤 자리 돌려주기
 npm run task:overlay -- launch --arg …   이 세션의 미리 보기 실행 설정 (원래 폴더 파일을 고치지 않는다)
 … 워크트리에서 고치고 경로를 골라 커밋 …
 npm run task:check                       백그라운드로. sync → 바뀐 곳 테스트 → build → 통과 기록
@@ -35,7 +36,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | `tools/git/setup.mjs` | git 설정 (`prepare`): 병합 드라이버 둘, `core.hooksPath=.githooks` |
 | `.githooks/reference-transaction` | git 훅: `refs/heads/main`은 `GAMEBLOG_LAND=1`인 git만 바꾼다 |
 | `.claude/settings.json` | 가드를 `Bash`·`PowerShell`·`Edit`·`Write`·`MultiEdit`·`NotebookEdit` 앞에 건다 |
-| `.claude/launch.json` | 고정 항목: `gameblog`(5173), `gameblog-dev-alt`(5174), `gameblog-production`(4173), `wt-1`~`wt-6`(5181~5186) |
+| `.claude/launch.json` | 고정 항목: `gameblog`(25173), `gameblog-dev-alt`(25174), `gameblog-production`(4173), `preview`(25180) |
 | `tools/dev/slot.mjs` | 미리 보기 자리 실행기 |
 | `tools/dev/namespace.mjs`, `src/lib/storage/namespace.ts` | 브라우저 저장소 이름 공간 (M13) |
 
@@ -46,7 +47,8 @@ lock                  land 잠금 { pid, branch, at }. 죽은 pid·10분 넘은 
 queue.json            번호표 [{ branch, since, seen }]. 15분 안 본 번호표는 버린다
 tasks.json            진행 중인 작업 { <브랜치>: { path, startedAt } }
 checks/<브랜치>.json  check 통과 기록 { head, main, files, plan, at }
-preview/<n>.lock      미리 보기 자리 n의 주인 { branch, worktree, at }
+preview/owner.json    미리 보기 자리 주인 { branch, worktree, at, seen }. seen은 받았거나 서버가 켜진 것을 마지막으로 본 때
+preview-queue.json    미리 보기 번호표 (queue.json과 같은 꼴, 따로인 줄)
 overlay/<브랜치>/     세션별 로컬 기록 (<대상>.json)
 conflicts.log         sync에서 부딪힌 파일 (M6: 모아 보고 나중에 드라이버를 정한다)
 cleanup.log           따로 떨어진 정리의 결과
@@ -94,24 +96,29 @@ cleanup.log           따로 떨어진 정리의 결과
 | `run` | 이 세션 실행에만 쓰는 인자·환경 변수 | `task:overlay -- launch --arg <값> --env <이름=값> [--clear]` (빈 값이면 그 이름을 뺀다) | 버린다 |
 | `promote` | 모두가 쓸 `launch.json` 항목 (`{ name, … }` 더하기·바꾸기, `{ name, remove: true }` 빼기) | `task:overlay -- launch --promote '<JSON>'` → `task:overlay -- promote`가 **워크트리의** 파일에 반영 → 경로 골라 커밋 | 반영 안 한 것이 남으면 `check` 실패 |
 
-`task:overlay`만 치면 기록을 보여 준다. 실행 때 값의 차례는 **명령 인자 > 환경 변수 > 브랜치 기록 > 버전 파일**이다. 포트는 자리마다 고정이라 `--port`·`--strictPort`는 받지 않는다. 같은 꼴의 파일이 더 생기면 `overlay.mjs`의 `TARGETS`에 더하고 그 파일을 읽는 실행기가 `effectiveRun`을 따르게 한다.
+`task:overlay`만 치면 기록을 보여 준다. 실행 때 값의 차례는 **명령 인자 > 환경 변수 > 브랜치 기록 > 버전 파일**이다. 포트는 자리 하나(25180)로 고정이라 `--port`·`--strictPort`는 받지 않는다. 같은 꼴의 파일이 더 생기면 `overlay.mjs`의 `TARGETS`에 더하고 그 파일을 읽는 실행기가 `effectiveRun`을 따르게 한다.
 
 리소스 흐름과 같은 꼴이다: 시험 자리 ↔ 브랜치 기록, `assets:promote` ↔ `task:overlay -- promote`, 초안이 남으면 테스트가 막음 ↔ `check`가 막음, 목록 병합 드라이버 ↔ `launch.json` 병합 드라이버.
 
 ## 미리 보기 자리 (M7, M8)
 
-- `task:preview`가 빈 자리 n의 `preview/<n>.lock`을 `wx`로 만든다 (둘이 다투어도 하나만 성공). 이미 가졌으면 그 자리를 알린다. 주인 워크트리가 디스크에 없는 자리는 다음 받기 때 다시 준다. `--release`로 돌려준다 (서버가 켜져 있으면 거절).
-- `wt-n` 항목은 원래 폴더에서 `node tools/dev/slot.mjs <n>`을 부른다. 실행기는 자리 주인 → 그 브랜치 기록을 따라가, **그 워크트리를 작업 폴더로** 그 워크트리의 `node_modules/vite/bin/vite.js`를 `<기록 인자> <명령 인자> --port 518n --strictPort`로 띄운다. 환경 변수는 `{ 기록, 지금 환경, GAMEBLOG_BRANCH: <브랜치> }`. 그래서 워크트리의 설정·플러그인이 쓰이고 튜닝 저장·리소스가 그 워크트리·브랜치 자리로 간다.
-- 빈 자리를 부르면 안내하고 끝난다. 남의 자리를 부르면 포트가 이미 쓰여 `--strictPort`로 눈에 보이게 실패한다.
-- 개발 서버 모드만이다. 개발 서버는 리소스를 같은 출처 `/__assets/`로 내주어 R2 CORS를 고칠 필요가 없다. 빌드 결과 미리 보기는 원래 폴더 4173만 쓴다.
+**자리는 하나, 포트도 하나(25180)다. 다른 브랜치가 쓰고 있으면 기다린다** (2026-12-04 사용자 결정. 그 전에는 세션마다 자리 `wt-1`~`wt-6`, 5181~5186을 작업이 끝날 때까지 쥐었다).
+
+- **받기:** `task:preview`가 `preview.lock`을 잠깐 잡고 `preview/owner.json`을 본다. 비었거나, 이미 내 자리거나, 넘겨받을 수 있으면 받는다. 아니면 미리 보기 번호표(`preview-queue.json`)를 받고 "N번째"를 알린 뒤 종료 코드 75로 끝난다. 조금 뒤 다시 친다 (15분 안 다시 오지 않은 번호표는 버린다). 자리가 나면 번호표 맨 앞 브랜치가 받는다.
+- **넘겨받기:** 주인 워크트리가 디스크에 없거나, 주인 서버가 꺼진 채 10분(`PREVIEW_IDLE_MS`)이 지났으면 기다리던 다음 브랜치가 받는다. "꺼진 지 얼마"는 주인 기록의 `seen`(받은 때, 실행기가 서버를 띄운 때, 누군가 `task:preview` 때 서버가 켜진 것을 본 때)으로 잰다.
+- **쥐는 동안:** 확인하는 동안만이다. 끝나면 `preview_stop` 뒤 `task:preview -- --release`로 돌려준다 (서버가 켜져 있으면 거절). `land`·`drop`도 돌려주고 번호표를 버린다 (서버가 켜져 있으면 정리를 미룬다).
+- **실행:** `preview` 항목은 원래 폴더에서 `node tools/dev/slot.mjs`를 부른다. 실행기는 자리 주인 → 그 브랜치 기록을 따라가, **그 워크트리를 작업 폴더로** 그 워크트리의 `node_modules/vite/bin/vite.js`를 `<기록 인자> <명령 인자> --port 25180 --strictPort`로 띄운다. 환경 변수는 `{ 기록, 지금 환경, GAMEBLOG_BRANCH: <브랜치> }`. 그래서 워크트리의 설정·플러그인이 쓰이고 튜닝 저장·리소스가 그 워크트리·브랜치 자리로 간다. 띄울 때 첫 줄에 `preview: <브랜치> (<워크트리>)`를 찍는다.
+- **남의 화면을 보지 않게:** 자리를 넘겨받은 뒤 옛 주인이 `preview_start`만 하면 새 주인의 화면이 뜬다. 그래서 `preview_start` 직전에는 늘 `task:preview`를 친다. 빈 자리를 부르면 실행기가 안내하고 끝난다.
+- **브라우저 저장소:** 같은 출처(`localhost:25180`)를 여러 브랜치가 차례로 쓰지만, 작업 브랜치 서버는 열쇠에 브랜치 이름 공간을 붙여 섞이지 않는다 (M13).
+- 개발 서버 모드만이다. 개발 서버는 리소스를 같은 출처 `/__assets/`로 내주어 R2 CORS를 고칠 필요가 없다. 빌드 결과 미리 보기는 원래 폴더 4173만 쓴다 (4173은 R2 CORS 정책에 있어 옮기지 않았다. 옮기려면 사용자가 R2 CORS에 새 출처를 먼저 더한다).
 
 ### 서버가 `EACCES`로 안 뜰 때: Windows 포트 예약 (2026-12-04)
 
-`preview_start {name: "wt-n"}`이 `listen EACCES: permission denied ::1:518n`으로 바로 끝나면, 다른 프로그램이 포트를 쓰는 것(`EADDRINUSE`)이 아니라 **Windows가 그 포트를 예약해 둔 것**이다.
+미리 보기 서버가 `listen EACCES: permission denied ::1:<포트>`로 바로 끝나면, 다른 프로그램이 포트를 쓰는 것(`EADDRINUSE`)이 아니라 **Windows가 그 포트를 예약해 둔 것**이다.
 
 - **있었던 일:** 2026-12-03~04 `feature/object-materials`(콘텐츠 편집기 단계 4)에서 `wt-1`(5181)이 뜨지 않았다. 예약 범위가 5041~5340이어서 `wt-1`~`wt-6`(5181~5186)과 원래 폴더의 `gameblog`(5173), `gameblog-dev-alt`(5174)가 모두 막혔다. 브라우저 확인 없이 테스트만으로 반영했다 (사용자 결정).
 - **원인:** 이 컴퓨터의 TCP 동적 포트 범위가 Windows 기본값(49152~65535)이 아니라 `1025`부터 13976개(1025~15000)였다. Hyper-V·WSL·Docker 같은 것이 쓰는 Windows NAT(`winnat`)가 동적 범위 안에서 100개씩 묶어 포트를 예약하는데, 범위가 낮은 곳까지 내려와 있어 개발 서버 포트 대역이 걸린다. 예약 자리는 재부팅이나 `winnat` 다시 시작마다 바뀌어, 어느 날은 되고 어느 날은 안 된다.
-- **포트 번호 자체는 중요하지 않다:** 자리마다 번호를 고정한 것(5180+n, `--strictPort`)은 미리 보기 도구가 `launch.json`의 포트로 접속하고, 남의 자리를 부르면 눈에 보이게 실패하게 하려는 것뿐이다. 하지만 동적 범위가 1025~15000이면 그 안의 어느 번호로 옮겨도 다시 막힐 수 있어 번호 바꾸기는 해결이 아니다.
+- **포트를 동적 범위 밖으로 옮겼다 (2026-12-04):** 개발 서버 포트를 25173·25174·25180으로 옮겼다. 15001~49151은 이 PC 설정(1025~15000)에서도, Windows 기본값(49152~65535)에서도 동적 범위 밖이라 winnat이 예약하지 않는다. 옮길 때 25000번대는 어떤 프로그램도 듣고 있지 않았고, 브라우저가 막는 포트(6000, 6665~6669, 10080 등)도 아니다. 4173(`gameblog-production`)은 R2 CORS 때문에 그대로라 아직 막힐 수 있다.
 - **알아보기:**
 
   ```powershell
@@ -128,7 +135,7 @@ cleanup.log           따로 떨어진 정리의 결과
   ```
 
   재부팅 없이 한 번만 풀려면 `net stop winnat` 뒤 `net start winnat`(원인은 남아 다시 막힐 수 있다).
-- 세션은 이 설정을 직접 바꾸지 않는다. 막히면 사용자에게 위 내용을 알리고, 고칠지 테스트만으로 반영할지 묻는다.
+- 세션은 이 설정을 직접 바꾸지 않는다. 막히면 사용자에게 위 내용을 알리고, 고칠지 테스트만으로 반영할지 묻는다. 포트를 옮긴 뒤로는 동적 범위를 고치지 않아도 개발 서버가 뜬다.
 
 ## 세션별 자료와 공용 자료
 
@@ -140,7 +147,7 @@ cleanup.log           따로 떨어진 정리의 결과
 | 브라우저 저장소 (M13) | 출처(`localhost:<포트>`)마다 | 작업 브랜치 개발 서버에서만 열쇠에 브랜치 이름 공간 |
 | `node_modules` (M14) | 원래 폴더 하나에 정션 | `package-lock.json`이 `main`과 같을 때만 정션 |
 | vite 의존성 캐시 (M14) | 각 뿌리 폴더 `.vite/` | `cacheDir: '.vite'` (git 무시) |
-| 원래 폴더 5173 서버의 튜닝 저장 (M9) | - | `main`에서는 409로 거절. 작업 워크트리의 자리 서버에서 저장한다 ([analysis/tuningEditor.md](tuningEditor.md)) |
+| 원래 폴더 25173 서버의 튜닝 저장 (M9) | - | `main`에서는 409로 거절. 작업 워크트리의 자리 서버에서 저장한다 ([analysis/tuningEditor.md](tuningEditor.md)) |
 
 **브라우저 저장소 이름 공간 (M13).** `tools/dev/namespace.mjs`가 개발 서버(`serve`, 테스트 아님)에서 `import.meta.env.VITE_GAMEBLOG_NAMESPACE`를 브랜치 이름(`GAMEBLOG_BRANCH`, 없으면 서버 뿌리의 브랜치. `main`이면 빈 문자열)으로 정한다. `src/lib/storage/namespace.ts`의 `storageKey('gameblog.<열쇠>')` → `gameblog.@<브랜치>.<열쇠>`, `databaseName('gameblog')` → `gameblog@<브랜치>`. 쓰는 곳: 튜닝 덮어쓰기(`lib/tuning/local.ts`), 플레이 기록 DB(`lib/save/backend.ts`), 메인 페이지 보기·넘긴 위치(`home/homePage.ts`, `cardListPage.ts`, `handheldPage.ts`), 편집기 너비·프리셋(`editor/index.ts`, `editor/tools.ts`). 배포본·원래 폴더 서버는 열쇠가 그대로다. 2048의 옛 최고 점수 열쇠(`gameblog.2048.best`)는 배포본에서 옮겨 오는 열쇠라 붙이지 않는다. 개발 서버의 튜닝 값은 브라우저가 아니라 `tuning.json`에 저장되므로, 새던 것은 기록·프리셋·편집기 너비·보기·넘긴 위치였다.
 
