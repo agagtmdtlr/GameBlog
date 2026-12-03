@@ -607,6 +607,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.te .te-place-field.te-dirty {
+  border-color: var(--te-accent);
+}
+
 .te .te-place-field:disabled {
   opacity: 0.45;
 }

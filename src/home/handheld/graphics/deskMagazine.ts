@@ -4,6 +4,7 @@ import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { maskWithWindowLight, windowLightMask } from './windowLight';
 import { deskPlacement, placeOnDesk } from './deskPlacement';
+import { deskSlot, type DeskSlots } from './deskMaterials';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -295,8 +296,14 @@ export function drawMagazineCover(title: string): HTMLCanvasElement {
   return canvas;
 }
 
+export interface DeskMagazine {
+  readonly group: Group;
+  /** 재질 슬롯: 표지(그림은 그대로), 종이 옆면 */
+  readonly slots: DeskSlots;
+}
+
 /** 책상 위 잡지: 얇은 종이 묶음, 표지, 표지 위 그림자 판. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다. */
-export function createDeskMagazine(title: string, floorZ: number): Group {
+export function createDeskMagazine(title: string, floorZ: number): DeskMagazine {
   const group = new Group();
   group.name = 'magazine';
   placeOnDesk(group, deskPlacement('magazine'), floorZ);
@@ -345,5 +352,9 @@ export function createDeskMagazine(title: string, floorZ: number): Group {
   shadow.position.z = MAGAZINE.thickness + 0.001;
   shadow.receiveShadow = true;
   group.add(shadow);
-  return group;
+  const slots: DeskSlots = {
+    magazineCover: deskSlot('magazineCover', cover.material),
+    magazinePages: deskSlot('magazinePages', pages.material),
+  };
+  return { group, slots };
 }

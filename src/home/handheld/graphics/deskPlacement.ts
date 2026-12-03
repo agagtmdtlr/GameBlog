@@ -15,4 +15,4 @@ export function placeOnDesk(object: Object3D, [x, y, turn, scale]: DeskPlacement
 }
 
 /** 지금 튜닝의 기준 자리 */
-export const deskPlacement = (id: keyof typeof TUNED.objects): DeskPlacement => TUNED.objects[id];
+export const deskPlacement = (id: 'magazine' | 'keyboard' | 'discs'): DeskPlacement => TUNED.objects[id];

@@ -1,4 +1,5 @@
-import { FrontSide, GLSL3, Matrix4, ShaderMaterial, type Side, type Texture } from 'three';
+import { FrontSide, GLSL3, Matrix4, ShaderMaterial, Vector3, type Side, type Texture } from 'three';
+import type { PbrLook } from '../../materialPresets';
 import { resolveShading } from '../../chunks';
 import { floatUniform, vec3Uniform, type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
 import pbrVert from './pbr.vert?raw';
@@ -123,4 +124,38 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uHasLightMask: { value: options.lightMask ? 1 : 0 },
     },
   });
+}
+
+/** 재질 슬롯 하나 (편집기의 재질 바꾸기, 결정 C6): 프리셋의 보이는 값을 넣거나 처음 재질로 되돌린다 */
+export interface PbrLookSlot {
+  /** 프리셋 값을 넣는다. `null`이면 처음 재질(만든 때의 uniform)로 되돌린다 */
+  apply(look: PbrLook | null): void;
+}
+
+const LOOK_UNIFORMS = ['uBaseColor', 'uRoughness', 'uMetallic', 'uSurface'] as const;
+
+/**
+ * PBR 재질들의 보이는 값(바탕색·거칠기·금속성·표면 무늬)을 바꾸는 슬롯. 처음 uniform 객체를 기억해 두었다가 되돌린다
+ * (튜닝·공유 uniform에 이어진 값이면 그 이음도 되살아난다). 프리셋은 새 uniform을 달아 다른 재질·튜닝 값을 건드리지 않는다.
+ * uniform만 바꾸므로 셰이더를 다시 만들지 않고 다음 프레임에 보인다. 바탕 그림(`map`)·빛 무늬·환경 맵은 그대로다
+ * (그림이 있으면 바탕색이 그림에 곱해진다).
+ */
+export function pbrLookSlot(...materials: ShaderMaterial[]): PbrLookSlot {
+  const originals = materials.map((material) => LOOK_UNIFORMS.map((name) => material.uniforms[name]));
+  return {
+    apply(look) {
+      materials.forEach((material, i) => {
+        const u = material.uniforms;
+        if (!look) {
+          LOOK_UNIFORMS.forEach((name, j) => (u[name] = originals[i][j]));
+        } else {
+          u.uBaseColor = { value: new Vector3(...look.baseColor) };
+          u.uRoughness = { value: look.roughness };
+          u.uMetallic = { value: look.metallic };
+          u.uSurface = { value: look.surface };
+        }
+        material.uniformsNeedUpdate = true;
+      });
+    },
+  };
 }

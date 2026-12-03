@@ -32,15 +32,28 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 | `chunks/color.glsl` | `acesFilm`, `linearToSrgb`, `srgbToLinear` |
 | `chunks/toon.glsl` | `toonShade(ndl, edges, levels)`(N·L을 경계 두 개에서 끊은 세 단계 밝기), `toonRim(n, view, ndl, edge, minLight)`(빛 쪽 가장자리 띠) |
 | `chunks/pbr.glsl` | `pbrF0`, `pbrAmbientLit(n, v, base, metallic, roughness, diffuseLight, specularLight)`(주어진 둘레 빛으로 비추기, 2026-11-30), `pbrDirect(n, v, l, base, metallic, roughness, lightColor)`(Cook-Torrance 직사광), `pbrAmbient(n, v, up, base, metallic, roughness, sky, ground)`(반구 앰비언트, 반사는 반사 방향의 반구 색과 밝은 지평선 띠). 선형 RGB (2026-11-29, PBR 스타일에서 뽑아냄) |
-| `chunks/surface.glsl` | 절차 재질: `surfacePattern(kind, p, n, axis, …)`이 나무·마루·종이·금속·회벽·천·돌 타일·잎·풀·유리·흙·나무껍질·결 있는 무광 플라스틱(13)·매끈한 플라스틱(14)의 무늬 밝기·요철·거칠기·금속성을 만들고, `surfaceBump`가 화면 미분으로 법선을 기울인다. `surfaceNoise`, `surfaceFbm`, `surfacePlane`. 재질 번호는 `index.ts`의 `SURFACE_KINDS` (2026-11-29) |
+| `chunks/surface.glsl` | 절차 재질: `surfacePattern(kind, p, n, axis, …)`이 나무·마루·종이·금속·회벽·천·돌 타일·잎·풀·유리·흙·나무껍질·결 있는 무광 플라스틱(13)·매끈한 플라스틱(14)의 무늬 밝기·요철·거칠기·금속성을 만들고, `surfaceBump`가 화면 미분으로 법선을 기울인다. `surfaceNoise`, `surfaceFbm`, `surfacePlane`. 재질 번호는 `surfaceKinds.ts`의 `SURFACE_KINDS`(`index.ts`가 다시 내보냄, 2026-11-29) |
 | `chunks/instancing.glsl` | `shadingModelMatrix()`(인스턴싱이면 조각 행렬을 곱한 모델 행렬), `shadingInstanceColor(fallback)` (three.js `ShaderMaterial` 정점 셰이더 전용) |
 | `uniforms.ts` | 재질 옵션의 값 타입. 배열은 복사하고, `Vector2`·`Vector3`는 그 객체를, `{ value }` 공유 uniform은 그대로 참조한다. 공유 uniform의 값은 `Vector2`·`Vector3`나 숫자 배열이어도 된다 (three.js가 배열을 vec2·vec3로 올린다). 그래서 튜닝 값 배열을 `{ value: 배열 }`로 넘기거나 `Tuning.uniform(페이지, 키)`를 넘기면 편집기에서 바꾼 값이 바로 보인다 |
 | `styles/toon/` | 툰 스타일 (`createToonMaterial`, `TOON_DEFAULTS`) |
 | `styles/outline/` | 외곽선 스타일 (`createOutlineMaterial`) |
-| `styles/pbr/` | PBR 스타일 (`createPbrMaterial`, `PBR_DEFAULTS`) |
+| `styles/pbr/` | PBR 스타일 (`createPbrMaterial`, `PBR_DEFAULTS`, 재질 슬롯 `pbrLookSlot`) |
+| `surfaceKinds.ts` | 표면 무늬 번호 `SURFACE_KINDS` (셰이더 원문 없이 읽도록 따로 둠, 2026-12-03) |
+| `materialPresets.ts` | 공용 재질 프리셋 목록 (아래 "재질 프리셋", 2026-12-03) |
 | `environment.ts` | PBR 환경 큐브 맵 만들기 (`createRoomEnvironment`, `createSceneEnvironment`, 2026-11-30) |
 | `post/`, `chunks/screenPass.glsl` | 스크린 스페이스 후처리 체인과 모듈 (2026-12-02, [screenPass.md](screenPass.md)) |
 | `shading.test.ts` | 조각 풀기, 모르는 조각 예외, 조각에 uniform 없음, 저장소의 GLSL이 공용 함수를 다시 정의하지 않음, 쓰는 조각이 모두 있음, 재질 번호마다 surface 무늬가 있음, 스타일 재질 uniform = 셰이더 선언, 공유 uniform 참조 |
+
+## 재질 프리셋 (2026-12-03)
+
+콘텐츠 편집기의 재질 슬롯이 고르는 공용 목록이다 ([plans/contentEditor.md](../plans/contentEditor.md) 단계 4, 쓰는 법은 [tuningEditor.md](tuningEditor.md)의 "재질 바꾸기"). three.js 없이 수만 둔다 (`materialPresets.ts`).
+
+- **프리셋:** 스타일 + 보이는 이름 + 표면 무늬(`SURFACE_KINDS` 이름 또는 `null`) + 바탕색(선형 RGB) + 거칠기 + 금속성. 무늬를 고르면 무늬가 밝기·요철·거칠기·금속성을 정하고 바탕색이 곱해진다.
+- **목록 (PBR 13):** `paper.matte`, `paper.glossy`, `plastic.matte`, `plastic.glossy`, `plastic.black`, `metal.brushed`, `metal.chrome`, `metal.gold`, `wood.light`, `wood.dark`, `fabric`, `stone`, `clay`. 툰 프리셋은 툰 재질 슬롯이 생길 때 더한다 (슬롯은 자기 스타일만 받는다: 스타일마다 정점 속성과 빛 환경이 다르다).
+- **처음 재질 `original`:** 콘텐츠가 만든 그대로다. 슬롯의 기본값으로 두면 화면이 바뀌지 않는다.
+- **함수:** `materialOptions(style)`(`original` + 그 스타일 이름), `materialLabel(id)`, `presetLook(id)`(`PbrLook` 또는 `original`·모르는 이름이면 `null`).
+- **PBR 슬롯 `pbrLookSlot(...materials)`:** 만들 때 재질마다 `uBaseColor`·`uRoughness`·`uMetallic`·`uSurface` uniform 객체를 기억한다. `apply(look)`은 그 넷을 새 uniform 객체로 바꿔 끼우고, `apply(null)`은 기억한 객체로 되돌린다 (함께 쓰던 uniform·튜닝 연결이 다시 산다). 둘 다 `uniformsNeedUpdate`를 켜고 셰이더는 다시 짓지 않는다. 바탕 그림(`map`)은 그대로라 그림 위에 바탕색이 곱해진다.
+- 새 프리셋은 목록에 한 줄 더하면 편집기에 바로 나온다. 이름은 저장 값이 되므로 바꾸지 않는다.
 
 ## 스타일
 

@@ -19,6 +19,7 @@ import {
   type Ray,
 } from '../lib/editable';
 import { TRANSFORM_AXES, transformAxisEditable, type TransformParam, type Tuning } from '../lib/tuning';
+import { materialLabel } from '../lib/shading/materialPresets';
 
 /** 이만큼(px) 넘게 움직이면 누르기가 아니라 끌기로 본다 */
 const CLICK_SLOP = 4;
@@ -83,6 +84,8 @@ export class ObjectsView {
   private fields: HTMLInputElement[] = [];
   private toolButtons = new Map<PlaceTool, HTMLButtonElement>();
   private placeButtons: { saved: HTMLButtonElement; reset: HTMLButtonElement } | null = null;
+  /** 고른 것의 재질 슬롯 칸 (튜닝 페이지·키 → 고르기) */
+  private slotFields: { page: string; key: string; select: HTMLSelectElement }[] = [];
   private shownValue = '';
 
   constructor(
@@ -310,7 +313,53 @@ export class ObjectsView {
     }
     const table = el('dl', 'te-object-facts');
     for (const [name, value] of rows) table.append(el('dt', undefined, name), el('dd', undefined, value));
-    this.info.replaceChildren(el('strong', 'te-object-title', object.label), table, this.renderPlacement(object));
+    this.info.replaceChildren(el('strong', 'te-object-title', object.label), table, this.renderPlacement(object), this.renderMaterials(object));
+  }
+
+  /** 재질 슬롯 칸: 슬롯마다 처음 재질이나 같은 스타일의 프리셋을 고른다 (결정 C6) */
+  private renderMaterials(object: EditableObject): HTMLElement {
+    this.slotFields = [];
+    const wrap = el('section', 'te-place te-slots');
+    const tuning = this.tuning();
+    const links = (object.materials ?? []).filter((link) => {
+      if (!tuning || !tuning.pageIds().includes(link.page)) return false;
+      return tuning.page(link.page).params[link.key]?.type === 'material';
+    });
+    if (!tuning || links.length === 0) return wrap;
+    wrap.append(el('p', 'te-object-group', '재질'));
+    for (const link of links) {
+      const param = tuning.page(link.page).params[link.key];
+      if (param.type !== 'material') continue;
+      const select = el('select', 'te-place-field');
+      for (const id of param.options) {
+        const option = el('option', undefined, materialLabel(id));
+        option.value = id;
+        select.append(option);
+      }
+      select.title = param.help ?? '';
+      select.addEventListener('change', () => {
+        tuning.set(link.page, link.key, select.value);
+        this.setStatus(`${object.label} ${link.label}: ${materialLabel(select.value)}. 저장해야 파일에 남는다.`);
+      });
+      const label = el('label', 'te-place-label', link.label);
+      label.append(select);
+      wrap.append(label);
+      this.slotFields.push({ page: link.page, key: link.key, select });
+    }
+    wrap.append(el('p', 'te-chain-help', '처음 재질은 콘텐츠가 만든 그대로다. 프리셋은 같은 스타일(PBR) 재질 목록에서 고르고, 그림이 있는 면은 그림 위에 바탕색·거칠기·결을 입힌다.'));
+    this.syncSlots();
+    return wrap;
+  }
+
+  /** 재질 칸을 지금 값으로 맞춘다 (펼친 칸은 건드리지 않는다) */
+  private syncSlots(): void {
+    const tuning = this.tuning();
+    if (!tuning) return;
+    for (const { page, key, select } of this.slotFields) {
+      const value = String(tuning.get(page as never, key as never));
+      if (document.activeElement !== select && select.value !== value) select.value = value;
+      select.classList.toggle('te-dirty', tuning.isDirty(page, key));
+    }
   }
 
   /** 기준 자리 칸: 도구 단추, x·y·돌린 각·크기, ↺ ⌂. 자리를 바꿀 수 없는 것은 그 까닭 */
@@ -447,6 +496,7 @@ export class ObjectsView {
     const lines = stroke(this.selected, '#ffcf5a', 2, []);
     this.drawHandles(context, viewProjection, boxes.get(this.selected ?? '') ?? null, width, height, ratio);
     this.syncPlacement();
+    this.syncSlots();
     const object = this.objects().find((o) => o.id === this.selected);
     if (lines?.length && object) {
       // 이름표: 상자 그림의 왼쪽 위

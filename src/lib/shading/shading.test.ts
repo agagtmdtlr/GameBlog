@@ -3,6 +3,12 @@ import { Vector2, Vector3 } from 'three';
 import {
   createOutlineMaterial,
   createPbrMaterial,
+  MATERIAL_PRESETS,
+  materialLabel,
+  materialOptions,
+  ORIGINAL_MATERIAL,
+  pbrLookSlot,
+  presetLook,
   createToonMaterial,
   resolveShading,
   SHADING_CHUNKS,
@@ -108,5 +114,36 @@ describe('공용 스타일', () => {
     const outline = createOutlineMaterial({ thickness: 2, resolution, ink: [0, 0, 0] });
     resolution.set(640, 480);
     expect(outline.uniforms.uResolution.value.x).toBe(640);
+  });
+});
+
+describe('재질 프리셋과 슬롯', () => {
+  it('처음 재질이 맨 앞이고, 프리셋은 무늬 번호와 선형 색을 준다', () => {
+    const options = materialOptions('pbr');
+    expect(options[0]).toBe(ORIGINAL_MATERIAL);
+    expect(options).toHaveLength(Object.keys(MATERIAL_PRESETS).length + 1);
+    expect(presetLook(ORIGINAL_MATERIAL)).toBeNull();
+    expect(presetLook('metal.chrome')).toEqual({ baseColor: [0.9, 0.9, 0.92], roughness: 0.08, metallic: 1, surface: -1 });
+    expect(presetLook('wood.dark')?.surface).toBe(SURFACE_KINDS.wood);
+    expect(materialLabel(ORIGINAL_MATERIAL)).toBe('처음 재질');
+    expect(materialLabel('없는것')).toBe('없는것');
+  });
+
+  it('슬롯은 프리셋을 새 uniform으로 넣고, 처음 재질로 처음 uniform 객체를 되돌린다', () => {
+    const shared = { value: 0.42 };
+    const a = createPbrMaterial({ lightDir: [0, 1, 0], baseColor: [0.1, 0.2, 0.3], roughness: shared, surface: SURFACE_KINDS.paper });
+    const b = createPbrMaterial({ lightDir: [0, 1, 0] });
+    const slot = pbrLookSlot(a, b);
+    slot.apply(presetLook('metal.gold'));
+    expect((a.uniforms.uBaseColor.value as Vector3).toArray()).toEqual([1, 0.77, 0.34]);
+    expect(a.uniforms.uMetallic.value).toBe(1);
+    expect(b.uniforms.uSurface.value).toBe(-1);
+    // 이어진 uniform(튜닝 값 등)은 건드리지 않는다
+    expect(shared.value).toBe(0.42);
+    slot.apply(null);
+    expect(a.uniforms.uRoughness).toBe(shared);
+    expect((a.uniforms.uBaseColor.value as Vector3).toArray()).toEqual([0.1, 0.2, 0.3]);
+    expect(a.uniforms.uSurface.value).toBe(SURFACE_KINDS.paper);
+    expect(a.uniformsNeedUpdate).toBe(true);
   });
 });

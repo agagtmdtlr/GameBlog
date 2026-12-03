@@ -32,6 +32,14 @@ export interface EditableObject {
    * 놓이는 판(판 좌표 → 월드 행렬, 판 좌표 z = 0이 놓이는 면). 없으면 고르기만 된다.
    */
   readonly placement?: EditablePlacement;
+  /** 재질 슬롯 (단계 4): 값이 있는 튜닝(페이지·키, 값 종류 `material`)과 패널에 보일 이름. 콘텐츠가 값 바뀜을 받아 재질을 바꾼다 */
+  readonly materials?: readonly EditableMaterial[];
+}
+
+export interface EditableMaterial {
+  readonly page: string;
+  readonly key: string;
+  readonly label: string;
 }
 
 export interface EditablePlacement {

@@ -2,7 +2,11 @@
   "objects": {
     "magazine": [2.02, 0.5, -0.42, 1],
     "keyboard": [-3.25, 0.97, -0.4, 1],
-    "discs": [1.75, -0.3, 0, 1]
+    "discs": [1.75, -0.3, 0, 1],
+    "magazineCover": "original",
+    "magazinePages": "original",
+    "keyboardCase": "original",
+    "keyboardKeys": "original"
   },
   "post": {
     "chain": ["depthOfField", "lightShafts"]
