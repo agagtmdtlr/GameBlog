@@ -4,7 +4,7 @@
 //   sync                          워크트리에서: 최신 main을 브랜치로 병합, 의존성 비교, 겹칠 파일 미리 알림
 //   check [--allow-local]         워크트리에서: sync → 바뀐 곳 테스트 → build → 리소스·기록 확인 → 통과 기록
 //   land                          워크트리에서: 번호표·잠금 → 확인 → main에 --no-ff 병합 → push → 정리
-//   preview [--release]           워크트리에서: 미리 보기 자리(wt-1~wt-6) 받기·돌려주기
+//   preview [--release]           워크트리에서: 미리 보기 자리(하나, 포트 25180) 받기·기다리기·돌려주기
 //   overlay [대상 --arg … --env K=V --clear | 대상 --promote '<JSON>' | promote]   세션별 로컬 기록
 //   status                        작업·대기·잠금·자리·남은 폴더
 //   drop [브랜치] [--force]         작업 버리기
@@ -19,9 +19,9 @@ import { contentFolders } from '../test/projects.mjs';
 import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
 import { canSkipRetest, testPlan } from './scope.mjs';
 import {
-  BRANCH_PATTERN, SLOT_COUNT, appendLog, branchOf, branchSlug, claimSlot, git, leaveQueue, listSlots, mainRootOf, readCheck,
-  readJson, readQueue, readTasks, releaseSlot, removeCheck, slotOf, stateDir, takeTicket, topLevel, topicOf, tryGit, tryLock,
-  updateTasks, worktreesHome, writeCheck,
+  BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, leaveQueue, mainRootOf, previewOf,
+  readCheck, readJson, readPreview, readPreviewQueue, readQueue, readTasks, releasePreview, removeCheck, stateDir, takeTicket, topLevel,
+  topicOf, tryGit, tryLock, updateTasks, worktreesHome, writeCheck,
 } from './state.mjs';
 
 /** main을 바꿀 때 붙이는 환경 변수. .githooks/reference-transaction이 이것 없이는 main을 못 바꾸게 한다 */
@@ -371,12 +371,11 @@ export function removeWorktree(mainRoot, path, branch, { force = false, deleteBr
 }
 
 async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = false, log }) {
-  const slot = slotOf(ctx.dir, ctx.branch);
-  if (slot && (await checkPort(slot.port))) {
-    log(`미리 보기 자리 wt-${slot.n}(포트 ${slot.port})의 서버가 아직 켜져 있어 정리를 미룹니다. preview_stop 한 뒤 같은 명령을 다시`);
+  if (previewOf(ctx.dir, ctx.branch) && (await checkPort(PREVIEW_PORT))) {
+    log(`미리 보기 자리(포트 ${PREVIEW_PORT})의 서버가 아직 켜져 있어 정리를 미룹니다. preview_stop 한 뒤 같은 명령을 다시`);
     return false;
   }
-  releaseSlot(ctx.dir, ctx.branch);
+  releasePreview(ctx.dir, ctx.branch);
   removeOverlay(ctx.dir, ctx.branch);
   removeCheck(ctx.dir, ctx.branch);
   leaveQueue(ctx.dir, ctx.branch);
@@ -424,26 +423,39 @@ export async function dropTask({ branch, cwd = process.cwd(), force = false, che
 
 // ---------- preview ----------
 
-export async function previewTask({ cwd = process.cwd(), release = false, checkPort = portInUse, log = console.log } = {}) {
+const minutesSince = (at, now) => Math.max(0, Math.round((now - at) / 60_000));
+
+/**
+ * 미리 보기 자리(하나)를 받거나 돌려준다. 다른 브랜치가 쓰고 있으면 번호표를 받고 { waiting }을 돌려준다 (조금 뒤 다시).
+ * 확인이 끝나면 preview_stop 뒤 --release로 돌려준다. land·drop도 돌려준다.
+ */
+export async function previewTask({ cwd = process.cwd(), release = false, checkPort = portInUse, now = Date.now(), log = console.log } = {}) {
   const ctx = context(cwd);
   requireWorktree(ctx);
+  const running = await checkPort(PREVIEW_PORT);
   if (release) {
-    const slot = slotOf(ctx.dir, ctx.branch);
-    if (!slot) return log('가진 미리 보기 자리가 없습니다'), null;
-    if (await checkPort(slot.port)) fail(`wt-${slot.n} 서버가 켜져 있습니다. preview_stop 한 뒤 다시`);
-    releaseSlot(ctx.dir, ctx.branch);
-    log(`wt-${slot.n}을 돌려주었습니다`);
-    return slot;
+    if (previewOf(ctx.dir, ctx.branch) && running) fail('미리 보기 서버가 켜져 있습니다. preview_stop 한 뒤 다시');
+    const owner = releasePreview(ctx.dir, ctx.branch);
+    log(owner ? '미리 보기 자리를 돌려주었습니다' : '가진 미리 보기 자리가 없습니다 (번호표가 있었으면 버렸습니다)');
+    return owner;
   }
-  const slot = claimSlot(ctx.dir, ctx.branch, ctx.top);
-  if (!slot) {
-    const used = listSlots(ctx.dir).map((item) => `wt-${item.n} ${item.branch}`).join(', ');
-    fail(`빈 미리 보기 자리가 없습니다 (${used}). npm run task:status로 버려진 자리를 봅니다`);
+  const result = claimPreview(ctx.dir, ctx.branch, ctx.top, { running, now });
+  if (result.waiting !== undefined) {
+    const { owner } = result;
+    const using = !owner
+      ? '자리는 비었지만 먼저 온 브랜치가 있고'
+      : running
+        ? `${owner.branch}가 쓰는 중이고 (서버 켜짐)`
+        : `${owner.branch}가 쥐고 있고 (서버 꺼짐, ${minutesSince(owner.seen ?? owner.at, now)}분 전 마지막으로 봄, ${PREVIEW_IDLE_MS / 60_000}분 지나면 넘겨받음)`;
+    const ahead = result.ahead.length > 0 ? `, 앞: ${result.ahead.join(', ')}` : '';
+    log(`아직 미리 보기 자리를 받지 못했습니다: ${using} 기다리는 ${result.waiting + 1}번째입니다${ahead}. 조금 뒤 npm run task:preview를 다시`);
+    return { waiting: result.waiting, owner };
   }
-  log(`미리 보기 자리 wt-${slot.n} → http://localhost:${slot.port}/  (앱에서 preview_start {name: "wt-${slot.n}"})`);
+  if (result.took) log(`${result.took}의 자리를 넘겨받았습니다 (워크트리가 없거나 서버가 꺼진 지 ${PREVIEW_IDLE_MS / 60_000}분이 넘음)`);
+  log(`미리 보기 자리 → http://localhost:${PREVIEW_PORT}/  (앱에서 preview_start {name: "preview"}). 확인이 끝나면 preview_stop 뒤 npm run task:preview -- --release`);
   const run = effectiveRun(ctx.dir, ctx.branch, 'launch');
   if (run.args.length > 0 || Object.keys(run.env).length > 0) log(`이 브랜치 기록: 인자 ${JSON.stringify(run.args)}, 환경 변수 ${JSON.stringify(run.env)}`);
-  return slot;
+  return result.owner;
 }
 
 // ---------- overlay ----------
@@ -486,7 +498,7 @@ export function overlayTask({ cwd = process.cwd(), argv = [], log = console.log 
       log(`${first}: 병합 전에 반영할 항목을 적었습니다 (${item.name}). npm run task:overlay -- promote 뒤 커밋합니다`);
     } else fail(`모르는 옵션: ${flag}`);
   }
-  if (args.some((arg) => /^--(port|strictPort)\b/.test(arg))) fail('포트는 미리 보기 자리마다 고정이라 바꾸지 않습니다');
+  if (args.some((arg) => /^--(port|strictPort)\b/.test(arg))) fail(`포트는 미리 보기 자리 하나(${PREVIEW_PORT})로 고정이라 바꾸지 않습니다`);
   if (clear || args.length > 0 || Object.keys(env).length > 0) {
     const overlay = setRun(ctx.dir, ctx.branch, first, { args, env, clear });
     log(`${first} run: 인자 ${JSON.stringify(overlay.run.args)}, 환경 변수 ${JSON.stringify(overlay.run.env)}. 자기 미리 보기 서버만 다시 띄웁니다`);
@@ -510,19 +522,26 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, l
     const check = readCheck(dir, branch);
     const head = revParse(`refs/heads/${branch}`, mainRoot);
     const state = !existsSync(task.path) ? '폴더 없음 (task:drop)' : !check ? 'check 전' : check.head === head ? 'check 통과' : 'check 뒤 커밋 있음';
-    const slot = slotOf(dir, branch);
-    log(`  ${branch}  ${task.path}  ${state}${slot ? `  wt-${slot.n}` : ''}`);
+    log(`  ${branch}  ${task.path}  ${state}${previewOf(dir, branch) ? '  미리 보기 자리' : ''}`);
   }
   const queue = readQueue(dir);
   if (queue.length > 0) log(`대기: ${queue.map((ticket) => ticket.branch).join(' → ')}`);
   const lock = readJson(join(dir, 'lock'), null);
   if (lock) log(`반영 중: ${lock.branch} (pid ${lock.pid}, ${new Date(lock.at).toLocaleTimeString()})`);
-  log('미리 보기 자리:');
-  for (const slot of listSlots(dir)) {
-    if (slot.free) continue;
-    const gone = !existsSync(slot.worktree);
-    log(`  wt-${slot.n} (${slot.port})  ${slot.branch}${gone ? '  주인 워크트리 없음 (다음 받기 때 다시 준다)' : ''}${(await checkPort(slot.port)) ? '  켜짐' : ''}`);
+  const owner = readPreview(dir);
+  if (!owner) log(`미리 보기 자리 (${PREVIEW_PORT}): 비었음`);
+  else {
+    const now = Date.now();
+    const running = await checkPort(PREVIEW_PORT);
+    const state = !existsSync(owner.worktree)
+      ? '주인 워크트리 없음 (다음 받기 때 넘겨준다)'
+      : running
+        ? '켜짐'
+        : `꺼짐 (${minutesSince(owner.seen ?? owner.at, now)}분 전 마지막으로 봄)`;
+    log(`미리 보기 자리 (${PREVIEW_PORT}): ${owner.branch}  ${new Date(owner.at).toLocaleTimeString()}부터  ${state}`);
   }
+  const waiting = readPreviewQueue(dir);
+  if (waiting.length > 0) log(`미리 보기 대기: ${waiting.map((ticket) => ticket.branch).join(' → ')}`);
   const home = worktreesHome(mainRoot);
   const leftovers = existsSync(home)
     ? readdirSync(home, { withFileTypes: true })
@@ -552,12 +571,16 @@ async function main(argv) {
       if (result.waiting !== undefined) process.exitCode = EXIT_WAIT;
       return result;
     }
-    case 'preview': return previewTask({ release: flag('--release') });
+    case 'preview': {
+      const result = await previewTask({ release: flag('--release') });
+      if (result?.waiting !== undefined) process.exitCode = EXIT_WAIT;
+      return result;
+    }
     case 'overlay': return overlayTask({ argv: rest });
     case 'status': return statusTask();
     case 'drop': return dropTask({ branch: positional[0], force: flag('--force') });
     default:
-      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | land | preview [--release] | overlay … | status | drop [브랜치] [--force] (자리 ${SLOT_COUNT}개)`);
+      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | land | preview [--release] | overlay … | status | drop [브랜치] [--force]`);
   }
 }
 
