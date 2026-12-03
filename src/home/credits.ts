@@ -1,0 +1,109 @@
+/**
+ * 메인 페이지에 쓴 남의 저작물과 그 저작권 표시 (2026-12-04 사용자 요청). 오른쪽 아래 버튼(ⓒ)을 누르면 이 목록이 패널로 뜬다.
+ * 외부 리소스(모델·그림·소리)를 더하면 여기에 한 줄을 더하고, 빼면 지운다. 표시 글은 라이선스가 요구하는 원문 그대로 둔다.
+ */
+export interface Credit {
+  /** 저작물 이름 (원문) */
+  readonly title: string;
+  /** 저작물 주소 */
+  readonly url: string;
+  /** 만든 사람 */
+  readonly author: string;
+  /** 라이선스 이름과 주소 */
+  readonly license: { readonly name: string; readonly url: string };
+  /** 이 블로그에서 쓴 곳 (리소스 이름) */
+  readonly usedAs: string;
+}
+
+export const CREDITS: readonly Credit[] = [
+  {
+    title: 'Wired Earphones - Handsfree - Low Poly 3D',
+    url: 'https://skfb.ly/oZwIZ',
+    author: 'Ethereal Grace',
+    license: { name: 'Creative Commons Attribution', url: 'http://creativecommons.org/licenses/by/4.0/' },
+    usedAs: 'handheld/earphones',
+  },
+];
+
+function link(text: string, href: string): HTMLAnchorElement {
+  const a = document.createElement('a');
+  a.href = href;
+  a.textContent = text;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
+}
+
+/** 저작권 한 줄: "<이름>" (<주소>) by <만든 사람> is licensed under <라이선스> (<주소>). */
+function creditItem(credit: Credit): HTMLLIElement {
+  const item = document.createElement('li');
+  item.append(
+    '"',
+    link(credit.title, credit.url),
+    `" by ${credit.author} is licensed under `,
+    link(credit.license.name, credit.license.url),
+    '.',
+  );
+  return item;
+}
+
+export interface CreditsControl {
+  /** 붙일 요소 (패널, 버튼). 보기가 바뀌며 화면을 비우면 다시 붙인다 */
+  readonly nodes: readonly HTMLElement[];
+  dispose(): void;
+}
+
+/**
+ * 오른쪽 아래 저작권 버튼과 패널을 만든다. 버튼을 다시 누르거나, 패널 밖을 누르거나, Esc를 누르면 닫는다.
+ */
+export function createCredits(): CreditsControl {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'home-credits-button';
+  button.textContent = '©';
+  button.title = 'Credits';
+  button.setAttribute('aria-label', 'Credits');
+  button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('aria-controls', 'home-credits');
+
+  const panel = document.createElement('section');
+  panel.id = 'home-credits';
+  panel.className = 'home-credits';
+  panel.hidden = true;
+  panel.setAttribute('aria-label', 'Credits');
+  const heading = document.createElement('h2');
+  heading.textContent = 'Credits';
+  const list = document.createElement('ul');
+  list.append(...CREDITS.map(creditItem));
+  panel.append(heading, list);
+
+  const setOpen = (open: boolean) => {
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
+  const onClick = () => setOpen(button.getAttribute('aria-expanded') !== 'true');
+  const onPointerDown = (event: PointerEvent) => {
+    if (panel.hidden) return;
+    const target = event.target as Node | null;
+    if (target && (panel.contains(target) || button.contains(target))) return;
+    setOpen(false);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || panel.hidden) return;
+    setOpen(false);
+    button.focus({ preventScroll: true });
+  };
+  button.addEventListener('click', onClick);
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('keydown', onKey);
+
+  return {
+    nodes: [panel, button],
+    dispose() {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKey);
+      panel.remove();
+      button.remove();
+    },
+  };
+}

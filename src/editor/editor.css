@@ -32,6 +32,12 @@
   right: calc(14px + var(--te-width) + env(safe-area-inset-right));
 }
 
+/* 저작권 버튼·패널도 편집기 패널 옆으로 옮긴다 (src/home/credits.ts) */
+.is-editing .home-credits-button,
+.is-editing .home-credits {
+  --credits-right: calc(14px + var(--te-width) + env(safe-area-inset-right));
+}
+
 /* 메인 페이지: 튜닝 값은 게임기 보기에만 있다. 카드 목록·코믹 프레임에서는 설정 버튼을 숨긴다 (패널이 열려 있으면 닫을 수 있게 남긴다). */
 .is-home:not(.is-editing):not(:has(.handheld-stage)) .te-launch {
   display: none;
@@ -365,6 +371,19 @@
   .is-editing .home-view-toggle {
     right: calc(14px + env(safe-area-inset-right));
     bottom: calc(14px + var(--te-sheet));
+  }
+
+  .is-editing .home-credits-button,
+  .is-editing .home-credits {
+    --credits-right: calc(14px + env(safe-area-inset-right));
+  }
+
+  .is-editing .home-credits-button {
+    bottom: calc(14px + var(--te-sheet));
+  }
+
+  .is-editing .home-credits {
+    bottom: calc(58px + var(--te-sheet));
   }
 
   .te {

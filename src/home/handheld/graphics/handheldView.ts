@@ -24,7 +24,8 @@ import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
 import { createDeskDiscs } from './deskDiscs';
 import { createDeskKeyboard } from './deskKeyboard';
-import { deskPlacement, placeOnDesk } from './deskPlacement';
+import { deskPlacement, placeOnDesk, type DeskPropId } from './deskPlacement';
+import { createDeskEarphones } from './deskEarphones';
 import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
 import { createDeskClock } from './deskClock';
 import { GLASS, createDeskGlass } from './deskGlass';
@@ -139,6 +140,10 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
   const discs = createDeskDiscs(floor.position.z);
   table.add(discs.group);
+  // 게임기 곁 책상에 풀어 놓은 유선 이어폰 (2026-12-04 사용자 요청, 외부 모델. 저작권 표시는 `src/home/credits.ts`).
+  // 모델은 따로 불러오고, 다 오면 다시 그린다.
+  const earphones = createDeskEarphones(floor.position.z);
+  table.add(earphones.group);
   // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기마다 늘 보이는 자리를 고른다 (`resize`).
   // 정면샷은 멈춘 그림이라 시계를 넣지 않는다 (찍은 때의 시각이 남지 않게, 정면샷 구도 밖이기도 하다).
   // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 자리마다 함께 옮겨진다.
@@ -352,7 +357,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 책상 소품의 기준 자리는 튜닝 `objects`에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
   const deskFrame = new Matrix4();
   const floorLift = new Matrix4().makeTranslation(0, 0, floor.position.z);
-  const onDesk = (key: 'magazine' | 'keyboard' | 'discs') => ({
+  const onDesk = (key: DeskPropId) => ({
     page: 'objects',
     key,
     frame: () => {
@@ -382,6 +387,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       materials: [slotLink('keyboardCase', '몸통'), slotLink('keyboardKeys', '키캡')],
     },
     { id: 'discs', label: '게임 디스크 무더기', group: '책상 소품', bounds: boundsOf(discs.group), placement: onDesk('discs') },
+    {
+      id: 'earphones',
+      label: '유선 이어폰',
+      group: '책상 소품',
+      bounds: boundsOf(earphones.group),
+      placement: onDesk('earphones'),
+      materials: [slotLink('earphonesBody', '몸체·줄')],
+    },
     { id: 'clock', label: '탁상 시계', group: '책상 소품', bounds: boundsOf(clock.group) },
     { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
   ];
@@ -400,8 +413,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     if (change.page === 'objects') {
       if (change.key === 'magazine') placeOnDesk(magazine, deskPlacement('magazine'), floor.position.z);
       if (change.key === 'keyboard') placeOnDesk(keyboard.group, deskPlacement('keyboard'), floor.position.z);
+      if (change.key === 'earphones') placeOnDesk(earphones.group, deskPlacement('earphones'), floor.position.z);
       if (change.key === 'magazine' || change.key === 'discs') discs.place(deskPlacement('discs'), deskPlacement('magazine'));
-      const slot = slots[change.key as DeskSlotKey];
+      const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);
     }
     invalidate();
@@ -414,6 +428,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     clockTimer = window.setTimeout(tickClock, msUntilNextTick(now) + 5);
   };
   if (!shooting) tickClock();
+  void earphones.loaded.then(invalidate);
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();

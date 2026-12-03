@@ -1,6 +1,7 @@
 import { storageKey } from '../lib/storage/namespace';
 import { showCardList } from './cardListPage';
 import { showComicPage } from './comicPage';
+import { createCredits } from './credits';
 import { showHandheld } from './handheldPage';
 
 /** 메인 페이지 보기: 휴대용 게임기(`handheld`, 기본), 코믹 프레임(`comic`), 아치형 카드 목록(`cards`) */
@@ -80,11 +81,14 @@ export function showHomePage(root: HTMLElement): void {
 
   let view = savedView();
   let dispose = () => {};
+  // 남의 저작물 저작권 표시 (오른쪽 아래 ©, 2026-12-04 사용자 요청). 보기가 화면을 비우므로 보기마다 다시 붙인다.
+  const credits = createCredits();
 
   const show = (next: HomeView) => {
     dispose();
     view = next;
     dispose = SHOW_VIEW[view](root);
+    root.append(...credits.nodes);
     if (VIEW_ORDER.length < 2) return;
     const other = nextView(view);
     drawIcon(button, other);

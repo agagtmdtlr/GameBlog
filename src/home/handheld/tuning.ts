@@ -60,11 +60,13 @@ export const HOME_TUNING = defineTuning(
           [1.75, -0.3, 0, 1],
           ['x', 'y', 'turn'],
         ),
+        earphones: onDesk('유선 이어폰', '게임기 곁 책상에 풀어 놓은 유선 이어폰 (외부 모델, 저작권 표시는 src/home/credits.ts)', [-1.15, -0.95, 0.5, 1]),
         // 재질 슬롯 (단계 4). 키는 `<편집 대상 id><슬롯>`이고 `handheldView`의 편집 대상이 밝힌다.
         magazineCover: pbrSlot('잡지 표지', '표지 그림은 그대로 두고 그 위 마감(바탕색을 곱함·거칠기·금속성·결)을 바꾼다'),
         magazinePages: pbrSlot('잡지 종이 옆면', '종이 묶음의 옆면'),
         keyboardCase: pbrSlot('키보드 몸통', '쐐기꼴 케이스'),
         keyboardKeys: pbrSlot('키보드 키캡', '키캡 101개가 함께 쓰는 재질. 글자 그림은 그대로 두고 마감을 바꾼다'),
+        earphonesBody: pbrSlot('이어폰', '몸체·줄이 함께 쓰는 재질. 모델의 바탕 그림은 그대로 두고 마감을 바꾼다'),
       },
     },
     post: {

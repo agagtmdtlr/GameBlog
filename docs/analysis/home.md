@@ -157,12 +157,14 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/handheld/graphics/deskKeyboard.ts` | 게임기 왼쪽 위 책상에 놓인 옛 키보드 소품(`createDeskKeyboard`, 크기·색 `KEYBOARD`, 101키 배열 `keyboardLayout`, 키캡 그림 `drawKeycaps`, 키캡 하나의 모양 `keycapGeometry`, 키캡 누르기 `hold`·`update`) |
 | `src/home/handheld/graphics/deskClock.ts` | 책상 위 디지털 탁상 시계 소품(`createDeskClock`, 크기·색·자리 후보 `CLOCK`, 숫자 창 그림 `drawClockDisplay`, 화면 안 자리 고르기 `place`, 시각 맞추기 `update`. 곁의 물컵을 받아 시계 그룹에 넣는다) |
 | `src/home/handheld/graphics/deskGlass.ts` | 탁상 시계 곁의 투명한 물컵 소품(`createDeskGlass`, 크기·재질 `GLASS`, 두께 있는 컵 옆 윤곽 `glassProfile`) |
+| `src/home/handheld/graphics/deskEarphones.ts` | 게임기 왼쪽 아래 앞 책상에 풀어 놓은 유선 이어폰 소품(`createDeskEarphones`, 크기·마감 `EARPHONES`). 외부 모델 리소스 `handheld/earphones`(CC BY 4.0)를 불러와 공용 PBR 재질로 바꾼다 |
 | `src/home/handheld/graphics/woodDesk.ts` | 게임기와 잡지를 올려 둔 나무 책상 판(`createWoodDesk`, 크기·색 `DESK`) |
 | `src/home/handheld/graphics/windowLight.ts` | 창 틈새로만 드는 햇빛: 빛 가림 그림과 자리(`WINDOW_LIGHT`, `windowLightMask`), 기본 재질(그림자 판·잡지)에 같은 무늬 입히기(`maskWithWindowLight`) |
 | `src/home/handheld/graphics/screenPasses.ts` | 메인 페이지의 스크린 패스 체인(`createHandheldScreenPasses`: 튜닝 `post.chain` 순서, 처음은 피사계 심도 → 창 틈새 빛줄기), 매 프레임 초점 구간 구하기(시계 숫자 창까지 늘이기 `keepSharp`), 빛 상자 `LIGHT_SHAFT_BOX` |
 | `src/home/handheld/graphics/dustMotes.ts` | 책상 위 공기에 떠다니는 먼지(`createDustMotes`, 수·크기·빠르기·색 `DUST_MOTES`), 창 틈새 빛줄기 안에서만 반짝이기 |
 | `src/home/handheld/graphics/deskPlacement.ts` | 책상 소품의 기준 자리(튜닝 `objects`)를 읽고 놓기 (`deskPlacement`, `placeOnDesk`) |
 | `src/home/handheld/graphics/deskMaterials.ts` | 책상 소품의 재질 슬롯(튜닝 `objects`의 재질 값): 슬롯 만들기 `deskSlot`(`pbrLookSlot` + 지금 값 넣기), 값이 바뀌면 `applyDeskSlot`. 잡지 `slots`(표지, 종이 옆면)와 키보드 `slots`(몸통, 키캡) |
+| `src/home/credits.ts` | 메인 페이지에 쓴 남의 저작물 목록 `CREDITS`과 오른쪽 아래 저작권 버튼(©)·패널(`createCredits`) |
 | `src/home/handheld/tuning.ts`, `tuning.json` | 메인 페이지 튜닝 값 `HOME_TUNING`(콘텐츠 id `home`): 책상 소품의 기준 자리와 재질 `objects`(잡지·옛 키보드·디스크 무더기 `[x, y, turn, scale]`, 잡지 표지·종이 옆면과 키보드 몸통·키캡의 재질 프리셋 이름, 처음은 `original`. 편집기 오브젝트 모드에서 바꿈), 피사계 심도·빛줄기 모듈 값과 초점 구간 몫 `focusSpread` |
 | `src/home/handheld/graphics/duskRoom.ts` | 해 질 녘 실내 조명 값(`DUSK`), 환경 맵용 방(`createDuskRoom`), 렌즈 반사띠 판(`createReflectionStrip`) |
 
@@ -199,6 +201,8 @@ three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.t
   - **물컵 (2026-12-03 사용자 요청, `deskGlass.ts`):** 시계 곁에 투명한 유리 물컵을 둔다. 지름 4.0cm(바닥) → 4.7cm(입), 높이 6.3cm인 위가 조금 넓은 원통 컵에 물이 58% 차 있다. 바깥 벽·둥근 입술·안 벽·두꺼운 바닥(0.07)을 옆 윤곽 하나(`glassProfile`)로 돌려(`LatheGeometry`) 두께 있는 유리를 만들어, 앞 벽 바깥면과 너머 벽 안쪽면이 함께 비친다. 유리(불투명도 0.07, 거칠기 0.04)와 물(0.05, 옅은 청록)은 공용 PBR의 `glass` 무늬로 환경 반사는 그대로, 퍼지는 빛만 옅게 덮고 비스듬히 볼수록 짙어져 윤곽이 보인다. 둘 다 깊이를 쓰지 않는 반투명이라 물(`renderOrder` 1)을 먼저, 유리(2)를 나중에 그린다. 그림자는 드리우지 않고 바닥에 옅은 접지 그늘(캔버스 방사 그러데이션, 0.32)을 깐다. 시계 그룹의 자식이라 시계와 함께 돌고 커지며, 정면샷에서는 시계와 함께 빠진다. 누르기 대상이 아니다. 세로 태블릿 자리는 책상 너머 어두운 곳이라 컵이 옅게만 보인다.
   - **피사계 심도:** 세로 화면에서는 시계가 초점 구간(게임기 몸체 깊이) 밖이라 크게 흐려지므로, `createHandheldScreenPasses`의 `keepSharp`가 매 프레임 시계 숫자 창의 깊이까지 초점 구간을 늘인다. 그래서 세로 화면에서는 게임기와 시계 사이 책상도 선명해진다. 넓은 화면에서는 시계가 이미 구간 안이라 그대로다.
   - **정면샷:** 로딩 화면 정면샷(`?capture=boot-shot`)에는 시계를 넣지 않고(`visible` 끔, 찍은 때의 시각이 남지 않게) 초점 구간도 늘이지 않는다. 시계가 정면샷 구도 밖이기도 해서 시계 때문에 정면샷을 다시 찍지 않는다.
+- **유선 이어폰 (2026-12-04 사용자 요청, `deskEarphones.ts`):** 사용자가 받아 둔 외부 모델 "Wired Earphones - Handsfree - Low Poly 3D"(https://skfb.ly/oZwIZ, Ethereal Grace, CC BY 4.0)를 리소스 `handheld/earphones`(GLB 0.96MB, 메시 하나 21799 정점, 128px 팔레트 바탕 그림)로 올려 쓴다. 원본 파일(`.blend`·`.fbx`·zip)은 공용 시험 자리 `.assets/local/earphone/`에 사용자가 둔 그대로이고 원본 버킷에는 올리지 않았다. 모델은 미터 단위로 책상에 판판하게 놓인 꼴(가로 14 × 11cm, 높이 0.8cm)이라 1/0.09배로 키우고 x 축으로 90° 세워 판 좌표(z 위)에 맞춘다. 모델 재질은 바탕 그림만 받아 공용 PBR(`glossyPlastic` 결, 거칠기 0.3)로 바꾸고, 빛줄기 밖에서 묻히지 않게 방 빛을 `roomBoost`(1.6)배 받는다. 그림자를 드리운다. 기준 자리는 튜닝 `objects.earphones`(기본 (-1.15, -0.95), 0.5 rad, 게임기 왼쪽 아래 앞)이고 편집기 오브젝트 모드에서 옮기고(`유선 이어폰`) 재질 슬롯 `earphonesBody`를 바꾼다. 모델은 따로 불러와 다 오면 다시 그린다. 누르기 대상이 아니다. **화면 확인을 못 했다:** 미리 보기 포트가 Windows 포트 예약에 막혀(gitFlow.md "서버가 `EACCES`로 안 뜰 때") 사용자 결정으로 테스트만으로 반영했다. 그래서 기본 자리가 시계·키보드와 겹치지 않는지, 정면샷(`handheld/boot-shot`) 왼쪽 아래에 이어폰이 걸쳐 3D로 바뀔 때 튀지 않는지 다음에 개발 서버에서 확인하고, 걸치면 정면샷을 다시 찍는다.
+- **저작권 표시 (2026-12-04 사용자 요청, `src/home/credits.ts`):** 외부 저작물의 라이선스 표시를 위해 메인 페이지(모든 보기) 오른쪽 아래에 작은 © 버튼(`.home-credits-button`, 34px, 반투명)을 두고, 누르면 그 위에 `Credits` 패널(`.home-credits`)이 뜬다. 패널은 `CREDITS`의 항목마다 라이선스가 요구하는 원문 꼴(`"<이름>" by <만든 사람> is licensed under <라이선스>.`, 이름과 라이선스는 새 탭 링크)을 보인다. 버튼을 다시 누르거나 패널 밖을 누르거나 Esc를 누르면 닫는다. 보기가 화면(`#home`)을 비우므로 `homePage.ts`가 보기를 그릴 때마다 다시 붙인다. 보기 바꾸기 버튼이 있으면 그 왼쪽(70px)에, 편집기가 열리면 패널 옆으로 옮긴다 (`editor.css`). 외부 리소스를 더하거나 빼면 `CREDITS`도 고친다.
 - WebGL을 못 쓰거나 모델 코드를 못 불러오면 액정 그림만 평면으로 보여 준다 (`.handheld-flat`).
 
 ### 액정

@@ -17,6 +17,11 @@
       "bytes": 87230,
       "kind": "texture"
     },
+    "handheld/earphones": {
+      "file": "5abf36fc7503e82b1c558a501a30812e1ff0e11fd46726dc4eb392c52b98780d.glb",
+      "bytes": 960728,
+      "kind": "model"
+    },
     "preview/2048": {
       "file": "04b8183e411f2fc101628fcccc0cf5fe10a7c2b9306a750d6e0f71ebac536173.svg",
       "bytes": 9571,

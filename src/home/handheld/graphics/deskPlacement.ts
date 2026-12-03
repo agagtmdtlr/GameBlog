@@ -14,5 +14,8 @@ export function placeOnDesk(object: Object3D, [x, y, turn, scale]: DeskPlacement
   object.scale.setScalar(scale);
 }
 
+/** 기준 자리를 튜닝에 둔 책상 소품 */
+export type DeskPropId = 'magazine' | 'keyboard' | 'discs' | 'earphones';
+
 /** 지금 튜닝의 기준 자리 */
-export const deskPlacement = (id: 'magazine' | 'keyboard' | 'discs'): DeskPlacement => TUNED.objects[id];
+export const deskPlacement = (id: DeskPropId): DeskPlacement => TUNED.objects[id];
