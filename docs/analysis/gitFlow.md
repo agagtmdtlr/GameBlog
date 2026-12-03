@@ -105,6 +105,31 @@ cleanup.log           따로 떨어진 정리의 결과
 - 빈 자리를 부르면 안내하고 끝난다. 남의 자리를 부르면 포트가 이미 쓰여 `--strictPort`로 눈에 보이게 실패한다.
 - 개발 서버 모드만이다. 개발 서버는 리소스를 같은 출처 `/__assets/`로 내주어 R2 CORS를 고칠 필요가 없다. 빌드 결과 미리 보기는 원래 폴더 4173만 쓴다.
 
+### 서버가 `EACCES`로 안 뜰 때: Windows 포트 예약 (2026-12-04)
+
+`preview_start {name: "wt-n"}`이 `listen EACCES: permission denied ::1:518n`으로 바로 끝나면, 다른 프로그램이 포트를 쓰는 것(`EADDRINUSE`)이 아니라 **Windows가 그 포트를 예약해 둔 것**이다.
+
+- **있었던 일:** 2026-12-03~04 `feature/object-materials`(콘텐츠 편집기 단계 4)에서 `wt-1`(5181)이 뜨지 않았다. 예약 범위가 5041~5340이어서 `wt-1`~`wt-6`(5181~5186)과 원래 폴더의 `gameblog`(5173), `gameblog-dev-alt`(5174)가 모두 막혔다. 브라우저 확인 없이 테스트만으로 반영했다 (사용자 결정).
+- **원인:** 이 컴퓨터의 TCP 동적 포트 범위가 Windows 기본값(49152~65535)이 아니라 `1025`부터 13976개(1025~15000)였다. Hyper-V·WSL·Docker 같은 것이 쓰는 Windows NAT(`winnat`)가 동적 범위 안에서 100개씩 묶어 포트를 예약하는데, 범위가 낮은 곳까지 내려와 있어 개발 서버 포트 대역이 걸린다. 예약 자리는 재부팅이나 `winnat` 다시 시작마다 바뀌어, 어느 날은 되고 어느 날은 안 된다.
+- **포트 번호 자체는 중요하지 않다:** 자리마다 번호를 고정한 것(5180+n, `--strictPort`)은 미리 보기 도구가 `launch.json`의 포트로 접속하고, 남의 자리를 부르면 눈에 보이게 실패하게 하려는 것뿐이다. 하지만 동적 범위가 1025~15000이면 그 안의 어느 번호로 옮겨도 다시 막힐 수 있어 번호 바꾸기는 해결이 아니다.
+- **알아보기:**
+
+  ```powershell
+  netsh interface ipv4 show excludedportrange protocol=tcp
+  netsh int ipv4 show dynamicport tcp
+  ```
+
+  자리 포트가 예약 범위 안이고 `Start Port`가 1025면 이 문제다.
+- **고치기 (관리자 PowerShell, 시스템 설정이라 사용자가 한다):** 동적 범위를 기본값으로 되돌리고 재부팅한다. 이미 잡힌 예약은 재부팅해야 풀린다. 어떤 프로그램이 일부러 범위를 바꿨을 수 있으니 먼저 짐작 가는 것을 확인한다.
+
+  ```powershell
+  netsh int ipv4 set dynamic tcp start=49152 num=16384
+  netsh int ipv6 set dynamic tcp start=49152 num=16384
+  ```
+
+  재부팅 없이 한 번만 풀려면 `net stop winnat` 뒤 `net start winnat`(원인은 남아 다시 막힐 수 있다).
+- 세션은 이 설정을 직접 바꾸지 않는다. 막히면 사용자에게 위 내용을 알리고, 고칠지 테스트만으로 반영할지 묻는다.
+
 ## 세션별 자료와 공용 자료
 
 | 자료 | 자리 | 나누는 법 |

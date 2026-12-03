@@ -224,7 +224,7 @@
 - **메인 페이지 슬롯:** 잡지 표지·종이 옆면, 옛 키보드 몸통·키캡. `objects` 페이지에 자리 값과 나란히 `magazineCover`, `magazinePages`, `keyboardCase`, `keyboardKeys`를 둔다.
 - `SURFACE_KINDS`를 `lib/shading/surfaceKinds.ts`로 옮겼다 (프리셋 목록이 셰이더 원문 없이 읽도록).
 - 기본값이 모두 `original`이라 화면은 그대로다. 미리 보기·`updated`는 바꾸지 않았다.
-- 확인: 테스트(`lib/shading` 프리셋 목록·슬롯 바꾸고 되돌리기, `lib/tuning` 재질 값 검사, 메인 페이지 튜닝 문제 없음). **브라우저에서는 보지 않았다:** 이 컴퓨터에서 Windows가 TCP 5141~5240을 예약해 미리 보기 자리(wt-1~wt-6, 5181~5186)가 모두 열리지 않았다.
+- 확인: 테스트(`lib/shading` 프리셋 목록·슬롯 바꾸고 되돌리기, `lib/tuning` 재질 값 검사, 메인 페이지 튜닝 문제 없음). **브라우저에서는 보지 않았다:** 이 컴퓨터에서 Windows가 TCP 5141~5240을 예약해 미리 보기 자리(wt-1~wt-6, 5181~5186)가 모두 열리지 않았다 (원인과 고치는 법은 [analysis/gitFlow.md](../analysis/gitFlow.md)의 "서버가 `EACCES`로 안 뜰 때"). 사용자가 테스트만으로 반영하기로 했다 (2026-12-04). 재질 바꾸기·저장·다시 불러오기의 브라우저 확인은 포트를 고친 뒤 다음 단계에서 함께 본다.
 
 ## 8. 테스트와 확인
 
