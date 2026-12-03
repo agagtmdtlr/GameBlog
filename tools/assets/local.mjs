@@ -1,5 +1,5 @@
 // 로컬 시험 자리 (docs/analysis/assets.md, docs/analysis/gitFlow.md M12).
-//   .assets/local/<리소스 이름>.<확장자>             공용 자리: 사람이 내보내는 곳 (CLAUDE.md의 D:\AgentD\GameBlog\.assets\local\)
+//   .assets/local/<리소스 이름>.<확장자>             공용 자리: 사람이 내보내는 곳 (docs/rules/assets.md의 D:\AgentD\GameBlog\.assets\local\)
 //   .assets/local/@<브랜치>/<리소스 이름>.<확장자>   브랜치 자리: 그 브랜치의 명령·개발 서버·편집기가 쓰는 곳
 // 개발 서버는 브랜치 자리 → 공용 자리 → 캐시 → R2 차례로 찾는다. 두 세션이 같은 리소스를 고쳐도 서로 덮어쓰지 않는다.
 // 고치는 동안에는 올리지 않고, 확정(assets:promote)할 때 한 번만 올린다.

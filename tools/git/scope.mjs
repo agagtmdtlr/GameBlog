@@ -1,4 +1,4 @@
-// 바뀐 파일로 테스트 범위와 다시 테스트 생략 여부를 정한다 (CLAUDE.md "브랜치와 커밋" 4, docs/analysis/gitFlow.md M4).
+// 바뀐 파일로 테스트 범위와 다시 테스트 생략 여부를 정한다 (docs/analysis/gitFlow.md "check", M4).
 // 게임·콘텐츠 폴더 하나만 → test:only <이름>, 함께 쓰는 코드·폴더 밖 파일 → test:only shared,
 // 여러 곳·테스트 설정 → npm test. 문서만 바꿨으면 폴더 밖 파일이라 shared다.
 // 병합 대기열 도구(tools/git/)는 느린 자기 프로젝트(gitflow)가 있어, 바꾸면 gitflow와 shared를 돌린다.
@@ -45,4 +45,23 @@ export function canSkipRetest(ours, theirs, folders) {
   const [oc, tc] = [code(o), code(t)];
   if (oc.length === 0 || tc.length === 0) return true;
   return !oc.some((area) => tc.includes(area));
+}
+
+/**
+ * 바뀐 게임·콘텐츠 폴더 가운데 `src/home/contents.json`의 `updated`를 고치지 않은 것 [{ folder, id }] (check의 알림).
+ * `before`·`after`는 main과 HEAD의 contents.json (없으면 null), `idOf(type, folder)`는 그 폴더의 게임·씬 id.
+ * 테스트 파일만 바뀐 폴더는 뺀다. contents.json에 없는 콘텐츠(목록에 안 올린 것)도 뺀다.
+ */
+export function contentsToRefresh(files, folders, { before, after, idOf }) {
+  if (!after) return [];
+  const areas = new Set(files.filter((file) => !/\.test\.[cm]?[jt]s$/.test(file)).map((file) => areaOf(file, folders)));
+  const updatedOf = (list, kind, id) => list?.contents?.find((item) => item.open?.[kind] === id)?.updated;
+  return [...areas].flatMap((area) => {
+    const [type, folder] = area.split(':');
+    if (type !== 'game' && type !== 'content') return [];
+    const kind = type === 'game' ? 'game' : 'scene';
+    const id = idOf(type, folder);
+    const now = updatedOf(after, kind, id);
+    return now !== undefined && now === updatedOf(before, kind, id) ? [{ folder, id }] : [];
+  });
 }

@@ -66,4 +66,9 @@ describe('도구 가드', () => {
   it('저장소 밖이면 막지 않는다', () => {
     expect(checkTool({ tool_name: 'Bash', tool_input: { command: 'git commit -m x' }, cwd: mainRoot }, { mainRoot: null })).toBeNull();
   });
+
+  it('.claude/launch.json은 어느 워크트리에서도 손으로 고치지 않는다', () => {
+    expect(edit(join(wt, '.claude/launch.json'), wt)).toMatch(/task:overlay/);
+    expect(edit(join(wt, '.claude/settings.json'), wt)).toBeNull();
+  });
 });
