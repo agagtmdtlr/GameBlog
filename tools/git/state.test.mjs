@@ -2,7 +2,10 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { BRANCH_PATTERN, branchSlug, claimSlot, leaveQueue, listSlots, readQueue, releaseSlot, slotOf, takeTicket, topicOf, tryLock, worktreesHome } from './state.mjs';
+import {
+  BRANCH_PATTERN, PREVIEW_IDLE_MS, branchSlug, claimPreview, leaveQueue, previewOf, readPreview, readPreviewQueue, readQueue, releasePreview,
+  takeTicket, topicOf, touchPreview, tryLock, worktreesHome,
+} from './state.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'gitstate-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -58,24 +61,68 @@ describe('번호표', () => {
   });
 });
 
-describe('미리 보기 자리', () => {
-  it('브랜치마다 하나, 다 차면 null', () => {
-    const worktree = dir;
-    const first = claimSlot(dir, 'feature/s1', worktree);
-    expect(first).toMatchObject({ n: 1, port: 5181 });
-    expect(claimSlot(dir, 'feature/s1', worktree).n).toBe(1);
-    for (let i = 2; i <= 6; i++) expect(claimSlot(dir, `feature/s${i}`, worktree).n).toBe(i);
-    expect(claimSlot(dir, 'feature/s7', worktree)).toBeNull();
-    releaseSlot(dir, 'feature/s3');
-    expect(claimSlot(dir, 'feature/s7', worktree)).toMatchObject({ n: 3, port: 5183 });
-    expect(slotOf(dir, 'feature/s7').n).toBe(3);
-    expect(listSlots(dir).every((slot) => !slot.free)).toBe(true);
+describe('미리 보기 자리 (하나, 쓰고 있으면 기다림)', () => {
+  const fresh = () => mkdtempSync(join(tmpdir(), 'gitpreview-'));
+
+  it('비었으면 받고, 주인이 다시 받아도 그대로, 다른 브랜치는 번호표를 받고 기다린다', () => {
+    const state = fresh();
+    const a = claimPreview(state, 'feature/a', state, { running: false, now: 1000 });
+    expect(a).toMatchObject({ owner: { branch: 'feature/a', worktree: state, at: 1000, seen: 1000 }, took: null });
+    expect(claimPreview(state, 'feature/a', state, { running: true, now: 2000 }).owner).toMatchObject({ branch: 'feature/a', at: 1000, seen: 2000 });
+    const b = claimPreview(state, 'feature/b', state, { running: true, now: 3000 });
+    expect(b).toMatchObject({ waiting: 0, ahead: [], owner: { branch: 'feature/a' } });
+    expect(readPreviewQueue(state).map((ticket) => ticket.branch)).toEqual(['feature/b']);
+    // land의 번호표와는 다른 줄이다
+    expect(readQueue(state)).toEqual([]);
+    expect(releasePreview(state, 'feature/a')).toMatchObject({ branch: 'feature/a' });
+    expect(claimPreview(state, 'feature/b', state, { running: false, now: 4000 })).toMatchObject({ owner: { branch: 'feature/b' }, took: null });
+    expect(readPreviewQueue(state)).toEqual([]);
+    expect(previewOf(state, 'feature/b')).toMatchObject({ branch: 'feature/b' });
+    expect(previewOf(state, 'feature/a')).toBeNull();
+    rmSync(state, { recursive: true, force: true });
   });
 
-  it('워크트리가 사라진 자리는 다시 준다', () => {
-    const other = mkdtempSync(join(tmpdir(), 'gitstate2-'));
-    claimSlot(other, 'feature/gone', join(other, 'missing'));
-    expect(claimSlot(other, 'feature/next', other).n).toBe(1);
-    rmSync(other, { recursive: true, force: true });
+  it('주인 서버가 꺼진 채 오래 지나면 넘겨받고, 켜진 것을 보면 다시 센다', () => {
+    const state = fresh();
+    claimPreview(state, 'feature/a', state, { running: false, now: 0 });
+    expect(claimPreview(state, 'feature/b', state, { running: false, now: PREVIEW_IDLE_MS - 1 }).waiting).toBe(0);
+    // 기다리는 쪽이 주인 서버가 켜진 것을 보면 그때부터 다시 센다
+    expect(claimPreview(state, 'feature/b', state, { running: true, now: PREVIEW_IDLE_MS + 5 }).waiting).toBe(0);
+    expect(readPreview(state).seen).toBe(PREVIEW_IDLE_MS + 5);
+    expect(claimPreview(state, 'feature/b', state, { running: false, now: PREVIEW_IDLE_MS * 2 }).waiting).toBe(0);
+    const took = claimPreview(state, 'feature/b', state, { running: false, now: PREVIEW_IDLE_MS * 2 + 10 });
+    expect(took).toMatchObject({ owner: { branch: 'feature/b' }, took: 'feature/a' });
+    rmSync(state, { recursive: true, force: true });
+  });
+
+  it('주인 워크트리가 없으면 바로 넘겨받는다', () => {
+    const state = fresh();
+    claimPreview(state, 'feature/gone', join(state, 'missing'), { running: false, now: 0 });
+    expect(claimPreview(state, 'feature/next', state, { running: false, now: 1 })).toMatchObject({ owner: { branch: 'feature/next' }, took: 'feature/gone' });
+    rmSync(state, { recursive: true, force: true });
+  });
+
+  it('자리가 나면 먼저 온 번호표부터 받는다', () => {
+    const state = fresh();
+    claimPreview(state, 'feature/a', state, { running: true, now: 0 });
+    claimPreview(state, 'feature/b', state, { running: true, now: 1 });
+    expect(claimPreview(state, 'feature/c', state, { running: true, now: 2 })).toMatchObject({ waiting: 1, ahead: ['feature/b'] });
+    releasePreview(state, 'feature/a');
+    expect(claimPreview(state, 'feature/c', state, { running: false, now: 3 })).toMatchObject({ waiting: 1, owner: null });
+    expect(claimPreview(state, 'feature/b', state, { running: false, now: 4 }).owner.branch).toBe('feature/b');
+    // 기다리다 그만두면(--release) 번호표도 버린다
+    releasePreview(state, 'feature/c');
+    expect(readPreviewQueue(state)).toEqual([]);
+    rmSync(state, { recursive: true, force: true });
+  });
+
+  it('실행기가 띄우면 주인 기록의 seen만 고친다', () => {
+    const state = fresh();
+    claimPreview(state, 'feature/a', state, { running: false, now: 0 });
+    touchPreview(state, 'feature/other', { now: 50 });
+    expect(readPreview(state).seen).toBe(0);
+    touchPreview(state, 'feature/a', { now: 60 });
+    expect(readPreview(state)).toMatchObject({ branch: 'feature/a', at: 0, seen: 60 });
+    rmSync(state, { recursive: true, force: true });
   });
 });

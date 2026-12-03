@@ -12,16 +12,16 @@
 
 ### 1. 개발 서버 띄우기
 
-값을 바꿔 **저장**까지 할 생각이면, 작업 브랜치의 워크트리 서버에서 띄운다. 저장은 개발 서버를 띄운 폴더의 `tuning.json`에 쓰이고, 원래 폴더(`main`) 서버는 저장을 거절한다 (409, [analysis/gitFlow.md](gitFlow.md) M9). 보기만 할 거라면 원래 폴더 서버(`gameblog`, 5173)도 된다.
+값을 바꿔 **저장**까지 할 생각이면, 작업 브랜치의 워크트리 서버에서 띄운다. 저장은 개발 서버를 띄운 폴더의 `tuning.json`에 쓰이고, 원래 폴더(`main`) 서버는 저장을 거절한다 (409, [analysis/gitFlow.md](gitFlow.md) M9). 보기만 할 거라면 원래 폴더 서버(`gameblog`, 25173)도 된다.
 
 ```powershell
 npm run task:start -- feature/<주제>        # 원래 폴더에서
 cd ../GameBlog-wt/<주제>
-npm run task:preview                         # 받은 자리 wt-n (포트 518n)
+npm run task:preview                         # 미리 보기 자리 (포트 25180). 남이 쓰면 기다린다
 ```
 
-- 앱에서는 `preview_start {name: "wt-n"}`으로 띄운다 (`tools/dev/slot.mjs`가 그 워크트리의 vite를 자리 포트로 띄운다). 터미널에서 직접 띄우면 워크트리에서 `npx vite --port <518n> --strictPort`.
-- 주소는 `http://localhost:518n/`이다. 아래 표의 `5173`을 자리 포트로 바꿔 연다.
+- 앱에서는 `preview_start {name: "preview"}`로 띄운다 (`tools/dev/slot.mjs`가 그 워크트리의 vite를 자리 포트로 띄운다). 터미널에서 직접 띄우면 워크트리에서 `npx vite --port 25180 --strictPort`. 확인이 끝나면 `preview_stop` 뒤 `npm run task:preview -- --release`.
+- 주소는 `http://localhost:25180/`이다. 아래 표의 `25173`(원래 폴더 서버)을 자리 포트로 바꿔 연다.
 - 작업 브랜치 서버의 브라우저 저장소(프리셋, 편집기 너비)는 브랜치 이름 공간으로 따로다 (M13).
 
 ### 2. 편집기 열기
@@ -30,13 +30,13 @@ npm run task:preview                         # 받은 자리 wt-n (포트 518n)
 
 | 콘텐츠 | 주소 |
 |---|---|
-| 바람 부는 초원 | `http://localhost:5173/?scene=meadow&edit` |
-| 행성 산책 | `http://localhost:5173/?scene=planet&edit` |
-| 뱀 | `http://localhost:5173/?game=snake&edit` |
-| 타워 뱀 | `http://localhost:5173/?game=tower-snake&edit` |
-| 색칠 놀이 | `http://localhost:5173/?game=coloring&edit` |
-| 룰렛 체스 | `http://localhost:5173/?game=chess&edit` |
-| 메인 페이지 (게임기 보기의 후처리 순서·피사계 심도·빛줄기) | `http://localhost:5173/?edit` |
+| 바람 부는 초원 | `http://localhost:25173/?scene=meadow&edit` |
+| 행성 산책 | `http://localhost:25173/?scene=planet&edit` |
+| 뱀 | `http://localhost:25173/?game=snake&edit` |
+| 타워 뱀 | `http://localhost:25173/?game=tower-snake&edit` |
+| 색칠 놀이 | `http://localhost:25173/?game=coloring&edit` |
+| 룰렛 체스 | `http://localhost:25173/?game=chess&edit` |
+| 메인 페이지 (게임기 보기의 후처리 순서·피사계 심도·빛줄기) | `http://localhost:25173/?edit` |
 
 - 특정 셰이더 페이지부터 열려면 `&shader=<페이지 id>`를 더한다 (예: `?scene=meadow&edit&shader=grass`). 넘기다 보면 주소에 저절로 붙으므로, 다시 불러와도 보던 페이지가 뜬다.
 - 오브젝트 모드로 열려면 `&mode=objects`, 고른 것까지는 `&object=<id>`를 더한다 (예: `?edit&mode=objects&object=magazine`). 이것도 주소에 저절로 붙는다.

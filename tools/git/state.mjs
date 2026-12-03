@@ -2,7 +2,8 @@
 // 상태는 <git 공용 폴더>/gameblog/에 있다. git이 보지 않고, 어느 워크트리에서 열어도 같은 곳이다.
 //   lock                 land 잠금            queue.json   대기 번호표
 //   tasks.json           진행 중인 작업        checks/      check 통과 기록
-//   preview/<n>.lock     미리 보기 자리 주인    overlay/     세션별 로컬 기록
+//   preview/owner.json   미리 보기 자리 주인    overlay/     세션별 로컬 기록
+//   preview-queue.json   미리 보기 대기 번호표
 //   conflicts.log        부딪힌 파일 기록       cleanup.log  뒷정리 기록
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
@@ -10,9 +11,13 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 /** 작업 브랜치 이름 꼴 (CLAUDE.md "브랜치와 커밋") */
 export const BRANCH_PATTERN = /^(feature|fix|docs)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
-/** 미리 보기 자리 수와 첫 포트 (M8): wt-1 = 5181 … wt-6 = 5186 */
-export const SLOT_COUNT = 6;
-export const slotPort = (n) => 5180 + n;
+/**
+ * 미리 보기 자리 (M8): 하나뿐이고 포트도 하나다. 쓰고 있으면 다음 브랜치는 번호표를 받고 기다린다.
+ * 포트는 Windows 동적 포트 범위(이 PC 1025~15000, 기본 49152~65535) 밖에 둔다. 그 안이면 winnat(WSL·Docker)이 예약해 막을 수 있다.
+ */
+export const PREVIEW_PORT = 25180;
+/** 주인의 서버가 꺼진 채 이만큼 지나면 기다리던 다음 브랜치가 넘겨받는다 */
+export const PREVIEW_IDLE_MS = 10 * 60 * 1000;
 /** land 잠금이 이보다 오래되면 주인이 죽은 것으로 본다 */
 export const LOCK_STALE_MS = 10 * 60 * 1000;
 /** 다시 오지 않은 번호표를 지우는 시간 */
@@ -163,10 +168,13 @@ export function withLock(path, fn, { timeoutMs = 10_000 } = {}) {
 
 // ---------- 번호표 (M5) ----------
 
-/** 번호표를 받거나(이미 있으면 갱신) 내 차례를 본다: { position, ahead } (position 0이 내 차례) */
-export function takeTicket(dir, branch, { now = Date.now(), expireMs = TICKET_EXPIRE_MS } = {}) {
-  return withLock(join(dir, 'queue.lock'), () => {
-    const path = join(dir, 'queue.json');
+/**
+ * 번호표를 받거나(이미 있으면 갱신) 내 차례를 본다: { position, ahead } (position 0이 내 차례).
+ * `queue`는 줄 이름이다: land는 'queue', 미리 보기 자리는 'preview-queue'.
+ */
+export function takeTicket(dir, branch, { now = Date.now(), expireMs = TICKET_EXPIRE_MS, queue: name = 'queue' } = {}) {
+  return withLock(join(dir, `${name}.lock`), () => {
+    const path = join(dir, `${name}.json`);
     const queue = readJson(path, []).filter((ticket) => ticket.branch === branch || now - ticket.seen <= expireMs);
     let mine = queue.find((ticket) => ticket.branch === branch);
     if (mine) mine.seen = now;
@@ -177,14 +185,14 @@ export function takeTicket(dir, branch, { now = Date.now(), expireMs = TICKET_EX
   });
 }
 
-export function leaveQueue(dir, branch) {
-  withLock(join(dir, 'queue.lock'), () => {
-    const path = join(dir, 'queue.json');
+export function leaveQueue(dir, branch, { queue: name = 'queue' } = {}) {
+  withLock(join(dir, `${name}.lock`), () => {
+    const path = join(dir, `${name}.json`);
     writeJson(path, readJson(path, []).filter((ticket) => ticket.branch !== branch));
   });
 }
 
-export const readQueue = (dir) => readJson(join(dir, 'queue.json'), []);
+export const readQueue = (dir, { queue: name = 'queue' } = {}) => readJson(join(dir, `${name}.json`), []);
 
 // ---------- 작업 목록 ----------
 
@@ -209,47 +217,64 @@ export const removeCheck = (dir, branch) => rmSync(checkPath(dir, branch), { for
 
 // ---------- 미리 보기 자리 (M7, M8) ----------
 
-const slotPath = (dir, n) => join(dir, 'preview', `${n}.lock`);
-export const readSlot = (dir, n) => readJson(slotPath(dir, n), null);
+const PREVIEW_QUEUE = { queue: 'preview-queue' };
+const ownerPath = (dir) => join(dir, 'preview', 'owner.json');
+const previewLock = (dir) => join(dir, 'preview.lock');
 
-/** 자리 주인 목록: [{ n, port, branch, worktree, at } | { n, port, free: true }] */
-export function listSlots(dir) {
-  return Array.from({ length: SLOT_COUNT }, (_, index) => {
-    const n = index + 1;
-    const owner = readSlot(dir, n);
-    return owner ? { n, port: slotPort(n), ...owner } : { n, port: slotPort(n), free: true };
+/** 자리 주인 { branch, worktree, at, seen }. 비었으면 null. `seen`은 주인이 받았거나 서버가 켜진 것을 마지막으로 본 때다 */
+export const readPreview = (dir) => readJson(ownerPath(dir), null);
+/** 이 브랜치가 자리 주인이면 그 기록, 아니면 null */
+export const previewOf = (dir, branch) => {
+  const owner = readPreview(dir);
+  return owner?.branch === branch ? owner : null;
+};
+export const readPreviewQueue = (dir) => readQueue(dir, PREVIEW_QUEUE);
+
+/**
+ * 자리를 받는다. `running`은 자리 포트에 서버가 떠 있는지다.
+ * - 이미 주인이면 그대로 (seen 갱신).
+ * - 비었거나, 주인 워크트리가 없거나, 주인 서버가 꺼진 채 `idleMs`가 지났으면 번호표 맨 앞의 브랜치가 받는다.
+ * - 아니면 번호표를 받고 기다린다.
+ * 돌려주는 것: { owner, took } (took: 넘겨받은 앞 주인 브랜치나 null) | { waiting, ahead, owner }
+ */
+export function claimPreview(dir, branch, worktree, { running, now = Date.now(), idleMs = PREVIEW_IDLE_MS } = {}) {
+  return withLock(previewLock(dir), () => {
+    const owner = readPreview(dir);
+    if (owner?.branch === branch) {
+      const mine = { ...owner, worktree, seen: now };
+      writeJson(ownerPath(dir), mine);
+      leaveQueue(dir, branch, PREVIEW_QUEUE);
+      return { owner: mine, took: null };
+    }
+    // 주인 서버가 켜진 것을 보면 적어 둔다: 꺼진 지 얼마나 됐는지를 기다리는 쪽이 이것으로 잰다.
+    if (owner && running) {
+      owner.seen = now;
+      writeJson(ownerPath(dir), owner);
+    }
+    const free = !owner || !owner.worktree || !existsSync(owner.worktree) || (!running && now - (owner.seen ?? owner.at ?? 0) > idleMs);
+    const ticket = takeTicket(dir, branch, { now, ...PREVIEW_QUEUE });
+    if (!free || ticket.position > 0) return { waiting: ticket.position, ahead: ticket.ahead, owner };
+    const mine = { branch, worktree, at: now, seen: now };
+    writeJson(ownerPath(dir), mine);
+    leaveQueue(dir, branch, PREVIEW_QUEUE);
+    return { owner: mine, took: owner?.branch ?? null };
   });
 }
 
-/** 이 브랜치의 자리. 없으면 null */
-export const slotOf = (dir, branch) => listSlots(dir).find((slot) => slot.branch === branch) ?? null;
-
-/**
- * 자리를 받는다. 이미 가졌으면 그 자리, 아니면 비어 있는 첫 자리를 `wx`로 만든다.
- * 주인 워크트리가 디스크에 없는 자리는 버려진 것으로 보고 다시 준다. 빈 자리가 없으면 null.
- */
-export function claimSlot(dir, branch, worktree, { now = Date.now() } = {}) {
-  const mine = slotOf(dir, branch);
-  if (mine) return mine;
-  for (let n = 1; n <= SLOT_COUNT; n++) {
-    const path = slotPath(dir, n);
-    const owner = readSlot(dir, n);
-    if (owner && owner.worktree && !existsSync(owner.worktree)) rmSync(path, { force: true });
-    mkdirSync(dirname(path), { recursive: true });
-    try {
-      const fd = openSync(path, 'wx');
-      writeSync(fd, JSON.stringify({ branch, worktree, at: now }));
-      closeSync(fd);
-      return { n, port: slotPort(n), branch, worktree, at: now };
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-    }
-  }
-  return null;
+/** 주인이면 seen을 지금으로 고친다 (실행기가 서버를 띄울 때) */
+export function touchPreview(dir, branch, { now = Date.now() } = {}) {
+  withLock(previewLock(dir), () => {
+    const owner = readPreview(dir);
+    if (owner?.branch === branch) writeJson(ownerPath(dir), { ...owner, seen: now });
+  });
 }
 
-export function releaseSlot(dir, branch) {
-  const slot = slotOf(dir, branch);
-  if (slot) rmSync(slotPath(dir, slot.n), { force: true });
-  return slot;
+/** 자리를 돌려주고 번호표도 버린다. 주인이었으면 그 기록, 아니면 null */
+export function releasePreview(dir, branch) {
+  return withLock(previewLock(dir), () => {
+    const owner = readPreview(dir);
+    if (owner?.branch === branch) rmSync(ownerPath(dir), { force: true });
+    leaveQueue(dir, branch, PREVIEW_QUEUE);
+    return owner?.branch === branch ? owner : null;
+  });
 }

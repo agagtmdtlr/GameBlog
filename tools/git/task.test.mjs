@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addPromote } from './overlay.mjs';
-import { readCheck, readQueue, readTasks, stateDir, takeTicket, tryLock } from './state.mjs';
-import { TaskError, checkTask, dropTask, landTask, startTask, syncTask } from './task.mjs';
+import { readCheck, readPreview, readPreviewQueue, readQueue, readTasks, stateDir, takeTicket, tryLock } from './state.mjs';
+import { TaskError, checkTask, dropTask, landTask, previewTask, startTask, syncTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'task-')));
 const remote = join(base, 'remote.git');
@@ -166,5 +166,24 @@ describe('병합 대기열', { timeout: 60_000 }, () => {
     const path = start('docs/after-outside');
     expect(existsSync(join(path, 'docs/outside.md'))).toBe(true);
     expect(git(['rev-parse', 'main'])).toBe(git(['rev-parse', 'main'], outside));
+  });
+
+  it('미리 보기 자리는 하나: 쓰고 있으면 기다리고, 돌려주거나 drop하면 다음 브랜치가 받는다', async () => {
+    const a = start('feature/look-a');
+    const b = start('feature/look-b');
+    const preview = (cwd, running, extra = {}) => previewTask({ cwd, checkPort: async () => running, log: quiet, ...extra });
+    const dir = stateDir(mainRoot);
+    expect(await preview(a, false)).toMatchObject({ branch: 'feature/look-a', worktree: a });
+    expect(await preview(b, true)).toMatchObject({ waiting: 0, owner: { branch: 'feature/look-a' } });
+    expect(readPreviewQueue(dir).map((ticket) => ticket.branch)).toEqual(['feature/look-b']);
+    await expect(preview(a, true, { release: true })).rejects.toThrow(/preview_stop/);
+    // 서버가 켜져 있으면 drop도 정리를 미룬다
+    expect(await dropTask({ branch: 'feature/look-a', cwd: mainRoot, force: true, checkPort: async () => true, cleanupMode: 'inline', log: quiet })).toBe(false);
+    expect(await dropTask({ branch: 'feature/look-a', cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet })).toBe(true);
+    expect(readPreview(dir)).toBeNull();
+    expect(await preview(b, false)).toMatchObject({ branch: 'feature/look-b' });
+    expect(await preview(b, false, { release: true })).toMatchObject({ branch: 'feature/look-b' });
+    expect(readPreview(dir)).toBeNull();
+    await dropTask({ branch: 'feature/look-b', cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
   });
 });
