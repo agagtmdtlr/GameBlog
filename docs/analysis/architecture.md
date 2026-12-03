@@ -11,7 +11,7 @@
 git log --oneline 02fadc5..HEAD -- src/engine/scene.ts src/engine/app.ts src/engine/render/graphics.ts src/engine/render/renderer.ts src/content/index.ts src/layers.test.ts
 ```
 
-엔진을 쓰지 않는 미니 게임(`src/games/`, `?game=<id>`, three.js를 직접 쓴다)은 이 두 계층 밖에 있다. [coloring.md](coloring.md)의 "미니 게임 계층"을 본다.
+엔진을 쓰지 않는 미니 게임(`src/games/`, `?game=<id>`, three.js를 직접 쓴다)은 이 두 계층 밖에 있다. 아래 "미니 게임 계층"을 본다.
 
 ## 왜 나눴나
 
@@ -59,7 +59,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 | `setScreenPasses(passes)` | 화면 전체 후처리 모듈(`ScreenPass`, `lib/shading/post`)을 순서대로 정한다. 메인 패스를 렌더 타깃에 그린 뒤 모듈을 거쳐 화면에 내고 `overlay` 층을 그 위에 그린다. 빈 배열이면 끈다. 넘긴 모듈은 엔진이 맡아 빠질 때·씬을 바꿀 때 `dispose`한다 ([threejs.md](threejs.md), [analysis/screenPass.md](screenPass.md)) |
 | `addVideoScreen(videoId, screenMesh, model, place)` | 등록한 메시 자리의 캔버스를 뚫고 뒤에 YouTube 영상을 놓는다 |
 | `moveVideoScreen(screen, model, place)` | 더한 영상 화면의 구멍과 영상을 새 자리로 옮긴다 (편집기에서 텔레비전을 옮길 때, 2026-12-04) |
-| `canvas`, `viewProjection()` | 편집기 창구 (2026-12-04, [plans/contentEditor.md](../plans/contentEditor.md) 단계 5): 그리는 캔버스와 지난 프레임 카메라의 투영 × 뷰 행렬(열 우선 16개, 그리기 전 `null`). 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때 넘긴다. 엔진은 콘텐츠를 모른 채 행렬만 내준다 |
+| `canvas`, `viewProjection()` | 편집기 창구 (2026-12-04, [tuningEditor.md](tuningEditor.md)): 그리는 캔버스와 지난 프레임 카메라의 투영 × 뷰 행렬(열 우선 16개, 그리기 전 `null`). 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때 넘긴다. 엔진은 콘텐츠를 모른 채 행렬만 내준다 |
 
 엔진 기본 메시는 `sphere`, `box`, `cylinder`뿐이다 (`frame.ts`의 `ENGINE_MESHES`). 등록되지 않은 이름을 그리면 콘솔에 한 번 알리고 빈 지오메트리로 그린다. 지오메트리 도우미(`arrayGeometry`, `triangleGeometry`, `latheGeometry`, `displacedSphereGeometry`, `mergeParts`)는 `engine/render/geometry.ts`에 있다.
 
@@ -105,6 +105,28 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 | `graphics/bubbleLayer.ts` | 비눗방울 `RenderLayer` |
 | `shaders/` | `bubble.vert`, `bubble.frag` |
 | `scenes/surface.json`, `assets/` | 표면 객체 장면 파일, 우주인 스티커 그림 |
+
+## 미니 게임 계층 (`src/games/`)
+
+3D 엔진(`engine/`)은 캐릭터 이동, 포인터 잠금, 시작·일시 정지 화면을 전제로 해서, 미니 게임은 엔진을 거치지 않고 three.js를 직접 쓰는 계층으로 따로 둔다. 게임끼리 함께 쓸 코드는 `lib/`에 둔다 (예: `lib/gridSnake/`, `lib/save/`, `lib/shading/`).
+
+```
+?game=<id> ── main.ts ── import('./games') ── findGame(id).start(#play)
+```
+
+| 파일 | 내용 |
+|---|---|
+| `src/games/game.ts` | `GameDefinition { id, start(root) }`. 게임이 `root` 안에 화면을 만든다 |
+| `src/games/index.ts` | `GAMES` 목록과 `findGame` |
+
+- `main.ts`가 `?game=`을 먼저 보고, 맞는 게임이 없으면 `?scene=`·메인 페이지로 넘어간다. 게임 화면에서는 `<html>`에 `is-game`을 붙여 엔진의 캔버스·안내 화면을 숨기고 `#play`(index.html)를 쓴다.
+- 게임 코드는 `import()`로 따로 청크가 된다. three.js 청크는 씬과 함께 쓴다.
+- `src/layers.test.ts`가 검사한다: 게임은 `engine/`, `content/`, `home/`, 다른 게임을 가져오지 않고, `main.ts` 말고는 게임을 가져오지 않는다. three.js는 게임의 `graphics/`에서만 가져온다. 게임이 `lib/`을 가져오는 것은 된다.
+- 메인 페이지 컷은 `"open": { "game": "<id>" }`로 게임을 연다 ([home.md](home.md)).
+
+지금 게임: 색칠 놀이(`coloring`, [coloring.md](coloring.md)), 2048(`2048`, [game2048.md](game2048.md)), 뱀(`snake`, [snake.md](snake.md)), 룰렛 체스(`chess`, [chess.md](chess.md)), 타워 뱀(`tower-snake`, [towerSnake.md](towerSnake.md)).
+
+새 게임 추가: `src/games/<게임>/index.ts`에 `GameDefinition`을 만들고 `GAMES`에 더한 뒤, `contents.json`의 `contents` 목록 끝에 `open.game`과 `added`로 항목을 더한다 (최근 콘텐츠가 첫 컷에 온다, [home.md](home.md)).
 
 ## 새 씬 추가 절차
 

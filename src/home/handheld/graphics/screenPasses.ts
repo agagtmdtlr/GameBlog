@@ -25,8 +25,8 @@ export interface HandheldScreenPasses {
 }
 
 /**
- * 메인 페이지의 스크린 패스 (docs/plans/screenPass.md 3단계): 처음 순서는 피사계 심도 → 창 틈새 빛줄기.
- * 순서와 들어가는 모듈은 튜닝 `post.chain`이 정하고, 편집기에서 렌즈 왜곡·젖은 렌즈·필름 룩도 더할 수 있다 (docs/plans/contentEditor.md "5.5").
+ * 메인 페이지의 스크린 패스 (docs/analysis/screenPass.md): 처음 순서는 피사계 심도 → 창 틈새 빛줄기.
+ * 순서와 들어가는 모듈은 튜닝 `post.chain`이 정하고, 편집기에서 렌즈 왜곡·젖은 렌즈·필름 룩도 더할 수 있다 (docs/analysis/tuningEditor.md).
  * 피사계 심도(2026-11-30 사용자 요청): 액정(`focus`)에 초점을 두고 게임기 몸체(`focusPoints`, 월드 x, y, z를 이어 놓은 배열)가
  * 걸친 깊이 구간을 `focusSpread`만큼 줄여 선명하게 두며, 책상·잡지는 흐린다. `keepSharp`가 주는 점(책상 위 시계의 숫자 창, 2026-12-02)이
  * 그 구간 밖이면 구간을 그 점까지 늘여 읽을 수 있게 둔다.

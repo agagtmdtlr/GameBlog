@@ -4,7 +4,7 @@
 
 리소스 파일(그림, 모델, 영상, 소리, 글꼴, 원본 파일, 큰 데이터)이 지금은 물론 **앞으로도** git에 들어가지 않도록, 막는 시점을 "푸시 뒤"에서 "커밋 전"으로 당기는 계획이다. 리소스를 R2에 두는 구조([analysis/assets.md](../analysis/assets.md))는 그대로 둔다.
 
-- **상태:** 계획. 결정(G1~G5)을 기다린다. 단계 2(늘 도는 `repo` 프로젝트)는 [assetEditing](assetEditing.md) 작업에서 만들었다 (2026-12-01, `tools/assets/repo.test.mjs`). `prepare` 스크립트도 있다(`tools/git/setup.mjs`, 목록 병합 드라이버 등록): 단계 3의 훅 등록은 여기에 더한다.
+- **상태:** 계획. 결정(G1~G5)을 기다린다. 단계 2(늘 도는 `repo` 프로젝트)는 리소스 편집 과정 작업에서 만들었다 (2026-12-01, `tools/assets/repo.test.mjs`). `prepare` 스크립트도 있다(`tools/git/setup.mjs`, 목록 병합 드라이버 등록): 단계 3의 훅 등록은 여기에 더한다.
 - **지킬 규칙:** [rules/assets.md](../rules/assets.md), CLAUDE.md의 "브랜치와 커밋"
 - **브랜치:** `feature/asset-guard`
 
@@ -24,7 +24,7 @@
 | GitHub Actions (`deploy.yml`) | `main` 푸시 뒤 | `npm test`가 실패하면 배포만 멈춘다 |
 | 규칙 문서·CLAUDE.md | 사람·에이전트가 읽을 때 | 강제력 없음 |
 
-지금 git에 든 파일은 코드·셰이더·문서·JSON뿐이고, 가장 큰 파일은 `package-lock.json`(52KB)이다. 옮기기 전 리소스는 이력에 남아 있다 (약 7MB, 이력은 고쳐 쓰지 않기로 했다. [plans/assetStore.md](assetStore.md) "2").
+지금 git에 든 파일은 코드·셰이더·문서·JSON뿐이고, 가장 큰 파일은 `package-lock.json`(52KB)이다. 옮기기 전 리소스는 이력에 남아 있다 (약 7MB, 이력은 고쳐 쓰지 않기로 했다. [analysis/assets.md](../analysis/assets.md)의 "결정").
 
 ### 실험 (2026-12-01, 버린 워크트리에서)
 
@@ -108,4 +108,4 @@ tools/assets/guard.mjs        검사 하나: 경로·크기·내용 → 위반 �
 ## 6. 이번 범위가 아닌 것
 
 - 코드가 리소스를 `?url`·`new URL(…, import.meta.url)`로 부르는 것을 막는 검사. 파일이 git에 없으면 CI 빌드가 실패해 이미 드러나고, 리소스가 git에 들어가지는 않는다.
-- 쓰지 않는 R2 파일 정리 ([plans/assetStore.md](assetStore.md) "10").
+- 쓰지 않는 R2 파일 정리 ([analysis/assets.md](../analysis/assets.md)의 `assets:gc`).

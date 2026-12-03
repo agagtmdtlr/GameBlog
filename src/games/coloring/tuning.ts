@@ -13,7 +13,7 @@ const amount = (value: number, label: string, group?: string, max = 1, help?: st
   ({ type: 'number', default: value, min: 0, max, label, group, help }) as const;
 
 /**
- * 방 안 가구의 기준 자리 (docs/plans/contentEditor.md 단계 6). 바닥 판 위 `[x, y, 돌린 각, 크기]`이고 판 좌표는
+ * 방 안 가구의 기준 자리 (docs/analysis/tuningEditor.md). 바닥 판 위 `[x, y, 돌린 각, 크기]`이고 판 좌표는
  * x = 월드 x, y = 월드 -z다 (그래서 돌린 각이 three.js `rotation.y`와 같다, `house.ts`의 `FLOOR_FRAME`). 크기는 바꾸지 않는다.
  * 기본값은 옮기기 전 `house.ts`의 상수다.
  */

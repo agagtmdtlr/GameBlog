@@ -29,14 +29,14 @@
 | `engine/render/shaders/billboard.vert`, `engine/render/shaders/billboard.frag` | 빌보드를 카메라 쪽으로 세우고, 아틀라스를 읽어 색을 곱하고, 필요하면 ACES 톤 매핑을 건다 |
 | `engine/frame.ts` | `FrameData.billboards` |
 | `content/planet/world.ts` | `buildBillboards(alpha, view)`. 별(한 번만 만든 목록), 우주인, NPC 인사 말풍선, 햇살, 눈 흰자·검은자 |
-| `content/common/character/speechBubble.ts` | 인사말 목록과 말풍선 그림 ([npc.md](npc.md)) |
+| `content/common/character/speechBubble.ts` | 인사말 목록과 말풍선 그림 ([planet.md](planet.md)) |
 | `engine/render/renderer.ts` | `billboardScene`에 배치 메시 하나를 넣고 메인 장면 뒤에 그린다 |
 | `engine/render/billboard.test.ts` | 아틀라스 칸 크기·겹침·여백, 텍스처 좌표, 햇살 칸, 그리기 순서 |
 
 ## 세부
 
-- **아틀라스:** 그림은 `sunRays`(512px), `astronaut`(512px), `starFace` 프레임 4개(256px), `signalArc` 프레임 8개(256px, [analysis/satellite.md](satellite.md)), `speechBubble` 프레임 5개(256px, 인사말마다 하나, [npc.md](npc.md)), `disk`(128px)다. 큰 칸부터 가로 1024px 안에서 줄을 채운다. 배치 크기는 `packAtlas()`가 정한다 (2026-11-22 `astronaut`, `signalArc`, `speechBubble` 추가 전에는 928×784px). 칸 둘레에 4px를 비워 밉맵에서 이웃 칸이 번지지 않게 하고, 텍스처 좌표는 반 픽셀 안쪽으로 잡는다. `colorSpace = SRGBColorSpace`라 셰이더는 선형 색을 읽는다. 2026-11-22부터 알파를 곱해 올리고(`premultiplyAlpha`) 재질도 `premultipliedAlpha`로 섞는다. 투명한 칸의 rgb가 검정이라 거를 때 그림 가장자리에 검은 테가 번졌기 때문이다. 셰이더는 색과 톤 매핑을 알파로 나눈 원래 색으로 계산하고, 결과에 알파를 곱해 낸다.
-- **파일 그림 (2026-11-22):** `FILE_BILLBOARD_IMAGES`(지금은 `astronaut`)의 칸은 처음에 비워 두고, 씬이 `Graphics.loadBillboardImage`로 PNG를 불러오면 `BillboardBatch.loadImage`가 아틀라스 캔버스의 그 칸에 그리고 `texture.needsUpdate`로 다시 올린다. 불러오기 전에는 투명이라 알파 검사로 버려져 보이지 않는다. 자세한 내용은 [analysis/astronaut.md](astronaut.md)에 있다.
+- **아틀라스:** 그림은 `sunRays`(512px), `astronaut`(512px), `starFace` 프레임 4개(256px), `signalArc` 프레임 8개(256px, [planet.md](planet.md)), `speechBubble` 프레임 5개(256px, 인사말마다 하나, [planet.md](planet.md)), `disk`(128px)다. 큰 칸부터 가로 1024px 안에서 줄을 채운다. 배치 크기는 `packAtlas()`가 정한다 (2026-11-22 `astronaut`, `signalArc`, `speechBubble` 추가 전에는 928×784px). 칸 둘레에 4px를 비워 밉맵에서 이웃 칸이 번지지 않게 하고, 텍스처 좌표는 반 픽셀 안쪽으로 잡는다. `colorSpace = SRGBColorSpace`라 셰이더는 선형 색을 읽는다. 2026-11-22부터 알파를 곱해 올리고(`premultiplyAlpha`) 재질도 `premultipliedAlpha`로 섞는다. 투명한 칸의 rgb가 검정이라 거를 때 그림 가장자리에 검은 테가 번졌기 때문이다. 셰이더는 색과 톤 매핑을 알파로 나눈 원래 색으로 계산하고, 결과에 알파를 곱해 낸다.
+- **파일 그림 (2026-11-22):** `FILE_BILLBOARD_IMAGES`(지금은 `astronaut`)의 칸은 처음에 비워 두고, 씬이 `Graphics.loadBillboardImage`로 PNG를 불러오면 `BillboardBatch.loadImage`가 아틀라스 캔버스의 그 칸에 그리고 `texture.needsUpdate`로 다시 올린다. 불러오기 전에는 투명이라 알파 검사로 버려져 보이지 않는다. 자세한 내용은 [planet.md](planet.md)에 있다.
 - **흰 그림과 색:** `disk`와 `sunRays`는 흰색으로 그려 두고 빌보드의 `color`가 색을 정한다. 별 얼굴은 색이 있는 그림이라 `color`가 [1, 1, 1]이다.
 - **톤 매핑:** `toneMapped`를 켠 빌보드는 `toon.frag`와 같은 ACES를 거친다. 햇살과 해 눈은 툰 발광색(`SUN_EMISSIVE`, `SUN_EYE_WHITE_EMISSIVE`)을 그대로 넣어 해 구체와 같은 색으로 보인다. 별은 끄므로 도입 전 `SpriteMaterial`(톤 매핑 없음)과 같은 색이다. 끝에 sRGB로 바꾼다.
 - **세우는 축:** 셰이더가 빌보드마다 `z = 카메라 위치 - 빌보드 위치`, `x = cross(카메라 위쪽, z)`, `y = cross(z, x)`로 세운다. `content/planet/objects/sunFace.ts`의 `sunBillboardBasis`와 같은 식이라, `World`가 그 축으로 놓은 눈 위치가 해 얼굴 위 제자리에 온다. 둘 중 하나를 바꾸면 다른 쪽도 바꾼다.

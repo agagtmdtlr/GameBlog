@@ -2,7 +2,7 @@ import type { Object3D } from 'three';
 import { TUNED } from '../tuning';
 
 /**
- * 책상 소품의 기준 자리 (튜닝 `objects`, docs/plans/contentEditor.md 단계 3): 눕힌 책상 판 좌표의 x·y, 판 법선 둘레로 돌린 각, 고른 크기.
+ * 책상 소품의 기준 자리 (튜닝 `objects`, docs/analysis/tuningEditor.md): 눕힌 책상 판 좌표의 x·y, 판 법선 둘레로 돌린 각, 고른 크기.
  * 편집기의 오브젝트 모드에서 끌어 바꾸고 `tuning.json`에 저장한다.
  */
 export type DeskPlacement = readonly [x: number, y: number, turn: number, scale: number];

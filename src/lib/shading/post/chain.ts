@@ -23,7 +23,7 @@ void main() {
 `;
 
 /**
- * 스크린 스페이스 후처리 체인 (docs/plans/screenPass.md). 메인 패스를 MSAA 타깃에 그리게 하고,
+ * 스크린 스페이스 후처리 체인 (docs/analysis/screenPass.md). 메인 패스를 MSAA 타깃에 그리게 하고,
  * 켜진 linear 모듈을 사이 타깃(Half-float 선형, 못 만들면 8비트 sRGB)으로 차례로 거쳐 캔버스에 낸 뒤 display 모듈을 덧입힌다.
  *
  * ```ts

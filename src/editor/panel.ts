@@ -88,7 +88,7 @@ const button = (className: string, text: string, title: string, onClick: () => v
   return node;
 };
 
-/** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/plans/contentEditor.md "5.6") */
+/** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/analysis/tuningEditor.md) */
 export type EditorMode = 'shader' | 'objects';
 
 const copyValue = (value: Value): Value => (Array.isArray(value) ? ([...value] as Value) : value);
@@ -152,7 +152,7 @@ export class EditorPanel {
   /** 리소스 칸 (개발 서버에서만) */
   private readonly assets: AssetSection | null;
 
-  // 단계 2: 모드, 오브젝트 고르기, 실행 취소 (docs/plans/contentEditor.md)
+  // 모드, 오브젝트 고르기, 실행 취소 (docs/analysis/tuningEditor.md)
   private readonly modes = el('nav', 'te-modes');
   private readonly shaderTab: HTMLButtonElement;
   private readonly objectTab: HTMLButtonElement;
@@ -591,7 +591,7 @@ export class EditorPanel {
   }
 
   /**
-   * 목록 값 하나 (스크린 패스 체인 순서, docs/plans/contentEditor.md "5.5"). 항목은 같은 이름의 튜닝 페이지(모듈)이고,
+   * 목록 값 하나 (스크린 패스 체인 순서, docs/analysis/tuningEditor.md). 항목은 같은 이름의 튜닝 페이지(모듈)이고,
    * 끌어 놓기나 ▲▼로 순서를 바꾸고, ✕로 빼고, 아래 고르기로 더한다. 규칙(`check`)에 맞지 않는 순서는 넣지 않고 까닭을 보인다.
    * 모듈 이름을 누르면 그 페이지로 가고, 칸은 그 모듈의 `enabled` 값이다.
    * 배포 사이트에서는 순서를 바꾸지 않는다 (결정 C4). 보이기와 켜기만 한다.

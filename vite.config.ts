@@ -12,8 +12,8 @@ export default defineConfig({
   base: './',
   // 미리 구운 의존성 캐시를 워크트리마다 따로 둔다. node_modules가 원래 폴더의 연결(junction)이어도 겹치지 않는다 (docs/analysis/gitFlow.md M14).
   cacheDir: '.vite',
-  // 리소스 저장소(R2)의 개발 서버 경로 /__assets/ (docs/plans/assetStore.md),
-  // 튜닝 저장 경로 /__tuning/ (docs/plans/shaderEditor.md),
+  // 리소스 저장소(R2)의 개발 서버 경로 /__assets/ (docs/analysis/assets.md),
+  // 튜닝 저장 경로 /__tuning/ (docs/analysis/tuningEditor.md),
   // 작업 브랜치 서버의 브라우저 저장소 이름 공간 (docs/analysis/gitFlow.md M13)
   plugins: [assetStore(), tuningEditor(), storageNamespace()],
   build: { target: 'es2022' },

@@ -1,4 +1,4 @@
-// 스크립트로 만드는 리소스 (docs/plans/assetEditing.md "③"). 만드는 방법(코드)은 git에, 결과는 로컬 시험 자리에 쓴다.
+// 스크립트로 만드는 리소스 (docs/analysis/assets.md). 만드는 방법(코드)은 git에, 결과는 로컬 시험 자리에 쓴다.
 //   npm run assets:build -- <이름>   한 번 만들기 → .assets/local/<이름>.<확장자> (개발 서버가 바로 보여 준다)
 //   npm run assets:watch -- <이름>   입력이 바뀔 때마다 다시 만들기
 // 마음에 들면 작업 브랜치에서 npm run assets:promote -- <이름>으로 확정한다.

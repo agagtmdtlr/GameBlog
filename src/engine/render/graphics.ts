@@ -64,7 +64,7 @@ export interface Graphics {
   /** `addVideoScreen`으로 더한 화면의 구멍과 영상을 새 자리로 옮긴다 (편집기에서 놓인 자리를 바꿀 때) */
   moveVideoScreen(screen: YouTubeScreen, model: Mat4, place: VideoScreenPlacement): void;
   /**
-   * 편집기 창구 (docs/plans/contentEditor.md 단계 5): 엔진이 그리는 캔버스. 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때
+   * 편집기 창구 (docs/analysis/tuningEditor.md): 엔진이 그리는 캔버스. 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때
    * 고르기를 받고 덧그릴 캔버스로 넘긴다.
    */
   readonly canvas: HTMLCanvasElement;

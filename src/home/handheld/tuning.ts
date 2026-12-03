@@ -9,7 +9,7 @@ import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params'
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 
 /**
- * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/plans/contentEditor.md "5.5"). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
+ * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/analysis/tuningEditor.md). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
  * 렌즈 왜곡·젖은 렌즈·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
  */
 export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'];
@@ -46,7 +46,7 @@ export const HOME_TUNING = defineTuning(
   'home',
   'src/home/handheld/tuning.json',
   {
-    // 편집기의 오브젝트 모드에서 바꾼다 (docs/plans/contentEditor.md 단계 3). 키는 `handheldView`의 편집 대상 id다.
+    // 편집기의 오브젝트 모드에서 바꾼다 (docs/analysis/tuningEditor.md). 키는 `handheldView`의 편집 대상 id다.
     // 게임기·책상은 화면 구도와 빛의 기준이라, 탁상 시계는 화면 크기마다 자리를 고르므로 옮기지 않는다.
     objects: {
       label: '오브젝트 배치',

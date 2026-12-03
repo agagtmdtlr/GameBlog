@@ -1,6 +1,6 @@
 # 리소스 저장소 분석
 
-> 기준 커밋: `6129172` + `feature/asset-editing` (2026-12-01). 규칙은 [rules/assets.md](../rules/assets.md), 사용법은 [assets/README.md](../../assets/README.md), Cloudflare 쪽 설정과 운영 절차(토큰 바꾸기, 도메인으로 옮기기, 비용, 문제 해결)는 [analysis/r2.md](r2.md)에 있다. 편집 과정을 정한 계획은 [plans/assetEditing.md](../plans/assetEditing.md)다.
+> 기준 커밋: `6129172` + `feature/asset-editing` (2026-12-01). 규칙은 [rules/assets.md](../rules/assets.md), 사용법은 [assets/README.md](../../assets/README.md), Cloudflare 쪽 설정과 운영 절차(토큰 바꾸기, 도메인으로 옮기기, 비용, 문제 해결)는 [analysis/r2.md](r2.md)에 있다. 결정 D1~D5(저장소 분리, 2026-11-29)와 E1~E8(편집 과정, 2026-12-01)은 맨 아래 "결정"에 있다.
 
 리소스 파일은 Cloudflare R2에 내용 해시 이름(`<SHA-256>.<확장자>`)으로 있고, git에는 이름 → 해시 이름 목록(`assets/manifest.json`)만 있다. 배포본은 목록을 번들에 넣어 R2 공개 주소에서 받는다. 고치는 동안에는 올리지 않고 원래 저장소 폴더의 로컬 시험 자리(`.assets/local/`)에서 개발 서버로 확인한 뒤, 확정할 때 한 번 올린다.
 
@@ -118,3 +118,23 @@
 | `Access-Control-Allow-Origin` | 요청 출처가 CORS 정책(`agagtmdtlr.github.io`, `localhost:5173·5174·4173`)에 있으면 그 출처, 아니면 없음 |
 | `Cache-Control` | `public, max-age=31536000, immutable` (올릴 때 객체 메타데이터로 붙임) |
 | `Content-Type` | 확장자별 (`model/gltf-binary`, `image/png` 등) |
+
+## 결정
+
+계획서(저장소 분리 `plans/assetStore.md`, 편집 과정 `plans/assetEditing.md`)는 끝나서 지웠다 (2026-12-04). 코드 주석이 부르는 번호만 남긴다. 배경은 git 기록에 있다.
+
+| 번호 | 정한 것 |
+|---|---|
+| D1 | 공개 주소는 버킷의 `r2.dev`로 시작한다 (도메인 비용). 옮길 때는 `baseUrl`과 `preconnect`만 바꾼다 |
+| D2 | 원본 파일은 공개하지 않는 버킷 `gameblog-sources`에 `--source`로 올린다 |
+| D3 | 리소스는 미리 보기까지 모두 R2로 옮긴다. `src/`에 바이너리를 두지 않는다 |
+| D4 | 업로드는 사용자 PC에서만(저장소 밖 키 파일). CI는 목록만으로 빌드한다 |
+| D5 | 이전 커밋의 리소스는 지우지 않는다. E5가 `assets:gc`로 바꿈 |
+| E1 | 로컬 시험 자리·캐시는 원래 폴더의 `.assets/` 하나를 모든 워크트리가 함께 쓴다. 세션이 쓰는 파일은 브랜치 자리 `@<브랜치>/` ([gitFlow.md](gitFlow.md) M12) |
+| E2 | 새 리소스는 목록의 `draft` 항목으로 먼저 쓰고, 테스트·`assets:check`가 남은 초안을 막는다 |
+| E3 | 확정한 로컬 파일은 병합 뒤 `assets:status --prune`이 `main` 목록과 같은 것만 지운다 |
+| E4 | 편집기 "확정" 버튼은 개발 서버가 바로 올린다 (로컬 요청만) |
+| E5 | 버킷 파일 지우기는 `assets:gc`로만: 어느 커밋도 가리키지 않고 30일 지난 것, 먼저 보여 준 뒤 `--yes` |
+| E6 | 개발 서버는 R2 리소스를 받아서 같은 출처로 내준다 (휴대폰 확인, 오프라인) |
+| E7 | `manifest.json`은 이름별 병합 드라이버로 합친다 (`prepare`가 등록) |
+| E8 | CI는 빌드 전에 `assets:check`를 돌린다 |

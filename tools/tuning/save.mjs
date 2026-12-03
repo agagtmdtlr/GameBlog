@@ -1,6 +1,6 @@
-// 튜닝 저장 (docs/plans/shaderEditor.md "4.5"). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
+// 튜닝 저장 (docs/analysis/tuningEditor.md). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
 // 경로는 src/content/<이름>/tuning.json, src/games/<이름>/tuning.json, src/home/<이름>/tuning.json과
-// 씬의 장면 파일 src/content/<이름>/scenes/<이름>.json(결정 C8, docs/plans/contentEditor.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
+// 씬의 장면 파일 src/content/<이름>/scenes/<이름>.json(docs/analysis/tuningEditor.md 결정 C8)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 

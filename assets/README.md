@@ -6,7 +6,7 @@ git에는 이 폴더의 `manifest.json`(리소스 이름 → 해시 이름)만 �
 - 규칙: [docs/rules/assets.md](../docs/rules/assets.md)
 - 저장소 쪽 구조와 편집 과정: [docs/analysis/assets.md](../docs/analysis/assets.md)
 - Cloudflare 설정, 하는 일별 절차, 토큰 바꾸기, 비용, 문제 해결: [docs/analysis/r2.md](../docs/analysis/r2.md)
-- 계획과 결정의 까닭: [docs/plans/assetStore.md](../docs/plans/assetStore.md), [docs/plans/assetEditing.md](../docs/plans/assetEditing.md)
+- 결정 (D1~D5, E1~E8): [docs/analysis/assets.md](../docs/analysis/assets.md)의 "결정"
 
 ## 목록 (`manifest.json`)
 

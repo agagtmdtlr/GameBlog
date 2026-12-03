@@ -51,7 +51,7 @@ export function assetBranch({ env = process.env, root = REPO_ROOT } = {}) {
 
 /**
  * 리소스를 확정(올리고 목록 고치기)해도 되는 브랜치인지. `main`이나 브랜치가 아닌 곳에서는 거절한다.
- * 원래 폴더(`main`)의 목록이 커밋 안 된 채 바뀌면 다른 세션의 병합이 멈춘다 (docs/plans/assetEditing.md "6").
+ * 원래 폴더(`main`)의 목록이 커밋 안 된 채 바뀌면 다른 세션의 병합이 멈춘다 (docs/analysis/gitFlow.md M12).
  */
 export function assertWorkBranch(root = REPO_ROOT) {
   const branch = currentBranch(root);

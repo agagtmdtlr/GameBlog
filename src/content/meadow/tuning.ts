@@ -5,7 +5,7 @@ import { WET_LENS_PARAMS } from '../../lib/shading/post/passes/wetLens/params';
 import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 
-/** 초원 체인에 넣을 수 있는 스크린 패스 (docs/plans/contentEditor.md "5.5"). 모두 튜닝 값만으로 돈다. */
+/** 초원 체인에 넣을 수 있는 스크린 패스 (docs/analysis/tuningEditor.md). 모두 튜닝 값만으로 돈다. */
 export const MEADOW_PASS_OPTIONS: readonly PassModuleName[] = ['lensDistortion', 'wetLens', 'filmLook'];
 
 /**
