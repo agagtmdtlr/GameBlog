@@ -569,7 +569,8 @@ export class EditorPanel {
       case 'list':
         throw new Error(`목록 값 ${pageId}.${key}는 addListRow로 그린다`);
       case 'transform':
-        throw new Error(`기준 자리 ${pageId}.${key}는 오브젝트 모드에서 바꾼다`);
+      case 'material':
+        throw new Error(`오브젝트 값 ${pageId}.${key}는 오브젝트 모드에서 바꾼다`);
       default:
         write = () => (proxy[key] = current());
         write();

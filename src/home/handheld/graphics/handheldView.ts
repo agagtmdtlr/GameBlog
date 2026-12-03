@@ -25,6 +25,7 @@ import { createDeskMagazine } from './deskMagazine';
 import { createDeskDiscs } from './deskDiscs';
 import { createDeskKeyboard } from './deskKeyboard';
 import { deskPlacement, placeOnDesk } from './deskPlacement';
+import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
 import { createDeskClock } from './deskClock';
 import { GLASS, createDeskGlass } from './deskGlass';
 import { msUntilNextTick } from '../clockFace';
@@ -128,7 +129,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   table.add(desk);
 
   // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
-  const magazine = createDeskMagazine(options.title, floor.position.z);
+  const magazineProp = createDeskMagazine(options.title, floor.position.z);
+  const magazine = magazineProp.group;
   table.add(magazine);
   // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
   // 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
@@ -358,10 +360,27 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       return deskFrame.multiplyMatrices(table.matrixWorld, floorLift).elements;
     },
   });
+  // 재질 슬롯 (튜닝 `objects`의 `material` 값). 바뀌면 그 재질의 uniform을 바꾼다.
+  const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots };
+  const slotLink = (key: DeskSlotKey, label: string) => ({ page: 'objects', key, label });
   const editables: EditableObject[] = [
     { id: 'handheld', label: '게임기', bounds: boundsOf(model.root) },
-    { id: 'magazine', label: '잡지', group: '책상 소품', bounds: boundsOf(magazine), placement: onDesk('magazine') },
-    { id: 'keyboard', label: '옛 키보드', group: '책상 소품', bounds: boundsOf(keyboard.group), placement: onDesk('keyboard') },
+    {
+      id: 'magazine',
+      label: '잡지',
+      group: '책상 소품',
+      bounds: boundsOf(magazine),
+      placement: onDesk('magazine'),
+      materials: [slotLink('magazineCover', '표지'), slotLink('magazinePages', '종이 옆면')],
+    },
+    {
+      id: 'keyboard',
+      label: '옛 키보드',
+      group: '책상 소품',
+      bounds: boundsOf(keyboard.group),
+      placement: onDesk('keyboard'),
+      materials: [slotLink('keyboardCase', '몸통'), slotLink('keyboardKeys', '키캡')],
+    },
     { id: 'discs', label: '게임 디스크 무더기', group: '책상 소품', bounds: boundsOf(discs.group), placement: onDesk('discs') },
     { id: 'clock', label: '탁상 시계', group: '책상 소품', bounds: boundsOf(clock.group) },
     { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
@@ -382,6 +401,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       if (change.key === 'magazine') placeOnDesk(magazine, deskPlacement('magazine'), floor.position.z);
       if (change.key === 'keyboard') placeOnDesk(keyboard.group, deskPlacement('keyboard'), floor.position.z);
       if (change.key === 'magazine' || change.key === 'discs') discs.place(deskPlacement('discs'), deskPlacement('magazine'));
+      const slot = slots[change.key as DeskSlotKey];
+      if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);
     }
     invalidate();
   });

@@ -1,4 +1,5 @@
-import { defineTuning, type TransformParam } from '../../lib/tuning';
+import { defineTuning, type MaterialParam, type TransformParam } from '../../lib/tuning';
+import { materialOptions, ORIGINAL_MATERIAL } from '../../lib/shading/materialPresets';
 import saved from './tuning.json';
 import { DEPTH_OF_FIELD_PARAMS } from '../../lib/shading/post/passes/depthOfField/params';
 import { LIGHT_SHAFTS_PARAMS } from '../../lib/shading/post/passes/lightShafts/params';
@@ -25,6 +26,16 @@ const onDesk = (label: string, help: string, at: TransformParam['default'], axes
   ...(axes ? { axes } : {}),
 });
 
+/** 소품의 PBR 재질 슬롯. 처음 재질이 기본값이라 화면이 바뀌지 않는다 (편집기 오브젝트 모드에서 바꾼다) */
+const pbrSlot = (label: string, help: string): MaterialParam => ({
+  type: 'material',
+  style: 'pbr',
+  label,
+  help,
+  default: ORIGINAL_MATERIAL,
+  options: materialOptions('pbr'),
+});
+
 /**
  * 메인 페이지(게임기)의 튜닝 값 (docs/analysis/tuningEditor.md). 책상 소품의 기준 자리, 스크린 패스의 순서와 모듈 값을 둔다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값(옮기기 전의 상수)을 둔다.
@@ -49,6 +60,11 @@ export const HOME_TUNING = defineTuning(
           [1.75, -0.3, 0, 1],
           ['x', 'y', 'turn'],
         ),
+        // 재질 슬롯 (단계 4). 키는 `<편집 대상 id><슬롯>`이고 `handheldView`의 편집 대상이 밝힌다.
+        magazineCover: pbrSlot('잡지 표지', '표지 그림은 그대로 두고 그 위 마감(바탕색을 곱함·거칠기·금속성·결)을 바꾼다'),
+        magazinePages: pbrSlot('잡지 종이 옆면', '종이 묶음의 옆면'),
+        keyboardCase: pbrSlot('키보드 몸통', '쐐기꼴 케이스'),
+        keyboardKeys: pbrSlot('키보드 키캡', '키캡 101개가 함께 쓰는 재질. 글자 그림은 그대로 두고 마감을 바꾼다'),
       },
     },
     post: {

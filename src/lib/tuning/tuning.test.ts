@@ -267,3 +267,22 @@ describe('기준 자리 값', () => {
     ).toThrow('범위 밖');
   });
 });
+
+describe('재질 슬롯 값', () => {
+  const pages = {
+    objects: {
+      label: '배치',
+      kind: 'objects',
+      params: { cover: { type: 'material', style: 'pbr', default: 'original', options: ['original', 'paper.glossy', 'metal.gold'] } },
+    },
+  } as const satisfies ShaderPages;
+
+  it('고를 것 중 하나만 받는다', () => {
+    const tuning = new Tuning('t-material', 'x.json', pages, { objects: { cover: 'metal.gold' } });
+    expect(tuning.values.objects.cover).toBe('metal.gold');
+    expect(tuning.problems).toEqual([]);
+    const bad = new Tuning('t-material-bad', 'x.json', pages, { objects: { cover: 'wood.dark' } });
+    expect(bad.values.objects.cover).toBe('original');
+    expect(bad.problems).toHaveLength(1);
+  });
+});

@@ -21,6 +21,7 @@ import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { deskPlacement, placeOnDesk } from './deskPlacement';
+import { deskSlot, type DeskSlots } from './deskMaterials';
 
 /**
  * 게임기 왼쪽 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -449,6 +450,8 @@ export interface DeskKeyboard {
   hold(key: Mesh, held: boolean): void;
   /** 키 움직임을 한 프레임 나아간다. 아직 움직이는 중이면 true */
   update(dt: number): boolean;
+  /** 재질 슬롯: 몸통 케이스, 키캡(글자 그림은 그대로) */
+  readonly slots: DeskSlots;
 }
 
 /** 책상 위 옛 키보드. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다. */
@@ -527,6 +530,10 @@ export function createDeskKeyboard(floorZ: number): DeskKeyboard {
   return {
     group,
     keys: caps,
+    slots: {
+      keyboardCase: deskSlot('keyboardCase', body.material as ShaderMaterial),
+      keyboardKeys: deskSlot('keyboardKeys', capMaterial),
+    },
     hold(key, isHeld) {
       if (isHeld) held.add(key);
       else held.delete(key);

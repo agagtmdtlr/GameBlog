@@ -162,7 +162,8 @@ git log --oneline e03a7f7..HEAD -- src/home src/main.ts index.html
 | `src/home/handheld/graphics/screenPasses.ts` | 메인 페이지의 스크린 패스 체인(`createHandheldScreenPasses`: 튜닝 `post.chain` 순서, 처음은 피사계 심도 → 창 틈새 빛줄기), 매 프레임 초점 구간 구하기(시계 숫자 창까지 늘이기 `keepSharp`), 빛 상자 `LIGHT_SHAFT_BOX` |
 | `src/home/handheld/graphics/dustMotes.ts` | 책상 위 공기에 떠다니는 먼지(`createDustMotes`, 수·크기·빠르기·색 `DUST_MOTES`), 창 틈새 빛줄기 안에서만 반짝이기 |
 | `src/home/handheld/graphics/deskPlacement.ts` | 책상 소품의 기준 자리(튜닝 `objects`)를 읽고 놓기 (`deskPlacement`, `placeOnDesk`) |
-| `src/home/handheld/tuning.ts`, `tuning.json` | 메인 페이지 튜닝 값 `HOME_TUNING`(콘텐츠 id `home`): 책상 소품의 기준 자리 `objects`(잡지·옛 키보드·디스크 무더기 `[x, y, turn, scale]`, 편집기 오브젝트 모드에서 바꿈), 피사계 심도·빛줄기 모듈 값과 초점 구간 몫 `focusSpread` |
+| `src/home/handheld/graphics/deskMaterials.ts` | 책상 소품의 재질 슬롯(튜닝 `objects`의 재질 값): 슬롯 만들기 `deskSlot`(`pbrLookSlot` + 지금 값 넣기), 값이 바뀌면 `applyDeskSlot`. 잡지 `slots`(표지, 종이 옆면)와 키보드 `slots`(몸통, 키캡) |
+| `src/home/handheld/tuning.ts`, `tuning.json` | 메인 페이지 튜닝 값 `HOME_TUNING`(콘텐츠 id `home`): 책상 소품의 기준 자리와 재질 `objects`(잡지·옛 키보드·디스크 무더기 `[x, y, turn, scale]`, 잡지 표지·종이 옆면과 키보드 몸통·키캡의 재질 프리셋 이름, 처음은 `original`. 편집기 오브젝트 모드에서 바꿈), 피사계 심도·빛줄기 모듈 값과 초점 구간 몫 `focusSpread` |
 | `src/home/handheld/graphics/duskRoom.ts` | 해 질 녘 실내 조명 값(`DUSK`), 환경 맵용 방(`createDuskRoom`), 렌즈 반사띠 판(`createReflectionStrip`) |
 
 three.js는 규칙대로 `graphics/` 폴더에서만 가져온다 (`src/layers.test.ts`). 빌드하면 `handheldView` 청크(약 10 kB)와 three.js 청크로 나뉘어, 게임기 보기를 열 때만 내려받는다.

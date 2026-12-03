@@ -95,7 +95,9 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 | 실행 취소·다시 하기 기록 (순수) | `src/editor/undo.ts` (`UndoHistory`) |
 | 편집 대상 등록부(`defineEditScene`, `findEditScene`, `onEditScenesChanged`)와 고르기 계산(광선, 상자, 투영) | `src/lib/editable/index.ts`, `src/lib/editable/pick.ts` |
 | 기준 자리 끌기 계산(판에 닿는 점, 옮기기·돌리기·크기, 격자 맞춤, 자리 좌표계) | `src/lib/editable/place.ts` |
-| 메인 페이지의 편집 대상(소품 목록, 상자 재기, 놓이는 판, 자리 바뀜 받기) | `src/home/handheld/graphics/handheldView.ts`, 소품 놓기 `deskPlacement.ts` |
+| 메인 페이지의 편집 대상(소품 목록, 상자 재기, 놓이는 판, 재질 슬롯, 자리·재질 바뀜 받기) | `src/home/handheld/graphics/handheldView.ts`, 소품 놓기 `deskPlacement.ts`, 재질 슬롯 `deskMaterials.ts` |
+| 재질 프리셋 목록(스타일별 이름·색·거칠기·금속성·무늬, 처음 재질) | `src/lib/shading/materialPresets.ts` |
+| PBR 재질 슬롯(프리셋 uniform 끼우기·처음 것 되돌리기) | `src/lib/shading/styles/pbr/pbrMaterial.ts`의 `pbrLookSlot` |
 | 주소 상태·페이지 넘기기·패널 폭·색공간·슬라이더 한 칸 (순수) | `src/editor/state.ts` |
 | 원문 파일 경로, 값 묶음, 깜빡일 색, 프리셋 저장소, 화면 찍기 자르기·이름 (순수) | `src/editor/tools.ts` |
 | 나눈 화면(좁은 화면은 아래쪽 판), 패널, 설정 버튼 모양 | `src/editor/editor.css` |
@@ -110,6 +112,7 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 - **공용 스타일:** 여러 쓰임이 쓰는 공용 셰이더(뱀의 판·몸·먹이가 모두 `toon`)는 페이지 하나에 두고 `group`으로 쓰임별 무리를 나눈다 (D9).
 - **값 종류:** `number`(min, max, step), `int`, `bool`, `vec2`·`vec3`·`vec4`, `color`(`space: 'linear' | 'srgb'`, 편집기 색 고르기는 sRGB로 보여 주고 콘텐츠 색공간으로 넣는다), `select`(`options`), `list`(`options` 중 몇 개를 순서대로 늘어놓은 글자 목록, 겹침 없음, 목록 전체 규칙 `check`. 스크린 패스 체인 순서에 쓴다). 벡터·색 값의 타입은 튜플(`[number, number, number]`), 목록은 `string[]`이다. 목록 값도 같은 배열 객체를 고쳐 쓴다(길이가 바뀌어도).
 - **기준 자리 값 `transform` (2026-12-03):** 오브젝트가 처음 놓이는 자리 `[x, y, turn, scale]`(놓이는 공간의 값, 지금은 판 위 `space: 'plane'` 하나: 판 좌표 x·y, 판 법선 둘레로 돌린 각 rad, 고른 크기). x·y는 ±`extent`, 각은 ±2π, 크기는 `scale` 범위(없으면 0.25~4)로 자른다. `axes`로 바꿀 수 있는 축을 줄이면 빠진 축은 늘 기본값이다 (저장 파일에 다른 값이 있으면 `problems`). 저장 파일에는 벡터처럼 한 줄 수 넷으로 쓴다. 이 값은 `kind: 'objects'` 페이지(키 = 편집 대상 id)에 두고, 그 페이지는 셰이더 페이지 넘기기·바로 가기에 들지 않는다 (오브젝트 모드에서 바꾼다).
+- **재질 값 `material` (2026-12-03):** 재질 슬롯 하나의 프리셋 이름 글자(`{ type: 'material', style: 'pbr', default, options }`). `options`는 `materialOptions(style)`(`original` + 그 스타일 프리셋)이고 `default`는 보통 `original`(콘텐츠가 만든 그대로)이다. `select`처럼 글자 값이라 저장·비교·실행 취소가 같다. `objects` 페이지에 자리 값과 나란히 두고 오브젝트 모드에서만 바꾼다 (셰이더 패널은 `transform`·`material` 칸을 그리지 않는다).
 - **적용 방식 `apply`:** `live`(기본, 값만 바꾸면 다음 프레임에 보임), `rebuild`(손을 뗄 때 넣음, 콘텐츠가 바뀜 알림으로 다시 만든다), `reload`(지오메트리·상태에 구워 넣어 다시 불러와야 보이는 값).
 - **값 객체:** `TUNING.values.<페이지>.<키>`. 배열 값은 늘 같은 배열 객체를 고쳐 쓰므로, uniform이나 재질이 그 배열을 쥐고 있으면 따로 옮기지 않아도 바뀐다. 숫자 값은 `TUNING.uniform(페이지, 키)`가 돌려주는 `{ value }`를 uniform으로 넘기면 따라간다.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 문제가 있으면 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 비어 있기를 기대한다.
@@ -142,7 +145,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 | 타워 뱀 (`tower-snake`) | `src/games/towerSnake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용), 사거리 원, 번개·터짐 (three.js 기본) | [towerSnake.md](towerSnake.md) |
 | 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용) | [coloring.md](coloring.md) |
 | 룰렛 체스 (`chess`) | `src/games/chess/tuning.json` | 환경 (공용), 툰 (three.js MeshToonMaterial), 외곽선 (뒷면 껍데기) | [chess.md](chess.md) |
-| 메인 페이지 (`home`) | `src/home/handheld/tuning.json` | 오브젝트 배치(`objects`: 잡지·옛 키보드·디스크 무더기의 기준 자리, 오브젝트 모드에서 바꿈), 후처리 순서, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡·젖은 렌즈·필름 룩(체인에 더하면 쓰임, 처음에는 꺼짐) | [home.md](home.md) |
+| 메인 페이지 (`home`) | `src/home/handheld/tuning.json` | 오브젝트 배치(`objects`: 잡지·옛 키보드·디스크 무더기의 기준 자리와 잡지 표지·종이 옆면, 키보드 몸통·키캡 재질, 오브젝트 모드에서 바꿈), 후처리 순서, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡·젖은 렌즈·필름 룩(체인에 더하면 쓰임, 처음에는 꺼짐) | [home.md](home.md) |
 | 2048 (`2048`) | 없음 | 셰이더 없음(DOM). 편집기를 열면 "페이지 없음" | [game2048.md](game2048.md) |
 
 옮기지 않은 값(엔진 `toon.frag`의 파스텔 물결·툰 단계, 초원 툰 단계·꽃 색·방송 빛, 행성의 위성·기차·캐릭터 색, 색칠 놀이 팔레트, 체스 차례 바탕색 등)은 계획서의 단계 3~5 결과에 적혀 있다.
@@ -189,6 +192,15 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 - **실행 취소:** 끌기 한 번(누르고 뗄 때까지)이 시간과 상관없이 한 묶음이다 (패널이 동작 번호를 주어 `UndoHistory.push`가 합친다). 칸 하나 바꾸기도 한 묶음이다.
 - **단축키:** `W`·`E`·`R`은 오브젝트 모드이고 글 입력칸 밖일 때만 받는다 (콘텐츠의 WASD로 가지 않는다).
 
+### 재질 바꾸기 (2026-12-03)
+
+편집 대상이 `materials`(재질 슬롯 목록)를 밝힌 것은 고르면 자리 칸 아래에 "재질" 칸이 슬롯마다 하나씩 나온다. 지금은 메인 페이지의 잡지(표지, 종이 옆면)와 옛 키보드(몸통, 키캡)다.
+
+- **고르기:** 목록 맨 앞은 "처음 재질"(`original`, 콘텐츠가 만든 그대로), 그 뒤는 슬롯 스타일(지금 PBR)의 프리셋이다 ([shading.md](shading.md)의 "재질 프리셋"). 고르면 바로 화면에 들어가고, 저장된 값과 다르면 칸 테두리가 강조색이다.
+- **그림이 있는 면:** 표지 그림·키캡 글자는 남고, 그 위에 프리셋의 바탕색·거칠기·금속성·결이 들어간다.
+- **저장·실행 취소:** 다른 값과 같다. 칸 하나 바꾸기가 한 묶음이다.
+- **콘텐츠 쪽:** 튜닝 `onChange`에서 그 키의 슬롯에 `presetLook(값)`을 넣는다 (메인 페이지 `deskMaterials.ts`의 `applyDeskSlot`). PBR 재질은 `pbrLookSlot(...materials)`로 슬롯을 만들면 uniform 넷(바탕색·거칠기·금속성·무늬)을 바꿔 끼우고 `original`에서 처음 uniform 객체로 되돌린다. 셰이더를 다시 짓지 않는다.
+
 ### 실행 취소 (2026-12-03)
 
 - `Ctrl+Z`(맥 `Cmd+Z`) 되돌리기, `Ctrl+Shift+Z`·`Ctrl+Y` 다시 하기, 또는 바닥 ↶ ↷. 글 입력칸에 포커스가 있으면 브라우저의 실행 취소에 맡긴다.
@@ -213,6 +225,7 @@ const stop = defineEditScene({
 - **경계(`Bounds`):** 제 좌표의 축 정렬 상자 `min`·`max`와 상자 좌표 → 월드 행렬 `matrix`(열 우선 16개, 없으면 월드 상자). 기울어진 판 위나 돌려 놓은 것은 제 좌표로 주어야 상자가 몸에 붙는다. 안 보이면 `null`(고를 수 없음). 메인 페이지는 오브젝트의 월드 자리·회전(크기는 뺌)을 행렬로, 그 좌표로 옮긴 메시 상자들의 합을 상자로 준다. 메시마다 "메시 → 제 좌표" 행렬을 먼저 곱해 한 번만 옮긴다 (월드를 거쳐 두 번 옮기면 상자가 부푼다).
 - **고르기 계산(`pick.ts`):** `rayFromScreen`(투영 × 뷰의 역으로 가까운·먼 면 점을 이은 광선), `rayHitsBounds`(광선을 상자 좌표로 옮겨 slab 검사, 거리는 월드 거리), `hitsAlongRay`(가까운 차례), `nextPick`(같은 자리 다시 누르기), `projectBoxEdges`(모서리 12개를 화면 선분으로, 카메라 뒤는 뺌), `boxSize`.
 - **기준 자리 (`placement`):** `{ page, key, frame() }`. `page`·`key`는 튜닝의 `transform` 값, `frame()`은 놓이는 판(판 좌표 → 월드, 판 좌표 z = 0이 놓이는 면)이다. 메인 페이지는 눕힌 책상 판(`table.matrixWorld`)에 바닥 높이를 더한 행렬이다. 콘텐츠는 튜닝의 그 값이 바뀌면(`onChange`) 오브젝트를 옮기고, 자리에서 계산하는 것(무더기 쌓기 등)을 다시 한다. 편집기는 판과 값만 알고 콘텐츠의 오브젝트를 직접 건드리지 않는다.
+- **재질 슬롯 (`materials`):** `[{ page, key, label }]`. `page`·`key`는 튜닝의 `material` 값, `label`은 칸 이름("표지")이다. 편집기는 값만 바꾸고, 재질을 바꾸는 것은 콘텐츠의 `onChange`다 (기준 자리와 같은 길).
 - **자리 계산(`place.ts`):** `planeHit`(광선 × 판), `dragPlacement`(도구별 새 값, 격자 맞춤 `SNAP`), `placementFrame`(기준 자리 좌표계), `framePoints`, `wrapAngle`, `roundPlacement`.
 - **새 콘텐츠에 붙이기:** 보기를 만드는 `graphics/` 쪽에서 `defineEditScene`을 부르고 치울 때 돌려받은 함수를 부른다. 엔진 씬은 엔진 카메라의 행렬로 같은 꼴을 주면 된다 (단계 5에서 붙인다). id는 뒤 단계에서 저장 값의 키가 되므로 바꾸지 않는다.
 

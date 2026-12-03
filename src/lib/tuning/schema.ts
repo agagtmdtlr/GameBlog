@@ -103,7 +103,20 @@ export interface TransformParam extends ParamBase {
   scale?: readonly [number, number];
 }
 
-export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam | ListParam | TransformParam;
+/**
+ * 오브젝트의 재질 슬롯 (docs/plans/contentEditor.md "5.4", 결정 C6). 값은 고를 것(`options`) 중 하나의 이름이다:
+ * 처음 재질(`original`)이나 슬롯 스타일의 재질 프리셋(`lib/shading/materialPresets.ts`의 `materialOptions(style)`).
+ * 편집기는 셰이더 페이지 대신 오브젝트 모드에서 이 값을 바꾼다 (`kind: 'objects'` 페이지에 둔다).
+ */
+export interface MaterialParam extends ParamBase {
+  type: 'material';
+  /** 슬롯이 받는 스타일 (스타일마다 정점 속성과 빛 환경이 달라 넘나들지 않는다) */
+  style: 'pbr';
+  default: string;
+  options: readonly string[];
+}
+
+export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorParam | SelectParam | ListParam | TransformParam | MaterialParam;
 
 /** 셰이더 하나의 페이지 (패널의 한 장) */
 export interface ShaderPage {
@@ -133,7 +146,7 @@ export type ParamValue<P extends Param> = P extends TransformParam
   ? boolean
   : P extends NumberParam | IntParam
     ? number
-    : P extends SelectParam
+    : P extends SelectParam | MaterialParam
       ? string
       : P['type'] extends 'vec2'
         ? [number, number]
@@ -188,6 +201,10 @@ export function assertParam(name: string, param: Param): void {
       return;
     }
     case 'select':
+      if (param.options.length === 0 || !param.options.includes(param.default)) fail('기본값이 고를 것에 없다');
+      return;
+    case 'material':
+      if (param.style !== 'pbr') fail(`모르는 스타일 ${String((param as { style: unknown }).style)}`);
       if (param.options.length === 0 || !param.options.includes(param.default)) fail('기본값이 고를 것에 없다');
       return;
     case 'transform': {
@@ -261,6 +278,7 @@ export function coerce(param: Param, raw: unknown): { value?: Value; problem?: s
     case 'bool':
       return typeof raw === 'boolean' ? { value: raw } : { problem: '참거짓이 아니다' };
     case 'select':
+    case 'material':
       return typeof raw === 'string' && param.options.includes(raw) ? { value: raw } : { problem: `고를 것(${param.options.join(', ')})에 없다` };
     case 'transform':
       return coerceTransform(param, raw);
