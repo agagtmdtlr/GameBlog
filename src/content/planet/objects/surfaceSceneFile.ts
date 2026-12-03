@@ -1,7 +1,7 @@
 import { MOON } from './moon';
 
 /**
- * 행성 표면 객체의 장면 파일(`scenes/surface.json`) 꼴, 검사, 편집기 자리 값과 오가기 (docs/analysis/surfaceScene.md).
+ * 행성 표면 객체의 장면 파일(`scenes/surface.json`) 꼴, 검사, 편집기 자리 값과 오가기 (docs/analysis/planet.md "표면 객체").
  * 튜닝(`tuning.ts`)이 이 파일을 읽어 오브젝트 배치 페이지를 만들고, 편집기가 저장할 때 이 파일 내용을 만든다 (결정 C8).
  * 그래서 튜닝을 읽는 `surfaceScene.ts`를 가져오지 않는다 (서로 가져오지 않게). GPU·DOM 없음.
  */

@@ -1,5 +1,5 @@
 /**
- * 편집 대상 고르기 계산 (docs/plans/contentEditor.md "5.2", 결정 C5): 화면의 한 점에서 나가는 광선과 편집 대상의 월드 경계 상자.
+ * 편집 대상 고르기 계산 (docs/analysis/tuningEditor.md 결정 C5): 화면의 한 점에서 나가는 광선과 편집 대상의 월드 경계 상자.
  * three.js·DOM 없이 수만 다룬다. 행렬은 three.js `Matrix4.elements`와 같은 열 우선 16개다.
  */
 

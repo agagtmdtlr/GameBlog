@@ -21,7 +21,7 @@ const pastel = (code: string, label: string) =>
 const SURFACE_SCENE = validateSurfaceScene(SURFACE_SCENE_DATA);
 
 /**
- * 표면 객체 배치 페이지 (docs/plans/contentEditor.md 단계 5). 객체마다 기준 자리 `[위도°, 경도°, 방향 rad, 크기]`(구 표면)이고,
+ * 표면 객체 배치 페이지 (docs/analysis/tuningEditor.md). 객체마다 기준 자리 `[위도°, 경도°, 방향 rad, 크기]`(구 표면)이고,
  * 값은 `tuning.json`이 아니라 장면 파일의 `placement`·`heading`에 둔다. 기본값(⌂)은 페이지를 열 때 장면 파일의 자리다.
  * 크기는 장면 파일의 `size`가 정해 바꾸지 않는다.
  */

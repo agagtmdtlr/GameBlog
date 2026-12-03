@@ -30,7 +30,7 @@ export interface PassIO {
 }
 
 /**
- * 스크린 스페이스 후처리 모듈 하나 (docs/plans/screenPass.md). 콘텐츠가 모듈을 만들어 `ScreenPassChain`에 순서대로 넣는다.
+ * 스크린 스페이스 후처리 모듈 하나 (docs/analysis/screenPass.md). 콘텐츠가 모듈을 만들어 `ScreenPassChain`에 순서대로 넣는다.
  * 체인은 모듈을 빌려 쓰기만 하고 지우지 않는다. 모듈은 만든 쪽이 `dispose`한다 (엔진 `setScreenPasses`는 엔진이 맡는다).
  */
 export interface ScreenPass {

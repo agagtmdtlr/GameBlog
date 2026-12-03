@@ -2,7 +2,7 @@
 
 > 기준 커밋: `c9e1e3c` + `feature/merge-queue`
 > 규칙: CLAUDE.md "작업 흐름", [rules/assets.md](../rules/assets.md)
-> 계획(완료): [plans/mergeQueue.md](../plans/mergeQueue.md). 결정 M1~M14를 이 문서에서 번호로 부른다.
+> 결정 M1~M14는 맨 아래 "결정"에 있고, 이 문서에서 번호로 부른다.
 
 여러 세션이 같은 저장소에서 동시에 일한다. `main`에서 직접 작업하지 않고 (2026-11-21 사용자 결정), 브랜치 만들기·병합·푸시·정리는 이 도구가 차례대로 한다 (2026-12-02 사용자 요청). 세션마다 브랜치·워크트리로 나뉘고, `main` 반영(병합·푸시·정리)은 **잠금을 쓰는 명령 도구 하나**(`npm run task:*`)가 차례대로 한다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1).
 
@@ -183,4 +183,25 @@ cleanup.log           따로 떨어진 정리의 결과
 
 ## 테스트
 
-`gitflow` 프로젝트: `state.test.mjs`(이름 꼴, 잠금 다툼·죽은 pid·오래된 잠금, 번호표, 자리), `scope.test.mjs`(범위·생략 규칙 사례), `overlay.test.mjs`(겹쳐 쓰기 차례, `promote`가 워크트리 파일만 고침), `mergeLaunch.test.mjs`(이름별 병합, git이 부르는 꼴), `guardTool.test.mjs`(막을 것·둘 것 사례 표), `guardPreview.test.mjs`(대화 기록에서 자리 받은 폴더 찾기, 막기·돌려주기 판단), `hooks.test.mjs`(임시 저장소에서 훅), `task.test.mjs`(임시 저장소 + 맨 원격: start, check 범위·실패, land 거절·차례·잠금 대기·생략·다시 check, sync 충돌, 원래 폴더 변경 겹침, 도구 밖 커밋 따라잡기, drop). `shared`: `tools/dev/slot.test.mjs`, `tools/dev/namespace.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`(main 거절).
+`gitflow` 프로젝트: `state.test.mjs`(이름 꼴, 잠금 다툼·죽은 pid·오래된 잠금, 번호표, 자리), `scope.test.mjs`(범위·생략 규칙 사례), `overlay.test.mjs`(겹쳐 쓰기 차례, `promote`가 워크트리 파일만 고침), `mergeLaunch.test.mjs`(이름별 병합, git이 부르는 꼴), `guardTool.test.mjs`(막을 것·둘 것 사례 표), `hooks.test.mjs`(임시 저장소에서 훅), `task.test.mjs`(임시 저장소 + 맨 원격: start, check 범위·실패, land 거절·차례·잠금 대기·생략·다시 check, sync 충돌, 원래 폴더 변경 겹침, 도구 밖 커밋 따라잡기, drop). `shared`: `tools/dev/slot.test.mjs`, `tools/dev/namespace.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`(main 거절).
+
+## 결정
+
+계획서(`plans/mergeQueue.md`)는 끝나서 지웠다 (2026-12-04). 배경과 가설 검증 기록은 git 기록에 있다.
+
+| 번호 | 정한 것 |
+|---|---|
+| M1 | 상주 데몬 없이 잠금을 쓰는 명령 도구 |
+| M2 | 원래 폴더에서 잠금 안에 `git merge --no-ff` |
+| M3 | 원래 폴더의 커밋 안 한 변경은 병합할 파일과 겹칠 때만 멈춘다 |
+| M4 | `check` 뒤 `main`이 움직여도 다시 테스트 생략 규칙에 맞으면 다시 돌리지 않는다 |
+| M5 | 대기 순서는 번호표, 먼저 온 차례 |
+| M6 | 자주 부딪히는 파일 대책은 기록을 모은 뒤 정한다 |
+| M7 | 세션마다 바꾸는 설정은 git 밖 `overlay/<브랜치>/`에 적고 실행기가 겹쳐 쓴다. 버전에 남길 것만 `promote`. 원래 폴더의 `launch.json`은 훅이 막는다 |
+| M8 | 미리 보기 자리 수·포트 (처음 6자리 5181~5186, 2026-12-04부터 자리 하나 25180) |
+| M9 | 원래 폴더 개발 서버의 튜닝 저장은 거절하고 작업 워크트리 서버로 안내한다 |
+| M10 | `.claude/launch.json`은 `name`별 병합 드라이버로 합친다 |
+| M11 | `promote`는 `check` 전에 반영해 커밋한다. 남으면 `check` 실패. `run` 항목은 `land`·`drop` 때 버린다 |
+| M12 | 리소스 시험 자리는 세션별 브랜치 자리 `@<브랜치>/`, 찾는 차례는 브랜치 → 공용 → 캐시 → R2 |
+| M13 | 개발 서버에서만 브라우저 저장소에 브랜치 이름 공간을 붙인다 |
+| M14 | `package-lock.json`이 `main`과 같을 때만 `node_modules` 정션, 정션 위 설치는 훅이 막는다. vite 캐시는 워크트리마다 |

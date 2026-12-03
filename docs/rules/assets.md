@@ -1,10 +1,10 @@
 # 리소스 저장소 규칙
 
-로직(코드, 셰이더)은 git에, 리소스(그림, 모델, 영상, 소리, 원본 파일)는 Cloudflare R2에 둔다 (2026-11-29 사용자 요청). 고치는 동안에는 올리지 않고 로컬 시험 자리에서 확인하고, 확정할 때 한 번만 올린다 (2026-12-01 사용자 결정, [plans/assetEditing.md](../plans/assetEditing.md)).
+로직(코드, 셰이더)은 git에, 리소스(그림, 모델, 영상, 소리, 원본 파일)는 Cloudflare R2에 둔다 (2026-11-29 사용자 요청). 고치는 동안에는 올리지 않고 로컬 시험 자리에서 확인하고, 확정할 때 한 번만 올린다 (2026-12-01 사용자 결정, [analysis/assets.md](../analysis/assets.md) E1~E8).
 
 - **관련 분석:** [analysis/assets.md](../analysis/assets.md) (저장소 쪽 구조와 편집 과정), [analysis/r2.md](../analysis/r2.md) (Cloudflare 설정과 운영 절차)
 - **사용법:** [assets/README.md](../../assets/README.md)
-- **계획과 결정:** [plans/assetStore.md](../plans/assetStore.md), [plans/assetEditing.md](../plans/assetEditing.md)
+- **결정:** [analysis/assets.md](../analysis/assets.md)의 "결정"
 - **색인:** [docs/README.md](../README.md)
 
 ## 규칙

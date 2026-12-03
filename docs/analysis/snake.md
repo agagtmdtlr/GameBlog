@@ -3,8 +3,7 @@
 판 위를 나아가며 열매를 먹고 길어지는 3D 미니 게임(`src/games/snake/`)의 구조와 수정 방법을 정리한 문서다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "컨셉", "구조", [rules/threejs.md](../rules/threejs.md)
-- **색인:** [docs/README.md](../README.md)
-- **미니 게임 계층:** [coloring.md](coloring.md)의 "미니 게임 계층"
+- **미니 게임 계층:** [architecture.md](architecture.md)의 "미니 게임 계층"
 - **분석 기준:** `feature/snake` (2026-11-28, 커밋 `469dc1e` 위에서 추가)
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
@@ -38,7 +37,7 @@ git log --oneline 469dc1e..HEAD -- src/games/snake src/lib/gridSnake assets/mani
 
 ## 공용 움직임 (`src/lib/gridSnake/`, 2026-11-28)
 
-몸 움직임은 뱀과 타워 뱀([plans/towerSnake.md](../plans/towerSnake.md))이 함께 쓰도록 `lib/gridSnake/`로 옮겼다 (게임끼리는 서로 가져올 수 없어서). 부딪힘은 판정만 돌려주고, 그 결과(끝, 피해, 꺾기)는 게임이 정한다.
+몸 움직임은 뱀과 타워 뱀([towerSnake.md](towerSnake.md))이 함께 쓰도록 `lib/gridSnake/`로 옮겼다 (게임끼리는 서로 가져올 수 없어서). 부딪힘은 판정만 돌려주고, 그 결과(끝, 피해, 꺾기)는 게임이 정한다.
 
 | `GridSnake` | 하는 일 |
 |---|---|
@@ -56,17 +55,9 @@ git log --oneline 469dc1e..HEAD -- src/games/snake src/lib/gridSnake assets/mani
 
 ## 시간과 움직임
 
-- `index.ts`의 `requestAnimationFrame` 고리가 흐른 시간을 모으고, `1 / speed`초마다 `tick`한다. 한 장면에서 따라잡는 시간은 0.1초까지다.
-- 그리기는 칸 사이를 매끄럽게 잇는다. `SnakeView.step(before, after, …)`이 마디마다 옛 자리(`from`)와 새 자리(`to`)를 남기고, `render`가 이번 칸으로 나아간 정도(`alpha`)로 섞는다. 늘어난 꼬리 마디는 옛 꼬리 자리에 그대로 있다.
-- 몸은 마디 사이에 공을 두 개씩 더 넣어 이어 보이게 하고, 꼬리 쪽으로 가늘어진다(반지름 0.4 → 0.24). 세 마디마다 노란 띠다. 먹은 열매는 혹(반지름 22%)이 되어 머리에서 꼬리로 내려간다.
-- 머리는 첫 두 마디 사이의 방향을 보고, 혀를 날름거린다.
-
-## 카메라
-
-- 시야 38도, 판을 58도 높이에서 내려다본다. `resize`가 판 둘레의 여덟 꼭짓점이 화면의 90% 안에 들도록 가장 가까운 거리를 이분 탐색으로 찾는다.
-- 위 버튼 줄(64px) 아래 영역의 가운데에 판이 오게 `setViewOffset`으로 화면을 위로 늘린다. 캔버스는 화면 전체를 덮는다.
-- 천천히 조금 흔들리고, 부딪히면 0.45초 떨린다.
-- 색은 sRGB 값을 셰이더에 그대로 넣고 그대로 낸다 (색칠 놀이와 같은 방식). 그림자 원만 `MeshBasicMaterial`이라 `SRGBColorSpace`로 넣는다.
+- `index.ts`의 `requestAnimationFrame` 고리가 `1 / speed`초마다 `tick`한다 (한 장면에서 따라잡는 시간 0.1초까지).
+- 그리기는 `SnakeView.step(before, after, …)`이 남긴 옛 자리·새 자리를 `alpha`로 섞어 칸 사이를 잇는다.
+- 카메라는 판 둘레 여덟 꼭짓점이 화면 90% 안에 들게 거리를 찾고, 위 버튼 줄(64px) 아래 영역 가운데에 판이 오게 `setViewOffset`을 쓴다. 색은 sRGB 값을 셰이더에 그대로 넣는다.
 
 ## 기록 (2026-11-28)
 
@@ -80,19 +71,4 @@ git log --oneline 469dc1e..HEAD -- src/games/snake src/lib/gridSnake assets/mani
 
 ## 메인 페이지
 
-- 메인 페이지 콘텐츠 목록에 넣었다 (`contents.json`, `open.game: "snake"`). 놓이는 컷은 더한 날 순서로 정해진다 ([home.md](home.md)의 "지금 놓인 순서"). 처음 넣을 때는 컷 `c`였다.
-- 미리 보기 리소스 `preview/snake`(900×530)는 개발 서버를 1100×760으로 열고 `__snake.load`로 S자로 감긴 길이 19의 뱀과 머리 앞 열매를 놓은 뒤, 캔버스 가운데를 컷 비율(약 1.7)로 잘라 JPEG로 저장했다. 저장은 브라우저에서 data URL을 로컬 일회용 수신 서버로 보내 파일로 썼다.
-
-## 브라우저 확인 (2026-11-28, 개발 서버)
-
-| 항목 | 결과 |
-|---|---|
-| 800×600 시작 | 판·울타리·뱀·열매와 화살표 키 안내가 보임 |
-| 열매 줄에서 오른쪽으로 | 먹을 때마다 길어지고 점수·`+1`, 누적 수치가 쌓임 |
-| 벽에 부딪힘 | `GAME OVER`, 뱀이 바램, 다시 하기 버튼이 흔들림. `wall` 판 기록 |
-| 375×812 (모바일) 끌기 | 위로, 오른쪽으로 끈 대로 꺾임. 판이 화면 너비에 맞음 |
-| 멈추기 버튼 | 재생 삼각형이 뜨고 멈춤 |
-| 메인 페이지 컷 `c` | 미리 보기 그림, 누르면 `?game=snake` |
-| `gl.getError()`, 콘솔 오류 | 0, 없음 |
-
-확인하지 않은 것: 실제 터치 기기, 판을 끝까지 채우는 것(단위 테스트로만 확인), 저장소를 막은 브라우저.
+콘텐츠 목록 `open.game: "snake"`, 미리 보기 리소스 `preview/snake`. 찍을 때는 `__snake.load(body, direction, food)`로 판을 놓는다 ([home.md](home.md)의 "미리 보기 최신화").

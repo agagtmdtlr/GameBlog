@@ -103,9 +103,8 @@ docs/             구조 분석과 규칙 문서
 
 | 문서 | 내용 |
 |---|---|
-| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | 현재 구조, 기능, 테스트, 알려진 한계 |
+| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트 |
 | [docs/README.md](docs/README.md) | 기능별 규칙(`rules/`)과 구조 분석(`analysis/`) 색인 |
-| [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | 첫 버전의 계획과 결정 배경 |
 | [CLAUDE.md](CLAUDE.md) | 작업 전 문서 확인 절차, 브랜치와 커밋 규칙 |
 
 기능을 고치기 전에 `docs/README.md`에서 그 기능의 규칙과 분석 문서를 먼저 확인해 주세요.

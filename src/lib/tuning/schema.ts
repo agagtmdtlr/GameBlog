@@ -86,7 +86,7 @@ const SCALE_RANGE: readonly [number, number] = [0.25, 4];
 const TURN_LIMIT = 2 * Math.PI;
 
 /**
- * 오브젝트가 처음 놓이는 기준 자리 (docs/plans/contentEditor.md "5.3", 결정 C2). 값은 **놓이는 공간**의 수 넷
+ * 오브젝트가 처음 놓이는 기준 자리 (docs/analysis/tuningEditor.md 결정 C2). 값은 **놓이는 공간**의 수 넷
  * `[x, y, turn, scale]`이다.
  * - 판 위(`plane`): 판 좌표의 x·y, 판 법선 둘레로 돌린 각(rad, 시계 반대), 고른 크기. 판은 콘텐츠가 편집 대상(`lib/editable`의 `placement.frame()`)으로 밝힌다.
  * - 구 표면(`sphere`, 단계 5): 위도(°, ±90)·경도(°, ±180), 표면 법선 둘레로 돌린 방향(rad, 0이면 위도 90 쪽), 고른 크기. 구는 `placement.sphere()`로 밝힌다.
@@ -105,7 +105,7 @@ export interface TransformParam extends ParamBase {
 }
 
 /**
- * 오브젝트의 재질 슬롯 (docs/plans/contentEditor.md "5.4", 결정 C6). 값은 고를 것(`options`) 중 하나의 이름이다:
+ * 오브젝트의 재질 슬롯 (docs/analysis/tuningEditor.md 결정 C6). 값은 고를 것(`options`) 중 하나의 이름이다:
  * 처음 재질(`original`)이나 슬롯 스타일의 재질 프리셋(`lib/shading/materialPresets.ts`의 `materialOptions(style)`).
  * 편집기는 셰이더 페이지 대신 오브젝트 모드에서 이 값을 바꾼다 (`kind: 'objects'` 페이지에 둔다).
  */

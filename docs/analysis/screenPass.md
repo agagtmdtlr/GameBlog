@@ -3,9 +3,9 @@
 화면 후처리를 모듈(`ScreenPass`)로 나눠 콘텐츠가 순서대로 늘어놓는 `src/lib/shading/post/`의 구조, 쓰는 법, 새 모듈을 더하는 절차를 정리한 문서다.
 
 - **규칙:** [rules/shading.md](../rules/shading.md)의 "후처리는 체인 모듈로", [rules/threejs.md](../rules/threejs.md)
-- **계획과 결정:** [plans/screenPass.md](../plans/screenPass.md) (결정 P1~P11, 2026-12-02 완료)
+- **결정:** 맨 아래 "결정" (P1~P11, 2026-12-02)
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `main` 커밋 `23a0770` (2026-12-02, 단계 3 병합 뒤). 모듈 목록·체인 순서 데이터는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1)
+- **분석 기준:** `main` 커밋 `23a0770` (2026-12-02, 단계 3 병합 뒤). 모듈 목록·체인 순서 데이터는 `feature/post-chain-editor` (2026-12-03)
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
@@ -142,5 +142,23 @@ chain.end(renderer, camera);
 
 ## 남은 일
 
-- 프레임 시간 재기, 느리면 linear 모듈 합치기 ([계획서](../plans/screenPass.md)의 "위험").
-- 블룸·톤 매핑·색 보정 같은 새 모듈 ([계획서](../plans/screenPass.md)의 "넓히기").
+- 프레임 시간 재기. 느리면 가벼운 linear 모듈을 한 셰이더로 합친다. 첫 후보는 메인 페이지의 `dof` + `lightShafts`(모듈과 튜닝 페이지는 나눈 채로).
+- 블룸·톤 매핑·색 보정 같은 새 모듈.
+
+## 결정
+
+계획서(`plans/screenPass.md`)는 끝나서 지웠다 (2026-12-04). 배경은 git 기록에 있다.
+
+| 번호 | 정한 것 |
+|---|---|
+| P1 | 모듈 자리는 `lib/shading/post/` |
+| P2 | 모듈 사이 색은 선형 Half-float. 체인 입구·출구에서 변환하고, 화면 출력값 기준 효과는 출구 뒤 덧입히기로 |
+| P3 | 엔진 API `setPostProcess`를 `setScreenPasses`로 바꾸고 옛 API는 남기지 않는다 |
+| P4 | 미니 게임은 엔진 없이 쓸 수 있게 열어 두기만 한다 |
+| P5 | 렌즈는 왜곡(색 번짐 포함)과 젖은 렌즈(흐림 + 빗방울) 둘로 나눈다 |
+| P6 | 그레인 등은 덧입히기 모듈 `filmLook`으로, HUD만 초원 캠코더 층에 남긴다 |
+| P7 | 잘못된 순서(`warps` 뒤 `needsDepth`)는 오류 |
+| P8 | 처음 편집기 범위는 값과 켜고 끄기 (C7·C3으로 순서 바꾸기가 더해짐, [tuningEditor.md](tuningEditor.md)) |
+| P9 | DOF·빛줄기 값을 튜닝으로 옮긴다 |
+| P10 | 옮기며 생긴 작은 화면 차이는 허용하되 까닭을 적는다 |
+| P11 | 새 효과는 넣지 않았다. 블룸은 다음 작업 |

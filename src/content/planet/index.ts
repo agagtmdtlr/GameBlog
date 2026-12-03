@@ -72,7 +72,7 @@ class PlanetScene implements SceneInstance {
       return place ? [{ id: o.id, center: place.center, player: graphics.addVideoScreen(place.youtube, 'tvScreen', place.model, place) }] : [];
     });
 
-    // 편집기 오브젝트 모드 (docs/plans/contentEditor.md 단계 5): 표면 객체를 고르고 표면을 따라 옮긴다.
+    // 편집기 오브젝트 모드 (docs/analysis/tuningEditor.md): 표면 객체를 고르고 표면을 따라 옮긴다.
     // 자리는 튜닝 `objects`(장면 파일에 저장)이고, 바뀌면 `surfaceScene.ts`가 상자·충돌을 옮긴 뒤 여기서 영상 화면을 옮긴다.
     this.stopEditing.push(
       onSurfaceObjectMoved((o) => {

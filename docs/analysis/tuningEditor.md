@@ -4,7 +4,7 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(튜닝으로 옮기는 값, 가져오기 규칙), [rules/shading.md](../rules/shading.md)의 "조절 값은 튜닝으로"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1), 오브젝트 모드·편집 대상 등록부·실행 취소는 `feature/object-picking` (2026-12-03, 같은 계획서 단계 2), 기준 자리 값(`transform`)·끌기 손잡이는 `feature/object-transform` (2026-12-03, 단계 3), 재질 값·재질 슬롯은 `feature/object-materials` (2026-12-03, 단계 4), 구 표면 자리·장면 파일 저장·엔진 씬 편집 창구는 `feature/surface-placement` (2026-12-04, 단계 5), 색칠 놀이 방 안 가구는 `feature/coloring-furniture` (2026-12-04, 단계 6). 설계 배경, 결정, 단계마다 옮긴 값과 확인 기록은 개발 계획서에 남아 있다: 셰이더 편집기는 [plans/shaderEditor.md](../plans/shaderEditor.md)(D1~D9, 2026-11-29 완료), 오브젝트·후처리 모드는 [plans/contentEditor.md](../plans/contentEditor.md)(C1~C9, 2026-12-04 완료).
+- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03), 오브젝트 모드·편집 대상 등록부·실행 취소는 `feature/object-picking` (2026-12-03), 기준 자리 값(`transform`)·끌기 손잡이는 `feature/object-transform` (2026-12-03), 재질 값·재질 슬롯은 `feature/object-materials` (2026-12-03), 구 표면 자리·장면 파일 저장·엔진 씬 편집 창구는 `feature/surface-placement` (2026-12-04), 색칠 놀이 방 안 가구는 `feature/coloring-furniture` (2026-12-04). 결정 D1~D9(셰이더 편집기, 2026-11-29)와 C1~C9(오브젝트·후처리 모드, 2026-12-02)는 맨 아래 "결정"에 있다.
 
 ## 실행하기
 
@@ -144,7 +144,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 | 콘텐츠 (id) | 튜닝 파일 | 페이지 (넘기는 순서) | 분석 문서 |
 |---|---|---|---|
 | 바람 부는 초원 (`meadow`) | `src/content/meadow/tuning.json` | 환경 (공용), 땅, 잔디, 하늘 텔레비전, 텔레비전 빛 번짐, 텔레비전 매단 줄, 거인, 번개, 비, 캠코더 화면, 후처리 순서, 렌즈 왜곡, 젖은 렌즈, 필름 룩 (값 81개) | [meadow.md](meadow.md) |
-| 행성 산책 (`planet`) | `src/content/planet/tuning.json`, 표면 객체 배치는 `scenes/surface.json` | 환경 (공용), 툰 (엔진), 비눗방울 (값 32개), 표면 객체 배치(`objects`: 텔레비전·로켓의 위도·경도·방향, 장면 파일에 저장, 오브젝트 모드에서 바꿈) | [terrain.md](terrain.md), [sun.md](sun.md), [bubbles.md](bubbles.md), [surfaceScene.md](surfaceScene.md) |
+| 행성 산책 (`planet`) | `src/content/planet/tuning.json`, 표면 객체 배치는 `scenes/surface.json` | 환경 (공용), 툰 (엔진), 비눗방울 (값 32개), 표면 객체 배치(`objects`: 텔레비전·로켓의 위도·경도·방향, 장면 파일에 저장, 오브젝트 모드에서 바꿈) | [planet.md](planet.md), [planet.md](planet.md), [planet.md](planet.md), [planet.md](planet.md) |
 | 뱀 (`snake`) | `src/games/snake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용) | [snake.md](snake.md) |
 | 타워 뱀 (`tower-snake`) | `src/games/towerSnake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용), 사거리 원, 번개·터짐 (three.js 기본) | [towerSnake.md](towerSnake.md) |
 | 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용), 가구 배치(`objects`: 방 안 가구 여덟의 바닥 판 자리, 오브젝트 모드에서 바꿈) | [coloring.md](coloring.md) |
@@ -195,7 +195,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 - **값:** 0.0001 칸으로 줄여 넣는다. 저장은 다른 값과 같다 (바닥 저장 단추, `tuning.json` 한 파일). 다시 불러오면 그 자리에 놓인다.
 - **실행 취소:** 끌기 한 번(누르고 뗄 때까지)이 시간과 상관없이 한 묶음이다 (패널이 동작 번호를 주어 `UndoHistory.push`가 합친다). 칸 하나 바꾸기도 한 묶음이다.
 - **단축키:** `W`·`E`·`R`은 오브젝트 모드이고 글 입력칸 밖일 때만 받는다 (콘텐츠의 WASD로 가지 않는다).
-- **구 표면 (2026-12-04):** 행성 텔레비전·로켓(`?scene=planet&edit`, 무리 "표면 객체"). **옮기기**는 누른 점을 지금 점으로 보내는 회전만큼 자리를 돌려 표면을 따라 미끄러지고(지평선 너머를 가리키면 광선에서 가장 가까운 표면 점), **돌리기**는 기준 자리의 접평면에서 표면 법선 둘레로 돈다. `Shift`는 위도·경도 1°, 15°. 칸은 위도(°)·경도(°)·방향(°)이고 크기는 막힌다 (장면 파일 `size`가 정한다). 손잡이는 접평면에 그린다(빨강 = 옆, 초록 = 앞). 바꾸면 충돌 상자와 텔레비전 영상 화면이 바로 따라오고, 저장하면 장면 파일 `scenes/surface.json`의 `placement`·`heading`에 쓴다 ([surfaceScene.md](surfaceScene.md)). 객체 둘레의 땅 고르기는 다시 불러와야 따라온다.
+- **구 표면 (2026-12-04):** 행성 텔레비전·로켓(`?scene=planet&edit`, 무리 "표면 객체"). **옮기기**는 누른 점을 지금 점으로 보내는 회전만큼 자리를 돌려 표면을 따라 미끄러지고(지평선 너머를 가리키면 광선에서 가장 가까운 표면 점), **돌리기**는 기준 자리의 접평면에서 표면 법선 둘레로 돈다. `Shift`는 위도·경도 1°, 15°. 칸은 위도(°)·경도(°)·방향(°)이고 크기는 막힌다 (장면 파일 `size`가 정한다). 손잡이는 접평면에 그린다(빨강 = 옆, 초록 = 앞). 바꾸면 충돌 상자와 텔레비전 영상 화면이 바로 따라오고, 저장하면 장면 파일 `scenes/surface.json`의 `placement`·`heading`에 쓴다 ([planet.md](planet.md)). 객체 둘레의 땅 고르기는 다시 불러와야 따라온다.
 
 ### 재질 바꾸기 (2026-12-03)
 
@@ -291,3 +291,28 @@ const stop = defineEditScene({
 6. **테스트:** `TUNING.problems`가 빈 배열, 기본값으로 만든 자리가 옮기기 전 상수와 같다, 값을 바꾸면 따라오는 것(충돌 상자·빛)이 따라온다. 장면 파일이면 다시 쓰기 왕복을 본다.
 7. **브라우저:** 미리 보기 자리에서 `&edit&mode=objects`로 열어 목록·상자·손잡이를 보고, 값을 바꿔 따라오는지, 저장 → 다시 불러오기를 본다. 확인만 했으면 바뀐 파일은 되돌린다. 기본값이 그대로면 화면이 같으니 `updated`와 미리 보기는 고치지 않는다.
 8. **문서:** 위 "콘텐츠별 페이지" 표의 그 콘텐츠 줄, "기준 자리 바꾸기"의 지금 목록, "수정할 파일" 표, 그 콘텐츠 분석 문서를 고친다.
+
+## 결정
+
+계획서(셰이더 편집기 `plans/shaderEditor.md`, 콘텐츠 세부 조정 `plans/contentEditor.md`)는 끝나서 지웠다 (2026-12-04). 코드 주석이 부르는 번호만 남긴다. 배경과 단계별 기록은 git 기록에 있다.
+
+| 번호 | 정한 것 |
+|---|---|
+| D1 | 보이는 모습을 정하는 값은 모두 튜닝한다. 게임 규칙 수치는 뺀다 |
+| D2 | 처음에는 개발 서버 전용. 2026-11-30부터 배포 사이트에도 ⚙로 열고 값은 보는 사람의 브라우저에 남긴다 |
+| D3 | 주소 `&edit`와 `` ` `` 키로 연다 |
+| D4 | 패널 틀은 DOM으로, 값 칸은 `lil-gui`로 |
+| D5 | GLSL 원문 편집은 넣지 않는다 |
+| D6 | 저장 때 `contents.json`의 `updated`는 알림만, 커밋할 때 고친다 |
+| D7 | 콘텐츠마다 `tuning.json` 하나, 안은 셰이더 페이지별 키 |
+| D8 | 여러 셰이더가 함께 읽는 값은 맨 앞 "환경" 페이지에 모은다 |
+| D9 | 여러 쓰임이 쓰는 공용 스타일은 셰이더 페이지 하나 안에 쓰임별 무리로 |
+| C1 | 별도 에디터가 아니라 웹 튜닝 편집기를 넓힌다. 모델은 Blender 등에서 만든다 |
+| C2 | 배치는 정적인 오브젝트의 기준 자리·회전·크기만 튜닝한다 (D1의 "배치는 튜닝하지 않는다"를 바꿈) |
+| C3 | 오브젝트·후처리 값도 `tuning.json`의 `objects`·`post` 페이지에 둔다 |
+| C4 | 오브젝트 모드와 후처리 순서 바꾸기는 개발 서버에서만 |
+| C5 | 고르기는 CPU 광선 + 경계 상자 |
+| C6 | 재질 바꾸기는 같은 스타일 안의 프리셋·무늬·색·거칠기까지 |
+| C7 | 후처리 "더하기" 목록에는 혼자 도는 모듈만 |
+| C8 | 장면 파일이 있는 콘텐츠는 편집기가 그 파일에 저장한다 (`src/content/<이름>/scenes/*.json`) |
+| C9 | 실행 취소·다시 하기를 넣는다 (`Ctrl+Z`·`Ctrl+Shift+Z`, 세 모드 공용) |

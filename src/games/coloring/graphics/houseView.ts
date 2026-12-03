@@ -371,7 +371,7 @@ export class HouseView {
   }
 
   /**
-   * 편집기 오브젝트 모드 (docs/plans/contentEditor.md 단계 6): 방 안 가구를 고르고 바닥 위에서 옮기고 돌린다.
+   * 편집기 오브젝트 모드 (docs/analysis/tuningEditor.md): 방 안 가구를 고르고 바닥 위에서 옮기고 돌린다.
    * 자리는 튜닝 `objects`(바닥 판 `[x, y, 돌린 각, 크기]`)이고, 바뀌면 그 가구의 메시와 달린 등을 옮긴다.
    */
   private attachEditor(canvas: HTMLCanvasElement): void {

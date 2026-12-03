@@ -324,7 +324,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     dust?.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
   };
-  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/plans/contentEditor.md "5.2"). 정면샷은 편집하지 않는다.
+  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/analysis/tuningEditor.md). 정면샷은 편집하지 않는다.
   // 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
   // 크기를 빼므로 상자 크기는 월드 단위다.
   const box = new Box3();
