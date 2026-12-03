@@ -4,7 +4,7 @@
       "id": "tv",
       "shape": "tv",
       "placement": { "latitude": 66, "longitude": 180 },
-      "size": [6.6, 6.0, 5.0],
+      "size": [6.6, 6, 5],
       "sink": 0.25,
       "color": [0.2, 0.075, 0.03],
       "roughness": 0.6,

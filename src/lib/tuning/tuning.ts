@@ -75,9 +75,10 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
     }
     for (const pageId of Object.keys(file)) {
       if (!(pageId in this.pages)) this.problems.push(`모르는 페이지 ${pageId}`);
+      else if (this.pages[pageId].store) this.problems.push(`${pageId}: 값은 ${this.pages[pageId].store!.file}에 둔다`);
     }
     for (const [pageId, page] of Object.entries(this.pages)) {
-      const raw = file[pageId];
+      const raw = page.store ? page.store.saved : file[pageId];
       if (raw === undefined) {
         this.problems.push(`${pageId}: 저장된 값이 없어 기본값을 쓴다`);
         continue;
@@ -239,6 +240,22 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
       }
     }
     return out;
+  }
+
+  /**
+   * 저장할 파일과 내용. 맨 앞은 `tuning.json`(따로 두는 페이지를 뺀 값)이고, 따로 두는 페이지(`store`)는 값이 바뀐 것만 그 파일 내용으로 더한다.
+   * 따로 두는 페이지의 `write`가 예외를 던지면 그대로 던진다.
+   */
+  saveFiles(): { file: string; values: unknown }[] {
+    const all = this.toJSON();
+    const main: TuningFile = {};
+    const stored: { file: string; values: unknown }[] = [];
+    for (const pageId of this.pageIds()) {
+      const store = this.page(pageId).store;
+      if (!store) main[pageId] = all[pageId];
+      else if (this.isDirty(pageId)) stored.push({ file: store.file, values: store.write(all[pageId]) });
+    }
+    return [{ file: this.file, values: main }, ...stored];
   }
 
   /** 저장이 끝났을 때 부른다. 지금 값이 저장된 값이 된다. */

@@ -286,3 +286,54 @@ describe('재질 슬롯 값', () => {
     expect(bad.problems).toHaveLength(1);
   });
 });
+
+describe('구 표면 자리와 따로 두는 페이지', () => {
+  const written: unknown[] = [];
+  const pages = {
+    environment: { label: '환경', params: { fog: { type: 'number', default: 1, min: 0, max: 2 } } },
+    objects: {
+      label: '표면 객체',
+      kind: 'objects',
+      store: {
+        file: 'src/content/t/scenes/surface.json',
+        saved: { tv: [66, 180, 0, 1] },
+        write: (values: Readonly<Record<string, unknown>>) => {
+          written.push(values);
+          return { objects: [{ id: 'tv', at: values.tv }] };
+        },
+      },
+      params: { tv: { type: 'transform', space: 'sphere', default: [10, 20, 0, 1], axes: ['x', 'y', 'turn'] } },
+    },
+  } as const satisfies ShaderPages;
+
+  it('구 표면 값은 위도 ±90·경도 ±180으로 맞추고 extent가 없어도 된다', () => {
+    const tuning = new Tuning('t-sphere', 'x.json', pages, { environment: { fog: 1 } });
+    tuning.set('objects', 'tv', [95, -200, 0.5, 1]);
+    expect(tuning.values.objects.tv).toEqual([90, -180, 0.5, 1]);
+    expect(() => new Tuning('t-plane-extent', 'x.json', { o: { label: 'o', params: { a: { type: 'transform', space: 'plane', default: [0, 0, 0, 1] } } } }, {})).toThrow(
+      'extent',
+    );
+  });
+
+  it('따로 두는 페이지는 그 파일의 값을 읽고, 바뀌었을 때만 그 파일 내용을 저장 목록에 더한다', () => {
+    written.length = 0;
+    const tuning = new Tuning('t-store', 'src/content/t/tuning.json', pages, { environment: { fog: 1 } });
+    expect(tuning.problems).toEqual([]);
+    expect(tuning.values.objects.tv).toEqual([66, 180, 0, 1]);
+    expect(tuning.saveFiles()).toEqual([{ file: 'src/content/t/tuning.json', values: { environment: { fog: 1 } } }]);
+    tuning.set('objects', 'tv', [60, 170, 0.25, 1]);
+    expect(tuning.saveFiles()).toEqual([
+      { file: 'src/content/t/tuning.json', values: { environment: { fog: 1 } } },
+      { file: 'src/content/t/scenes/surface.json', values: { objects: [{ id: 'tv', at: [60, 170, 0.25, 1] }] } },
+    ]);
+    tuning.markSaved();
+    expect(tuning.saveFiles()).toHaveLength(1);
+    expect(tuning.toJSON().objects.tv).toEqual([60, 170, 0.25, 1]);
+  });
+
+  it('tuning.json에 따로 두는 페이지가 있으면 문제로 적는다', () => {
+    const tuning = new Tuning('t-store-dup', 'x.json', pages, { environment: { fog: 1 }, objects: { tv: [0, 0, 0, 1] } });
+    expect(tuning.problems).toEqual(['objects: 값은 src/content/t/scenes/surface.json에 둔다']);
+    expect(tuning.values.objects.tv).toEqual([66, 180, 0, 1]);
+  });
+});

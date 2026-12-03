@@ -4,7 +4,7 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(튜닝으로 옮기는 값, 가져오기 규칙), [rules/shading.md](../rules/shading.md)의 "조절 값은 튜닝으로"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1), 오브젝트 모드·편집 대상 등록부·실행 취소는 `feature/object-picking` (2026-12-03, 같은 계획서 단계 2), 기준 자리 값(`transform`)·끌기 손잡이는 `feature/object-transform` (2026-12-03, 단계 3). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
+- **분석 기준:** `main` 커밋 `ec7c51d` (2026-11-29), 배포 사이트의 설정 버튼은 `feature/live-settings` (2026-11-30), 목록 값과 후처리 순서 페이지는 `feature/post-chain-editor` (2026-12-03, [plans/contentEditor.md](../plans/contentEditor.md) 단계 1), 오브젝트 모드·편집 대상 등록부·실행 취소는 `feature/object-picking` (2026-12-03, 같은 계획서 단계 2), 기준 자리 값(`transform`)·끌기 손잡이는 `feature/object-transform` (2026-12-03, 단계 3), 구 표면 자리·장면 파일 저장·엔진 씬 편집 창구는 `feature/surface-placement` (2026-12-04, 단계 5). 설계 배경, 결정(D1~D9), 단계마다 옮긴 값과 확인 기록은 개발 계획서 [plans/shaderEditor.md](../plans/shaderEditor.md)에 남아 있다.
 
 ## 실행하기
 
@@ -94,7 +94,8 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 | 오브젝트 모드(목록, 고른 것 정보, 겹 캔버스의 고르기·상자 그리기) | `src/editor/objectsView.ts` (`ObjectsView`) |
 | 실행 취소·다시 하기 기록 (순수) | `src/editor/undo.ts` (`UndoHistory`) |
 | 편집 대상 등록부(`defineEditScene`, `findEditScene`, `onEditScenesChanged`)와 고르기 계산(광선, 상자, 투영) | `src/lib/editable/index.ts`, `src/lib/editable/pick.ts` |
-| 기준 자리 끌기 계산(판에 닿는 점, 옮기기·돌리기·크기, 격자 맞춤, 자리 좌표계) | `src/lib/editable/place.ts` |
+| 기준 자리 끌기 계산(판에 닿는 점, 옮기기·돌리기·크기, 격자 맞춤, 자리 좌표계, 구 표면 위도·경도·방향) | `src/lib/editable/place.ts` |
+| 행성 표면 객체의 편집 대상(텔레비전·로켓, 충돌 상자가 경계, 구 표면 자리)과 영상 화면 따라 옮기기 | `src/content/planet/index.ts`, 장면 파일 ↔ 자리 값 `objects/surfaceSceneFile.ts`, 자리 바뀜 받기 `objects/surfaceScene.ts` |
 | 메인 페이지의 편집 대상(소품 목록, 상자 재기, 놓이는 판, 재질 슬롯, 자리·재질 바뀜 받기) | `src/home/handheld/graphics/handheldView.ts`, 소품 놓기 `deskPlacement.ts`, 재질 슬롯 `deskMaterials.ts` |
 | 재질 프리셋 목록(스타일별 이름·색·거칠기·금속성·무늬, 처음 재질) | `src/lib/shading/materialPresets.ts` |
 | PBR 재질 슬롯(프리셋 uniform 끼우기·처음 것 되돌리기) | `src/lib/shading/styles/pbr/pbrMaterial.ts`의 `pbrLookSlot` |
@@ -111,8 +112,9 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 - **환경 페이지:** 여러 셰이더가 함께 읽는 값(해 방향·빛 색, 앰비언트, 안개, 종이·잉크색)과 셰이더에 닿지 않는 보이는 값은 맨 앞의 "환경 (공용)" 페이지에 둔다. 같은 값을 두 곳에서 고치지 않게 다른 페이지에는 `shared` 링크만 둔다 (D8).
 - **공용 스타일:** 여러 쓰임이 쓰는 공용 셰이더(뱀의 판·몸·먹이가 모두 `toon`)는 페이지 하나에 두고 `group`으로 쓰임별 무리를 나눈다 (D9).
 - **값 종류:** `number`(min, max, step), `int`, `bool`, `vec2`·`vec3`·`vec4`, `color`(`space: 'linear' | 'srgb'`, 편집기 색 고르기는 sRGB로 보여 주고 콘텐츠 색공간으로 넣는다), `select`(`options`), `list`(`options` 중 몇 개를 순서대로 늘어놓은 글자 목록, 겹침 없음, 목록 전체 규칙 `check`. 스크린 패스 체인 순서에 쓴다). 벡터·색 값의 타입은 튜플(`[number, number, number]`), 목록은 `string[]`이다. 목록 값도 같은 배열 객체를 고쳐 쓴다(길이가 바뀌어도).
-- **기준 자리 값 `transform` (2026-12-03):** 오브젝트가 처음 놓이는 자리 `[x, y, turn, scale]`(놓이는 공간의 값, 지금은 판 위 `space: 'plane'` 하나: 판 좌표 x·y, 판 법선 둘레로 돌린 각 rad, 고른 크기). x·y는 ±`extent`, 각은 ±2π, 크기는 `scale` 범위(없으면 0.25~4)로 자른다. `axes`로 바꿀 수 있는 축을 줄이면 빠진 축은 늘 기본값이다 (저장 파일에 다른 값이 있으면 `problems`). 저장 파일에는 벡터처럼 한 줄 수 넷으로 쓴다. 이 값은 `kind: 'objects'` 페이지(키 = 편집 대상 id)에 두고, 그 페이지는 셰이더 페이지 넘기기·바로 가기에 들지 않는다 (오브젝트 모드에서 바꾼다).
+- **기준 자리 값 `transform` (2026-12-03):** 오브젝트가 처음 놓이는 자리 `[x, y, turn, scale]`(놓이는 공간의 값). 판 위 `space: 'plane'`은 판 좌표 x·y, 판 법선 둘레로 돌린 각 rad, 고른 크기이고, 구 표면 `space: 'sphere'`(2026-12-04, 행성 표면 객체)는 위도·경도(도), 표면 법선 둘레 방향 rad(0이면 위도 90 쪽, 위에서 보아 시계 반대), 크기다. 판 위는 x·y를 ±`extent`(꼭 있어야 함), 구 표면은 위도 ±90·경도 ±180으로 자르고, 각은 ±2π, 크기는 `scale` 범위(없으면 0.25~4)로 자른다. `axes`로 바꿀 수 있는 축을 줄이면 빠진 축은 늘 기본값이다 (저장 파일에 다른 값이 있으면 `problems`). 저장 파일에는 벡터처럼 한 줄 수 넷으로 쓴다. 이 값은 `kind: 'objects'` 페이지(키 = 편집 대상 id)에 두고, 그 페이지는 셰이더 페이지 넘기기·바로 가기에 들지 않는다 (오브젝트 모드에서 바꾼다).
 - **재질 값 `material` (2026-12-03):** 재질 슬롯 하나의 프리셋 이름 글자(`{ type: 'material', style: 'pbr', default, options }`). `options`는 `materialOptions(style)`(`original` + 그 스타일 프리셋)이고 `default`는 보통 `original`(콘텐츠가 만든 그대로)이다. `select`처럼 글자 값이라 저장·비교·실행 취소가 같다. `objects` 페이지에 자리 값과 나란히 두고 오브젝트 모드에서만 바꾼다 (셰이더 패널은 `transform`·`material` 칸을 그리지 않는다).
+- **따로 두는 페이지 `store` (2026-12-04, 결정 C8):** 페이지 값을 `tuning.json` 대신 콘텐츠의 다른 파일에 둔다. `{ file, saved, write(values) }`: 콘텐츠가 그 파일을 읽어 저장된 값(`saved`)을 넘기고, 편집기가 저장할 때 `write`가 만든 파일 전체 내용을 그 파일에 쓴다. `Tuning.saveFiles()`가 저장할 파일 목록을 준다 (맨 앞 `tuning.json`은 따로 두는 페이지를 빼고, 따로 두는 페이지는 값이 바뀐 것만). `tuning.json`에 그 페이지가 있으면 `problems`. 행성 표면 객체 배치(`scenes/surface.json`)가 쓴다.
 - **적용 방식 `apply`:** `live`(기본, 값만 바꾸면 다음 프레임에 보임), `rebuild`(손을 뗄 때 넣음, 콘텐츠가 바뀜 알림으로 다시 만든다), `reload`(지오메트리·상태에 구워 넣어 다시 불러와야 보이는 값).
 - **값 객체:** `TUNING.values.<페이지>.<키>`. 배열 값은 늘 같은 배열 객체를 고쳐 쓰므로, uniform이나 재질이 그 배열을 쥐고 있으면 따로 옮기지 않아도 바뀐다. 숫자 값은 `TUNING.uniform(페이지, 키)`가 돌려주는 `{ value }`를 uniform으로 넘기면 따라간다.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 문제가 있으면 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 비어 있기를 기대한다.
@@ -140,7 +142,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 | 콘텐츠 (id) | 튜닝 파일 | 페이지 (넘기는 순서) | 분석 문서 |
 |---|---|---|---|
 | 바람 부는 초원 (`meadow`) | `src/content/meadow/tuning.json` | 환경 (공용), 땅, 잔디, 하늘 텔레비전, 텔레비전 빛 번짐, 텔레비전 매단 줄, 거인, 번개, 비, 캠코더 화면, 후처리 순서, 렌즈 왜곡, 젖은 렌즈, 필름 룩 (값 81개) | [meadow.md](meadow.md) |
-| 행성 산책 (`planet`) | `src/content/planet/tuning.json` | 환경 (공용), 툰 (엔진), 비눗방울 (값 32개) | [terrain.md](terrain.md), [sun.md](sun.md), [bubbles.md](bubbles.md) |
+| 행성 산책 (`planet`) | `src/content/planet/tuning.json`, 표면 객체 배치는 `scenes/surface.json` | 환경 (공용), 툰 (엔진), 비눗방울 (값 32개), 표면 객체 배치(`objects`: 텔레비전·로켓의 위도·경도·방향, 장면 파일에 저장, 오브젝트 모드에서 바꿈) | [terrain.md](terrain.md), [sun.md](sun.md), [bubbles.md](bubbles.md), [surfaceScene.md](surfaceScene.md) |
 | 뱀 (`snake`) | `src/games/snake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용) | [snake.md](snake.md) |
 | 타워 뱀 (`tower-snake`) | `src/games/towerSnake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용), 사거리 원, 번개·터짐 (three.js 기본) | [towerSnake.md](towerSnake.md) |
 | 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용) | [coloring.md](coloring.md) |
@@ -191,6 +193,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 - **값:** 0.0001 칸으로 줄여 넣는다. 저장은 다른 값과 같다 (바닥 저장 단추, `tuning.json` 한 파일). 다시 불러오면 그 자리에 놓인다.
 - **실행 취소:** 끌기 한 번(누르고 뗄 때까지)이 시간과 상관없이 한 묶음이다 (패널이 동작 번호를 주어 `UndoHistory.push`가 합친다). 칸 하나 바꾸기도 한 묶음이다.
 - **단축키:** `W`·`E`·`R`은 오브젝트 모드이고 글 입력칸 밖일 때만 받는다 (콘텐츠의 WASD로 가지 않는다).
+- **구 표면 (2026-12-04):** 행성 텔레비전·로켓(`?scene=planet&edit`, 무리 "표면 객체"). **옮기기**는 누른 점을 지금 점으로 보내는 회전만큼 자리를 돌려 표면을 따라 미끄러지고(지평선 너머를 가리키면 광선에서 가장 가까운 표면 점), **돌리기**는 기준 자리의 접평면에서 표면 법선 둘레로 돈다. `Shift`는 위도·경도 1°, 15°. 칸은 위도(°)·경도(°)·방향(°)이고 크기는 막힌다 (장면 파일 `size`가 정한다). 손잡이는 접평면에 그린다(빨강 = 옆, 초록 = 앞). 바꾸면 충돌 상자와 텔레비전 영상 화면이 바로 따라오고, 저장하면 장면 파일 `scenes/surface.json`의 `placement`·`heading`에 쓴다 ([surfaceScene.md](surfaceScene.md)). 객체 둘레의 땅 고르기는 다시 불러와야 따라온다.
 
 ### 재질 바꾸기 (2026-12-03)
 
@@ -224,10 +227,11 @@ const stop = defineEditScene({
 
 - **경계(`Bounds`):** 제 좌표의 축 정렬 상자 `min`·`max`와 상자 좌표 → 월드 행렬 `matrix`(열 우선 16개, 없으면 월드 상자). 기울어진 판 위나 돌려 놓은 것은 제 좌표로 주어야 상자가 몸에 붙는다. 안 보이면 `null`(고를 수 없음). 메인 페이지는 오브젝트의 월드 자리·회전(크기는 뺌)을 행렬로, 그 좌표로 옮긴 메시 상자들의 합을 상자로 준다. 메시마다 "메시 → 제 좌표" 행렬을 먼저 곱해 한 번만 옮긴다 (월드를 거쳐 두 번 옮기면 상자가 부푼다).
 - **고르기 계산(`pick.ts`):** `rayFromScreen`(투영 × 뷰의 역으로 가까운·먼 면 점을 이은 광선), `rayHitsBounds`(광선을 상자 좌표로 옮겨 slab 검사, 거리는 월드 거리), `hitsAlongRay`(가까운 차례), `nextPick`(같은 자리 다시 누르기), `projectBoxEdges`(모서리 12개를 화면 선분으로, 카메라 뒤는 뺌), `boxSize`.
-- **기준 자리 (`placement`):** `{ page, key, frame() }`. `page`·`key`는 튜닝의 `transform` 값, `frame()`은 놓이는 판(판 좌표 → 월드, 판 좌표 z = 0이 놓이는 면)이다. 메인 페이지는 눕힌 책상 판(`table.matrixWorld`)에 바닥 높이를 더한 행렬이다. 콘텐츠는 튜닝의 그 값이 바뀌면(`onChange`) 오브젝트를 옮기고, 자리에서 계산하는 것(무더기 쌓기 등)을 다시 한다. 편집기는 판과 값만 알고 콘텐츠의 오브젝트를 직접 건드리지 않는다.
+- **기준 자리 (`placement`):** `{ page, key, frame() }` 또는 `{ page, key, sphere() }`. `page`·`key`는 튜닝의 `transform` 값, `frame()`은 놓이는 판(판 좌표 → 월드, 판 좌표 z = 0이 놓이는 면), `sphere()`는 놓이는 구(가운데·반지름, 구 표면 값)다. `placementSpace(placement)`가 둘을 `PlacementSpace`로 묶는다. 메인 페이지는 눕힌 책상 판(`table.matrixWorld`)에 바닥 높이를 더한 행렬이다. 콘텐츠는 튜닝의 그 값이 바뀌면(`onChange`) 오브젝트를 옮기고, 자리에서 계산하는 것(무더기 쌓기 등)을 다시 한다. 편집기는 판과 값만 알고 콘텐츠의 오브젝트를 직접 건드리지 않는다.
 - **재질 슬롯 (`materials`):** `[{ page, key, label }]`. `page`·`key`는 튜닝의 `material` 값, `label`은 칸 이름("표지")이다. 편집기는 값만 바꾸고, 재질을 바꾸는 것은 콘텐츠의 `onChange`다 (기준 자리와 같은 길).
-- **자리 계산(`place.ts`):** `planeHit`(광선 × 판), `dragPlacement`(도구별 새 값, 격자 맞춤 `SNAP`), `placementFrame`(기준 자리 좌표계), `framePoints`, `wrapAngle`, `roundPlacement`.
-- **새 콘텐츠에 붙이기:** 보기를 만드는 `graphics/` 쪽에서 `defineEditScene`을 부르고 치울 때 돌려받은 함수를 부른다. 엔진 씬은 엔진 카메라의 행렬로 같은 꼴을 주면 된다 (단계 5에서 붙인다). id는 뒤 단계에서 저장 값의 키가 되므로 바꾸지 않는다.
+- **자리 계산(`place.ts`):** `planeHit`(광선 × 판), `dragPlacement`(도구별 새 값, 격자 맞춤 `SNAP`), `placementFrame`(기준 자리 좌표계), `framePoints`, `wrapAngle`, `roundPlacement`. 구 표면(2026-12-04): `surfaceDirection`·`surfaceLatLon`(위도 90 = +Y, 경도 0 = +Z, 경도 90 = +X), `surfaceAxes`(위·앞·옆), `surfaceFrame`, `sphereHit`, `wrapLongitude`, `SURFACE_SNAP`. 공간 공용: `spaceHit`, `spacePointToWorld`, `placementFrameIn`, `dragInSpace` (편집기는 이것만 쓴다).
+- **엔진 씬에 붙이기 (2026-12-04):** 엔진 `Graphics`의 `canvas`와 `viewProjection()`을 그대로 넘긴다 (행성 `index.ts`). 씬의 `dispose`에서 돌려받은 함수를 부른다.
+- **새 콘텐츠에 붙이기:** 보기를 만드는 `graphics/` 쪽에서 `defineEditScene`을 부르고 치울 때 돌려받은 함수를 부른다. 엔진 씬은 위처럼 `Graphics`의 창구를 넘긴다. id는 뒤 단계에서 저장 값의 키가 되므로 바꾸지 않는다.
 
 ### 편의 기능
 
@@ -259,9 +263,9 @@ const stop = defineEditScene({
 
 ## 저장 경로 (`tools/tuning/`)
 
-- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`, `src/home/<이름>/tuning.json` 꼴만 받는다 (메인 페이지 `src/home/handheld/tuning.json`은 2026-12-03까지 빠져 있어 저장이 400으로 실패했다) (그 밖, `..`, 절대 경로는 400). JSON만, 1MB까지. 다른 출처(로컬 호스트 밖 `Origin`)는 403.
+- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`, `src/home/<이름>/tuning.json` 꼴과, 이미 있는 씬 장면 파일 `src/content/<이름>/scenes/<이름>.json`(2026-12-04, 결정 C8. `formatScene`: 들여쓰기 2칸, 수 배열과 작은 객체는 한 줄, 꼴 검사는 콘텐츠가 보내기 전에 한다)만 받는다 (메인 페이지 `src/home/handheld/tuning.json`은 2026-12-03까지 빠져 있어 저장이 400으로 실패했다) (그 밖, `..`, 절대 경로는 400). JSON만, 1MB까지. 다른 출처(로컬 호스트 밖 `Origin`)는 403.
 - `GET /__tuning/info`: 저장 폴더(개발 서버 작업 폴더).
-- 편집기가 쓴 지 2초 안의 `tuning.json` 변경은 HMR을 건너뛰어 페이지가 다시 불러와지지 않는다. 손으로 `tuning.json`을 고치면 Vite가 평소처럼 다시 불러온다.
+- 편집기가 쓴 지 2초 안의 `tuning.json`·장면 파일 변경은 HMR을 건너뛰어 페이지가 다시 불러와지지 않는다. 손으로 `tuning.json`을 고치면 Vite가 평소처럼 다시 불러온다.
 
 ## 새 값·새 콘텐츠를 튜닝으로 옮기는 절차
 

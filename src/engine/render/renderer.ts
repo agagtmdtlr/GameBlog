@@ -103,13 +103,15 @@ export class Renderer implements Graphics {
   private readonly chain = new ScreenPassChain();
   private screenPasses: readonly ScreenPass[] = [];
   /** 영상 화면 자리를 뚫는 메시 */
-  private readonly videoHoles: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
+  private readonly videoHoles: { screen: YouTubeScreen; hole: Mesh<BufferGeometry, MeshBasicMaterial> }[] = [];
+  private drawnOnce = false;
   /** 이미 알린 문제. 같은 문제는 한 번만 알린다. */
   private readonly warned = new Set<string>();
   private readonly empty = new BufferGeometry();
 
   private readonly clearColor = new Color();
   private readonly bufferSize = new Vector2();
+  private readonly viewProjectionMatrix = new Matrix4();
   private readonly shadowCenter = new Vector3();
   /** 모든 셰이더 재질이 같은 객체를 참조하는 프레임 단위 uniform (`shader.ts`의 `FRAME_UNIFORMS`) */
   private readonly shared = {
@@ -252,8 +254,26 @@ export class Renderer implements Graphics {
     hole.matrix.fromArray(model);
     hole.matrixWorldNeedsUpdate = true;
     this.scene.add(hole);
-    this.videoHoles.push(hole);
-    return this.videoLayer.add(videoId, place);
+    const screen = this.videoLayer.add(videoId, place);
+    this.videoHoles.push({ screen, hole });
+    return screen;
+  }
+
+  moveVideoScreen(screen: YouTubeScreen, model: Mat4, place: VideoScreenPlacement): void {
+    const found = this.videoHoles.find((h) => h.screen === screen);
+    if (!found) return;
+    found.hole.matrix.fromArray(model);
+    found.hole.matrixWorldNeedsUpdate = true;
+    this.videoLayer.move(screen, place);
+  }
+
+  get canvas(): HTMLCanvasElement {
+    return this.renderer.domElement;
+  }
+
+  viewProjection(): readonly number[] | null {
+    if (!this.drawnOnce) return null;
+    return this.viewProjectionMatrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).elements;
   }
 
   /** 콘텐츠가 등록한 것을 모두 지우고 엔진 기본 메시만 남긴다. 씬을 바꿀 때 부른다. */
@@ -263,7 +283,7 @@ export class Renderer implements Graphics {
       layer.dispose?.();
     }
     this.layers.length = 0;
-    for (const hole of this.videoHoles) {
+    for (const { hole } of this.videoHoles) {
       this.scene.remove(hole);
       hole.material.dispose();
     }
@@ -411,6 +431,7 @@ export class Renderer implements Graphics {
     camera.up.fromArray(view.up);
     camera.lookAt(view.target[0], view.target[1], view.target[2]);
     camera.updateMatrixWorld();
+    this.drawnOnce = true;
 
     const env = frame.environment;
     const radius = env.shadowRadius;

@@ -966,16 +966,20 @@ export class EditorPanel {
     if (!tuning) return;
     this.saveButton.disabled = true;
     try {
-      const response = await fetch(SAVE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ file: tuning.file, values: tuning.toJSON() }),
-      });
-      const result = (await response.json()) as { error?: string; path?: string };
-      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      // tuning.json과, 값을 따로 두는 페이지(장면 파일, 결정 C8) 중 바뀐 것. 하나라도 실패하면 저장 표시를 하지 않는다
+      const files = tuning.saveFiles();
+      for (const { file, values } of files) {
+        const response = await fetch(SAVE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ file, values }),
+        });
+        const result = (await response.json()) as { error?: string; path?: string };
+        if (!response.ok) throw new Error(`${file}: ${result.error ?? `HTTP ${response.status}`}`);
+      }
       tuning.markSaved();
       const time = new Date().toLocaleTimeString();
-      this.setStatus(`${time} 저장: ${tuning.file}. 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.`);
+      this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}. 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.`);
       this.reloadButton.hidden = !this.reloadPending;
     } catch (error) {
       this.setStatus(`저장 실패: ${(error as Error).message}`, true);

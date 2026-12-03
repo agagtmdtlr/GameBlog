@@ -90,3 +90,145 @@ export function placementFrame(frame: readonly number[], placement: Placement): 
 
 /** 저장 파일이 길어지지 않게 자리를 줄인다 (x·y·크기는 0.0001, 각은 0.0001 rad) */
 export const roundPlacement = (p: Placement): Placement => p.map((v) => Math.round(v * 1e4) / 1e4 || 0) as unknown as Placement;
+
+/** 구 표면 (단계 5, 행성 표면 객체). 값은 `[위도°, 경도°, 방향 rad, 크기]`다 */
+export interface Sphere {
+  readonly center: Vec3;
+  readonly radius: number;
+}
+
+/** 놓이는 공간: 판(판 좌표 → 월드 행렬) 또는 구 표면 */
+export type PlacementSpace = { readonly kind: 'plane'; readonly frame: readonly number[] } | { readonly kind: 'sphere'; readonly sphere: Sphere };
+
+/** 공간 안의 점: 판은 판 좌표 `[x, y, 0]`, 구는 월드 점 */
+export type SpacePoint = Vec3;
+
+const DEG = Math.PI / 180;
+const sub3 = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add3 = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const scale3 = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
+const dot3 = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit3 = (a: Vec3): Vec3 => {
+  const length = Math.hypot(a[0], a[1], a[2]);
+  return length > 1e-12 ? scale3(a, 1 / length) : [0, 1, 0];
+};
+
+/**
+ * 위도·경도(도)의 표면 방향 (구 가운데 기준 단위 벡터). 위도 90이 +Y, 경도 0이 +Z, 경도 90이 +X다
+ * (행성 `surfaceDirection`과 같다).
+ */
+export function surfaceDirection(latitude: number, longitude: number): Vec3 {
+  const lat = latitude * DEG;
+  const lon = longitude * DEG;
+  return [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+}
+
+/** 표면 방향의 위도·경도(도). 경도는 (-180, 180] */
+export function surfaceLatLon(direction: Vec3): [latitude: number, longitude: number] {
+  const [x, y, z] = unit3(direction);
+  const latitude = Math.asin(Math.max(-1, Math.min(1, y))) / DEG;
+  let longitude = Math.atan2(x, z) / DEG;
+  if (longitude <= -180) longitude += 360;
+  return [latitude, longitude];
+}
+
+/** 경도를 (-180, 180]로 */
+export function wrapLongitude(longitude: number): number {
+  let l = longitude % 360;
+  if (l <= -180) l += 360;
+  if (l > 180) l -= 360;
+  return l;
+}
+
+/**
+ * 표면 한 점의 축: 위(`up`, 바깥), 앞(`front`, 방향 0이면 위도 90 쪽 접선을 방향만큼 위 둘레로 오른손 돌림), 옆(`side` = 앞 × 위).
+ * 극에서는 앞을 -Z로 둔다.
+ */
+export function surfaceAxes(latitude: number, longitude: number, heading: number): { up: Vec3; front: Vec3; side: Vec3 } {
+  const up = surfaceDirection(latitude, longitude);
+  const pole: Vec3 = [0, 1, 0];
+  const toward = sub3(pole, scale3(up, dot3(pole, up)));
+  const north = Math.hypot(...toward) > 1e-6 ? unit3(toward) : ([0, 0, -1] as Vec3);
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  const front = unit3(add3(scale3(north, c), scale3(cross3(up, north), s)));
+  return { up, front, side: cross3(front, up) };
+}
+
+/** 구 표면 기준 자리의 좌표계 → 월드: 원점은 표면 점, x = 옆, y = 앞, z = 위 (판 위 기준 자리와 같은 꼴) */
+export function surfaceFrame(sphere: Sphere, placement: Placement): number[] {
+  const [latitude, longitude, heading] = placement;
+  const { up, front, side } = surfaceAxes(latitude, longitude, heading);
+  const origin = add3(sphere.center, scale3(up, sphere.radius));
+  return [...side, 0, ...front, 0, ...up, 0, ...origin, 1];
+}
+
+/** 광선이 구에 닿는 가까운 점. 비껴가면 광선에서 구에 가장 가까운 점을 표면으로 내린 점 (지평선 너머로도 끌 수 있게) */
+export function sphereHit(ray: Ray, sphere: Sphere): Vec3 {
+  const toCenter = sub3(sphere.center, ray.origin);
+  const along = dot3(toCenter, ray.direction);
+  const closest = add3(ray.origin, scale3(ray.direction, along));
+  const miss = sub3(closest, sphere.center);
+  const d2 = dot3(miss, miss);
+  const r2 = sphere.radius * sphere.radius;
+  if (d2 <= r2 && along >= 0) return add3(closest, scale3(ray.direction, -Math.sqrt(r2 - d2)));
+  return add3(sphere.center, scale3(unit3(miss), sphere.radius));
+}
+
+/** 공간에서 광선이 닿는 점. 판과 나란하거나 뒤쪽이면 `null` */
+export function spaceHit(space: PlacementSpace, ray: Ray): SpacePoint | null {
+  if (space.kind === 'sphere') return sphereHit(ray, space.sphere);
+  const hit = planeHit(ray, space.frame);
+  return hit ? [hit[0], hit[1], 0] : null;
+}
+
+/** 공간의 점을 월드로 */
+export function spacePointToWorld(space: PlacementSpace, point: SpacePoint): Vec3 {
+  return space.kind === 'sphere' ? point : framePoints(space.frame, [[point[0], point[1]]])[0];
+}
+
+/** 기준 자리 좌표계(자리로 옮기고 돌린 것, 크기는 빼고) → 월드 */
+export function placementFrameIn(space: PlacementSpace, placement: Placement): number[] {
+  return space.kind === 'sphere' ? surfaceFrame(space.sphere, placement) : placementFrame(space.frame, placement);
+}
+
+/** 구 표면 격자 맞춤 (Shift): 위도·경도 1° */
+export const SURFACE_SNAP = 1;
+
+/** 축 `axis` 둘레로 `v`를 `angle`만큼 돌린다 (로드리게스) */
+function rotate(v: Vec3, axis: Vec3, angle: number): Vec3 {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return add3(add3(scale3(v, c), scale3(cross3(axis, v), s)), scale3(axis, dot3(axis, v) * (1 - c)));
+}
+
+/**
+ * 끌기 한 번의 결과 (판과 구 표면 공용). `grab`·`point`는 `spaceHit`의 점이다.
+ * 구 표면에서 옮기기는 누른 점을 지금 점으로 보내는 회전만큼 자리를 돌리고, 돌리기·크기는 기준 자리의 접평면에서 잰다.
+ */
+export function dragInSpace(space: PlacementSpace, tool: PlaceTool, start: Placement, grab: SpacePoint, point: SpacePoint, snap = false): Placement {
+  if (space.kind === 'plane') return dragPlacement(tool, start, [grab[0], grab[1]], [point[0], point[1]], snap);
+  const { sphere } = space;
+  const [latitude, longitude, heading, scale] = start;
+  if (tool === 'move') {
+    const from = unit3(sub3(grab, sphere.center));
+    const to = unit3(sub3(point, sphere.center));
+    const axis = cross3(from, to);
+    const sin = Math.hypot(...axis);
+    const angle = Math.atan2(sin, dot3(from, to));
+    const moved = sin > 1e-9 ? rotate(surfaceDirection(latitude, longitude), scale3(axis, 1 / sin), angle) : surfaceDirection(latitude, longitude);
+    let [lat, lon] = surfaceLatLon(moved);
+    if (snap) [lat, lon] = [snapTo(lat, SURFACE_SNAP), wrapLongitude(snapTo(lon, SURFACE_SNAP))];
+    return [lat, lon, heading, scale];
+  }
+  // 접평면 좌표 (방향 0의 옆·앞 축): 판 위 돌리기·크기와 같은 계산을 기준 자리 (0, 0) 둘레로 한다
+  const { up, front, side } = surfaceAxes(latitude, longitude, 0);
+  const origin = add3(sphere.center, scale3(up, sphere.radius));
+  const local = (p: Vec3): [number, number] => {
+    const d = sub3(p, origin);
+    return [dot3(d, side), dot3(d, front)];
+  };
+  const [, , turn, size] = dragPlacement(tool, [0, 0, heading, scale], local(grab), local(point), snap);
+  return [latitude, longitude, turn, size];
+}

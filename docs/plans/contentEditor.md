@@ -2,7 +2,7 @@
 
 콘텐츠(씬·미니 게임·메인 페이지)의 오브젝트를 실행 중인 화면에서 손으로 옮기고·돌리고·키우고, 셰이더 값과 재질을 바꾸고, 화면 후처리 모듈을 더하고 순서를 바꾼 뒤, 그 결과를 데이터 파일로 저장해 개발 서버에서 확인하고 그대로 배포하는 편집 환경의 개발 계획이다.
 
-- **상태:** 단계 4 완료 (2026-12-03, 재질 프리셋과 재질 슬롯). 단계 1(후처리 체인 데이터화)·단계 2(편집 대상 등록과 고르기·실행 취소)·단계 3(기준 자리 값과 끌기 손잡이)도 2026-12-03 완료. "10. 결정"의 C1~C9는 사용자가 제안대로 정했다 (2026-12-02). 다음은 단계 5(행성 표면 객체)다.
+- **상태:** 단계 5 완료 (2026-12-04, 행성 표면 객체 옮기기와 장면 파일 저장). 단계 1(후처리 체인 데이터화)·단계 2(편집 대상 등록과 고르기·실행 취소)·단계 3(기준 자리 값과 끌기 손잡이)·단계 4(재질 프리셋과 재질 슬롯)는 2026-12-03 완료. "10. 결정"의 C1~C9는 사용자가 제안대로 정했다 (2026-12-02). 다음은 단계 6(다른 콘텐츠로 넓히기)이다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "컨셉", "구조", [rules/shading.md](../rules/shading.md)(조절 값은 튜닝으로, 후처리는 체인 모듈로), [rules/threejs.md](../rules/threejs.md), [rules/assets.md](../rules/assets.md)
 - **관련 분석:** [analysis/tuningEditor.md](../analysis/tuningEditor.md)(지금 편집기와 튜닝), [analysis/screenPass.md](../analysis/screenPass.md)(후처리 체인), [analysis/architecture.md](../analysis/architecture.md)(엔진 `DrawItem`, `Graphics`), [analysis/shading.md](../analysis/shading.md)(공용 스타일과 표면 무늬), [analysis/surfaceScene.md](../analysis/surfaceScene.md)(행성 장면 파일), [analysis/home.md](../analysis/home.md)(메인 페이지 책상 장면)
 - **바탕 계획:** [plans/shaderEditor.md](shaderEditor.md)(결정 D1~D9), [plans/screenPass.md](screenPass.md)(결정 P1~P11)
@@ -168,7 +168,7 @@
 | 2 | (완료 2026-12-03) 편집 대상 등록부, 고르기(광선·경계 상자), 고른 것 표시, 오브젝트 목록, 실행 취소 스택. 엔진 씬 편집 창구 정하기 | 메인 페이지 소품을 화면과 목록에서 고를 수 있다 |
 | 3 | (완료 2026-12-03) `transform` 값 종류, 기즈모, 놓이는 공간 변환, 메인 페이지 소품의 자리 상수를 튜닝으로 옮기기 | 소품을 끌어 옮기고 저장하면 다시 불러와도 그 자리다. 기본값 그대로면 지금 화면과 같다 |
 | 4 | (완료 2026-12-03) 재질 프리셋 목록, `materialRef`, 재질 슬롯, 메인 페이지 소품 재질 바꾸기 | 잡지 표지·키보드 몸통 재질을 바꿔 저장할 수 있다 |
-| 5 | 행성 표면 객체(C8 방식), 엔진 씬 기즈모·덧그리기, 충돌 상자 따라오기 | 텔레비전·로켓을 표면을 따라 옮기고 돌릴 수 있고 충돌이 따라온다 |
+| 5 | (완료 2026-12-04) 행성 표면 객체(C8 방식), 엔진 씬 기즈모·덧그리기, 충돌 상자 따라오기 | 텔레비전·로켓을 표면을 따라 옮기고 돌릴 수 있고 충돌이 따라온다 |
 | 6 | 다른 콘텐츠로 넓히기 (색칠 놀이 집 가구, 초원 소품 등. 콘텐츠마다 따로 작업) | 콘텐츠별 |
 | 7 | 분석 문서: [analysis/tuningEditor.md](../analysis/tuningEditor.md)와 [analysis/screenPass.md](../analysis/screenPass.md)를 고치고, 이 계획서를 완료로 표시 | 색인 반영 |
 
@@ -225,6 +225,19 @@
 - `SURFACE_KINDS`를 `lib/shading/surfaceKinds.ts`로 옮겼다 (프리셋 목록이 셰이더 원문 없이 읽도록).
 - 기본값이 모두 `original`이라 화면은 그대로다. 미리 보기·`updated`는 바꾸지 않았다.
 - 확인: 테스트(`lib/shading` 프리셋 목록·슬롯 바꾸고 되돌리기, `lib/tuning` 재질 값 검사, 메인 페이지 튜닝 문제 없음). **브라우저에서는 보지 않았다:** 이 컴퓨터에서 Windows가 TCP 5141~5240을 예약해 미리 보기 자리(wt-1~wt-6, 5181~5186)가 모두 열리지 않았다 (원인과 고치는 법은 [analysis/gitFlow.md](../analysis/gitFlow.md)의 "서버가 `EACCES`로 안 뜰 때"). 사용자가 테스트만으로 반영하기로 했다 (2026-12-04). 재질 바꾸기·저장·다시 불러오기의 브라우저 확인은 포트를 고친 뒤 다음 단계에서 함께 본다.
+
+### 단계 5 결과 (2026-12-04)
+
+`feature/surface-placement`. 쓰는 법은 [analysis/tuningEditor.md](../analysis/tuningEditor.md)의 "기준 자리 바꾸기"(구 표면), 장면 파일 쪽은 [analysis/surfaceScene.md](../analysis/surfaceScene.md)의 "편집기에서 옮기기"에 있다.
+
+- **놓이는 공간 `sphere`:** `transform` 값에 구 표면 공간을 더했다. 값은 `[위도°, 경도°, 방향 rad, 크기]`이고, 편집 대상은 `placement.sphere()`(가운데·반지름)를 밝힌다. 계산은 `lib/editable/place.ts`(`surfaceAxes`, `sphereHit`, `dragInSpace` …)에 있고, 편집기는 판·구를 묶은 `PlacementSpace` 함수만 써서 공간을 모른다. 옮기기는 누른 점을 지금 점으로 보내는 구 회전, 돌리기는 기준 자리 접평면에서 잰다.
+- **계획과 달라진 점 1 (`toWorld`·`fromWorld` 대신):** 계획은 편집 대상이 월드 ↔ 공간 변환 함수를 내주게 했지만, 공간 종류(판·구)를 `lib`에 두고 콘텐츠는 판 행렬이나 구만 준다. 공간마다 끄는 계산·손잡이·격자 맞춤이 달라 함수 둘로는 모자라고, 콘텐츠마다 같은 수학을 다시 쓰지 않아도 된다.
+- **C8 저장 (장면 파일):** 튜닝 페이지에 `store`(`{ file, saved, write }`)를 더해, 행성의 `objects` 페이지 값은 `tuning.json`이 아니라 `scenes/surface.json`의 `placement`·`heading`에 저장한다. 편집기 저장은 `Tuning.saveFiles()`가 주는 파일을 차례로 보낸다 (따로 두는 파일은 바뀌었을 때만). 저장 경로가 `src/content/<이름>/scenes/<이름>.json`(이미 있는 파일)도 받고 장면 꼴로 쓴다 (`formatScene`). 장면 파일의 `6.0`·`5.0`은 저장 꼴에 맞춰 `6`·`5`로 바꿨다 (값은 같다).
+- **장면 파일 `heading`:** 표면 법선 둘레 방향(도, 없으면 0)을 더했다. 위성 아래 로켓은 자리를 그대로 두면 `under: "moon"`이 남는다.
+- **계획과 달라진 점 2 (엔진 창구):** 덧그리기 층 대신 `Graphics`에 `canvas`·`viewProjection()`만 더했다 (단계 2에서 정한 겹 캔버스 방식). 텔레비전을 옮기면 YouTube 영상과 캔버스 구멍이 따라오도록 `moveVideoScreen`도 더했다.
+- **따라오는 것:** 그리기 행렬, 충돌 상자(같은 객체를 고쳐 써 `World`의 충돌 목록이 따라온다), 영상 화면, 소리 거리. **땅 고르기는 다시 불러와야 따라온다** (지형의 평평한 자리를 모듈을 불러올 때 계산한다). 크기는 장면 파일 `size`가 정해 막았다.
+- 보이는 모습은 그대로다 (기본값 = 장면 파일 자리). 미리 보기·`updated`는 바꾸지 않았다.
+- 확인: 테스트(`lib/editable` 구 표면 6개, `lib/tuning` 구 표면 값·따로 두는 페이지 3개, `tools/tuning` 장면 파일 경로·꼴 3개, 행성 방향 값·장면 파일 다시 쓰기·옮기면 충돌 상자 따라오기 4개, 계층 검사). **브라우저에서는 보지 않았다:** Windows 포트 예약이 그대로라 미리 보기 자리가 열리지 않았다 ([analysis/gitFlow.md](../analysis/gitFlow.md)의 "서버가 `EACCES`로 안 뜰 때"). 단계 4의 재질 바꾸기와 함께 포트를 고친 뒤 본다.
 
 ## 8. 테스트와 확인
 

@@ -1,22 +1,29 @@
 import {
   boxSize,
-  dragPlacement,
+  dragInSpace,
   framePoints,
   hitsAlongRay,
+  invert4,
   nextPick,
-  placementFrame,
-  planeHit,
+  placementFrameIn,
+  placementSpace,
   projectBoxEdges,
   projectPoint,
   rayFromScreen,
   roundPlacement,
+  spaceHit,
+  spacePointToWorld,
+  SURFACE_SNAP,
+  transform4,
   type Bounds,
   type EditableObject,
   type EditablePlacement,
   type EditScene,
   type PlaceTool,
   type Placement,
+  type PlacementSpace,
   type Ray,
+  type SpacePoint,
 } from '../lib/editable';
 import { TRANSFORM_AXES, transformAxisEditable, type TransformParam, type Tuning } from '../lib/tuning';
 import { materialLabel } from '../lib/shading/materialPresets';
@@ -42,21 +49,31 @@ const TOOLS: readonly { tool: PlaceTool; label: string; key: string; help: strin
   { tool: 'scale', label: '크기', key: 'R', help: '고른 것을 끌어 가운데에서 멀어지면 커지고 가까워지면 작아진다' },
 ];
 
-/** 자리 칸 (값 차례 x, y, turn, scale). 돌린 각은 도(°)로 보인다 */
-const FIELDS: readonly { label: string; step: number; scale: number }[] = [
-  { label: 'x', step: 0.01, scale: 1 },
-  { label: 'y', step: 0.01, scale: 1 },
-  { label: '돌린 각 (°)', step: 1, scale: DEG },
-  { label: '크기', step: 0.01, scale: 1 },
-];
+/** 자리 칸 (값 차례 x, y, turn, scale). 돌린 각은 도(°)로 보인다. 구 표면은 위도·경도(°)·방향 */
+const FIELDS: Readonly<Record<TransformParam['space'], readonly { label: string; step: number; scale: number }[]>> = {
+  plane: [
+    { label: 'x', step: 0.01, scale: 1 },
+    { label: 'y', step: 0.01, scale: 1 },
+    { label: '돌린 각 (°)', step: 1, scale: DEG },
+    { label: '크기', step: 0.01, scale: 1 },
+  ],
+  sphere: [
+    { label: '위도 (°)', step: 0.1, scale: 1 },
+    { label: '경도 (°)', step: 0.1, scale: 1 },
+    { label: '방향 (°)', step: 1, scale: DEG },
+    { label: '크기', step: 0.01, scale: 1 },
+  ],
+};
 
 /** 끄는 중인 기준 자리 */
 interface Drag {
   readonly placement: EditablePlacement;
-  readonly frame: readonly number[];
+  readonly param: TransformParam;
+  /** 누른 때의 놓이는 공간 (끄는 동안 고정) */
+  readonly space: PlacementSpace;
   readonly start: Placement;
-  readonly grab: readonly [number, number];
-  point: readonly [number, number];
+  readonly grab: SpacePoint;
+  point: SpacePoint;
   moved: boolean;
 }
 
@@ -121,7 +138,7 @@ export class ObjectsView {
       if (drag) this.onDragging(false);
       if (this.overlay.hasPointerCapture(event.pointerId)) this.overlay.releasePointerCapture(event.pointerId);
       if (drag?.moved) {
-        this.setStatus(`${this.labelOf(this.selected)}: ${describe(this.placementValue(drag.placement) ?? drag.start)}. 저장해야 파일에 남는다.`);
+        this.setStatus(`${this.labelOf(this.selected)}: ${describe(drag.param, this.placementValue(drag.placement) ?? drag.start)}. 저장해야 파일에 남는다.`);
         return;
       }
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP) return;
@@ -252,22 +269,22 @@ export class ObjectsView {
     const found = this.placementOf(this.selected);
     if (!found || !this.hitsAt(clientX, clientY).includes(this.selected as string)) return null;
     const ray = this.rayAt(clientX, clientY);
-    const frame = [...found.link.frame()];
-    const grab = ray ? planeHit(ray, frame) : null;
+    const space = placementSpace(found.link);
+    const grab = ray ? spaceHit(space, ray) : null;
     const start = this.placementValue(found.link);
     if (!grab || !start) return null;
-    return { placement: found.link, frame, start, grab, point: grab, moved: false };
+    return { placement: found.link, param: found.param, space, start, grab, point: grab, moved: false };
   }
 
   private moveDrag(drag: Drag, clientX: number, clientY: number, snap: boolean): void {
     const down = this.down;
     if (!drag.moved && down && Math.hypot(clientX - down.x, clientY - down.y) <= CLICK_SLOP) return;
     const ray = this.rayAt(clientX, clientY);
-    const point = ray ? planeHit(ray, drag.frame) : null;
+    const point = ray ? spaceHit(drag.space, ray) : null;
     if (!point) return;
     drag.moved = true;
     drag.point = point;
-    this.setPlacement(drag.placement, dragPlacement(this.tool, drag.start, drag.grab, point, snap));
+    this.setPlacement(drag.placement, dragInSpace(drag.space, this.tool, drag.start, drag.grab, point, snap));
   }
 
   private renderList(): void {
@@ -383,8 +400,9 @@ export class ObjectsView {
       tools.append(item);
     }
     const grid = el('div', 'te-place-fields');
+    const fields = FIELDS[param.space];
     TRANSFORM_AXES.forEach((axis, i) => {
-      const meta = FIELDS[i];
+      const meta = fields[i];
       const input = el('input', 'te-place-field');
       input.type = 'number';
       input.step = String(meta.step);
@@ -415,7 +433,9 @@ export class ObjectsView {
     this.placeButtons = { saved, reset };
     const actions = el('div', 'te-actions');
     actions.append(saved, reset);
-    const help = el('p', 'te-chain-help', '화면에서 고른 것을 끌어 바꾼다. Shift는 격자 맞춤(0.05, 15°). 저장해야 파일에 남는다.');
+    const snapHelp = param.space === 'sphere' ? `위도·경도 ${SURFACE_SNAP}°, 15°` : '0.05, 15°';
+    const where = param.space === 'sphere' ? '표면을 따라 옮기고 표면 법선 둘레로 돌린다. ' : '';
+    const help = el('p', 'te-chain-help', `화면에서 고른 것을 끌어 바꾼다. ${where}Shift는 격자 맞춤(${snapHelp}). 저장해야 파일에 남는다.`);
     if (param.help) wrap.title = param.help;
     wrap.append(tools, grid, actions, help);
     this.syncPlacement();
@@ -433,7 +453,7 @@ export class ObjectsView {
     if (key !== this.shownValue) {
       this.shownValue = key;
       this.fields.forEach((input, i) => {
-        if (document.activeElement !== input) input.value = String(Math.round(value[i] * FIELDS[i].scale * 1000) / 1000);
+        if (document.activeElement !== input) input.value = String(Math.round(value[i] * FIELDS[found.param.space][i].scale * 1000) / 1000);
       });
       // 크기·가운데 줄도 새 자리를 따른다
       const box = this.objects().find((o) => o.id === this.selected)?.bounds();
@@ -517,7 +537,8 @@ export class ObjectsView {
     const found = this.placementOf(this.selected);
     const value = found ? this.placementValue(found.link) : null;
     if (!found || !value || !box) return;
-    const frame = placementFrame(found.link.frame(), value);
+    const space = placementSpace(found.link);
+    const frame = placementFrameIn(space, value);
     const { size } = boxSize(box);
     const reach = Math.max(0.3, Math.max(size[0], size[1]) * 0.6);
     const toScreen = (points: readonly (readonly [number, number])[]) =>
@@ -549,19 +570,17 @@ export class ObjectsView {
       line([[-s, -s], [s, -s], [s, s], [-s, s]], '#ffcf5a', 1.5, [5, 4], true);
     }
     const drag = this.drag;
-    if (drag?.moved && (this.tool === 'turn' || this.tool === 'scale')) {
-      const [x, y] = value;
-      // 끄는 점은 판 좌표다. 기준 자리 둘레 좌표로 옮겨 그린다
-      const c = Math.cos(-value[2]);
-      const s = Math.sin(-value[2]);
-      const dx = drag.point[0] - x;
-      const dy = drag.point[1] - y;
-      line([[0, 0], [c * dx - s * dy, s * dx + c * dy]], '#ffffff', 1, [3, 3]);
+    const inverse = drag?.moved && (this.tool === 'turn' || this.tool === 'scale') ? invert4(frame) : null;
+    if (drag && inverse) {
+      // 끄는 점을 기준 자리 좌표로 옮겨 그린다
+      const [x, y, , w] = transform4(inverse, spacePointToWorld(drag.space, drag.point));
+      line([[0, 0], [x / w, y / w]], '#ffffff', 1, [3, 3]);
     }
   }
 }
 
 /** 상태 줄에 보일 자리 */
-function describe([x, y, turn, scale]: Placement): string {
+function describe(param: TransformParam, [x, y, turn, scale]: Placement): string {
+  if (param.space === 'sphere') return `위도 ${x.toFixed(2)}°, 경도 ${y.toFixed(2)}°, 방향 ${(turn * DEG).toFixed(1)}°`;
   return `x ${x.toFixed(2)}, y ${y.toFixed(2)}, 돌린 각 ${(turn * DEG).toFixed(1)}°, 크기 ${scale.toFixed(2)}`;
 }

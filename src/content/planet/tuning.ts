@@ -1,4 +1,6 @@
-import { defineTuning } from '../../lib/tuning';
+import { defineTuning, type TransformParam } from '../../lib/tuning';
+import { SURFACE_LABELS, surfaceSpotValue, validateSurfaceScene, writeSurfaceScene } from './objects/surfaceSceneFile';
+import SURFACE_SCENE_DATA from './scenes/surface.json';
 import saved from './tuning.json';
 
 /** sRGB 16진 색을 선형 RGB로 바꾼다 (지형물 파스텔 색의 기본값). */
@@ -14,6 +16,37 @@ function hex(code: string): [number, number, number] {
 /** 지형물 파스텔 색 하나 (선형 RGB). 참고 그림의 색 이름을 붙인다. */
 const pastel = (code: string, label: string) =>
   ({ type: 'color', default: hex(code), space: 'linear', label, group: '지형물 파스텔 색' }) as const;
+
+/** 표면 객체의 장면 파일 (결정 C8: 편집기가 이 파일에 저장한다) */
+const SURFACE_SCENE = validateSurfaceScene(SURFACE_SCENE_DATA);
+
+/**
+ * 표면 객체 배치 페이지 (docs/plans/contentEditor.md 단계 5). 객체마다 기준 자리 `[위도°, 경도°, 방향 rad, 크기]`(구 표면)이고,
+ * 값은 `tuning.json`이 아니라 장면 파일의 `placement`·`heading`에 둔다. 기본값(⌂)은 페이지를 열 때 장면 파일의 자리다.
+ * 크기는 장면 파일의 `size`가 정해 바꾸지 않는다.
+ */
+const surfaceObjectsPage = {
+  label: '표면 객체 배치',
+  kind: 'objects',
+  store: {
+    file: 'src/content/planet/scenes/surface.json',
+    saved: Object.fromEntries(SURFACE_SCENE.objects.map((o) => [o.id, surfaceSpotValue(o)])),
+    write: (values: Readonly<Record<string, unknown>>) => writeSurfaceScene(SURFACE_SCENE, values),
+  },
+  params: Object.fromEntries(
+    SURFACE_SCENE.objects.map((o): [string, TransformParam] => [
+      o.id,
+      {
+        type: 'transform',
+        space: 'sphere',
+        default: surfaceSpotValue(o),
+        axes: ['x', 'y', 'turn'],
+        label: SURFACE_LABELS[o.id] ?? o.id,
+        help: '위도·경도(도)와 방향. 땅 고르기(객체 둘레를 평평하게)는 저장하고 다시 불러와야 따라온다.',
+      },
+    ]),
+  ),
+} as const;
 
 /**
  * 행성의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
@@ -101,6 +134,7 @@ export const PLANET_TUNING = defineTuning(
         highlightSharpness: { type: 'number', default: 600, min: 10, max: 2000, step: 10, label: '해 하이라이트 날카로움', group: '반짝임과 하이라이트' },
       },
     },
+    objects: surfaceObjectsPage,
   },
   saved,
 );

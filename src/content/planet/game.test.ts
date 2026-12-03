@@ -3,7 +3,20 @@ import { STARFIELD } from './shapes/starfield';
 import { SUN_RAYS } from './shapes/sunRays';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../engine/math';
 import { CameraRig } from '../common/cameraRig';
-import { loadSurfaceScene, SURFACE_OBJECTS, tvVideoScreen, VIDEO_SOUND, videoVolume, type SurfaceObject } from './objects/surfaceScene';
+import {
+  loadSurfaceScene,
+  surfaceBox,
+  SURFACE_OBJECTS,
+  surfaceSpotValue,
+  tvVideoScreen,
+  validateSurfaceScene,
+  VIDEO_SOUND,
+  videoVolume,
+  writeSurfaceScene,
+  type SurfaceObject,
+} from './objects/surfaceScene';
+import SURFACE_SCENE_DATA from './scenes/surface.json';
+import { surfaceAxes } from '../../lib/editable';
 import { PLANET, surfaceDirection } from './planet';
 import { Player, PLAYER_RADIUS, type MoveCommand } from '../common/character/player';
 import { MOON } from './objects/moon';
@@ -223,8 +236,56 @@ describe('표면 장면 파일', () => {
     );
     expect(() => loadSurfaceScene({ objects: [{ ...valid, youtube: 'aqz-KE-bpKQ' }] })).toThrow('(a).youtube');
     expect(() => loadSurfaceScene({ objects: [{ ...valid, shape: 'tv', youtube: 'watch?v=1' }] })).toThrow('(a).youtube');
+    expect(() => loadSurfaceScene({ objects: [{ ...valid, heading: 400 }] })).toThrow('(a).heading');
   });
 
+  it('방향(heading, 도)은 표면 법선 둘레 오른손 돌림이고 편집기의 표면 축과 같다', () => {
+    const [a] = loadSurfaceScene({ objects: [{ ...valid, heading: 30 }] });
+    expect(a.heading).toBeCloseTo(Math.PI / 6, 9);
+    const { front, up } = surfaceAxes(10, 20, Math.PI / 6);
+    const [, boxUp, boxFront] = a.box.axes;
+    expect(dot(boxFront, front)).toBeCloseTo(1, 9);
+    expect(dot(boxUp, up)).toBeCloseTo(1, 9);
+    const still = surfaceBox({ latitude: 10, longitude: 20, size: [1, 1, 1], sink: 0 });
+    expect(dot(still.axes[2], surfaceAxes(10, 20, 0).front)).toBeCloseTo(1, 9);
+  });
+});
+
+describe('표면 객체 옮기기 (편집기, 장면 파일에 저장)', () => {
+  const scene = validateSurfaceScene(SURFACE_SCENE_DATA);
+
+  it('자리를 그대로 두면 장면 파일이 그대로 나온다 (위성 아래 자리도)', () => {
+    const values = Object.fromEntries(scene.objects.map((o) => [o.id, surfaceSpotValue(o)]));
+    expect(writeSurfaceScene(scene, values)).toEqual(SURFACE_SCENE_DATA);
+  });
+
+  it('옮긴 자리는 위도·경도로, 방향은 도로 적고 키 차례를 지킨다', () => {
+    const out = writeSurfaceScene(scene, { rocket: [-20, 100, Math.PI / 4, 1], tv: [60, 170, 0, 1] });
+    const rocket = out.objects.find((o) => o.id === 'rocket')!;
+    expect(rocket.placement).toEqual({ latitude: -20, longitude: 100 });
+    expect(rocket.heading).toBe(45);
+    expect(Object.keys(rocket).slice(0, 5)).toEqual(['id', 'shape', 'placement', 'heading', 'size']);
+    const tv = out.objects.find((o) => o.id === 'tv')!;
+    expect(tv.placement).toEqual({ latitude: 60, longitude: 170 });
+    expect('heading' in tv).toBe(false);
+    expect(tv.youtube).toBe('aqz-KE-bpKQ');
+  });
+
+  it('튜닝 값을 바꾸면 같은 충돌 상자 객체가 옮겨지고 그리기 행렬도 따라온다', () => {
+    const box = TV.box;
+    const before = [...TV.box.center];
+    PLANET_TUNING.set('objects', 'tv', [60, 170, 0.5, 1]);
+    try {
+      expect(TV.box).toBe(box);
+      expect(dot(normalize(TV.box.center), surfaceDirection(60, 170))).toBeCloseTo(1, 9);
+      expect(TV.heading).toBe(0.5);
+      Array.from(TV.model.slice(12, 15)).forEach((c, i) => expect(c).toBeCloseTo(TV.box.center[i], 4));
+      expect(tvVideoScreen(TV)?.model).toBe(TV.model);
+    } finally {
+      PLANET_TUNING.resetToSaved('objects', 'tv');
+    }
+    TV.box.center.forEach((c, i) => expect(c).toBeCloseTo(before[i], 9));
+  });
 });
 
 describe('텔레비전 영상', () => {
