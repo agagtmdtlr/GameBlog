@@ -23,6 +23,13 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'Creative Commons Attribution', url: 'http://creativecommons.org/licenses/by/4.0/' },
     usedAs: 'handheld/earphones',
   },
+  {
+    title: 'Sponza (Khronos glTF Sample Assets)',
+    url: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza',
+    author: 'Frank Meinl, Crytek',
+    license: { name: 'CRYENGINE Limited License Agreement', url: 'https://www.cryengine.com/ce-terms' },
+    usedAs: 'sponza/model',
+  },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {

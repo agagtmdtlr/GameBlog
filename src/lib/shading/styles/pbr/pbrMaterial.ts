@@ -24,7 +24,16 @@ export const PBR_DEFAULTS = {
   envIntensity: 0,
   envMaxLod: 8,
   mapBump: 0,
+  normalScale: 1,
+  alphaTest: 0,
+  shadowBias: 0.0005,
+  shadowNormalBias: 0.02,
+  occlusionBias: 0.05,
+  occlusionStrength: 1,
 };
+
+/** 둘레 빛 가림(`PbrOptions.occlusion`)이 받는 가장 많은 방향 수 (셰이더의 행렬 배열 길이) */
+export const PBR_OCCLUSION_VIEWS = 16;
 
 export interface PbrOptions {
   /** 바탕색 (선형 RGB). `InstancedMesh`에 `instanceColor`가 있으면 그 색을 쓴다. */
@@ -77,8 +86,54 @@ export interface PbrOptions {
    * `matrix`는 월드 자리를 그림 자리(xy 0~1)로 옮기는 행렬이고, 그 밖은 가려진다. 기본 없음(가리지 않음)
    */
   lightMask?: LightMask;
+  /** 접선 공간 노멀 맵 (선형 텍스처, glTF 방향). 메시의 `uv`로 읽고 접선은 화면 미분으로 만든다. 기본 없음 */
+  normalMap?: Texture | null;
+  /** 노멀 맵 세기. 기본 1 */
+  normalScale?: FloatInput;
+  /** 금속성·거칠기 그림 (선형 텍스처, glTF 규약: 초록 거칠기, 파랑 금속성). `roughness`·`metallic`에 곱한다. 기본 없음 */
+  metalRoughMap?: Texture | null;
+  /** 바탕 그림의 알파가 이 값보다 작은 픽셀을 버린다 (glTF alphaMode MASK). 기본 0(버리지 않음) */
+  alphaTest?: number;
+  /** 직사광 그림자 (빛 쪽에서 그린 깊이 그림). 기본 없음(가리지 않음) */
+  shadow?: PbrShadow;
+  /** 둘레 빛 가림 (하늘 여러 방향의 깊이 그림 묶음으로 구한 하늘이 보이는 몫). 기본 없음 */
+  occlusion?: PbrOcclusion;
   side?: Side;
 }
+
+/**
+ * 직사광 그림자 (`PbrOptions.shadow`). `texture`는 비교 함수를 단 깊이 텍스처(`DepthTexture.compareFunction`)이고,
+ * `matrix`는 월드 자리를 그림 자리(xyz 0~1)로 옮긴다. 행렬·숫자 uniform은 그 객체를 함께 참조한다.
+ */
+export interface PbrShadow {
+  readonly texture: Texture | SharedUniform<Texture | null>;
+  readonly matrix: Matrix4;
+  /** 깊이 비교에서 빼는 값 (그림 깊이 0~1 단위). 기본 0.0005 */
+  readonly bias?: FloatInput;
+  /** 법선 쪽으로 밀어 읽는 거리 (월드 단위). 기본 0.02 */
+  readonly normalBias?: FloatInput;
+  /** 그림 한 칸 크기 (1 / 그림 크기) */
+  readonly texel: FloatInput;
+}
+
+/**
+ * 둘레 빛 가림 (`PbrOptions.occlusion`): 하늘 여러 방향에서 그린 깊이 그림을 한 텍스처(비교 함수 단 깊이 텍스처)에 모으고,
+ * `matrices[i]`가 월드 자리를 i번째 그림의 자리(xyz 0~1, 칸 자리까지)로 옮긴다. 보이는 몫을 둘레 빛(앰비언트·환경 맵)에 곱한다.
+ */
+export interface PbrOcclusion {
+  readonly texture: Texture | SharedUniform<Texture | null>;
+  /** 길이 `PBR_OCCLUSION_VIEWS`. 앞 `views`개만 쓴다 */
+  readonly matrices: readonly Matrix4[];
+  /** 그림마다 하늘 쪽 방향 (단위 벡터, 길이 `PBR_OCCLUSION_VIEWS`). 법선 쪽 방향을 크게 센다 */
+  readonly directions: readonly Vector3[];
+  readonly views: FloatInput;
+  /** 법선 쪽으로 밀어 읽는 거리 (월드 단위). 기본 0.05 */
+  readonly bias?: FloatInput;
+  /** 0 가리지 않음 ~ 1 다 가림. 기본 1 */
+  readonly strength?: FloatInput;
+}
+
+const textureUniform = (x: Texture | SharedUniform<Texture | null> | null | undefined) => (x && 'value' in x ? x : { value: x ?? null });
 
 /** 직사광을 가리는 그림과 그 자리를 정하는 행렬 (`PbrOptions.lightMask`). 행렬은 그 객체를 함께 참조한다. */
 export interface LightMask {
@@ -99,6 +154,7 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
     vertexShader: PBR_VERTEX_SHADER,
     fragmentShader: PBR_FRAGMENT_SHADER,
     side: options.side ?? FrontSide,
+    defines: { PBR_OCCLUSION_VIEWS },
     uniforms: {
       uBaseColor: vec3Uniform(options.baseColor ?? d.baseColor),
       uMetallic: floatUniform(options.metallic ?? d.metallic),
@@ -122,8 +178,33 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uLightMask: { value: options.lightMask?.texture ?? null },
       uLightMaskMatrix: { value: options.lightMask?.matrix ?? new Matrix4() },
       uHasLightMask: { value: options.lightMask ? 1 : 0 },
+      uNormalMap: { value: options.normalMap ?? null },
+      uHasNormalMap: { value: options.normalMap ? 1 : 0 },
+      uNormalScale: floatUniform(options.normalScale ?? d.normalScale),
+      uMetalRoughMap: { value: options.metalRoughMap ?? null },
+      uHasMetalRoughMap: { value: options.metalRoughMap ? 1 : 0 },
+      uAlphaTest: { value: options.alphaTest ?? d.alphaTest },
+      uShadowMap: textureUniform(options.shadow?.texture),
+      uShadowMatrix: { value: options.shadow?.matrix ?? new Matrix4() },
+      uHasShadow: { value: options.shadow ? 1 : 0 },
+      uShadowBias: floatUniform(options.shadow?.bias ?? d.shadowBias),
+      uShadowNormalBias: floatUniform(options.shadow?.normalBias ?? d.shadowNormalBias),
+      uShadowTexel: floatUniform(options.shadow?.texel ?? 0),
+      uOcclusionMap: textureUniform(options.occlusion?.texture),
+      uOcclusionMatrices: { value: fixedLength(options.occlusion?.matrices, () => new Matrix4()) },
+      uOcclusionDirs: { value: fixedLength(options.occlusion?.directions, () => new Vector3(0, 1, 0)) },
+      uOcclusionViews: floatUniform(options.occlusion?.views ?? 0),
+      uHasOcclusion: { value: options.occlusion ? 1 : 0 },
+      uOcclusionBias: floatUniform(options.occlusion?.bias ?? d.occlusionBias),
+      uOcclusionStrength: floatUniform(options.occlusion?.strength ?? d.occlusionStrength),
     },
   });
+}
+
+/** 셰이더의 배열 uniform은 길이가 늘 `PBR_OCCLUSION_VIEWS`라야 한다. 받은 배열이 그 길이면 그 배열을 함께 참조한다 */
+function fixedLength<T>(given: readonly T[] | undefined, fill: () => T): T[] {
+  if (given?.length === PBR_OCCLUSION_VIEWS) return given as T[];
+  return Array.from({ length: PBR_OCCLUSION_VIEWS }, (_, i) => given?.[i] ?? fill());
 }
 
 /** 재질 슬롯 하나 (편집기의 재질 바꾸기, 결정 C6): 프리셋의 보이는 값을 넣거나 처음 재질로 되돌린다 */

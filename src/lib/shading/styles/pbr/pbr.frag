@@ -9,6 +9,11 @@
 // 퍼지는 빛만 불투명도만큼 덮는다. 비스듬히 볼수록(프레넬) 반사가 세지고 뒤가 덜 비친다.
 // 빛 가림 그림(uHasLightMask 1)을 주면 직사광에 그 그림의 빨강 값을 곱한다 (창 틈새로만 드는 햇빛 같은 빛 무늬).
 // 그림 자리는 월드 자리를 uLightMaskMatrix로 옮긴 xy(0~1)이고, 그 밖은 가려진다.
+// 노멀 맵(uHasNormalMap 1)은 접선 공간 법선 그림이고, 접선 틀은 정점 속성 없이 화면 미분(위치·uv)으로 만든다 (glTF 방향).
+// 금속성·거칠기 그림(uHasMetalRoughMap 1)은 glTF 규약대로 초록이 거칠기, 파랑이 금속성이며 uRoughness·uMetallic에 곱한다.
+// 알파 자르기(uAlphaTest 0보다 큼)는 바탕 그림의 알파가 그보다 작은 픽셀을 버린다 (잎, 천 가장자리).
+// 그림자(uHasShadow 1)는 빛 쪽에서 그린 깊이 그림(비교 샘플러)을 uShadowMatrix로 읽어 직사광을 가린다. 그림 밖은 가리지 않는다.
+// 둘레 빛 가림(uHasOcclusion 1)은 하늘 여러 방향에서 그린 깊이 그림 묶음으로 그 자리에 하늘이 얼마나 보이는지 구해 둘레 빛에 곱한다.
 
 #include <shading/color>
 #include <shading/pbr>
@@ -35,6 +40,25 @@ uniform float uMapBump;
 uniform sampler2D uLightMask;
 uniform mat4 uLightMaskMatrix;
 uniform float uHasLightMask;
+uniform sampler2D uNormalMap;
+uniform float uHasNormalMap;
+uniform float uNormalScale;
+uniform sampler2D uMetalRoughMap;
+uniform float uHasMetalRoughMap;
+uniform float uAlphaTest;
+uniform sampler2DShadow uShadowMap;
+uniform mat4 uShadowMatrix;
+uniform float uHasShadow;
+uniform float uShadowBias;
+uniform float uShadowNormalBias;
+uniform float uShadowTexel;
+uniform sampler2DShadow uOcclusionMap;
+uniform mat4 uOcclusionMatrices[PBR_OCCLUSION_VIEWS];
+uniform vec3 uOcclusionDirs[PBR_OCCLUSION_VIEWS];
+uniform float uOcclusionViews;
+uniform float uHasOcclusion;
+uniform float uOcclusionBias;
+uniform float uOcclusionStrength;
 
 in vec3 vNormal;
 in vec3 vWorldPos;
@@ -45,21 +69,85 @@ in vec2 vUv;
 
 out vec4 fragColor;
 
+// 접선 공간 법선(mapN)을 화면 미분으로 만든 접선 틀로 돌린다 (Schüler의 cotangent frame). 고른 흐름에서 부른다.
+vec3 pbrPerturbNormal(vec3 n, vec3 pos, vec2 uv, vec3 mapN) {
+  vec3 dp1 = dFdx(pos);
+  vec3 dp2 = dFdy(pos);
+  vec2 duv1 = dFdx(uv);
+  vec2 duv2 = dFdy(uv);
+  vec3 dp2perp = cross(dp2, n);
+  vec3 dp1perp = cross(n, dp1);
+  vec3 t = dp2perp * duv1.x + dp1perp * duv2.x;
+  vec3 b = dp2perp * duv1.y + dp1perp * duv2.y;
+  float scale = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+  return normalize(mat3(t * scale, b * scale, n) * mapN);
+}
+
+// 빛 쪽 깊이 그림으로 본 직사광이 닿는 몫 (0 가림 ~ 1 받음). 3×3 하드웨어 비교 샘플로 가장자리를 부드럽게 한다.
+float pbrShadow(vec3 worldPos, vec3 geometryNormal) {
+  vec3 p = (uShadowMatrix * vec4(worldPos + geometryNormal * uShadowNormalBias, 1.0)).xyz;
+  if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0 || p.z >= 1.0) return 1.0;
+  float depth = p.z - uShadowBias;
+  float sum = 0.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      sum += texture(uShadowMap, vec3(p.xy + vec2(x, y) * uShadowTexel * 1.5, depth));
+    }
+  }
+  return sum / 9.0;
+}
+
+// 하늘 여러 방향의 깊이 그림 묶음(한 텍스처의 칸들)으로 본 하늘이 보이는 몫. 칸마다 행렬이 그 칸의 자리로 옮기고,
+// 방향마다 법선 쪽을 볼수록(N·방향) 크게 센다. 하늘을 등진 면(천장 같은)은 모든 방향을 같게 센다.
+float pbrSkyVisibility(vec3 worldPos, vec3 n) {
+  float sum = 0.0;
+  float weight = 0.0;
+  float flatSum = 0.0;
+  float count = 0.0;
+  for (int i = 0; i < PBR_OCCLUSION_VIEWS; i++) {
+    if (float(i) >= uOcclusionViews) break;
+    vec3 p = (uOcclusionMatrices[i] * vec4(worldPos + n * uOcclusionBias, 1.0)).xyz;
+    float seen = texture(uOcclusionMap, vec3(p.xy, p.z - 0.002));
+    float w = max(dot(n, uOcclusionDirs[i]), 0.0);
+    sum += seen * w;
+    weight += w;
+    flatSum += seen;
+    count += 1.0;
+  }
+  if (count == 0.0) return 1.0;
+  float even = flatSum / count;
+  return weight > 0.05 ? mix(even, sum / weight, smoothstep(0.05, 0.5, weight / count)) : even;
+}
+
 void main() {
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorldPos);
   if (!gl_FrontFacing) n = -n;
+  vec3 geometryNormal = n;
   vec3 base = vBaseColor;
   float metallic = uMetallic;
   float roughness = uRoughness;
   if (uHasMap > 0.5) {
-    vec3 texel = srgbToLinear(texture(uMap, vUv).rgb);
+    vec4 mapTexel = texture(uMap, vUv);
+    if (uAlphaTest > 0.0 && mapTexel.a < uAlphaTest) discard;
+    vec3 texel = srgbToLinear(mapTexel.rgb);
     base *= texel;
     if (uMapBump > 0.0) {
       float lum = dot(texel, vec3(0.2126, 0.7152, 0.0722));
       // 밝기는 선형이라 어두운 쪽이 몰리므로 제곱근으로 펴서 높이로 쓴다 (월드 단위).
       n = surfaceBump(n, vWorldPos, sqrt(lum), uMapBump / uMetersPerUnit);
     }
+  }
+  if (uHasMetalRoughMap > 0.5) {
+    vec4 mr = texture(uMetalRoughMap, vUv);
+    roughness *= mr.g;
+    metallic *= mr.b;
+  }
+  if (uHasNormalMap > 0.5) {
+    vec3 mapN = texture(uNormalMap, vUv).xyz * 2.0 - 1.0;
+    // 화면 미분 접선 틀은 v가 그림 위쪽을 향하므로 glTF(초록 = +v 아래쪽 저장) 그림의 초록을 뒤집는다 (three.js GLTFLoader와 같음).
+    mapN.xy *= vec2(uNormalScale, -uNormalScale);
+    n = pbrPerturbNormal(n, vWorldPos, vUv, mapN);
   }
   if (uSurface >= 0.0) {
     float tone, height, bump;
@@ -75,18 +163,21 @@ void main() {
     float inside = step(0.0, maskUv.x) * step(maskUv.x, 1.0) * step(0.0, maskUv.y) * step(maskUv.y, 1.0);
     lightColor *= texture(uLightMask, maskUv).r * inside;
   }
+  if (uHasShadow > 0.5) lightColor *= pbrShadow(vWorldPos, geometryNormal);
   vec3 direct = pbrDirect(n, v, l, base, metallic, roughness, lightColor);
   vec3 diffuseLight = vec3(0.0);
   vec3 specularLight = vec3(0.0);
   vec3 ambient;
+  // 하늘 가림: 하늘 빛은 보이는 몫만큼, 땅에서 되비친 빛은 그 절반만큼만 줄인다 (가린 곳도 바닥에서 튄 빛은 받는다).
+  float sky = uHasOcclusion > 0.5 ? mix(1.0, pbrSkyVisibility(vWorldPos, geometryNormal), uOcclusionStrength) : 1.0;
   if (uEnvIntensity > 0.0) {
     float rough = clamp(roughness, 0.04, 1.0);
     vec3 r = reflect(-v, n);
-    specularLight = textureLod(uEnvMap, r, sqrt(rough) * uEnvMaxLod).rgb * uEnvIntensity;
-    diffuseLight = textureLod(uEnvMap, n, max(uEnvMaxLod - 2.0, 0.0)).rgb * uEnvIntensity;
+    specularLight = textureLod(uEnvMap, r, sqrt(rough) * uEnvMaxLod).rgb * uEnvIntensity * sky;
+    diffuseLight = textureLod(uEnvMap, n, max(uEnvMaxLod - 2.0, 0.0)).rgb * uEnvIntensity * sky;
     ambient = pbrAmbientLit(n, v, base, metallic, roughness, diffuseLight, specularLight);
   } else {
-    ambient = pbrAmbient(n, v, uUp, base, metallic, roughness, uSkyColor, uGroundColor);
+    ambient = pbrAmbient(n, v, uUp, base, metallic, roughness, uSkyColor * sky, uGroundColor * mix(1.0, sky, 0.5));
   }
   vec3 color = (direct + ambient + uEmissive) * uExposure;
   float alpha = 1.0;

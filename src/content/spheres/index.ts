@@ -1,7 +1,7 @@
 import type { Environment } from '../../engine/frame';
 import type { Graphics } from '../../engine/render/graphics';
 import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
-import { FlyCamera } from './flyCamera';
+import { FlyCamera } from '../common/flyCamera';
 import { DebugPanel } from './graphics/debugPanel';
 import { ShapeLayer } from './graphics/shapeLayer';
 import { SphereLayer } from './graphics/sphereLayer';
