@@ -542,6 +542,29 @@
   padding: 8px 10px;
 }
 
+/* 카메라 바꾸기: 콘텐츠·자유 단추, F 고른 것 보기, 콘텐츠 카메라 자리로 */
+.te-camera {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--te-line);
+}
+
+.te-camera-modes {
+  align-items: center;
+}
+
+.te-camera-label {
+  margin-right: 4px;
+  color: var(--te-dim);
+  font-size: 12px;
+}
+
+.te-camera .te-action:disabled {
+  opacity: 0.45;
+}
+
 .te-object-list {
   display: flex;
   flex-direction: column;

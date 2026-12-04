@@ -340,6 +340,11 @@ export class EditorPanel {
     return true;
   }
 
+  /** 오브젝트 모드의 카메라 키 (F 고른 것 보기, 자유 카메라 날기). 받았으면 `true` */
+  cameraKey(event: KeyboardEvent, down: boolean): boolean {
+    return this.modeValue === 'objects' && this.objects.cameraKey(event, down);
+  }
+
   /** 오브젝트 모드에서 고르기를 푼다 (Esc). 풀 것이 있었으면 `true` */
   clearSelection(): boolean {
     if (this.modeValue !== 'objects' || this.objects.selection === null) return false;

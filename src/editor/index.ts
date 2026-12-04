@@ -144,6 +144,11 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       event.preventDefault();
       return true;
     }
+    // 오브젝트 모드의 카메라: F 고른 것 보기, 자유 카메라 날기 (오른쪽 버튼을 누른 채 WASD·Q·E)
+    if (!isTyping(event.target) && panel.cameraKey(event, true)) {
+      event.preventDefault();
+      return true;
+    }
     // 오브젝트 모드의 끌기 도구: W 옮기기, E 돌리기, R 크기 (콘텐츠의 WASD로 가지 않는다)
     const tool = PLACE_KEYS[event.code];
     if (tool && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && panel.setPlaceTool(tool)) {
@@ -190,6 +195,14 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     (event) => {
       // 콘텐츠가 같은 키(Esc는 일시 정지)를 받기 전에 편집기가 먼저 받는다.
       if (editorKey(event)) event.stopImmediatePropagation();
+    },
+    true,
+  );
+  // 자유 카메라 날기 키를 뗀다 (누를 때 받은 키는 콘텐츠로 보내지 않는다)
+  window.addEventListener(
+    'keyup',
+    (event) => {
+      if (panel?.cameraKey(event, false)) event.stopImmediatePropagation();
     },
     true,
   );

@@ -27,6 +27,7 @@ import {
 } from '../lib/editable';
 import { TRANSFORM_AXES, transformAxisEditable, type TransformParam, type Tuning } from '../lib/tuning';
 import { materialLabel } from '../lib/shading/materialPresets';
+import { FreeCamera, type CameraMode } from './freeCamera';
 
 /** 이만큼(px) 넘게 움직이면 누르기가 아니라 끌기로 본다 */
 const CLICK_SLOP = 4;
@@ -104,6 +105,14 @@ export class ObjectsView {
   /** 고른 것의 재질 슬롯 칸 (튜닝 페이지·키 → 고르기) */
   private slotFields: { page: string; key: string; select: HTMLSelectElement }[] = [];
   private shownValue = '';
+  /** 콘텐츠 카메라와 편집기 자유 카메라 ("카메라 바꾸기") */
+  private readonly camera: FreeCamera;
+  private readonly cameraRow = el('section', 'te-camera');
+  private readonly cameraButtons = new Map<CameraMode, HTMLButtonElement>();
+  private readonly cameraExtras: HTMLButtonElement[] = [];
+  private readonly cameraHelp = el('p', 'te-chain-help');
+  private lastFrame = 0;
+  private readonly onBlur = () => this.camera.stopInput();
 
   constructor(
     private readonly onSelect: (id: string | null) => void,
@@ -113,24 +122,39 @@ export class ObjectsView {
     /** 끌기를 시작하고 끝낼 때 (그동안의 바뀜을 실행 취소 한 묶음으로) */
     private readonly onDragging: (dragging: boolean) => void = () => {},
   ) {
-    this.root.append(el('p', 'te-chain-help', '왼쪽 화면이나 목록에서 고른다. 같은 자리를 다시 누르면 뒤에 겹친 것, Esc는 고르기 풀기.'), this.list, this.info);
+    this.camera = new FreeCamera(
+      () => this.scene,
+      () => [...this.boxes().values()].filter((box): box is Bounds => box !== null),
+      (mode) => this.renderCamera(mode),
+    );
+    this.buildCameraRow();
+    this.root.append(
+      this.cameraRow,
+      el('p', 'te-chain-help', '왼쪽 화면이나 목록에서 고른다. 같은 자리를 다시 누르면 뒤에 겹친 것, Esc는 고르기 풀기.'),
+      this.list,
+      this.info,
+    );
     this.overlay.setAttribute('aria-hidden', 'true');
     this.overlay.addEventListener('pointerdown', (event) => {
+      if (this.camera.pointerDown(event)) {
+        this.capture(event.pointerId);
+        event.preventDefault();
+        return;
+      }
       if (!event.isPrimary || event.button !== 0) return;
       this.down = { x: event.clientX, y: event.clientY };
       this.drag = this.startDrag(event.clientX, event.clientY);
       if (this.drag) {
         this.onDragging(true);
-        // 캔버스 밖으로 끌어도 받는다 (펜·터치 등에서 잡을 수 없는 포인터면 그냥 둔다)
-        try {
-          this.overlay.setPointerCapture(event.pointerId);
-        } catch {
-          // 잡지 못해도 겹 캔버스 안에서는 끌린다
-        }
+        this.capture(event.pointerId);
       }
       event.preventDefault();
     });
     this.overlay.addEventListener('pointerup', (event) => {
+      if (this.camera.pointerUp(event)) {
+        if (!this.down && this.overlay.hasPointerCapture(event.pointerId)) this.overlay.releasePointerCapture(event.pointerId);
+        return;
+      }
       const down = this.down;
       const drag = this.drag;
       this.down = null;
@@ -152,6 +176,7 @@ export class ObjectsView {
       this.drag = null;
     });
     this.overlay.addEventListener('pointermove', (event) => {
+      if (this.camera.pointerMove(event)) return;
       if (this.drag && this.down) {
         this.moveDrag(this.drag, event.clientX, event.clientY, event.shiftKey);
         return;
@@ -161,6 +186,19 @@ export class ObjectsView {
       this.overlay.style.cursor = grabbable ? (this.tool === 'move' ? 'move' : 'grab') : this.hovered ? 'pointer' : '';
     });
     this.overlay.addEventListener('pointerleave', () => (this.hovered = null));
+    this.overlay.addEventListener(
+      'wheel',
+      (event) => {
+        const result = this.camera.wheel(event);
+        if (!result) return;
+        event.preventDefault();
+        if (typeof result === 'string') this.setStatus(result);
+      },
+      { passive: false },
+    );
+    // 오른쪽 버튼은 둘러보기, 가운데 버튼은 밀기다 (메뉴·자동 스크롤을 띄우지 않는다)
+    this.overlay.addEventListener('contextmenu', (event) => event.preventDefault());
+    this.overlay.addEventListener('mousedown', (event) => event.button === 1 && event.preventDefault());
     // 겹 캔버스의 입력은 콘텐츠·창으로 가지 않는다.
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mousemove', 'click', 'wheel', 'touchstart', 'touchmove', 'contextmenu']) {
       this.overlay.addEventListener(type, (event) => event.stopPropagation());
@@ -186,6 +224,19 @@ export class ObjectsView {
     const ids = new Set(scene?.objects().map((o) => o.id) ?? []);
     this.selected = wanted && ids.has(wanted) ? wanted : null;
     this.renderInfo();
+    // 장면이 바뀌면 자유 카메라를 새 장면에 다시 넣는다 (받지 않는 장면이면 콘텐츠 카메라로)
+    this.camera.sync(this.active);
+    this.renderCamera(this.camera.mode);
+  }
+
+  /** 카메라 키: F는 고른 것 보기, 자유 카메라면 날기 키. 받았으면 `true` */
+  cameraKey(event: KeyboardEvent, down: boolean): boolean {
+    if (!this.active) return false;
+    if (event.code === 'KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (down && !event.repeat) this.frameSelected();
+      return true;
+    }
+    return this.camera.key(event, down);
   }
 
   /** 모드를 켜고 끈다. 켜면 겹 캔버스를 덮고 그리기 고리를 돈다. */
@@ -194,13 +245,21 @@ export class ObjectsView {
     this.active = active;
     if (active) {
       document.body.append(this.overlay);
-      const loop = () => {
+      window.addEventListener('blur', this.onBlur);
+      this.camera.sync(true);
+      this.lastFrame = performance.now();
+      const loop = (now = performance.now()) => {
+        this.camera.step((now - this.lastFrame) / 1000);
+        this.lastFrame = now;
         this.draw();
         this.frame = requestAnimationFrame(loop);
       };
       loop();
     } else {
       cancelAnimationFrame(this.frame);
+      window.removeEventListener('blur', this.onBlur);
+      // 편집 모드를 벗어나면 콘텐츠 카메라로 돌아간다 (다시 켜면 자유 카메라 자리 그대로)
+      this.camera.sync(false);
       this.overlay.remove();
       this.hovered = null;
     }
@@ -215,7 +274,79 @@ export class ObjectsView {
 
   dispose(): void {
     this.setActive(false);
+    this.camera.dispose();
     this.root.remove();
+  }
+
+  /** 겹 캔버스 밖으로 끌어도 받는다 (펜·터치 등에서 잡을 수 없는 포인터면 그냥 둔다) */
+  private capture(pointerId: number): void {
+    try {
+      this.overlay.setPointerCapture(pointerId);
+    } catch {
+      // 잡지 못해도 겹 캔버스 안에서는 끌린다
+    }
+  }
+
+  /** 고른 것이 화면에 들어오게 자유 카메라를 물러세운다 (F) */
+  private frameSelected(): void {
+    if (!this.camera.available) {
+      this.setStatus('이 콘텐츠는 자유 카메라를 받지 않는다.');
+      return;
+    }
+    const box = this.selected ? (this.boxes().get(this.selected) ?? null) : null;
+    if (!box) {
+      this.setStatus(this.selected ? `${this.labelOf(this.selected)}: 지금 보이지 않아 볼 수 없다.` : '먼저 오브젝트를 고른다.');
+      return;
+    }
+    if (this.camera.frame(box)) this.setStatus(`${this.labelOf(this.selected)}이 화면에 들어오게 자유 카메라를 옮겼다.`);
+  }
+
+  /** 카메라 줄: 콘텐츠·자유 단추, F 고른 것 보기, 콘텐츠 카메라 자리로 */
+  private buildCameraRow(): void {
+    const modes = el('div', 'te-actions te-camera-modes');
+    const label = el('span', 'te-camera-label', '카메라');
+    modes.append(label);
+    const add = (mode: CameraMode, text: string, help: string) => {
+      const item = el('button', 'te-action', text);
+      item.type = 'button';
+      item.title = help;
+      item.addEventListener('click', () => {
+        if (!this.camera.setMode(mode)) this.setStatus('이 콘텐츠는 자유 카메라를 받지 않는다.');
+        else this.setStatus(mode === 'free' ? '자유 카메라: 오른쪽 버튼을 끌어 둘러보고, 누른 채 WASD·Q·E로 난다.' : '콘텐츠 카메라로 돌아왔다.');
+      });
+      this.cameraButtons.set(mode, item);
+      modes.append(item);
+    };
+    add('content', '콘텐츠', '콘텐츠가 정한 카메라로 본다');
+    add('free', '자유', '편집기가 움직이는 카메라로 본다');
+    const frame = el('button', 'te-action', 'F 고른 것 보기');
+    frame.type = 'button';
+    frame.title = '고른 오브젝트가 화면에 들어오게 자유 카메라를 옮긴다 (F)';
+    frame.addEventListener('click', () => this.frameSelected());
+    const reset = el('button', 'te-action', '콘텐츠 카메라 자리로');
+    reset.type = 'button';
+    reset.title = '자유 카메라를 콘텐츠 카메라가 있는 자리로 옮긴다';
+    reset.addEventListener('click', () => this.camera.resetToContent());
+    this.cameraExtras.push(frame, reset);
+    const extras = el('div', 'te-actions');
+    extras.append(frame, reset);
+    this.cameraRow.append(modes, extras, this.cameraHelp);
+    this.renderCamera(this.camera.mode);
+  }
+
+  private renderCamera(mode: CameraMode): void {
+    const available = this.camera.available;
+    for (const [name, item] of this.cameraButtons) {
+      item.classList.toggle('te-on', name === mode);
+      item.disabled = name === 'free' && !available;
+    }
+    for (const item of this.cameraExtras) item.disabled = !available;
+    this.cameraExtras[1].disabled = !available || mode !== 'free';
+    this.cameraHelp.textContent = !available
+      ? '이 콘텐츠는 자유 카메라를 받지 않는다 (콘텐츠 카메라로만 본다).'
+      : mode === 'free'
+        ? '오른쪽 버튼 끌기: 둘러보기, 누른 채 WASD·Q·E: 날기(Shift 빠르게, 휠: 빠르기). 가운데 버튼 끌기: 밀기, 휠: 다가가기.'
+        : '오른쪽 버튼으로 끌거나 F를 누르면 자유 카메라로 바뀐다.';
   }
 
   private objects(): readonly EditableObject[] {

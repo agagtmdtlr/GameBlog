@@ -34,7 +34,7 @@ import { maskWithWindowLight } from './windowLight';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING } from '../tuning';
-import { defineEditScene, type Bounds, type EditableObject } from '../../../lib/editable';
+import { defineEditScene, type Bounds, type CameraPose, type EditableObject } from '../../../lib/editable';
 import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -197,6 +197,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       else moving = true;
       placeCamera(now);
     }
+    // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다
+    if (editorPose) applyEditorPose(editorPose);
     if (dust) {
       // 초점은 액정 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
       const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
@@ -257,6 +259,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 정면 구도는 몸체 앞면 가운데를 본다 (액정은 몸체 위쪽에 있어 액정 정면에서 내려오며 물러난다).
   const bodyCenter = model.root.getWorldPosition(new Vector3());
   const screenUp = display ? new Vector3(0, 1, 0).transformDirection(display.matrixWorld) : new Vector3(0, 1, 0);
+  /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
+  let editorPose: CameraPose | null = null;
+  const applyEditorPose = (pose: CameraPose) => {
+    camera.position.set(...pose.position);
+    camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
+    camera.updateMatrixWorld();
+  };
   const placeCamera = (now: number) => {
     if (intro.phase === 'done') {
       camera.position.copy(rest.position);
@@ -406,6 +415,23 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
         canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
         viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
         objects: () => editables,
+        camera: {
+          current: () => {
+            // 지금 구도(rest)의 자리와 보는 방향 (카메라는 -Z를 본다)
+            const forward = new Vector3(0, 0, -1).applyQuaternion(rest.quaternion);
+            return { position: rest.position.toArray(), forward: forward.toArray() };
+          },
+          override: (pose) => {
+            editorPose = pose;
+            if (pose) applyEditorPose(pose);
+            else {
+              placeCamera(performance.now());
+              camera.updateMatrixWorld();
+            }
+            invalidate();
+          },
+          fovY: () => (camera.fov * Math.PI) / 180,
+        },
       });
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
   // 소품 자리가 바뀌면 옮기고, 잡지나 무더기가 움직이면 무더기를 다시 떨어뜨려 쌓는다.

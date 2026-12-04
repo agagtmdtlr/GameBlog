@@ -1,9 +1,10 @@
 import { add, length, scale, sub, type Vec3 } from '../../engine/math';
+import type { CameraView } from '../../engine/frame';
 import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
 import type { Graphics } from '../../engine/render/graphics';
 import type { YouTubeScreen } from '../../engine/render/videoScreenLayer';
 import { assetUrl } from '../../lib/assets/assetUrl';
-import { defineEditScene, type Bounds, type EditableObject } from '../../lib/editable';
+import { defineEditScene, poseForward, poseUp, type Bounds, type CameraPose, type EditableObject } from '../../lib/editable';
 import { CameraRig } from '../common/cameraRig';
 import { defineCharacterMeshes } from '../common/character/characterGraphics';
 import { PLANET_BILLBOARD_IMAGES } from './graphics/billboardImages';
@@ -53,6 +54,8 @@ class PlanetScene implements SceneInstance {
   private direction: Vec3 = [0, 0, 0];
   /** 편집기 연결을 뗀다 (씬을 치울 때) */
   private readonly stopEditing: (() => void)[] = [];
+  /** 편집기 자유 카메라 자리. 있으면 따라가는 카메라 대신 이 자리로 그린다 */
+  private editorPose: CameraPose | null = null;
 
   readonly debug = { world: this.world, camera: this.camera };
 
@@ -87,6 +90,14 @@ class PlanetScene implements SceneInstance {
         canvas: () => graphics.canvas,
         viewProjection: () => graphics.viewProjection(),
         objects: () => SURFACE_OBJECTS.map(editableSurfaceObject),
+        camera: {
+          current: () => {
+            const view = this.camera.view;
+            return { position: [...view.position], forward: sub(view.target, view.position) };
+          },
+          override: (pose) => (this.editorPose = pose),
+          fovY: () => this.camera.view.fovY,
+        },
       }),
     );
   }
@@ -114,13 +125,24 @@ class PlanetScene implements SceneInstance {
     }
   }
 
+  /** 그릴 카메라: 편집기 자유 카메라가 있으면 그 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"), 아니면 따라가는 카메라 */
+  private view(): CameraView {
+    const view = this.camera.view;
+    const pose = this.editorPose;
+    if (!pose) return view;
+    // 행성에서 멀리 날아가도 잘리지 않게 따라가는 카메라에서 떨어진 만큼 먼 면을 늘린다
+    const far = view.far + length(sub(pose.position, view.position));
+    return { ...view, position: [...pose.position], target: add(pose.position, poseForward(pose)), up: poseUp(pose), far };
+  }
+
   frame(alpha: number) {
     const world = this.world;
+    const view = this.view();
     this.bubbles.set(world.buildBubbles(alpha));
     return {
       items: world.buildDrawList(alpha),
-      billboards: world.buildBillboards(alpha, this.camera.view),
-      camera: this.camera.view,
+      billboards: world.buildBillboards(alpha, view),
+      camera: view,
       environment: world.environment(alpha),
       occluder: world.occluder(alpha),
     };

@@ -63,7 +63,7 @@ import {
 import type { FreeCamera } from '../freeCamera';
 import type { Rgb } from '../palette';
 import { COLORING_TUNING, TUNED } from '../tuning';
-import { defineEditScene, type Bounds, type EditableObject } from '../../../lib/editable';
+import { defineEditScene, poseForward, type Bounds, type CameraPose as EditorPose, type EditableObject } from '../../../lib/editable';
 
 /** 칠하기 셰이더. 툰 음영은 공용 조각(`lib/shading`의 `toonShade`)을 쓴다. */
 const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
@@ -206,6 +206,10 @@ export class HouseView {
   private readonly talkUntil: number[] = WALKERS.map(() => -Infinity);
   /** 편집기 연결을 뗀다 (치울 때) */
   private readonly stopEditing: (() => void)[] = [];
+  /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 걷는 카메라 대신 이 자리로 그린다 */
+  private editorPose: EditorPose | null = null;
+  /** 마지막으로 그린 걷는 카메라 자리 (자유 카메라를 처음 켤 때 여기서 시작한다) */
+  private playerPose: EditorPose | null = null;
   private readonly eyes: Group[] = [];
 
   /** 하늘의 해 쪽 노을빛. 해를 칠하면 그 색이 섞인다. */
@@ -427,6 +431,11 @@ export class HouseView {
         canvas: () => (canvas.isConnected ? canvas : null),
         viewProjection: () => vp.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).elements,
         objects: () => objects,
+        camera: {
+          current: () => (this.playerPose ? { position: [...this.playerPose.position], forward: poseForward(this.playerPose) } : null),
+          override: (pose) => (this.editorPose = pose),
+          fovY: () => (this.camera.fov * Math.PI) / 180,
+        },
       }),
     );
   }
@@ -611,8 +620,10 @@ export class HouseView {
     this.shared.uLightDir.value.fromArray(TUNED.environment.lightDir).normalize();
     this.applyLight();
     this.shared.uTime.value = now;
-    this.camera.position.set(...view.position);
-    this.camera.rotation.set(view.pitch, view.yaw, 0);
+    this.playerPose = { position: [...view.position], yaw: view.yaw, pitch: view.pitch };
+    const pose = this.editorPose ?? view;
+    this.camera.position.set(...pose.position);
+    this.camera.rotation.set(pose.pitch, pose.yaw, 0);
     this.hinge.rotation.y = DOOR.openAngle * this.doorOpenness;
     this.placePeople();
     this.animateFeatures(now);
