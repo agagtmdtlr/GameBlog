@@ -24,8 +24,8 @@ export const SPHERES_TUNING = defineTuning(
       },
     },
     sphere: {
-      label: '구체',
-      files: ['shaders/sphere.vert', 'shaders/sphere.frag'],
+      label: '구체·도형',
+      files: ['shaders/sphere.vert', 'shaders/sphere.frag', 'shaders/shape.vert', 'shaders/shape.frag'],
       shared: ['environment.lightDirection', 'environment.background', 'environment.fogNear'],
       params: {
         toonEdges: { type: 'vec2', default: [0.45, 0.05], min: -1, max: 1, step: 0.01, label: '툰 경계', help: '밝음이 시작하는 N·L, 중간이 시작하는 N·L' },
@@ -43,7 +43,9 @@ export const SPHERES_TUNING = defineTuning(
         clusterCount: { type: 'int', default: 90, min: 0, max: 1000, label: '무리 수', apply: 'rebuild' },
         clusterShare: { type: 'number', default: 0.75, min: 0, max: 1, label: '무리에 드는 몫', help: '나머지는 공간에 고르게 흩어진다', apply: 'rebuild' },
         clusterSpread: { type: 'vec2', default: [12, 70], min: 1, max: 500, step: 1, label: '무리 퍼짐', help: '무리마다 이 사이에서 고른 표준 편차', apply: 'rebuild' },
-        radius: { type: 'vec2', default: [0.4, 3.2], min: 0.05, max: 30, step: 0.05, label: '반지름 범위', help: '작은 구가 더 많다', apply: 'rebuild' },
+        radius: { type: 'vec2', default: [0.4, 3.2], min: 0.05, max: 30, step: 0.05, label: '반지름 범위', help: '감싸는 구의 반지름. 작은 것이 더 많다', apply: 'rebuild' },
+        shapeShare: { type: 'number', default: 0.5, min: 0, max: 1, label: '도형 몫', help: '구가 아닌 모양(정육면체, 토러스, 원뿔, 원기둥, 팔면체, 토러스 매듭)의 몫. 모양마다 고르게 나눈다', group: '도형', apply: 'rebuild' },
+        spinMax: { type: 'number', default: 0.6, min: 0, max: 4, step: 0.01, label: '가장 빠른 회전(라디안/초)', help: '도형마다 -이 값 ~ +이 값 사이로 제 축을 돈다', group: '도형' },
         paletteA: { type: 'color', default: [1, 0.62, 0.7], space: 'srgb', label: '색 1', group: '색', apply: 'rebuild' },
         paletteB: { type: 'color', default: [0.55, 0.8, 1], space: 'srgb', label: '색 2', group: '색', apply: 'rebuild' },
         paletteC: { type: 'color', default: [1, 0.86, 0.5], space: 'srgb', label: '색 3', group: '색', apply: 'rebuild' },

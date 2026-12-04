@@ -41,7 +41,7 @@ git log --oneline 67cbc4e..HEAD -- src/lib/culling
 4. 프레임마다 카메라 투영 × 뷰 행렬로 `frustum.setFromMatrix(m)`, `grid.cull(frustum, ranges)` 뒤 구간마다 `TypedArray.set(subarray)`로 버퍼 앞쪽에 모으고, `addUpdateRange(0, 쓴 길이)`로 그 범위만 올리고 `instanceCount`를 보이는 수로 둔다. 행렬이 지난번과 같으면 건너뛴다.
 5. 그 메시의 `frustumCulled`는 끈다(인스턴스 그리기는 three.js가 통째로만 거른다).
 
-예: [spheres.md](spheres.md)의 `graphics/sphereLayer.ts`.
+예: [spheres.md](spheres.md)의 `graphics/sphereLayer.ts`(구간째 복사), `graphics/shapeLayer.ts`(여러 메시를 감싸는 구로 한 격자에 묶고, 보이는 개체를 종류별 버퍼에 나눠 담기).
 
 ## 칸 크기 (2026-12-04, 구 30만 개, 1400 정육면체, 시야 끝 450)
 
