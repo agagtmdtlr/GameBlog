@@ -1,7 +1,7 @@
 import type { CameraView } from '../../engine/frame';
 import { add, clamp, cross, lerp, normalize, scale, type Vec3 } from '../../engine/math';
 
-/** 날아다니는 카메라 값 */
+/** 날아다니는 카메라 값. 씬마다 `FlyCamera`의 두 번째 인자로 바꿀 수 있다. */
 export const FLY = {
   /** 앞으로 날 때의 빠르기 (단위/초) */
   speed: 40,
@@ -10,10 +10,14 @@ export const FLY = {
   /** 위아래로 볼 수 있는 가장 큰 각 (라디안) */
   maxPitch: 1.5,
   lookSensitivity: 0.0025,
+  /** 가까운 면 (월드 단위) */
+  near: 0.1,
 };
 
+export type FlySettings = typeof FLY;
+
 /**
- * 중력 없이 자유롭게 나는 1인칭 카메라. 위쪽은 늘 +Y이고, 바라보는 방향(위아래 각 포함)으로 날아간다.
+ * 중력 없이 자유롭게 나는 1인칭 카메라 (구체 들판, Sponza). 위쪽은 늘 +Y이고, 바라보는 방향(위아래 각 포함)으로 날아간다.
  * 고정 간격으로 움직이고 그리기 때는 지난 자리와 섞는다. GPU와 DOM에 의존하지 않는다.
  */
 export class FlyCamera {
@@ -26,9 +30,12 @@ export class FlyCamera {
   private velocity: Vec3 = [0, 0, 0];
   private wish: Vec3 = [0, 0, 0];
 
-  constructor(start: Vec3) {
+  readonly settings: FlySettings;
+
+  constructor(start: Vec3, settings: Partial<FlySettings> = {}) {
     this.position = start;
     this.previous = start;
+    this.settings = { ...FLY, ...settings };
   }
 
   /** 바라보는 방향 (단위 벡터) */
@@ -44,8 +51,9 @@ export class FlyCamera {
 
   /** 마우스를 아래로 움직이면 아래를 본다. */
   applyLook(deltaX: number, deltaY: number): void {
-    this.yaw -= deltaX * FLY.lookSensitivity;
-    this.pitch = clamp(this.pitch - deltaY * FLY.lookSensitivity, -FLY.maxPitch, FLY.maxPitch);
+    const { lookSensitivity, maxPitch } = this.settings;
+    this.yaw -= deltaX * lookSensitivity;
+    this.pitch = clamp(this.pitch - deltaY * lookSensitivity, -maxPitch, maxPitch);
   }
 
   /** 이번 프레임에 날고 싶은 방향. `forward`, `strafe`는 -1~1 (넘으면 정규화한다). */
@@ -56,8 +64,8 @@ export class FlyCamera {
   }
 
   fixedStep(dt: number): void {
-    const k = 1 - Math.exp(-FLY.acceleration * dt);
-    this.velocity = lerp(this.velocity, scale(this.wish, FLY.speed), k);
+    const k = 1 - Math.exp(-this.settings.acceleration * dt);
+    this.velocity = lerp(this.velocity, scale(this.wish, this.settings.speed), k);
     this.previous = this.position;
     this.position = add(this.position, scale(this.velocity, dt));
   }
@@ -72,6 +80,6 @@ export class FlyCamera {
     const look = this.look;
     // 거의 바로 위·아래를 볼 때도 위쪽이 시선과 나란하지 않게, 오른쪽과 시선으로 위쪽을 만든다.
     const up = normalize(cross(this.right, look));
-    return { position: eye, target: add(eye, look), up, fovY: (fovDegrees * Math.PI) / 180, near: 0.1, far };
+    return { position: eye, target: add(eye, look), up, fovY: (fovDegrees * Math.PI) / 180, near: this.settings.near, far };
   }
 }

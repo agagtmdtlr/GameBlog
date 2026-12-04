@@ -28,7 +28,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 | 계층 | 폴더 | 담는 것 | 모르는 것 |
 |---|---|---|---|
 | 코어 엔진 | `src/engine/` | 게임 루프와 시작·일시 정지(`app.ts`), 엔진·콘텐츠 약속(`scene.ts`), 렌더러와 툰·빌보드 셰이더(`render/`), 입력(`input.ts`), 수학·난수(`math.ts`, `random.ts`), 충돌과 고정 시간 간격(`physics/`), CPU 스키닝(`skinning.ts`), 메시 데이터 타입(`meshData.ts`), 화면 안내(`ui/overlay.ts`) | 어떤 씬이 있는지, 어떤 메시·그림·셰이더가 있는지 |
-| 공용 콘텐츠 | `src/content/common/` | 여러 씬이 쓰는 월드 오브젝트: 캐릭터 몸체·걸음·애니메이션·NPC·말풍선(`character/`), 구 표면 3인칭 카메라(`cameraRig.ts`), 캐릭터 메시 등록(`character/characterGraphics.ts`) | 특정 씬 |
+| 공용 콘텐츠 | `src/content/common/` | 여러 씬이 쓰는 월드 오브젝트: 캐릭터 몸체·걸음·애니메이션·NPC·말풍선(`character/`), 구 표면 3인칭 카메라(`cameraRig.ts`), 중력 없이 나는 카메라(`flyCamera.ts`), 캐릭터 메시 등록(`character/characterGraphics.ts`) | 특정 씬 |
 | 씬 | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층·빌보드 그림 등록(`graphics/`), GLSL(`shaders/`), 장면 파일(`scenes/`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
 
 `src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 씬 ↔ 씬 금지, 공용 → 씬 금지)과 three.js를 가져오는 곳을 검사한다.
@@ -55,7 +55,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 | `setBillboardImages(images)` | 빌보드 아틀라스의 그림 목록(`BillboardImageDef`: 칸 크기, 프레임 수, 그리기 함수)을 바꾼다 |
 | `loadBillboardImage(image, url)` | `draw`가 없는 그림을 파일에서 불러와 칸에 그린다 |
 | `setSkybox(faces)` | 먼 배경 큐브맵의 여섯 면 캔버스. `null`이면 배경색만 |
-| `addLayer(layer)` | 씬 셰이더로 그리는 `RenderLayer`(three.js 객체와 프레임마다의 `update`)를 빌보드 다음에 그린다. `overlay`인 층은 후처리 뒤에 그린다 |
+| `addLayer(layer)` | 씬 셰이더로 그리는 `RenderLayer`(three.js 객체와 프레임마다의 `update`)를 빌보드 다음에 그린다. `overlay`인 층은 후처리 뒤에 그린다. 층이 제 렌더 타깃(그림자 깊이 그림 같은)을 먼저 그려야 하면 `prepare(renderer)`를 둔다: `update` 다음, 엔진 그림자·메인 패스 전에 부른다 (2026-12-05, Sponza) |
 | `setScreenPasses(passes)` | 화면 전체 후처리 모듈(`ScreenPass`, `lib/shading/post`)을 순서대로 정한다. 메인 패스를 렌더 타깃에 그린 뒤 모듈을 거쳐 화면에 내고 `overlay` 층을 그 위에 그린다. 빈 배열이면 끈다. 넘긴 모듈은 엔진이 맡아 빠질 때·씬을 바꿀 때 `dispose`한다 ([threejs.md](threejs.md), [analysis/screenPass.md](screenPass.md)) |
 | `addVideoScreen(videoId, screenMesh, model, place)` | 등록한 메시 자리의 캔버스를 뚫고 뒤에 YouTube 영상을 놓는다 |
 | `moveVideoScreen(screen, model, place)` | 더한 영상 화면의 구멍과 영상을 새 자리로 옮긴다 (편집기에서 텔레비전을 옮길 때, 2026-12-04) |
@@ -95,6 +95,10 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 ## 구체 들판 씬 (`content/spheres/`)
 
 수십만 개의 구가 떠 있는 공간을 나는 씬. 캐릭터 없이 씬 자신의 나는 카메라를 쓰고, 구는 `RenderLayer` 하나가 시야 절두체 컬링(`lib/culling/`) 뒤 한 번에 그린다. 자세한 것은 [spheres.md](spheres.md)에 있다.
+
+## Sponza 씬 (`content/sponza/`)
+
+Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판과 같은 공용 나는 카메라(`content/common/flyCamera.ts`)를 쓰고, 모델·그림자·하늘 가림은 `RenderLayer` 하나가 그린다. 자세한 것은 [sponza.md](sponza.md)에 있다.
 
 ## 행성 씬 (`content/planet/`)
 

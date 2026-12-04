@@ -336,6 +336,7 @@ export class Renderer implements Graphics {
     this.syncItems(frame.items);
     this.billboards.update(frame.billboards, frame.camera);
     for (const { layer } of this.layers) layer.update(frame);
+    for (const { layer } of this.layers) layer.prepare?.(r);
 
     // 1. 그림자 패스: 그림자 레이어의 메시를 깊이만 그린다.
     r.setRenderTarget(this.shadowTarget);
