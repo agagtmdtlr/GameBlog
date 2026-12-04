@@ -9,7 +9,7 @@
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
 import { storageKey } from '../lib/storage/namespace';
-import { findEditScene, onEditScenesChanged, type PlaceTool } from '../lib/editable';
+import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } from '../lib/editable';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel } from './panel';
 import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState, type EditorUrlState } from './state';
@@ -99,6 +99,8 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     setupResizer(root.querySelector('.te-resizer') as HTMLElement);
     document.body.append(root);
     document.documentElement.classList.add('is-editing');
+    // 콘텐츠가 숨긴 마우스(엔진의 포인터 잠금)를 풀어 패널과 화면을 누를 수 있게 한다.
+    setEditorOpen(true);
     applyWidth();
     panel.attach(contentId ? (findTuning(contentId) ?? null) : null, wantedPage);
     panel.start();
@@ -126,6 +128,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     panel = null;
     launcher.setAttribute('aria-pressed', 'false');
     document.documentElement.classList.remove('is-editing');
+    setEditorOpen(false);
     updateUrl();
     window.dispatchEvent(new Event('resize'));
   };

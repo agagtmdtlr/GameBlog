@@ -96,7 +96,7 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 | 오브젝트 모드(카메라 줄, 목록, 고른 것 정보, 겹 캔버스의 고르기·상자 그리기·카메라 끌기) | `src/editor/objectsView.ts` (`ObjectsView`) |
 | 편집기 자유 카메라 조작(콘텐츠·자유 모드, 오른쪽 버튼 둘러보기, 날기 키, 밀기, 휠, F 고른 것 보기, 장면에 넣고 놓기) | `src/editor/freeCamera.ts` (`FreeCamera`) |
 | 실행 취소·다시 하기 기록 (순수) | `src/editor/undo.ts` (`UndoHistory`) |
-| 편집 대상 등록부(`defineEditScene`, `findEditScene`, `onEditScenesChanged`)와 고르기 계산(광선, 상자, 투영) | `src/lib/editable/index.ts`, `src/lib/editable/pick.ts` |
+| 편집 대상 등록부(`defineEditScene`, `findEditScene`, `onEditScenesChanged`), 편집기 열림 신호(`setEditorOpen`, `isEditorOpen`, `onEditorOpenChanged`)와 고르기 계산(광선, 상자, 투영) | `src/lib/editable/index.ts`, `src/lib/editable/pick.ts` |
 | 기준 자리 끌기 계산(판에 닿는 점, 옮기기·돌리기·크기, 격자 맞춤, 자리 좌표계, 구 표면 위도·경도·방향) | `src/lib/editable/place.ts` |
 | 자유 카메라 자리 계산(요·피치, 보는 방향, 날기·밀기, 고른 것 보기 물러서기, 날기 빠르기)과 콘텐츠 카메라 창구 `EditCamera` | `src/lib/editable/camera.ts`, `src/lib/editable/index.ts` |
 | 행성 표면 객체의 편집 대상(텔레비전·로켓, 충돌 상자가 경계, 구 표면 자리)과 영상 화면 따라 옮기기 | `src/content/planet/index.ts`, 장면 파일 ↔ 자리 값 `objects/surfaceSceneFile.ts`, 자리 바뀜 받기 `objects/surfaceScene.ts` |
@@ -263,6 +263,8 @@ const stop = defineEditScene({
 ### 나눈 화면
 
 편집기가 `<html>`에 `is-editing`과 `--te-width`를 붙이면 CSS가 콘텐츠 영역(엔진의 `#game`·`#video-layer`·`#screen`·`#pause-button`, 미니 게임의 `#play`)의 오른쪽 끝을 패널 폭만큼 당긴다. 엔진 렌더러는 프레임마다 캔버스 `clientWidth`를 읽고 미니 게임은 `ResizeObserver`로 셸을 따르므로 콘텐츠 코드는 그대로다. 가상 조이스틱의 왼쪽·오른쪽은 캔버스 가운데로 나눈다 (`engine/input.ts`). 패널 안의 키·마우스·휠·터치는 게임으로 가지 않고, 패널에서 누른 채 끄는 동안 엔진의 마우스 시점 돌리기를 막는다.
+
+**마우스 보이기 (2026-12-04):** 편집기가 열린 동안은 콘텐츠가 마우스를 숨기거나 잡아 두지 않는다. 편집기가 열고 닫을 때 `lib/editable`의 `setEditorOpen`으로 알리고, 콘텐츠는 `isEditorOpen()`·`onEditorOpenChanged`로 받는다. 지금 마우스를 숨기는 곳은 엔진 씬(초원·행성)의 포인터 잠금뿐이다: 열면 멈추지 않고 잠금만 풀고, 열린 동안 시작·계속해도 잠그지 않으며(시점은 왼쪽 버튼 끌기), 닫을 때 플레이 중이면 다시 잠근다 (`engine/app.ts`의 `lockPointer`·`releasePointer`). 새 콘텐츠가 커서를 숨기면(`cursor: none`, 포인터 잠금) 같은 신호를 받아 편집 중에는 보이게 한다.
 
 ## 설정 버튼과 배포 사이트 (2026-12-04)
 

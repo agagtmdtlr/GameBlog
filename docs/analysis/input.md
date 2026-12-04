@@ -32,6 +32,7 @@
 - 조이스틱과 시점 드래그는 각각 손가락 하나씩 `Touch.identifier`로 추적하므로 동시에 쓸 수 있다.
 - `App.readControls`가 키 입력과 `moveAxis`를 더하고, 행성 씬의 `applyControls`가 카메라 기준 방향으로 바꾼 뒤 길이가 1을 넘으면 정규화한다. 플레이어는 길이 1 이하의 방향을 그대로 가속에 쓴다.
 - 포인터 잠금은 주 입력이 정밀한 포인터(`(pointer: fine)`)일 때만 요청한다. 휴대폰에서 잠금이 걸리면 터치 좌표가 고정되어 조이스틱이 움직이지 않을 수 있기 때문이다.
+- 편집기가 열린 동안(`lib/editable`의 `isEditorOpen`)은 잠그지 않는다. 열 때 잠겨 있으면 멈추지 않고 잠금만 풀고(`App.releasePointer`), 닫을 때 플레이 중이면 다시 잠근다. 그동안 시점은 왼쪽 버튼 끌기로 돌린다 (2026-12-04 사용자 요청, [tuningEditor.md](tuningEditor.md)의 "나눈 화면").
 - `Input.clear()`는 키, 시점 누적, 터치 추적을 모두 지운다. 일시 정지와 창 포커스 해제 때 불린다.
 - 조이스틱은 `App`이 매 프레임 `overlay.setJoystick(input.joystick)`으로 그린다. CSS의 원 크기는 `JOYSTICK_RADIUS`와 맞춰 둔다.
 

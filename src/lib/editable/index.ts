@@ -106,3 +106,25 @@ export function onEditScenesChanged(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+let editorOpen = false;
+const openListeners = new Set<(open: boolean) => void>();
+
+/**
+ * 편집기 패널이 열렸는지 (편집기가 알린다). 콘텐츠는 열린 동안 마우스를 숨기거나 잡아 두지 않는다
+ * (엔진의 포인터 잠금 등, 2026-12-04 사용자 요청: 편집 모드에서는 마우스가 보여 고칠 수 있게).
+ */
+export const isEditorOpen = (): boolean => editorOpen;
+
+/** 편집기가 열고 닫을 때 부른다. */
+export function setEditorOpen(open: boolean): void {
+  if (open === editorOpen) return;
+  editorOpen = open;
+  for (const listener of openListeners) listener(open);
+}
+
+/** 편집기가 열리고 닫히면 부른다. 끊는 함수를 돌려준다. */
+export function onEditorOpenChanged(listener: (open: boolean) => void): () => void {
+  openListeners.add(listener);
+  return () => openListeners.delete(listener);
+}
