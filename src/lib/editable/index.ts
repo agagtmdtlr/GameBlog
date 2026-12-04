@@ -12,9 +12,11 @@
  * // 보기를 치울 때 stop()
  * ```
  */
-import type { Bounds } from './pick';
+import type { CameraPose } from './camera';
+import type { Bounds, Vec3 } from './pick';
 import type { PlacementSpace, Sphere } from './place';
 
+export * from './camera';
 export * from './pick';
 export * from './place';
 
@@ -62,6 +64,22 @@ export interface EditScene {
   viewProjection(): readonly number[] | null;
   /** 고를 수 있는 오브젝트 (목록 차례) */
   objects(): readonly EditableObject[];
+  /** 편집기 자유 카메라를 받으면 (오브젝트 모드의 카메라 바꾸기). 없으면 콘텐츠 카메라만 쓴다 */
+  readonly camera?: EditCamera;
+}
+
+/**
+ * 콘텐츠가 편집기 자유 카메라를 받는 창구. 콘텐츠는 자기 카메라 상태(구도, 플레이어 시점)를 그대로 두고
+ * 덮어쓴 자리가 있는 동안만 그 자리로 그린다. 그래서 `override(null)`이면 원래 카메라로 돌아간다.
+ * 투영(시야각·가깝고 먼 면)은 콘텐츠 카메라 그대로다. `viewProjection()`은 덮어쓴 자리로 그린 행렬을 돌려준다.
+ */
+export interface EditCamera {
+  /** 콘텐츠 카메라의 지금 자리와 보는 방향 (자유 카메라를 처음 켤 때 여기서 시작한다). 그리기 전이면 `null` */
+  current(): { position: Vec3; forward: Vec3 } | null;
+  /** 이 자리로 그린다 (다음 프레임부터). `null`이면 콘텐츠 카메라로 돌아간다 */
+  override(pose: CameraPose | null): void;
+  /** 세로 시야각 (rad). F(고른 것 보기)가 물러설 거리를 잰다. 없으면 60° */
+  fovY?(): number;
 }
 
 const scenes = new Map<string, EditScene>();

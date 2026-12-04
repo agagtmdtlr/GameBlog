@@ -90,12 +90,14 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 | 배포 사이트에서 바꾼 값을 브라우저에 기억하기·읽기·지우기, 값 묶음 넣기(`applyValues`) | `src/lib/tuning/local.ts` |
 | 저장 경로 검사, JSON 쓰기 꼴, 로컬 요청 검사, `/__tuning/save`·`/__tuning/info` | `tools/tuning/save.mjs` |
 | 개발 서버에 붙이기, 편집기가 쓴 `tuning.json`의 HMR 건너뛰기 | `tools/tuning/vitePlugin.mjs` (`vite.config.ts`에 등록) |
-| 편집기 열고 닫기, 설정 버튼(⚙), 패널 늦게 내려받기, 주소 상태, 패널 폭, 입력 막기, 실행 취소·`Esc` 단축키, 편집 장면 붙이기 | `src/editor/index.ts` |
+| 편집기 열고 닫기, 설정 버튼(⚙), 패널 늦게 내려받기, 주소 상태, 패널 폭, 입력 막기, 실행 취소·`Esc`·카메라 키(누르기·떼기) 단축키, 편집 장면 붙이기 | `src/editor/index.ts` |
 | 패널 화면(모드 탭, 머리줄, 원문 파일, 값 칸, 저장 줄, 편의 기능, 실행 취소 기록) | `src/editor/panel.ts` (`EditorPanel`) |
-| 오브젝트 모드(목록, 고른 것 정보, 겹 캔버스의 고르기·상자 그리기) | `src/editor/objectsView.ts` (`ObjectsView`) |
+| 오브젝트 모드(카메라 줄, 목록, 고른 것 정보, 겹 캔버스의 고르기·상자 그리기·카메라 끌기) | `src/editor/objectsView.ts` (`ObjectsView`) |
+| 편집기 자유 카메라 조작(콘텐츠·자유 모드, 오른쪽 버튼 둘러보기, 날기 키, 밀기, 휠, F 고른 것 보기, 장면에 넣고 놓기) | `src/editor/freeCamera.ts` (`FreeCamera`) |
 | 실행 취소·다시 하기 기록 (순수) | `src/editor/undo.ts` (`UndoHistory`) |
 | 편집 대상 등록부(`defineEditScene`, `findEditScene`, `onEditScenesChanged`)와 고르기 계산(광선, 상자, 투영) | `src/lib/editable/index.ts`, `src/lib/editable/pick.ts` |
 | 기준 자리 끌기 계산(판에 닿는 점, 옮기기·돌리기·크기, 격자 맞춤, 자리 좌표계, 구 표면 위도·경도·방향) | `src/lib/editable/place.ts` |
+| 자유 카메라 자리 계산(요·피치, 보는 방향, 날기·밀기, 고른 것 보기 물러서기, 날기 빠르기)과 콘텐츠 카메라 창구 `EditCamera` | `src/lib/editable/camera.ts`, `src/lib/editable/index.ts` |
 | 행성 표면 객체의 편집 대상(텔레비전·로켓, 충돌 상자가 경계, 구 표면 자리)과 영상 화면 따라 옮기기 | `src/content/planet/index.ts`, 장면 파일 ↔ 자리 값 `objects/surfaceSceneFile.ts`, 자리 바뀜 받기 `objects/surfaceScene.ts` |
 | 색칠 놀이 방 안 가구의 편집 대상(바닥 판 자리, 가구 조각 묶기)과 메시·스탠드 등 옮기기 | `src/games/coloring/graphics/houseView.ts` (`attachEditor`), 자리 계산 `src/games/coloring/house.ts` (`FLOOR_FRAME`, `furniturePose`) |
 | 메인 페이지의 편집 대상(소품 목록, 상자 재기, 놓이는 판, 재질 슬롯, 자리·재질 바뀜 받기) | `src/home/handheld/graphics/handheldView.ts`, 소품 놓기 `deskPlacement.ts`, 재질 슬롯 `deskMaterials.ts` |
@@ -106,7 +108,7 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 | 나눈 화면(좁은 화면은 아래쪽 판), 패널, 설정 버튼 모양 | `src/editor/editor.css` |
 | 콘텐츠의 값 목록과 값 | 콘텐츠 폴더의 `tuning.ts`, `tuning.json` (아래 "콘텐츠별 페이지") |
 
-테스트: `src/lib/tuning/tuning.test.ts`, `src/lib/tuning/local.test.ts`, `tools/tuning/save.test.mjs`, `src/editor/state.test.ts`, `src/editor/tools.test.ts`, `src/editor/undo.test.ts`, `src/lib/editable/editable.test.ts`(모두 `shared`), 콘텐츠마다 "튜닝 문제 없음"(`problems`가 빈 배열) 검사, `src/layers.test.ts`(가져오기 규칙).
+테스트: `src/lib/tuning/tuning.test.ts`, `src/lib/tuning/local.test.ts`, `tools/tuning/save.test.mjs`, `src/editor/state.test.ts`, `src/editor/tools.test.ts`, `src/editor/undo.test.ts`, `src/editor/freeCamera.test.ts`, `src/lib/editable/editable.test.ts`, `src/lib/editable/camera.test.ts`(모두 `shared`), 콘텐츠마다 "튜닝 문제 없음"(`problems`가 빈 배열) 검사, `src/layers.test.ts`(가져오기 규칙).
 
 ## 튜닝 (`lib/tuning/`)
 
@@ -185,6 +187,16 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 - **`Esc`:** 고르기를 푼다 (고른 것이 없으면 편집기 다른 키로 넘긴다).
 - 주소에 `&mode=objects&object=<id>`가 남아, 다시 불러와도 같은 것을 고른 채 열린다. 편집기가 콘텐츠보다 먼저 열려도 편집 장면이 올라오면 그 모드로 붙는다.
 
+### 카메라 바꾸기 (2026-12-04)
+
+오브젝트 모드 패널 맨 위 "카메라" 줄에서 **콘텐츠**(콘텐츠가 정한 카메라, 처음)와 **자유**(편집기가 움직이는 카메라)를 오간다. 지금은 메인 페이지·행성·색칠 놀이가 받는다. 편집 장면에 `camera`가 없는 콘텐츠는 자유 단추가 막히고 그 까닭이 보인다.
+
+- **자유 카메라 조작 (겹 캔버스 위):** 오른쪽 버튼 끌기는 둘러보기, 오른쪽 버튼을 누른 채 `W`·`A`·`S`·`D`는 앞뒤·옆, `Q`·`E`는 월드 아래·위로 난다 (`Shift` 3배). 가운데 버튼 끌기는 화면 평면으로 밀기, 휠은 앞뒤로 다가가기, 오른쪽 버튼을 누른 채 휠은 날기 빠르기(상태 줄에 보임). 날기 빠르기는 편집 대상 상자들을 감싼 크기를 따른다 (`flySpeed`). 왼쪽 버튼은 그대로 고르기·끌기다.
+- **키 나누기:** 오른쪽 버튼을 누르지 않은 `W`·`E`·`R`은 끌기 도구 그대로다. 자유 카메라인 동안 `A`·`S`·`D`·`Q`는 콘텐츠(걷기)로 가지 않는다. 키는 창의 누르기·떼기를 먼저 받아(`editor/index.ts`) 패널(`cameraKey`) → `ObjectsView` → `FreeCamera`로 넘긴다.
+- **바꾸는 길:** 콘텐츠 카메라에서 오른쪽 버튼으로 끌거나 `F`("F 고른 것 보기")를 누르면 자유 카메라로 바뀐다. 처음 켜면 콘텐츠 카메라 자리에서 시작하고, "콘텐츠 카메라 자리로"는 자유 카메라를 그 자리로 옮긴다. `F`는 방향은 그대로 두고 고른 것을 감싸는 구가 세로 시야의 70%쯤 차게 물러선다 (`framePose`).
+- **콘텐츠 카메라는 그대로:** 자유 카메라는 그리는 카메라만 바꾸고 콘텐츠의 카메라 상태(메인 페이지 구도, 색칠 놀이 걷는 카메라, 행성 따라가는 카메라)는 건드리지 않는다. 콘텐츠로 돌리거나 셰이더 탭으로 가거나 편집기를 닫으면 원래 구도로 돌아오고, 오브젝트 탭으로 다시 오면 자유 카메라 자리 그대로다. 주소에는 남기지 않는다.
+- **콘텐츠마다:** 메인 페이지는 자리를 그리기 직전에 넣고 다시 그리기를 부른다 (먼 면 20이라 멀리 가면 잘린다). 색칠 놀이는 걷는 카메라 대신 그 자리로 그린다. 행성은 그리기 카메라와 빌보드가 같은 자리를 쓰고, 위쪽은 월드 +Y, 먼 면은 따라가는 카메라에서 떨어진 만큼 늘린다.
+
 ### 기준 자리 바꾸기 (2026-12-03)
 
 편집 대상이 `placement`(튜닝의 `transform` 값과 놓이는 판)를 밝힌 것은 고르면 정보 아래에 자리 칸이 나온다. 지금은 메인 페이지의 잡지·옛 키보드·디스크 무더기, 행성의 텔레비전·로켓(구 표면, 아래), 색칠 놀이 방 안 가구(2026-12-04, 바닥 판, [coloring.md](coloring.md))다 (게임기·책상은 구도와 빛의 기준이라, 탁상 시계는 화면 크기마다 자리를 고르므로 옮기지 않는다. 고르기만 된다).
@@ -194,7 +206,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 - **칸:** x, y, 돌린 각(°로 보이고 rad로 넣음), 크기. 바꿀 수 없는 축은 흐리게 막힌다 (무더기의 크기). ↺ 저장된 자리, ⌂ 기본 자리.
 - **값:** 0.0001 칸으로 줄여 넣는다. 저장은 다른 값과 같다 (바닥 저장 단추, `tuning.json` 한 파일). 다시 불러오면 그 자리에 놓인다.
 - **실행 취소:** 끌기 한 번(누르고 뗄 때까지)이 시간과 상관없이 한 묶음이다 (패널이 동작 번호를 주어 `UndoHistory.push`가 합친다). 칸 하나 바꾸기도 한 묶음이다.
-- **단축키:** `W`·`E`·`R`은 오브젝트 모드이고 글 입력칸 밖일 때만 받는다 (콘텐츠의 WASD로 가지 않는다).
+- **단축키:** `W`·`E`·`R`은 오브젝트 모드이고 글 입력칸 밖일 때만 받는다 (콘텐츠의 WASD로 가지 않는다). 자유 카메라에서 오른쪽 버튼을 누른 동안은 `W`·`E`가 날기 키다 ("카메라 바꾸기").
 - **구 표면 (2026-12-04):** 행성 텔레비전·로켓(`?scene=planet&edit`, 무리 "표면 객체"). **옮기기**는 누른 점을 지금 점으로 보내는 회전만큼 자리를 돌려 표면을 따라 미끄러지고(지평선 너머를 가리키면 광선에서 가장 가까운 표면 점), **돌리기**는 기준 자리의 접평면에서 표면 법선 둘레로 돈다. `Shift`는 위도·경도 1°, 15°. 칸은 위도(°)·경도(°)·방향(°)이고 크기는 막힌다 (장면 파일 `size`가 정한다). 손잡이는 접평면에 그린다(빨강 = 옆, 초록 = 앞). 바꾸면 충돌 상자와 텔레비전 영상 화면이 바로 따라오고, 저장하면 장면 파일 `scenes/surface.json`의 `placement`·`heading`에 쓴다 ([planet.md](planet.md)). 객체 둘레의 땅 고르기는 다시 불러와야 따라온다.
 
 ### 재질 바꾸기 (2026-12-03)
@@ -233,6 +245,7 @@ const stop = defineEditScene({
 - **재질 슬롯 (`materials`):** `[{ page, key, label }]`. `page`·`key`는 튜닝의 `material` 값, `label`은 칸 이름("표지")이다. 편집기는 값만 바꾸고, 재질을 바꾸는 것은 콘텐츠의 `onChange`다 (기준 자리와 같은 길).
 - **자리 계산(`place.ts`):** `planeHit`(광선 × 판), `dragPlacement`(도구별 새 값, 격자 맞춤 `SNAP`), `placementFrame`(기준 자리 좌표계), `framePoints`, `wrapAngle`, `roundPlacement`. 구 표면(2026-12-04): `surfaceDirection`·`surfaceLatLon`(위도 90 = +Y, 경도 0 = +Z, 경도 90 = +X), `surfaceAxes`(위·앞·옆), `surfaceFrame`, `sphereHit`, `wrapLongitude`, `SURFACE_SNAP`. 공간 공용: `spaceHit`, `spacePointToWorld`, `placementFrameIn`, `dragInSpace` (편집기는 이것만 쓴다).
 - **엔진 씬에 붙이기 (2026-12-04):** 엔진 `Graphics`의 `canvas`와 `viewProjection()`을 그대로 넘긴다 (행성 `index.ts`). 씬의 `dispose`에서 돌려받은 함수를 부른다.
+- **카메라 창구 (`camera`, 2026-12-04):** `{ current(), override(pose), fovY?() }`(`EditCamera`). `current()`는 콘텐츠 카메라의 지금 자리와 보는 방향(그리기 전이면 `null`), `override(pose)`는 다음 그리기부터 그 자리(`CameraPose`: 위치, 요, 피치, three.js `rotation.set(pitch, yaw, 0)` 순서 `YXZ`와 같음)로 그리고 `null`이면 콘텐츠 카메라로 돌아간다. `viewProjection()`도 그 자리를 따라야 고르기가 맞는다. 없으면 자유 카메라를 못 쓴다. 자리 계산은 `camera.ts`(`poseForward`, `poseFromForward`, `lookPose`, `movePose`, `panPose`, `framePose`, `flySpeed`).
 - **새 콘텐츠에 붙이기:** 보기를 만드는 `graphics/` 쪽에서 `defineEditScene`을 부르고 치울 때 돌려받은 함수를 부른다. 엔진 씬은 위처럼 `Graphics`의 창구를 넘긴다. id는 뒤 단계에서 저장 값의 키가 되므로 바꾸지 않는다.
 
 ### 편의 기능
@@ -286,10 +299,10 @@ const stop = defineEditScene({
 1. **고를 것 정하기:** 정적인 오브젝트만 넣는다 (결정 C2). 걸어 다니거나 절차로 생기는 것, 게임 판·칸처럼 규칙이 정하는 배치는 뺀다. 구도·빛의 기준이라 옮기면 안 되는 것은 고르기만 되게 `placement` 없이 둔다 (메인 페이지 게임기·책상).
 2. **`objects` 페이지:** `tuning.ts`에 `kind: 'objects'` 페이지를 두고, 키를 편집 대상 id로 `transform` 값을 늘어놓는다. 놓이는 곳이 판이면 `space: 'plane'`(+ `extent`), 구 표면이면 `space: 'sphere'`다. 바꾸면 안 되는 축은 `axes`에서 뺀다 (모양 값이 크기를 정하면 `scale`을 뺀다). 재질을 바꿀 면이 있으면 같은 페이지에 `material` 값(`style: 'pbr'`, 기본 `original`)을 둔다. 기본값은 옮기기 전 상수 그대로다.
 3. **장면 파일이 있는 콘텐츠:** 값을 장면 파일에 두려면 페이지에 `store`(`{ file, saved, write }`)를 주고, 저장 경로가 그 파일 꼴을 받는지 `tools/tuning/save.mjs`를 본다 (결정 C8, 행성 `scenes/surface.json`).
-4. **편집 장면 올리기:** 보기를 만드는 `graphics/` 쪽(엔진 씬은 씬 `index.ts`)에서 `defineEditScene({ content, canvas, viewProjection, objects })`를 부르고, 치울 때 돌려받은 함수를 부른다. 편집 대상마다 `bounds()`(제 좌표 상자 + 행렬), `placement`(`{ page, key, frame() }` 또는 `{ page, key, sphere() }`), 재질이 있으면 `materials`를 준다. 엔진 씬은 `Graphics.canvas`·`viewProjection()`을 넘긴다.
+4. **편집 장면 올리기:** 보기를 만드는 `graphics/` 쪽(엔진 씬은 씬 `index.ts`)에서 `defineEditScene({ content, canvas, viewProjection, objects, camera })`를 부르고, 치울 때 돌려받은 함수를 부른다. 편집 대상마다 `bounds()`(제 좌표 상자 + 행렬), `placement`(`{ page, key, frame() }` 또는 `{ page, key, sphere() }`), 재질이 있으면 `materials`를 준다. 엔진 씬은 `Graphics.canvas`·`viewProjection()`을 넘긴다. 자유 카메라를 받으려면 `camera`(`current`·`override`·`fovY`)를 주고 그리기 카메라가 `override`한 자리를 쓰게 한다 (위 "카메라 창구").
 5. **바뀜 받기:** 튜닝 `onChange`(그 페이지)에서 오브젝트를 새 자리로 옮기고, 그 자리에서 계산하는 것(충돌 상자, 달린 빛, 영상 화면, 쌓기)도 함께 옮긴다. 같은 값을 그리기·충돌이 함께 읽게 한다.
 6. **테스트:** `TUNING.problems`가 빈 배열, 기본값으로 만든 자리가 옮기기 전 상수와 같다, 값을 바꾸면 따라오는 것(충돌 상자·빛)이 따라온다. 장면 파일이면 다시 쓰기 왕복을 본다.
-7. **브라우저:** 미리 보기 자리에서 `&edit&mode=objects`로 열어 목록·상자·손잡이를 보고, 값을 바꿔 따라오는지, 저장 → 다시 불러오기를 본다. 확인만 했으면 바뀐 파일은 되돌린다. 기본값이 그대로면 화면이 같으니 `updated`와 미리 보기는 고치지 않는다.
+7. **브라우저:** 미리 보기 자리에서 `&edit&mode=objects`로 열어 목록·상자·손잡이와 자유 카메라(오른쪽 버튼 끌기, F, 콘텐츠로 되돌리기)를 보고, 값을 바꿔 따라오는지, 저장 → 다시 불러오기를 본다. 확인만 했으면 바뀐 파일은 되돌린다. 기본값이 그대로면 화면이 같으니 `updated`와 미리 보기는 고치지 않는다.
 8. **문서:** 위 "콘텐츠별 페이지" 표의 그 콘텐츠 줄, "기준 자리 바꾸기"의 지금 목록, "수정할 파일" 표, 그 콘텐츠 분석 문서를 고친다.
 
 ## 결정
