@@ -74,6 +74,10 @@ export interface HandheldView {
 /** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
 const SWIPE_THRESHOLD = 24;
 const FOV = 26;
+/** 카메라가 볼 수 있는 가장 먼 거리. 지금 구도는 책상 둘레만 본다 */
+const FAR = 20;
+/** 편집기 자유 카메라의 가장 먼 거리: 책상에서 멀리 날아가도 장면이 잘리지 않게 늘린다 */
+const EDITOR_FAR = 200;
 /** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
 const NOMINAL_CAMERA_DISTANCE = 4.6;
 /** 세로로 긴 화면(휴대폰)에서 게임기 윤곽이 화면 가로를 채우는 몫 (2026-11-30 사용자 요청) */
@@ -103,7 +107,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   container.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(FOV, 1, 0.1, 20);
+  const camera = new PerspectiveCamera(FOV, 1, 0.1, FAR);
 
   // 책상 위에 눕힌다: 정면에서 돌린 뒤(turnZ) 위쪽이 멀어지게 눕힌다(tiltX).
   const table = new Group();
@@ -261,7 +265,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const screenUp = display ? new Vector3(0, 1, 0).transformDirection(display.matrixWorld) : new Vector3(0, 1, 0);
   /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
   let editorPose: CameraPose | null = null;
+  /** 먼 면을 바꾼다 (바뀔 때만 투영을 다시 만든다. 후처리는 매 프레임 `camera.far`를 읽는다) */
+  const setFar = (far: number) => {
+    if (camera.far === far) return;
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  };
   const applyEditorPose = (pose: CameraPose) => {
+    setFar(EDITOR_FAR);
     camera.position.set(...pose.position);
     camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
     camera.updateMatrixWorld();
@@ -425,6 +436,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
             editorPose = pose;
             if (pose) applyEditorPose(pose);
             else {
+              setFar(FAR);
               placeCamera(performance.now());
               camera.updateMatrixWorld();
             }
