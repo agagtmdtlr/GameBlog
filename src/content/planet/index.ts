@@ -1,4 +1,4 @@
-import { add, length, scale, sub, type Vec3 } from '../../engine/math';
+import { add, length, normalize, scale, sub, type Vec3 } from '../../engine/math';
 import type { CameraView } from '../../engine/frame';
 import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
 import type { Graphics } from '../../engine/render/graphics';
@@ -97,6 +97,8 @@ class PlanetScene implements SceneInstance {
           },
           override: (pose) => (this.editorPose = pose),
           fovY: () => this.camera.view.fovY,
+          // 위쪽은 그 자리의 표면 법선 (월드 +Y로 두면 북극 밖에서 축이 기운다)
+          up: (position) => (length(sub(position, PLANET.center)) > 1e-6 ? normalize(sub(position, PLANET.center)) : [0, 1, 0]),
         },
       }),
     );

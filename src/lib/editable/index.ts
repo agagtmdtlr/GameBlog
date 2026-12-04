@@ -80,6 +80,11 @@ export interface EditCamera {
   override(pose: CameraPose | null): void;
   /** 세로 시야각 (rad). F(고른 것 보기)가 물러설 거리를 잰다. 없으면 60° */
   fovY?(): number;
+  /**
+   * 월드 점에서 위쪽 기준 (단위 벡터). 자유 카메라는 이 둘레로 돌고 화면 위를 이쪽에 맞춘다 (행성은 표면 법선).
+   * 없으면 월드 +Y
+   */
+  up?(position: Vec3): Vec3;
 }
 
 const scenes = new Map<string, EditScene>();

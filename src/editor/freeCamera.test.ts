@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Bounds, CameraPose, EditScene } from '../lib/editable';
+import { poseForward, poseRight, type Bounds, type CameraPose, type EditScene } from '../lib/editable';
 import { FreeCamera, type CameraMode } from './freeCamera';
 
 /** 자유 카메라를 받는 장면: 넣은 자리를 기록한다 */
@@ -42,8 +42,7 @@ describe('편집기 자유 카메라', () => {
     expect(camera.setMode('free')).toBe(true);
     const start = applied.at(-1)!;
     expect(start.position).toEqual([0, 1, 5]);
-    expect(start.yaw).toBeCloseTo(0, 9);
-    expect(start.pitch).toBeCloseTo(0, 9);
+    poseForward(start).forEach((v, i) => expect(v).toBeCloseTo([0, 0, -1][i], 9));
     camera.setMode('content');
     expect(applied.at(-1)).toBeNull();
     expect(modes).toEqual(['free', 'content']);
@@ -64,8 +63,8 @@ describe('편집기 자유 카메라', () => {
     expect(camera.pointerDown(pointer(2, 100, 100))).toBe(true);
     expect(camera.mode).toBe('free');
     camera.pointerMove(pointer(2, 50, 100));
-    // 왼쪽으로 끌면 왼쪽(요 +)으로 돈다
-    expect(applied.at(-1)!.yaw).toBeGreaterThan(0);
+    // 왼쪽으로 끌면 왼쪽(-X 쪽)으로 돈다
+    expect(poseForward(applied.at(-1)!)[0]).toBeLessThan(0);
     expect(camera.pointerUp(pointer(2, 50, 100))).toBe(true);
     expect(camera.isLooking).toBe(false);
   });
@@ -108,5 +107,21 @@ describe('편집기 자유 카메라', () => {
     camera.sync(true);
     expect(applied.at(-1)).toBeNull();
     expect(camera.mode).toBe('content');
+  });
+
+  it('콘텐츠가 위쪽 기준을 주면(행성) 그 둘레로 돌고 화면이 기울지 않는다', () => {
+    const { scene, applied } = fakeScene();
+    // 적도 위 자리: 위쪽 기준은 바깥(+X)
+    const outward = (p: readonly number[]) => [p[0] / Math.hypot(...p), p[1] / Math.hypot(...p), p[2] / Math.hypot(...p)] as const;
+    const planet: EditScene = { ...scene, camera: { ...scene.camera!, current: () => ({ position: [18, 0, 0], forward: [0, 0, -1] }), up: outward } };
+    const { camera } = setup(planet);
+    camera.pointerDown(pointer(2, 100, 100));
+    camera.pointerMove(pointer(2, 40, 70));
+    camera.key(key('KeyW'), true);
+    camera.step(0.1);
+    const pose = applied.at(-1)!;
+    const up = outward(pose.position);
+    const right = poseRight(pose);
+    expect(right[0] * up[0] + right[1] * up[1] + right[2] * up[2]).toBeCloseTo(0, 9);
   });
 });
