@@ -165,7 +165,7 @@ export function branchAssetsPending({ root = REPO_ROOT, home = assetHome(), mani
     .map((item) => `${item.id}.${item.ext}`);
 }
 
-/** 병합이 끝난 브랜치 자리를 치운다 (task:land·drop). main 목록과 같은 파일만 지우고, 남은 파일 이름을 돌려준다 */
+/** 병합이 끝난 브랜치 자리를 치운다 (task:enqueue·drop). main 목록과 같은 파일만 지우고, 남은 파일 이름을 돌려준다 */
 export function pruneBranchAssets({ root = REPO_ROOT, home = assetHome(), branch, main = mainManifest(root) } = {}) {
   if (!branch || !existsSync(localDir(home, branch))) return [];
   const left = [];
@@ -334,7 +334,7 @@ async function main(argv) {
       const ids = flag('--all') ? assetStatus().local.filter((item) => item.state === 'changed' || item.state === 'draft').map((item) => item.id) : rest;
       if (ids.length === 0) throw new Error('사용법: npm run assets:promote -- <이름> [이름...] | --all');
       for (const id of ids) console.log(describe('assets', id, await promoteAsset({ id })));
-      return console.log('바뀐 assets/manifest.json을 커밋합니다. 로컬 파일은 병합 뒤 npm run task:land가 브랜치 자리에서 지웁니다 (공용 자리는 npm run assets:status -- --prune)');
+      return console.log('바뀐 assets/manifest.json을 커밋합니다. 로컬 파일은 병합 뒤 npm run task:enqueue가 브랜치 자리에서 지웁니다 (공용 자리는 npm run assets:status -- --prune)');
     }
     case 'draft': {
       const { local, created } = draftAsset({ id: rest[0], path: rest[1] && resolve(rest[1]) });

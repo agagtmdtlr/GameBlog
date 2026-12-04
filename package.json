@@ -13,6 +13,7 @@
     "task:start": "node tools/git/task.mjs start",
     "task:sync": "node tools/git/task.mjs sync",
     "task:check": "node tools/git/task.mjs check",
+    "task:enqueue": "node tools/git/task.mjs enqueue",
     "task:land": "node tools/git/task.mjs land",
     "task:preview": "node tools/git/task.mjs preview",
     "task:overlay": "node tools/git/task.mjs overlay",
@@ -33,6 +34,7 @@
     "@types/three": "^0.187.0",
     "aws4fetch": "^1.0.20",
     "fake-indexeddb": "^6.2.8",
+    "playwright": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"
