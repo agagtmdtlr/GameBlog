@@ -92,6 +92,10 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 
 바람 부는 넓은 초원. 캐릭터와 카메라는 공용(`content/common/`)을 쓰고, 땅은 반지름 4000인 구의 꼭대기다. 잔디는 `RenderLayer`로 그린다. 자세한 것은 [meadow.md](meadow.md)에 있다.
 
+## 구체 들판 씬 (`content/spheres/`)
+
+수십만 개의 구가 떠 있는 공간을 나는 씬. 캐릭터 없이 씬 자신의 나는 카메라를 쓰고, 구는 `RenderLayer` 하나가 시야 절두체 컬링(`lib/culling/`) 뒤 한 번에 그린다. 자세한 것은 [spheres.md](spheres.md)에 있다.
+
 ## 행성 씬 (`content/planet/`)
 
 | 파일 | 내용 |
