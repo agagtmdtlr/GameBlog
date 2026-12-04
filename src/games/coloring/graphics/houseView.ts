@@ -63,7 +63,7 @@ import {
 import type { FreeCamera } from '../freeCamera';
 import type { Rgb } from '../palette';
 import { COLORING_TUNING, TUNED } from '../tuning';
-import { defineEditScene, poseForward, type Bounds, type CameraPose as EditorPose, type EditableObject } from '../../../lib/editable';
+import { defineEditScene, type Bounds, type CameraPose as EditorPose, type EditableObject, type Vec3 } from '../../../lib/editable';
 
 /** 칠하기 셰이더. 툰 음영은 공용 조각(`lib/shading`의 `toonShade`)을 쓴다. */
 const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
@@ -209,7 +209,7 @@ export class HouseView {
   /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 걷는 카메라 대신 이 자리로 그린다 */
   private editorPose: EditorPose | null = null;
   /** 마지막으로 그린 걷는 카메라 자리 (자유 카메라를 처음 켤 때 여기서 시작한다) */
-  private playerPose: EditorPose | null = null;
+  private playerPose: { position: Vec3; forward: Vec3 } | null = null;
   private readonly eyes: Group[] = [];
 
   /** 하늘의 해 쪽 노을빛. 해를 칠하면 그 색이 섞인다. */
@@ -432,7 +432,7 @@ export class HouseView {
         viewProjection: () => vp.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).elements,
         objects: () => objects,
         camera: {
-          current: () => (this.playerPose ? { position: [...this.playerPose.position], forward: poseForward(this.playerPose) } : null),
+          current: () => (this.playerPose ? { position: [...this.playerPose.position], forward: [...this.playerPose.forward] } : null),
           override: (pose) => (this.editorPose = pose),
           fovY: () => (this.camera.fov * Math.PI) / 180,
         },
@@ -620,10 +620,15 @@ export class HouseView {
     this.shared.uLightDir.value.fromArray(TUNED.environment.lightDir).normalize();
     this.applyLight();
     this.shared.uTime.value = now;
-    this.playerPose = { position: [...view.position], yaw: view.yaw, pitch: view.pitch };
-    const pose = this.editorPose ?? view;
-    this.camera.position.set(...pose.position);
-    this.camera.rotation.set(pose.pitch, pose.yaw, 0);
+    this.playerPose = { position: [...view.position], forward: view.forward };
+    const pose = this.editorPose;
+    if (pose) {
+      this.camera.position.set(...pose.position);
+      this.camera.quaternion.set(...pose.orientation);
+    } else {
+      this.camera.position.set(...view.position);
+      this.camera.rotation.set(view.pitch, view.yaw, 0);
+    }
     this.hinge.rotation.y = DOOR.openAngle * this.doorOpenness;
     this.placePeople();
     this.animateFeatures(now);
