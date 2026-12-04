@@ -24,6 +24,8 @@
     "clusterShare": 0.75,
     "clusterSpread": [12, 70],
     "radius": [0.4, 3.2],
+    "shapeShare": 0.5,
+    "spinMax": 0.6,
     "paletteA": [1, 0.62, 0.7],
     "paletteB": [0.55, 0.8, 1],
     "paletteC": [1, 0.86, 0.5],

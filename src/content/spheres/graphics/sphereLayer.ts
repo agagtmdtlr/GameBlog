@@ -13,24 +13,13 @@ import {
 import sphereVert from '../shaders/sphere.vert?raw';
 import sphereFrag from '../shaders/sphere.frag?raw';
 import type { CameraView, Environment } from '../../../engine/frame';
-import { mat4LookAt, mat4Multiply, mat4Perspective, normalize } from '../../../engine/math';
+import { normalize } from '../../../engine/math';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import { resolveShading } from '../../../lib/shading';
 import type { SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';
-
-/** 한 프레임의 컬링 결과 (개발 콘솔 `__game.spheres.stats`) */
-export interface CullStats {
-  total: number;
-  visible: number;
-  cellsInside: number;
-  cellsPartial: number;
-  cellsOutside: number;
-  ranges: number;
-  /** 컬링과 버퍼 채우기에 쓴 시간 (밀리초) */
-  milliseconds: number;
-}
+import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
 
 /**
  * 수십만 개의 구를 그리는 층 (docs/analysis/spheres.md).
@@ -41,7 +30,7 @@ export interface CullStats {
  */
 export class SphereLayer implements RenderLayer {
   readonly object: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
-  readonly stats: CullStats = { total: 0, visible: 0, cellsInside: 0, cellsPartial: 0, cellsOutside: 0, ranges: 0, milliseconds: 0 };
+  readonly stats: CullStats = emptyStats();
   /** `false`면 컬링 없이 모든 구를 그린다 (비교용, 개발 콘솔 `__game.spheres.culling = false`) */
   culling = true;
 
@@ -87,12 +76,13 @@ export class SphereLayer implements RenderLayer {
 
   /** 구 배치를 바꾼다 (튜닝 `field`를 바꿨을 때). 격자와 버퍼를 새로 만든다. */
   setField(field: SphereField): void {
-    this.grid = new ChunkGrid(field.spheres, TUNED.field.cellSize);
+    this.grid = new ChunkGrid(field.bounds, TUNED.field.cellSize);
     const count = this.grid.count;
     this.sortedColors = new Uint8Array(count * 4);
     for (let slot = 0; slot < count; slot++) {
       const i = this.grid.order[slot];
       this.sortedColors.set(field.colors.subarray(i * 4, i * 4 + 4), slot * 4);
+      this.sortedColors[slot * 4 + 3] = 255;
     }
     // 보이는 구를 앞쪽에 모아 다시 쓰는 버퍼다. 그 범위만 올린다.
     this.sphereAttribute = new InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(DynamicDrawUsage);
@@ -129,11 +119,7 @@ export class SphereLayer implements RenderLayer {
 
   /** 카메라 절두체 안의 구만 인스턴스 버퍼 앞쪽에 모은다. 행렬이 지난번과 같으면 그대로 둔다. */
   private cull(camera: CameraView): void {
-    const aspect = Math.max(1, this.canvas.clientWidth) / Math.max(1, this.canvas.clientHeight);
-    const matrix = mat4Multiply(
-      mat4Perspective(camera.fovY, aspect, camera.near, camera.far),
-      mat4LookAt(camera.position, camera.target, camera.up),
-    );
+    const matrix = cullMatrix(camera, this.canvas);
     if (!this.dirty && this.culling === this.lastCulling && sameMatrix(matrix, this.lastMatrix)) return;
     this.lastMatrix.set(matrix);
     this.lastCulling = this.culling;
@@ -189,9 +175,4 @@ function createQuadGeometry(): InstancedBufferGeometry {
   geometry.boundingSphere = new Sphere();
   geometry.instanceCount = 0;
   return geometry;
-}
-
-function sameMatrix(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
-  for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false;
-  return true;
 }
