@@ -2,10 +2,7 @@ import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 import { assetEntryOf, findAssetUrl } from '../lib/assets/assetUrl';
 import {
   applyOf,
-  browserStore,
   listProblem,
-  TUNING_SAVES_TO,
-  writeLocal,
   type ListParam,
   type Param,
   type Tuning,
@@ -49,15 +46,8 @@ interface LooseGui {
 
 const loose = (gui: GUI): LooseGui => gui as unknown as LooseGui;
 
-/**
- * 배포 사이트(설정 버튼 ⚙)인지. 그러면 값은 파일 대신 보는 사람의 브라우저에 저절로 기억하고(`lib/tuning/local.ts`),
- * 파일 저장·코드 기본값·원문 열기·화면 찍기 같은 개발 기능은 숨긴다 (2026-11-30 사용자 결정).
- */
-const LIVE = TUNING_SAVES_TO === 'browser';
-/** "저장된 값"을 이르는 말: 개발 서버는 tuning.json, 배포 사이트는 블로그에 올린 값 */
-const SAVED = LIVE ? '블로그 값' : '저장된 값';
-/** 바꾼 값을 브라우저에 기억하기까지 기다리는 시간 (ms, 슬라이더를 끄는 동안 너무 자주 쓰지 않게) */
-const REMEMBER_MS = 300;
+/** "저장된 값"(콘텐츠의 tuning.json)을 이르는 말 */
+const SAVED = '저장된 값';
 
 const storage = (): KeyValueStore | null => {
   try {
@@ -147,8 +137,6 @@ export class EditorPanel {
   private applying = false;
   private unsubscribeAll: (() => void) | null = null;
   private deleteArmed = 0;
-  /** 배포 사이트에서 브라우저에 기억하기를 기다리는 타이머 */
-  private rememberTimer = 0;
   /** 리소스 칸 (개발 서버에서만) */
   private readonly assets: AssetSection | null;
 
@@ -181,8 +169,6 @@ export class EditorPanel {
     this.root.setAttribute('aria-label', '셰이더 편집기');
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
     this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
-    // 배포 사이트는 셰이더 값만 바꾼다 (결정 C4).
-    this.objectTab.hidden = LIVE;
     this.modes.append(this.shaderTab, this.objectTab);
     this.objects = new ObjectsView(
       () => this.onPageChange(this.page),
@@ -202,17 +188,13 @@ export class EditorPanel {
     for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) this.flashButton.addEventListener(type, stopFlash);
     this.head.append(prev, label, next, this.flashButton, this.jump);
 
-    const revert = LIVE
-      ? button('te-action', '처음대로', '모든 값을 블로그에 올린 값으로 (기억한 값도 지운다)', () => this.tuning?.resetToSaved())
-      : button('te-action', '되돌리기', '모든 페이지를 저장된 값으로', () => this.tuning?.resetToSaved());
+    const revert = button('te-action', '되돌리기', '모든 페이지를 저장된 값으로', () => this.tuning?.resetToSaved());
     const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
       if (this.tuning && this.pageId) this.tuning.resetToDefault(this.pageId);
     });
     this.saveButton = button('te-action te-save', '저장', '이 콘텐츠의 tuning.json에 쓴다', () => void this.save());
     this.reloadButton = button('te-action', '다시 불러오기', '다시 불러와야 보이는 값을 적용한다', () => location.reload());
     this.reloadButton.hidden = true;
-    defaults.hidden = LIVE;
-    this.saveButton.hidden = LIVE;
     this.undoButton = button('te-action te-undo', '↶', '실행 취소 (Ctrl+Z)', () => this.undo());
     this.redoButton = button('te-action te-undo', '↷', '다시 하기 (Ctrl+Shift+Z, Ctrl+Y)', () => this.redo());
     const actions = el('div', 'te-actions');
@@ -221,20 +203,18 @@ export class EditorPanel {
     this.compareButton = button('te-action te-compare', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
     this.compareButton.title = `고친 값과 ${SAVED}을 번갈아 본다`;
     const shot = button('te-action', '화면 찍기', '왼쪽 화면을 메인 페이지 미리 보기 크기의 JPEG로 내려받는다', () => void this.capture('download'));
-    shot.hidden = LIVE;
     const shotLocal = button(
       'te-action',
       '미리 보기 자리에',
       '왼쪽 화면을 찍어 이 콘텐츠의 미리 보기 리소스로 로컬 시험 자리에 넣는다. 메인 페이지에서 보고 리소스 칸에서 확정한다',
       () => void this.capture('local'),
     );
-    shotLocal.hidden = LIVE;
     const tools = el('div', 'te-actions te-tools');
     tools.append(this.compareButton, shot, shotLocal);
 
     const presets = el('details', 'te-presets');
     this.presetSelect.title = '저장해 둔 프리셋 (이 브라우저에만 있다)';
-    this.presetLoad = button('te-action', '불러오기', LIVE ? '고른 프리셋의 값을 넣는다' : '고른 프리셋의 값을 넣는다 (tuning.json에 쓰려면 저장)', () => this.loadPreset());
+    this.presetLoad = button('te-action', '불러오기', '고른 프리셋의 값을 넣는다 (tuning.json에 쓰려면 저장)', () => this.loadPreset());
     this.presetDelete = button('te-action', '지우기', '고른 프리셋을 지운다 (두 번 누른다)', () => this.deletePreset());
     this.presetName.type = 'text';
     this.presetName.placeholder = '새 프리셋 이름';
@@ -246,20 +226,17 @@ export class EditorPanel {
     make.append(this.presetName, add);
     presets.append(this.presetSummary, pick, make);
 
-    this.assets = LIVE
-      ? null
-      : new AssetSection(
-          (text, error) => this.setStatus(text, error),
-          () => {
-            this.reloadButton.hidden = false;
-          },
-        );
-    this.foot.append(actions, tools, presets, ...(this.assets ? [this.assets.root] : []), this.status);
+    this.assets = new AssetSection(
+      (text, error) => this.setStatus(text, error),
+      () => {
+        this.reloadButton.hidden = false;
+      },
+    );
+    this.foot.append(actions, tools, presets, this.assets.root, this.status);
 
     this.root.append(el('div', 'te-resizer'), this.modes, this.head, this.meta, this.body, this.objects.root, this.foot);
     this.renderModes();
-    if (LIVE) this.setStatus('바꾼 값은 이 브라우저에 기억한다. 처음대로를 누르면 블로그 값으로 돌아간다.');
-    else void this.loadInfo();
+    void this.loadInfo();
   }
 
   /** 콘텐츠의 튜닝을 붙인다 (없으면 빈 패널) */
@@ -281,11 +258,6 @@ export class EditorPanel {
         if (this.compare) {
           this.compare = null;
           this.setStatus(`${SAVED}을 보다가 고쳐 A/B 비교를 끝냈다. 앞서 고친 값은 버렸다.`);
-        }
-        if (LIVE) {
-          if (applyOf(tuning.param(change.page, change.key)) === 'reload') this.reloadPending = true;
-          window.clearTimeout(this.rememberTimer);
-          this.rememberTimer = window.setTimeout(() => this.remember(), REMEMBER_MS);
         }
       });
     }
@@ -326,7 +298,7 @@ export class EditorPanel {
 
   setMode(mode: EditorMode): void {
     this.wantedMode = mode;
-    if (mode === 'objects' && (LIVE || this.objectTab.disabled)) mode = 'shader';
+    if (mode === 'objects' && this.objectTab.disabled) mode = 'shader';
     this.modeValue = mode;
     this.renderModes();
     this.objects.setActive(mode === 'objects');
@@ -356,7 +328,6 @@ export class EditorPanel {
     this.root.classList.toggle('te-mode-objects', this.modeValue === 'objects');
     this.shaderTab.classList.toggle('te-on', this.modeValue === 'shader');
     this.objectTab.classList.toggle('te-on', this.modeValue === 'objects');
-    this.modes.hidden = LIVE;
   }
 
   /** 값 하나가 바뀌었다: 앞 값을 이번 차례 묶음에 넣는다 (편집기가 스스로 바꾼 깜빡이기·A/B와 실행 취소는 빼고). */
@@ -420,7 +391,6 @@ export class EditorPanel {
     window.clearInterval(this.timer);
     this.stopFlash();
     if (this.compare) this.toggleCompare();
-    if (this.rememberTimer) this.remember();
     this.unsubscribeAll?.();
     this.unsubscribe?.();
     this.gui?.destroy();
@@ -460,7 +430,7 @@ export class EditorPanel {
       const files = el('p', 'te-files');
       for (const file of page.files) {
         const path = sourcePath(tuning.file, file);
-        if (path && !LIVE) files.append(button('te-file', file, `${path}을(를) 코드 편집기로 연다`, () => void this.openSource(path)));
+        if (path) files.append(button('te-file', file, `${path}을(를) 코드 편집기로 연다`, () => void this.openSource(path)));
         else files.append(el('span', undefined, file));
       }
       this.meta.append(files);
@@ -599,7 +569,6 @@ export class EditorPanel {
    * 목록 값 하나 (스크린 패스 체인 순서, docs/analysis/tuningEditor.md). 항목은 같은 이름의 튜닝 페이지(모듈)이고,
    * 끌어 놓기나 ▲▼로 순서를 바꾸고, ✕로 빼고, 아래 고르기로 더한다. 규칙(`check`)에 맞지 않는 순서는 넣지 않고 까닭을 보인다.
    * 모듈 이름을 누르면 그 페이지로 가고, 칸은 그 모듈의 `enabled` 값이다.
-   * 배포 사이트에서는 순서를 바꾸지 않는다 (결정 C4). 보이기와 켜기만 한다.
    */
   private addListRow(tuning: Tuning, pageId: string, key: string, param: ListParam): Row {
     const wrap = el('section', 'te-chain');
@@ -622,8 +591,7 @@ export class EditorPanel {
     adder.append(add, addButton);
     wrap.append(head, items);
     if (param.help) wrap.append(el('p', 'te-chain-help', param.help));
-    if (LIVE) wrap.append(el('p', 'te-chain-help', '순서는 개발 서버의 편집기에서 바꾼다.'));
-    else wrap.append(adder);
+    wrap.append(adder);
     this.body.append(wrap);
 
     const current = () => tuning.get(pageId, key) as string[];
@@ -658,46 +626,44 @@ export class EditorPanel {
             if (tuning.pageIds().includes(name)) this.show(name);
           });
           item.append(toggle, link);
-          if (!LIVE) {
-            const grip = el('span', 'te-chain-grip', '≡');
-            grip.title = '끌어서 순서를 바꾼다';
-            item.prepend(grip);
-            item.draggable = true;
-            item.addEventListener('dragstart', (event) => {
-              dragFrom = index;
-              event.dataTransfer?.setData('text/plain', name);
-              item.classList.add('te-dragging');
-            });
-            item.addEventListener('dragend', () => {
-              dragFrom = -1;
-              item.classList.remove('te-dragging');
-            });
-            item.addEventListener('dragover', (event) => {
-              if (dragFrom < 0) return;
-              event.preventDefault();
-              item.classList.add('te-drop');
-            });
-            item.addEventListener('dragleave', () => item.classList.remove('te-drop'));
-            item.addEventListener('drop', (event) => {
-              event.preventDefault();
-              item.classList.remove('te-drop');
-              if (dragFrom < 0 || dragFrom === index) return;
-              commit(moveItem(current(), dragFrom, index), `${labelOf(current()[dragFrom])}을(를) ${index + 1}번째로 옮겼다.`);
-            });
-            const up = button('te-row', '▲', '앞으로', () => commit(moveItem(current(), index, index - 1), `${labelOf(name)}을(를) 앞으로 옮겼다.`));
-            const down = button('te-row', '▼', '뒤로', () => commit(moveItem(current(), index, index + 1), `${labelOf(name)}을(를) 뒤로 옮겼다.`));
-            const remove = button('te-row', '✕', '체인에서 뺀다 (값은 남는다)', () =>
-              commit(
-                current().filter((n) => n !== name),
-                `${labelOf(name)}을(를) 뺐다.`,
-              ),
-            );
-            up.disabled = index === 0;
-            down.disabled = index === list.length - 1;
-            const tools = el('span', 'te-chain-tools');
-            tools.append(up, down, remove);
-            item.append(tools);
-          }
+          const grip = el('span', 'te-chain-grip', '≡');
+          grip.title = '끌어서 순서를 바꾼다';
+          item.prepend(grip);
+          item.draggable = true;
+          item.addEventListener('dragstart', (event) => {
+            dragFrom = index;
+            event.dataTransfer?.setData('text/plain', name);
+            item.classList.add('te-dragging');
+          });
+          item.addEventListener('dragend', () => {
+            dragFrom = -1;
+            item.classList.remove('te-dragging');
+          });
+          item.addEventListener('dragover', (event) => {
+            if (dragFrom < 0) return;
+            event.preventDefault();
+            item.classList.add('te-drop');
+          });
+          item.addEventListener('dragleave', () => item.classList.remove('te-drop'));
+          item.addEventListener('drop', (event) => {
+            event.preventDefault();
+            item.classList.remove('te-drop');
+            if (dragFrom < 0 || dragFrom === index) return;
+            commit(moveItem(current(), dragFrom, index), `${labelOf(current()[dragFrom])}을(를) ${index + 1}번째로 옮겼다.`);
+          });
+          const up = button('te-row', '▲', '앞으로', () => commit(moveItem(current(), index, index - 1), `${labelOf(name)}을(를) 앞으로 옮겼다.`));
+          const down = button('te-row', '▼', '뒤로', () => commit(moveItem(current(), index, index + 1), `${labelOf(name)}을(를) 뒤로 옮겼다.`));
+          const remove = button('te-row', '✕', '체인에서 뺀다 (값은 남는다)', () =>
+            commit(
+              current().filter((n) => n !== name),
+              `${labelOf(name)}을(를) 뺐다.`,
+            ),
+          );
+          up.disabled = index === 0;
+          down.disabled = index === list.length - 1;
+          const tools = el('span', 'te-chain-tools');
+          tools.append(up, down, remove);
+          item.append(tools);
           return item;
         }),
       );
@@ -748,7 +714,7 @@ export class EditorPanel {
         }
         const [toSaved, toDefault] = Array.from(actions.children) as HTMLButtonElement[];
         toSaved.hidden = !dirty;
-        toDefault.hidden = LIVE || sameAsDefault(tuning, pageId, row.key);
+        toDefault.hidden = sameAsDefault(tuning, pageId, row.key);
       }
       this.root.classList.toggle('te-inactive', !tuning.isActive(pageId));
       this.title.title = tuning.isActive(pageId) ? '' : '지금 화면에 쓰이지 않는 셰이더';
@@ -762,7 +728,6 @@ export class EditorPanel {
     this.saveButton.disabled = dirty.size === 0;
     this.undoButton.disabled = !this.history.canUndo;
     this.redoButton.disabled = !this.history.canRedo;
-    if (LIVE) this.reloadButton.hidden = !this.reloadPending;
     this.compareButton.disabled = !this.compare && dirty.size === 0;
     this.compareButton.classList.toggle('te-on', this.compare !== null);
     this.compareButton.textContent = this.compare ? `B: ${SAVED}` : 'A/B 비교';
@@ -990,20 +955,6 @@ export class EditorPanel {
       this.setStatus(`저장 실패: ${(error as Error).message}`, true);
     }
     this.refreshMarks();
-  }
-
-  /** 배포 사이트: 블로그 값과 다른 값을 이 브라우저에 기억한다. */
-  private remember(): void {
-    window.clearTimeout(this.rememberTimer);
-    this.rememberTimer = 0;
-    const tuning = this.tuning;
-    if (!tuning) return;
-    if (!writeLocal(browserStore(), tuning)) {
-      this.setStatus('이 브라우저에 기억하지 못했다 (저장소를 쓸 수 없다). 다시 불러오면 처음 값으로 돌아간다.', true);
-      return;
-    }
-    const changed = tuning.dirtyPages().length > 0;
-    this.setStatus(changed ? `${new Date().toLocaleTimeString()} 이 브라우저에 기억했다.` : '블로그 값으로 돌아갔다.');
   }
 
   private setStatus(text: string, error = false): void {
