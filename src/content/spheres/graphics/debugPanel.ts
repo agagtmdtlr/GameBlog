@@ -13,7 +13,7 @@ export interface DebugSource {
 const REFRESH_SECONDS = 0.25;
 
 /**
- * 구체 들판의 디버그 보기 (docs/analysis/spheres.md). 개발 서버에서만 화면 왼쪽 위에 뜬다.
+ * 구체 들판의 디버그 보기 (docs/analysis/spheres.md). 화면 왼쪽 위에 뜬다 (개발 서버와 배포 사이트 모두).
  * 지금 프레임 수(FPS)·프레임 시간과, 전체 인스턴스 중 컬링을 지나 그리기에 든 수를 층·모양별로 보인다.
  * `C` 키로 컬링을 켜고 끄고, `F3` 키로 패널을 숨기고 보인다.
  */
