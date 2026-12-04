@@ -2,13 +2,20 @@ import type { Environment } from '../../engine/frame';
 import type { Graphics } from '../../engine/render/graphics';
 import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
 import { FlyCamera } from './flyCamera';
+import { ShapeLayer } from './graphics/shapeLayer';
 import { SphereLayer } from './graphics/sphereLayer';
-import { buildSphereField, type SphereFieldSpec } from './objects/sphereField';
+import { buildSphereField, pickField, type SphereField, type SphereFieldSpec } from './objects/sphereField';
 import { SPHERES_TUNING, TUNED } from './tuning';
 
+/** 배치를 구(임포스터 층)와 메시 모양(인스턴싱 층)으로 나눈다. */
+export function splitField(field: SphereField): { spheres: SphereField; shapes: SphereField } {
+  return { spheres: pickField(field, (kind) => kind === 0), shapes: pickField(field, (kind) => kind !== 0) };
+}
+
 /**
- * 수십만 개의 구가 떠 있는 공간을 자유롭게 날아다니는 씬 (docs/analysis/spheres.md).
- * 구는 성운처럼 뭉친 무리와 흩어진 구로 놓이고, 카메라 시야 절두체 밖의 구는 격자 칸 단위로 걸러 그리지 않는다.
+ * 수십만 개의 구와 여러 모양이 떠 있는 공간을 자유롭게 날아다니는 씬 (docs/analysis/spheres.md).
+ * 구·정육면체·토러스·원뿔·원기둥·팔면체·토러스 매듭이 성운처럼 뭉친 무리와 흩어진 것으로 놓이고, 도형은 제 축으로 천천히 돈다.
+ * 카메라 시야 절두체 밖의 개체는 격자 칸 단위로 걸러 그리지 않는다.
  */
 export const spheresScene: SceneDefinition = {
   id: 'spheres',
@@ -28,6 +35,7 @@ export function fieldSpec(): SphereFieldSpec {
     clusterShare: f.clusterShare,
     clusterSpread: f.clusterSpread,
     radius: f.radius,
+    shapeShare: f.shapeShare,
     palette: [f.paletteA, f.paletteB, f.paletteC, f.paletteD, f.paletteE],
     scatterColor: f.scatterColor,
   };
@@ -53,16 +61,27 @@ class SpheresScene implements SceneInstance {
   // 공간 한쪽 바깥에서 가운데를 보고 시작한다.
   private readonly camera = new FlyCamera([0, 0, TUNED.field.halfSize + 40]);
   private readonly spheres: SphereLayer;
+  private readonly shapes: ShapeLayer;
+  /** 플레이한 시간 (초). 도형이 도는 각을 정한다. */
+  private time = 0;
   private readonly stopWatching: () => void;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(graphics: Graphics) {
     graphics.setSkybox(null);
-    this.spheres = new SphereLayer(buildSphereField(fieldSpec()), graphics.canvas);
+    const { spheres, shapes } = splitField(buildSphereField(fieldSpec()));
+    this.spheres = new SphereLayer(spheres, graphics.canvas);
+    this.shapes = new ShapeLayer(shapes, graphics.canvas);
     graphics.addLayer(this.spheres);
-    // 배치 값을 편집기에서 바꾸면 구를 새로 뿌린다.
-    this.stopWatching = SPHERES_TUNING.onChange(() => this.spheres.setField(buildSphereField(fieldSpec())), 'field');
-    this.debug = { camera: this.camera, spheres: this.spheres };
+    graphics.addLayer(this.shapes);
+    // 배치 값을 편집기에서 바꾸면 새로 뿌린다. 도는 빠르기(spinMax)는 다시 뿌리지 않고 다음 프레임에 보인다.
+    this.stopWatching = SPHERES_TUNING.onChange(({ key }) => {
+      if (key === 'spinMax') return;
+      const next = splitField(buildSphereField(fieldSpec()));
+      this.spheres.setField(next.spheres);
+      this.shapes.setField(next.shapes);
+    }, 'field');
+    this.debug = { camera: this.camera, spheres: this.spheres, shapes: this.shapes };
   }
 
   dispose(): void {
@@ -76,6 +95,7 @@ class SpheresScene implements SceneInstance {
 
   fixedStep(dt: number): void {
     this.camera.fixedStep(dt);
+    this.time += dt;
   }
 
   update(): void {}
@@ -83,6 +103,7 @@ class SpheresScene implements SceneInstance {
   frame(alpha: number) {
     const e = TUNED.environment;
     const view = this.camera.view(alpha, e.fovDegrees, e.far);
+    this.shapes.set(this.time);
     return {
       items: [],
       billboards: [],
