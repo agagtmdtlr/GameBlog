@@ -274,7 +274,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const applyEditorPose = (pose: CameraPose) => {
     setFar(EDITOR_FAR);
     camera.position.set(...pose.position);
-    camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
+    camera.quaternion.set(...pose.orientation);
     camera.updateMatrixWorld();
   };
   const placeCamera = (now: number) => {

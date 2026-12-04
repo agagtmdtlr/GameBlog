@@ -1,4 +1,4 @@
-import { flySpeed, framePose, lookPose, movePose, panPose, poseFromForward, type Bounds, type CameraPose, type EditScene } from '../lib/editable';
+import { flySpeed, framePose, levelPose, lookPose, movePose, panPose, poseFromForward, WORLD_UP, type Bounds, type CameraPose, type EditScene, type Vec3 } from '../lib/editable';
 
 /** 오브젝트 모드의 카메라: 콘텐츠가 정한 카메라, 편집기가 움직이는 자유 카메라 */
 export type CameraMode = 'content' | 'free';
@@ -86,7 +86,7 @@ export class FreeCamera {
     if (this.modeValue !== 'free') this.setMode('free');
     const pose = this.pose ?? this.contentPose();
     if (!pose) return false;
-    this.pose = framePose(pose, box, this.scene()?.camera?.fovY?.() ?? Math.PI / 3);
+    this.pose = this.level(framePose(pose, box, this.scene()?.camera?.fovY?.() ?? Math.PI / 3));
     this.apply();
     return true;
   }
@@ -125,13 +125,13 @@ export class FreeCamera {
       const dx = event.clientX - this.looking.x;
       const dy = event.clientY - this.looking.y;
       this.looking = { x: event.clientX, y: event.clientY };
-      this.pose = lookPose(this.pose, -dx * LOOK_PER_PIXEL, -dy * LOOK_PER_PIXEL);
+      this.pose = lookPose(this.pose, -dx * LOOK_PER_PIXEL, -dy * LOOK_PER_PIXEL, this.upAt(this.pose.position));
     } else if (this.panning) {
       const step = this.speed() * 0.002;
       const dx = event.clientX - this.panning.x;
       const dy = event.clientY - this.panning.y;
       this.panning = { x: event.clientX, y: event.clientY };
-      this.pose = panPose(this.pose, -dx * step, dy * step);
+      this.pose = this.level(panPose(this.pose, -dx * step, dy * step));
     }
     this.apply();
     return true;
@@ -160,7 +160,7 @@ export class FreeCamera {
       this.speedScale = Math.max(0.05, Math.min(20, this.speedScale * (sign < 0 ? SPEED_STEP : 1 / SPEED_STEP)));
       return `날기 빠르기 ×${this.speedScale.toFixed(2)}`;
     }
-    this.pose = movePose(this.pose, [0, 0, -sign * this.speed() * 0.15]);
+    this.pose = this.level(movePose(this.pose, [0, 0, -sign * this.speed() * 0.15], this.upAt(this.pose.position)));
     this.apply();
     return true;
   }
@@ -189,7 +189,7 @@ export class FreeCamera {
     const length = Math.hypot(...move);
     if (length === 0) return;
     const distance = (this.speed() * Math.min(seconds, 0.1)) / length;
-    this.pose = movePose(this.pose, [move[0] * distance, move[1] * distance, move[2] * distance]);
+    this.pose = this.level(movePose(this.pose, [move[0] * distance, move[1] * distance, move[2] * distance], this.upAt(this.pose.position)));
     this.apply();
   }
 
@@ -205,7 +205,17 @@ export class FreeCamera {
 
   private contentPose(): CameraPose | null {
     const current = this.scene()?.camera?.current();
-    return current ? poseFromForward(current.position, current.forward) : null;
+    return current ? poseFromForward(current.position, current.forward, this.upAt(current.position)) : null;
+  }
+
+  /** 그 점의 위쪽 기준 (콘텐츠가 정한다, 없으면 월드 +Y) */
+  private upAt(position: Vec3): Vec3 {
+    return this.scene()?.camera?.up?.(position) ?? WORLD_UP;
+  }
+
+  /** 옮긴 자리의 위쪽 기준으로 수평을 다시 맞춘다 (행성에서 날면 위가 바뀐다) */
+  private level(pose: CameraPose): CameraPose {
+    return levelPose(pose, this.upAt(pose.position));
   }
 
   /** 누른 키·끌기를 모두 놓는다 (창이 초점을 잃을 때) */
