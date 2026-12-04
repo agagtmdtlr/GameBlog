@@ -63,7 +63,7 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 |---|---|---|---|
 | `toon` | N·L을 세 단계로 끊은 음영, 빛 쪽 가장자리 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir`(필수), `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
 | `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 선 그림 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수) |
-| `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬, 계산은 `pbr` 조각), 직사광 하나 + 하늘·땅 반구 앰비언트(반사는 반사 방향, 지평선 띠) | 선형 입력, ACES·sRGB 출력 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side`, `surface`(-1 무늬 없음, `SURFACE_KINDS` 번호면 `surface` 조각 무늬가 밝기·요철·거칠기·금속성을 정함), `metersPerUnit`(1, 월드 단위 1의 미터), `opacity`(1, 1보다 작으면 반투명·프레넬로 비스듬히 불투명, 미리 곱한 알파라 반사는 불투명도에 줄지 않음), `envMap`(환경 큐브 맵, 공유 uniform 가능), `envIntensity`(0, 0보다 크면 반구 앰비언트 대신 환경 맵), `envMaxLod`(8), `map`(없음, sRGB 바탕 그림을 메시 `uv`로 읽어 선형으로 풀어 바탕색에 곱함. 텍스처의 `repeat`·`offset`은 쓰지 않으니 uv를 직접 늘린다), `mapBump`(0, 미터. 바탕 그림 밝기의 제곱근을 요철 높이로 씀), `lightMask`(없음, `{ texture, matrix }`: 월드 자리를 `matrix`로 옮긴 xy(0~1)에서 그림의 빨강 값을 읽어 직사광에 곱함, 그림 밖은 가림) |
+| `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬, 계산은 `pbr` 조각), 직사광 하나 + 하늘·땅 반구 앰비언트(반사는 반사 방향, 지평선 띠) | 선형 입력, ACES·sRGB 출력 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side`, `surface`(-1 무늬 없음, `SURFACE_KINDS` 번호면 `surface` 조각 무늬가 밝기·요철·거칠기·금속성을 정함), `metersPerUnit`(1, 월드 단위 1의 미터), `opacity`(1, 1보다 작으면 반투명·프레넬로 비스듬히 불투명, 미리 곱한 알파라 반사는 불투명도에 줄지 않음), `envMap`(환경 큐브 맵, 공유 uniform 가능), `envIntensity`(0, 0보다 크면 반구 앰비언트 대신 환경 맵), `envMaxLod`(8), `map`(없음, sRGB 바탕 그림을 메시 `uv`로 읽어 선형으로 풀어 바탕색에 곱함. 텍스처의 `repeat`·`offset`은 쓰지 않으니 uv를 직접 늘린다), `mapBump`(0, 미터. 바탕 그림 밝기의 제곱근을 요철 높이로 씀), `lightMask`(없음, `{ texture, matrix }`: 월드 자리를 `matrix`로 옮긴 xy(0~1)에서 그림의 빨강 값을 읽어 직사광에 곱함, 그림 밖은 가림), `normalMap`·`normalScale`(1), `metalRoughMap`, `alphaTest`(0), `shadow`(없음, `PbrShadow`), `occlusion`(없음, `PbrOcclusion`) (아래 "glTF 그림·그림자·하늘 가림") |
 
 - 외곽선은 인스턴싱이 아니면 `normalMatrix`로 법선을 돌려, 늘인 상자도 테두리 방향이 맞다. 인스턴싱이면 `mat3(viewMatrix) * mat3(모델)`이다. 지오메트리는 꼭짓점을 합친 부드러운 법선을 가져야 모서리에서 끊기지 않는다 (`mergeVertices` 뒤 `computeVertexNormals`).
 - 외곽선은 같은 지오메트리를 툰 메시와 함께 한 번 더 그린다. 뒷면만 그리므로(`BackSide`) 앞의 툰 메시가 가운데를 덮는다.
@@ -74,6 +74,17 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 - PBR 바탕 그림(2026-11-30 사용자 요청, 책상 나뭇결과 잡지 표지를 PBR로): `map`을 주면 `uHasMap`이 1이 되어 그림을 바탕색에 곱하고, `mapBump`가 0보다 크면 그림 밝기로 `surfaceBump`를 한 번 더 건다. `map`이 없으면 화면이 예전과 같다. `handheldView`의 정리(`dispose`)는 `uniforms.uMap` 텍스처도 버린다.
 - PBR은 법선을 모델 행렬의 역전치로 돌려 늘인 물체도 맞다. 앰비언트의 위쪽(`up`)을 줄 수 있어 행성 위에서도 쓸 수 있다. 그림자는 받지 않는다.
 - 여러 재질이 같은 값을 따라가야 하면 `{ value }` 객체 하나를 만들어 옵션에 넘긴다 (뱀의 `fade`, `flash`). 해상도는 `Vector2` 하나를 넘기고 화면 크기가 바뀔 때 그 객체를 고친다.
+
+### glTF 그림·그림자·하늘 가림 (2026-12-05, Sponza)
+
+glTF 모델을 공용 PBR로 그리려고 더했다. 모두 주지 않으면 화면이 예전과 같다.
+
+- `normalMap`: 접선 공간 노멀 맵(선형). 접선 틀은 정점 속성 없이 위치·uv의 화면 미분으로 만들고(cotangent frame), glTF 그림의 초록을 뒤집는다. `normalScale`로 세기.
+- `metalRoughMap`: glTF 금속성·거칠기 그림(초록 거칠기, 파랑 금속성)을 `roughness`·`metallic`에 곱한다.
+- `alphaTest`: 바탕 그림 알파가 이보다 작으면 버린다 (alphaMode MASK).
+- `shadow: { texture, matrix, bias?, normalBias?, texel }`: 비교 함수 단 `DepthTexture`(sampler2DShadow)를 `matrix`(월드 → 0~1)로 3 × 3 하드웨어 비교해 직사광을 가린다. 그림 밖은 가리지 않는다. 엔진 툰 셰이더의 그림자와 따로, 깊이 그림은 쓰는 쪽이 그린다.
+- `occlusion: { texture, matrices, directions, views, bias?, strength? }`: 하늘 여러 방향(최대 `PBR_OCCLUSION_VIEWS` 16)에서 그린 깊이 그림을 한 텍스처의 칸에 모으고, 방향마다 보이는지를 N·방향 무게로 평균해 하늘이 보이는 몫을 구한다. 반구 앰비언트에서는 하늘 빛에 그 몫을, 땅 빛에 그 반을 곱하고, 환경 맵이면 둘 다에 곱한다.
+- 배열 uniform(`uOcclusionMatrices[PBR_OCCLUSION_VIEWS]`)은 재질 `defines`로 길이를 넣는다. 테스트의 uniform 선언 검사가 배열도 센다.
 
 ## 조각 쓰기
 
@@ -100,6 +111,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | 엔진 툰·빌보드 (`engine/render/`) | `color` 조각 |
 | 초원 잔디·땅·텔레비전·거인 (`content/meadow/`) | `color` 조각 |
 | 행성 비눗방울 (`content/planet/`) | `color` 조각 |
+| `pbr` 스타일 (glTF 그림·그림자·하늘 가림) | Sponza 씬 (`content/sponza/graphics/sponzaLayer.ts`, 2026-12-05) |
 | `pbr` 스타일 | 메인 페이지 게임기 (`home/handheld/graphics/materials.ts`): 케이스·테두리 `plastic`, 버튼 `glossyPlastic`, 화면 렌즈 `glass` + `opacity` 0.16, 모두 해 질 녘 방 환경 맵(`envIntensity` 0.8, `createSceneEnvironment`)과 창 틈새 빛 가림 그림(`lightMask`, `windowLight.ts`, 책상·잡지도 같음). 나무 책상(`woodDesk.ts`)은 캔버스 결 그림 `map` + `mapBump`, 잡지(`deskMagazine.ts`) 표지는 표지 그림 `map`(광택 코팅, 거칠기 0.3), 옆면은 `paper` 무늬 (2026-11-30) |
 
 체스는 three.js 그림자 맵을 받으려고 내장 `MeshToonMaterial`을 쓴다 ([rules/shading.md](../rules/shading.md)의 "공용에 두지 않은 것").

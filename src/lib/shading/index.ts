@@ -13,7 +13,7 @@ export * from './materialPresets';
 export * from './uniforms';
 export { createToonMaterial, TOON_DEFAULTS, type ToonOptions } from './styles/toon/toonMaterial';
 export { createOutlineMaterial, type OutlineOptions } from './styles/outline/outlineMaterial';
-export { createPbrMaterial, pbrLookSlot, PBR_DEFAULTS, type LightMask, type PbrLookSlot, type PbrOptions } from './styles/pbr/pbrMaterial';
+export { createPbrMaterial, pbrLookSlot, PBR_DEFAULTS, PBR_OCCLUSION_VIEWS, type LightMask, type PbrLookSlot, type PbrOcclusion, type PbrOptions, type PbrShadow } from './styles/pbr/pbrMaterial';
 export { createRoomEnvironment, createSceneEnvironment, type EnvironmentMap } from './environment';
 
 export interface ShadingStyle {

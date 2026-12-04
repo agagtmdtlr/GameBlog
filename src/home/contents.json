@@ -52,6 +52,13 @@
       "hidden": true,
       "preview": { "image": "preview/tower-snake" },
       "open": { "game": "tower-snake" }
+    },
+    {
+      "title": "Sponza",
+      "added": "2026-12-05",
+      "updated": "2026-12-05T00:20",
+      "preview": { "image": "preview/sponza" },
+      "open": { "scene": "sponza" }
     }
   ]
 }

@@ -19,7 +19,8 @@ import {
 /** 저장소의 모든 GLSL 원문 (공용 조각을 쓰는지 검사한다) */
 const GLSL = import.meta.glob<string>('../../**/*.{vert,frag,glsl}', { query: '?raw', import: 'default', eager: true });
 
-const declaredUniforms = (source: string) => [...source.matchAll(/^\s*uniform\s+\w+\s+(\w+)\s*;/gm)].map((m) => m[1]).sort();
+// 배열 uniform(`uniform mat4 이름[길이];`)도 이름으로 센다.
+const declaredUniforms = (source: string) => [...source.matchAll(/^\s*uniform\s+\w+\s+(\w+)\s*(?:\[\s*\w+\s*\])?\s*;/gm)].map((m) => m[1]).sort();
 
 describe('공용 셰이더 조각', () => {
   it('#include <shading/이름> 줄을 조각으로 바꾸고 같은 조각은 한 번만 넣는다', () => {

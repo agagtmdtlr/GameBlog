@@ -1,4 +1,4 @@
-import type { BufferGeometry, Object3D } from 'three';
+import type { BufferGeometry, Object3D, WebGLRenderer } from 'three';
 import type { ScreenPass } from '../../lib/shading/post/screenPass';
 import type { CameraView, Environment, MeshKind } from '../frame';
 import type { Mat4 } from '../math';
@@ -14,6 +14,11 @@ export interface RenderLayer {
   readonly object: Object3D;
   /** 그리기 직전에 프레임마다 부른다. 자기 uniform과 인스턴스 속성을 채운다. */
   update(view: { camera: CameraView; environment: Environment }): void;
+  /**
+   * `update` 다음, 메인 패스 전에 부른다. 층이 제 렌더 타깃(그림자 깊이 그림 같은)을 먼저 그릴 때 쓴다.
+   * 그린 뒤 렌더 타깃은 아무것으로 두어도 된다 (렌더러가 메인 패스 전에 다시 정한다).
+   */
+  prepare?(renderer: WebGLRenderer): void;
   dispose?(): void;
   /**
    * 화면에 덧그리는 층(HUD 같은 것)이면 `true`. 스크린 패스(`setScreenPasses`)가 있으면 패스를 다 그린 뒤 화면에 바로 그려 왜곡되지 않는다.

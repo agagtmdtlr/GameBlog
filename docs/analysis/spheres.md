@@ -17,7 +17,7 @@
 | 자리 | 내용 |
 |---|---|
 | `index.ts` | 씬 정의, 튜닝 값 → 배치 값·조명(`fieldSpec`, `spheresEnvironment`), 배치 튜닝을 바꾸면 다시 뿌리기 |
-| `flyCamera.ts` | 나는 카메라, `FLY`(빠르기, 가속, 감도) |
+| `../common/flyCamera.ts` | 나는 카메라, `FLY`(빠르기, 가속, 감도, 가까운 면). Sponza 씬과 함께 쓰고 씬마다 값을 바꿀 수 있다 (2026-12-05 공용으로 옮김) |
 | `objects/sphereField.ts` | 구 뿌리기(`buildSphereField`). 같은 값이면 같은 배치 |
 | `graphics/sphereLayer.ts` | 컬링해 보이는 구만 인스턴스 버퍼에 모아 한 번에 그리는 `RenderLayer` |
 | `shaders/sphere.vert`, `sphere.frag` | 임포스터 구: 카메라를 보는 사각형 하나에 픽셀마다 광선-구 교차로 둥근 면·법선·깊이(`gl_FragDepth`)를 만든다. 공용 툰 조각(`shading/toon`)과 색 조각, 배경색 거리 안개 |

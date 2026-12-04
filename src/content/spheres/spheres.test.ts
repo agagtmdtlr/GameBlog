@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FlyCamera } from './flyCamera';
+import { FlyCamera } from '../common/flyCamera';
 import { fieldSpec } from './index';
 import { buildSphereField } from './objects/sphereField';
 import { SPHERES_TUNING } from './tuning';

@@ -52,10 +52,20 @@
       "bytes": 70222,
       "kind": "texture"
     },
+    "preview/sponza": {
+      "file": "d09998591fd2f2964c81e1c4d35305711b2791513fcde03ac33f5a51127d71be.jpg",
+      "bytes": 67039,
+      "kind": "texture"
+    },
     "preview/tower-snake": {
       "file": "8e8a96a77e5d2672ad962bb2e6673b4afc79210735a651b39351eedcebc9db30.jpg",
       "bytes": 87657,
       "kind": "texture"
+    },
+    "sponza/model": {
+      "file": "0bc75db81a6559eb0b512c226abd93ac74c175ed28aa1d877cda4627aa493405.glb",
+      "bytes": 21225736,
+      "kind": "model"
     }
   },
   "sources": {
@@ -63,6 +73,11 @@
       "file": "4f38d98336c3136fc14aafcba1982afc6626a6f75e6d8fcc8e61c4c70ce79f6e.png",
       "bytes": 106187,
       "name": "astronaut-source.png"
+    },
+    "sponza-source": {
+      "file": "6dadc1e9e69be09cb33a9a7daa32aaa336961175b3be691953e9b109a5ba4432.zip",
+      "bytes": 52703930,
+      "name": "sponza-source.zip"
     }
   }
 }

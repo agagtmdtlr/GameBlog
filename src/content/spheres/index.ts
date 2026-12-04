@@ -1,7 +1,7 @@
 import type { Environment } from '../../engine/frame';
 import type { Graphics } from '../../engine/render/graphics';
 import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
-import { FlyCamera } from './flyCamera';
+import { FlyCamera } from '../common/flyCamera';
 import { SphereLayer } from './graphics/sphereLayer';
 import { buildSphereField, type SphereFieldSpec } from './objects/sphereField';
 import { SPHERES_TUNING, TUNED } from './tuning';
