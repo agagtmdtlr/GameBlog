@@ -65,7 +65,7 @@
 | `changed` | 목록의 파일과 내용이 다르다. 확정하면 올라간다 |
 | `promoted` | 목록의 파일과 같다 (확정했다). `merged`이면 `main`의 목록도 같아 `--prune`이 지운다 |
 
-`--prune`은 `main`의 목록(`git show main:assets/manifest.json`)과 같은 로컬 파일만 지운다. 아직 병합하지 않은 작업의 파일은 남는다. 상태는 자리(`[브랜치]`·`[공용]`), 다른 브랜치 자리 수, 이름 꼴이 아닌 모르는 파일을 함께 보여 준다. `task:land`·`task:drop`이 그 브랜치 자리의 병합된 파일을 지우고(`pruneBranchAssets`), `task:check`는 확정 안 한 파일이 있으면 멈춘다(`branchAssetsPending`). 구조는 [analysis/gitFlow.md](gitFlow.md).
+`--prune`은 `main`의 목록(`git show main:assets/manifest.json`)과 같은 로컬 파일만 지운다. 아직 병합하지 않은 작업의 파일은 남는다. 상태는 자리(`[브랜치]`·`[공용]`), 다른 브랜치 자리 수, 이름 꼴이 아닌 모르는 파일을 함께 보여 준다. `task:enqueue`(반영됨)·`task:drop`이 그 브랜치 자리의 병합된 파일을 지우고(`pruneBranchAssets`), `task:check`는 확정 안 한 파일이 있으면 멈춘다(`branchAssetsPending`). 구조는 [analysis/gitFlow.md](gitFlow.md).
 
 ## 개발 서버
 

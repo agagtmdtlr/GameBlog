@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaOf, canSkipRetest, contentsToRefresh, testPlan } from './scope.mjs';
+import { areaOf, contentsToRefresh, testPlan } from './scope.mjs';
 
 const folders = { games: ['snake', 'game2048'], contents: ['meadow', 'common'] };
 
@@ -26,16 +26,6 @@ describe('바뀐 파일의 테스트 범위', () => {
     expect(testPlan(['src/games/snake/a.ts', 'vite.config.ts'], folders)).toEqual({ kind: 'all' });
     expect(testPlan(['tools/git/task.mjs', 'tools/assets/cli.mjs', 'docs/a.md'], folders)).toEqual({ kind: 'only', names: ['gitflow', 'shared'] });
     expect(testPlan(['tools/git/task.mjs', 'src/games/snake/a.ts'], folders)).toEqual({ kind: 'all' });
-  });
-
-  it('다시 테스트 생략 (M4)', () => {
-    expect(canSkipRetest(['src/games/snake/a.ts'], ['src/content/meadow/b.ts'], folders)).toBe(true);
-    expect(canSkipRetest(['src/games/snake/a.ts'], ['docs/x.md'], folders)).toBe(true);
-    expect(canSkipRetest(['docs/y.md'], ['docs/x.md'], folders)).toBe(true);
-    expect(canSkipRetest(['src/games/snake/a.ts'], ['src/games/snake/b.ts'], folders)).toBe(false);
-    expect(canSkipRetest(['src/games/snake/a.ts'], ['src/lib/b.ts'], folders)).toBe(false);
-    expect(canSkipRetest(['package.json'], ['docs/x.md'], folders)).toBe(false);
-    expect(canSkipRetest(['tools/git/a.mjs'], ['src/games/snake/a.ts'], folders)).toBe(false);
   });
 
   it('updated를 고치지 않은 콘텐츠', () => {

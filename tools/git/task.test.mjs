@@ -1,12 +1,14 @@
 // 병합 대기열 CLI를 임시 저장소(원래 폴더 + 맨 원격)에서 돌려 본다. 테스트·빌드는 가짜 실행기로 바꾼다.
+// 랜딩 에이전트의 rebase·충돌·대기열·배포 확인은 agent.test.mjs가 본다.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { enqueueTask } from './agent.mjs';
 import { addPromote } from './overlay.mjs';
-import { readCheck, readPreview, readPreviewQueue, readQueue, readTasks, stateDir, takeTicket, tryLock } from './state.mjs';
-import { TaskError, checkTask, dropTask, landTask, previewTask, startTask, syncTask } from './task.mjs';
+import { readCheck, readPreview, readPreviewQueue, readTasks, stateDir } from './state.mjs';
+import { TaskError, checkTask, dropTask, previewTask, startTask, syncTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'task-')));
 const remote = join(base, 'remote.git');
@@ -26,9 +28,22 @@ const commit = (root, file, text) => {
 const runs = [];
 const runner = (args, cwd) => (runs.push({ args, cwd }), 0);
 const check = (cwd, extra = {}) => checkTask({ cwd, runner, folders, assetsPending: () => [], log: quiet, ...extra });
-const land = (cwd) => landTask({ cwd, folders, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
+// 반영은 랜딩 에이전트(agent.mjs)가 한다. 배포·사이트 확인은 가짜로 바꾼다 (agent.test.mjs가 따로 본다).
+const land = (cwd) =>
+  enqueueTask({
+    cwd,
+    runner,
+    folders,
+    assetsPending: () => [],
+    watchDeploy: async () => ({ status: 'success' }),
+    checkSite: async () => ({ ok: true, problems: [], warnings: [] }),
+    siteUrl: () => 'https://example.invalid/GameBlog/',
+    checkPort: async () => false,
+    cleanupMode: 'inline',
+    pollMs: 10,
+    log: quiet,
+  });
 const start = (branch) => startTask({ branch, cwd: mainRoot, log: quiet }).path;
-const mainLog = () => git(['log', '--format=%s', 'origin/main']).split('\n');
 
 beforeAll(() => {
   git(['init', '-q', '--bare', '-b', 'main', remote], base);
@@ -73,60 +88,12 @@ describe('병합 대기열', { timeout: 60_000 }, () => {
     expect(() => check(path)).toThrow(/task:overlay/);
   });
 
-  it('land는 check가 없거나 커밋이 바뀌면 거절한다', async () => {
+  it('drop은 워크트리와 브랜치를 지운다', async () => {
     const path = start('feature/no-check');
     commit(path, 'src/content/pond/a.ts', 'two\n');
-    await expect(land(path)).rejects.toThrow(/check가 없습니다/);
-    check(path);
-    commit(path, 'src/content/pond/a.ts', 'three\n');
-    await expect(land(path)).rejects.toThrow(/check가 없습니다/);
     await dropTask({ branch: 'feature/no-check', cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
     expect(existsSync(path)).toBe(false);
     expect(git(['branch', '--list', 'feature/no-check'])).toBe('');
-  });
-
-  it('차례를 지키고, 서로 다른 폴더면 다시 테스트하지 않고 반영한다', async () => {
-    const a = start('feature/meadow-a');
-    const b = start('feature/garden-b');
-    commit(a, 'src/content/meadow/a.ts', 'two\n');
-    commit(b, 'src/content/garden/a.ts', 'two\n');
-    check(a);
-    check(b);
-    const dir = stateDir(mainRoot);
-    takeTicket(dir, 'feature/garden-b');
-    expect(await land(a)).toEqual({ waiting: 1 });
-    const result = await land(b);
-    expect(result.merge).toBe(git(['rev-parse', 'main']));
-    expect(existsSync(b)).toBe(false);
-    expect(git(['branch', '--list', 'feature/garden-b'])).toBe('');
-    // a의 check는 b가 들어오기 전 main 위였지만 garden과 meadow는 서로 다른 폴더다.
-    expect((await land(a)).merge).toBeTruthy();
-    expect(mainLog().slice(0, 2)).toEqual(["Merge branch 'feature/meadow-a'", "Merge branch 'feature/garden-b'"]);
-    expect(readQueue(dir)).toEqual([]);
-    expect(git(['rev-parse', 'main'])).toBe(git(['rev-parse', 'origin/main']));
-  });
-
-  it('잠금을 다른 작업이 쥐면 기다리라고 하고 돌아온다', async () => {
-    const path = start('feature/locked');
-    commit(path, 'src/content/pond/a.ts', 'locked\n');
-    check(path);
-    const other = tryLock(join(stateDir(mainRoot), 'lock'), { branch: 'feature/someone' });
-    expect(await land(path)).toEqual({ waiting: 'lock' });
-    other.release();
-    expect((await land(path)).merge).toBeTruthy();
-  });
-
-  it('check 뒤 함께 쓰는 코드가 main에 들어오면 check를 다시 하게 한다', async () => {
-    const e = start('fix/lib-e');
-    const f = start('fix/lib-f');
-    commit(e, 'src/lib/e.ts', 'e\n');
-    commit(f, 'src/lib/f.ts', 'f\n');
-    check(e);
-    check(f);
-    await land(f);
-    await expect(land(e)).rejects.toThrow(/task:check를 다시/);
-    check(e);
-    expect((await land(e)).merge).toBeTruthy();
   });
 
   it('sync는 main과 부딪히는 파일을 알려 주고 멈춘다', async () => {
@@ -135,8 +102,7 @@ describe('병합 대기열', { timeout: 60_000 }, () => {
     commit(g, 'docs/a.md', 'g\n');
     commit(h, 'docs/a.md', 'h\n');
     expect(syncTask({ cwd: g, log: quiet }).overlaps).toEqual([{ branch: 'fix/clash-h', files: ['docs/a.md'] }]);
-    check(g);
-    await land(g);
+    expect((await land(g)).status).toBe('landed');
     expect(() => syncTask({ cwd: h, log: quiet })).toThrow(/docs\/a\.md/);
     expect(readFileSync(join(stateDir(mainRoot), 'conflicts.log'), 'utf8')).toMatch(/fix\/clash-h sync docs\/a\.md/);
     git(['merge', '--abort'], h);
@@ -146,9 +112,8 @@ describe('병합 대기열', { timeout: 60_000 }, () => {
   it('원래 폴더의 커밋 안 한 변경이 병합과 겹치면 멈추고, 안 겹치면 둔다', async () => {
     const path = start('fix/dirty-main');
     commit(path, 'src/content/pond/a.ts', 'dirty-branch\n');
-    check(path);
     write(mainRoot, 'src/content/pond/a.ts', 'someone else\n');
-    await expect(land(path)).rejects.toThrow(/겹칩니다/);
+    expect(await land(path)).toMatchObject({ status: 'blocked', message: expect.stringMatching(/겹칩니다/) });
     git(['checkout', '--', 'src/content/pond/a.ts']);
     write(mainRoot, 'src/content/meadow/a.ts', 'someone else\n');
     expect((await land(path)).merge).toBeTruthy();

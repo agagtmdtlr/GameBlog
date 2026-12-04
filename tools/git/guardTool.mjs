@@ -3,7 +3,8 @@
 // 막는 것:
 // - `git add -A` / `--all` / `.` (다른 세션의 파일까지 담긴다)
 // - 원래 폴더(main)에서 브랜치·작업 폴더를 바꾸는 git 명령 (checkout, switch, restore, merge, rebase, reset, commit, pull, push, stash, cherry-pick, revert)
-// - GAMEBLOG_LAND= (병합 대기열만 쓰는 열쇠)
+// - GAMEBLOG_LAND=, LANDING_AGENT= (병합 대기열·랜딩 에이전트만 쓰는 열쇠)
+// - 어디서든 원격 main을 향한 git push (x:main, --all 등). 세션 환경에 LANDING_AGENT=1이 있을 때만 둔다. 반영은 npm run task:enqueue
 // - node_modules가 원래 폴더의 연결(junction)인 워크트리에서 npm install류 (원래 폴더의 패키지가 바뀐다)
 // - node_modules가 연결인 워크트리의 git worktree remove (연결을 따라가 원래 폴더의 node_modules가 지워진다)
 // - 원래 폴더 안 파일의 Edit·Write (`.assets/local/@<브랜치>/`는 제외)
@@ -17,6 +18,25 @@ import { pathToFileURL } from 'node:url';
 const MAIN_GIT = new Set(['checkout', 'switch', 'restore', 'merge', 'rebase', 'reset', 'commit', 'pull', 'push', 'stash', 'cherry-pick', 'revert']);
 const NPM_CHANGE = new Set(['install', 'i', 'add', 'ci', 'uninstall', 'remove', 'rm', 'un', 'update', 'up', 'upgrade']);
 const START = '작업은 작업 브랜치 워크트리에서 합니다: npm run task:start <feature|fix|docs/주제> (docs/analysis/gitFlow.md)';
+const ENQUEUE = 'main 반영은 랜딩 에이전트가 합니다: 작업 워크트리에서 npm run task:enqueue (docs/analysis/gitFlow.md "랜딩 에이전트")';
+
+/**
+ * git push 낱말(하위 명령 뒤)이 원격 main을 바꾸는지. `--all`·`--mirror`, 대상이 main인 refspec(`main`, `x:main`, `+HEAD:refs/heads/main`, `:main`).
+ * refspec 없는 `git push`는 지금 브랜치를 올리므로 원래 폴더(main)에서만 main이다 (그것은 원래 폴더 규칙이 막는다).
+ */
+export function pushTargetsMain(rest) {
+  if (rest.some((word) => word === '--all' || word === '--mirror')) return true;
+  const positional = [];
+  for (let i = 0; i < rest.length; i++) {
+    const word = rest[i];
+    if (word === '--repo' || word === '-o' || word === '--push-option' || word === '--receive-pack' || word === '--exec') i++;
+    else if (!word.startsWith('-')) positional.push(word);
+  }
+  return positional.slice(1).some((spec) => {
+    const target = spec.replace(/^\+/, '').split(':').pop();
+    return target === 'main' || target === 'refs/heads/main';
+  });
+}
 
 /** `/d/AgentD/x` → `D:/AgentD/x`, 따옴표 없는 경로를 cwd 기준으로 푼다 */
 export function toPath(text, cwd) {
@@ -84,7 +104,7 @@ function parseGit(words, cwd) {
  * 도구 호출을 보고 막을 이유를 돌려준다. 괜찮으면 null.
  * `mainRoot`는 원래 폴더, `isJunction(path)`는 그 경로가 연결(junction·심볼릭 링크)인지.
  */
-export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = process.cwd() }, { mainRoot, isJunction = defaultIsJunction }) {
+export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = process.cwd() }, { mainRoot, isJunction = defaultIsJunction, env = process.env }) {
   const inMain = (path) => mainRoot && isInside(mainRoot, path);
   if (tool === 'Edit' || tool === 'Write' || tool === 'NotebookEdit' || tool === 'MultiEdit') {
     const file = input.file_path ?? input.notebook_path;
@@ -100,7 +120,8 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
   }
   if (tool !== 'Bash' && tool !== 'PowerShell') return null;
   const command = String(input.command ?? '');
-  if (/\bGAMEBLOG_LAND\s*=|\$env:GAMEBLOG_LAND\b/.test(command)) return 'GAMEBLOG_LAND는 병합 대기열(npm run task:land)만 씁니다';
+  if (/\bGAMEBLOG_LAND\s*=|\$env:GAMEBLOG_LAND\b/.test(command)) return `GAMEBLOG_LAND는 병합 대기열만 씁니다. ${ENQUEUE}`;
+  if (/\bLANDING_AGENT\s*=|\$env:LANDING_AGENT\b/.test(command)) return `LANDING_AGENT는 랜딩 에이전트만 씁니다. ${ENQUEUE}`;
   let here = cwd;
   for (let words of splitCommand(command)) {
     while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words = words.slice(1);
@@ -118,7 +139,10 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
         return `git add ${rest.join(' ')}: 이 작업에서 바꾼 파일만 경로로 골라 담습니다 (다른 세션의 변경이 섞입니다)`;
       }
       if (sub && MAIN_GIT.has(sub) && inMain(dir) && !(sub === 'stash' && ['list', 'show'].includes(rest[0]))) {
-        return `원래 폴더(main)에서 git ${sub}는 하지 않습니다 (다른 세션이 쓰는 폴더입니다). 병합은 npm run task:land, ${START}`;
+        return `원래 폴더(main)에서 git ${sub}는 하지 않습니다 (다른 세션이 쓰는 폴더입니다). ${ENQUEUE}. ${START}`;
+      }
+      if (sub === 'push' && pushTargetsMain(rest) && env.LANDING_AGENT !== '1') {
+        return `기능 워크트리 세션은 main에 push하지 않습니다 (git push ${rest.join(' ')}). ${ENQUEUE}`;
       }
       if (sub === 'worktree' && rest[0] === 'remove') {
         const target = rest.slice(1).find((word) => !word.startsWith('-'));
