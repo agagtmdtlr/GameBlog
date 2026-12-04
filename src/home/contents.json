@@ -52,6 +52,13 @@
       "hidden": true,
       "preview": { "image": "preview/tower-snake" },
       "open": { "game": "tower-snake" }
+    },
+    {
+      "title": "구체 들판",
+      "added": "2026-12-04",
+      "updated": "2026-12-05T00:30",
+      "preview": { "image": "preview/spheres" },
+      "open": { "scene": "spheres" }
     }
   ]
 }

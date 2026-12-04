@@ -52,6 +52,11 @@
       "bytes": 70222,
       "kind": "texture"
     },
+    "preview/spheres": {
+      "file": "f233b222e63efed9a5c58e519f7244abd7b191c405f02091d1efd2f7659f5ca0.jpg",
+      "bytes": 95421,
+      "kind": "texture"
+    },
     "preview/tower-snake": {
       "file": "8e8a96a77e5d2672ad962bb2e6673b4afc79210735a651b39351eedcebc9db30.jpg",
       "bytes": 87657,
