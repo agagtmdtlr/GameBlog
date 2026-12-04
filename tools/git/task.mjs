@@ -3,7 +3,8 @@
 //   start <feature|fix|docs/주제>  원래 폴더에서: 최신 main으로 워크트리·브랜치·node_modules 정션 만들기
 //   sync                          워크트리에서: 최신 main을 브랜치로 병합, 의존성 비교, 겹칠 파일 미리 알림
 //   check [--allow-local]         워크트리에서: sync → 바뀐 곳 테스트 → build → 리소스·기록 확인 → 통과 기록
-//   land                          워크트리에서: 번호표·잠금 → 확인 → main에 --no-ff 병합 → push → 정리
+//   enqueue [--no-wait]           워크트리에서: 랜딩 에이전트 대기열에 넣고, 잠금이 비면 대기열을 끝까지 비운다 (agent.mjs)
+//   land                          enqueue와 같다 (옛 이름)
 //   preview [--release]           워크트리에서: 미리 보기 자리(하나, 포트 25180) 받기·기다리기·돌려주기
 //   overlay [대상 --arg … --env K=V --clear | 대상 --promote '<JSON>' | promote]   세션별 로컬 기록
 //   status                        작업·대기·잠금·자리·남은 폴더
@@ -17,15 +18,18 @@ import { branchAssetsPending, pruneBranchAssets } from '../assets/cli.mjs';
 import { assetHome } from '../assets/paths.mjs';
 import { contentFolders } from '../test/projects.mjs';
 import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
-import { canSkipRetest, contentsToRefresh, testPlan } from './scope.mjs';
+import { contentsToRefresh, testPlan } from './scope.mjs';
 import {
-  BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, leaveQueue, mainRootOf, previewOf,
-  readCheck, readJson, readPreview, readPreviewQueue, readQueue, readTasks, releasePreview, removeCheck, stateDir, takeTicket, topLevel,
+  BRANCH_PATTERN, LAND_QUEUE, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, leaveQueue, mainRootOf, previewOf,
+  readCheck, readJson, readPreview, readPreviewQueue, readQueue, readResults, readTasks, releasePreview, removeCheck, stateDir, topLevel,
   topicOf, tryGit, tryLock, updateTasks, worktreesHome, writeCheck,
 } from './state.mjs';
 
-/** main을 바꿀 때 붙이는 환경 변수. .githooks/reference-transaction이 이것 없이는 main을 못 바꾸게 한다 */
-export const LAND_ENV = { GAMEBLOG_LAND: '1' };
+/**
+ * main을 바꿀 때 붙이는 환경 변수. .githooks/reference-transaction은 GAMEBLOG_LAND 없이는 로컬 main을,
+ * .githooks/pre-push는 LANDING_AGENT 없이는 원격 main을 못 바꾸게 한다
+ */
+export const LAND_ENV = { GAMEBLOG_LAND: '1', LANDING_AGENT: '1' };
 /** 아직 반영하지 않았을 때(차례를 기다림)의 종료 코드 */
 export const EXIT_WAIT = 75;
 
@@ -44,31 +48,31 @@ const isInside = (file, dir) => {
 };
 
 /** 명령이 도는 자리: { top, mainRoot, dir, branch } */
-function context(cwd) {
+export function context(cwd) {
   const top = topLevel(cwd);
   const mainRoot = mainRootOf(cwd);
   return { top, mainRoot, dir: stateDir(cwd), branch: branchOf(top) };
 }
 
-function requireWorktree(ctx) {
+export function requireWorktree(ctx) {
   if (samePath(ctx.top, ctx.mainRoot) || !ctx.branch || ctx.branch === 'main') {
     fail('작업 브랜치 워크트리에서 돌립니다. 새 작업은 원래 폴더에서 npm run task:start -- feature/<주제>');
   }
 }
 
-const hasOrigin = (mainRoot) => tryGit(['remote', 'get-url', 'origin'], mainRoot) !== null;
-const revParse = (ref, cwd) => tryGit(['rev-parse', '--verify', '-q', `${ref}^{commit}`], cwd);
-const isAncestor = (a, b, cwd) => tryGit(['merge-base', '--is-ancestor', a, b], cwd) !== null;
-const changedFiles = (from, to, cwd) => {
+export const hasOrigin = (mainRoot) => tryGit(['remote', 'get-url', 'origin'], mainRoot) !== null;
+export const revParse = (ref, cwd) => tryGit(['rev-parse', '--verify', '-q', `${ref}^{commit}`], cwd);
+export const isAncestor = (a, b, cwd) => tryGit(['merge-base', '--is-ancestor', a, b], cwd) !== null;
+export const changedFiles = (from, to, cwd) => {
   const out = git(['diff', '--name-only', from, to], cwd);
   return out === '' ? [] : out.split('\n');
 };
-const dirtyFiles = (cwd, { untracked = true } = {}) => {
+export const dirtyFiles = (cwd, { untracked = true } = {}) => {
   const out = git(['status', '--porcelain', ...(untracked ? [] : ['--untracked-files=no'])], cwd);
   return out === '' ? [] : out.split('\n').map((line) => line.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
 };
 
-function fetchOrigin(mainRoot) {
+export function fetchOrigin(mainRoot) {
   if (!hasOrigin(mainRoot)) return;
   try {
     git(['fetch', '--quiet', 'origin'], mainRoot);
@@ -78,7 +82,7 @@ function fetchOrigin(mainRoot) {
 }
 
 /** 원래 폴더의 main을 origin/main으로 빨리 감는다 (도구 밖에서 반영된 커밋). main에 푸시 안 한 커밋이 있으면 멈춘다 */
-function catchUpMain(mainRoot) {
+export function catchUpMain(mainRoot) {
   const main = revParse('main', mainRoot);
   const origin = revParse('origin/main', mainRoot);
   if (!origin || origin === main) return main;
@@ -156,7 +160,7 @@ export function startTask({ branch, cwd = process.cwd(), now = Date.now(), log =
     tasks[branch] = { path, startedAt: now };
   });
   log(`${branch} → ${path}${linked ? ' (node_modules 정션)' : ''}`);
-  log('워크트리 경로에서 고치고 경로를 골라 커밋한 뒤 npm run task:check (백그라운드로), npm run task:land');
+  log('워크트리 경로에서 고치고 경로를 골라 커밋한 뒤 npm run task:enqueue (백그라운드로, 반영 결과까지 기다린다)');
   return { path, branch };
 }
 
@@ -212,7 +216,13 @@ function npmRunner(args, cwd) {
   return spawnSync('npm', args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' }).status;
 }
 
-/** check 알림용: main과 HEAD의 contents.json, 폴더의 게임·씬 id (index.ts의 id, 못 찾으면 폴더 이름) */
+/** 게임·씬 폴더의 id (HEAD의 index.ts에서 처음 나오는 `id: '…'`, 못 찾으면 폴더 이름). type은 'game' | 'content' */
+export function contentIdOf(type, folder, top) {
+  const source = tryGit(['show', `HEAD:src/${type === 'game' ? 'games' : 'content'}/${folder}/index.ts`], top) ?? '';
+  return /\bid:\s*['"]([^'"]+)['"]/.exec(source)?.[1] ?? folder;
+}
+
+/** check 알림용: main과 HEAD의 contents.json, 폴더의 게임·씬 id */
 function contentsLists(base, top) {
   const read = (ref) => {
     try {
@@ -221,16 +231,13 @@ function contentsLists(base, top) {
       return null;
     }
   };
-  const idOf = (type, folder) => {
-    const source = tryGit(['show', `HEAD:src/${type === 'game' ? 'games' : 'content'}/${folder}/index.ts`], top) ?? '';
-    return /\bid:\s*['"]([^'"]+)['"]/.exec(source)?.[1] ?? folder;
-  };
-  return { before: read(base), after: read('HEAD'), idOf };
+  return { before: read(base), after: read('HEAD'), idOf: (type, folder) => contentIdOf(type, folder, top) };
 }
 
 export function checkTask({
   cwd = process.cwd(),
   allowLocal = false,
+  serial = false,
   runner = npmRunner,
   folders = contentFolders(),
   assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
@@ -250,7 +257,8 @@ export function checkTask({
   if (local.length > 0 && !allowLocal) {
     fail(`이 브랜치의 리소스 시험 자리에 확정 안 한 파일이 있습니다: ${local.join(', ')}. 사용자에게 확정할지 묻고, 확정(npm run assets:promote)하거나 사용자가 남기기로 하면 --allow-local`);
   }
-  const testArgs = plan.kind === 'all' ? ['test'] : ['run', 'test:only', ...plan.names];
+  // serial: 테스트 파일을 하나씩 돌린다. 랜딩 에이전트가 쓴다 (git을 띄우는 테스트가 병렬 부하에서 시간 초과되지 않게)
+  const testArgs = [...(plan.kind === 'all' ? ['test'] : ['run', 'test:only', ...plan.names]), ...(serial ? ['--', '--no-file-parallelism'] : [])];
   log(`테스트: npm ${testArgs.join(' ')}`);
   if (runner(testArgs, ctx.top) !== 0) fail('테스트가 실패했습니다');
   log('빌드: npm run build');
@@ -260,11 +268,11 @@ export function checkTask({
   }
   const record = { branch: ctx.branch, head: revParse('HEAD', ctx.top), main: base, files, plan, at: now };
   writeCheck(ctx.dir, ctx.branch, record);
-  log(`통과: ${record.head.slice(0, 7)} (main ${base.slice(0, 7)} 위). 다음은 npm run task:land`);
+  log(`통과: ${record.head.slice(0, 7)} (main ${base.slice(0, 7)} 위)`);
   return record;
 }
 
-// ---------- land ----------
+// ---------- 병합·push (랜딩 에이전트가 잠금 안에서 부른다) ----------
 
 /** 포트에 서버가 떠 있는지 */
 export function portInUse(port, host = '127.0.0.1') {
@@ -280,17 +288,15 @@ export function portInUse(port, host = '127.0.0.1') {
   });
 }
 
-/** 잠금 안에서 main에 병합하고 푸시한다. 병합 커밋 */
-function landLocked(ctx, record, folders, log) {
+/**
+ * 잠금 안에서 브랜치를 main에 --no-ff로 병합하고 push한다 (M2). 병합 커밋을 돌려준다.
+ * 통과한 check가 지금 HEAD와 지금 main 위의 것이어야 한다 (에이전트는 rebase 바로 뒤에 check를 돌린다).
+ */
+export function mergeAndPush(ctx, log = console.log) {
   fetchOrigin(ctx.mainRoot);
   const tip = catchUpMain(ctx.mainRoot);
-  if (record.main !== tip) {
-    const theirs = changedFiles(record.main, tip, ctx.mainRoot);
-    if (!canSkipRetest(record.files, theirs, folders)) {
-      fail(`check 뒤 main에 함께 쓰는 곳이나 같은 폴더의 변경이 들어왔습니다 (${theirs.slice(0, 5).join(', ')}${theirs.length > 5 ? ' …' : ''}). npm run task:check를 다시`);
-    }
-    log(`check 뒤 들어온 main 변경이 서로 다른 곳이라 다시 테스트하지 않습니다 (${theirs.length}개 파일)`);
-  }
+  const record = readCheck(ctx.dir, ctx.branch);
+  if (!record || record.head !== revParse('HEAD', ctx.top) || record.main !== tip) fail('지금 HEAD와 main으로 통과한 check가 없습니다');
   try {
     git(['merge-tree', '--write-tree', '--no-messages', 'main', ctx.branch], ctx.mainRoot);
   } catch (error) {
@@ -321,46 +327,6 @@ function landLocked(ctx, record, folders, log) {
   return merge;
 }
 
-export async function landTask({
-  cwd = process.cwd(),
-  folders = contentFolders(),
-  checkPort = portInUse,
-  cleanupMode = 'auto',
-  log = console.log,
-} = {}) {
-  const ctx = context(cwd);
-  requireWorktree(ctx);
-  const head = revParse('HEAD', ctx.top);
-  let merge = null;
-  if (!isAncestor(head, 'main', ctx.mainRoot)) {
-    const record = readCheck(ctx.dir, ctx.branch);
-    if (!record || record.head !== head) fail('이 커밋으로 통과한 check가 없습니다. npm run task:check를 다시 (백그라운드로)');
-    const dirty = dirtyFiles(ctx.top);
-    if (dirty.length > 0) fail(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}`);
-    const ticket = takeTicket(ctx.dir, ctx.branch);
-    if (ticket.position > 0) {
-      log(`아직 반영하지 않았습니다: ${ticket.position + 1}번째 차례입니다 (앞: ${ticket.ahead.join(', ')}). 조금 뒤 npm run task:land를 다시`);
-      return { waiting: ticket.position };
-    }
-    const lock = tryLock(join(ctx.dir, 'lock'), { branch: ctx.branch });
-    if (!lock.release) {
-      log(`아직 반영하지 않았습니다: ${lock.holder?.branch ?? '다른 작업'}이 반영하는 중입니다. 조금 뒤 npm run task:land를 다시`);
-      return { waiting: 'lock' };
-    }
-    try {
-      merge = landLocked(ctx, record, folders, log);
-    } finally {
-      lock.release();
-      leaveQueue(ctx.dir, ctx.branch);
-    }
-    log(`${ctx.branch}를 main에 병합하고 푸시했습니다 (${merge.slice(0, 7)})`);
-  } else {
-    log(`${ctx.branch}는 이미 main에 들어 있습니다. 정리만 합니다`);
-  }
-  const cleaned = await cleanupTask(ctx, { checkPort, mode: cleanupMode, deleteBranch: 'merged', log });
-  return { merge, cleaned };
-}
-
 // ---------- 정리 ----------
 
 /** 워크트리와 브랜치를 지운다. 정션은 먼저 떼어 원래 폴더 node_modules를 지키고, 폴더가 쥐여 있으면 몇 번 다시 해 본다 */
@@ -389,7 +355,7 @@ export function removeWorktree(mainRoot, path, branch, { force = false, deleteBr
   return { removed, branchDeleted };
 }
 
-async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = false, log }) {
+export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = false, log }) {
   if (previewOf(ctx.dir, ctx.branch) && (await checkPort(PREVIEW_PORT))) {
     log(`미리 보기 자리(포트 ${PREVIEW_PORT})의 서버가 아직 켜져 있어 정리를 미룹니다. preview_stop 한 뒤 같은 명령을 다시`);
     return false;
@@ -543,10 +509,13 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, l
     const state = !existsSync(task.path) ? '폴더 없음 (task:drop)' : !check ? 'check 전' : check.head === head ? 'check 통과' : 'check 뒤 커밋 있음';
     log(`  ${branch}  ${task.path}  ${state}${previewOf(dir, branch) ? '  미리 보기 자리' : ''}`);
   }
-  const queue = readQueue(dir);
-  if (queue.length > 0) log(`대기: ${queue.map((ticket) => ticket.branch).join(' → ')}`);
+  const queue = readQueue(dir, LAND_QUEUE);
+  if (queue.length > 0) log(`랜딩 대기열: ${queue.map((ticket) => ticket.branch).join(' → ')}`);
   const lock = readJson(join(dir, 'lock'), null);
-  if (lock) log(`반영 중: ${lock.branch} (pid ${lock.pid}, ${new Date(lock.at).toLocaleTimeString()})`);
+  if (lock) log(`랜딩 에이전트: ${lock.branch} (pid ${lock.pid}, ${new Date(lock.at).toLocaleTimeString()}에 마지막으로 움직임)`);
+  const results = readResults(dir).slice(0, 5);
+  if (results.length > 0) log('최근 랜딩 결과:');
+  for (const result of results) log(`  ${result.branch}  ${result.status}  ${new Date(result.at).toLocaleString()}  ${result.message}`);
   const owner = readPreview(dir);
   if (!owner) log(`미리 보기 자리 (${PREVIEW_PORT}): 비었음`);
   else {
@@ -585,9 +554,13 @@ async function main(argv) {
     case 'start': return startTask({ branch: positional[0] });
     case 'sync': return syncTask();
     case 'check': return checkTask({ allowLocal: flag('--allow-local') });
-    case 'land': {
-      const result = await landTask();
-      if (result.waiting !== undefined) process.exitCode = EXIT_WAIT;
+    case 'land':
+    case 'enqueue': {
+      // agent.mjs가 이 파일을 불러 쓰므로 여기서는 동적으로 부른다.
+      const { enqueueTask } = await import('./agent.mjs');
+      const result = await enqueueTask({ wait: !flag('--no-wait') });
+      if (result.queued) process.exitCode = EXIT_WAIT;
+      else if (result.status !== 'landed') process.exitCode = 1;
       return result;
     }
     case 'preview': {
@@ -599,7 +572,7 @@ async function main(argv) {
     case 'status': return statusTask();
     case 'drop': return dropTask({ branch: positional[0], force: flag('--force') });
     default:
-      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | land | preview [--release] | overlay … | status | drop [브랜치] [--force]`);
+      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | enqueue [--no-wait] | preview [--release] | overlay … | status | drop [브랜치] [--force]`);
   }
 }
 

@@ -1,4 +1,4 @@
-// .githooks/reference-transaction: main은 GAMEBLOG_LAND=1인 git만 바꾼다.
+// .githooks: 로컬 main은 GAMEBLOG_LAND=1인 git만(reference-transaction), 원격 main은 LANDING_AGENT=1인 push만(pre-push) 바꾼다.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,5 +29,16 @@ describe('main 참조 훅', { timeout: 30_000 }, () => {
     expect(() => git(['branch', '-f', 'main', 'feature/x'])).toThrow(/병합 대기열/);
     git(['branch', '-q', 'fix/y', 'main']);
     expect(git(['log', '-1', '--format=%s', 'main'])).toBe('by land');
+  });
+
+  it('원격 main으로 가는 push는 랜딩 에이전트(LANDING_AGENT=1)만 한다 (pre-push)', () => {
+    const remote = join(base, 'remote.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]);
+    git(['remote', 'add', 'origin', remote]);
+    git(['push', '-q', 'origin', 'feature/x'], { LANDING_AGENT: '' });
+    expect(() => git(['push', '-q', 'origin', 'feature/x:main'], { LANDING_AGENT: '' })).toThrow(/랜딩 에이전트/);
+    expect(() => git(['push', '-q', '--all', 'origin'], { LANDING_AGENT: '' })).toThrow(/랜딩 에이전트/);
+    git(['push', '-q', 'origin', 'feature/x:main'], { LANDING_AGENT: '1' });
+    expect(git(['rev-parse', 'refs/remotes/origin/main'])).toBe(git(['rev-parse', 'feature/x']));
   });
 });

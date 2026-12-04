@@ -6,7 +6,7 @@
 //   preview-queue.json   미리 보기 대기 번호표
 //   conflicts.log        부딪힌 파일 기록       cleanup.log  뒷정리 기록
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 /** 작업 브랜치 이름 꼴 (CLAUDE.md "작업 흐름") */
@@ -18,8 +18,13 @@ export const BRANCH_PATTERN = /^(feature|fix|docs)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const PREVIEW_PORT = 25180;
 /** 주인의 서버가 꺼진 채 이만큼 지나면 기다리던 다음 브랜치가 넘겨받는다 */
 export const PREVIEW_IDLE_MS = 10 * 60 * 1000;
-/** land 잠금이 이보다 오래되면 주인이 죽은 것으로 본다 */
-export const LOCK_STALE_MS = 10 * 60 * 1000;
+/**
+ * land 잠금이 이보다 오래 움직이지 않으면 주인이 죽은 것으로 본다. 랜딩 에이전트는 단계마다 잠금을 고쳐 쓴다(touchLock).
+ * 한 단계(직렬 전체 테스트, 배포 기다리기)가 길 수 있어 넉넉히 둔다. 주인 pid가 죽었으면 바로 치운다
+ */
+export const LOCK_STALE_MS = 30 * 60 * 1000;
+/** 랜딩 에이전트 대기열 이름. 번호표는 시간이 지나도 버리지 않는다 (에이전트가 처리하거나 워크트리가 없어질 때까지) */
+export const LAND_QUEUE = { queue: 'land-queue', expireMs: Infinity };
 /** 다시 오지 않은 번호표를 지우는 시간 */
 export const TICKET_EXPIRE_MS = 15 * 60 * 1000;
 
@@ -147,6 +152,14 @@ export function tryLock(path, info = {}, { staleMs = LOCK_STALE_MS, now = Date.n
   return { holder: readJson(path, { busy: true }) };
 }
 
+/** 이 프로세스가 쥔 잠금의 시각(at)과 설명을 지금으로 고친다 (오래 걸리는 주인이 죽은 것으로 보이지 않게) */
+export function touchLock(path, info = {}, { now = Date.now() } = {}) {
+  const holder = readJson(path, null);
+  if (holder?.pid !== process.pid) return false;
+  writeFileSync(path, JSON.stringify({ ...holder, ...info, pid: process.pid, at: now }));
+  return true;
+}
+
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** 짧은 잠금을 잡고 fn을 돌린다 (번호표·작업 목록 고치기). timeoutMs 안에 못 잡으면 예외 */
@@ -172,13 +185,13 @@ export function withLock(path, fn, { timeoutMs = 10_000 } = {}) {
  * 번호표를 받거나(이미 있으면 갱신) 내 차례를 본다: { position, ahead } (position 0이 내 차례).
  * `queue`는 줄 이름이다: land는 'queue', 미리 보기 자리는 'preview-queue'.
  */
-export function takeTicket(dir, branch, { now = Date.now(), expireMs = TICKET_EXPIRE_MS, queue: name = 'queue' } = {}) {
+export function takeTicket(dir, branch, { now = Date.now(), expireMs = TICKET_EXPIRE_MS, queue: name = 'queue', ...extra } = {}) {
   return withLock(join(dir, `${name}.lock`), () => {
     const path = join(dir, `${name}.json`);
     const queue = readJson(path, []).filter((ticket) => ticket.branch === branch || now - ticket.seen <= expireMs);
     let mine = queue.find((ticket) => ticket.branch === branch);
-    if (mine) mine.seen = now;
-    else queue.push((mine = { branch, since: now, seen: now }));
+    if (mine) Object.assign(mine, extra, { seen: now });
+    else queue.push((mine = { ...extra, branch, since: now, seen: now }));
     writeJson(path, queue);
     const position = queue.indexOf(mine);
     return { position, ahead: queue.slice(0, position).map((ticket) => ticket.branch) };
@@ -214,6 +227,24 @@ const checkPath = (dir, branch) => join(dir, 'checks', `${branchSlug(branch)}.js
 export const readCheck = (dir, branch) => readJson(checkPath(dir, branch), null);
 export const writeCheck = (dir, branch, record) => writeJson(checkPath(dir, branch), record);
 export const removeCheck = (dir, branch) => rmSync(checkPath(dir, branch), { force: true });
+
+// ---------- 랜딩 결과 ----------
+
+const resultPath = (dir, branch) => join(dir, 'results', `${branchSlug(branch)}.json`);
+/** 랜딩 에이전트가 브랜치를 처리한 결과 { branch, status, message, … }. 없으면 null */
+export const readResult = (dir, branch) => readJson(resultPath(dir, branch), null);
+export const writeResult = (dir, branch, result) => writeJson(resultPath(dir, branch), result);
+export const removeResult = (dir, branch) => rmSync(resultPath(dir, branch), { force: true });
+/** 모든 결과, 새것부터 */
+export function readResults(dir) {
+  const folder = join(dir, 'results');
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => readJson(join(folder, name), null))
+    .filter(Boolean)
+    .sort((a, b) => b.at - a.at);
+}
 
 // ---------- 미리 보기 자리 (M7, M8) ----------
 

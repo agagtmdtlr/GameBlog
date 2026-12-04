@@ -1,6 +1,6 @@
 #!/bin/sh
-# main 브랜치는 병합 대기열(npm run task:land)만 움직인다 (docs/analysis/gitFlow.md "훅").
-# task:land는 잠금을 쥔 채 GAMEBLOG_LAND=1로 git을 부른다. 그 밖에서 refs/heads/main을 바꾸면(커밋·병합·리셋·pull) 거절한다.
+# main 브랜치는 랜딩 에이전트(npm run task:enqueue)만 움직인다 (docs/analysis/gitFlow.md "훅").
+# 에이전트는 잠금을 쥔 채 GAMEBLOG_LAND=1로 git을 부른다. 그 밖에서 refs/heads/main을 바꾸면(커밋·병합·리셋·pull) 거절한다.
 # 켜기: node tools/git/setup.mjs (core.hooksPath=.githooks). 원격 추적 가지(refs/remotes/origin/main)는 막지 않는다.
 [ "$1" = prepared ] || exit 0
 [ "$GAMEBLOG_LAND" = 1 ] && { cat >/dev/null; exit 0; }
@@ -9,7 +9,7 @@ while read -r old new ref; do
   if [ "$ref" = refs/heads/main ] && [ "$old" != "$new" ]; then blocked=1; fi
 done
 if [ -n "$blocked" ]; then
-  echo "main은 병합 대기열만 바꿉니다. 작업 브랜치 워크트리에서 npm run task:start <브랜치> → npm run task:check → npm run task:land" >&2
+  echo "main은 병합 대기열만 바꿉니다. 작업 브랜치 워크트리에서 npm run task:start <브랜치> → npm run task:enqueue" >&2
   exit 1
 fi
 exit 0

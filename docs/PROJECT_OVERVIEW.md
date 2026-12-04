@@ -58,7 +58,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 
 ## 테스트
 
-게임과 콘텐츠는 서로 독립이라 테스트를 Vitest 프로젝트로 나눠 바꾼 곳만 돌릴 수 있다 (2026-11-28 사용자 결정, `vite.config.ts`의 `test.projects`). 어느 것을 돌릴지는 `npm run task:check`가 고른다 ([analysis/gitFlow.md](analysis/gitFlow.md)).
+게임과 콘텐츠는 서로 독립이라 테스트를 Vitest 프로젝트로 나눠 바꾼 곳만 돌릴 수 있다 (2026-11-28 사용자 결정, `vite.config.ts`의 `test.projects`). 어느 것을 돌릴지는 `npm run task:check`(랜딩 에이전트도 이것을 부른다)가 고른다 ([analysis/gitFlow.md](analysis/gitFlow.md)).
 
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
