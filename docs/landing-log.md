@@ -4,3 +4,4 @@
 
 | 시각 | 브랜치 | 커밋 | 배포(CI) | 사이트 | 스크린샷 |
 |---|---|---|---|---|---|
+| 2026-12-05 08:48 | feature/landing-agent | 4b564bd | success | 정상 | .git/gameblog/landing/feature--landing-agent-4b564bd.png |
