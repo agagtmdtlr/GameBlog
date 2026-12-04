@@ -62,3 +62,21 @@ describe('FlyCamera', () => {
     expect(Math.abs(dot)).toBeLessThan(1e-9);
   });
 });
+
+describe('디버그 패널 글', () => {
+  it('FPS와 전체·층·모양별 그린 수 / 전체 수를 보인다', async () => {
+    const { formatPanel } = await import('./graphics/debugPanel');
+    const stats = (visible: number, total: number) => ({ total, visible, cellsInside: 1, cellsPartial: 2, cellsOutside: 3, ranges: 1, milliseconds: 0.5 });
+    const text = formatPanel(
+      { spheres: stats(100, 1000), shapes: stats(50, 1000), perShape: [{ name: 'cube', drawn: 50, total: 1000 }], culling: true },
+      59.94,
+      16.68,
+      20,
+    );
+    expect(text).toContain('FPS 59.9');
+    expect(text).toMatch(/all\s+150 \/\s+2,000\s+7\.5%/);
+    expect(text).toMatch(/sphere\s+100 \/\s+1,000\s+10\.0%/);
+    expect(text).toMatch(/cube\s+50 \/\s+1,000/);
+    expect(text).toContain('culling ON');
+  });
+});

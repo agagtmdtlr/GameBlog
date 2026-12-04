@@ -63,6 +63,8 @@ export class ShapeLayer implements RenderLayer {
   private readonly material: RawShaderMaterial;
   private readonly bases: BufferGeometry[];
   private batches: ShapeBatch[] = [];
+  /** 모양마다 전체 개체 수 */
+  private totals: number[] = [];
   private grid!: ChunkGrid;
   /** 칸 순서로 늘어놓은 모양 번호(0부터, `MESH_SHAPE_KINDS`)와 인스턴스 값 */
   private sortedKinds!: Uint8Array;
@@ -129,6 +131,7 @@ export class ShapeLayer implements RenderLayer {
       this.object.remove(batch.mesh);
       batch.mesh.geometry.dispose();
     }
+    this.totals = perKind;
     this.batches = this.bases.map((base, kind) => {
       const capacity = perKind[kind];
       const geometry = new InstancedBufferGeometry();
@@ -151,6 +154,11 @@ export class ShapeLayer implements RenderLayer {
     });
     this.stats.total = count;
     this.dirty = true;
+  }
+
+  /** 모양별 (이름, 이번에 그린 수, 전체 수). 디버그 패널이 읽는다. */
+  perShape(): { name: string; drawn: number; total: number }[] {
+    return MESH_SHAPE_KINDS.map((name, kind) => ({ name, drawn: this.batches[kind]?.filled ?? 0, total: this.totals[kind] ?? 0 }));
   }
 
   update({ camera, environment }: { camera: CameraView; environment: Environment }): void {
