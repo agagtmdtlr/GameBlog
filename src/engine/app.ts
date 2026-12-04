@@ -1,4 +1,5 @@
 import WebGL from 'three/addons/capabilities/WebGL.js';
+import { isEditorOpen, onEditorOpenChanged } from '../lib/editable';
 import { Input } from './input';
 import { FixedStepper } from './physics/fixedStepper';
 import { Renderer } from './render/renderer';
@@ -63,6 +64,11 @@ export class App {
     this.renderer = new Renderer(canvas, () => this.showGraphicsFailure());
     this.input = new Input(canvas);
 
+    // 편집기가 열린 동안은 마우스를 잡아 두지 않는다 (패널·화면을 눌러 고칠 수 있게). 닫으면 플레이 중일 때 다시 잡는다.
+    onEditorOpenChanged((open) => {
+      if (open) this.releasePointer();
+      else if (this.state === 'playing') this.lockPointer();
+    });
     document.addEventListener('pointerlockchange', () => {
       if (this.input.isPointerLocked) {
         this.hadPointerLock = true;
@@ -123,8 +129,21 @@ export class App {
     this.input.clear();
     this.overlay.hideScreen();
     this.canvas.focus({ preventScroll: true });
+    this.lockPointer();
+  }
+
+  /** 포인터를 잠가 마우스를 숨기고 시점을 돌린다. 편집기가 열려 있으면 잠그지 않는다 (마우스 왼쪽 끌기로 시점을 돌린다). */
+  private lockPointer(): void {
+    if (!hasFinePointer() || isEditorOpen() || this.input.isPointerLocked) return;
     // 잠금이 거부되어도(예: Esc 직후) 드래그로 시점을 돌리며 계속 플레이할 수 있다.
-    if (hasFinePointer()) this.canvas.requestPointerLock()?.catch?.(() => {});
+    this.canvas.requestPointerLock()?.catch?.(() => {});
+  }
+
+  /** 멈추지 않고 포인터 잠금만 푼다 (편집기를 열 때). */
+  private releasePointer(): void {
+    if (!this.input.isPointerLocked) return;
+    this.hadPointerLock = false;
+    document.exitPointerLock();
   }
 
   private pause(): void {
