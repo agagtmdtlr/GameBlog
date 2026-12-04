@@ -2,6 +2,7 @@ import type { Environment } from '../../engine/frame';
 import type { Graphics } from '../../engine/render/graphics';
 import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
 import { FlyCamera } from './flyCamera';
+import { DebugPanel } from './graphics/debugPanel';
 import { ShapeLayer } from './graphics/shapeLayer';
 import { SphereLayer } from './graphics/sphereLayer';
 import { buildSphereField, pickField, type SphereField, type SphereFieldSpec } from './objects/sphereField';
@@ -65,6 +66,8 @@ class SpheresScene implements SceneInstance {
   /** 플레이한 시간 (초). 도형이 도는 각을 정한다. */
   private time = 0;
   private readonly stopWatching: () => void;
+  /** 개발 서버에서만 띄우는 FPS·그린 인스턴스 수 패널 */
+  private readonly panel: DebugPanel | undefined;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(graphics: Graphics) {
@@ -82,10 +85,22 @@ class SpheresScene implements SceneInstance {
       this.shapes.setField(next.shapes);
     }, 'field');
     this.debug = { camera: this.camera, spheres: this.spheres, shapes: this.shapes };
+    if (import.meta.env.DEV) {
+      this.panel = new DebugPanel(
+        document.body,
+        () => ({ spheres: this.spheres.stats, shapes: this.shapes.stats, perShape: this.shapes.perShape(), culling: this.spheres.culling }),
+        () => {
+          const on = !this.spheres.culling;
+          this.spheres.culling = on;
+          this.shapes.culling = on;
+        },
+      );
+    }
   }
 
   dispose(): void {
     this.stopWatching();
+    this.panel?.dispose();
   }
 
   applyControls({ forward, strafe, lookX, lookY }: Controls): void {
@@ -98,7 +113,9 @@ class SpheresScene implements SceneInstance {
     this.time += dt;
   }
 
-  update(): void {}
+  update(): void {
+    this.panel?.frame();
+  }
 
   frame(alpha: number) {
     const e = TUNED.environment;

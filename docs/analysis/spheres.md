@@ -20,6 +20,7 @@
 | `index.ts` | 씬 정의, 튜닝 값 → 배치 값·조명(`fieldSpec`, `spheresEnvironment`), 배치 튜닝을 바꾸면 다시 뿌리기 |
 | `flyCamera.ts` | 나는 카메라, `FLY`(빠르기, 가속, 감도) |
 | `objects/sphereField.ts` | 모양 목록(`SHAPE_KINDS`, 0이 구), 뿌리기(`buildSphereField`: 감싸는 구·모양·자세·색과 도는 빠르기), 구와 메시 모양 나누기(`pickField`). 같은 값이면 같은 배치 |
+| `graphics/debugPanel.ts` | 디버그 패널(개발 서버 전용, 왼쪽 위): FPS·평균·최대 프레임 시간, 전체·구·모양별 그린 수 / 전체 수와 몫, 칸 안·걸침·밖, 컬링 시간. `C` 컬링 켜고 끄기, `F3` 숨기기. 글은 0.25초마다 고친다(`formatPanel`) |
 | `graphics/cullView.ts` | 두 층이 함께 쓰는 컬링 행렬(`cullMatrix`)과 통계(`CullStats`) |
 | `graphics/sphereLayer.ts` | 컬링해 보이는 구만 인스턴스 버퍼에 모아 한 번에 그리는 `RenderLayer` |
 | `graphics/shapeLayer.ts` | 메시 모양 층. 기본 지오메트리(`BASE_GEOMETRY`, three.js 지오메트리를 감싸는 구 반지름 1로 맞춤)를 모양마다 인스턴싱한다. 모든 모양을 한 격자로 컬링하고 보이는 개체를 모양별 버퍼에 나눠 모은다 (모양마다 그리기 한 번) |
@@ -37,5 +38,6 @@
 - 도는 것은 정점 셰이더만 안다. 감싸는 구는 자세와 무관하므로 컬링은 그대로 맞다. 새 모양을 더할 때는 `SHAPE_KINDS`와 `BASE_GEOMETRY`에 함께 넣는다(지오메트리는 `position`, `normal`이 있어야 한다).
 - 메시 모양은 구처럼 큰 덩어리를 통째로 복사하지 못하고 보이는 개체마다 모양별 버퍼로 옮긴다. 보이는 수가 수만이면 1ms 안팎이다.
 - 시야 끝(`far`)이 컬링 거리이기도 하다. 안개 끝(`fogFar`)을 그보다 가깝게 둬야 먼 면에서 잘리는 것이 안 보인다.
+- 디버그 패널은 화면 글이라 컨셉 규칙([rules/world.md](../rules/world.md))에 따라 설정 버튼처럼 개발 서버에서만 띄운다(`import.meta.env.DEV`). 배포 사이트에는 없다 (2026-12-05 사용자 요청). `C` 키는 엔진 조작에 쓰지 않는 키다.
 - 시작·일시 정지 안내 글은 엔진 공용 문구(행성 걷기)를 그대로 쓴다.
 - 메인 페이지 컷(`contents.json`)과 미리 보기 그림은 아직 없다.
