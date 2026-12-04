@@ -11,7 +11,7 @@
 그래픽스 작업을 글이 아니라 직접 플레이하는 공간으로 보여 주는 개인 사이트다. 내용은 그래픽과 플레이로만 전달한다 ([rules/world.md](rules/world.md)).
 
 - **메인 페이지:** 책상 위 휴대용 게임기 3D 모델의 액정에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([analysis/home.md](analysis/home.md)).
-- **3D 씬 (`?scene=`):** 작은 행성을 캐릭터로 걸어 다니는 행성 씬([analysis/planet.md](analysis/planet.md)), 잔디가 바람에 눕는 초원 씬([analysis/meadow.md](analysis/meadow.md)).
+- **3D 씬 (`?scene=`):** 작은 행성을 캐릭터로 걸어 다니는 행성 씬([analysis/planet.md](analysis/planet.md)), 잔디가 바람에 눕는 초원 씬([analysis/meadow.md](analysis/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판 씬([analysis/spheres.md](analysis/spheres.md)).
 - **미니 게임 (`?game=`):** 색칠 놀이, 2048, 뱀, 타워 뱀, 룰렛 체스 (색인의 "미니 게임").
 - **지원 환경:** PC 브라우저 우선, 모바일은 터치로 플레이 ([analysis/input.md](analysis/input.md)). WebGL2가 없으면 안내 화면.
 
@@ -46,10 +46,10 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 |---|---|
 | `src/main.ts` | 진입점: `?game=`이면 미니 게임, `?scene=`이면 엔진과 씬, 둘 다 없으면 메인 페이지. 편집기를 붙인다 |
 | `src/engine/` | 코어 엔진: 게임 루프, 입력, 물리, three.js 렌더러, 빌보드([analysis/billboard.md](analysis/billboard.md)). 어떤 씬이 있는지 모른다 |
-| `src/content/` | 씬: `planet/`, `meadow/`, 여러 씬이 쓰는 `common/`(캐릭터 [analysis/character.md](analysis/character.md), 카메라, 텔레비전 모양) |
+| `src/content/` | 씬: `planet/`, `meadow/`, `spheres/`, 여러 씬이 쓰는 `common/`(캐릭터 [analysis/character.md](analysis/character.md), 카메라, 텔레비전 모양) |
 | `src/games/` | 엔진 없는 미니 게임: `coloring/`, `game2048/`, `snake/`, `towerSnake/`, `chess/` |
 | `src/home/` | 메인 페이지 ([analysis/home.md](analysis/home.md)) |
-| `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `gridSnake/`(뱀 몸), `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)) |
+| `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `gridSnake/`(뱀 몸), `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기 ([analysis/tuningEditor.md](analysis/tuningEditor.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 |
 | `assets/` | 리소스 목록 `manifest.json` ([assets/README.md](../assets/README.md)) |
@@ -63,7 +63,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
 | 게임 폴더 이름 (`chess`, `coloring`, `game2048`, `snake`, `towerSnake`) | `src/games/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
-| 콘텐츠 폴더 이름 (`planet`, `meadow`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
+| 콘텐츠 폴더 이름 (`planet`, `meadow`, `spheres`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `engine/`, `lib/`, `home/`, `editor/`, `content/common/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
 | `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음) | `test:only`가 늘 함께 돌린다 |

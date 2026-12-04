@@ -1,0 +1,77 @@
+import type { CameraView } from '../../engine/frame';
+import { add, clamp, cross, lerp, normalize, scale, type Vec3 } from '../../engine/math';
+
+/** 날아다니는 카메라 값 */
+export const FLY = {
+  /** 앞으로 날 때의 빠르기 (단위/초) */
+  speed: 40,
+  /** 목표 빠르기를 따라가는 빠르기 (1/초). 출발·멈춤이 부드럽다. */
+  acceleration: 4,
+  /** 위아래로 볼 수 있는 가장 큰 각 (라디안) */
+  maxPitch: 1.5,
+  lookSensitivity: 0.0025,
+};
+
+/**
+ * 중력 없이 자유롭게 나는 1인칭 카메라. 위쪽은 늘 +Y이고, 바라보는 방향(위아래 각 포함)으로 날아간다.
+ * 고정 간격으로 움직이고 그리기 때는 지난 자리와 섞는다. GPU와 DOM에 의존하지 않는다.
+ */
+export class FlyCamera {
+  /** 좌우 각. 0이면 -Z를 본다. +가 왼쪽으로 돈다. */
+  yaw = 0;
+  /** 위아래 각. 0이 수평, +가 위 */
+  pitch = 0;
+  position: Vec3;
+  private previous: Vec3;
+  private velocity: Vec3 = [0, 0, 0];
+  private wish: Vec3 = [0, 0, 0];
+
+  constructor(start: Vec3) {
+    this.position = start;
+    this.previous = start;
+  }
+
+  /** 바라보는 방향 (단위 벡터) */
+  get look(): Vec3 {
+    const c = Math.cos(this.pitch);
+    return [-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c];
+  }
+
+  /** 화면 오른쪽 (수평) */
+  get right(): Vec3 {
+    return [Math.cos(this.yaw), 0, -Math.sin(this.yaw)];
+  }
+
+  /** 마우스를 아래로 움직이면 아래를 본다. */
+  applyLook(deltaX: number, deltaY: number): void {
+    this.yaw -= deltaX * FLY.lookSensitivity;
+    this.pitch = clamp(this.pitch - deltaY * FLY.lookSensitivity, -FLY.maxPitch, FLY.maxPitch);
+  }
+
+  /** 이번 프레임에 날고 싶은 방향. `forward`, `strafe`는 -1~1 (넘으면 정규화한다). */
+  steer(forward: number, strafe: number): void {
+    const direction = add(scale(this.look, forward), scale(this.right, strafe));
+    const magnitude = Math.hypot(direction[0], direction[1], direction[2]);
+    this.wish = magnitude > 1 ? scale(direction, 1 / magnitude) : direction;
+  }
+
+  fixedStep(dt: number): void {
+    const k = 1 - Math.exp(-FLY.acceleration * dt);
+    this.velocity = lerp(this.velocity, scale(this.wish, FLY.speed), k);
+    this.previous = this.position;
+    this.position = add(this.position, scale(this.velocity, dt));
+  }
+
+  /** 지난 고정 걸음과 이번 걸음 사이의 자리 */
+  interpolated(alpha: number): Vec3 {
+    return lerp(this.previous, this.position, alpha);
+  }
+
+  view(alpha: number, fovDegrees: number, far: number): CameraView {
+    const eye = this.interpolated(alpha);
+    const look = this.look;
+    // 거의 바로 위·아래를 볼 때도 위쪽이 시선과 나란하지 않게, 오른쪽과 시선으로 위쪽을 만든다.
+    const up = normalize(cross(this.right, look));
+    return { position: eye, target: add(eye, look), up, fovY: (fovDegrees * Math.PI) / 180, near: 0.1, far };
+  }
+}
