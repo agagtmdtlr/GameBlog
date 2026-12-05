@@ -18,7 +18,7 @@
 | 자리 | 내용 |
 |---|---|
 | `index.ts` | 씬 정의, 튜닝 값 → 배치 값·조명(`fieldSpec`, `spheresEnvironment`), 배치 튜닝을 바꾸면 다시 뿌리기 |
-| `../common/flyCamera.ts` | 나는 카메라, `FLY`(빠르기, 가속, 감도, 가까운 면). Sponza 씬과 함께 쓰고 씬마다 값을 바꿀 수 있다 (2026-12-05 공용으로 옮김) |
+| `../common/flyCamera.ts` | 나는 카메라, `FLY`(빠르기, Shift 배수 `boost`, 가속, 감도, 가까운 면). W·S 바라보는 쪽, A·D 옆, E·Q 곧장 위·아래 (2026-12-05). Sponza 씬과 함께 쓰고 씬마다 값을 바꿀 수 있다 (2026-12-05 공용으로 옮김) |
 | `objects/sphereField.ts` | 모양 목록(`SHAPE_KINDS`, 0이 구), 뿌리기(`buildSphereField`: 감싸는 구·모양·자세·색과 도는 빠르기), 구와 메시 모양 나누기(`pickField`). 같은 값이면 같은 배치 |
 | `graphics/debugPanel.ts` | 디버그 패널(개발 서버와 배포 사이트, 왼쪽 위): FPS·평균·최대 프레임 시간, 전체·구·모양별 그린 수 / 전체 수와 몫, 칸 안·걸침·밖, 컬링 시간. `C` 컬링 켜고 끄기, `F3` 숨기기. 글은 0.25초마다 고친다(`formatPanel`) |
 | `graphics/cullView.ts` | 두 층이 함께 쓰는 컬링 행렬(`cullMatrix`)과 통계(`CullStats`) |

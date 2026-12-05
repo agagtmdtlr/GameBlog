@@ -162,6 +162,8 @@ export class App {
     return {
       forward: Number(input.isDown('KeyW', 'ArrowUp')) - Number(input.isDown('KeyS', 'ArrowDown')) + stick.y,
       strafe: Number(input.isDown('KeyD', 'ArrowRight')) - Number(input.isDown('KeyA', 'ArrowLeft')) + stick.x,
+      rise: Number(input.isDown('KeyE')) - Number(input.isDown('KeyQ')),
+      fast: input.isDown('ShiftLeft', 'ShiftRight'),
       lookX: look.x,
       lookY: look.y,
     };

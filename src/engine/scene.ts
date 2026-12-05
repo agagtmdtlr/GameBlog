@@ -13,6 +13,10 @@ export interface Controls {
   forward: number;
   /** 오른쪽(+)·왼쪽(-) 이동 */
   strafe: number;
+  /** 위(+, E)·아래(-, Q) 이동. 나는 카메라처럼 위아래로 움직이는 씬만 쓴다 */
+  rise: number;
+  /** Shift를 누르고 있는지 (빠르게 움직이기) */
+  fast: boolean;
   /** 이번 프레임에 쌓인 시점 회전 (포인터 이동량) */
   lookX: number;
   lookY: number;

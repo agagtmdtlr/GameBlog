@@ -53,6 +53,31 @@ describe('FlyCamera', () => {
     expect(Math.abs(x)).toBeLessThan(1e-6);
   });
 
+  it('E·Q는 바라보는 방향과 상관없이 곧장 위아래로 난다', () => {
+    const camera = new FlyCamera([0, 0, 0]);
+    camera.applyLook(400, 300); // 옆 아래를 본다
+    camera.steer(0, 0, 1);
+    for (let i = 0; i < 240; i++) camera.fixedStep(1 / 120);
+    const [x, y, z] = camera.position;
+    expect(y).toBeGreaterThan(0);
+    expect(Math.hypot(x, z)).toBeLessThan(1e-9);
+    camera.steer(0, 0, -1);
+    for (let i = 0; i < 960; i++) camera.fixedStep(1 / 120);
+    expect(camera.position[1]).toBeLessThan(0);
+  });
+
+  it('Shift면 boost배 빠르게 날고, 여러 방향을 함께 눌러도 빠르기는 같다', () => {
+    const fly = (forward: number, strafe: number, rise: number, fast: boolean) => {
+      const camera = new FlyCamera([0, 0, 0]);
+      camera.steer(forward, strafe, rise, fast);
+      for (let i = 0; i < 1200; i++) camera.fixedStep(1 / 120);
+      const [x, y, z] = camera.position;
+      return Math.hypot(x, y, z);
+    };
+    expect(fly(1, 0, 0, true) / fly(1, 0, 0, false)).toBeCloseTo(3, 6);
+    expect(fly(1, 1, 1, false)).toBeCloseTo(fly(1, 0, 0, false), 6);
+  });
+
   it('위쪽은 시선과 수직이다', () => {
     const camera = new FlyCamera([0, 0, 0]);
     camera.applyLook(300, 450);
