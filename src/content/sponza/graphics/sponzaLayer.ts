@@ -10,7 +10,9 @@ import {
   MeshBasicMaterial,
   NoColorSpace,
   OrthographicCamera,
+  RedFormat,
   Sphere,
+  UnsignedByteType,
   Vector3,
   WebGLRenderTarget,
   type Material,
@@ -30,13 +32,17 @@ const SHADOW_SIZE = 4096;
 const OCCLUSION_TILE = 512;
 const OCCLUSION_GRID = 4;
 
-/** 깊이 텍스처 하나를 단 렌더 타깃. 비교 함수를 달아 셰이더가 하드웨어 비교 샘플(sampler2DShadow)로 읽는다. */
+/**
+ * 깊이 텍스처 하나를 단 렌더 타깃. 비교 함수를 달아 셰이더가 하드웨어 비교 샘플(sampler2DShadow)로 읽는다.
+ * 색은 쓰지 않지만(깊이 재질 `colorWrite: false`) three.js `WebGLRenderer`는 색 첨부 없는 타깃을 만들지 못한다
+ * (`count: 0`은 WebGPURenderer 전용, r187). 그래서 색 버퍼를 픽셀당 1바이트(R8)로 줄여 둔다: 기본 RGBA8의 1/4.
+ */
 function depthTarget(width: number, height: number): WebGLRenderTarget {
   const depth = new DepthTexture(width, height);
   depth.compareFunction = LessEqualCompare;
   depth.minFilter = LinearFilter;
   depth.magFilter = LinearFilter;
-  return new WebGLRenderTarget(width, height, { depthTexture: depth, depthBuffer: true });
+  return new WebGLRenderTarget(width, height, { depthTexture: depth, depthBuffer: true, format: RedFormat, type: UnsignedByteType });
 }
 
 /**
