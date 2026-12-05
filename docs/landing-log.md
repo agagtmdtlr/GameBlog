@@ -8,3 +8,4 @@
 | 2026-12-05 08:56 | feature/sponza | 37d7b64 | success | 정상 | .git/gameblog/landing/feature--sponza-37d7b64.png<br>.git/gameblog/landing/feature--sponza-37d7b64-1.png |
 | 2026-12-05 08:58 | feature/spheres-home-entry | e5dcfad | success | 정상 | .git/gameblog/landing/feature--spheres-home-entry-e5dcfad.png |
 | 2026-12-05 09:24 | feature/fly-camera-vertical-boost | f4a8e0e | success | 정상 | .git/gameblog/landing/feature--fly-camera-vertical-boost-f4a8e0e.png<br>.git/gameblog/landing/feature--fly-camera-vertical-boost-f4a8e0e-1.png |
+| 2026-12-05 09:31 | fix/sponza-depth-targets | 1483fec | success | 정상 | .git/gameblog/landing/fix--sponza-depth-targets-1483fec.png |
