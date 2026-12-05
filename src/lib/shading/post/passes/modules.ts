@@ -5,6 +5,7 @@ import { FILM_LOOK_PARAMS } from './filmLook/params';
 import { LENS_DISTORTION_PARAMS } from './lensDistortion/params';
 import { LENS_FLARE_PARAMS } from './lensFlare/params';
 import { BLOOM_PARAMS } from './bloom/params';
+import { SSAO_PARAMS } from './ssao/params';
 import { LIGHT_SHAFTS_PARAMS } from './lightShafts/params';
 import { WET_LENS_PARAMS } from './wetLens/params';
 
@@ -28,6 +29,15 @@ export interface PassModuleInfo extends PassTraits {
 }
 
 export const PASS_MODULES = {
+  ssao: {
+    name: 'ssao',
+    label: '둘레 빛 가림 (SSAO)',
+    kind: 'linear',
+    needsDepth: true,
+    params: SSAO_PARAMS,
+    file: 'ssao/ssao.frag',
+    standalone: true,
+  },
   depthOfField: {
     name: 'depthOfField',
     label: '피사계 심도',

@@ -6,13 +6,14 @@ import { LIGHT_SHAFTS_PARAMS } from '../../lib/shading/post/passes/lightShafts/p
 import { LENS_DISTORTION_PARAMS } from '../../lib/shading/post/passes/lensDistortion/params';
 import { WET_LENS_PARAMS } from '../../lib/shading/post/passes/wetLens/params';
 import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
+import { SSAO_PARAMS } from '../../lib/shading/post/passes/ssao/params';
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 
 /**
  * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/analysis/tuningEditor.md). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
- * 렌즈 왜곡·젖은 렌즈·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
+ * SSAO·렌즈 왜곡·젖은 렌즈·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
  */
-export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'];
+export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['ssao', 'depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'];
 
 /** 책상 소품의 기준 자리 (판 좌표: 게임기 가운데 기준 눕힌 책상 판의 x·y, 돌린 각, 크기). 책상(16 × 16) 안쪽 */
 const onDesk = (label: string, help: string, at: TransformParam['default'], axes?: TransformParam['axes']): TransformParam => ({
@@ -72,8 +73,13 @@ export const HOME_TUNING = defineTuning(
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
-        chain: passChainParam(HOME_PASS_OPTIONS, ['depthOfField', 'lightShafts']),
+        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'depthOfField', 'lightShafts']),
       },
+    },
+    ssao: {
+      label: '둘레 빛 가림 SSAO (스크린 패스)',
+      files: ['../../lib/shading/post/passes/ssao/ssao.frag'],
+      params: SSAO_PARAMS,
     },
     depthOfField: {
       label: '피사계 심도 (스크린 패스)',

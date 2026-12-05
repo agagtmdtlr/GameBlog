@@ -6,4 +6,5 @@ export * from './wetLens';
 export * from './filmLook';
 export * from './lensFlare';
 export * from './bloom';
+export * from './ssao';
 export * from './modules';
