@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FlyCamera } from '../common/flyCamera';
-import { fieldSpec, splitField } from './index';
+import { fieldSpec, splitField } from './field';
 import { MESH_SHAPE_KINDS, buildSphereField } from './objects/sphereField';
 import { SPHERES_TUNING } from './tuning';
 

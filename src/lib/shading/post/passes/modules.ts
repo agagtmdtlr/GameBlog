@@ -3,6 +3,7 @@ import { validatePassOrder, type PassTraits } from '../screenPass';
 import { DEPTH_OF_FIELD_PARAMS } from './depthOfField/params';
 import { FILM_LOOK_PARAMS } from './filmLook/params';
 import { LENS_DISTORTION_PARAMS } from './lensDistortion/params';
+import { LENS_FLARE_PARAMS } from './lensFlare/params';
 import { LIGHT_SHAFTS_PARAMS } from './lightShafts/params';
 import { WET_LENS_PARAMS } from './wetLens/params';
 
@@ -61,6 +62,14 @@ export const PASS_MODULES = {
     needsMipmaps: true,
     params: WET_LENS_PARAMS,
     file: 'wetLens/wetLens.frag',
+    standalone: true,
+  },
+  lensFlare: {
+    name: 'lensFlare',
+    label: '렌즈 플레어',
+    kind: 'linear',
+    params: LENS_FLARE_PARAMS,
+    file: 'lensFlare/lensFlare.frag',
     standalone: true,
   },
   filmLook: {

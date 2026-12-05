@@ -25,7 +25,7 @@ import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import { MESH_SHAPE_KINDS, type ShapeKind, type SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';
 import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
-import { fieldFragmentShader, fieldMaterialUniforms, updateFieldMaterialUniforms } from './fieldMaterial';
+import { FIELD_MATERIAL_LOOK, type FieldLook } from './fieldMaterial';
 
 /** 모양마다의 기본 지오메트리. 만든 뒤 감싸는 구가 원점 가운데 반지름 1이 되게 맞춘다. */
 const BASE_GEOMETRY: Record<Exclude<ShapeKind, 'sphere'>, () => BufferGeometry> = {
@@ -81,18 +81,20 @@ export class ShapeLayer implements RenderLayer {
   constructor(
     field: SphereField,
     private readonly canvas: HTMLCanvasElement,
+    /** 음영 갈래. 기본은 개체별 재질 */
+    private readonly look: FieldLook = FIELD_MATERIAL_LOOK,
   ) {
     this.material = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: shapeVert,
-      fragmentShader: fieldFragmentShader(shapeFrag),
+      fragmentShader: look.fragmentShader(shapeFrag),
       uniforms: {
         uTime: { value: 0 },
         uSpinMax: { value: 0 },
         uCameraPos: { value: new Vector3() },
         uFogColor: { value: new Vector3() },
         uFogRange: { value: new Vector2() },
-        ...fieldMaterialUniforms(),
+        ...look.uniforms(),
       },
     });
     this.bases = MESH_SHAPE_KINDS.map((kind) => unitGeometry(BASE_GEOMETRY[kind]()));
@@ -168,7 +170,7 @@ export class ShapeLayer implements RenderLayer {
     u.uCameraPos.value.fromArray(camera.position);
     u.uFogColor.value.fromArray(environment.background);
     u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    updateFieldMaterialUniforms(u, environment);
+    this.look.update(u, environment);
   }
 
   /** 절두체 안의 개체를 모양별 버퍼 앞쪽에 나눠 모은다. 행렬이 지난번과 같으면 그대로 둔다. */

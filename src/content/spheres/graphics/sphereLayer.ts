@@ -18,7 +18,7 @@ import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import type { SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';
 import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
-import { fieldFragmentShader, fieldMaterialUniforms, updateFieldMaterialUniforms } from './fieldMaterial';
+import { FIELD_MATERIAL_LOOK, type FieldLook } from './fieldMaterial';
 
 /**
  * 수십만 개의 구를 그리는 층 (docs/analysis/spheres.md).
@@ -49,18 +49,20 @@ export class SphereLayer implements RenderLayer {
   constructor(
     field: SphereField,
     private readonly canvas: HTMLCanvasElement,
+    /** 음영 갈래. 기본은 개체별 재질 */
+    private readonly look: FieldLook = FIELD_MATERIAL_LOOK,
   ) {
     this.object = new Mesh(
       createQuadGeometry(),
       new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: sphereVert,
-        fragmentShader: fieldFragmentShader(sphereFrag),
+        fragmentShader: look.fragmentShader(sphereFrag),
         uniforms: {
           uCameraPos: { value: new Vector3() },
           uFogColor: { value: new Vector3() },
           uFogRange: { value: new Vector2() },
-          ...fieldMaterialUniforms(),
+          ...look.uniforms(),
         },
       }),
     );
@@ -104,7 +106,7 @@ export class SphereLayer implements RenderLayer {
     u.uCameraPos.value.fromArray(camera.position);
     u.uFogColor.value.fromArray(environment.background);
     u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    updateFieldMaterialUniforms(u, environment);
+    this.look.update(u, environment);
   }
 
   /** 카메라 절두체 안의 구만 인스턴스 버퍼 앞쪽에 모은다. 행렬이 지난번과 같으면 그대로 둔다. */

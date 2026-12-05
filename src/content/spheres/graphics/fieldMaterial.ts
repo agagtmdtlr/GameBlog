@@ -45,3 +45,23 @@ export function updateFieldMaterialUniforms(u: Record<string, IUniform>, environ
   u.uRimEdge.value = look.rimEdge;
   u.uPatternScale.value = look.patternScale;
 }
+
+/**
+ * 구·도형 층의 음영 갈래 (docs/analysis/spheres.md). 층의 조각 셰이더에서 `#include <spheres/material>` 자리를 채우는 조각과 그 uniform이다.
+ * 조각은 `vec3 shadeFieldMaterial(int id, vec3 clusterSrgb, vec3 n, vec3 v, vec3 worldPos, vec3 localPos, vec3 localNormal)`(선형 색)을 둔다.
+ * 구체 들판은 개체별 재질(`FIELD_MATERIAL_LOOK`), 홀로그램 들판은 무지개빛 호일(`holo/`)이다.
+ */
+export interface FieldLook {
+  /** 층 조각 셰이더 원문 → 재질 조각을 넣고 공용 조각을 푼 원문 */
+  fragmentShader(source: string): string;
+  uniforms(): Record<string, IUniform>;
+  /** 프레임마다 빛과 튜닝 값을 넣는다. */
+  update(u: Record<string, IUniform>, environment: Environment): void;
+}
+
+/** 구체 들판의 개체별 재질 (툰, 플라스틱, 금속, 나무 …) */
+export const FIELD_MATERIAL_LOOK: FieldLook = {
+  fragmentShader: fieldFragmentShader,
+  uniforms: fieldMaterialUniforms,
+  update: updateFieldMaterialUniforms,
+};

@@ -5,14 +5,9 @@ import { FlyCamera } from '../common/flyCamera';
 import { DebugPanel } from './graphics/debugPanel';
 import { ShapeLayer } from './graphics/shapeLayer';
 import { SphereLayer } from './graphics/sphereLayer';
-import { FIELD_MATERIALS } from './objects/materials';
-import { buildSphereField, pickField, type SphereField, type SphereFieldSpec } from './objects/sphereField';
+import { fieldSpec, splitField } from './field';
+import { buildSphereField } from './objects/sphereField';
 import { SPHERES_TUNING, TUNED } from './tuning';
-
-/** 배치를 구(임포스터 층)와 메시 모양(인스턴싱 층)으로 나눈다. */
-export function splitField(field: SphereField): { spheres: SphereField; shapes: SphereField } {
-  return { spheres: pickField(field, (kind) => kind === 0), shapes: pickField(field, (kind) => kind !== 0) };
-}
 
 /**
  * 수십만 개의 구와 여러 모양이 떠 있는 공간을 자유롭게 날아다니는 씬 (docs/analysis/spheres.md).
@@ -25,24 +20,6 @@ export const spheresScene: SceneDefinition = {
     return new SpheresScene(graphics);
   },
 };
-
-/** 튜닝 `field` 페이지의 값을 배치 값으로 */
-export function fieldSpec(): SphereFieldSpec {
-  const f = TUNED.field;
-  return {
-    count: f.count,
-    seed: f.seed,
-    halfSize: f.halfSize,
-    clusterCount: f.clusterCount,
-    clusterShare: f.clusterShare,
-    clusterSpread: f.clusterSpread,
-    radius: f.radius,
-    shapeShare: f.shapeShare,
-    palette: [f.paletteA, f.paletteB, f.paletteC, f.paletteD, f.paletteE],
-    scatterColor: f.scatterColor,
-    materialWeights: FIELD_MATERIALS.map((material) => TUNED.materials[material.id]),
-  };
-}
 
 /** 튜닝 `environment` 페이지의 값으로 만든 조명·안개 */
 export function spheresEnvironment(): Environment {
