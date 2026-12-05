@@ -78,7 +78,7 @@ interface ScreenPass {
 체인의 순서와 들어가는 모듈은 콘텐츠 튜닝의 목록 값 `post.chain`이 정한다 (결정 C3). 콘텐츠는 그 목록으로 `ScreenPassList.update`를 불러 모듈 배열을 얻고, `post.chain`이 바뀌면(편집기) 다시 불러 체인에 넘긴다.
 
 - **넣을 수 있는 모듈:** 콘텐츠가 `passChainParam(options, defaults)`의 `options`로 밝힌다. 튜닝에는 `options`의 모든 모듈 페이지를 미리 두고, 체인에 없는 페이지는 `setActive(false)`로 꺼짐을 보인다.
-- **혼자 도는 모듈 (`standalone`):** 렌즈 왜곡, 젖은 렌즈, 렌즈 플레어, 블룸, 필름 룩. 튜닝 값만으로 만들고(`standalonePassFactories`), 시각은 `ScreenPassList.tick({ clock, scene })`이 넣는다 (필름 룩 `setClock` ← `clock`, 젖은 렌즈 `setTime` ← `scene`, 없으면 `clock`). 어느 콘텐츠에나 더할 수 있다 (결정 C7).
+- **혼자 도는 모듈 (`standalone`):** SSAO, 렌즈 왜곡, 젖은 렌즈, 렌즈 플레어, 블룸, 필름 룩. 튜닝 값만으로 만들고(`standalonePassFactories`), 시각은 `ScreenPassList.tick({ clock, scene })`이 넣는다 (필름 룩 `setClock` ← `clock`, 젖은 렌즈 `setTime` ← `scene`, 없으면 `clock`). 어느 콘텐츠에나 더할 수 있다 (결정 C7).
 - **콘텐츠가 먹이는 모듈:** 피사계 심도(매 프레임 `setFocus`), 빛줄기(빛 상자·가림 그림). 콘텐츠가 만드는 함수를 넘기고, 매 프레임 `list.get('depthOfField')`로 찾아 값을 넣는다 (빠져 있으면 `undefined`).
 - **소유:** 메인 페이지는 `new ScreenPassList(…, true)`로 빠진 모듈을 목록이 지운다. 초원(엔진)은 `false`로 잊기만 하고, 엔진 `setScreenPasses`가 지운다. 다시 들어오면 새로 만든다.
 - **순서 검사:** `validatePassOrder`는 만든 모듈이 아니어도 성질(`PassTraits`)만 있으면 검사하고, 같은 **이름**을 두 번 넣지 못하게 한다. 튜닝 목록 값은 `passOrderProblem`(모듈 목록의 성질로 검사)을 `check`로 쓰므로 규칙을 어긴 순서는 저장 파일에서도 받지 않고 기본 순서를 쓴다.
@@ -86,7 +86,7 @@ interface ScreenPass {
 | 콘텐츠 | `options` | 처음 순서 |
 |---|---|---|
 | 초원 | `lensDistortion`, `wetLens`, `filmLook` | 같음 |
-| 메인 페이지 | `depthOfField`, `lightShafts`, `lensDistortion`, `wetLens`, `filmLook` | `depthOfField`, `lightShafts` |
+| 메인 페이지 | `ssao`, `depthOfField`, `lightShafts`, `lensDistortion`, `wetLens`, `filmLook` | `ssao`, `depthOfField`, `lightShafts` |
 | 홀로그램 들판 | `lensFlare`, `bloom`, `lensDistortion`, `filmLook` | `lensFlare`, `bloom` |
 
 ### 쓰는 법
@@ -106,6 +106,7 @@ chain.end(renderer, camera);
 
 | 모듈 | 종류·성질 | 콘텐츠가 넣는 것 | 쓰는 곳 |
 |---|---|---|---|
+| `ssao` | linear, `needsDepth` | 없음 (2026-12-05). 깊이로 뷰 공간 자리·면 법선(좌우·위아래 중 깊이 차이 작은 이웃)을 되살려 법선 쪽 반구에 `samples`개 표본(4 × 4 픽셀마다 도는 각) → 가림 그림(R8, 화면 크기) → 깊이를 따르는 4 × 4 흐림으로 고르며 입력 선형 RGB에 곱하기. `radius`·`bias`는 월드 단위라 콘텐츠 크기에 맞춘다. 흐림·빛 더하기 모듈보다 앞에 둔다 | 메인 페이지 |
 | `depthOfField` | linear, `needsDepth` | 매 프레임 `setFocus(near, far)`(선명한 구간, 시선 방향 거리), `setBlurScale` | 메인 페이지 |
 | `lightShafts` | linear, `needsDepth` | 만들 때 빛 상자(`box` 물체 좌표의 `min`~`max`), 빛 가림 그림과 행렬, 빛 색(선형) | 메인 페이지 |
 | `lensDistortion` | linear, `warps` | 없음 (`lensSourceScale`로 같은 휨을 CPU에서 계산할 수 있다) | 초원 |
@@ -119,7 +120,7 @@ chain.end(renderer, camera);
 | 콘텐츠 | 체인 | 자리 |
 |---|---|---|
 | 초원 | 튜닝 `post.chain` (처음 `[lensDistortion, wetLens, filmLook]`) | `content/meadow/graphics/screenPasses.ts`(`MeadowScreenPasses.passes`·`watch`), 엔진 `setScreenPasses` ([meadow.md](meadow.md)) |
-| 메인 페이지 | 튜닝 `post.chain` (처음 `[depthOfField, lightShafts]`) | `home/handheld/graphics/screenPasses.ts`, 체인 직접 `setPasses` ([home.md](home.md)) |
+| 메인 페이지 | 튜닝 `post.chain` (처음 `[ssao, depthOfField, lightShafts]`) | `home/handheld/graphics/screenPasses.ts`, 체인 직접 `setPasses` ([home.md](home.md)) |
 | 홀로그램 들판 | 튜닝 `post.chain` (처음 `[lensFlare, bloom]`) | `content/spheres/holo/index.ts`, 엔진 `setScreenPasses` ([spheres.md](spheres.md)) |
 
 ## 새 모듈 추가
