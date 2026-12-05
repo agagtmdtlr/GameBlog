@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../../engine/math';
 import { createRandom } from '../../../engine/random';
+import { materialPicker } from './materials';
 
 /**
  * 들판에 놓이는 모양. `sphere`는 임포스터로 그리고 나머지는 메시를 인스턴싱해 그린다 (`graphics/`).
@@ -29,6 +30,8 @@ export interface SphereFieldSpec {
   palette: readonly Vec3[];
   /** 흩어진 것의 색 (sRGB 0~1) */
   scatterColor: Vec3;
+  /** 재질마다 고를 비중 (`FIELD_MATERIALS` 순서). 없으면 모두 툰 */
+  materialWeights?: readonly number[];
 }
 
 /** 만들어진 배치. 순서는 의미가 없다. */
@@ -41,6 +44,8 @@ export interface SphereField {
   rotations: Float32Array;
   /** 개체마다 (r, g, b, 도는 빠르기) 바이트. 색은 sRGB, 도는 빠르기는 0~255가 -최대~+최대 */
   colors: Uint8Array;
+  /** 개체마다 재질 번호 (`FIELD_MATERIALS`) */
+  materials: Uint8Array;
 }
 
 /**
@@ -71,7 +76,12 @@ export function buildSphereField(spec: SphereFieldSpec): SphereField {
   const kinds = new Uint8Array(count);
   const rotations = new Float32Array(count * 4);
   const colors = new Uint8Array(count * 4);
+  const materials = new Uint8Array(count);
+  // 재질은 따로 둔 난수 줄기로 고른다: 비중을 바꿔도 자리·모양·색은 그대로다.
+  const materialRandom = createRandom(spec.seed ^ 0x5eed);
+  const pickMaterial = materialPicker(spec.materialWeights ?? [1]);
   for (let i = 0; i < count; i++) {
+    materials[i] = pickMaterial(materialRandom());
     let position: Vec3;
     let color: Vec3;
     if (clusters.length > 0 && random() < spec.clusterShare) {
@@ -112,7 +122,7 @@ export function buildSphereField(spec: SphereFieldSpec): SphereField {
     colors[i * 4 + 2] = Math.round(Math.min(1, color[2] * shade) * 255);
     colors[i * 4 + 3] = Math.floor(random() * 256);
   }
-  return { bounds, kinds, rotations, colors };
+  return { bounds, kinds, rotations, colors, materials };
 }
 
 /** 배치에서 `keep`에 드는 개체만 뽑는다 (순서 유지). 구 층과 메시 층에 나눠 줄 때 쓴다. */
@@ -124,6 +134,7 @@ export function pickField(field: SphereField, keep: (kind: number) => boolean): 
     kinds: new Uint8Array(n),
     rotations: new Float32Array(n * 4),
     colors: new Uint8Array(n * 4),
+    materials: new Uint8Array(n),
   };
   let k = 0;
   for (let i = 0; i < field.kinds.length; i++) {
@@ -132,6 +143,7 @@ export function pickField(field: SphereField, keep: (kind: number) => boolean): 
     out.rotations.set(field.rotations.subarray(i * 4, i * 4 + 4), k * 4);
     out.colors.set(field.colors.subarray(i * 4, i * 4 + 4), k * 4);
     out.kinds[k] = field.kinds[i];
+    out.materials[k] = field.materials[i];
     k++;
   }
   return out;

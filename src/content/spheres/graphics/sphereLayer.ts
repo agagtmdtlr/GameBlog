@@ -13,13 +13,12 @@ import {
 import sphereVert from '../shaders/sphere.vert?raw';
 import sphereFrag from '../shaders/sphere.frag?raw';
 import type { CameraView, Environment } from '../../../engine/frame';
-import { normalize } from '../../../engine/math';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
-import { resolveShading } from '../../../lib/shading';
 import type { SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';
 import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
+import { fieldFragmentShader, fieldMaterialUniforms, updateFieldMaterialUniforms } from './fieldMaterial';
 
 /**
  * 수십만 개의 구를 그리는 층 (docs/analysis/spheres.md).
@@ -37,8 +36,10 @@ export class SphereLayer implements RenderLayer {
   private grid!: ChunkGrid;
   /** 칸 순서로 늘어놓은 구와 색 (원본) */
   private sortedColors!: Uint8Array;
+  private sortedMaterials!: Uint8Array;
   private sphereAttribute!: InstancedBufferAttribute;
   private colorAttribute!: InstancedBufferAttribute;
+  private materialAttribute!: InstancedBufferAttribute;
   private readonly frustum = new Frustum();
   private readonly ranges = new VisibleRanges();
   private readonly lastMatrix = new Float32Array(16);
@@ -54,19 +55,12 @@ export class SphereLayer implements RenderLayer {
       new RawShaderMaterial({
         glslVersion: GLSL3,
         vertexShader: sphereVert,
-        fragmentShader: resolveShading(sphereFrag),
+        fragmentShader: fieldFragmentShader(sphereFrag),
         uniforms: {
           uCameraPos: { value: new Vector3() },
-          uLightDir: { value: new Vector3() },
-          uLightColor: { value: new Vector3() },
-          uSkyColor: { value: new Vector3() },
-          uGroundColor: { value: new Vector3() },
           uFogColor: { value: new Vector3() },
           uFogRange: { value: new Vector2() },
-          uToonEdges: { value: new Vector2() },
-          uToonLevels: { value: new Vector3() },
-          uRim: { value: 0 },
-          uRimEdge: { value: 0 },
+          ...fieldMaterialUniforms(),
         },
       }),
     );
@@ -79,19 +73,23 @@ export class SphereLayer implements RenderLayer {
     this.grid = new ChunkGrid(field.bounds, TUNED.field.cellSize);
     const count = this.grid.count;
     this.sortedColors = new Uint8Array(count * 4);
+    this.sortedMaterials = new Uint8Array(count);
     for (let slot = 0; slot < count; slot++) {
       const i = this.grid.order[slot];
+      this.sortedMaterials[slot] = field.materials[i];
       this.sortedColors.set(field.colors.subarray(i * 4, i * 4 + 4), slot * 4);
       this.sortedColors[slot * 4 + 3] = 255;
     }
     // 보이는 구를 앞쪽에 모아 다시 쓰는 버퍼다. 그 범위만 올린다.
     this.sphereAttribute = new InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(DynamicDrawUsage);
     this.colorAttribute = new InstancedBufferAttribute(new Uint8Array(count * 4), 4, true).setUsage(DynamicDrawUsage);
+    this.materialAttribute = new InstancedBufferAttribute(new Uint8Array(count), 1, false).setUsage(DynamicDrawUsage);
     // 크기가 바뀌므로 지오메트리째 새로 만들고 옛 GPU 버퍼는 지운다.
     const previous = this.object.geometry;
     const geometry = createQuadGeometry();
     geometry.setAttribute('aSphere', this.sphereAttribute);
     geometry.setAttribute('aColor', this.colorAttribute);
+    geometry.setAttribute('aMaterial', this.materialAttribute);
     geometry.instanceCount = 0;
     this.object.geometry = geometry;
     previous.dispose();
@@ -104,17 +102,9 @@ export class SphereLayer implements RenderLayer {
 
     const u = this.object.material.uniforms;
     u.uCameraPos.value.fromArray(camera.position);
-    u.uLightDir.value.fromArray(normalize(environment.lightDirection));
-    u.uLightColor.value.fromArray(environment.lightColor);
-    u.uSkyColor.value.fromArray(environment.skyColor);
-    u.uGroundColor.value.fromArray(environment.groundColor);
     u.uFogColor.value.fromArray(environment.background);
     u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    const sphere = TUNED.sphere;
-    u.uToonEdges.value.fromArray(sphere.toonEdges);
-    u.uToonLevels.value.fromArray(sphere.toonLevels);
-    u.uRim.value = sphere.rim;
-    u.uRimEdge.value = sphere.rimEdge;
+    updateFieldMaterialUniforms(u, environment);
   }
 
   /** 카메라 절두체 안의 구만 인스턴스 버퍼 앞쪽에 모은다. 행렬이 지난번과 같으면 그대로 둔다. */
@@ -136,6 +126,7 @@ export class SphereLayer implements RenderLayer {
 
     const spheres = this.sphereAttribute.array as Float32Array;
     const colors = this.colorAttribute.array as Uint8Array;
+    const materials = this.materialAttribute.array as Uint8Array;
     const source = this.grid.spheres;
     let offset = 0;
     for (let r = 0; r < ranges.length; r++) {
@@ -143,11 +134,12 @@ export class SphereLayer implements RenderLayer {
       const end = start + ranges.counts[r] * 4;
       spheres.set(source.subarray(start, end), offset);
       colors.set(this.sortedColors.subarray(start, end), offset);
+      materials.set(this.sortedMaterials.subarray(start / 4, end / 4), offset / 4);
       offset = offset + end - start;
     }
-    for (const attribute of [this.sphereAttribute, this.colorAttribute]) {
+    for (const attribute of [this.sphereAttribute, this.colorAttribute, this.materialAttribute]) {
       attribute.clearUpdateRanges();
-      if (offset > 0) attribute.addUpdateRange(0, offset);
+      if (offset > 0) attribute.addUpdateRange(0, (offset / 4) * attribute.itemSize);
       attribute.needsUpdate = true;
     }
     this.object.geometry.instanceCount = ranges.total;

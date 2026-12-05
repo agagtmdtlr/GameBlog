@@ -105,3 +105,34 @@ describe('디버그 패널 글', () => {
     expect(text).toContain('culling ON');
   });
 });
+
+describe('재질', () => {
+  it('재질 표는 툰 하나와 공용 프리셋 PBR이고, 셰이더 표 크기와 같다', async () => {
+    const { FIELD_MATERIALS, materialTable } = await import('./objects/materials');
+    const table = materialTable();
+    expect(table).toHaveLength(FIELD_MATERIALS.length);
+    expect(table[0].params[2]).toBe(-2);
+    for (const row of table.slice(1)) expect(row.params[2]).toBeGreaterThanOrEqual(-1);
+    const glsl = (await import('./shaders/material.glsl?raw')).default;
+    expect(glsl).toContain(`#define FIELD_MATERIAL_COUNT ${FIELD_MATERIALS.length}`);
+  });
+
+  it('비중대로 고르고, 비중을 바꿔도 자리·모양은 그대로다', async () => {
+    const { FIELD_MATERIALS, materialPicker } = await import('./objects/materials');
+    const pick = materialPicker([0, 1, 0, 3]);
+    expect(pick(0)).toBe(1);
+    expect(pick(0.3)).toBe(3);
+    expect(materialPicker([0, 0])(0.5)).toBe(0);
+
+    const even = buildSphereField({ ...fieldSpec(), count: 9000, materialWeights: FIELD_MATERIALS.map(() => 1) });
+    const perMaterial = new Array(FIELD_MATERIALS.length).fill(0);
+    for (const m of even.materials) perMaterial[m]++;
+    for (const n of perMaterial) expect(n).toBeGreaterThan(800);
+
+    const goldOnly = buildSphereField({ ...fieldSpec(), count: 9000, materialWeights: FIELD_MATERIALS.map((m) => (m.id === 'gold' ? 1 : 0)) });
+    expect(goldOnly.bounds).toEqual(even.bounds);
+    expect(goldOnly.kinds).toEqual(even.kinds);
+    const gold = FIELD_MATERIALS.findIndex((m) => m.id === 'gold');
+    expect(goldOnly.materials.every((m) => m === gold)).toBe(true);
+  });
+});

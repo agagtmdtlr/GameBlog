@@ -5,6 +5,7 @@
 in vec2 position; // 사각형 모서리 -1~1
 in vec4 aSphere;  // 가운데 xyz, 반지름 (인스턴스)
 in vec4 aColor;   // sRGB 색 (인스턴스, 바이트 정규화)
+in float aMaterial; // 재질 번호 (인스턴스, objects/materials.ts)
 
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
@@ -13,6 +14,7 @@ uniform vec3 uCameraPos;
 out vec3 vWorld;
 flat out vec4 vSphere;
 flat out vec3 vColor;
+flat out int vMaterial;
 
 void main() {
   vec3 center = aSphere.xyz;
@@ -35,5 +37,6 @@ void main() {
   vWorld = world;
   vSphere = aSphere;
   vColor = aColor.rgb;
+  vMaterial = int(aMaterial + 0.5);
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
