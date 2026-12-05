@@ -18,11 +18,12 @@
 
 | 자리 | 내용 |
 |---|---|
-| `index.ts` | 씬 정의, 튜닝 값 → 배치 값·조명(`fieldSpec`, `spheresEnvironment`), 배치 튜닝을 바꾸면 다시 뿌리기 |
+| `index.ts` | 씬 정의, 조명(`spheresEnvironment`), 배치 튜닝을 바꾸면 다시 뿌리기 |
+| `field.ts` | 튜닝 값 → 배치 값(`fieldSpec`), 구·메시 모양 나누기(`splitField`). 홀로그램 들판과 함께 쓴다 |
 | `../common/flyCamera.ts` | 나는 카메라, `FLY`(빠르기, Shift 배수 `boost`, 가속, 감도, 가까운 면). W·S 바라보는 쪽, A·D 옆, E·Q 곧장 위·아래 (2026-12-05). Sponza 씬과 함께 쓰고 씬마다 값을 바꿀 수 있다 (2026-12-05 공용으로 옮김) |
 | `objects/sphereField.ts` | 모양 목록(`SHAPE_KINDS`, 0이 구), 뿌리기(`buildSphereField`: 감싸는 구·모양·자세·색과 도는 빠르기), 구와 메시 모양 나누기(`pickField`). 같은 값이면 같은 배치 |
 | `objects/materials.ts` | 재질 목록(`FIELD_MATERIALS`: 공용 프리셋, 무리 색 몫 `tint`, 프리셋 색이 우주 배경에서 바래 보이면 쓰는 `base`), 셰이더 재질 표(`materialTable`), 비중으로 고르기(`materialPicker`). 재질은 배치와 다른 난수 줄을 써서 비중을 바꿔도 개체 자리·모양은 그대로다 |
-| `shaders/material.glsl`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 재질 음영 `shadeFieldMaterial`(툰 또는 공용 PBR + 공용 절차 무늬)과 그 uniform. `FIELD_MATERIAL_COUNT`는 `FIELD_MATERIALS` 수와 같아야 한다(층을 만들 때 검사) |
+| `shaders/material.glsl`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 재질 음영 `shadeFieldMaterial`(툰 또는 공용 PBR + 공용 절차 무늬)과 그 uniform. `FIELD_MATERIAL_COUNT`는 `FIELD_MATERIALS` 수와 같아야 한다(층을 만들 때 검사). 층은 음영 갈래 `FieldLook`(조각 원문·uniform·프레임마다 값)을 받고, 기본이 이 재질(`FIELD_MATERIAL_LOOK`)이다 |
 | `graphics/debugPanel.ts` | 디버그 패널(개발 서버와 배포 사이트, 왼쪽 위): FPS·평균·최대 프레임 시간, 전체·구·모양별 그린 수 / 전체 수와 몫, 칸 안·걸침·밖, 컬링 시간. `C` 컬링 켜고 끄기, `F3` 숨기기. 글은 0.25초마다 고친다(`formatPanel`) |
 | `graphics/cullView.ts` | 두 층이 함께 쓰는 컬링 행렬(`cullMatrix`)과 통계(`CullStats`) |
 | `graphics/sphereLayer.ts` | 컬링해 보이는 구만 인스턴스 버퍼에 모아 한 번에 그리는 `RenderLayer` |
@@ -45,3 +46,19 @@
 - 시작·일시 정지 안내 글은 엔진 공용 문구(행성 걷기)를 그대로 쓴다.
 - 메인 페이지 콘텐츠 `구체 들판`(`contents.json`, 미리 보기 `preview/spheres`, 2026-12-05). 미리 보기는 가장 빽빽한 무리를 약 85 떨어져 가운데에 두고 찍었다(900 × 600 JPEG). 빈 공간이 많은 구도는 액정 디더링에서 거의 다 사라지므로, 무리 하나가 화면 가운데를 채우게 찍는다.
 - 재질 무늬의 요철(`surfaceBump`)은 화면 미분을 쓴다. 재질 번호는 개체마다 고정(`flat`)이라 한 개체 안에서 갈래가 갈리지 않는다.
+
+## 홀로그램 들판 (`holo/`, `?scene=holo`)
+
+구체 들판에서 파생한 씬 (2026-12-05 사용자 요청, 홀로그래픽 호일 참고 그림). 배치·카메라·컬링은 구체 들판 그대로이고(배치는 구체 들판 튜닝 `field`를 읽는다), 모든 개체가 녹은 호일 같은 무지개빛 크롬이며 검은 우주에 떠 있다. 반짝이는 정반사 점마다 공용 스크린 패스 `lensFlare`가 별빛 여섯 갈래·번짐과 반대쪽 무지개빛 고스트·고리를 붙인다 ([screenPass.md](screenPass.md)). 디버그 패널은 띄우지 않는다. 씬끼리 가져오지 못하는 규칙 때문에 구체 들판 폴더 안에 둔다.
+
+| 자리 | 내용 |
+|---|---|
+| `holo/index.ts` | 씬 정의(`holoScene`), 빛·검은 안개(`holoEnvironment`), 스크린 패스 목록(튜닝 `post.chain`, 처음 `[lensFlare]`, 넣을 수 있는 것 `lensFlare`·`lensDistortion`·`filmLook`) |
+| `holo/graphics/holoLook.ts` | 음영 갈래 `HoloLook`(`FieldLook`). 물결 시각 `time`은 씬 시간 |
+| `holo/shaders/holo.glsl` | 개체 자기 좌표의 비틀린 사인 물결 → 화면 미분 구김(`surfaceBump`), 보는 각·물결 높이로 도는 파스텔 색 고리(`holoHue`: 분홍·보라·하늘·민트·연노랑), 반사 방향의 절차 스튜디오(`holoStudio`), 직사광 반짝임 |
+| `holo/tuning.ts`, `tuning.json` | `environment`(빛, 배경, 안개, 시야), `holo`(물결·무지개빛·반사·반짝임), `post`, `lensFlare`·`lensDistortion`·`filmLook` |
+
+- 플레어는 메인 패스(8비트, 1 이하)에서 문턱으로 밝은 점을 고른다. 반짝임(`specIntensity`)이 톤 매핑에서 흰색으로 포화해야 고르고, 문턱(`lensFlare.threshold`)을 낮추면 밝은 반사 띠에도 붙어 화면이 별로 덮인다.
+- 멀거나 작은 개체는 물결이 픽셀보다 잘아져 깜빡이므로 `fwidth`로 구김과 물결 색을 뺀다. 그래서 먼 개체는 덜 물든 은빛·짙은 색이다.
+- 메인 페이지 콘텐츠 `홀로그램 들판`(미리 보기 `preview/holo`, 2026-12-05). 가장 빽빽한 무리 가운데(40 칸 묶음으로 센 `(-420, -620, -420)`)에서 +Z로 60 떨어져 찍었다(900 × 600 JPEG).
+

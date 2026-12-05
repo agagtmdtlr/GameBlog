@@ -94,7 +94,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 
 ## 구체 들판 씬 (`content/spheres/`)
 
-수십만 개의 구가 떠 있는 공간을 나는 씬. 캐릭터 없이 씬 자신의 나는 카메라를 쓰고, 구는 `RenderLayer` 하나가 시야 절두체 컬링(`lib/culling/`) 뒤 한 번에 그린다. 자세한 것은 [spheres.md](spheres.md)에 있다.
+수십만 개의 구가 떠 있는 공간을 나는 씬. 캐릭터 없이 씬 자신의 나는 카메라를 쓰고, 구는 `RenderLayer` 하나가 시야 절두체 컬링(`lib/culling/`) 뒤 한 번에 그린다. 같은 배치를 다른 음영으로 그리는 파생 씬 홀로그램 들판(`spheres/holo/`, `?scene=holo`)도 이 폴더에 있다 (씬끼리 가져오지 못하므로). 자세한 것은 [spheres.md](spheres.md)에 있다.
 
 ## Sponza 씬 (`content/sponza/`)
 
