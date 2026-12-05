@@ -1,12 +1,13 @@
 import { defineTuning } from '../../../lib/tuning';
 import { LENS_DISTORTION_PARAMS } from '../../../lib/shading/post/passes/lensDistortion/params';
 import { LENS_FLARE_PARAMS } from '../../../lib/shading/post/passes/lensFlare/params';
+import { BLOOM_PARAMS } from '../../../lib/shading/post/passes/bloom/params';
 import { FILM_LOOK_PARAMS } from '../../../lib/shading/post/passes/filmLook/params';
 import { passChainParam, type PassModuleName } from '../../../lib/shading/post/passes/modules';
 import saved from './tuning.json';
 
 /** 홀로그램 들판 체인에 넣을 수 있는 스크린 패스. 모두 튜닝 값만으로 돈다. */
-export const HOLO_PASS_OPTIONS: readonly PassModuleName[] = ['lensFlare', 'lensDistortion', 'filmLook'];
+export const HOLO_PASS_OPTIONS: readonly PassModuleName[] = ['lensFlare', 'bloom', 'lensDistortion', 'filmLook'];
 
 /**
  * 홀로그램 들판의 튜닝 값 (docs/analysis/spheres.md "홀로그램 들판"). 배치(개체 수·무리·모양)는 구체 들판의 `field` 값을 그대로 쓴다.
@@ -50,13 +51,18 @@ export const HOLO_TUNING = defineTuning(
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
-        chain: passChainParam(HOLO_PASS_OPTIONS, ['lensFlare']),
+        chain: passChainParam(HOLO_PASS_OPTIONS, ['lensFlare', 'bloom']),
       },
     },
     lensFlare: {
       label: '렌즈 플레어 (스크린 패스)',
       files: ['../../../lib/shading/post/passes/lensFlare/lensFlare.frag', '../../../lib/shading/post/passes/lensFlare/bright.frag'],
       params: LENS_FLARE_PARAMS,
+    },
+    bloom: {
+      label: '블룸 (스크린 패스)',
+      files: ['../../../lib/shading/post/passes/bloom/bloom.frag'],
+      params: BLOOM_PARAMS,
     },
     lensDistortion: {
       label: '렌즈 왜곡 (스크린 패스)',

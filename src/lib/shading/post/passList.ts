@@ -2,6 +2,7 @@ import type { ScreenPass } from './screenPass';
 import { createFilmLook, type FilmLookValues } from './passes/filmLook';
 import { createLensDistortion, type LensDistortionValues } from './passes/lensDistortion';
 import { createLensFlare, type LensFlareValues } from './passes/lensFlare';
+import { createBloom, type BloomValues } from './passes/bloom';
 import { createWetLens, type WetLensValues } from './passes/wetLens';
 import type { PassModuleName } from './passes/modules';
 
@@ -14,15 +15,17 @@ export interface StandalonePassValues {
   wetLens?: WetLensValues;
   filmLook?: FilmLookValues;
   lensFlare?: LensFlareValues;
+  bloom?: BloomValues;
 }
 
 /** 튜닝 값이 있는 혼자 도는 모듈의 만드는 함수. 콘텐츠 튜닝에 그 모듈 페이지가 있으면 값을 넘긴다. */
 export function standalonePassFactories(values: StandalonePassValues): Partial<Record<PassModuleName, PassFactory>> {
   const factories: Partial<Record<PassModuleName, PassFactory>> = {};
-  const { lensDistortion, wetLens, filmLook, lensFlare } = values;
+  const { lensDistortion, wetLens, filmLook, lensFlare, bloom } = values;
   if (lensDistortion) factories.lensDistortion = () => createLensDistortion(lensDistortion);
   if (wetLens) factories.wetLens = () => createWetLens(wetLens);
   if (lensFlare) factories.lensFlare = () => createLensFlare(lensFlare);
+  if (bloom) factories.bloom = () => createBloom(bloom);
   if (filmLook) factories.filmLook = () => createFilmLook(filmLook);
   return factories;
 }

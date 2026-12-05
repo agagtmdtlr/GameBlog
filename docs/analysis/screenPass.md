@@ -78,7 +78,7 @@ interface ScreenPass {
 체인의 순서와 들어가는 모듈은 콘텐츠 튜닝의 목록 값 `post.chain`이 정한다 (결정 C3). 콘텐츠는 그 목록으로 `ScreenPassList.update`를 불러 모듈 배열을 얻고, `post.chain`이 바뀌면(편집기) 다시 불러 체인에 넘긴다.
 
 - **넣을 수 있는 모듈:** 콘텐츠가 `passChainParam(options, defaults)`의 `options`로 밝힌다. 튜닝에는 `options`의 모든 모듈 페이지를 미리 두고, 체인에 없는 페이지는 `setActive(false)`로 꺼짐을 보인다.
-- **혼자 도는 모듈 (`standalone`):** 렌즈 왜곡, 젖은 렌즈, 렌즈 플레어, 필름 룩. 튜닝 값만으로 만들고(`standalonePassFactories`), 시각은 `ScreenPassList.tick({ clock, scene })`이 넣는다 (필름 룩 `setClock` ← `clock`, 젖은 렌즈 `setTime` ← `scene`, 없으면 `clock`). 어느 콘텐츠에나 더할 수 있다 (결정 C7).
+- **혼자 도는 모듈 (`standalone`):** 렌즈 왜곡, 젖은 렌즈, 렌즈 플레어, 블룸, 필름 룩. 튜닝 값만으로 만들고(`standalonePassFactories`), 시각은 `ScreenPassList.tick({ clock, scene })`이 넣는다 (필름 룩 `setClock` ← `clock`, 젖은 렌즈 `setTime` ← `scene`, 없으면 `clock`). 어느 콘텐츠에나 더할 수 있다 (결정 C7).
 - **콘텐츠가 먹이는 모듈:** 피사계 심도(매 프레임 `setFocus`), 빛줄기(빛 상자·가림 그림). 콘텐츠가 만드는 함수를 넘기고, 매 프레임 `list.get('depthOfField')`로 찾아 값을 넣는다 (빠져 있으면 `undefined`).
 - **소유:** 메인 페이지는 `new ScreenPassList(…, true)`로 빠진 모듈을 목록이 지운다. 초원(엔진)은 `false`로 잊기만 하고, 엔진 `setScreenPasses`가 지운다. 다시 들어오면 새로 만든다.
 - **순서 검사:** `validatePassOrder`는 만든 모듈이 아니어도 성질(`PassTraits`)만 있으면 검사하고, 같은 **이름**을 두 번 넣지 못하게 한다. 튜닝 목록 값은 `passOrderProblem`(모듈 목록의 성질로 검사)을 `check`로 쓰므로 규칙을 어긴 순서는 저장 파일에서도 받지 않고 기본 순서를 쓴다.
@@ -87,7 +87,7 @@ interface ScreenPass {
 |---|---|---|
 | 초원 | `lensDistortion`, `wetLens`, `filmLook` | 같음 |
 | 메인 페이지 | `depthOfField`, `lightShafts`, `lensDistortion`, `wetLens`, `filmLook` | `depthOfField`, `lightShafts` |
-| 홀로그램 들판 | `lensFlare`, `lensDistortion`, `filmLook` | `lensFlare` |
+| 홀로그램 들판 | `lensFlare`, `bloom`, `lensDistortion`, `filmLook` | `lensFlare`, `bloom` |
 
 ### 쓰는 법
 
@@ -112,6 +112,7 @@ chain.end(renderer, camera);
 | `wetLens` | linear, `warps`, `needsMipmaps` | 매 프레임 `setTime` (Élie Michel의 셰이더를 옮김, CC BY 3.0) | 초원 |
 | `filmLook` | display | 매 프레임 `setClock` (그레인·스캔라인·비네트·물빠짐·깜빡임·트래킹 띠, 크기 단위 `filmLookUnit`) | 초원 |
 | `lensFlare` | linear | 없음 (2026-12-05). 밝은 점 그림(Half-float, 밉맵, `resolution` 크기, 4 × 4 픽셀을 이중 선형 4번으로 모음) → 플레어 그림(별빛 `rays` 갈래 24걸음, 밉맵 번짐, 화면 가운데를 지나는 고스트·색 갈라진 고리) → 입력에 더하기. 입력이 8비트라 `threshold`로 고른다 | 홀로그램 들판 |
+| `bloom` | linear | 없음 (2026-12-05). 반 크기 문턱·무릎 거르기(4 × 4 픽셀을 이중 선형 4번) → 단마다 반씩 줄이기(13탭, `levels`단, 최대 8) → 작은 단부터 텐트 9탭으로 키워 위 단에 더하기(`radius`) → 합 ÷ 단 수 × `intensity`를 입력에 더하기. 단 타깃은 Half-float. 입력이 8비트라 `threshold`로 고른다 | 홀로그램 들판 |
 
 각 모듈의 튜닝 조각(`*_PARAMS`)은 콘텐츠의 `tuning.ts`가 페이지로 넣는다 (초원 `lensDistortion`·`wetLens`·`filmLook`, 메인 페이지 `depthOfField`·`lightShafts`). 표본·걸음 수처럼 셰이더 `#define`으로 굽는 값은 `apply: 'reload'`다.
 
@@ -119,7 +120,7 @@ chain.end(renderer, camera);
 |---|---|---|
 | 초원 | 튜닝 `post.chain` (처음 `[lensDistortion, wetLens, filmLook]`) | `content/meadow/graphics/screenPasses.ts`(`MeadowScreenPasses.passes`·`watch`), 엔진 `setScreenPasses` ([meadow.md](meadow.md)) |
 | 메인 페이지 | 튜닝 `post.chain` (처음 `[depthOfField, lightShafts]`) | `home/handheld/graphics/screenPasses.ts`, 체인 직접 `setPasses` ([home.md](home.md)) |
-| 홀로그램 들판 | 튜닝 `post.chain` (처음 `[lensFlare]`) | `content/spheres/holo/index.ts`, 엔진 `setScreenPasses` ([spheres.md](spheres.md)) |
+| 홀로그램 들판 | 튜닝 `post.chain` (처음 `[lensFlare, bloom]`) | `content/spheres/holo/index.ts`, 엔진 `setScreenPasses` ([spheres.md](spheres.md)) |
 
 ## 새 모듈 추가
 
@@ -146,7 +147,7 @@ chain.end(renderer, camera);
 ## 남은 일
 
 - 프레임 시간 재기. 느리면 가벼운 linear 모듈을 한 셰이더로 합친다. 첫 후보는 메인 페이지의 `dof` + `lightShafts`(모듈과 튜닝 페이지는 나눈 채로).
-- 블룸·톤 매핑·색 보정 같은 새 모듈. 렌즈 플레어의 밝은 점 그림·번짐은 블룸의 앞 단계로 다시 쓸 수 있다.
+- 톤 매핑·색 보정 같은 새 모듈. 블룸과 렌즈 플레어는 따로 밝은 곳을 거른다 (합치면 패스 하나를 줄일 수 있다).
 
 ## 결정
 

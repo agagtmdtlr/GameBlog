@@ -4,6 +4,7 @@ import { DEPTH_OF_FIELD_PARAMS } from './depthOfField/params';
 import { FILM_LOOK_PARAMS } from './filmLook/params';
 import { LENS_DISTORTION_PARAMS } from './lensDistortion/params';
 import { LENS_FLARE_PARAMS } from './lensFlare/params';
+import { BLOOM_PARAMS } from './bloom/params';
 import { LIGHT_SHAFTS_PARAMS } from './lightShafts/params';
 import { WET_LENS_PARAMS } from './wetLens/params';
 
@@ -70,6 +71,14 @@ export const PASS_MODULES = {
     kind: 'linear',
     params: LENS_FLARE_PARAMS,
     file: 'lensFlare/lensFlare.frag',
+    standalone: true,
+  },
+  bloom: {
+    name: 'bloom',
+    label: '블룸',
+    kind: 'linear',
+    params: BLOOM_PARAMS,
+    file: 'bloom/bloom.frag',
     standalone: true,
   },
   filmLook: {

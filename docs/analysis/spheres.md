@@ -49,16 +49,16 @@
 
 ## 홀로그램 들판 (`holo/`, `?scene=holo`)
 
-구체 들판에서 파생한 씬 (2026-12-05 사용자 요청, 홀로그래픽 호일 참고 그림). 배치·카메라·컬링은 구체 들판 그대로이고(배치는 구체 들판 튜닝 `field`를 읽는다), 모든 개체가 녹은 호일 같은 무지개빛 크롬이며 검은 우주에 떠 있다. 반짝이는 정반사 점마다 공용 스크린 패스 `lensFlare`가 별빛 여섯 갈래·번짐과 반대쪽 무지개빛 고스트·고리를 붙인다 ([screenPass.md](screenPass.md)). 디버그 패널은 띄우지 않는다. 씬끼리 가져오지 못하는 규칙 때문에 구체 들판 폴더 안에 둔다.
+구체 들판에서 파생한 씬 (2026-12-05 사용자 요청, 홀로그래픽 호일 참고 그림). 배치·카메라·컬링은 구체 들판 그대로이고(배치는 구체 들판 튜닝 `field`를 읽는다), 모든 개체가 녹은 호일 같은 무지개빛 크롬이며 검은 우주에 떠 있다. 반짝이는 정반사 점마다 공용 스크린 패스 `lensFlare`가 별빛 여섯 갈래·번짐과 반대쪽 무지개빛 고스트·고리를 붙이고, 그 뒤 `bloom`이 밝은 반사와 별빛을 둘레로 부드럽게 번지게 한다 (2026-12-05 사용자 요청) ([screenPass.md](screenPass.md)). 디버그 패널은 띄우지 않는다. 씬끼리 가져오지 못하는 규칙 때문에 구체 들판 폴더 안에 둔다.
 
 | 자리 | 내용 |
 |---|---|
-| `holo/index.ts` | 씬 정의(`holoScene`), 빛·검은 안개(`holoEnvironment`), 스크린 패스 목록(튜닝 `post.chain`, 처음 `[lensFlare]`, 넣을 수 있는 것 `lensFlare`·`lensDistortion`·`filmLook`) |
+| `holo/index.ts` | 씬 정의(`holoScene`), 빛·검은 안개(`holoEnvironment`), 스크린 패스 목록(튜닝 `post.chain`, 처음 `[lensFlare, bloom]`, 넣을 수 있는 것 `lensFlare`·`bloom`·`lensDistortion`·`filmLook`) |
 | `holo/graphics/holoLook.ts` | 음영 갈래 `HoloLook`(`FieldLook`). 물결 시각 `time`은 씬 시간 |
 | `holo/shaders/holo.glsl` | 개체 자기 좌표의 비틀린 사인 물결 → 화면 미분 구김(`surfaceBump`), 보는 각·물결 높이로 도는 파스텔 색 고리(`holoHue`: 분홍·보라·하늘·민트·연노랑), 반사 방향의 절차 스튜디오(`holoStudio`), 직사광 반짝임 |
-| `holo/tuning.ts`, `tuning.json` | `environment`(빛, 배경, 안개, 시야), `holo`(물결·무지개빛·반사·반짝임), `post`, `lensFlare`·`lensDistortion`·`filmLook` |
+| `holo/tuning.ts`, `tuning.json` | `environment`(빛, 배경, 안개, 시야), `holo`(물결·무지개빛·반사·반짝임), `post`, `lensFlare`·`bloom`·`lensDistortion`·`filmLook` |
 
-- 플레어는 메인 패스(8비트, 1 이하)에서 문턱으로 밝은 점을 고른다. 반짝임(`specIntensity`)이 톤 매핑에서 흰색으로 포화해야 고르고, 문턱(`lensFlare.threshold`)을 낮추면 밝은 반사 띠에도 붙어 화면이 별로 덮인다.
+- 플레어는 메인 패스(8비트, 1 이하)에서 문턱으로 밝은 점을 고른다. 반짝임(`specIntensity`)이 톤 매핑에서 흰색으로 포화해야 고르고, 문턱(`lensFlare.threshold`)을 낮추면 밝은 반사 띠에도 붙어 화면이 별로 덮인다. 블룸 문턱(`bloom.threshold`)을 낮추거나 세기를 올리면 검은 바탕이 뿌옇게 들떠 대비가 준다.
 - 멀거나 작은 개체는 물결이 픽셀보다 잘아져 깜빡이므로 `fwidth`로 구김과 물결 색을 뺀다. 그래서 먼 개체는 덜 물든 은빛·짙은 색이다.
 - 메인 페이지 콘텐츠 `홀로그램 들판`(미리 보기 `preview/holo`, 2026-12-05). 가장 빽빽한 무리 가운데(40 칸 묶음으로 센 `(-420, -620, -420)`)에서 +Z로 60 떨어져 찍었다(900 × 600 JPEG).
 
