@@ -20,13 +20,12 @@ import {
 import shapeVert from '../shaders/shape.vert?raw';
 import shapeFrag from '../shaders/shape.frag?raw';
 import type { CameraView, Environment } from '../../../engine/frame';
-import { normalize } from '../../../engine/math';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
-import { resolveShading } from '../../../lib/shading';
 import { MESH_SHAPE_KINDS, type ShapeKind, type SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';
 import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
+import { fieldFragmentShader, fieldMaterialUniforms, updateFieldMaterialUniforms } from './fieldMaterial';
 
 /** 모양마다의 기본 지오메트리. 만든 뒤 감싸는 구가 원점 가운데 반지름 1이 되게 맞춘다. */
 const BASE_GEOMETRY: Record<Exclude<ShapeKind, 'sphere'>, () => BufferGeometry> = {
@@ -44,6 +43,7 @@ interface ShapeBatch {
   offsets: InstancedBufferAttribute;
   rotations: InstancedBufferAttribute;
   colors: InstancedBufferAttribute;
+  materials: InstancedBufferAttribute;
   /** 이번 프레임에 채운 수 */
   filled: number;
 }
@@ -70,6 +70,7 @@ export class ShapeLayer implements RenderLayer {
   private sortedKinds!: Uint8Array;
   private sortedRotations!: Float32Array;
   private sortedColors!: Uint8Array;
+  private sortedMaterials!: Uint8Array;
   private readonly frustum = new Frustum();
   private readonly ranges = new VisibleRanges();
   private readonly lastMatrix = new Float32Array(16);
@@ -84,21 +85,14 @@ export class ShapeLayer implements RenderLayer {
     this.material = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: shapeVert,
-      fragmentShader: resolveShading(shapeFrag),
+      fragmentShader: fieldFragmentShader(shapeFrag),
       uniforms: {
         uTime: { value: 0 },
         uSpinMax: { value: 0 },
         uCameraPos: { value: new Vector3() },
-        uLightDir: { value: new Vector3() },
-        uLightColor: { value: new Vector3() },
-        uSkyColor: { value: new Vector3() },
-        uGroundColor: { value: new Vector3() },
         uFogColor: { value: new Vector3() },
         uFogRange: { value: new Vector2() },
-        uToonEdges: { value: new Vector2() },
-        uToonLevels: { value: new Vector3() },
-        uRim: { value: 0 },
-        uRimEdge: { value: 0 },
+        ...fieldMaterialUniforms(),
       },
     });
     this.bases = MESH_SHAPE_KINDS.map((kind) => unitGeometry(BASE_GEOMETRY[kind]()));
@@ -117,6 +111,7 @@ export class ShapeLayer implements RenderLayer {
     this.sortedKinds = new Uint8Array(count);
     this.sortedRotations = new Float32Array(count * 4);
     this.sortedColors = new Uint8Array(count * 4);
+    this.sortedMaterials = new Uint8Array(count);
     const perKind = new Array<number>(MESH_SHAPE_KINDS.length).fill(0);
     for (let slot = 0; slot < count; slot++) {
       const i = this.grid.order[slot];
@@ -125,6 +120,7 @@ export class ShapeLayer implements RenderLayer {
       perKind[kind]++;
       this.sortedRotations.set(field.rotations.subarray(i * 4, i * 4 + 4), slot * 4);
       this.sortedColors.set(field.colors.subarray(i * 4, i * 4 + 4), slot * 4);
+      this.sortedMaterials[slot] = field.materials[i];
     }
 
     for (const batch of this.batches) {
@@ -145,12 +141,14 @@ export class ShapeLayer implements RenderLayer {
       geometry.setAttribute('aOffset', offsets);
       geometry.setAttribute('aRotation', rotations);
       geometry.setAttribute('aColor', colors);
+      const materials = new InstancedBufferAttribute(new Uint8Array(capacity), 1, false).setUsage(DynamicDrawUsage);
+      geometry.setAttribute('aMaterial', materials);
       geometry.instanceCount = 0;
       const mesh = new Mesh(geometry, this.material);
       // 이 층이 개체마다 직접 컬링한다.
       mesh.frustumCulled = false;
       this.object.add(mesh);
-      return { mesh, offsets, rotations, colors, filled: 0 };
+      return { mesh, offsets, rotations, colors, materials, filled: 0 };
     });
     this.stats.total = count;
     this.dirty = true;
@@ -168,17 +166,9 @@ export class ShapeLayer implements RenderLayer {
     u.uTime.value = this.time;
     u.uSpinMax.value = TUNED.field.spinMax;
     u.uCameraPos.value.fromArray(camera.position);
-    u.uLightDir.value.fromArray(normalize(environment.lightDirection));
-    u.uLightColor.value.fromArray(environment.lightColor);
-    u.uSkyColor.value.fromArray(environment.skyColor);
-    u.uGroundColor.value.fromArray(environment.groundColor);
     u.uFogColor.value.fromArray(environment.background);
     u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    const look = TUNED.sphere;
-    u.uToonEdges.value.fromArray(look.toonEdges);
-    u.uToonLevels.value.fromArray(look.toonLevels);
-    u.uRim.value = look.rim;
-    u.uRimEdge.value = look.rimEdge;
+    updateFieldMaterialUniforms(u, environment);
   }
 
   /** 절두체 안의 개체를 모양별 버퍼 앞쪽에 나눠 모은다. 행렬이 지난번과 같으면 그대로 둔다. */
@@ -207,6 +197,7 @@ export class ShapeLayer implements RenderLayer {
       const end = ranges.starts[r] + ranges.counts[r];
       for (let slot = ranges.starts[r]; slot < end; slot++) {
         const batch = this.batches[kinds[slot]];
+        (batch.materials.array as Uint8Array)[batch.filled] = this.sortedMaterials[slot];
         const at = batch.filled++ * 4;
         const s = slot * 4;
         const offsets = batch.offsets.array as Float32Array;
@@ -227,9 +218,9 @@ export class ShapeLayer implements RenderLayer {
       }
     }
     for (const batch of this.batches) {
-      for (const attribute of [batch.offsets, batch.rotations, batch.colors]) {
+      for (const attribute of [batch.offsets, batch.rotations, batch.colors, batch.materials]) {
         attribute.clearUpdateRanges();
-        if (batch.filled > 0) attribute.addUpdateRange(0, batch.filled * 4);
+        if (batch.filled > 0) attribute.addUpdateRange(0, batch.filled * attribute.itemSize);
         attribute.needsUpdate = true;
       }
       batch.mesh.geometry.instanceCount = batch.filled;

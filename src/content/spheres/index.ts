@@ -5,6 +5,7 @@ import { FlyCamera } from '../common/flyCamera';
 import { DebugPanel } from './graphics/debugPanel';
 import { ShapeLayer } from './graphics/shapeLayer';
 import { SphereLayer } from './graphics/sphereLayer';
+import { FIELD_MATERIALS } from './objects/materials';
 import { buildSphereField, pickField, type SphereField, type SphereFieldSpec } from './objects/sphereField';
 import { SPHERES_TUNING, TUNED } from './tuning';
 
@@ -39,6 +40,7 @@ export function fieldSpec(): SphereFieldSpec {
     shapeShare: f.shapeShare,
     palette: [f.paletteA, f.paletteB, f.paletteC, f.paletteD, f.paletteE],
     scatterColor: f.scatterColor,
+    materialWeights: FIELD_MATERIALS.map((material) => TUNED.materials[material.id]),
   };
 }
 
@@ -78,12 +80,17 @@ class SpheresScene implements SceneInstance {
     graphics.addLayer(this.spheres);
     graphics.addLayer(this.shapes);
     // 배치 값을 편집기에서 바꾸면 새로 뿌린다. 도는 빠르기(spinMax)는 다시 뿌리지 않고 다음 프레임에 보인다.
-    this.stopWatching = SPHERES_TUNING.onChange(({ key }) => {
-      if (key === 'spinMax') return;
+    const scatter = () => {
       const next = splitField(buildSphereField(fieldSpec()));
       this.spheres.setField(next.spheres);
       this.shapes.setField(next.shapes);
-    }, 'field');
+    };
+    const stops = [
+      SPHERES_TUNING.onChange(({ key }) => key !== 'spinMax' && scatter(), 'field'),
+      // 재질 비중을 바꾸면 재질만 다시 고른다 (자리·모양은 같은 난수라 그대로).
+      SPHERES_TUNING.onChange(scatter, 'materials'),
+    ];
+    this.stopWatching = () => stops.forEach((stop) => stop());
     this.debug = { camera: this.camera, spheres: this.spheres, shapes: this.shapes };
     this.panel = new DebugPanel(
       document.body,

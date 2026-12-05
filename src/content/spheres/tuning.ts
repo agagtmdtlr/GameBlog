@@ -25,13 +25,14 @@ export const SPHERES_TUNING = defineTuning(
     },
     sphere: {
       label: '구체·도형',
-      files: ['shaders/sphere.vert', 'shaders/sphere.frag', 'shaders/shape.vert', 'shaders/shape.frag'],
+      files: ['shaders/sphere.vert', 'shaders/sphere.frag', 'shaders/shape.vert', 'shaders/shape.frag', 'shaders/material.glsl'],
       shared: ['environment.lightDirection', 'environment.background', 'environment.fogNear'],
       params: {
         toonEdges: { type: 'vec2', default: [0.45, 0.05], min: -1, max: 1, step: 0.01, label: '툰 경계', help: '밝음이 시작하는 N·L, 중간이 시작하는 N·L' },
         toonLevels: { type: 'vec3', default: [1, 0.62, 0.3], min: 0, max: 2, step: 0.01, label: '툰 단계 밝기', help: '밝음, 중간, 어두움' },
         rim: { type: 'number', default: 0.35, min: 0, max: 2, step: 0.01, label: '가장자리 빛' },
         rimEdge: { type: 'number', default: 0.62, min: 0, max: 1, step: 0.01, label: '가장자리 폭', help: '1 - N·V가 이 값보다 크면 가장자리' },
+        patternScale: { type: 'number', default: 0.3, min: 0.02, max: 3, step: 0.01, label: '무늬 크기', help: '월드 한 단위를 몇 미터로 볼지. 클수록 나무결·돌 무늬가 잘다', group: '재질 무늬' },
       },
     },
     field: {
@@ -53,6 +54,20 @@ export const SPHERES_TUNING = defineTuning(
         paletteE: { type: 'color', default: [0.8, 0.66, 1], space: 'srgb', label: '색 5', group: '색', apply: 'rebuild' },
         scatterColor: { type: 'color', default: [0.86, 0.86, 0.92], space: 'srgb', label: '흩어진 구 색', group: '색', apply: 'rebuild' },
         cellSize: { type: 'number', default: 64, min: 4, max: 400, step: 1, label: '컬링 칸 크기', help: '작을수록 컬링이 촘촘하고 칸 검사가 늘어난다', group: '컬링', apply: 'rebuild' },
+      },
+    },
+    materials: {
+      label: '재질 비중',
+      params: {
+        toon: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '툰', apply: 'rebuild' },
+        plasticGlossy: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '유광 플라스틱', apply: 'rebuild' },
+        plasticMatte: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '무광 플라스틱', apply: 'rebuild' },
+        metalBrushed: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '솔질한 금속', apply: 'rebuild' },
+        chrome: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '크롬', apply: 'rebuild' },
+        gold: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '금', apply: 'rebuild' },
+        wood: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '나무', apply: 'rebuild' },
+        stone: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '돌', apply: 'rebuild' },
+        clay: { type: 'number', default: 1, min: 0, max: 10, step: 0.1, label: '도자기 흙', apply: 'rebuild' },
       },
     },
   },
