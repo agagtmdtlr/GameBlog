@@ -2,6 +2,7 @@ import { Color, type ShaderMaterial, type Texture } from 'three';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
+import { SUN_SHADOW } from './sunShadow';
 
 /** 모든 파츠가 함께 쓰는 빛 방향 (월드 공간, 해 질 녘 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. */
 export const LIGHT_DIRECTION = DUSK.sunDirection;
@@ -74,6 +75,7 @@ export function plastic(options: PlasticOptions): ShaderMaterial {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
     lightMask: windowLightMask(),
+    shadow: SUN_SHADOW,
   });
 }
 

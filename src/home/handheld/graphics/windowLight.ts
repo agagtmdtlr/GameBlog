@@ -1,4 +1,4 @@
-import { CanvasTexture, LinearFilter, Matrix4, type ShadowMaterial, Vector3 } from 'three';
+import { CanvasTexture, LinearFilter, Matrix4, Vector3 } from 'three';
 import type { LightMask } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 
@@ -76,29 +76,3 @@ export function windowLightMask(): LightMask {
   return mask;
 }
 
-/**
- * 그림자만 받는 판(`ShadowMaterial`)에 창 틈새 빛 무늬를 입혀, 해가 드는 곳에서만 그림자가 지게 한다
- * (해가 안 드는 곳은 이미 어둡다). 공용 PBR 재질은 `lightMask` 옵션을 쓴다.
- */
-export function maskWithWindowLight(material: ShadowMaterial): ShadowMaterial {
-  const { texture, matrix } = windowLightMask();
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uLightMask = { value: texture };
-    shader.uniforms.uLightMaskMatrix = { value: matrix };
-    shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec3 vMaskWorld;\nvoid main() {')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvMaskWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    const end = shader.fragmentShader.lastIndexOf('}');
-    shader.fragmentShader =
-      'uniform sampler2D uLightMask;\nuniform mat4 uLightMaskMatrix;\nvarying vec3 vMaskWorld;\n' +
-      shader.fragmentShader.slice(0, end) +
-      `  vec2 maskUv = (uLightMaskMatrix * vec4(vMaskWorld, 1.0)).xy;
-  float windowLight = texture2D(uLightMask, clamp(maskUv, 0.0, 1.0)).r
-    * step(0.0, maskUv.x) * step(maskUv.x, 1.0) * step(0.0, maskUv.y) * step(maskUv.y, 1.0);
-  gl_FragColor.a *= windowLight;
-` +
-      shader.fragmentShader.slice(end);
-  };
-  material.customProgramCacheKey = () => 'window-light-shadow';
-  return material;
-}

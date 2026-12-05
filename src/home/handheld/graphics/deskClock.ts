@@ -21,6 +21,7 @@ import { type ClockReading, SEGMENTS, type Segment, clockReading, digitSegments,
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 화면에 늘 보이는 자리(넓은 화면은 게임기 왼쪽 아래, `CLOCK.spots`)에 두고,
@@ -114,6 +115,7 @@ function material(color: number, options: { surface?: number; roughness?: number
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: roomLight,
     lightMask: windowLightMask(),
+    shadow: SUN_SHADOW,
   });
 }
 
@@ -297,7 +299,6 @@ export function createDeskClock(floorZ: number, cup?: { readonly object: Object3
 
   const body = new Mesh(bodyGeometry(), material(colors.body, { surface: SURFACE_KINDS.plastic }));
   body.castShadow = true;
-  body.receiveShadow = false;
   group.add(body);
 
   // 앞면: 누운 면 가운데에 붙인 판들. 판의 +z가 앞면 바깥, +y가 앞면 위쪽이다.

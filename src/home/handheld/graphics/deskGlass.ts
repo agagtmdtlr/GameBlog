@@ -3,6 +3,7 @@ import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 탁상 시계 곁에 놓인 투명한 물컵 (2026-12-03 사용자 요청). 시계 그룹 안에 시계 자리마다 정한 곳(`CLOCK.spots`의 `glass`)에 선다.
@@ -47,6 +48,7 @@ function material(color: number, opacity: number, roughness: number): ShaderMate
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
     lightMask: windowLightMask(),
+    shadow: SUN_SHADOW,
   });
 }
 

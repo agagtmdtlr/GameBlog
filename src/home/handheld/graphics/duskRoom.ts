@@ -28,9 +28,6 @@ export const DUSK = {
   groundColor: [0.16, 0.1, 0.07] as [number, number, number],
   /** 조명을 받지 않는 액정·제목 그림에 곱하는 방 빛 (선형) */
   unlitTint: new Color(0.95, 0.8, 0.66),
-  /** 그림자 색 (sRGB)과 진하기 */
-  shadowColor: 0x3a1a14,
-  shadowOpacity: 0.34,
 } as const;
 
 /** 환경 맵 방의 밝기 (선형). 환경 세기 1로 그대로 쓴다. */

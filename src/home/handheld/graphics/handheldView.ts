@@ -1,17 +1,13 @@
 import {
   Box3,
-  DirectionalLight,
   Group,
   Matrix4,
   Mesh,
   type Object3D,
-  PCFSoftShadowMap,
   PerspectiveCamera,
-  PlaneGeometry,
   Quaternion,
   Raycaster,
   Scene,
-  ShadowMaterial,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -19,7 +15,7 @@ import {
 import { BODY, BOOT_SHOT, INTRO_FILL, MODEL_SCALE, POSE, SCREEN, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
-import { ENVIRONMENT, ENVIRONMENT_INTENSITY, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
 import { createWoodDesk } from './woodDesk';
 import { createDeskMagazine } from './deskMagazine';
 import { createDeskDiscs } from './deskDiscs';
@@ -30,12 +26,12 @@ import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials
 import { createDeskClock } from './deskClock';
 import { GLASS, createDeskGlass } from './deskGlass';
 import { msUntilNextTick } from '../clockFace';
-import { maskWithWindowLight } from './windowLight';
+import { disposeSunShadow, drawSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING } from '../tuning';
 import { defineEditScene, type Bounds, type CameraPose, type EditableObject } from '../../../lib/editable';
-import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
+import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -101,8 +97,6 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const shooting = Boolean(options.onBootShot);
   const renderer = new WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: shooting });
   renderer.setPixelRatio(shooting ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.domElement.className = 'handheld-canvas';
   container.append(renderer.domElement);
 
@@ -120,54 +114,41 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const model = createHandheldModel(options.lcdCanvas, options.titleCanvas);
   turn.add(model.root);
 
-  const floor = new Mesh(
-    new PlaneGeometry(8, 8),
-    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity })),
-  );
-  floor.position.z = -BODY.depth * MODEL_SCALE - 0.002;
-  floor.receiveShadow = true;
-  table.add(floor);
+  // 책상 윗면 높이 (게임기 뒷면 바로 아래)
+  const floorZ = -BODY.depth * MODEL_SCALE - 0.002;
 
-  // 나무 책상: 그림자 판 바로 아래에 깐다.
+  // 나무 책상
   const desk = createWoodDesk();
-  desk.position.z = floor.position.z - 0.001;
+  desk.position.z = floorZ - 0.001;
   table.add(desk);
 
   // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
-  const magazineProp = createDeskMagazine(options.title, floor.position.z);
+  const magazineProp = createDeskMagazine(options.title, floorZ);
   const magazine = magazineProp.group;
   table.add(magazine);
   // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
   // 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
-  const keyboard = createDeskKeyboard(floor.position.z);
+  const keyboard = createDeskKeyboard(floorZ);
   table.add(keyboard.group);
   // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
-  const discs = createDeskDiscs(floor.position.z);
+  const discs = createDeskDiscs(floorZ);
   table.add(discs.group);
   // 게임기 곁 책상에 풀어 놓은 유선 이어폰 (2026-12-04 사용자 요청, 외부 모델. 저작권 표시는 `src/home/credits.ts`).
   // 모델은 따로 불러오고, 다 오면 다시 그린다.
-  const earphones = createDeskEarphones(floor.position.z);
+  const earphones = createDeskEarphones(floorZ);
   table.add(earphones.group);
   // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기마다 늘 보이는 자리를 고른다 (`resize`).
   // 정면샷은 멈춘 그림이라 시계를 넣지 않는다 (찍은 때의 시각이 남지 않게, 정면샷 구도 밖이기도 하다).
   // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 자리마다 함께 옮겨진다.
-  const clock = createDeskClock(floor.position.z, { object: createDeskGlass(), height: GLASS.height });
+  const clock = createDeskClock(floorZ, { object: createDeskGlass(), height: GLASS.height });
   clock.group.visible = !shooting;
   table.add(clock.group);
 
   // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
   // 정면샷은 멈춘 그림이라 먼지를 넣지 않고, 움직임 줄이기를 켰으면 멈춘 채로 둔다.
-  const dust = shooting ? null : createDustMotes(floor.position.z);
+  const dust = shooting ? null : createDustMotes(floorZ);
   if (dust) table.add(dust.points);
 
-  const light = new DirectionalLight(0xffffff, 1);
-  light.position.copy(LIGHT_DIRECTION).multiplyScalar(4);
-  light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
-  light.shadow.radius = 6;
-  light.shadow.bias = -0.0005;
-  Object.assign(light.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 8 });
-  scene.add(light);
 
   // 둘레 반사광: 해 질 녘 방(노을 창, 벽의 햇빛 자국, 작은 전등) 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
   // 화면 가운데에서 카메라 시선이 반사되는 방향을 구해, 그 방향을 사선으로 지나는 반사띠 판을 방에 더한다.
@@ -209,6 +190,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       dust.update(reduceMotion ? 0 : now / 1000, focus);
       if (!reduceMotion) moving = true;
     }
+    // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
+    drawSunShadow(renderer, scene);
     screenPasses.render(renderer, scene, camera, shooting ? 1 / BOOT_SHOT.spread : 1);
     if (shooting && !moving && !shot) {
       shot = true;
@@ -248,7 +231,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const screenPasses = createHandheldScreenPasses(
     scene,
     table,
-    floor.position.z,
+    floorZ,
     screenCenter,
     outline,
     shooting ? undefined : (target) => clock.display.getWorldPosition(target),
@@ -376,7 +359,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   };
   // 책상 소품의 기준 자리는 튜닝 `objects`에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
   const deskFrame = new Matrix4();
-  const floorLift = new Matrix4().makeTranslation(0, 0, floor.position.z);
+  const floorLift = new Matrix4().makeTranslation(0, 0, floorZ);
   const onDesk = (key: DeskPropId) => ({
     page: 'objects',
     key,
@@ -449,9 +432,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 소품 자리가 바뀌면 옮기고, 잡지나 무더기가 움직이면 무더기를 다시 떨어뜨려 쌓는다.
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'objects') {
-      if (change.key === 'magazine') placeOnDesk(magazine, deskPlacement('magazine'), floor.position.z);
-      if (change.key === 'keyboard') placeOnDesk(keyboard.group, deskPlacement('keyboard'), floor.position.z);
-      if (change.key === 'earphones') placeOnDesk(earphones.group, deskPlacement('earphones'), floor.position.z);
+      if (change.key === 'magazine') placeOnDesk(magazine, deskPlacement('magazine'), floorZ);
+      if (change.key === 'keyboard') placeOnDesk(keyboard.group, deskPlacement('keyboard'), floorZ);
+      if (change.key === 'earphones') placeOnDesk(earphones.group, deskPlacement('earphones'), floorZ);
       if (change.key === 'magazine' || change.key === 'discs') discs.place(deskPlacement('discs'), deskPlacement('magazine'));
       const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);
@@ -581,6 +564,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
         }
       });
       screenPasses.dispose();
+      disposeSunShadow();
       environment.dispose();
       ENVIRONMENT.map.value = null;
       ENVIRONMENT.intensity.value = 0;
