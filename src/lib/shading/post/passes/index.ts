@@ -5,4 +5,5 @@ export * from './lensDistortion';
 export * from './wetLens';
 export * from './filmLook';
 export * from './lensFlare';
+export * from './bloom';
 export * from './modules';

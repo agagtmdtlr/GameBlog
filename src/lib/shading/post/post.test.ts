@@ -8,6 +8,8 @@ import {
   DEPTH_OF_FIELD_PARAMS,
   createLensDistortion,
   createLensFlare,
+  createBloom,
+  BLOOM_PARAMS,
   createPassMaterial,
   createWetLens,
   FILM_LOOK_PARAMS,
@@ -37,6 +39,7 @@ const LENS_DISTORTION_DEFAULTS = defaults(LENS_DISTORTION_PARAMS);
 const WET_LENS_DEFAULTS = defaults(WET_LENS_PARAMS);
 const FILM_LOOK_DEFAULTS = defaults(FILM_LOOK_PARAMS);
 const LENS_FLARE_DEFAULTS = defaults(LENS_FLARE_PARAMS);
+const BLOOM_DEFAULTS = defaults(BLOOM_PARAMS);
 const DEPTH_OF_FIELD_DEFAULTS = defaults(DEPTH_OF_FIELD_PARAMS);
 const LIGHT_SHAFTS_DEFAULTS = defaults(LIGHT_SHAFTS_PARAMS);
 
@@ -205,6 +208,7 @@ describe('모듈 성질', () => {
       }),
       createLensDistortion(LENS_DISTORTION_DEFAULTS),
       createLensFlare(LENS_FLARE_DEFAULTS),
+      createBloom(BLOOM_DEFAULTS),
       createWetLens(WET_LENS_DEFAULTS),
       createFilmLook(FILM_LOOK_DEFAULTS),
     ];
@@ -226,6 +230,7 @@ describe('모듈 성질', () => {
       ['linear', true, false, false],
       ['linear', true, false, false],
       ['linear', false, true, false],
+      ['linear', false, false, false],
       ['linear', false, false, false],
       ['linear', false, true, true],
       ['display', false, false, false],
@@ -252,7 +257,7 @@ describe('체인 순서 값', () => {
 
   it('혼자 도는 모듈만 튜닝 값으로 만들 수 있다', () => {
     const standalone = Object.values(PASS_MODULES).filter((m) => m.standalone).map((m) => m.name).sort();
-    expect(standalone).toEqual(['filmLook', 'lensDistortion', 'lensFlare', 'wetLens']);
+    expect(standalone).toEqual(['bloom', 'filmLook', 'lensDistortion', 'lensFlare', 'wetLens']);
     const factories = standalonePassFactories({ lensDistortion: LENS_DISTORTION_DEFAULTS, filmLook: FILM_LOOK_DEFAULTS });
     expect(Object.keys(factories).sort()).toEqual(['filmLook', 'lensDistortion']);
   });
