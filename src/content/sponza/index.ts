@@ -62,9 +62,9 @@ class SponzaScene implements SceneInstance {
     this.stopWatching();
   }
 
-  applyControls({ forward, strafe, lookX, lookY }: Controls): void {
+  applyControls({ forward, strafe, rise, fast, lookX, lookY }: Controls): void {
     this.camera.applyLook(lookX, lookY);
-    this.camera.steer(forward, strafe);
+    this.camera.steer(forward, strafe, rise, fast);
   }
 
   fixedStep(dt: number): void {

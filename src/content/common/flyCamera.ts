@@ -5,6 +5,8 @@ import { add, clamp, cross, lerp, normalize, scale, type Vec3 } from '../../engi
 export const FLY = {
   /** 앞으로 날 때의 빠르기 (단위/초) */
   speed: 40,
+  /** Shift를 누르면 빠르기에 곱한다 */
+  boost: 3,
   /** 목표 빠르기를 따라가는 빠르기 (1/초). 출발·멈춤이 부드럽다. */
   acceleration: 4,
   /** 위아래로 볼 수 있는 가장 큰 각 (라디안) */
@@ -18,6 +20,7 @@ export type FlySettings = typeof FLY;
 
 /**
  * 중력 없이 자유롭게 나는 1인칭 카메라 (구체 들판, Sponza). 위쪽은 늘 +Y이고, 바라보는 방향(위아래 각 포함)으로 날아간다.
+ * E·Q는 바라보는 방향과 상관없이 곧장 위(+Y)·아래로 날고, Shift는 `boost`배 빠르게 난다.
  * 고정 간격으로 움직이고 그리기 때는 지난 자리와 섞는다. GPU와 DOM에 의존하지 않는다.
  */
 export class FlyCamera {
@@ -56,11 +59,15 @@ export class FlyCamera {
     this.pitch = clamp(this.pitch - deltaY * lookSensitivity, -maxPitch, maxPitch);
   }
 
-  /** 이번 프레임에 날고 싶은 방향. `forward`, `strafe`는 -1~1 (넘으면 정규화한다). */
-  steer(forward: number, strafe: number): void {
-    const direction = add(scale(this.look, forward), scale(this.right, strafe));
+  /**
+   * 이번 프레임에 날고 싶은 방향. `forward`, `strafe`, `rise`(곧장 위 +, 아래 -)는 -1~1 (합이 1을 넘으면 정규화한다).
+   * `fast`면 `boost`배 빠르게 난다.
+   */
+  steer(forward: number, strafe: number, rise = 0, fast = false): void {
+    const direction = add(add(scale(this.look, forward), scale(this.right, strafe)), [0, rise, 0]);
     const magnitude = Math.hypot(direction[0], direction[1], direction[2]);
-    this.wish = magnitude > 1 ? scale(direction, 1 / magnitude) : direction;
+    const unit = magnitude > 1 ? scale(direction, 1 / magnitude) : direction;
+    this.wish = fast ? scale(unit, this.settings.boost) : unit;
   }
 
   fixedStep(dt: number): void {
