@@ -12,3 +12,4 @@
 | 2026-12-05 09:47 | feature/sphere-materials | 2dcd2ba | success | 정상 | .git/gameblog/landing/feature--sphere-materials-2dcd2ba.png |
 | 2026-12-05 10:14 | feature/holo-field | 6e5efd6 | success | 정상 | .git/gameblog/landing/feature--holo-field-6e5efd6.png |
 | 2026-12-05 10:53 | feature/holo-bloom | e77de7a | success | 정상 | .git/gameblog/landing/feature--holo-bloom-e77de7a.png |
+| 2026-12-05 13:29 | fix/home-shadows | f4aa382 | success | 정상 | .git/gameblog/landing/fix--home-shadows-f4aa382.png |
