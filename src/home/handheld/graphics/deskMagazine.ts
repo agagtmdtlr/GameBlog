@@ -1,10 +1,11 @@
-import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, ShadowMaterial, BoxGeometry, type ShaderMaterial } from 'three';
+import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, BoxGeometry, type ShaderMaterial } from 'three';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { maskWithWindowLight, windowLightMask } from './windowLight';
+import { windowLightMask } from './windowLight';
 import { deskPlacement, placeOnDesk } from './deskPlacement';
 import { deskSlot, type DeskSlots } from './deskMaterials';
+import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -325,6 +326,7 @@ export function createDeskMagazine(title: string, floorZ: number): DeskMagazine 
       envMaxLod: ENVIRONMENT.maxLod,
       envIntensity: ENVIRONMENT.intensity,
       lightMask: windowLightMask(),
+      shadow: SUN_SHADOW,
     });
   };
 
@@ -345,13 +347,6 @@ export function createDeskMagazine(title: string, floorZ: number): DeskMagazine 
   cover.position.z = MAGAZINE.thickness + 0.0005;
   group.add(cover);
 
-  const shadow = new Mesh(
-    new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),
-    maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity * 1.4 })),
-  );
-  shadow.position.z = MAGAZINE.thickness + 0.001;
-  shadow.receiveShadow = true;
-  group.add(shadow);
   const slots: DeskSlots = {
     magazineCover: deskSlot('magazineCover', cover.material),
     magazinePages: deskSlot('magazinePages', pages.material),

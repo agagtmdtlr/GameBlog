@@ -9,7 +9,6 @@ import {
   Quaternion,
   RingGeometry,
   SRGBColorSpace,
-  ShadowMaterial,
   Vector3,
   type ShaderMaterial,
 } from 'three';
@@ -17,10 +16,11 @@ import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { MAGAZINE } from './deskMagazine';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { maskWithWindowLight, windowLightMask } from './windowLight';
+import { windowLightMask } from './windowLight';
 import { dropPile, type PileItem, type PileShape, type PileSupport } from './discPile';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { deskPlacement, type DeskPlacement } from './deskPlacement';
+import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 게임기 옆 책상에 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청).
@@ -377,6 +377,7 @@ function pbr(options: {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
     lightMask: windowLightMask(),
+    shadow: SUN_SHADOW,
   });
 }
 
@@ -385,13 +386,6 @@ function texture(canvas: HTMLCanvasElement): CanvasTexture {
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;
   return t;
-}
-
-/** 윗면에 깔아 게임기·다른 디스크 그림자를 받는 판 */
-function shadowCatcher(mesh: Mesh): Mesh {
-  mesh.material = maskWithWindowLight(new ShadowMaterial({ color: DUSK.shadowColor, opacity: DUSK.shadowOpacity * 1.4 }));
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 /** 주얼 케이스 하나 (바닥 가운데가 원점, 위 +z) */
@@ -413,10 +407,6 @@ function createCase(art: Art): Group {
   const hingeBar = new Mesh(new BoxGeometry(hinge, d, 0.02), pbr({ color: DISCS.hingeColor, roughness: 0.2, surface: SURFACE_KINDS.glossyPlastic }));
   hingeBar.position.set(-w / 2 + hinge / 2, 0, t - 0.005);
   group.add(hingeBar);
-
-  const catcher = shadowCatcher(new Mesh(new PlaneGeometry(w, d)));
-  catcher.position.z = t + 0.0012;
-  group.add(catcher);
   return group;
 }
 
@@ -449,10 +439,6 @@ function createDisc(art: Art, face: 'label' | 'data'): Group {
   const bottom = new Mesh(new RingGeometry(hole, r, segments, 1), silver);
   bottom.rotation.x = Math.PI;
   group.add(bottom);
-
-  const catcher = shadowCatcher(new Mesh(new RingGeometry(hole, r, segments, 1)));
-  catcher.position.z = t + 0.0008;
-  group.add(catcher);
   return group;
 }
 

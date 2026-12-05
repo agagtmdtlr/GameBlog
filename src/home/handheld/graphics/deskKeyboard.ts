@@ -22,6 +22,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { deskPlacement, placeOnDesk } from './deskPlacement';
 import { deskSlot, type DeskSlots } from './deskMaterials';
+import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 게임기 왼쪽 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -399,6 +400,7 @@ function material(options: { color: number; map?: Texture; surface?: number; rou
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: roomLight,
     lightMask: windowLightMask(),
+    shadow: SUN_SHADOW,
   });
 }
 

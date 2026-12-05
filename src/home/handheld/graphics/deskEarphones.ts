@@ -7,6 +7,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { deskPlacement, placeOnDesk } from './deskPlacement';
 import { deskSlot, type DeskSlots } from './deskMaterials';
+import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 게임기 곁 책상에 풀어 놓은 유선 이어폰 (2026-12-04 사용자 요청). 사용자가 받아 둔 외부 모델(리소스 `handheld/earphones`)을 쓴다.
@@ -50,6 +51,7 @@ function material(map: Texture | null): ShaderMaterial {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: roomLight,
     lightMask: windowLightMask(),
+    shadow: SUN_SHADOW,
   });
 }
 

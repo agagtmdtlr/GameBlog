@@ -34,7 +34,7 @@
 | `handheld/graphics/parts/` | 게임기 파츠 하나에 파일 하나 (케이스, 테두리, 액정, 표시등, 제목, 십자, A·B, SELECT·START, 스피커, 렌즈) |
 | `handheld/graphics/handheldModel.ts`, `handheldView.ts` | 파츠 합치기·누른 곳 찾기 / 렌더러·카메라·빛·책상·소품·스크린 패스·편집 대상 |
 | `handheld/graphics/desk*.ts`, `woodDesk.ts`, `discPile.ts` | 책상 소품(잡지, 키보드, 디스크 무더기, 탁상 시계, 물컵, 이어폰)과 나무 책상 |
-| `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `dustMotes.ts`, `screenPasses.ts` | 해 질 녘 조명·환경 맵, 창 틈새 빛 무늬, 먼지, 스크린 패스 체인 |
+| `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 해 질 녘 조명·환경 맵, 창 틈새 빛 무늬, 햇빛 그림자 깊이 그림, 먼지, 스크린 패스 체인 |
 | `handheld/graphics/deskPlacement.ts`, `deskMaterials.ts`, `handheld/tuning.ts` | 소품 기준 자리·재질 슬롯과 메인 페이지 튜닝(콘텐츠 id `home`) |
 | `comicLayout.ts`, `comicPage.ts`, `cardArc.ts`, `cardListPage.ts` | 숨긴 두 보기 |
 | `*.test.ts` | 콘텐츠 목록·컷 배치·카드 배치·액정 처리·파츠 배치·시계·무더기 검사 (`shared` 프로젝트) |
@@ -78,7 +78,7 @@
 ## 휴대용 게임기 보기
 
 - **모델:** 파츠 자리를 정면 그림 좌표(몸체 100 × 164)로 `layout.ts`에 적고 `toModel`로 옮겨 따로 만든 파츠가 그대로 합쳐진다. 모델은 0.01배(몸체 너비 1, 실제 9cm로 보고 결 크기를 맞춤 `METERS_PER_UNIT`). 회사 이름·상표·글은 넣지 않는다.
-- **재질과 빛:** 모두 공용 PBR([shading.md](shading.md)). 해 질 녘 실내(`DUSK`): 왼쪽 창에서 낮게 드는 주황 직사광 + `createDuskRoom`으로 그린 어둑한 방 환경 맵. 햇빛은 창 틈새 빛 가림 그림(`windowLight.ts`)을 곱해 사선 빛줄기로만 든다. 공용 PBR 재질은 `lightMask`, 그림자만 받는 판(`ShadowMaterial`)은 `maskWithWindowLight`로 같은 무늬를 입는다. 빛줄기 밖에서 묻히는 소품은 `roomBoost`(방 빛 배수), 짙은 책상은 `sunBoost`로 밝힌다.
+- **재질과 빛:** 모두 공용 PBR([shading.md](shading.md)). 해 질 녘 실내(`DUSK`): 왼쪽 창에서 낮게 드는 주황 직사광 + `createDuskRoom`으로 그린 어둑한 방 환경 맵. 햇빛은 창 틈새 빛 가림 그림(`windowLight.ts`, 공용 PBR `lightMask`)을 곱해 사선 빛줄기로만 든다. **그림자:** `sunShadow.ts`가 해 쪽에서 `castShadow`인 메시만 깊이 그림(2048², 책상 둘레 ±2)에 그리고, 모든 PBR 재질이 `shadow: SUN_SHADOW`로 그것을 읽는다 (게임기 버튼이 앞면에, 소품끼리도 그림자가 진다). 그릴 때마다 다시 그린다. 새 PBR 재질에도 `shadow: SUN_SHADOW`를 넣고, 그림자를 드리울 메시는 `castShadow = true`로 둔다. three.js 그림자(`shadowMap`, `ShadowMaterial` 판)는 2026-12-05에 뺐다 (PBR 표면이 받지 못해 평평한 판 위에만 졌다). 빛줄기 밖에서 묻히는 소품은 `roomBoost`(방 빛 배수), 짙은 책상은 `sunBoost`로 밝힌다.
 - **놓임:** 14° 돌리고 36° 눕혀(`POSE`) 나무 책상 위에 둔다. 카메라(시야각 26°)는 가로 화면에서 몸체를 감싼 공이, 세로 화면에서 게임기 윤곽이 화면 가로 94%에 맞는 거리다.
 - **스크린 패스:** `createHandheldScreenPasses`가 튜닝 `post.chain`(처음 `[depthOfField, lightShafts]`)으로 공용 체인을 만든다 ([screenPass.md](screenPass.md)). 피사계 심도 초점은 액정이고 선명한 구간은 게임기 깊이(`focusSpread`), 세로 화면에서는 시계까지 늘인다(`keepSharp`). 빛줄기는 깊이 텍스처로 빛 상자를 레이마칭한다. **주의:** 렌더 타깃에서도 내장 재질이 sRGB를 쓰게 고치는 `writeSrgbToTargets`는 그 순간 장면에 있는 재질에만 걸리므로, 새 내장 재질은 `createHandheldScreenPasses`보다 먼저 장면에 넣는다.
 - **먼지:** `Points` 900알이 빛줄기 안에서만 반짝인다. 피사계 심도에 번지지 않게 깊이를 쓰고 옅은 픽셀은 버린다. 움직임 줄이기를 켜지 않으면 늘 다시 그린다.
