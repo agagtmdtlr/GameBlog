@@ -1,3 +1,4 @@
+import { FRAME_WINDOW_SECONDS, latestFrameStats } from '../../../lib/frameMeter';
 import type { CullStats } from './cullView';
 
 /** 패널에 보일 줄 하나의 재료 */
@@ -9,21 +10,19 @@ export interface DebugSource {
   culling: boolean;
 }
 
-/** 글을 고치는 간격 (초). 매 프레임 고치면 숫자가 떨려 읽기 어렵다. */
-const REFRESH_SECONDS = 0.25;
+/** 글을 고치는 간격 (ms). 공용 프레임 측정기가 수치를 내는 간격과 같다. */
+const REFRESH_MS = FRAME_WINDOW_SECONDS * 1000;
 
 /**
- * 구체 들판의 디버그 보기 (docs/analysis/spheres.md). 화면 왼쪽 위에 뜬다 (개발 서버와 배포 사이트 모두).
- * 지금 프레임 수(FPS)·프레임 시간과, 전체 인스턴스 중 컬링을 지나 그리기에 든 수를 층·모양별로 보인다.
+ * 구체 들판의 디버그 보기 (docs/analysis/spheres.md). 화면 왼쪽 위, 공용 프레임 표시 밑에 뜬다 (개발 서버와 배포 사이트 모두).
+ * 프레임 수(FPS)·프레임 시간은 공용 측정기(`lib/frameMeter`)의 값을 읽고,
+ * 전체 인스턴스 중 컬링을 지나 그리기에 든 수를 층·모양별로 보인다.
  * `C` 키로 컬링을 켜고 끄고, `F3` 키로 패널을 숨기고 보인다.
  */
 export class DebugPanel {
   private readonly root = document.createElement('div');
   private readonly body = document.createElement('pre');
-  private elapsed = 0;
-  private frames = 0;
-  private worst = 0;
-  private last: number | undefined;
+  private lastRefresh = -Infinity;
   private readonly onKey = (event: KeyboardEvent) => {
     if (event.repeat) return;
     if (event.code === 'KeyC') this.toggleCulling();
@@ -42,7 +41,7 @@ export class DebugPanel {
     Object.assign(this.root.style, {
       position: 'fixed',
       left: '12px',
-      top: '12px',
+      top: '28px',
       zIndex: '5',
       padding: '8px 10px',
       borderRadius: '6px',
@@ -59,23 +58,13 @@ export class DebugPanel {
     window.addEventListener('keydown', this.onKey);
   }
 
-  /** 프레임마다 부른다. 실제 프레임 사이 시간을 재서 쌓고, 간격마다 글을 고친다. */
+  /** 프레임마다 부른다. 간격마다 공용 측정기의 수치와 그린 수로 글을 고친다. */
   frame(): void {
     const now = performance.now();
-    const frameSeconds = this.last === undefined ? 0 : (now - this.last) / 1000;
-    this.last = now;
-    if (frameSeconds <= 0) return;
-    this.elapsed += frameSeconds;
-    this.frames++;
-    this.worst = Math.max(this.worst, frameSeconds);
-    if (this.elapsed < REFRESH_SECONDS) return;
-    const fps = this.frames / this.elapsed;
-    const average = (this.elapsed / this.frames) * 1000;
-    const worst = this.worst * 1000;
-    this.elapsed = 0;
-    this.frames = 0;
-    this.worst = 0;
-    if (!this.root.hidden) this.body.textContent = formatPanel(this.read(), fps, average, worst);
+    if (now - this.lastRefresh < REFRESH_MS) return;
+    this.lastRefresh = now;
+    const stats = latestFrameStats();
+    if (!this.root.hidden) this.body.textContent = formatPanel(this.read(), stats?.fps ?? 0, stats?.averageMs ?? 0, stats?.worstMs ?? 0);
   }
 
   dispose(): void {

@@ -1,4 +1,5 @@
 import { showHomePage } from './home/homePage';
+import { showFrameCounter } from './lib/frameMeter';
 import './style.css';
 
 /** 편집기를 붙인다. 배포 빌드에서는 이 갈래가 빠져 편집기 코드가 번들에 들지 않는다. */
@@ -15,6 +16,8 @@ const installEditor = (contentId?: string): void => {
  * 배포 사이트에는 편집기를 붙이지 않는다 (2026-12-04 사용자 결정: 편집 환경은 개발 서버 전용). 편집기 패널은 처음 열 때 내려받는다.
  */
 async function main(): Promise<void> {
+  // 메인 페이지·씬·미니 게임 모두 왼쪽 위에 지금 프레임 수를 띄운다 (2026-12-06 사용자 요청, 배포 사이트에도).
+  showFrameCounter();
   const params = new URLSearchParams(window.location.search);
   const gameId = params.get('game');
   if (gameId !== null) {
