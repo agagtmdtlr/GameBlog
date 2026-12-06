@@ -1,6 +1,5 @@
 import {
   AdditiveBlending,
-  type Camera,
   CanvasTexture,
   Color,
   ExtrudeGeometry,
@@ -13,7 +12,6 @@ import {
   SRGBColorSpace,
   Shape,
   type ShaderMaterial,
-  Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
@@ -24,7 +22,7 @@ import { windowLightMask } from './windowLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
- * 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 화면에 늘 보이는 자리(넓은 화면은 게임기 왼쪽 아래, `CLOCK.spots`)에 두고,
+ * 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 게임기 왼쪽 아래 한 자리(`CLOCK.spot`)에 두고,
  * 보는 사람의 기기 시각을 보인다. 숫자 창은 피사계 심도가 선명하게 둔다 (`screenPasses.ts`의 `keepSharp`).
  * 80년대 LED 탁상 시계 꼴이다: 앞면이 뒤로 비스듬히 누운 짙은 쐐기꼴 몸체, 앞면 검은 광택 판 위 연기빛 아크릴 창 안에
  * 빨간 7세그먼트 숫자 넷(24시간 `HH:MM`)과 1초마다 깜빡이는 콜론, 위에 알람 끄는 막대 버튼. 숫자 빛이 앞 책상에 붉게 번진다.
@@ -35,35 +33,12 @@ import { SUN_SHADOW } from './sunShadow';
  */
 export const CLOCK = {
   /**
-   * 놓을 자리 후보: 게임기 가운데 기준 책상(바닥) 위 눕힌 판의 x·y, 돌린 각(시계 반대, 앞면이 화면 가운데 쪽을 보게), 크기 배율,
+   * 놓는 자리 (2026-12-06 사용자 요청으로 하나로 고정): 게임기 가운데 기준 책상(바닥) 위 눕힌 판의 x·y, 돌린 각(시계 반대, 앞면이 화면 가운데 쪽을 보게), 크기 배율,
    * 곁에 둔 물컵(`deskGlass.ts`, 2026-12-03 사용자 요청)의 자리 `glass`(시계 좌표, 배율 전. 시계와 함께 돌고 커진다).
-   * 화면 크기가 바뀔 때마다 앞에서부터 시계 몸체가 화면 안(가장자리 `margin` 안쪽)에 다 들어오고 물컵 가운데 기둥(바닥·입)도 보이는 첫 자리를 고르고 (`place`),
-   * 없으면 시계 숫자 창과 물컵 기둥이 보이는 첫 자리, 그것도 없으면 숫자 창만이라도 보이는 첫 자리를 고른다 (몸체는 다른 소품처럼 화면 가장자리에 걸친다).
-   * 넓은 화면은 게임기 왼쪽 아래(컵은 시계 뒤 조금 왼쪽), 좁아질수록 더 작게, 세로 휴대폰은 게임기 아래 앞 책상,
-   * 아래 책상이 거의 안 보이는 세로 화면(9:16~0.85)은 게임기 너머 오른쪽 책상이다(컵은 시계 왼쪽 뒤).
-   * 비율 0.46~2.4에서 시계·컵이 게임기·키보드·잡지·디스크와 겹쳐 보이지 않고, 컵이 숫자 창을 가리지 않고, 위쪽 가운데 ⚙ 버튼을 가리지 않게
-   * 개발 서버의 실제 카메라로 비춰 보며 골랐다.
+   * 게임기 왼쪽 아래(컵은 시계 뒤 조금 왼쪽)이고, 화면 크기·방향이 바뀌어도 옮기지 않는다. 좁거나 세로인 화면에서는 가장자리에 걸치거나 안 보여도 된다.
+   * 전에는 화면 크기마다 후보 여럿 가운데 시계·컵이 보이는 자리를 골랐는데, 휴대폰을 돌리면 시계·컵이 다른 자리로 뛰어 뺐다.
    */
-  spots: [
-    // 16:9보다 넓은 화면
-    { x: -1.02, y: -0.84, turn: 0.32, scale: 0.9, glass: { x: -0.4, y: 0.95 } },
-    // 16:10, 3:2
-    { x: -0.78, y: -0.9, turn: 0.32, scale: 0.8, glass: { x: -0.4, y: 0.95 } },
-    // 4:3 안팎
-    { x: -0.9, y: -0.96, turn: 0.05, scale: 0.7, glass: { x: 0, y: 0.95 } },
-    { x: -0.75, y: -0.96, turn: 0.05, scale: 0.7, glass: { x: -0.1, y: 0.95 } },
-    { x: -0.72, y: -0.96, turn: 0.05, scale: 0.6, glass: { x: -0.1, y: 0.95 } },
-    // 정사각형 안팎
-    { x: -0.72, y: -0.84, turn: -0.15, scale: 0.5, glass: { x: -0.3, y: 0.95 } },
-    { x: -0.6, y: -0.84, turn: 0.05, scale: 0.45, glass: { x: 0, y: 0.95 } },
-    // 세로 휴대폰: 게임기 아래 앞 책상 (컵은 시계 오른쪽 뒤)
-    { x: -0.24, y: -1.46, turn: -0.15, scale: 0.7, glass: { x: 0.85, y: 0.4 } },
-    { x: -0.36, y: -1.32, turn: 0.05, scale: 0.5, glass: { x: -0.3, y: 0.95 } },
-    // 세로 태블릿·좁은 휴대폰: 아래가 모자라 게임기 너머 오른쪽 책상 (컵은 시계 왼쪽 뒤, ⚙ 버튼을 비켜)
-    { x: 0.52, y: 0.98, turn: -0.2, scale: 0.4, glass: { x: -0.9, y: 0.2 } },
-  ],
-  /** 화면 가장자리 여백 (정규 장치 좌표, 화면 반폭이 1) */
-  margin: 0.03,
+  spot: { x: -1.02, y: -0.84, turn: 0.32, scale: 0.9, glass: { x: -0.4, y: 0.95 } },
   /** 몸체 크기: 너비 8cm, 깊이 5cm, 높이 3.4cm */
   width: 0.89,
   depth: 0.56,
@@ -281,17 +256,15 @@ export interface DeskClock {
   readonly group: Group;
   /** 숫자 창 (피사계 심도가 이 자리를 선명하게 둔다) */
   readonly display: Object3D;
-  /** 이 카메라(지금 구도)로 볼 때 화면 안에 다 들어오는 자리로 옮긴다 (`CLOCK.spots`). 그룹이 장면에 들어간 뒤 부른다. */
-  place(camera: Camera): void;
   /** 이 시각으로 숫자 창을 맞춘다. 보이는 것이 바뀌었으면 참이다 (그때만 다시 그리면 된다). `blink`가 거짓이면 콜론이 깜빡이지 않는다. */
   update(time: Date, blink: boolean): boolean;
 }
 
 /**
  * 책상 위 디지털 탁상 시계. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다.
- * `cup`(곁에 둔 물컵, 원점이 바닥 가운데이고 높이 `height`)을 주면 시계 그룹에 넣어 자리마다 `spot.glass`에 세운다.
+ * `cup`(곁에 둔 물컵, 원점이 바닥 가운데)을 주면 시계 그룹에 넣어 `CLOCK.spot.glass`에 세운다.
  */
-export function createDeskClock(floorZ: number, cup?: { readonly object: Object3D; readonly height: number }): DeskClock {
+export function createDeskClock(floorZ: number, cup?: { readonly object: Object3D }): DeskClock {
   const { width, depth, height, lean, colors } = CLOCK;
   const group = new Group();
   group.name = 'clock';
@@ -372,42 +345,15 @@ export function createDeskClock(floorZ: number, cup?: { readonly object: Object3
   };
   update(new Date(), true);
 
+  // 물컵은 시계 그룹에 들어가 시계와 함께 한 자리에 선다.
   if (cup) group.add(cup.object);
 
-  // 몸체를 감싼 상자의 꼭짓점 (그룹 좌표), 숫자 창의 네 귀퉁이 (숫자 창 좌표), 물컵 가운데 기둥의 바닥·입 (물컵 좌표)
-  const bodyCorners: Vector3[] = [];
-  for (const x of [-width / 2, width / 2]) for (const y of [0, depth]) for (const z of [0, height]) bodyCorners.push(new Vector3(x, y, z));
-  const displayCorners: Vector3[] = [];
-  for (const x of [-DISPLAY.width / 2, DISPLAY.width / 2]) for (const y of [-DISPLAY.height / 2, DISPLAY.height / 2]) displayCorners.push(new Vector3(x, y, 0));
-  const cupColumn = cup ? [new Vector3(0, 0, 0), new Vector3(0, 0, cup.height)] : [];
-  const point = new Vector3();
-  const inView = (camera: Camera, owner: Object3D, corners: readonly Vector3[]): boolean => {
-    const limit = 1 - CLOCK.margin;
-    return corners.every((corner) => {
-      point.copy(corner).applyMatrix4(owner.matrixWorld).project(camera);
-      return Math.abs(point.x) <= limit && Math.abs(point.y) <= limit && point.z < 1;
-    });
-  };
-  const put = (spot: (typeof CLOCK.spots)[number]) => {
-    group.position.x = spot.x;
-    group.position.y = spot.y;
-    group.rotation.z = spot.turn;
-    group.scale.setScalar(spot.scale);
-    cup?.object.position.set(spot.glass.x, spot.glass.y, 0);
-    group.updateMatrixWorld(true);
-  };
-  const cupInView = (camera: Camera) => !cup || inView(camera, cup.object, cupColumn);
-  // 몸체와 컵 기둥이 다 들어가는 첫 자리, 없으면 숫자 창과 컵 기둥, 그다음 숫자 창만, 그것도 없으면 첫 자리
-  const place = (camera: Camera) => {
-    group.parent?.updateMatrixWorld(true);
-    const found =
-      CLOCK.spots.find((spot) => (put(spot), inView(camera, group, bodyCorners) && cupInView(camera))) ??
-      CLOCK.spots.find((spot) => (put(spot), inView(camera, display, displayCorners) && cupInView(camera))) ??
-      CLOCK.spots.find((spot) => (put(spot), inView(camera, display, displayCorners))) ??
-      CLOCK.spots[0];
-    put(found);
-  };
-  put(CLOCK.spots[0]);
+  const { spot } = CLOCK;
+  group.position.x = spot.x;
+  group.position.y = spot.y;
+  group.rotation.z = spot.turn;
+  group.scale.setScalar(spot.scale);
+  cup?.object.position.set(spot.glass.x, spot.glass.y, 0);
 
-  return { group, display, place, update };
+  return { group, display, update };
 }
