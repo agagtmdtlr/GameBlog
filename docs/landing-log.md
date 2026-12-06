@@ -14,3 +14,4 @@
 | 2026-12-05 10:53 | feature/holo-bloom | e77de7a | success | 정상 | .git/gameblog/landing/feature--holo-bloom-e77de7a.png |
 | 2026-12-05 13:29 | fix/home-shadows | f4aa382 | success | 정상 | .git/gameblog/landing/fix--home-shadows-f4aa382.png |
 | 2026-12-05 23:37 | feature/home-ssao | 28cbdc1 | success | 정상 | .git/gameblog/landing/feature--home-ssao-28cbdc1.png |
+| 2026-12-06 09:28 | fix/home-shadow-range | cb1f0cd | success | 정상 | .git/gameblog/landing/fix--home-shadow-range-cb1f0cd.png |
