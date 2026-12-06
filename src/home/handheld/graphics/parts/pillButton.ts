@@ -1,10 +1,10 @@
-import { ExtrudeGeometry, Group, Mesh, ShapeGeometry } from 'three';
+import { ExtrudeGeometry, Group, Mesh } from 'three';
 import { PILLS, toModel } from '../../layout';
 import { COLORS, plastic } from '../materials';
 import { stadiumShape } from '../shapes';
 
 /**
- * 기운 알약 버튼(SELECT·START): 둘레 홈 위에 모서리를 둥글게 깎은 알약을 세운다.
+ * 기운 알약 버튼(SELECT·START): 얕은 접시 속 알약 구멍(`sockets.ts`)에서 모서리를 둥글게 깎은 알약이 나온다.
  * `cap`을 z로 내리면 눌린다. `cap.position.z`가 윗면 높이다.
  */
 export function createPillButton(at: { readonly x: number; readonly y: number }): { group: Group; cap: Mesh } {
@@ -12,13 +12,6 @@ export function createPillButton(at: { readonly x: number; readonly y: number })
   const [x, y] = toModel(at.x, at.y);
   group.position.set(x, y, 0);
   group.rotation.z = PILLS.angle;
-
-  const well = new Mesh(
-    new ShapeGeometry(stadiumShape(PILLS.length + 2, PILLS.thickness + 2), 16),
-    plastic({ color: COLORS.well, finish: 'rough' }),
-  );
-  well.position.z = 0.03;
-  group.add(well);
 
   const bevel = 0.8;
   const height = PILLS.lift + 3;

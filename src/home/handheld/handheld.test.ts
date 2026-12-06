@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, loadingMask, paintLcd } from './lcdPaint';
 import { HOME_TUNING } from './tuning';
+import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
 
 describe('게임기 파츠 배치', () => {
   it('그림 좌표를 가운데 원점, y 위 모델 좌표로 옮긴다', () => {
@@ -123,6 +124,85 @@ describe('책상 위 옛 키보드', () => {
         expect(overlap, `${a.legend.join(' ')} / ${b.legend.join(' ')}`).toBe(false);
       }
     }
+  });
+
+  it('키캡은 윗 케이스 위로 나오고, 끝까지 눌러도 키 밑 판에 닿지 않는다', async () => {
+    const { KEYBOARD } = await import('./graphics/deskKeyboard');
+    const plateTop = -0.012 + 0.014;
+    const capTop = -0.012 + KEYBOARD.capRest + KEYBOARD.capHeight * KEYBOARD.unit;
+    const rimTop = KEYBOARD.topCase.height - KEYBOARD.topCase.sink;
+    expect(-0.012 + KEYBOARD.capRest - KEYBOARD.press.travel).toBeGreaterThan(plateTop);
+    expect(capTop - KEYBOARD.press.travel).toBeGreaterThan(rimTop);
+  });
+});
+
+describe('버튼·스피커 구멍', () => {
+  const inside = (p: Point, poly: readonly Point[]) => {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  const sockets = handheldSockets();
+  const byName = (name: string) => sockets.find((s) => s.name === name)!;
+
+  it('윤곽은 시계 반대 방향이고 접시 바닥은 테두리와 점 수가 같다', () => {
+    for (const s of sockets) {
+      const area = s.rim.reduce((sum, [x, y], i) => {
+        const [nx, ny] = s.rim[(i + 1) % s.rim.length];
+        return sum + x * ny - nx * y;
+      }, 0);
+      expect(area, s.name).toBeGreaterThan(0);
+      if (s.floor) expect(s.floor.length, s.name).toBe(s.rim.length);
+    }
+  });
+
+  it('구멍은 앞면 뚜껑 안에 있고 서로 겹치지 않는다', () => {
+    const lid = { x0: -BODY.width / 2 + BODY.bevel, x1: BODY.width / 2 - BODY.bevel, y0: -BODY.height / 2 + BODY.bevel, y1: BODY.height / 2 - BODY.bevel };
+    const corner = BODY.radii[2] - BODY.bevel;
+    for (const s of sockets) {
+      for (const [x, y] of s.rim) {
+        expect(x > lid.x0 && x < lid.x1 && y > lid.y0 && y < lid.y1, s.name).toBe(true);
+        // 오른쪽 아래 큰 둥근 모서리
+        const cx = lid.x1 - corner;
+        const cy = lid.y0 + corner;
+        if (x > cx && y < cy) expect(Math.hypot(x - cx, y - cy), s.name).toBeLessThan(corner);
+      }
+    }
+    for (const a of sockets) {
+      for (const b of sockets) {
+        if (a === b) continue;
+        expect(a.rim.some((p) => inside(p, b.rim)), `${a.name} / ${b.name}`).toBe(false);
+      }
+    }
+  });
+
+  it('버튼은 구멍 벽과 틈을 두고 들어간다', () => {
+    for (const name of ['a', 'b'] as const) {
+      const c = toModel(FACE_BUTTONS[name].x, FACE_BUTTONS[name].y);
+      const hole = byName(name).hole;
+      for (const [x, y] of hole) expect(Math.hypot(x - c[0], y - c[1])).toBeCloseTo(FACE_BUTTONS.radius + SOCKET.gap);
+      for (const p of circle(c, FACE_BUTTONS.radius + SOCKET.gap * 0.9)) expect(inside(p, hole)).toBe(true);
+    }
+    for (const name of ['select', 'start'] as const) {
+      const c = toModel(PILLS[name].x, PILLS[name].y);
+      const button = stadium(c, PILLS.length + SOCKET.gap * 1.8, PILLS.thickness + SOCKET.gap * 1.8, PILLS.angle);
+      for (const p of button) expect(inside(p, byName(name).hole), name).toBe(true);
+    }
+    const dpad = byName('dpad');
+    const c = toModel(DPAD.x, DPAD.y);
+    for (const p of cross(c, DPAD.span + SOCKET.gap, DPAD.arm + SOCKET.gap)) expect(inside(p, dedupe(dpad.hole))).toBe(true);
+    // 십자 구멍 모서리가 둥근 접시 바닥 안에 든다.
+    for (const p of dedupe(dpad.hole)) expect(inside(p, dpad.floor!)).toBe(true);
+  });
+
+  it('눌린 버튼 밑도 구멍 밑바닥 위에 있다', () => {
+    expect(FACE_BUTTONS.pressedLift - 7).toBeGreaterThan(-SOCKET.depth);
+    expect(PILLS.pressedLift - (PILLS.lift + 3)).toBeGreaterThan(-SOCKET.depth);
+    expect(-5 - Math.sin(DPAD.tilt) * (DPAD.span / 2)).toBeGreaterThan(-SOCKET.depth);
   });
 });
 
