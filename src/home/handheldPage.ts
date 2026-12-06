@@ -1,15 +1,13 @@
-import { assetUrl } from '../lib/assets/assetUrl';
 import { createRansomCanvas } from '../lib/ransomText';
 import { storageKey } from '../lib/storage/namespace';
 import { clampIndex } from './cardArc';
 import { type CutContent, type CutPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from './comicContents';
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
-import { BOOT_SHOT, INTRO_FILL } from './handheld/layout';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
-import { loadingMask, signalMask } from './handheld/tvSignal';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
+import { STATIC_GRAIN, drawLoading, drawStatic, signalLock } from './staticScreen';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
 const POSITION_KEY = storageKey('gameblog.handheldIndex');
@@ -22,8 +20,8 @@ const VIDEO_FRAME_MS = 110;
 
 /** 로딩 화면을 적어도 이만큼(ms) 보여 준다 (빨리 끝나도 글자와 막대가 한 번은 읽히게) */
 const BOOT_MIN_MS = 1200;
-/** 로딩 중 노이즈를 새로 뿌리는 간격(ms). 옛 액정처럼 조금 끊겨 보인다. */
-const NOISE_FRAME_MS = 70;
+/** 로딩 중 노이즈를 새로 뿌리는 간격(ms) */
+const NOISE_FRAME_MS = 50;
 /** 신호가 잡혀 그림이 자리 잡기까지(ms) */
 const SIGNAL_MS = 950;
 /** 진행 막대가 다 찬 뒤 신호가 잡히기 전까지 머무는 시간(ms) */
@@ -114,27 +112,6 @@ function sourceToMask(source: HTMLImageElement | HTMLVideoElement, scratch: Canv
   }
 }
 
-/**
- * 개발용: 찍은 정면샷을 로컬 시험 자리(`handheld/boot-shot.webp`)에 바로 넣는다. 확인한 뒤 `npm run assets:promote -- handheld/boot-shot`.
- * 내려받기(`<a download>`)는 쓰지 않는다: 앱 안 브라우저에서 저장 창이 떠 세션마다 사용자가 닫아야 했다 (2026-12-06).
- * 에디터의 `putLocalAsset`을 가져오지 않는 것은 메인 페이지 묶음에 에디터 코드를 끌어오지 않기 위해서다.
- */
-function storeBootShot(url: string): void {
-  const result = window as unknown as { bootShot?: string; bootShotStored?: string };
-  // 확인용으로 창에도 남긴다.
-  result.bootShot = url;
-  void (async () => {
-    try {
-      const blob = await (await fetch(url)).blob();
-      const response = await fetch('/__assets/_local/handheld/boot-shot.webp', { method: 'PUT', body: blob });
-      result.bootShotStored = response.ok ? 'ok' : `HTTP ${response.status}`;
-    } catch (error) {
-      result.bootShotStored = (error as Error).message;
-    }
-    console.info(`[boot-shot] 로컬 시험 자리에 넣기: ${result.bootShotStored}`);
-  })();
-}
-
 /** 화면에 보이지 않는 버튼. 3D 모델의 버튼과 같은 일을 하며, 스크린 리더와 Tab 키가 쓴다. */
 function hiddenButton(label: string): HTMLButtonElement {
   const button = document.createElement('button');
@@ -198,8 +175,9 @@ export function showHandheld(root: HTMLElement): () => void {
   let frame = 0;
   let videoTimer = 0;
   let disposed = false;
-  // 로딩 화면 (2026-11-30 사용자 요청, 2026-12-06 TV 노이즈로 바꿈): 3D 모델과 지금 콘텐츠 미리 보기가 준비될 때까지
-  // 신호 없는 TV처럼 노이즈 위에 LOADING과 진행 막대를 띄우고, 다 되면 신호가 잡히며 그림이 나온다 (`tvSignal.ts`).
+  // 로딩 화면 (2026-12-06 사용자 요청): 3D 모델과 지금 콘텐츠 미리 보기가 준비될 때까지 신호 없는 TV처럼 페이지 전체를
+  // 화이트 노이즈로 덮고 가운데에 LOADING과 진행 막대를 띄운다. 다 되면 신호가 잡히며 노이즈가 걷히고 밑의 3D 장면이 나온다
+  // (`staticScreen.ts`). 카메라는 처음부터 지금 구도에 있다.
   let booting = true;
   const bootStart = performance.now();
   let bootTimer = 0;
@@ -211,8 +189,27 @@ export function showHandheld(root: HTMLElement): () => void {
   let signalStart = 0;
   let viewSettled = false;
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // 개발용 정면샷 찍기 (`BOOT_SHOT`): 로딩 화면 구도를 넓게 한 번 그려 로컬 시험 자리에 넣고, 로딩을 끝내지 않는다.
-  const capturing = import.meta.env.DEV && new URLSearchParams(window.location.search).get('capture') === 'boot-shot';
+  // 노이즈 덮개: 알갱이 하나를 `STATIC_GRAIN` CSS 픽셀로 키워 보이게 줄인 캔버스
+  const staticCanvas = document.createElement('canvas');
+  staticCanvas.className = 'handheld-static';
+  staticCanvas.setAttribute('aria-hidden', 'true');
+  const staticContext = staticCanvas.getContext('2d');
+  let staticPixels: ImageData | null = null;
+  let staticFrame = 0;
+  /** 노이즈 한 장을 그린다. 로딩 중이면 판과 막대도 얹는다. */
+  const paintStatic = (now: number, withPanel: boolean) => {
+    if (!staticContext) return;
+    const width = Math.max(1, Math.ceil(window.innerWidth / STATIC_GRAIN));
+    const height = Math.max(1, Math.ceil(window.innerHeight / STATIC_GRAIN));
+    if (!staticPixels || staticPixels.width !== width || staticPixels.height !== height) {
+      staticCanvas.width = width;
+      staticCanvas.height = height;
+      staticPixels = staticContext.createImageData(width, height);
+    }
+    drawStatic(staticPixels.data, width, height, Math.random, (now - bootStart) * 0.04);
+    if (withPanel) drawLoading(staticPixels.data, width, height, bootShown);
+    staticContext.putImageData(staticPixels, 0, 0);
+  };
 
   const setPixel = (mask: Uint8Array, x: number, y: number, dark: boolean) => {
     if (x >= 0 && x < LCD_WIDTH && y >= 0 && y < LCD_HEIGHT) mask[y * LCD_WIDTH + x] = dark ? 1 : 0;
@@ -243,14 +240,6 @@ export function showHandheld(root: HTMLElement): () => void {
     if (!lcdContext || !pixels) return;
     const current = masks.get(index) ?? blank;
     let composed: Uint8Array;
-    if (booting && !signalStart) {
-      // 정면샷을 찍을 때는 액정을 비워 둔다 (로딩 화면에서는 평면 액정이 그 위를 덮는다).
-      const mask = capturing ? blank : loadingMask(LCD_WIDTH, LCD_HEIGHT, bootShown, Math.random, (now - bootStart) * 0.03);
-      paintLcd(mask, LCD_WIDTH, LCD_HEIGHT, background, pixels.data);
-      lcdContext.putImageData(pixels, 0, 0);
-      view?.lcdChanged();
-      return;
-    }
     if (slide) {
       const t = Math.min(1, (now - slide.startTime) / SLIDE_MS);
       const eased = 1 - (1 - t) ** 3;
@@ -272,11 +261,6 @@ export function showHandheld(root: HTMLElement): () => void {
       composed = Uint8Array.from(current);
     }
     drawArrows(composed);
-    if (signalStart) {
-      const t = (now - signalStart) / SIGNAL_MS;
-      if (t >= 1) endSignal();
-      else composed = signalMask(composed, LCD_WIDTH, LCD_HEIGHT, t, Math.random);
-    }
     paintLcd(composed, LCD_WIDTH, LCD_HEIGHT, background, pixels.data);
     lcdContext.putImageData(pixels, 0, 0);
     view?.lcdChanged();
@@ -284,7 +268,7 @@ export function showHandheld(root: HTMLElement): () => void {
 
   const tick = (now: number) => {
     paint(now);
-    frame = slide || signalStart ? requestAnimationFrame(tick) : 0;
+    frame = slide ? requestAnimationFrame(tick) : 0;
   };
   const redraw = () => {
     if (!frame) frame = requestAnimationFrame(tick);
@@ -359,28 +343,46 @@ export function showHandheld(root: HTMLElement): () => void {
     if (target >= 1 && bootShown >= 0.999) {
       bootShown = 1;
       bootFullAt ||= now;
-      if (!capturing && now - bootFullAt >= FULL_HOLD_MS) startSignal(now);
+      if (now - bootFullAt >= FULL_HOLD_MS) {
+        startSignal(now);
+        return;
+      }
     }
-    redraw();
+    paintStatic(now, true);
   }
 
-  /** 신호가 잡힌다: 노이즈 속에서 그림이 굴러 내려와 자리 잡는다 (움직임 줄이기면 바로 그림). */
+  /** 신호가 잡힌다: 노이즈가 걷히며 장면이 굴러 내려와 자리 잡는다 (움직임 줄이기면 바로 장면). */
   function startSignal(now: number): void {
     window.clearInterval(bootTimer);
     if (reduceMotion) {
       endSignal();
-      redraw();
       return;
     }
     signalStart = now;
-    redraw();
+    const step = (time: number) => {
+      if (disposed) return;
+      const t = (time - signalStart) / SIGNAL_MS;
+      if (t >= 1) {
+        endSignal();
+        return;
+      }
+      const lock = signalLock(t, Math.random);
+      paintStatic(time, false);
+      staticCanvas.style.opacity = String(lock.noise);
+      stage.style.transform = `translate(${(lock.shiftX * 100).toFixed(2)}%, ${(lock.roll * 100).toFixed(2)}%)`;
+      stage.style.filter = `brightness(${lock.brightness.toFixed(3)})`;
+      staticFrame = requestAnimationFrame(step);
+    };
+    staticFrame = requestAnimationFrame(step);
   }
 
-  /** 그림이 자리 잡았다: 로딩을 끝내고 카메라를 옮긴다. */
+  /** 장면이 자리 잡았다: 덮개를 걷고 입력을 받는다. */
   function endSignal(): void {
     signalStart = 0;
     booting = false;
-    view?.playIntro();
+    staticCanvas.remove();
+    stage.style.transform = '';
+    stage.style.filter = '';
   }
 
   const goTo = (next: number) => {
@@ -467,22 +469,11 @@ export function showHandheld(root: HTMLElement): () => void {
   stage.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
 
-  // 3D가 뜨기 전에는 액정 그림을 화면 가득 평면으로 띄워 둔다. 3D가 뜨면 같은 구도(액정 정면)라 그대로 이어진다.
-  // 둘레에는 같은 구도에서 미리 찍은 게임기 정면샷을 깔아, 3D가 떴을 때 액정 바깥이 갑자기 튀어나오지 않게 한다 (2026-11-30 사용자 요청).
-  const shot = document.createElement('img');
-  shot.className = 'handheld-boot-shot';
-  shot.alt = '';
-  shot.decoding = 'async';
-  shot.setAttribute('fetchpriority', 'high');
-  shot.style.setProperty('--shot-scale', String(BOOT_SHOT.spread / INTRO_FILL));
-  shot.src = assetUrl('handheld/boot-shot');
-  lcd.className = 'handheld-boot';
-  if (!capturing) stage.append(shot);
-  stage.append(lcd);
-  stage.classList.add('handheld-booting');
+  // 로딩이 끝날 때까지 페이지 전체를 노이즈 덮개로 가린다.
+  paintStatic(bootStart, true);
   bootTimer = window.setInterval(bootStep, NOISE_FRAME_MS);
 
-  root.replaceChildren(stage);
+  root.replaceChildren(stage, staticCanvas);
   root.hidden = false;
   updateLink();
   prepare(index);
@@ -501,27 +492,15 @@ export function showHandheld(root: HTMLElement): () => void {
         title: titleText,
         onPress: (control) => ACTIONS[control](),
         onSwipe: (direction) => goTo(index - direction),
-        intro: true,
-        onBootShot: capturing ? storeBootShot : undefined,
       });
       view.lcdChanged();
-      // 3D가 첫 장면(액정 정면)을 그린 뒤 평면 액정을 걷는다.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          lcd.remove();
-          shot.remove();
-          stage.classList.remove('handheld-booting');
-        }),
-      );
       viewSettled = true;
       bootStep();
     })
     .catch(() => {
       if (disposed) return;
-      shot.remove();
       lcd.className = 'handheld-flat';
       lcd.addEventListener('click', open);
-      stage.classList.remove('handheld-booting');
       stage.append(lcd);
       viewSettled = true;
       bootStep();
@@ -532,6 +511,7 @@ export function showHandheld(root: HTMLElement): () => void {
     window.removeEventListener('keydown', onKeyDown);
     window.clearInterval(videoTimer);
     window.clearInterval(bootTimer);
+    cancelAnimationFrame(staticFrame);
     cancelAnimationFrame(frame);
     frame = 0;
     view?.dispose();

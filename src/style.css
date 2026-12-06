@@ -543,32 +543,16 @@ a.comic-cut.is-youtube::after {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 로딩 화면 (handheldPage.ts): 3D가 뜨기 전까지 액정 그림을 화면 가득(좁은 쪽 92%) 띄운다.
-   3D가 뜨면 카메라가 액정 정면에 같은 크기로 붙어 있어 그대로 이어지고, 로딩이 끝나면 지금 구도로 물러난다. */
-.handheld-booting {
-  background: #2a2830;
-}
-/* 로딩 화면 둘레: 같은 구도로 미리 찍은 게임기 정면샷. 그림 높이의 INTRO_FILL / spread가 액정 높이라
-   액정 높이(아래 .handheld-boot의 높이)에 --shot-scale(spread / INTRO_FILL)을 곱한 정사각형으로, 가운데를 맞춰 깐다. */
-.handheld-boot-shot {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(min(92vw * 0.9, 92vh) * var(--shot-scale, 2.83));
-  height: auto;
-  aspect-ratio: 1;
-  max-width: none;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-.handheld-boot {
-  position: absolute;
+/* 로딩 화면 (handheldPage.ts, staticScreen.ts): 신호 없는 TV처럼 페이지 전체를 덮는 화이트 노이즈.
+   알갱이가 STATIC_GRAIN 픽셀로 보이게 줄인 캔버스를 화면 크기로 키운다. 신호가 잡히면 opacity를 줄이다 걷는다. */
+.handheld-static {
+  position: fixed;
   inset: 0;
-  margin: auto;
-  width: min(92vw, calc(92vh * 10 / 9));
-  aspect-ratio: 10 / 9;
+  width: 100%;
+  height: 100%;
+  z-index: 3000;
   image-rendering: pixelated;
-  pointer-events: none;
+  background: #000;
 }
 
 /* WebGL을 못 쓸 때: 액정 그림만 가운데 평면으로 */
