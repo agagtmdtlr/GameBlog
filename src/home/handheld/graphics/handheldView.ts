@@ -26,7 +26,7 @@ import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials
 import { createDeskClock } from './deskClock';
 import { GLASS, createDeskGlass } from './deskGlass';
 import { msUntilNextTick } from '../clockFace';
-import { disposeSunShadow, drawSunShadow } from './sunShadow';
+import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING } from '../tuning';
@@ -276,6 +276,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     camera.quaternion.slerpQuaternions(from.quaternion, to.quaternion, k);
   };
 
+  const frontView = new PerspectiveCamera();
+  const deskPoint = table.localToWorld(new Vector3(0, 0, floorZ));
+  const deskNormal = new Vector3(0, 0, 1).transformDirection(table.matrixWorld);
   const resize = () => {
     const width = shooting ? BOOT_SHOT.size : container.clientWidth;
     const height = shooting ? BOOT_SHOT.size : container.clientHeight;
@@ -323,6 +326,11 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     // 시계는 지금 구도에서 화면 안에 다 들어오는 자리에 둔다 (로딩 화면 구도가 아니라).
     camera.updateMatrixWorld();
     clock.place(camera);
+    // 햇빛 깊이 그림은 지금 구도와 로딩 화면 정면 구도에 보이는 책상 면을 덮게 맞춘다.
+    frontView.copy(camera);
+    frontView.position.copy(front.position);
+    frontView.quaternion.copy(front.quaternion);
+    fitSunShadow([camera, frontView], deskPoint, deskNormal);
     placeCamera(performance.now());
     dust?.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();

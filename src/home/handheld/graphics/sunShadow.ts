@@ -1,4 +1,5 @@
 import {
+  type Camera,
   DepthTexture,
   DoubleSide,
   LessEqualCompare,
@@ -10,6 +11,7 @@ import {
   OrthographicCamera,
   RedFormat,
   type Scene,
+  Vector3,
   UnsignedByteType,
   type WebGLRenderer,
   WebGLRenderTarget,
@@ -19,8 +21,15 @@ import { DUSK } from './duskRoom';
 
 /** 햇빛 깊이 그림의 한 변 (픽셀) */
 const SIZE = 2048;
-/** 깊이 그림이 덮는 책상 둘레 반 너비 (월드 단위, 몸체 너비 1). 화면에 보이는 소품을 모두 덮는다 */
+/** 처음(`fitSunShadow` 전) 깊이 그림이 덮는 책상 둘레 반 너비 (월드 단위, 몸체 너비 1) */
 const HALF = 2;
+/**
+ * 맞춘 범위 둘레 여백 (월드 단위). 책상 위로 솟은 소품(키보드 뒤쪽, 디스크 무더기)은 같은 화면 자리라도 빛 쪽에서 본 자리가
+ * 책상 면과 조금 달라 넉넉히 둔다
+ */
+const MARGIN = 0.4;
+/** 맞춘 범위 한 변의 최대 (월드 단위). 편집기 자유 카메라처럼 멀리 보면 여기서 자른다 */
+const MAX_SPAN = 9;
 /** 빛 카메라를 놓는 거리 (원점에서 해 쪽으로) */
 const DISTANCE = 4;
 
@@ -41,11 +50,58 @@ camera.position.copy(DUSK.sunDirection).normalize().multiplyScalar(DISTANCE);
 camera.lookAt(0, 0, 0);
 camera.updateMatrixWorld(true);
 
-/** 월드 자리 → 깊이 그림 자리(xyz 0~1) */
-const matrix = new Matrix4()
-  .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
-  .multiply(camera.projectionMatrix)
-  .multiply(camera.matrixWorldInverse);
+/** 월드 자리 → 깊이 그림 자리(xyz 0~1). 재질들이 이 객체를 함께 참조하므로 `fitSunShadow`가 제자리에서 고친다 */
+const matrix = new Matrix4();
+const TO_TEXTURE = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+const updateMatrix = () => {
+  camera.updateProjectionMatrix();
+  matrix.copy(TO_TEXTURE).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+};
+updateMatrix();
+
+const ray = new Vector3();
+const hit = new Vector3();
+const toPlane = new Vector3();
+
+/**
+ * 깊이 그림이 덮는 범위를 보는 카메라들(지금 구도, 로딩 화면 정면 구도)에 보이는 책상 면에 맞춘다 (2026-12-06).
+ * 화면 가장자리와 안쪽 5 × 5 자리에서 책상 면(`deskPoint`, `deskNormal`, 월드)에 닿는 곳을 빛 쪽에서 보고 그 둘레를 덮는다.
+ * 빛 쪽에서 보면 그림자를 드리우는 것과 받는 곳이 같은 자리에 겹치므로, 보이는 곳만 덮으면 화면 밖 소품의 그림자도 들어온다.
+ * 화면 크기가 바뀌면 다시 부른다. 고정 범위(±2)는 넓은 화면에서 왼쪽 위 키보드 쪽을 덮지 못했다.
+ */
+export function fitSunShadow(views: readonly Camera[], deskPoint: Vector3, deskNormal: Vector3): void {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const view of views) {
+    view.updateMatrixWorld();
+    const origin = view.getWorldPosition(new Vector3());
+    for (let i = 0; i <= 4; i++) {
+      for (let j = 0; j <= 4; j++) {
+        ray.set(-1 + i / 2, -1 + j / 2, 0.5).unproject(view).sub(origin).normalize();
+        const facing = ray.dot(deskNormal);
+        let distance = facing < -1e-4 ? toPlane.copy(deskPoint).sub(origin).dot(deskNormal) / facing : Infinity;
+        distance = Math.min(distance, MAX_SPAN * 2);
+        hit.copy(origin).addScaledVector(ray, distance).applyMatrix4(camera.matrixWorldInverse);
+        minX = Math.min(minX, hit.x);
+        maxX = Math.max(maxX, hit.x);
+        minY = Math.min(minY, hit.y);
+        maxY = Math.max(maxY, hit.y);
+      }
+    }
+  }
+  if (!Number.isFinite(minX)) return;
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  const halfX = Math.min(MAX_SPAN, maxX - minX + MARGIN * 2) / 2;
+  const halfY = Math.min(MAX_SPAN, maxY - minY + MARGIN * 2) / 2;
+  camera.left = centerX - halfX;
+  camera.right = centerX + halfX;
+  camera.bottom = centerY - halfY;
+  camera.top = centerY + halfY;
+  updateMatrix();
+}
 
 /**
  * 메인 페이지의 모든 공용 PBR 재질이 함께 쓰는 햇빛 그림자 (`PbrOptions.shadow`).
