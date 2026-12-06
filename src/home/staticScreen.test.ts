@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawLoading, drawStatic, loadingPanel, signalLock } from './staticScreen';
+import { dissolveStatic, drawLoading, drawStatic, loadingPanel, signalCoverage } from './staticScreen';
 
 /** 시험용 고정 난수 */
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -27,33 +27,49 @@ describe('로딩 화면 노이즈', () => {
     expect(bright / (width * height)).toBeGreaterThan(0.1);
   });
 
-  it('LOADING 판은 가운데에 있고, 막대는 진행만큼 찬다', () => {
+  it('LOADING과 막대는 가운데에 있고, 노이즈 속에서 막대는 진행만큼 밝게 비친다', () => {
     const { box, bar } = loadingPanel(width, height);
     expect(Math.abs(box.left + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
     expect(Math.abs(box.top + box.height / 2 - height / 2)).toBeLessThanOrEqual(1);
-    expect(box.width).toBeLessThan(width);
     const row = bar.top + Math.floor(bar.height / 2);
-    const filled = (progress: number) => {
+    // 노이즈 대신 검은 바탕에 비쳐 보고, 세기 1이면 칸마다 밝다
+    const lit = (progress: number) => {
       const out = new Uint8ClampedArray(width * height * 4);
-      drawLoading(out, width, height, progress);
+      drawLoading(out, width, height, progress, seeded(), 1);
       let n = 0;
-      for (let x = bar.left + 2; x < bar.left + bar.width - 2; x++) if (out[(row * width + x) * 4] > 128) n++;
+      for (let x = bar.left + 1; x < bar.left + bar.width - 1; x++) if (out[(row * width + x) * 4] > 128) n++;
       return n;
     };
-    expect(filled(0)).toBe(0);
-    expect(filled(1)).toBe(bar.width - 4);
-    expect(Math.abs(filled(0.5) - (bar.width - 4) / 2)).toBeLessThanOrEqual(1);
+    expect(lit(0)).toBeLessThanOrEqual(2);
+    expect(lit(1)).toBeGreaterThanOrEqual(bar.width - 4);
+    expect(Math.abs(lit(0.5) - (bar.width - 2) / 2)).toBeLessThanOrEqual(3);
   });
 
-  it('신호가 잡히면 노이즈가 걷히고 장면이 제자리로 온다', () => {
-    const start = signalLock(0, seeded());
-    expect(start.noise).toBe(1);
-    expect(signalLock(1, seeded())).toEqual({ noise: 0, roll: 0, shiftX: 0, brightness: 1 });
-    expect(signalLock(0.8, seeded()).noise).toBeLessThan(signalLock(0.3, seeded()).noise);
-    for (let t = 0; t < 1; t += 0.05) {
-      const frame = signalLock(t, seeded());
-      expect(frame.roll).toBeGreaterThanOrEqual(0);
-      expect(frame.roll).toBeLessThan(1);
-    }
+  it('글자 자리 둘레의 노이즈는 눌려 어두워진다', () => {
+    const out = new Uint8ClampedArray(width * height * 4);
+    drawStatic(out, width, height, seeded());
+    const before = out.slice();
+    drawLoading(out, width, height, 0, seeded(), 0);
+    const { box } = loadingPanel(width, height);
+    const o = ((box.top + 1) * width + box.left + 1) * 4;
+    expect(out[o]).toBeLessThanOrEqual(before[o]);
+    expect(out[0]).toBe(before[0]);
+  });
+
+  it('신호가 잡히면 노이즈가 성글어지다 다 걷힌다', () => {
+    expect(signalCoverage(0)).toBe(1);
+    expect(signalCoverage(1)).toBe(0);
+    expect(signalCoverage(0.7)).toBeLessThan(signalCoverage(0.3));
+    const out = new Uint8ClampedArray(width * height * 4);
+    const kept = (coverage: number) => {
+      dissolveStatic(out, width, height, coverage, seeded());
+      let n = 0;
+      for (let i = 3; i < out.length; i += 4) if (out[i]) n++;
+      return n / (width * height);
+    };
+    expect(kept(0)).toBe(0);
+    expect(kept(1)).toBe(1);
+    expect(kept(0.3)).toBeGreaterThan(0.25);
+    expect(kept(0.3)).toBeLessThan(0.6);
   });
 });
