@@ -20,3 +20,4 @@
 | 2026-12-06 09:45 | feature/handheld-holes | f812c66 | success | 정상 | .git/gameblog/landing/feature--handheld-holes-f812c66.png |
 | 2026-12-06 09:48 | fix/mobile-depth-stripes | 75005b7 | success | 정상 | .git/gameblog/landing/fix--mobile-depth-stripes-75005b7.png |
 | 2026-12-06 09:51 | fix/no-content-tooltip | facbe48 | success | 정상 | .git/gameblog/landing/fix--no-content-tooltip-facbe48.png |
+| 2026-12-06 09:58 | fix/fixed-desk-clock | f95eca0 | success | 정상 | .git/gameblog/landing/fix--fixed-desk-clock-f95eca0.png |
