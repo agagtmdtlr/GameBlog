@@ -33,7 +33,6 @@ function cutElement(id: string, content: CutContent | undefined) {
   const link = element as HTMLAnchorElement;
   const { href, external } = targetLink(content.open);
   link.href = href;
-  link.title = content.title;
   link.setAttribute('aria-label', content.title);
   if (external) {
     link.target = '_blank';

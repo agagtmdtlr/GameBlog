@@ -45,7 +45,6 @@ function cardElement(content: CutContent): HTMLAnchorElement {
   card.className = `arc-card is-${content.open.kind}`;
   const { href, external } = targetLink(content.open);
   card.href = href;
-  card.title = content.title;
   card.setAttribute('aria-label', content.title);
   card.draggable = false;
   if (external) {
