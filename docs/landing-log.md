@@ -17,3 +17,4 @@
 | 2026-12-06 09:28 | fix/home-shadow-range | cb1f0cd | success | 정상 | .git/gameblog/landing/fix--home-shadow-range-cb1f0cd.png |
 | 2026-12-06 09:38 | feature/home-blue-dusk | 07458f2 | success | 정상 | .git/gameblog/landing/feature--home-blue-dusk-07458f2.png |
 | 2026-12-06 09:40 | fix/boot-shot-no-download | 37209a6 | success | 정상 | .git/gameblog/landing/fix--boot-shot-no-download-37209a6.png |
+| 2026-12-06 09:45 | feature/handheld-holes | f812c66 | success | 정상 | .git/gameblog/landing/feature--handheld-holes-f812c66.png |
