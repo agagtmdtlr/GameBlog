@@ -9,6 +9,7 @@ import {
   Group,
   Matrix4,
   Mesh,
+  Path,
   SRGBColorSpace,
   Shape,
   TubeGeometry,
@@ -40,9 +41,19 @@ export const KEYBOARD = {
   // 책상(바닥) 위 자리는 튜닝 `objects.keyboard` (`deskPlacement.ts`)
   /** 케이스 둘레 여백 (키 칸 단위): 왼쪽·오른쪽, 앞, 뒤 */
   margin: { side: 0.55, front: 0.6, back: 1.25 },
-  /** 케이스 높이: 앞, 뒤 (뒤가 높은 쐐기꼴) */
-  frontHeight: 0.24,
-  backHeight: 0.4,
+  /** 아래 케이스 높이: 앞, 뒤 (뒤가 높은 쐐기꼴). 그 위에 윗 케이스 테두리(`topCase`)가 얹힌다 */
+  frontHeight: 0.17,
+  backHeight: 0.33,
+  /**
+   * 윗 케이스 (2026-12-06 사용자 요청): 키 배열 자리를 뚫은 테두리 판을 아래 케이스 윗면에 얹어, 키가 테두리 안쪽으로 한 단 내려앉아 보이게 한다.
+   * `height`는 판 두께, `sink`는 아래 케이스에 묻히는 깊이(앞뒤 둥근 모서리 위로 판이 뜨지 않게), `inset`은 아래 케이스 둘레보다
+   * 안으로 들인 폭(두 케이스 사이 이음선), `bevel`은 모서리 깎기, `pad`는 키 배열 둘레와 구멍 벽 사이 여백(키 칸 단위)이다.
+   */
+  topCase: { height: 0.09, sink: 0.015, inset: 0.02, bevel: 0.012, radius: 0.03, pad: 0.3 },
+  /**
+   * 키캡이 쉬는 높이 (키 밑 판 기준, 월드). 끝까지 눌러도(`press.travel`) 키캡 밑이 키 밑 판(두께 0.014) 위에 남는다.
+   */
+  capRest: 0.075,
   /** 키캡 높이 (키 칸 단위)와 위가 좁아지는 몫 */
   capHeight: 0.5,
   capTaper: 0.11,
@@ -475,6 +486,15 @@ export function createDeskKeyboard(floorZ: number): DeskKeyboard {
   deck.rotation.x = slope;
   group.add(deck);
 
+  // 윗 케이스: 아래 케이스와 같은 재질(같은 재질 슬롯)의 뚫린 테두리 판. 판 좌표의 y는 윗면 기울기를 따라 뒤로 간다.
+  const topCase = new Group();
+  topCase.position.set(0, 0, KEYBOARD.frontHeight - KEYBOARD.topCase.sink);
+  topCase.rotation.x = slope;
+  const frame = new Mesh(topCaseGeometry(width, depth / Math.cos(slope), slope), body.material);
+  frame.castShadow = true;
+  topCase.add(frame);
+  group.add(topCase);
+
   // 키 밑 판: 키 사이로 보이는 짙은 바닥. 케이스 윗면과 거의 같은 높이다.
   const well = new Mesh(
     new ExtrudeGeometry(wellShape(), { depth: 0.014, bevelEnabled: false }),
@@ -489,7 +509,7 @@ export function createDeskKeyboard(floorZ: number): DeskKeyboard {
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
   const capMaterial = material({ color: 0xffffff, map: texture, surface: SURFACE_KINDS.glossyPlastic });
-  const CAP_REST = 0.014;
+  const CAP_REST = KEYBOARD.capRest;
   const caps = keys.map((key, i) => {
     const cap = new Mesh(keycapGeometry(key, cells[i], canvas), capMaterial);
     cap.name = `key:${key.legend.join(' ') || 'space'}`;
@@ -557,10 +577,10 @@ export function createDeskKeyboard(floorZ: number): DeskKeyboard {
   };
 }
 
-/** 키 밑 판 윤곽 (키 배열 둘레를 조금 넓힌 사각형, 기운 판 좌표) */
+/** 키 밑 판 윤곽 (윗 케이스 구멍보다 조금 넓어 구멍 바닥을 다 덮는 사각형, 기운 판 좌표) */
 function wellShape(): Shape {
   const { unit } = KEYBOARD;
-  const pad = 0.12 * unit;
+  const pad = (KEYBOARD.topCase.pad + 0.1) * unit;
   const shape = new Shape();
   shape.moveTo(-pad, -pad);
   shape.lineTo(KEY_AREA.width * unit + pad, -pad);
@@ -568,4 +588,54 @@ function wellShape(): Shape {
   shape.lineTo(-pad, KEY_AREA.depth * unit + pad);
   shape.closePath();
   return shape;
+}
+
+/** 모서리가 둥근 사각형을 경로에 그린다 (시계 반대 방향) */
+function traceRect(path: Path, x0: number, y0: number, x1: number, y1: number, r: number): Path {
+  path.moveTo(x0 + r, y0);
+  path.lineTo(x1 - r, y0);
+  path.quadraticCurveTo(x1, y0, x1, y0 + r);
+  path.lineTo(x1, y1 - r);
+  path.quadraticCurveTo(x1, y1, x1 - r, y1);
+  path.lineTo(x0 + r, y1);
+  path.quadraticCurveTo(x0, y1, x0, y1 - r);
+  path.lineTo(x0, y0 + r);
+  path.quadraticCurveTo(x0, y0, x0 + r, y0);
+  return path;
+}
+
+/** 윗 케이스 구멍 (판 좌표, 모서리 깎기 전): 키 배열 둘레에 `pad`만큼 여백을 둔 사각형 */
+export function topCaseOpening(width: number, slope: number): { x0: number; x1: number; y0: number; y1: number } {
+  const { unit, margin, topCase } = KEYBOARD;
+  const pad = topCase.pad * unit;
+  const left = -width / 2 + margin.side * unit;
+  const front = (margin.front * unit) / Math.cos(slope);
+  return {
+    x0: left - pad,
+    x1: left + KEY_AREA.width * unit + pad,
+    y0: front - pad,
+    y1: front + KEY_AREA.depth * unit + pad,
+  };
+}
+
+/**
+ * 윗 케이스 판: 아래 케이스보다 `inset`만큼 작은 둥근 사각형에 키 배열 구멍을 뚫어 두께만큼 밀어 낸다. 밑면이 z 0이다.
+ * 밀기의 모서리 깎기는 바깥 윤곽을 `bevel`만큼 넓히고 구멍을 그만큼 좁히므로, 윤곽을 미리 그만큼 반대로 잡는다.
+ */
+function topCaseGeometry(width: number, length: number, slope: number): ExtrudeGeometry {
+  const { height, inset, bevel, radius } = KEYBOARD.topCase;
+  const outer = inset + bevel;
+  const shape = traceRect(new Shape(), -width / 2 + outer, outer, width / 2 - outer, length - outer, radius) as Shape;
+  const hole = topCaseOpening(width, slope);
+  shape.holes.push(traceRect(new Path(), hole.x0 - bevel, hole.y0 - bevel, hole.x1 + bevel, hole.y1 + bevel, 0.012));
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: height - bevel * 2,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 6,
+  });
+  geometry.translate(0, 0, bevel);
+  return geometry;
 }

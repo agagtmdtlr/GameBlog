@@ -79,7 +79,7 @@ export function plastic(options: PlasticOptions): ShaderMaterial {
   });
 }
 
-/** 파츠 색 (sRGB) */
+/** 파츠 색 (sRGB). `well`은 버튼 둘레 접시와 구멍 벽, `slot`은 구멍 밑바닥(버튼 아래 고무판) */
 export const COLORS = {
   body: 0xd4d0c6,
   well: 0xc2bdb1,

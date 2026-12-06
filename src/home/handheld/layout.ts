@@ -68,20 +68,22 @@ export const LED = { x: 14.5, y: 41.3, radius: 1.3 } as const;
 /** 오림 글자 제목 자리 (왼쪽 위, 높이. 너비는 그림 비율대로) */
 export const TITLE = { x: 8, y: 83, height: 9 } as const;
 
-/** 십자 버튼: 가운데, 팔 길이(끝에서 끝)·너비, 둘레 홈 반지름, 튀어나온 높이, 누르면 기우는 각 */
-export const DPAD = { x: 23, y: 114, span: 28, arm: 10, well: 14.5, lift: 3.4, tilt: (9 * Math.PI) / 180 } as const;
+/**
+ * 십자 버튼: 가운데, 팔 길이(끝에서 끝)·너비, 둘레 둥근 접시 반지름(십자 구멍 모서리를 감싼다), 튀어나온 높이, 누르면 기우는 각.
+ * 구멍과 접시 모양은 `sockets.ts`.
+ */
+export const DPAD = { x: 23, y: 114, span: 28, arm: 10, well: 16.8, lift: 3.4, tilt: (9 * Math.PI) / 180 } as const;
 
-/** 둥근 A·B 버튼: 가운데, 반지름, 둘레 홈 반지름, 튀어나온 높이와 눌렀을 때 높이 */
+/** 둥근 A·B 버튼: 가운데, 반지름, 튀어나온 높이와 눌렀을 때 높이. 둘레 구멍과 접시는 `sockets.ts` */
 export const FACE_BUTTONS = {
   b: { x: 68.5, y: 116.5 },
   a: { x: 86.5, y: 107.5 },
   radius: 7.5,
-  well: 9.1,
   lift: 4.2,
   pressedLift: 1.4,
 } as const;
 
-/** 기운 SELECT·START: 가운데, 길이·굵기, 기운 각(정면에서 시계 반대 방향), 높이 */
+/** 기운 SELECT·START: 가운데, 길이·굵기, 기운 각(정면에서 시계 반대 방향), 높이. 둘레 구멍과 접시는 `sockets.ts` */
 export const PILLS = {
   select: { x: 36, y: 138.8 },
   start: { x: 52, y: 138.8 },
@@ -92,7 +94,7 @@ export const PILLS = {
   pressedLift: 0.6,
 } as const;
 
-/** 스피커 구멍 여섯: 묶음 가운데, 구멍 너비·길이·사이, 기운 각 */
+/** 스피커 구멍 여섯: 묶음 가운데, 구멍 너비·길이·사이, 기운 각 (구멍 모양은 `sockets.ts`) */
 export const SPEAKER = { x: 81.6, y: 135.5, count: 6, width: 2.2, length: 15, gap: 2.4, angle: (30 * Math.PI) / 180 } as const;
 
 /** 책상 위에 눕힌 각: 앞으로 눕힌 각, 정면에서 돌린 각(시계 반대) */
