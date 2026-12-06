@@ -24,7 +24,7 @@
 | `objects/sphereField.ts` | 모양 목록(`SHAPE_KINDS`, 0이 구), 뿌리기(`buildSphereField`: 감싸는 구·모양·자세·색과 도는 빠르기), 구와 메시 모양 나누기(`pickField`). 같은 값이면 같은 배치 |
 | `objects/materials.ts` | 재질 목록(`FIELD_MATERIALS`: 공용 프리셋, 무리 색 몫 `tint`, 프리셋 색이 우주 배경에서 바래 보이면 쓰는 `base`), 셰이더 재질 표(`materialTable`), 비중으로 고르기(`materialPicker`). 재질은 배치와 다른 난수 줄을 써서 비중을 바꿔도 개체 자리·모양은 그대로다 |
 | `shaders/material.glsl`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 재질 음영 `shadeFieldMaterial`(툰 또는 공용 PBR + 공용 절차 무늬)과 그 uniform. `FIELD_MATERIAL_COUNT`는 `FIELD_MATERIALS` 수와 같아야 한다(층을 만들 때 검사). 층은 음영 갈래 `FieldLook`(조각 원문·uniform·프레임마다 값)을 받고, 기본이 이 재질(`FIELD_MATERIAL_LOOK`)이다 |
-| `graphics/debugPanel.ts` | 디버그 패널(개발 서버와 배포 사이트, 왼쪽 위): FPS·평균·최대 프레임 시간, 전체·구·모양별 그린 수 / 전체 수와 몫, 칸 안·걸침·밖, 컬링 시간. `C` 컬링 켜고 끄기, `F3` 숨기기. 글은 0.25초마다 고친다(`formatPanel`) |
+| `graphics/debugPanel.ts` | 디버그 패널(개발 서버와 배포 사이트, 왼쪽 위 공용 프레임 표시 밑 `top` 28px): FPS·평균·최대 프레임 시간(따로 재지 않고 공용 측정기 `latestFrameStats`를 읽음, [frameMeter.md](frameMeter.md)), 전체·구·모양별 그린 수 / 전체 수와 몫, 칸 안·걸침·밖, 컬링 시간. `C` 컬링 켜고 끄기, `F3` 숨기기. 글은 0.25초마다 고친다(`formatPanel`) |
 | `graphics/cullView.ts` | 두 층이 함께 쓰는 컬링 행렬(`cullMatrix`)과 통계(`CullStats`) |
 | `graphics/sphereLayer.ts` | 컬링해 보이는 구만 인스턴스 버퍼에 모아 한 번에 그리는 `RenderLayer` |
 | `graphics/shapeLayer.ts` | 메시 모양 층. 기본 지오메트리(`BASE_GEOMETRY`, three.js 지오메트리를 감싸는 구 반지름 1로 맞춤)를 모양마다 인스턴싱한다. 모든 모양을 한 격자로 컬링하고 보이는 개체를 모양별 버퍼에 나눠 모은다 (모양마다 그리기 한 번) |
