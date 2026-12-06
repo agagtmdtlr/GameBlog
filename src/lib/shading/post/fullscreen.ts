@@ -32,9 +32,16 @@ void main() {
 }
 `;
 
+/**
+ * 모듈 셰이더의 정밀도 (RawShaderMaterial은 three.js가 붙여 주지 않는다). GLSL ES 3.00 조각 셰이더의 샘플러 기본 정밀도는 lowp라,
+ * 모바일 GPU는 깊이·색을 낮은 정밀도로 읽어 깊이가 계단이 되고 SSAO·피사계 심도에 가로 줄무늬가 생긴다 (2026-12-06). 샘플러도 highp로 둔다.
+ */
+export const PASS_PRECISION = `precision highp float;
+precision highp sampler2D;
+`;
+
 /** linear 모듈 셰이더 머리말. 체인이 채우는 uniform과 입출력 조각 */
-const LINEAR_HEADER = `precision highp float;
-uniform sampler2D uInput;
+const LINEAR_HEADER = `${PASS_PRECISION}uniform sampler2D uInput;
 uniform float uInputSrgb;
 uniform float uOutputSrgb;
 uniform vec2 uResolution;
@@ -45,8 +52,7 @@ out vec4 fragColor;
 `;
 
 /** display 모듈 셰이더 머리말. 입력을 읽지 않는다. */
-const DISPLAY_HEADER = `precision highp float;
-uniform vec2 uResolution;
+const DISPLAY_HEADER = `${PASS_PRECISION}uniform vec2 uResolution;
 in vec2 vUv;
 out vec4 fragColor;
 `;
