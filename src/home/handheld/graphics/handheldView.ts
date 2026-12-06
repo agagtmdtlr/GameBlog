@@ -24,7 +24,7 @@ import { deskPlacement, placeOnDesk, type DeskPropId } from './deskPlacement';
 import { createDeskEarphones } from './deskEarphones';
 import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
 import { createDeskClock } from './deskClock';
-import { GLASS, createDeskGlass } from './deskGlass';
+import { createDeskGlass } from './deskGlass';
 import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
@@ -137,10 +137,10 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 모델은 따로 불러오고, 다 오면 다시 그린다.
   const earphones = createDeskEarphones(floorZ);
   table.add(earphones.group);
-  // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기마다 늘 보이는 자리를 고른다 (`resize`).
+  // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기·방향과 상관없이 한 자리에 둔다 (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
   // 정면샷은 멈춘 그림이라 시계를 넣지 않는다 (찍은 때의 시각이 남지 않게, 정면샷 구도 밖이기도 하다).
-  // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 자리마다 함께 옮겨진다.
-  const clock = createDeskClock(floorZ, { object: createDeskGlass(), height: GLASS.height });
+  // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 시계 곁 한 자리에 선다.
+  const clock = createDeskClock(floorZ, { object: createDeskGlass() });
   clock.group.visible = !shooting;
   table.add(clock.group);
 
@@ -323,9 +323,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     rest.position.copy(camera.position);
     rest.quaternion.copy(camera.quaternion);
     camera.updateProjectionMatrix();
-    // 시계는 지금 구도에서 화면 안에 다 들어오는 자리에 둔다 (로딩 화면 구도가 아니라).
     camera.updateMatrixWorld();
-    clock.place(camera);
     // 햇빛 깊이 그림은 지금 구도와 로딩 화면 정면 구도에 보이는 책상 면을 덮게 맞춘다.
     frontView.copy(camera);
     frontView.position.copy(front.position);
