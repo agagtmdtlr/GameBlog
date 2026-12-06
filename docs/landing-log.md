@@ -23,3 +23,4 @@
 | 2026-12-06 09:58 | fix/fixed-desk-clock | f95eca0 | success | 정상 | .git/gameblog/landing/fix--fixed-desk-clock-f95eca0.png |
 | 2026-12-06 10:04 | feature/tv-signal-boot | 365595c | success | 정상 | .git/gameblog/landing/feature--tv-signal-boot-365595c.png |
 | 2026-12-06 10:34 | feature/fullscreen-static-boot | 9fa4a50 | success | 정상 | .git/gameblog/landing/feature--fullscreen-static-boot-9fa4a50.png |
+| 2026-12-06 10:59 | feature/handheld-camera-shake | ebf752e | success | 정상 | .git/gameblog/landing/feature--handheld-camera-shake-ebf752e.png |
