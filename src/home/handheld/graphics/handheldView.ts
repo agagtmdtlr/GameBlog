@@ -31,7 +31,7 @@ import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING, TUNED } from '../tuning';
-import { type ButtonSide, FOLLOW_SPRING, KICK_SPRING, type Spring, followTarget, idleShake, kickImpulse, stepSpring } from '../cameraShake';
+import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
 import { defineEditScene, type Bounds, type CameraPose, type EditableObject } from '../../../lib/editable';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
@@ -239,9 +239,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     camera.quaternion.copy(rest.quaternion);
   };
 
-  // 손에 든 카메라 (2026-12-06 사용자 요청, `../cameraShake.ts`): 지금 구도에 은은한 손떨림·숨, 버튼 반동, 포인터 쪽 고개를 더한다.
+  // 손에 든 카메라 (2026-12-06 사용자 요청, `../cameraShake.ts`): 지금 구도에 은은한 손떨림·숨과 포인터 쪽 고개를 더한다.
   // 움직임 줄이기를 켰거나 편집기 자유 카메라를 쓰는 동안에는 더하지 않는다. 화면은 `overscan`만큼 키워 흔들려도 가장자리가 비지 않게 한다.
-  const kick = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, push: { x: 0, v: 0 } } satisfies Record<string, Spring>;
   const follow = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 } } satisfies Record<string, Spring>;
   let followGoal = { yaw: 0, pitch: 0 };
   const shakeTurn = new Euler(0, 0, 0, 'YXZ');
@@ -250,33 +249,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const holdCamera = (seconds: number, dt: number) => {
     const tuned = TUNED.handheldCamera;
     const idle = idleShake(seconds, tuned);
-    for (const spring of Object.values(kick)) stepSpring(spring, 0, dt, KICK_SPRING.frequency, KICK_SPRING.damping);
     stepSpring(follow.yaw, followGoal.yaw, dt, FOLLOW_SPRING.frequency, FOLLOW_SPRING.damping);
     stepSpring(follow.pitch, followGoal.pitch, dt, FOLLOW_SPRING.frequency, FOLLOW_SPRING.damping);
-    shakeTurn.set(idle.pitch + kick.pitch.x + follow.pitch.x, idle.yaw + kick.yaw.x + follow.yaw.x, idle.roll);
+    shakeTurn.set(idle.pitch + follow.pitch.x, idle.yaw + follow.yaw.x, idle.roll);
     camera.quaternion.copy(rest.quaternion).multiply(shakeQuaternion.setFromEuler(shakeTurn));
     shakeForward.set(0, 0, -1).applyQuaternion(rest.quaternion);
-    camera.position.copy(rest.position).addScaledVector(shakeForward, idle.push + kick.push.x);
-  };
-  /** 게임기 앞면에서 버튼이 있는 쪽 (십자 왼쪽, A·B 오른쪽, 가운데 SELECT·START·화면) */
-  const BUTTON_SIDE: Record<HandheldControl, ButtonSide> = {
-    left: -1,
-    right: -1,
-    up: -1,
-    down: -1,
-    a: 1,
-    b: 1,
-    select: 0,
-    start: 0,
-    screen: 0,
-  };
-  /** 버튼을 누를 때 찍는 사람이 움찔한 듯 반동을 준다 */
-  const kickCamera = (control: HandheldControl) => {
-    if (reduceMotion) return;
-    const impulse = kickImpulse(BUTTON_SIDE[control], TUNED.handheldCamera.kick);
-    kick.yaw.v += impulse.yaw;
-    kick.pitch.v += impulse.pitch;
-    kick.push.v += impulse.push;
+    camera.position.copy(rest.position).addScaledVector(shakeForward, idle.push);
   };
   /** 포인터가 있는 쪽(화면 -1~1, 위가 +)으로 고개를 돌릴 목표. 화면을 벗어나면 정면 */
   const aimAt = (px: number, py: number) => {
@@ -505,7 +483,6 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     if (target.kind === 'key') keyboard.hold(target.mesh, true);
     else if (target.control !== 'screen') {
       model.hold(target.control, true);
-      kickCamera(target.control);
       options.onPress(target.control);
     }
     invalidate();
@@ -545,7 +522,6 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     },
     flash(control) {
       model.hold(control, true);
-      kickCamera(control);
       invalidate();
       const timer = window.setTimeout(() => {
         flashTimers.delete(timer);

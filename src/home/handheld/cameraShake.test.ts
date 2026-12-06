@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FOLLOW_SPRING, KICK_SPRING, followTarget, idleShake, kickImpulse, smoothNoise, stepSpring, type Spring } from './cameraShake';
+import saved from './tuning.json';
+import { FOLLOW_SPRING, followTarget, idleShake, smoothNoise, stepSpring, type Spring } from './cameraShake';
 
 const PARAMS = { amount: 1, speed: 1, roll: 1, breath: 1, drift: 1 };
 const DEG = Math.PI / 180;
@@ -41,18 +42,19 @@ describe('손에 든 카메라', () => {
     expect(Math.abs(still.yaw) + Math.abs(still.pitch) + Math.abs(still.roll) + Math.abs(still.push)).toBe(0);
   });
 
-  it('반동은 아래로 숙였다가 0.4° 안에서 돌아온다', () => {
-    const spring: Spring = { x: 0, v: kickImpulse(1, 1).pitch };
-    let lowest = 0;
-    for (let i = 0; i < 120; i++) {
-      stepSpring(spring, 0, 1 / 60, KICK_SPRING.frequency, KICK_SPRING.damping);
-      lowest = Math.min(lowest, spring.x);
+  it('지금 값은 더 약하고 느리다: 돌기 0.3° 안이고 1/60초 사이 움직임이 세기 1의 절반 아래다', () => {
+    const tuned = saved.handheldCamera;
+    let maxYaw = 0;
+    let fastStep = 0;
+    let fullStep = 0;
+    for (let t = 1 / 60; t < 120; t += 1 / 60) {
+      const pose = idleShake(t, tuned);
+      maxYaw = Math.max(maxYaw, Math.abs(pose.yaw), Math.abs(pose.pitch));
+      fastStep = Math.max(fastStep, Math.abs(pose.yaw - idleShake(t - 1 / 60, tuned).yaw));
+      fullStep = Math.max(fullStep, Math.abs(idleShake(t, PARAMS).yaw - idleShake(t - 1 / 60, PARAMS).yaw));
     }
-    expect(lowest).toBeLessThan(-0.2 * DEG);
-    expect(lowest).toBeGreaterThan(-0.45 * DEG);
-    expect(Math.abs(spring.x)).toBeLessThan(0.01 * DEG);
-    expect(kickImpulse(-1, 1).yaw).toBeGreaterThan(0);
-    expect(kickImpulse(1, 1).yaw).toBeLessThan(0);
+    expect(maxYaw).toBeLessThan(0.3 * DEG);
+    expect(fastStep).toBeLessThan(fullStep / 2);
   });
 
   it('포인터 고개는 목표를 넘치지 않고 따라간다', () => {

@@ -11,14 +11,13 @@
     "earphonesBody": "original"
   },
   "handheldCamera": {
-    "amount": 1,
-    "speed": 1,
-    "roll": 1,
-    "breath": 1,
-    "drift": 1,
-    "kick": 1,
+    "amount": 0.5,
+    "speed": 0.5,
+    "roll": 0.5,
+    "breath": 0.6,
+    "drift": 0.5,
     "follow": 1,
-    "overscan": 0.025
+    "overscan": 0.015
   },
   "post": {
     "chain": ["ssao", "depthOfField", "lightShafts"]

@@ -1,9 +1,9 @@
 /**
- * 메인 페이지 손에 든 카메라 (2026-12-06 사용자 요청): 사람이 손에 들고 찍는 듯한 은은한 흔들림, 버튼을 누를 때 움찔하는 반동,
- * 포인터 쪽으로 살짝 도는 고개를 계산한다. three.js·DOM 없이 각(라디안)과 거리만 낸다. 카메라에 더하기는 `graphics/handheldView.ts`.
+ * 메인 페이지 손에 든 카메라 (2026-12-06 사용자 요청): 사람이 손에 들고 찍는 듯한 은은한 흔들림과
+ * 포인터 쪽으로 살짝 도는 고개를 계산한다 (버튼을 누를 때의 반동은 같은 날 사용자 요청으로 뺐다). three.js·DOM 없이 각(라디안)과 거리만 낸다. 카메라에 더하기는 `graphics/handheldView.ts`.
  *
  * 흔들림은 주기가 서로 맞지 않는 매끄러운 값 노이즈 여러 겹이라 되풀이가 눈에 띄지 않는다.
- * - 숨: 4초 남짓 주기로 위아래가 오르내린다.
+ * - 숨: 5초 남짓 주기로 위아래가 오르내린다.
  * - 손떨림: 좌우·위아래로 도는 느린 떨림과 아주 작은 기울기.
  * - 흐름: 가끔 구도가 한쪽으로 흘렀다가 천천히 돌아온다 (느린 노이즈를 세제곱해 대부분은 0 가까이에 있다).
  */
@@ -12,7 +12,7 @@
 export interface ShakeParams {
   /** 손떨림 세기 (1이면 좌우·위아래 약 0.25°) */
   readonly amount: number;
-  /** 손떨림 빠르기 배수 */
+  /** 손떨림·흐름 빠르기 배수 */
   readonly speed: number;
   /** 기울기(롤) 세기 (1이면 약 0.15°) */
   readonly roll: number;
@@ -56,9 +56,9 @@ const layered = (t: number, seed: number) => smoothNoise(t, seed) * 0.75 + smoot
 /** 시각 `seconds`의 손떨림 자리 */
 export function idleShake(seconds: number, params: ShakeParams): ShakePose {
   const t = seconds * params.speed;
-  const breathPhase = (seconds / 4.3) * Math.PI * 2;
+  const breathPhase = (seconds / 5.2) * Math.PI * 2;
   const breath = Math.sin(breathPhase) + 0.25 * Math.sin(breathPhase * 2 + 0.7);
-  const drift = (seed: number) => smoothNoise(seconds * 0.07, seed) ** 3;
+  const drift = (seed: number) => smoothNoise(t * 0.07, seed) ** 3;
   return {
     yaw: (params.amount * 0.25 * layered(t * 0.55, 1) + params.drift * 0.3 * drift(11)) * DEG,
     pitch: (params.amount * 0.2 * layered(t * 0.5, 2) + params.breath * 0.1 * breath + params.drift * 0.2 * drift(12)) * DEG,
@@ -88,23 +88,8 @@ export function stepSpring(spring: Spring, target: number, dt: number, frequency
   }
 }
 
-/** 버튼 자리 쪽 (게임기 앞면에서 왼쪽 -1, 가운데 0, 오른쪽 +1) */
-export type ButtonSide = -1 | 0 | 1;
-
-/** 반동 스프링: 빨리 움찔했다가 한두 번 출렁이며 돌아온다 */
-export const KICK_SPRING = { frequency: 2.6, damping: 0.45 } as const;
 /** 포인터 고개 스프링: 천천히 출렁임 없이 따라간다 */
 export const FOLLOW_SPRING = { frequency: 0.45, damping: 1 } as const;
-
-/**
- * 버튼을 누를 때 반동 스프링에 줄 순간 빠르기: 찍는 사람이 움찔하듯 아래로 숙이고(pitch -), 누른 쪽으로 살짝 쏠리며, 조금 앞으로 밀린다.
- * `kick`은 튜닝 세기이고, 1이면 가장 크게 숙는 각이 약 0.35°다.
- */
-export function kickImpulse(side: ButtonSide, kick: number): { yaw: number; pitch: number; push: number } {
-  // 멈춰 있던 스프링에 빠르기 v를 주면 가장 멀리 가는 거리가 대략 v / (ω · 1.6)이다 (감쇠비 0.45).
-  const v = Math.PI * 2 * KICK_SPRING.frequency * 1.6 * kick;
-  return { yaw: -side * 0.12 * DEG * v, pitch: -0.35 * DEG * v, push: 0.012 * v };
-}
 
 /** 포인터 자리(화면 -1~1, 위가 +)를 따라 돌 목표 각. `follow`는 튜닝 세기(1이면 가장자리에서 좌우 0.8°, 위아래 0.5°) */
 export function followTarget(px: number, py: number, follow: number): { yaw: number; pitch: number } {
