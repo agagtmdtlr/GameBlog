@@ -70,6 +70,20 @@ export const HOME_TUNING = defineTuning(
         earphonesBody: pbrSlot('이어폰', '몸체·줄이 함께 쓰는 재질. 모델의 바탕 그림은 그대로 두고 마감을 바꾼다'),
       },
     },
+    // 손에 든 카메라 (2026-12-06 사용자 요청, `cameraShake.ts`). 움직임 줄이기를 켜면 모두 꺼진다.
+    handheldCamera: {
+      label: '손에 든 카메라',
+      params: {
+        amount: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '손떨림 세기', help: '1이면 좌우·위아래로 약 0.25°까지 천천히 떨린다', group: '흔들림' },
+        speed: { type: 'number', default: 1, min: 0.2, max: 3, step: 0.05, label: '손떨림 빠르기', help: '손떨림 노이즈가 흐르는 빠르기 배수', group: '흔들림' },
+        roll: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '기울기', help: '1이면 좌우로 약 0.15°까지 기운다', group: '흔들림' },
+        breath: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '숨', help: '4초 남짓 주기로 위아래가 오르내리고 앞뒤로 아주 조금 밀린다. 1이면 약 0.1°', group: '흔들림' },
+        drift: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '흘렀다 돌아오기', help: '가끔 구도가 한쪽으로 흘렀다가 천천히 돌아온다. 1이면 최대 약 0.3°', group: '흔들림' },
+        kick: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '버튼 반동', help: '게임기 버튼을 누를 때 움찔하는 세기. 1이면 약 0.35° 숙였다 돌아온다', group: '반응' },
+        follow: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '포인터 고개', help: '마우스·터치한 쪽으로 천천히 도는 세기. 1이면 화면 가장자리에서 좌우 0.8°, 위아래 0.5°', group: '반응' },
+        overscan: { type: 'number', default: 0.025, min: 0, max: 0.08, step: 0.005, label: '화면 확대', help: '흔들려도 가장자리가 비지 않게 키우는 몫 (0.025면 2.5%)', group: '화면' },
+      },
+    },
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
