@@ -104,14 +104,25 @@ function sourceToMask(source: HTMLImageElement | HTMLVideoElement, scratch: Canv
   }
 }
 
-/** 개발용: 찍은 정면샷을 `bootShot.webp`로 내려받는다. `npm run assets:add -- handheld/boot-shot <파일>`로 올린다. */
-function downloadBootShot(url: string): void {
-  // 자동으로 받아 갈 수 있게 창에도 남긴다.
-  (window as unknown as { bootShot?: string }).bootShot = url;
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'bootShot.webp';
-  link.click();
+/**
+ * 개발용: 찍은 정면샷을 로컬 시험 자리(`handheld/boot-shot.webp`)에 바로 넣는다. 확인한 뒤 `npm run assets:promote -- handheld/boot-shot`.
+ * 내려받기(`<a download>`)는 쓰지 않는다: 앱 안 브라우저에서 저장 창이 떠 세션마다 사용자가 닫아야 했다 (2026-12-06).
+ * 에디터의 `putLocalAsset`을 가져오지 않는 것은 메인 페이지 묶음에 에디터 코드를 끌어오지 않기 위해서다.
+ */
+function storeBootShot(url: string): void {
+  const result = window as unknown as { bootShot?: string; bootShotStored?: string };
+  // 확인용으로 창에도 남긴다.
+  result.bootShot = url;
+  void (async () => {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const response = await fetch('/__assets/_local/handheld/boot-shot.webp', { method: 'PUT', body: blob });
+      result.bootShotStored = response.ok ? 'ok' : `HTTP ${response.status}`;
+    } catch (error) {
+      result.bootShotStored = (error as Error).message;
+    }
+    console.info(`[boot-shot] 로컬 시험 자리에 넣기: ${result.bootShotStored}`);
+  })();
 }
 
 /** 화면에 보이지 않는 버튼. 3D 모델의 버튼과 같은 일을 하며, 스크린 리더와 Tab 키가 쓴다. */
@@ -184,7 +195,7 @@ export function showHandheld(root: HTMLElement): () => void {
   let bootTimer = 0;
   let bootMinTimer = 0;
   let viewSettled = false;
-  // 개발용 정면샷 찍기 (`BOOT_SHOT`): 로딩 화면 구도를 넓게 한 번 그려 내려받고, 로딩을 끝내지 않는다.
+  // 개발용 정면샷 찍기 (`BOOT_SHOT`): 로딩 화면 구도를 넓게 한 번 그려 로컬 시험 자리에 넣고, 로딩을 끝내지 않는다.
   const capturing = import.meta.env.DEV && new URLSearchParams(window.location.search).get('capture') === 'boot-shot';
 
   const setPixel = (mask: Uint8Array, x: number, y: number, dark: boolean) => {
@@ -455,7 +466,7 @@ export function showHandheld(root: HTMLElement): () => void {
         onPress: (control) => ACTIONS[control](),
         onSwipe: (direction) => goTo(index - direction),
         intro: true,
-        onBootShot: capturing ? downloadBootShot : undefined,
+        onBootShot: capturing ? storeBootShot : undefined,
       });
       view.lcdChanged();
       // 3D가 첫 장면(액정 정면)을 그린 뒤 평면 액정을 걷는다.

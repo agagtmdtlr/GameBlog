@@ -93,7 +93,7 @@
 
 열 때마다 액정이 화면 가득 `LOADING`을 띄우고, 3D 모델과 미리 보기가 준비되고 1.2초가 지나면 카메라가 액정 앞에서 물러나 정면 구도를 거쳐 지금 구도로 옮겨 간다 (`playIntro`, 모두 3.15초, 움직임 줄이기면 바로). 3D가 뜨기 전 평면 액정 둘레에는 같은 구도로 미리 찍은 정면샷(리소스 `handheld/boot-shot`)을 깔아 3D로 바뀔 때 튀지 않게 한다.
 
-**다시 찍기:** 게임기·책상·조명의 보이는 모습이 바뀌면 개발 서버에서 메인 페이지에 `?capture=boot-shot`을 붙여 연다. 정면샷이 `bootShot.webp`로 내려받아지고 `window.bootShot`(data URL)에도 남는다. 그 blob을 `PUT /__assets/_local/handheld/boot-shot.webp`로 로컬 시험 자리에 넣고 확인한 뒤 `npm run assets:promote -- handheld/boot-shot`. 시계와 먼지는 정면샷에 넣지 않는다.
+**다시 찍기:** 게임기·책상·조명의 보이는 모습이 바뀌면 개발 서버에서 메인 페이지에 `?capture=boot-shot`을 붙여 연다. 페이지가 정면샷을 `PUT /__assets/_local/handheld/boot-shot.webp`로 로컬 시험 자리에 바로 넣는다. 결과는 `window.bootShotStored`(`ok` 또는 오류)와 콘솔 `[boot-shot]` 줄에, 그림은 `window.bootShot`(data URL)에 남는다. 파일로 내려받지 않는다 (앱 안 브라우저에서 저장 창이 뜨기 때문). 확인한 뒤 `npm run assets:promote -- handheld/boot-shot`. 시계와 먼지는 정면샷에 넣지 않는다.
 
 ## 숨긴 보기 (2026-12-02부터)
 
