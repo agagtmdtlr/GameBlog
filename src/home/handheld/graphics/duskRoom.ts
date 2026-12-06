@@ -16,35 +16,36 @@ import {
 
 /**
  * 해 질 녘 실내 (2026-11-30 사용자 요청): 낮게 깔린 노을빛이 왼쪽 창으로 들어와 게임기를 비추는 어둑한 방.
+ * 주황 햇빛은 창 틈새 줄무늬로만 들고, 그 밖은 해 진 하늘의 짙은 푸른빛이 채운다 (2026-12-06 사용자 요청, 푸른 저녁 방 참고 그림).
  * 직사광(해)과 환경 큐브 맵(방)의 색·밝기를 여기에 모은다. 밝기는 선형 값이다.
  */
 export const DUSK = {
   /** 해가 비추는 방향 (월드, 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. */
   sunDirection: new Vector3(-0.78, 0.42, 0.46).normalize(),
   /** 해 빛의 색과 세기 */
-  sunColor: [1.95, 0.9, 0.42] as [number, number, number],
-  /** 환경 맵을 넣기 전의 하늘·땅 반구 앰비언트 */
-  skyColor: [0.3, 0.2, 0.24] as [number, number, number],
-  groundColor: [0.16, 0.1, 0.07] as [number, number, number],
-  /** 조명을 받지 않는 액정·제목 그림에 곱하는 방 빛 (선형) */
-  unlitTint: new Color(0.95, 0.8, 0.66),
+  sunColor: [2.1, 0.78, 0.3] as [number, number, number],
+  /** 환경 맵을 넣기 전의 하늘·땅 반구 앰비언트 (푸른 저녁빛) */
+  skyColor: [0.1, 0.18, 0.42] as [number, number, number],
+  groundColor: [0.04, 0.06, 0.14] as [number, number, number],
+  /** 조명을 받지 않는 액정·제목 그림에 곱하는 방 빛 (선형, 푸른 방에 맞춰 식힘) */
+  unlitTint: new Color(0.72, 0.8, 1.0),
 } as const;
 
 /** 환경 맵 방의 밝기 (선형). 환경 세기 1로 그대로 쓴다. */
 const ROOM = {
-  wall: [0.085, 0.052, 0.046],
-  ceiling: [0.05, 0.04, 0.052],
-  floor: [0.05, 0.032, 0.022],
-  /** 창 밝기 (노을 그림에 곱한다) */
+  wall: [0.04, 0.085, 0.23],
+  ceiling: [0.035, 0.07, 0.19],
+  floor: [0.02, 0.04, 0.11],
+  /** 창 밝기 (저녁 하늘 그림에 곱한다) */
   window: 3,
   /** 창 맞은편 벽에 든 햇빛 자국 */
   sunPatch: [0.95, 0.5, 0.22],
-  /** 방 안쪽 천장의 작은 전등 */
-  lamp: [1.1, 0.72, 0.4],
+  /** 방 안쪽 천장의 작은 전등 (푸른 방에서 묻히게 낮춤) */
+  lamp: [0.3, 0.22, 0.14],
 };
 
 /** 화면 렌즈의 사선 반사띠 (창빛이 비친 자국, 선형 밝기) */
-export const REFLECTION_STRIP = { length: 16, width: 3, angle: 0.6, color: [2.6, 1.75, 1.2] } as const;
+export const REFLECTION_STRIP = { length: 16, width: 3, angle: 0.6, color: [1.3, 1.9, 3.0] } as const;
 
 const panel = (width: number, height: number, color: readonly number[], map?: CanvasTexture): Mesh => {
   const material = new MeshBasicMaterial({ side: DoubleSide, toneMapped: false, map: map ?? null });
@@ -52,19 +53,19 @@ const panel = (width: number, height: number, color: readonly number[], map?: Ca
   return new Mesh(new PlaneGeometry(width, height), material);
 };
 
-/** 창밖 노을: 위는 보랏빛 분홍, 지평선 쪽은 주황·금빛, 지평선 아래는 어두운 건물 띠 */
+/** 창밖 해 진 하늘: 위는 짙은 남색, 아래로 밝은 푸른빛, 지평선에 옅은 분홍 띠, 그 아래는 어두운 건물 띠 */
 function sunsetSky(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 4;
   canvas.height = 128;
   const g = canvas.getContext('2d')!;
   const sky = g.createLinearGradient(0, 0, 0, 128);
-  sky.addColorStop(0, '#5a4a8a');
-  sky.addColorStop(0.35, '#c46a8e');
-  sky.addColorStop(0.6, '#f39a5a');
-  sky.addColorStop(0.74, '#ffd27a');
-  sky.addColorStop(0.76, '#3a2228');
-  sky.addColorStop(1, '#24161a');
+  sky.addColorStop(0, '#16245a');
+  sky.addColorStop(0.35, '#2a5cb0');
+  sky.addColorStop(0.62, '#4f9ae0');
+  sky.addColorStop(0.73, '#b78ab8');
+  sky.addColorStop(0.76, '#141a30');
+  sky.addColorStop(1, '#0c1020');
   g.fillStyle = sky;
   g.fillRect(0, 0, 4, 128);
   const texture = new CanvasTexture(canvas);
