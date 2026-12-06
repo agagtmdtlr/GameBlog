@@ -7,7 +7,7 @@ import type { HandheldControl, HandheldView } from './handheld/graphics/handheld
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
-import { STATIC_GRAIN, drawLoading, drawStatic, signalLock } from './staticScreen';
+import { STATIC_GRAIN, dissolveStatic, drawLoading, drawStatic, signalCoverage } from './staticScreen';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
 const POSITION_KEY = storageKey('gameblog.handheldIndex');
@@ -196,8 +196,12 @@ export function showHandheld(root: HTMLElement): () => void {
   const staticContext = staticCanvas.getContext('2d');
   let staticPixels: ImageData | null = null;
   let staticFrame = 0;
-  /** 노이즈 한 장을 그린다. 로딩 중이면 판과 막대도 얹는다. */
-  const paintStatic = (now: number, withPanel: boolean) => {
+  let staticTimer = 0;
+  /**
+   * 노이즈 한 장을 그린다. 로딩 중(`coverage` 없음)이면 글자와 막대를 노이즈 속에 비치고,
+   * 신호가 잡히는 중이면 `coverage` 몫만 남기고 걷는다.
+   */
+  const paintStatic = (now: number, coverage?: number) => {
     if (!staticContext) return;
     const width = Math.max(1, Math.ceil(window.innerWidth / STATIC_GRAIN));
     const height = Math.max(1, Math.ceil(window.innerHeight / STATIC_GRAIN));
@@ -206,8 +210,15 @@ export function showHandheld(root: HTMLElement): () => void {
       staticCanvas.height = height;
       staticPixels = staticContext.createImageData(width, height);
     }
-    drawStatic(staticPixels.data, width, height, Math.random, (now - bootStart) * 0.04);
-    if (withPanel) drawLoading(staticPixels.data, width, height, bootShown);
+    const band = (now - bootStart) * 0.04;
+    drawStatic(staticPixels.data, width, height, Math.random, band);
+    if (coverage === undefined) {
+      // 글자 세기는 프레임마다 흔들고, 가끔은 거의 꺼져 신호가 잠깐 끊긴 듯 보인다.
+      const strength = Math.random() < 0.08 ? 0.15 : 0.45 + Math.random() * 0.4;
+      drawLoading(staticPixels.data, width, height, bootShown, Math.random, strength);
+    } else {
+      dissolveStatic(staticPixels.data, width, height, coverage, Math.random, band * 3);
+    }
     staticContext.putImageData(staticPixels, 0, 0);
   };
 
@@ -348,12 +359,13 @@ export function showHandheld(root: HTMLElement): () => void {
         return;
       }
     }
-    paintStatic(now, true);
+    paintStatic(now);
   }
 
-  /** 신호가 잡힌다: 노이즈가 걷히며 장면이 굴러 내려와 자리 잡는다 (움직임 줄이기면 바로 장면). */
+  /** 신호가 잡힌다: 장면은 제자리에 둔 채 노이즈가 알갱이째 성글어져 걷힌다 (움직임 줄이기면 바로 장면). */
   function startSignal(now: number): void {
     window.clearInterval(bootTimer);
+    view?.setPaused(false);
     if (reduceMotion) {
       endSignal();
       return;
@@ -366,23 +378,23 @@ export function showHandheld(root: HTMLElement): () => void {
         endSignal();
         return;
       }
-      const lock = signalLock(t, Math.random);
-      paintStatic(time, false);
-      staticCanvas.style.opacity = String(lock.noise);
-      stage.style.transform = `translate(${(lock.shiftX * 100).toFixed(2)}%, ${(lock.roll * 100).toFixed(2)}%)`;
-      stage.style.filter = `brightness(${lock.brightness.toFixed(3)})`;
+      paintStatic(time, signalCoverage(t));
       staticFrame = requestAnimationFrame(step);
     };
+    staticCanvas.style.background = 'transparent';
     staticFrame = requestAnimationFrame(step);
+    // 프레임이 넘어가지 않는 기기에서도 덮개는 반드시 걷는다.
+    staticTimer = window.setTimeout(endSignal, SIGNAL_MS + 400);
   }
 
   /** 장면이 자리 잡았다: 덮개를 걷고 입력을 받는다. */
   function endSignal(): void {
+    if (!booting) return;
     signalStart = 0;
     booting = false;
+    cancelAnimationFrame(staticFrame);
+    window.clearTimeout(staticTimer);
     staticCanvas.remove();
-    stage.style.transform = '';
-    stage.style.filter = '';
   }
 
   const goTo = (next: number) => {
@@ -470,7 +482,7 @@ export function showHandheld(root: HTMLElement): () => void {
   window.addEventListener('keydown', onKeyDown);
 
   // 로딩이 끝날 때까지 페이지 전체를 노이즈 덮개로 가린다.
-  paintStatic(bootStart, true);
+  paintStatic(bootStart);
   bootTimer = window.setInterval(bootStep, NOISE_FRAME_MS);
 
   root.replaceChildren(stage, staticCanvas);
@@ -494,6 +506,8 @@ export function showHandheld(root: HTMLElement): () => void {
         onSwipe: (direction) => goTo(index - direction),
       });
       view.lcdChanged();
+      // 덮개가 다 가린 동안은 첫 장면 한 장만 그리고 멈춘다 (신호가 잡힐 때 다시 그린다).
+      view.setPaused(booting);
       viewSettled = true;
       bootStep();
     })
@@ -512,6 +526,7 @@ export function showHandheld(root: HTMLElement): () => void {
     window.clearInterval(videoTimer);
     window.clearInterval(bootTimer);
     cancelAnimationFrame(staticFrame);
+    window.clearTimeout(staticTimer);
     cancelAnimationFrame(frame);
     frame = 0;
     view?.dispose();

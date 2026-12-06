@@ -52,6 +52,11 @@ export interface HandheldView {
   lcdChanged(): void;
   /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
   flash(control: HandheldControl): void;
+  /**
+   * 그리기를 멈추거나 다시 한다. 로딩 덮개가 장면을 다 가린 동안 멈춰 둔다 (가려진 장면을 계속 그리면 느린 기기·GPU 없는 브라우저에서
+   * 프레임이 넘어가지 않아 로딩 연출이 멈춘다). 멈춰도 이미 잡힌 한 장은 그린다.
+   */
+  setPaused(paused: boolean): void;
   dispose(): void;
 }
 
@@ -142,6 +147,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
 
   // 움직일 것이 있을 때만 그린다.
   let frame = 0;
+  let paused = false;
   let lastTime = 0;
   const focusOffset = new Vector3();
   const viewDirection = new Vector3();
@@ -159,10 +165,10 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     drawSunShadow(renderer, scene);
     screenPasses.render(renderer, scene, camera, 1);
-    frame = moving ? requestAnimationFrame(tick) : 0;
+    frame = moving && !paused ? requestAnimationFrame(tick) : 0;
   };
   const invalidate = () => {
-    if (frame) return;
+    if (frame || paused) return;
     lastTime = performance.now();
     frame = requestAnimationFrame(tick);
   };
@@ -446,6 +452,10 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const flashTimers = new Set<number>();
 
   return {
+    setPaused(value) {
+      paused = value;
+      if (!paused) invalidate();
+    },
     lcdChanged() {
       model.lcdChanged();
       invalidate();
