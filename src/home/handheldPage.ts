@@ -6,7 +6,8 @@ import { type CutContent, type CutPreview, loadContents, loadPageTitle, newestFi
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
 import { BOOT_SHOT, INTRO_FILL } from './handheld/layout';
-import { LCD_TEXEL, lcdBackground, loadingMask, paintLcd } from './handheld/lcdPaint';
+import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
+import { loadingMask, signalMask } from './handheld/tvSignal';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 
@@ -19,10 +20,19 @@ const SLIDE_MS = 220;
 /** 영상 미리 보기를 다시 그리는 간격(ms). 옛 액정처럼 뚝뚝 끊겨 보인다. */
 const VIDEO_FRAME_MS = 110;
 
-/** 로딩 화면을 적어도 이만큼(ms) 보여 준다 (빨리 끝나도 글자가 한 번은 읽히게) */
+/** 로딩 화면을 적어도 이만큼(ms) 보여 준다 (빨리 끝나도 글자와 막대가 한 번은 읽히게) */
 const BOOT_MIN_MS = 1200;
-/** 로딩 글자 뒤 점이 하나씩 늘어나는 간격(ms) */
-const BOOT_DOT_MS = 320;
+/** 로딩 중 노이즈를 새로 뿌리는 간격(ms). 옛 액정처럼 조금 끊겨 보인다. */
+const NOISE_FRAME_MS = 70;
+/** 신호가 잡혀 그림이 자리 잡기까지(ms) */
+const SIGNAL_MS = 950;
+/** 진행 막대가 다 찬 뒤 신호가 잡히기 전까지 머무는 시간(ms) */
+const FULL_HOLD_MS = 180;
+
+/** 로딩 진행 몫: 3D 모델 0.5, 지금 콘텐츠 그림 0.4, 최소 시간 0.1 */
+function bootTarget(viewReady: boolean, pictureReady: boolean, elapsed: number): number {
+  return (viewReady ? 0.5 : 0) + (pictureReady ? 0.4 : 0) + 0.1 * Math.min(1, elapsed / BOOT_MIN_MS);
+}
 
 /** 화면 양옆에 그리는 넘기기 화살표 (오른쪽 화살표 모양. 왼쪽은 뒤집는다) */
 const ARROW_ROWS = ['#', '##', '###', '####', '#####', '####', '###', '##', '#'];
@@ -188,13 +198,19 @@ export function showHandheld(root: HTMLElement): () => void {
   let frame = 0;
   let videoTimer = 0;
   let disposed = false;
-  // 로딩 화면 (2026-11-30 사용자 요청): 3D 모델과 지금 콘텐츠 미리 보기가 준비될 때까지 액정에 LOADING을 띄운다.
+  // 로딩 화면 (2026-11-30 사용자 요청, 2026-12-06 TV 노이즈로 바꿈): 3D 모델과 지금 콘텐츠 미리 보기가 준비될 때까지
+  // 신호 없는 TV처럼 노이즈 위에 LOADING과 진행 막대를 띄우고, 다 되면 신호가 잡히며 그림이 나온다 (`tvSignal.ts`).
   let booting = true;
   const bootStart = performance.now();
-  let bootDots = 0;
   let bootTimer = 0;
-  let bootMinTimer = 0;
+  /** 막대에 보이는 진행 몫 (목표를 천천히 따라간다) */
+  let bootShown = 0;
+  /** 막대가 다 찬 때 */
+  let bootFullAt = 0;
+  /** 신호가 잡히기 시작한 때 (0이면 아직 로딩 중) */
+  let signalStart = 0;
   let viewSettled = false;
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 개발용 정면샷 찍기 (`BOOT_SHOT`): 로딩 화면 구도를 넓게 한 번 그려 로컬 시험 자리에 넣고, 로딩을 끝내지 않는다.
   const capturing = import.meta.env.DEV && new URLSearchParams(window.location.search).get('capture') === 'boot-shot';
 
@@ -227,9 +243,9 @@ export function showHandheld(root: HTMLElement): () => void {
     if (!lcdContext || !pixels) return;
     const current = masks.get(index) ?? blank;
     let composed: Uint8Array;
-    if (booting) {
+    if (booting && !signalStart) {
       // 정면샷을 찍을 때는 액정을 비워 둔다 (로딩 화면에서는 평면 액정이 그 위를 덮는다).
-      const mask = capturing ? blank : loadingMask(LCD_WIDTH, LCD_HEIGHT, bootDots);
+      const mask = capturing ? blank : loadingMask(LCD_WIDTH, LCD_HEIGHT, bootShown, Math.random, (now - bootStart) * 0.03);
       paintLcd(mask, LCD_WIDTH, LCD_HEIGHT, background, pixels.data);
       lcdContext.putImageData(pixels, 0, 0);
       view?.lcdChanged();
@@ -256,6 +272,11 @@ export function showHandheld(root: HTMLElement): () => void {
       composed = Uint8Array.from(current);
     }
     drawArrows(composed);
+    if (signalStart) {
+      const t = (now - signalStart) / SIGNAL_MS;
+      if (t >= 1) endSignal();
+      else composed = signalMask(composed, LCD_WIDTH, LCD_HEIGHT, t, Math.random);
+    }
     paintLcd(composed, LCD_WIDTH, LCD_HEIGHT, background, pixels.data);
     lcdContext.putImageData(pixels, 0, 0);
     view?.lcdChanged();
@@ -263,7 +284,7 @@ export function showHandheld(root: HTMLElement): () => void {
 
   const tick = (now: number) => {
     paint(now);
-    frame = slide ? requestAnimationFrame(tick) : 0;
+    frame = slide || signalStart ? requestAnimationFrame(tick) : 0;
   };
   const redraw = () => {
     if (!frame) frame = requestAnimationFrame(tick);
@@ -292,7 +313,7 @@ export function showHandheld(root: HTMLElement): () => void {
         if (disposed) return null;
         masks.set(i, sourceToMask(source, scratch));
         if (i === index) {
-          finishBoot();
+          bootStep();
           redraw();
           if (source instanceof HTMLVideoElement) playVideo();
         }
@@ -301,7 +322,7 @@ export function showHandheld(root: HTMLElement): () => void {
       .catch(() => {
         masks.set(i, placeholderMask());
         if (i === index) {
-          finishBoot();
+          bootStep();
           redraw();
         }
         return null;
@@ -328,19 +349,38 @@ export function showHandheld(root: HTMLElement): () => void {
     }
   };
 
-  /** 3D 모델(또는 평면 대체)과 지금 콘텐츠 그림이 준비되고 최소 시간이 지나면 로딩을 끝내고 카메라를 옮긴다. */
-  function finishBoot(): void {
-    if (capturing || !booting || disposed || !viewSettled || (count > 0 && !masks.has(index))) return;
-    const wait = BOOT_MIN_MS - (performance.now() - bootStart);
-    if (wait > 0) {
-      window.clearTimeout(bootMinTimer);
-      bootMinTimer = window.setTimeout(finishBoot, wait);
+  /** 로딩 중 한 번 (타이머와 준비가 하나 끝날 때마다): 노이즈를 새로 뿌리고 막대를 목표 쪽으로 채운다. 다 차면 잠깐 머문 뒤 신호를 잡는다. */
+  function bootStep(): void {
+    if (disposed || !booting || signalStart) return;
+    const now = performance.now();
+    const pictureReady = count === 0 || masks.has(index);
+    const target = bootTarget(viewSettled, pictureReady, now - bootStart);
+    bootShown = Math.min(target, bootShown + Math.max(0.004, (target - bootShown) * 0.18));
+    if (target >= 1 && bootShown >= 0.999) {
+      bootShown = 1;
+      bootFullAt ||= now;
+      if (!capturing && now - bootFullAt >= FULL_HOLD_MS) startSignal(now);
+    }
+    redraw();
+  }
+
+  /** 신호가 잡힌다: 노이즈 속에서 그림이 굴러 내려와 자리 잡는다 (움직임 줄이기면 바로 그림). */
+  function startSignal(now: number): void {
+    window.clearInterval(bootTimer);
+    if (reduceMotion) {
+      endSignal();
+      redraw();
       return;
     }
-    booting = false;
-    window.clearInterval(bootTimer);
-    view?.playIntro();
+    signalStart = now;
     redraw();
+  }
+
+  /** 그림이 자리 잡았다: 로딩을 끝내고 카메라를 옮긴다. */
+  function endSignal(): void {
+    signalStart = 0;
+    booting = false;
+    view?.playIntro();
   }
 
   const goTo = (next: number) => {
@@ -440,10 +480,7 @@ export function showHandheld(root: HTMLElement): () => void {
   if (!capturing) stage.append(shot);
   stage.append(lcd);
   stage.classList.add('handheld-booting');
-  bootTimer = window.setInterval(() => {
-    bootDots = (bootDots + 1) % 4;
-    redraw();
-  }, BOOT_DOT_MS);
+  bootTimer = window.setInterval(bootStep, NOISE_FRAME_MS);
 
   root.replaceChildren(stage);
   root.hidden = false;
@@ -477,7 +514,7 @@ export function showHandheld(root: HTMLElement): () => void {
         }),
       );
       viewSettled = true;
-      finishBoot();
+      bootStep();
     })
     .catch(() => {
       if (disposed) return;
@@ -487,7 +524,7 @@ export function showHandheld(root: HTMLElement): () => void {
       stage.classList.remove('handheld-booting');
       stage.append(lcd);
       viewSettled = true;
-      finishBoot();
+      bootStep();
     });
 
   return () => {
@@ -495,7 +532,6 @@ export function showHandheld(root: HTMLElement): () => void {
     window.removeEventListener('keydown', onKeyDown);
     window.clearInterval(videoTimer);
     window.clearInterval(bootTimer);
-    window.clearTimeout(bootMinTimer);
     cancelAnimationFrame(frame);
     frame = 0;
     view?.dispose();
