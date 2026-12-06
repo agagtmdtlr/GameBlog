@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance, toModel } from './layout';
-import { LCD_INK, LCD_TEXEL, lcdBackground, loadingMask, paintLcd } from './lcdPaint';
+import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
+import { loadingMask, loadingPanel, signalMask } from './tvSignal';
 import { HOME_TUNING } from './tuning';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
 
@@ -74,17 +75,48 @@ describe('액정 텍스처', () => {
 });
 
 describe('로딩 화면', () => {
-  it('LOADING 글자가 액정 가운데에 있고, 점이 늘어도 글자 자리는 그대로다', () => {
+  /** 시험용 고정 난수 */
+  const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+  it('노이즈 위 가운데 빈 판에 LOADING과 진행 막대가 있고, 막대는 진행만큼 찬다', () => {
     const width = 160;
     const height = 144;
-    const none = loadingMask(width, height, 0);
-    const three = loadingMask(width, height, 3);
-    const inked = (mask: Uint8Array) => mask.reduce((n, v) => n + v, 0);
-    expect(inked(none)).toBeGreaterThan(0);
-    expect(inked(three) - inked(none)).toBe(3 * 4);
-    for (let i = 0; i < none.length; i++) if (none[i]) expect(three[i]).toBe(1);
-    const rows = [...none.keys()].filter((i) => none[i]).map((i) => Math.floor(i / width));
-    expect(Math.abs((Math.min(...rows) + Math.max(...rows)) / 2 - height / 2)).toBeLessThanOrEqual(1);
+    const { box, bar } = loadingPanel(width, height);
+    expect(Math.abs(box.top + box.height / 2 - height / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.left + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+    const empty = loadingMask(width, height, 0, seeded());
+    const half = loadingMask(width, height, 0.5, seeded());
+    const full = loadingMask(width, height, 1, seeded());
+    // 판 밖은 노이즈
+    const outside = [...empty.keys()].filter((i) => {
+      const x = i % width;
+      const y = Math.floor(i / width);
+      return x < box.left || x >= box.left + box.width || y < box.top || y >= box.top + box.height;
+    });
+    const dark = outside.reduce((n, i) => n + empty[i], 0) / outside.length;
+    expect(dark).toBeGreaterThan(0.25);
+    expect(dark).toBeLessThan(0.7);
+    // 막대 안쪽 줄의 채운 칸
+    const row = bar.top + Math.floor(bar.height / 2);
+    const filled = (mask: Uint8Array) => {
+      let n = 0;
+      for (let x = bar.left + 2; x < bar.left + bar.width - 2; x++) n += mask[row * width + x];
+      return n;
+    };
+    expect(filled(empty)).toBe(0);
+    expect(filled(full)).toBe(bar.width - 4);
+    expect(Math.abs(filled(half) - (bar.width - 4) / 2)).toBeLessThanOrEqual(1);
+  });
+
+  it('신호가 잡히는 연출은 노이즈에서 시작해 끝에서 그림 그대로가 된다', () => {
+    const width = 160;
+    const height = 144;
+    const picture = new Uint8Array(width * height);
+    for (let i = 0; i < picture.length; i++) picture[i] = (i % width) < width / 2 ? 1 : 0;
+    expect(signalMask(picture, width, height, 1, seeded())).toEqual(picture);
+    const same = (mask: Uint8Array) => mask.reduce((n, v, i) => n + (v === picture[i] ? 1 : 0), 0) / mask.length;
+    expect(same(signalMask(picture, width, height, 0, seeded()))).toBeLessThan(0.7);
+    expect(same(signalMask(picture, width, height, 0.9, seeded()))).toBeGreaterThan(same(signalMask(picture, width, height, 0.3, seeded())));
   });
 
   it('액정 정면 거리에서 판이 화면의 좁은 쪽을 fill 몫만큼 채운다', () => {
