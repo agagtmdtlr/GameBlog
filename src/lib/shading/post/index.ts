@@ -5,6 +5,6 @@
 export * from './screenPass';
 export { ScreenPassChain, createCopyPass } from './chain';
 export { ScreenPassList, standalonePassFactories, type PassFactory, type PassTime, type StandalonePassValues } from './passList';
-export { bindPassIO, createPassMaterial, FullscreenQuad, FULLSCREEN_VERTEX, PASS_UNIFORMS } from './fullscreen';
+export { bindPassIO, createPassMaterial, FullscreenQuad, FULLSCREEN_VERTEX, PASS_PRECISION, PASS_UNIFORMS } from './fullscreen';
 export { writeSrgbToTarget, writeSrgbToTargets } from './srgbTarget';
 export * from './passes';

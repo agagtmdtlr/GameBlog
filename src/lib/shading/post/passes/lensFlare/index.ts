@@ -1,7 +1,7 @@
 import { GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NoBlending, RawShaderMaterial, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import brightFragment from './bright.frag?raw';
 import flareFragment from './lensFlare.frag?raw';
-import { bindPassIO, createPassMaterial, FULLSCREEN_VERTEX, FullscreenQuad } from '../../fullscreen';
+import { bindPassIO, createPassMaterial, FULLSCREEN_VERTEX, FullscreenQuad, PASS_PRECISION } from '../../fullscreen';
 import type { ScreenPass } from '../../screenPass';
 import type { LensFlareValues } from './params';
 
@@ -39,7 +39,7 @@ export function createLensFlare(values: LensFlareValues): ScreenPass {
     new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: FULLSCREEN_VERTEX,
-      fragmentShader: `precision highp float;\nin vec2 vUv;\nout vec4 fragColor;\n${flareFragment}`,
+      fragmentShader: `${PASS_PRECISION}in vec2 vUv;\nout vec4 fragColor;\n${flareFragment}`,
       uniforms: {
         uBright: { value: bright.texture },
         uAspect: { value: 1 },

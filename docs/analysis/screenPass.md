@@ -126,7 +126,7 @@ chain.end(renderer, camera);
 ## 새 모듈 추가
 
 1. `src/lib/shading/post/passes/<이름>/params.ts`에 튜닝 조각 `<이름>_PARAMS`(`enabled` bool 포함, `satisfies Record<string, Param>`)과 값 타입을 둔다. three.js를 가져오지 않는다.
-2. `<이름>.frag`에 셰이더를 쓴다. linear는 자기 uniform 선언과 `main`만 쓰고 `screenRead`로 읽어 `screenWrite`로 낸다. `precision`, `vUv`, `fragColor`, `uInput`, `uInputSrgb`, `uOutputSrgb`, `uResolution`은 `createPassMaterial`이 머리말로 넣으므로 선언하지 않는다. 알파는 가운데 픽셀 것을 그대로 낸다. display는 미리 곱한 색과 덮는 몫을 낸다.
+2. `<이름>.frag`에 셰이더를 쓴다. linear는 자기 uniform 선언과 `main`만 쓰고 `screenRead`로 읽어 `screenWrite`로 낸다. 모듈 안에서 따로 만드는 `RawShaderMaterial`은 머리에 `PASS_PRECISION`(`precision highp float; precision highp sampler2D;`)을 붙인다. GLSL ES 3.00 조각 셰이더의 샘플러 기본 정밀도는 lowp라, 빼면 모바일 GPU에서 깊이가 계단이 되어 가로 줄무늬가 생긴다 (2026-12-06, 메인 페이지 SSAO). `precision`, `vUv`, `fragColor`, `uInput`, `uInputSrgb`, `uOutputSrgb`, `uResolution`은 `createPassMaterial`이 머리말로 넣으므로 선언하지 않는다. 알파는 가운데 픽셀 것을 그대로 낸다. display는 미리 곱한 색과 덮는 몫을 낸다.
 3. `index.ts`에 `create<이름>(values, …)`를 둔다. `createPassMaterial`과 `FullscreenQuad`로 그리고, linear는 `bindPassIO`로 입출력을 넣는다. 성질(`needsDepth`, `warps`, `needsMipmaps`, `needsHdr`)을 정직하게 밝힌다. 순서 검사가 이 값을 믿는다.
 4. `passes/index.ts`에서 내보낸다. `passes/modules.ts`의 `PASS_MODULES`에 성질·튜닝 조각·셰이더 파일·`standalone`을 적고, 튜닝 값만으로 만들 수 있으면 `passList.ts`의 `standalonePassFactories`(시각을 따라가면 `tick`)에 더한다.
 5. `post.test.ts`의 "모듈 성질" 목록에 더한다. 계산 함수가 있으면 따로 시험한다.

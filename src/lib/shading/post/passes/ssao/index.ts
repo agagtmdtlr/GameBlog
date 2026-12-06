@@ -1,6 +1,6 @@
 import { GLSL3, LinearFilter, Matrix4, NoBlending, RawShaderMaterial, RedFormat, UnsignedByteType, Vector2, WebGLRenderTarget } from 'three';
 import fragment from './ssao.frag?raw';
-import { bindPassIO, createPassMaterial, FULLSCREEN_VERTEX, FullscreenQuad } from '../../fullscreen';
+import { bindPassIO, createPassMaterial, FULLSCREEN_VERTEX, FullscreenQuad, PASS_PRECISION } from '../../fullscreen';
 import type { ScreenPass } from '../../screenPass';
 import type { SsaoValues } from './params';
 
@@ -25,7 +25,7 @@ export function createSsao(values: SsaoValues): ScreenPass {
     new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: FULLSCREEN_VERTEX,
-      fragmentShader: `precision highp float;\n#define SSAO_GATHER\n#define SAMPLES ${Math.max(1, Math.round(values.samples))}\nin vec2 vUv;\nout vec4 fragColor;\n${fragment}`,
+      fragmentShader: `${PASS_PRECISION}#define SSAO_GATHER\n#define SAMPLES ${Math.max(1, Math.round(values.samples))}\nin vec2 vUv;\nout vec4 fragColor;\n${fragment}`,
       uniforms: {
         ...camera,
         uDepth: { value: null },

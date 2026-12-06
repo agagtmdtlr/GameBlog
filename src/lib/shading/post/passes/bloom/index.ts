@@ -1,6 +1,6 @@
 import { GLSL3, HalfFloatType, LinearFilter, NoBlending, RawShaderMaterial, Vector2, Vector3, WebGLRenderTarget, type Texture } from 'three';
 import bloomFragment from './bloom.frag?raw';
-import { bindPassIO, createPassMaterial, FULLSCREEN_VERTEX, FullscreenQuad } from '../../fullscreen';
+import { bindPassIO, createPassMaterial, FULLSCREEN_VERTEX, FullscreenQuad, PASS_PRECISION } from '../../fullscreen';
 import type { ScreenPass } from '../../screenPass';
 import type { BloomValues } from './params';
 
@@ -24,7 +24,7 @@ function stepMaterial(define: string, uniforms: Record<string, { value: unknown 
   return new RawShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: FULLSCREEN_VERTEX,
-    fragmentShader: `precision highp float;\n#define ${define}\nin vec2 vUv;\nout vec4 fragColor;\n${bloomFragment}`,
+    fragmentShader: `${PASS_PRECISION}#define ${define}\nin vec2 vUv;\nout vec4 fragColor;\n${bloomFragment}`,
     uniforms,
     blending: NoBlending,
     depthTest: false,

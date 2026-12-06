@@ -126,6 +126,8 @@ describe('모듈 재질', () => {
     expect(material.fragmentShader).toContain('vec3 srgbToLinear(');
     expect(material.fragmentShader).not.toContain('#include');
     expect(material.fragmentShader.startsWith('precision highp float;')).toBe(true);
+    // 모바일 GPU가 깊이를 lowp로 읽지 않게 샘플러도 highp
+    expect(material.fragmentShader).toContain('precision highp sampler2D;');
   });
 
   it('모듈이 color 조각을 또 넣어도 한 번만 들어간다', () => {

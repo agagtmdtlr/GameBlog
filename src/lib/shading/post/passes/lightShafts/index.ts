@@ -11,7 +11,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import lightFragment from './lightShafts.frag?raw';
-import { bindPassIO, createPassMaterial, FULLSCREEN_VERTEX, FullscreenQuad } from '../../fullscreen';
+import { bindPassIO, createPassMaterial, FULLSCREEN_VERTEX, FullscreenQuad, PASS_PRECISION } from '../../fullscreen';
 import type { ScreenPass } from '../../screenPass';
 import type { LightShaftsValues } from './params';
 
@@ -50,7 +50,7 @@ export function createLightShafts(values: LightShaftsValues, source: LightShafts
     new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: FULLSCREEN_VERTEX,
-      fragmentShader: `precision highp float;\n#define STEPS ${Math.max(1, Math.round(values.steps))}\nin vec2 vUv;\nout vec4 fragColor;\n${lightFragment}`,
+      fragmentShader: `${PASS_PRECISION}#define STEPS ${Math.max(1, Math.round(values.steps))}\nin vec2 vUv;\nout vec4 fragColor;\n${lightFragment}`,
       uniforms: {
         uDepth: { value: null },
         uMask: { value: source.mask.texture },
