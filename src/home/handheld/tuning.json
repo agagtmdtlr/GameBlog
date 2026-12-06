@@ -10,6 +10,16 @@
     "keyboardKeys": "original",
     "earphonesBody": "original"
   },
+  "handheldCamera": {
+    "amount": 1,
+    "speed": 1,
+    "roll": 1,
+    "breath": 1,
+    "drift": 1,
+    "kick": 1,
+    "follow": 1,
+    "overscan": 0.025
+  },
   "post": {
     "chain": ["ssao", "depthOfField", "lightShafts"]
   },

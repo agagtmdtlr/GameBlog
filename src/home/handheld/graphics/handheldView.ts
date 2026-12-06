@@ -1,5 +1,6 @@
 import {
   Box3,
+  Euler,
   Group,
   Matrix4,
   Mesh,
@@ -29,7 +30,8 @@ import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
-import { HOME_TUNING } from '../tuning';
+import { HOME_TUNING, TUNED } from '../tuning';
+import { type ButtonSide, FOLLOW_SPRING, KICK_SPRING, type Spring, followTarget, idleShake, kickImpulse, stepSpring } from '../cameraShake';
 import { defineEditScene, type Bounds, type CameraPose, type EditableObject } from '../../../lib/editable';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
@@ -156,8 +158,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     lastTime = now;
     let moving = model.update(dt);
     if (keyboard.update(dt)) moving = true;
-    // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다
+    // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
     if (editorPose) applyEditorPose(editorPose);
+    else if (!reduceMotion) holdCamera(now / 1000, dt);
     // 먼지: 초점은 액정 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
     const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
     dust.update(reduceMotion ? 0 : now / 1000, focus);
@@ -210,6 +213,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const rest = { position: new Vector3(), quaternion: new Quaternion() };
   /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
   let editorPose: CameraPose | null = null;
+  /** 화면 확대를 바꾼다 (바뀔 때만 투영을 다시 만든다) */
+  const setZoom = (zoom: number) => {
+    if (camera.zoom === zoom) return;
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+  };
+  /** 지금 구도의 확대: 손에 든 카메라가 흔들릴 폭만큼 키운다 */
+  const restZoom = () => (reduceMotion ? 1 : 1 + TUNED.handheldCamera.overscan);
   /** 먼 면을 바꾼다 (바뀔 때만 투영을 다시 만든다. 후처리는 매 프레임 `camera.far`를 읽는다) */
   const setFar = (far: number) => {
     if (camera.far === far) return;
@@ -218,6 +229,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   };
   const applyEditorPose = (pose: CameraPose) => {
     setFar(EDITOR_FAR);
+    setZoom(1);
     camera.position.set(...pose.position);
     camera.quaternion.set(...pose.orientation);
     camera.updateMatrixWorld();
@@ -226,6 +238,70 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     camera.position.copy(rest.position);
     camera.quaternion.copy(rest.quaternion);
   };
+
+  // 손에 든 카메라 (2026-12-06 사용자 요청, `../cameraShake.ts`): 지금 구도에 은은한 손떨림·숨, 버튼 반동, 포인터 쪽 고개를 더한다.
+  // 움직임 줄이기를 켰거나 편집기 자유 카메라를 쓰는 동안에는 더하지 않는다. 화면은 `overscan`만큼 키워 흔들려도 가장자리가 비지 않게 한다.
+  const kick = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, push: { x: 0, v: 0 } } satisfies Record<string, Spring>;
+  const follow = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 } } satisfies Record<string, Spring>;
+  let followGoal = { yaw: 0, pitch: 0 };
+  const shakeTurn = new Euler(0, 0, 0, 'YXZ');
+  const shakeQuaternion = new Quaternion();
+  const shakeForward = new Vector3();
+  const holdCamera = (seconds: number, dt: number) => {
+    const tuned = TUNED.handheldCamera;
+    const idle = idleShake(seconds, tuned);
+    for (const spring of Object.values(kick)) stepSpring(spring, 0, dt, KICK_SPRING.frequency, KICK_SPRING.damping);
+    stepSpring(follow.yaw, followGoal.yaw, dt, FOLLOW_SPRING.frequency, FOLLOW_SPRING.damping);
+    stepSpring(follow.pitch, followGoal.pitch, dt, FOLLOW_SPRING.frequency, FOLLOW_SPRING.damping);
+    shakeTurn.set(idle.pitch + kick.pitch.x + follow.pitch.x, idle.yaw + kick.yaw.x + follow.yaw.x, idle.roll);
+    camera.quaternion.copy(rest.quaternion).multiply(shakeQuaternion.setFromEuler(shakeTurn));
+    shakeForward.set(0, 0, -1).applyQuaternion(rest.quaternion);
+    camera.position.copy(rest.position).addScaledVector(shakeForward, idle.push + kick.push.x);
+  };
+  /** 게임기 앞면에서 버튼이 있는 쪽 (십자 왼쪽, A·B 오른쪽, 가운데 SELECT·START·화면) */
+  const BUTTON_SIDE: Record<HandheldControl, ButtonSide> = {
+    left: -1,
+    right: -1,
+    up: -1,
+    down: -1,
+    a: 1,
+    b: 1,
+    select: 0,
+    start: 0,
+    screen: 0,
+  };
+  /** 버튼을 누를 때 찍는 사람이 움찔한 듯 반동을 준다 */
+  const kickCamera = (control: HandheldControl) => {
+    if (reduceMotion) return;
+    const impulse = kickImpulse(BUTTON_SIDE[control], TUNED.handheldCamera.kick);
+    kick.yaw.v += impulse.yaw;
+    kick.pitch.v += impulse.pitch;
+    kick.push.v += impulse.push;
+  };
+  /** 포인터가 있는 쪽(화면 -1~1, 위가 +)으로 고개를 돌릴 목표. 화면을 벗어나면 정면 */
+  const aimAt = (px: number, py: number) => {
+    followGoal = followTarget(px, py, TUNED.handheldCamera.follow);
+  };
+  const onWindowPointer = (event: PointerEvent) => {
+    if (reduceMotion || !event.isPrimary) return;
+    // 손가락은 닿아 있는 동안만 따라간다 (뗀 뒤에는 정면으로 돌아온다)
+    if (event.pointerType === 'touch' && event.type === 'pointermove' && event.pressure === 0) return;
+    const rect = container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    aimAt(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1));
+  };
+  const onWindowPointerEnd = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') aimAt(0, 0);
+  };
+  const onPageLeave = () => aimAt(0, 0);
+  window.addEventListener('pointermove', onWindowPointer);
+  window.addEventListener('pointerdown', onWindowPointer);
+  window.addEventListener('pointerup', onWindowPointerEnd);
+  window.addEventListener('pointercancel', onWindowPointerEnd);
+  document.documentElement.addEventListener('mouseleave', onPageLeave);
+  window.addEventListener('blur', onPageLeave);
+  /** 햇빛 깊이 그림을 맞출 때 쓰는 넓은 카메라 (흔들려도 가장자리 그림자가 잘리지 않게) */
+  const shadowView = new PerspectiveCamera();
 
   const deskPoint = table.localToWorld(new Vector3(0, 0, floorZ));
   const deskNormal = new Vector3(0, 0, 1).transformDirection(table.matrixWorld);
@@ -251,10 +327,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     camera.lookAt(x, y, 0);
     rest.position.copy(camera.position);
     rest.quaternion.copy(camera.quaternion);
+    camera.zoom = editorPose ? 1 : restZoom();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    // 햇빛 깊이 그림은 지금 구도에 보이는 책상 면을 덮게 맞춘다.
-    fitSunShadow([camera], deskPoint, deskNormal);
+    // 햇빛 깊이 그림은 지금 구도에 보이는 책상 면을 덮게 맞춘다. 손에 든 카메라가 흔들려도 덮게 시야를 조금 넓혀 잰다.
+    shadowView.copy(camera);
+    shadowView.zoom = 0.9;
+    shadowView.updateProjectionMatrix();
+    fitSunShadow([shadowView], deskPoint, deskNormal);
     placeCamera();
     dust.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
@@ -350,6 +430,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
             if (pose) applyEditorPose(pose);
             else {
               setFar(FAR);
+              setZoom(restZoom());
               placeCamera();
               camera.updateMatrixWorld();
             }
@@ -361,6 +442,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
   // 소품 자리가 바뀌면 옮기고, 잡지나 무더기가 움직이면 무더기를 다시 떨어뜨려 쌓는다.
   const stopTuning = HOME_TUNING.onChange((change) => {
+    if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
     if (change.page === 'objects') {
       if (change.key === 'magazine') placeOnDesk(magazine, deskPlacement('magazine'), floorZ);
       if (change.key === 'keyboard') placeOnDesk(keyboard.group, deskPlacement('keyboard'), floorZ);
@@ -423,6 +505,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     if (target.kind === 'key') keyboard.hold(target.mesh, true);
     else if (target.control !== 'screen') {
       model.hold(target.control, true);
+      kickCamera(target.control);
       options.onPress(target.control);
     }
     invalidate();
@@ -462,6 +545,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     },
     flash(control) {
       model.hold(control, true);
+      kickCamera(control);
       invalidate();
       const timer = window.setTimeout(() => {
         flashTimers.delete(timer);
@@ -472,6 +556,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     },
     dispose() {
       observer.disconnect();
+      window.removeEventListener('pointermove', onWindowPointer);
+      window.removeEventListener('pointerdown', onWindowPointer);
+      window.removeEventListener('pointerup', onWindowPointerEnd);
+      window.removeEventListener('pointercancel', onWindowPointerEnd);
+      document.documentElement.removeEventListener('mouseleave', onPageLeave);
+      window.removeEventListener('blur', onPageLeave);
       stopTuning();
       stopEditing();
       window.clearTimeout(clockTimer);
