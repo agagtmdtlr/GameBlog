@@ -319,7 +319,6 @@ export function showHandheld(root: HTMLElement): () => void {
     const { href, external } = targetLink(content.open);
     screenLink.href = href;
     screenLink.textContent = content.title;
-    stage.title = content.title;
     if (external) {
       screenLink.target = '_blank';
       screenLink.rel = 'noopener noreferrer';
