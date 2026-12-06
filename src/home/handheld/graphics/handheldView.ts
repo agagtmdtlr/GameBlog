@@ -12,7 +12,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { BODY, BOOT_SHOT, INTRO_FILL, MODEL_SCALE, POSE, SCREEN, easeInOutCubic, fitDistance, fitPlaneDistance, fitPointsDistance } from '../layout';
+import { BODY, MODEL_SCALE, POSE, fitDistance, fitPointsDistance } from '../layout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
@@ -46,24 +46,12 @@ export interface HandheldViewOptions {
   onPress(control: HandheldControl): void;
   /** 화면을 좌우로 밀었을 때. 오른쪽으로 밀면 +1 */
   onSwipe(direction: number): void;
-  /**
-   * 로딩 화면으로 시작한다: 카메라가 액정 정면에 붙어 액정이 화면 가득 보이고, `playIntro`를 부르면 지금 구도로 옮겨 간다.
-   * 그 전까지는 누르기를 받지 않는다.
-   */
-  readonly intro?: boolean;
-  /**
-   * 개발용: 로딩 화면 정면샷(`BOOT_SHOT`)을 찍는다. 로딩 화면 구도에서 시야각만 넓혀 정사각형으로 한 번 그리고 그 그림(webp 주소)을 넘긴다.
-   * 메인 페이지 주소에 `?capture=boot-shot`을 붙이면 켜진다 (개발 서버에서만).
-   */
-  readonly onBootShot?: (url: string) => void;
 }
 
 export interface HandheldView {
   lcdChanged(): void;
   /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
   flash(control: HandheldControl): void;
-  /** 로딩이 끝났을 때: 액정 앞에 붙어 있던 카메라를 지금 구도로 옮긴다 (`intro`로 시작했을 때만). */
-  playIntro(): void;
   dispose(): void;
 }
 
@@ -78,25 +66,14 @@ const EDITOR_FAR = 200;
 const NOMINAL_CAMERA_DISTANCE = 4.6;
 /** 세로로 긴 화면(휴대폰)에서 게임기 윤곽이 화면 가로를 채우는 몫 (2026-11-30 사용자 요청) */
 const PORTRAIT_FILL = 0.94;
-/**
- * 로딩이 끝난 뒤 카메라 무빙 (2026-11-30 사용자 요청): 액정 앞에서 뒤로 물러나 게임기 전체가 정면에서 다 보이는 구도(`front`)까지
- * `PULL_MS` 동안 멀어지고, `FRONT_HOLD_MS` 머문 뒤 지금 구도로 `SETTLE_MS` 동안 옮겨 간다.
- */
-const PULL_MS = 1300;
-const FRONT_HOLD_MS = 250;
-const SETTLE_MS = 1600;
-const INTRO_MS = PULL_MS + FRONT_HOLD_MS + SETTLE_MS;
-/** 정면 구도에서 게임기 앞면이 화면의 좁은 쪽을 채우는 몫 */
-const FRONT_FILL = 0.8;
 
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
  * 움직일 것이 있을 때만 그린다 (떠다니는 먼지가 있어 움직임 줄이기를 켜지 않았으면 늘 그린다). 버튼·화면 누르기는 레이캐스트로 고른다.
  */
 export function createHandheldView(container: HTMLElement, options: HandheldViewOptions): HandheldView {
-  const shooting = Boolean(options.onBootShot);
-  const renderer = new WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: shooting });
-  renderer.setPixelRatio(shooting ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  const renderer = new WebGLRenderer({ antialias: false, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.domElement.className = 'handheld-canvas';
   container.append(renderer.domElement);
 
@@ -138,16 +115,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const earphones = createDeskEarphones(floorZ);
   table.add(earphones.group);
   // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기·방향과 상관없이 한 자리에 둔다 (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
-  // 정면샷은 멈춘 그림이라 시계를 넣지 않는다 (찍은 때의 시각이 남지 않게, 정면샷 구도 밖이기도 하다).
   // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 시계 곁 한 자리에 선다.
   const clock = createDeskClock(floorZ, { object: createDeskGlass() });
-  clock.group.visible = !shooting;
   table.add(clock.group);
 
   // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
-  // 정면샷은 멈춘 그림이라 먼지를 넣지 않고, 움직임 줄이기를 켰으면 멈춘 채로 둔다.
-  const dust = shooting ? null : createDustMotes(floorZ);
-  if (dust) table.add(dust.points);
+  // 움직임 줄이기를 켰으면 멈춘 채로 둔다.
+  const dust = createDustMotes(floorZ);
+  table.add(dust.points);
 
 
   // 둘레 반사광: 해 질 녘 방(노을 창, 벽의 햇빛 자국, 작은 전등) 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
@@ -168,7 +143,6 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 움직일 것이 있을 때만 그린다.
   let frame = 0;
   let lastTime = 0;
-  let shot = false;
   const focusOffset = new Vector3();
   const viewDirection = new Vector3();
   const tick = (now: number) => {
@@ -176,27 +150,15 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     lastTime = now;
     let moving = model.update(dt);
     if (keyboard.update(dt)) moving = true;
-    if (intro.phase === 'moving') {
-      const t = (now - intro.start) / INTRO_MS;
-      if (t >= 1) intro.phase = 'done';
-      else moving = true;
-      placeCamera(now);
-    }
     // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다
     if (editorPose) applyEditorPose(editorPose);
-    if (dust) {
-      // 초점은 액정 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
-      const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
-      dust.update(reduceMotion ? 0 : now / 1000, focus);
-      if (!reduceMotion) moving = true;
-    }
+    // 먼지: 초점은 액정 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
+    const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
+    dust.update(reduceMotion ? 0 : now / 1000, focus);
+    if (!reduceMotion) moving = true;
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     drawSunShadow(renderer, scene);
-    screenPasses.render(renderer, scene, camera, shooting ? 1 / BOOT_SHOT.spread : 1);
-    if (shooting && !moving && !shot) {
-      shot = true;
-      options.onBootShot?.(renderer.domElement.toDataURL('image/webp', 0.82));
-    }
+    screenPasses.render(renderer, scene, camera, 1);
     frame = moving ? requestAnimationFrame(tick) : 0;
   };
   const invalidate = () => {
@@ -234,18 +196,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     floorZ,
     screenCenter,
     outline,
-    shooting ? undefined : (target) => clock.display.getWorldPosition(target),
+    (target) => clock.display.getWorldPosition(target),
   );
 
-  // 카메라 자리: 지금 구도(rest)와 로딩 화면 구도(액정 정면, start). 로딩이 끝나면 start에서 rest로 옮겨 간다.
+  // 카메라 자리: 처음부터 지금 구도(rest)에 둔다. 로딩 화면은 페이지 전체를 덮는 노이즈라 카메라는 움직이지 않는다 (2026-12-06 사용자 요청).
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const intro: { phase: 'hold' | 'moving' | 'done'; start: number } = { phase: options.intro ? 'hold' : 'done', start: 0 };
   const rest = { position: new Vector3(), quaternion: new Quaternion() };
-  const start = { position: new Vector3(), quaternion: new Quaternion() };
-  const front = { position: new Vector3(), quaternion: new Quaternion() };
-  // 정면 구도는 몸체 앞면 가운데를 본다 (액정은 몸체 위쪽에 있어 액정 정면에서 내려오며 물러난다).
-  const bodyCenter = model.root.getWorldPosition(new Vector3());
-  const screenUp = display ? new Vector3(0, 1, 0).transformDirection(display.matrixWorld) : new Vector3(0, 1, 0);
   /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
   let editorPose: CameraPose | null = null;
   /** 먼 면을 바꾼다 (바뀔 때만 투영을 다시 만든다. 후처리는 매 프레임 `camera.far`를 읽는다) */
@@ -260,53 +216,20 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     camera.quaternion.set(...pose.orientation);
     camera.updateMatrixWorld();
   };
-  const placeCamera = (now: number) => {
-    if (intro.phase === 'done') {
-      camera.position.copy(rest.position);
-      camera.quaternion.copy(rest.quaternion);
-      return;
-    }
-    const elapsed = intro.phase === 'hold' ? 0 : now - intro.start;
-    const settle = elapsed - PULL_MS - FRONT_HOLD_MS;
-    const [from, to, k] =
-      settle <= 0
-        ? [start, front, easeInOutCubic(elapsed / PULL_MS)]
-        : [front, rest, easeInOutCubic(settle / SETTLE_MS)];
-    camera.position.lerpVectors(from.position, to.position, k);
-    camera.quaternion.slerpQuaternions(from.quaternion, to.quaternion, k);
+  const placeCamera = () => {
+    camera.position.copy(rest.position);
+    camera.quaternion.copy(rest.quaternion);
   };
 
-  const frontView = new PerspectiveCamera();
   const deskPoint = table.localToWorld(new Vector3(0, 0, floorZ));
   const deskNormal = new Vector3(0, 0, 1).transformDirection(table.matrixWorld);
   const resize = () => {
-    const width = shooting ? BOOT_SHOT.size : container.clientWidth;
-    const height = shooting ? BOOT_SHOT.size : container.clientHeight;
+    const width = container.clientWidth;
+    const height = container.clientHeight;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     const fovY = (FOV * Math.PI) / 180;
-    // 로딩 화면 구도: 액정 정면에서 액정의 위가 화면 위가 되게 본다. 정면샷은 넓은 화면의 거리에서 시야각만 넓힌다.
-    const near = fitPlaneDistance(
-      SCREEN.width * MODEL_SCALE,
-      SCREEN.height * MODEL_SCALE,
-      fovY,
-      shooting ? BOOT_SHOT.aspect : camera.aspect,
-      INTRO_FILL,
-    );
-    if (shooting) camera.fov = (2 * Math.atan(BOOT_SHOT.spread * Math.tan(fovY / 2)) * 180) / Math.PI;
-    camera.up.copy(screenUp);
-    camera.position.copy(screenCenter).addScaledVector(screenNormal, near);
-    camera.lookAt(screenCenter);
-    start.position.copy(camera.position);
-    start.quaternion.copy(camera.quaternion);
-    // 정면 구도: 같은 방향(액정의 위가 화면 위)에서 몸체 전체가 들어가게 물러난다. 몸체 두께만큼 더 떨어뜨린다.
-    const far = fitPlaneDistance(BODY.width * MODEL_SCALE, BODY.height * MODEL_SCALE, fovY, camera.aspect, FRONT_FILL);
-    camera.position.copy(bodyCenter).addScaledVector(screenNormal, far + BODY.depth * MODEL_SCALE);
-    camera.lookAt(bodyCenter);
-    front.position.copy(camera.position);
-    front.quaternion.copy(camera.quaternion);
-    camera.up.set(0, 1, 0);
     // 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다.
     const radius = (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08;
     let distance = fitDistance(radius, fovY, camera.aspect);
@@ -324,16 +247,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     rest.quaternion.copy(camera.quaternion);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    // 햇빛 깊이 그림은 지금 구도와 로딩 화면 정면 구도에 보이는 책상 면을 덮게 맞춘다.
-    frontView.copy(camera);
-    frontView.position.copy(front.position);
-    frontView.quaternion.copy(front.quaternion);
-    fitSunShadow([camera, frontView], deskPoint, deskNormal);
-    placeCamera(performance.now());
-    dust?.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
+    // 햇빛 깊이 그림은 지금 구도에 보이는 책상 면을 덮게 맞춘다.
+    fitSunShadow([camera], deskPoint, deskNormal);
+    placeCamera();
+    dust.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
   };
-  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/analysis/tuningEditor.md). 정면샷은 편집하지 않는다.
+  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/analysis/tuningEditor.md).
   // 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
   // 크기를 빼므로 상자 크기는 월드 단위다.
   const box = new Box3();
@@ -408,9 +328,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
   ];
   const viewProjection = new Matrix4();
-  const stopEditing = shooting
-    ? () => {}
-    : defineEditScene({
+  const stopEditing = defineEditScene({
         content: 'home',
         canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
         viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
@@ -426,7 +344,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
             if (pose) applyEditorPose(pose);
             else {
               setFar(FAR);
-              placeCamera(performance.now());
+              placeCamera();
               camera.updateMatrixWorld();
             }
             invalidate();
@@ -454,7 +372,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     if (clock.update(now, !reduceMotion)) invalidate();
     clockTimer = window.setTimeout(tickClock, msUntilNextTick(now) + 5);
   };
-  if (!shooting) tickClock();
+  tickClock();
   void earphones.loaded.then(invalidate);
   const observer = new ResizeObserver(resize);
   observer.observe(container);
@@ -486,7 +404,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     invalidate();
   };
   const onPointerDown = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button !== 0 || intro.phase !== 'done') return;
+    if (!event.isPrimary || event.button !== 0) return;
     const target = pick(event);
     if (!target) return;
     event.preventDefault();
@@ -516,7 +434,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     }
   };
   const onPointerMove = (event: PointerEvent) => {
-    if (down || intro.phase !== 'done') return;
+    if (down) return;
     renderer.domElement.style.cursor = pick(event) ? 'pointer' : '';
   };
   const canvas = renderer.domElement;
@@ -530,13 +448,6 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   return {
     lcdChanged() {
       model.lcdChanged();
-      invalidate();
-    },
-    playIntro() {
-      if (intro.phase !== 'hold') return;
-      intro.phase = reduceMotion ? 'done' : 'moving';
-      intro.start = performance.now();
-      placeCamera(intro.start);
       invalidate();
     },
     flash(control) {

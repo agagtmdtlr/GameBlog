@@ -147,29 +147,3 @@ export function fitPointsDistance(
   }
   return distance;
 }
-
-/**
- * 너비·높이가 `width` × `height`인 판을 정면에서 볼 때 화면에 `fill` 몫만큼 차게(넘치지 않게) 들어가는 카메라 거리.
- * 로딩 화면에서 액정을 화면 가득 띄울 때 쓴다.
- */
-export function fitPlaneDistance(width: number, height: number, fovY: number, aspect: number, fill: number): number {
-  const tanY = Math.tan(fovY / 2) * fill;
-  return Math.max(height / 2 / tanY, width / 2 / (tanY * aspect));
-}
-
-/** 로딩 화면에서 액정이 화면의 좁은 쪽을 채우는 몫 (2026-11-30 사용자 요청). `.handheld-boot`의 92와 같다. */
-export const INTRO_FILL = 0.92;
-
-/**
- * 로딩 화면 정면샷 (2026-11-30 사용자 요청): three.js가 뜨기 전 로딩 화면 둘레에 미리 찍어 둔 게임기 정면 그림을 깔아,
- * 3D가 떴을 때 액정 바깥(테두리·케이스·책상)이 갑자기 튀어나오지 않게 한다.
- * 그림은 로딩 화면 카메라와 같은 자리·방향에서 시야각만 넓혀(`spread`배) 찍은 정사각형이다. 카메라 거리는 가로로 넓은 화면
- * (`aspect`, 액정 높이가 화면 높이의 `INTRO_FILL`)의 거리다. 그래서 그림 높이의 `INTRO_FILL / spread`가 액정 높이다.
- */
-export const BOOT_SHOT = { spread: 2.6, aspect: 16 / 9, size: 2048 } as const;
-
-/** 천천히 출발해 천천히 멈추는 0~1 곡선 (카메라 무빙) */
-export function easeInOutCubic(t: number): number {
-  const x = Math.min(1, Math.max(0, t));
-  return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
-}

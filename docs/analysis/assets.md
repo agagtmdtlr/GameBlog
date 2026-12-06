@@ -106,7 +106,6 @@
 | `character` | glb | `content/common/character/characterGraphics.ts` (`GLTFLoader`) | `assets:build -- character` (Blender) |
 | `astronaut-sticker` | png | `content/planet/index.ts` (`loadBillboardImage`, `crossOrigin`) | `assets:build -- astronaut-sticker` |
 | `preview/<콘텐츠>` | jpg, svg | `home/contents.json`의 `preview` → `home/previewMedia.ts`, `home/handheldPage.ts`(픽셀을 읽어 `crossOrigin`) | 편집기 "미리 보기 자리에" |
-| `handheld/boot-shot` | webp | `home/handheldPage.ts` 로딩 화면 정면샷 | 직접 |
 | `sponza/model` | glb | `content/sponza/graphics/sponzaLayer.ts` (`GLTFLoader`) | `assets:build -- sponza/model` (원본 `sponza-source`, [sponza.md](sponza.md)) |
 | 원본 `sponza-source` | zip | `tools/sponza/pack_sponza.py`의 입력 (Khronos glTF Sponza 폴더) | 직접 |
 | 원본 `astronaut-source` | png | `tools/sticker/make_astronaut_sticker.py`의 입력 | 직접 |

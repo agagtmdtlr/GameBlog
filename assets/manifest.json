@@ -12,11 +12,6 @@
       "bytes": 43480,
       "kind": "model"
     },
-    "handheld/boot-shot": {
-      "file": "a3808b23208526f9011a96f7954768d4f30a2981f9128312d72b2a3f254f5e16.webp",
-      "bytes": 98082,
-      "kind": "texture"
-    },
     "handheld/earphones": {
       "file": "5abf36fc7503e82b1c558a501a30812e1ff0e11fd46726dc4eb392c52b98780d.glb",
       "bytes": 960728,
