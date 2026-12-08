@@ -274,8 +274,16 @@ export function checkTask({
 
 // ---------- 병합·push (랜딩 에이전트가 잠금 안에서 부른다) ----------
 
-/** 포트에 서버가 떠 있는지 */
-export function portInUse(port, host = '127.0.0.1') {
+/**
+ * 포트에 서버가 떠 있는지. vite는 `localhost`를 ::1(IPv6)로만 열 수 있어 IPv4·IPv6 주소를 다 본다
+ * (IPv4만 보면 켜진 서버를 꺼진 것으로 보고 미리 보기 자리를 넘겨준다)
+ */
+export async function portInUse(port, hosts = ['127.0.0.1', '::1']) {
+  for (const host of [hosts].flat()) if (await portOpen(port, host)) return true;
+  return false;
+}
+
+function portOpen(port, host) {
   return new Promise((done) => {
     const socket = connect({ port, host });
     const finish = (used) => {

@@ -50,11 +50,6 @@ export function editQuery(contents, id) {
 
 export const editUrl = (port, query) => `http://localhost:${port}/${query}`;
 
-/** vite는 localhost를 ::1(IPv6)로 열 수 있어 두 주소를 다 본다 */
-export async function serverUp(port, check = portInUse) {
-  return (await check(port, '127.0.0.1')) || (await check(port, '::1'));
-}
-
 function readContents(root) {
   return JSON.parse(readFileSync(join(root, 'src/home/contents.json'), 'utf8')).contents;
 }
@@ -74,7 +69,7 @@ async function waitForPort(port, child, { timeoutMs = 60_000 } = {}) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
     if (child.exitCode !== null) fail(`개발 서버가 뜨지 못하고 끝났습니다 (종료 코드 ${child.exitCode})`);
-    if (await serverUp(port)) return;
+    if (await portInUse(port)) return;
     await new Promise((done) => setTimeout(done, 300));
   }
   fail(`${timeoutMs / 1000}초 안에 포트 ${port}에 서버가 뜨지 않았습니다`);
@@ -110,7 +105,7 @@ async function plan(options, log) {
     };
   }
 
-  const running = await serverUp(PREVIEW_PORT);
+  const running = await portInUse(PREVIEW_PORT);
   const result = claimPreview(ctx.dir, ctx.branch, ctx.top, { running });
   if (result.waiting !== undefined) {
     const who = result.owner ? `${result.owner.branch}가 쓰는 중 (${running ? '서버 켜짐' : `서버 꺼짐, ${PREVIEW_IDLE_MS / 60_000}분 지나면 넘겨받음`})` : '먼저 온 브랜치가 있음';
@@ -139,7 +134,7 @@ export async function editTask({ argv = [], log = console.log } = {}) {
     if (options.open) openBrowser(url);
   };
 
-  if (await serverUp(server.port)) {
+  if (await portInUse(server.port)) {
     log(`포트 ${server.port}에 서버가 이미 떠 있어 그대로 씁니다`);
     open();
     return;
