@@ -57,7 +57,7 @@ src/lib/tuning/ ── defineTuning(): 페이지마다 살아 있는 값 객체 
 | 기준 자리 끌기 계산(판에 닿는 점, 옮기기·돌리기·크기, 격자 맞춤, 자리 좌표계, 구 표면 위도·경도·방향) | `src/lib/editable/place.ts` |
 | 자유 카메라 자리 계산(요·피치, 보는 방향, 날기·밀기, 고른 것 보기 물러서기, 날기 빠르기)과 콘텐츠 카메라 창구 `EditCamera` | `src/lib/editable/camera.ts`, `src/lib/editable/index.ts` |
 | 행성 표면 객체의 편집 대상(텔레비전·로켓, 충돌 상자가 경계, 구 표면 자리)과 영상 화면 따라 옮기기 | `src/content/planet/index.ts`, 종류·놓이는 곳 `objects/surfaceLayout.ts`, 배치 파일 ↔ 자리 값·편집 대상은 공용 `lib/sceneObjects` ([sceneObjects.md](sceneObjects.md)), 자리 바뀜 받기 `objects/surfaceScene.ts` |
-| 색칠 놀이 방 안 가구의 편집 대상(바닥 판 자리, 가구 조각 묶기)과 메시·스탠드 등 옮기기 | `src/games/coloring/graphics/houseView.ts` (`attachEditor`), 자리 계산 `src/games/coloring/house.ts` (`FLOOR_FRAME`, `furniturePose`) |
+| 색칠 놀이 방 안 가구의 편집 대상(바닥 판 자리, 가구 조각 묶기)과 메시·스탠드 등 옮기기 | `src/games/coloring/graphics/houseView.ts` (`attachEditor`), 가구 종류·바닥 판 `src/games/coloring/furnitureLayout.ts` (`FLOOR_FRAME`), 자리 계산 `house.ts` (`furniturePose`) |
 | 메인 페이지의 편집 대상(소품 목록, 상자 재기, 놓이는 판, 재질 슬롯, 자리·재질 바뀜 받기) | `src/home/handheld/graphics/handheldView.ts`, 소품 종류 `deskObjects.ts`·`deskLayout.ts`, 소품 놓기 `deskPlacement.ts`, 재질 슬롯 `deskMaterials.ts` |
 | 재질 프리셋 목록(스타일별 이름·색·거칠기·금속성·무늬, 처음 재질) | `src/lib/shading/materialPresets.ts` |
 | PBR 재질 슬롯(프리셋 uniform 끼우기·처음 것 되돌리기) | `src/lib/shading/styles/pbr/pbrMaterial.ts`의 `pbrLookSlot` |

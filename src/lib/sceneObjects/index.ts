@@ -27,6 +27,8 @@ export type Spot = [number, number, number, number];
 export interface LayoutObjectData {
   /** 콘텐츠 안에서 유일. 튜닝·편집기의 키라 바꾸지 않는다 */
   id: string;
+  /** 편집기 목록에 보일 이름 (없으면 종류 이름). 같은 종류가 여럿일 때 가른다 */
+  label?: string;
   /** 무엇을 만들지 (콘텐츠가 등록한 종류 이름) */
   kind: string;
   /** 놓이는 곳 (콘텐츠가 등록한 이름) */
@@ -90,9 +92,18 @@ export type KindSpecs = Readonly<Record<string, KindSpec<any>>>;
 export type Kinds = Readonly<Record<string, KindDef<any, any>>>;
 export type Spaces = Readonly<Record<string, SpaceDef>>;
 
+/** 모양 값이 없는 종류의 `params`: 아무것도 적지 않아야 한다 */
+export function noParams(raw: Record<string, unknown>, where: string): Record<string, never> {
+  const extra = Object.keys(raw);
+  if (extra.length > 0) throw new Error(`${where}: 이 종류는 모양 값이 없다 (${extra.join(', ')})`);
+  return {};
+}
+
 /** 읽은 오브젝트 하나 */
 export interface LayoutObject<P = unknown> {
   readonly id: string;
+  /** 오브젝트 이름 (파일의 `label`) */
+  readonly label?: string;
   readonly kind: string;
   readonly space: string;
   /** 파일에 적힌 자리 */
@@ -120,7 +131,7 @@ export function readLayout(data: unknown, { kinds, spaces }: { kinds: KindSpecs;
   const objects = data.objects.map((raw: unknown, i): LayoutObject => {
     const where = `objects[${i}]`;
     if (!isRecord(raw)) throw new Error(`${where}: 객체여야 한다`);
-    const { id, kind, space, transform, params = {} } = raw;
+    const { id, label, kind, space, transform, params = {} } = raw;
     if (typeof id !== 'string' || !ID.test(id)) throw new Error(`${where}.id: 영문자로 시작하는 이름이어야 한다`);
     if (ids.has(id)) throw new Error(`${where}.id: "${id}"가 겹친다`);
     ids.add(id);
@@ -130,8 +141,10 @@ export function readLayout(data: unknown, { kinds, spaces }: { kinds: KindSpecs;
     const spaceDef = typeof space === 'string' ? spaces[space] : undefined;
     if (!spaceDef) throw new Error(`${at}.space: ${Object.keys(spaces).map((k) => `"${k}"`).join(', ')} 중 하나여야 한다`);
     if (!isRecord(params)) throw new Error(`${at}.params: 객체여야 한다`);
+    if (label !== undefined && (typeof label !== 'string' || label.trim() === '')) throw new Error(`${at}.label: 빈 글자가 아닌 글자여야 한다`);
     return {
       id,
+      ...(label !== undefined ? { label: label as string } : {}),
       kind: kind as string,
       space: space as string,
       spot: spaceDef.read(transform, `${at}.transform`),
@@ -206,7 +219,7 @@ export function layoutPage({
             default: o.spot,
             ...space.param,
             ...(kind.axes ? { axes: kind.axes } : {}),
-            label: kind.label ?? o.id,
+            label: o.label ?? kind.label ?? o.id,
             ...(text ? { help: text } : {}),
           },
         ];
@@ -218,6 +231,7 @@ export function layoutPage({
 /** 만든 오브젝트 하나 */
 export interface SpawnedObject<I = unknown> {
   readonly id: string;
+  readonly label?: string;
   readonly kind: string;
   readonly space: string;
   readonly instance: I;
@@ -232,7 +246,7 @@ export function spawnLayout<I = unknown>(layout: Layout, kinds: Kinds, spots: Re
   return layout.objects.map((o) => {
     const given = spots[o.id];
     const spot: Spot = isSpot(given) ? [...given] : [...o.spot];
-    return { id: o.id, kind: o.kind, space: o.space, instance: kinds[o.kind].build({ id: o.id, params: o.params }, spot) as I, spot };
+    return { id: o.id, ...(o.label ? { label: o.label } : {}), kind: o.kind, space: o.space, instance: kinds[o.kind].build({ id: o.id, params: o.params }, spot) as I, spot };
   });
 }
 
@@ -275,7 +289,7 @@ export function editableObjects<I>(
     const placement = { page, key: o.id, ...spaces[o.space].edit() } as EditablePlacement;
     const materials = materialsPage && kind.materials?.length ? kind.materials.map(({ key, label }) => ({ page: materialsPage, key, label })) : null;
     return [
-      { id: o.id, label: kind.label ?? o.id, ...(group ? { group } : {}), bounds: () => kind.bounds!(o.instance), placement, ...(materials ? { materials } : {}) },
+      { id: o.id, label: o.label ?? kind.label ?? o.id, ...(group ? { group } : {}), bounds: () => kind.bounds!(o.instance), placement, ...(materials ? { materials } : {}) },
     ];
   });
 }

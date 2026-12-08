@@ -10,6 +10,7 @@
  */
 
 import { TUNED } from './tuning';
+import type { FurnitureKey } from './furnitureLayout';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -184,19 +185,12 @@ export function walkerPose(walker: Walker, time: number): MoverPose {
 
 const at = (position: Vec3, rotationY = 0): PartOwner => ({ kind: 'static', position, rotationY });
 
-/** 편집기에서 옮기는 방 안 가구 (튜닝 `objects`의 키). 같은 키의 조각은 함께 움직인다 */
-export type FurnitureKey = keyof typeof TUNED.objects;
-export const FURNITURE_KEYS = Object.keys(TUNED.objects) as FurnitureKey[];
+// 편집기에서 옮기는 방 안 가구 (배치 파일 `layout.json`의 id = 튜닝 `objects`의 키). 같은 키의 조각은 함께 움직인다
+export { FLOOR_FRAME, FURNITURE_KEYS, type FurnitureKey } from './furnitureLayout';
 
-/**
- * 가구가 놓이는 바닥 판 → 월드 (열 우선 16개). 판 좌표 x = 월드 x, y = 월드 -z, z = 월드 y라 판 법선 둘레로 돌린 각이
- * `rotationY`와 같다.
- */
-export const FLOOR_FRAME: readonly number[] = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];
-
-/** 가구의 지금 자리 (바닥 위 높이 `y`) */
+/** 가구의 지금 자리 (바닥 위 높이 `y`). 자리는 튜닝 `objects` 값(처음은 배치 파일 값) */
 export function furniturePose(key: FurnitureKey, y = 0): { position: Vec3; rotationY: number } {
-  const [x, planeY, turn] = TUNED.objects[key];
+  const [x, planeY, turn] = TUNED.objects[key] as readonly number[];
   return { position: [x, y, -planeY], rotationY: turn };
 }
 
