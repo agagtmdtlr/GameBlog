@@ -26,3 +26,4 @@
 | 2026-12-06 10:59 | feature/handheld-camera-shake | ebf752e | success | 정상 | .git/gameblog/landing/feature--handheld-camera-shake-ebf752e.png |
 | 2026-12-06 11:39 | fix/softer-handheld-camera | f93269b | success | 정상 | .git/gameblog/landing/fix--softer-handheld-camera-f93269b.png |
 | 2026-12-06 12:02 | feature/frame-meter | e5ce880 | success | 정상 | .git/gameblog/landing/feature--frame-meter-e5ce880.png |
+| 2026-12-08 23:23 | feature/hide-chess-planet-coloring | d4089dd | success | 정상 | .git/gameblog/landing/feature--hide-chess-planet-coloring-d4089dd.png |
