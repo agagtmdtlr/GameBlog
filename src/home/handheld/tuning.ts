@@ -1,5 +1,6 @@
 import { layoutPage } from '../../lib/sceneObjects';
 import { defineTuning, type MaterialParam } from '../../lib/tuning';
+import { cameraPage } from './cameraLayout';
 import { DESK_LAYOUT, DESK_LAYOUT_FILE, DESK_REGISTRY } from './deskLayout';
 import { materialOptions, ORIGINAL_MATERIAL } from '../../lib/shading/materialPresets';
 import saved from './tuning.json';
@@ -28,7 +29,7 @@ const pbrSlot = (label: string, help: string): MaterialParam => ({
 });
 
 /**
- * 메인 페이지(게임기)의 튜닝 값 (docs/analysis/tuningEditor.md). 책상 소품의 기준 자리, 스크린 패스의 순서와 모듈 값을 둔다.
+ * 메인 페이지(게임기)의 튜닝 값 (docs/analysis/tuningEditor.md). 책상 소품의 기준 자리, 카메라 구도, 스크린 패스의 순서와 모듈 값을 둔다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값(옮기기 전의 상수)을 둔다.
  *
  * GPU와 DOM에 의존하지 않는다.
@@ -54,6 +55,8 @@ export const HOME_TUNING = defineTuning(
       },
     },
     // 손에 든 카메라 (2026-12-06 사용자 요청, `cameraShake.ts`). 움직임 줄이기를 켜면 모두 꺼진다.
+    // 메인 카메라 구도 규칙 (결정 L5): 값은 배치 파일 `layout.json`의 `camera` (`cameraLayout.ts`). 화면 비율 맞춤 위에 얹는다.
+    camera: cameraPage(),
     handheldCamera: {
       label: '손에 든 카메라',
       params: {

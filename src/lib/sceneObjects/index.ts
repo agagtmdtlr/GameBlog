@@ -39,10 +39,11 @@ export interface LayoutObjectData {
   params?: Record<string, unknown>;
 }
 
-/** 배치 파일 전체 */
+/** 배치 파일 전체. 다른 맨 위 값(메인 페이지 카메라 `camera` 같은 것)은 콘텐츠 몫이고 쓰기가 그대로 둔다 */
 export interface LayoutData {
   version: number;
   objects: LayoutObjectData[];
+  [section: string]: unknown;
 }
 
 /**
@@ -204,7 +205,8 @@ export function layoutPage({
     store: {
       file,
       saved: Object.fromEntries(layout.objects.map((o) => [o.id, o.spot])),
-      write: (values) => writeLayout(layout.data, values, { kinds, spaces }),
+      // 같은 파일을 쓰는 다른 페이지(카메라 같은 것)가 앞에서 만든 내용이 있으면 그 위에 쓴다
+      write: (values, base) => writeLayout((base as LayoutData | undefined) ?? layout.data, values, { kinds, spaces }),
     },
     params: Object.fromEntries(
       layout.objects.map((o): [string, TransformParam] => {
