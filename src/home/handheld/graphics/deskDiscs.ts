@@ -473,6 +473,5 @@ export function createDeskDiscs(floorZ: number): DeskDiscs {
       mesh.position.set(pose.x, pose.y, pose.z);
     });
   };
-  place(deskPlacement('discs'), deskPlacement('magazine'));
   return { group: root, place };
 }

@@ -35,10 +35,20 @@ const thing: KindDef<{ color: string }, Thing> = {
   bounds: (instance) => ({ min: [-1, -1, -1], max: [1, 1, 1], matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, instance.spot[0], instance.spot[1], 0, 1] }),
 };
 const marker: KindDef<Record<string, never>, string> = { params: () => ({}), build: ({ id }) => id, place: () => {} };
+/** 축·도움말·재질 슬롯을 밝힌 종류 */
+const stack: KindDef<Record<string, never>, Thing> = {
+  ...thing,
+  label: '더미',
+  help: '더미 도움말',
+  axes: ['x', 'y'],
+  materials: [{ key: 'stackTop', label: '윗면' }],
+  params: () => ({}),
+  build: ({ id }, spot) => ({ id, color: '', spot, placed: 0 }),
+};
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 let anchor = { latitude: 30, longitude: 40 };
-const kinds = { thing, marker };
+const kinds = { thing, marker, stack };
 const spaces = {
   desk: planeSpace({ frame: () => IDENTITY, extent: 2, axes: ['x', 'y', 'turn'] }),
   globe: sphereSpace({ sphere: () => ({ center: [0, 0, 0], radius: 5 }), anchors: { star: () => anchor } }),
@@ -51,6 +61,7 @@ const DATA: LayoutData = {
     { id: 'cup', kind: 'thing', space: 'desk', transform: [0.5, -0.25, 0, 1], params: { color: 'red' } },
     { id: 'flag', kind: 'thing', space: 'globe', transform: { under: 'star' }, params: { color: 'blue' } },
     { id: 'pin', kind: 'marker', space: 'globe', transform: { latitude: 10, longitude: 20, heading: 90 } },
+    { id: 'pile', kind: 'stack', space: 'desk', transform: [1, 1, 0, 1] },
   ],
 };
 
@@ -61,6 +72,7 @@ describe('배치 파일 읽기', () => {
       ['cup', [0.5, -0.25, 0, 1]],
       ['flag', [30, 40, 0, 1]],
       ['pin', [10, 20, Math.PI / 2, 1]],
+      ['pile', [1, 1, 0, 1]],
     ]);
     expect(layout.objects[0].params).toEqual({ color: 'red' });
   });
@@ -71,7 +83,7 @@ describe('배치 파일 읽기', () => {
     expect(() => readLayout({ version: 1 }, registry)).toThrow('objects');
     expect(() => readLayout({ version: 1, objects: [DATA.objects[0], DATA.objects[0]] }, registry)).toThrow('겹친다');
     expect(() => readLayout(one({ id: '1a' }), registry)).toThrow('objects[0].id');
-    expect(() => readLayout(one({ kind: 'lamp' }), registry)).toThrow('(a).kind: "thing", "marker"');
+    expect(() => readLayout(one({ kind: 'lamp' }), registry)).toThrow('(a).kind: "thing", "marker", "stack"');
     expect(() => readLayout(one({ space: 'wall' }), registry)).toThrow('(a).space');
     expect(() => readLayout(one({ params: { color: 3 } }), registry)).toThrow('(a).params.color');
     expect(() => readLayout(one({ transform: [0, 0, 0] }), registry)).toThrow('(a).transform');
@@ -115,9 +127,10 @@ describe('튜닝 배치 페이지', () => {
     expect(page.kind).toBe('objects');
     expect(page.params.cup).toEqual({ type: 'transform', space: 'plane', default: [0.5, -0.25, 0, 1], extent: 2, axes: ['x', 'y', 'turn'], label: '물건', help: '도움말' });
     expect(page.params.flag).toMatchObject({ space: 'sphere', axes: ['x', 'y', 'turn'], default: [30, 40, 0, 1] });
-    expect(page.params.pin).toMatchObject({ label: 'pin' });
+    expect(page.params.pin).toMatchObject({ label: 'pin', help: '도움말' });
+    expect(page.params.pile).toMatchObject({ label: '더미', help: '더미 도움말', axes: ['x', 'y'], extent: 2 });
     expect(page.store?.file).toBe('src/content/t/layout.json');
-    expect(page.store?.saved).toEqual({ cup: [0.5, -0.25, 0, 1], flag: [30, 40, 0, 1], pin: [10, 20, Math.PI / 2, 1] });
+    expect(page.store?.saved).toEqual({ cup: [0.5, -0.25, 0, 1], flag: [30, 40, 0, 1], pin: [10, 20, Math.PI / 2, 1], pile: [1, 1, 0, 1] });
     expect(page.store?.write({ cup: [0, 0, 0, 1] })).toEqual(writeLayout(DATA, { cup: [0, 0, 0, 1] }, registry));
   });
 
@@ -151,8 +164,11 @@ describe('만들기와 편집 대상', () => {
 
   it('고르기 상자가 있는 종류만 편집 대상이 되고, 자리는 놓이는 곳 꼴로 튜닝 값을 가리킨다', () => {
     const objects = spawnLayout(layout, kinds);
-    const editables = editableObjects(objects, { ...registry, page: 'objects', group: '소품' });
-    expect(editables.map((o) => o.id)).toEqual(['cup', 'flag']);
+    const editables = editableObjects(objects, { ...registry, page: 'objects', group: '소품', materialsPage: 'looks' });
+    expect(editables.map((o) => o.id)).toEqual(['cup', 'flag', 'pile']);
+    expect(editables[2].materials).toEqual([{ page: 'looks', key: 'stackTop', label: '윗면' }]);
+    expect(editables[0].materials).toBeUndefined();
+    expect(editableObjects(objects, { ...registry, page: 'objects' })[2].materials).toBeUndefined();
     expect(editables[0]).toMatchObject({ label: '물건', group: '소품', placement: { page: 'objects', key: 'cup' } });
     expect(editables[0].placement?.frame?.()).toEqual(IDENTITY);
     expect(editables[1].placement?.sphere?.()).toEqual({ center: [0, 0, 0], radius: 5 });

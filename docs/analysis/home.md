@@ -37,7 +37,8 @@
 | `handheld/graphics/handheldModel.ts`, `handheldView.ts` | 파츠 합치기·누른 곳 찾기 / 렌더러·카메라·빛·책상·소품·스크린 패스·편집 대상 |
 | `handheld/graphics/desk*.ts`, `woodDesk.ts`, `discPile.ts` | 책상 소품(잡지, 키보드, 디스크 무더기, 탁상 시계, 물컵, 이어폰)과 나무 책상 |
 | `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 해 질 녘 조명·환경 맵, 창 틈새 빛 무늬, 햇빛 그림자 깊이 그림, 먼지, 스크린 패스 체인 |
-| `handheld/graphics/deskPlacement.ts`, `deskMaterials.ts`, `handheld/tuning.ts` | 소품 기준 자리·재질 슬롯과 메인 페이지 튜닝(콘텐츠 id `home`) |
+| `handheld/layout.json`, `handheld/deskLayout.ts`, `handheld/graphics/deskObjects.ts` | 책상 소품 배치 파일과 종류 명세·놓이는 곳(GPU 없음), 종류 만들기·옮기기 (공용 구조 [sceneObjects.md](sceneObjects.md)) |
+| `handheld/graphics/deskPlacement.ts`, `deskMaterials.ts`, `handheld/tuning.ts` | 소품을 책상 판에 놓기·재질 슬롯과 메인 페이지 튜닝(콘텐츠 id `home`) |
 | `comicLayout.ts`, `comicPage.ts`, `cardArc.ts`, `cardListPage.ts` | 숨긴 두 보기 |
 | `*.test.ts` | 콘텐츠 목록·컷 배치·카드 배치·액정 처리·파츠 배치·시계·무더기 검사 (`shared` 프로젝트) |
 
@@ -85,7 +86,7 @@
 - **놓임:** 14° 돌리고 36° 눕혀(`POSE`) 나무 책상 위에 둔다. 카메라(시야각 26°)는 가로 화면에서 몸체를 감싼 공이, 세로 화면에서 게임기 윤곽이 화면 가로 94%에 맞는 거리다.
 - **스크린 패스:** `createHandheldScreenPasses`가 튜닝 `post.chain`(처음 `[ssao, depthOfField, lightShafts]`)으로 공용 체인을 만든다 ([screenPass.md](screenPass.md)). SSAO(2026-12-05)는 버튼 둘레·키캡 사이·소품이 책상에 닿는 곳을 어둡게 하며, 반지름 0.15(게임기 너비 1 기준)다. 피사계 심도 초점은 액정이고 선명한 구간은 게임기 깊이(`focusSpread`), 세로 화면에서는 시계까지 늘인다(`keepSharp`). 빛줄기는 깊이 텍스처로 빛 상자를 레이마칭한다. **주의:** 렌더 타깃에서도 내장 재질이 sRGB를 쓰게 고치는 `writeSrgbToTargets`는 그 순간 장면에 있는 재질에만 걸리므로, 새 내장 재질은 `createHandheldScreenPasses`보다 먼저 장면에 넣는다.
 - **먼지:** `Points` 900알이 빛줄기 안에서만 반짝인다. 피사계 심도에 번지지 않게 깊이를 쓰고 옅은 픽셀은 버린다. 움직임 줄이기를 켜지 않으면 늘 다시 그린다.
-- **책상 소품 (기준 자리·재질은 튜닝 `objects`, 편집기 오브젝트 모드에서 바꿈):** 잡지(오른쪽, 블로그만의 표지 그림), 옛 키보드(왼쪽 위, 키캡 101개, 누르면 들어감. 아래 케이스 위에 키 배열 자리를 뚫은 윗 케이스 테두리 `KEYBOARD.topCase`가 얹혀 키가 한 단 내려앉아 있고, 키캡은 `capRest`만큼 떠 있어 끝까지 눌러도 키 밑 판에 닿지 않는다), 디스크 무더기(오른쪽, 물리 엔진 없이 하나씩 떨어뜨려 쌓는 `dropPile`, 자리를 옮기면 다시 쌓음), 디지털 탁상 시계와 물컵(기기 시각 `HH:MM`), 유선 이어폰(외부 모델 `handheld/earphones`, CC BY 4.0, `CREDITS`에 있음). 실제 게임·회사의 이름·로고·캐릭터는 쓰지 않는다. 소품은 누르기 대상이 아니다 (키보드만 눌림).
+- **책상 소품 (기준 자리는 배치 파일 `handheld/layout.json`, 재질은 튜닝 `materials` 페이지, 둘 다 편집기 오브젝트 모드에서 바꿈, 2026-12-09):** 잡지(오른쪽, 블로그만의 표지 그림), 옛 키보드(왼쪽 위, 키캡 101개, 누르면 들어감. 아래 케이스 위에 키 배열 자리를 뚫은 윗 케이스 테두리 `KEYBOARD.topCase`가 얹혀 키가 한 단 내려앉아 있고, 키캡은 `capRest`만큼 떠 있어 끝까지 눌러도 키 밑 판에 닿지 않는다), 디스크 무더기(오른쪽, 물리 엔진 없이 하나씩 떨어뜨려 쌓는 `dropPile`, 자리를 옮기면 다시 쌓음), 디지털 탁상 시계와 물컵(기기 시각 `HH:MM`), 유선 이어폰(외부 모델 `handheld/earphones`, CC BY 4.0, `CREDITS`에 있음). 실제 게임·회사의 이름·로고·캐릭터는 쓰지 않는다. 소품은 누르기 대상이 아니다 (키보드만 눌림).
 - **시계 자리 (`deskClock.ts`의 `CLOCK.spot`):** 게임기 왼쪽 아래 한 자리에 고정한다 (2026-12-06 사용자 요청). 화면 크기·방향이 바뀌어도 옮기지 않으며, 세로 휴대폰처럼 가장자리에 걸치거나 화면 밖이어도 된다. 물컵은 시계 그룹 안 `spot.glass`에 서서 시계와 함께 고정된다. 전에는 화면 크기마다 후보(`CLOCK.spots`) 가운데 시계·컵이 보이는 자리를 골라(`place`), 휴대폰을 돌리면 시계와 그 그룹 안의 컵이 함께 다른 자리로 뛰었다.
 - **이어폰은 화면 확인을 못 했다** (2026-12-04, 포트 예약 문제로 테스트만으로 반영). 기본 자리가 시계·키보드와 겹치지 않는지 다음에 확인한다.
 - **액정:** 미리 보기를 10:9로 잘라 160 × 144, 자동 레벨·감마 뒤 앳킨슨 디더링으로 어두운/빈 픽셀만 남기고(`ditherToLcd`), 4 × 4로 키운 올리브 초록 텍스처로 칠한다(`paintLcd`). 미리 보기를 다시 찍으면 액정도 따라 바뀐다.

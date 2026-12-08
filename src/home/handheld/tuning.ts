@@ -1,4 +1,6 @@
-import { defineTuning, type MaterialParam, type TransformParam } from '../../lib/tuning';
+import { layoutPage } from '../../lib/sceneObjects';
+import { defineTuning, type MaterialParam } from '../../lib/tuning';
+import { DESK_LAYOUT, DESK_LAYOUT_FILE, DESK_REGISTRY } from './deskLayout';
 import { materialOptions, ORIGINAL_MATERIAL } from '../../lib/shading/materialPresets';
 import saved from './tuning.json';
 import { DEPTH_OF_FIELD_PARAMS } from '../../lib/shading/post/passes/depthOfField/params';
@@ -14,18 +16,6 @@ import { passChainParam, type PassModuleName } from '../../lib/shading/post/pass
  * SSAO·렌즈 왜곡·젖은 렌즈·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
  */
 export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['ssao', 'depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'];
-
-/** 책상 소품의 기준 자리 (판 좌표: 게임기 가운데 기준 눕힌 책상 판의 x·y, 돌린 각, 크기). 책상(16 × 16) 안쪽 */
-const onDesk = (label: string, help: string, at: TransformParam['default'], axes?: TransformParam['axes']): TransformParam => ({
-  type: 'transform',
-  space: 'plane',
-  label,
-  help,
-  default: at,
-  extent: 7,
-  scale: [0.5, 2],
-  ...(axes ? { axes } : {}),
-});
 
 /** 소품의 PBR 재질 슬롯. 처음 재질이 기본값이라 화면이 바뀌지 않는다 (편집기 오브젝트 모드에서 바꾼다) */
 const pbrSlot = (label: string, help: string): MaterialParam => ({
@@ -47,22 +37,15 @@ export const HOME_TUNING = defineTuning(
   'home',
   'src/home/handheld/tuning.json',
   {
-    // 편집기의 오브젝트 모드에서 바꾼다 (docs/analysis/tuningEditor.md). 키는 `handheldView`의 편집 대상 id다.
-    // 게임기·책상은 화면 구도와 빛의 기준이라, 탁상 시계는 화면 크기마다 자리를 고르므로 옮기지 않는다.
-    objects: {
-      label: '오브젝트 배치',
+    // 편집기의 오브젝트 모드에서 바꾼다 (docs/analysis/tuningEditor.md). 책상 소품의 기준 자리이고, 값은 배치 파일 `layout.json`에 둔다
+    // (`lib/sceneObjects`, 종류·놓이는 곳은 `deskLayout.ts`). 키는 배치 파일의 id = 편집 대상 id다.
+    objects: layoutPage({ file: DESK_LAYOUT_FILE, layout: DESK_LAYOUT, ...DESK_REGISTRY, label: '오브젝트 배치' }),
+    // 책상 소품의 재질 슬롯 (단계 4, 셰이딩이라 배치 파일이 아니라 tuning.json에 둔다, 결정 L4). 오브젝트 모드에서 바꾼다.
+    // 키는 `<편집 대상 id><슬롯>`이고 `deskLayout.ts`의 종류 명세가 밝힌다.
+    materials: {
+      label: '소품 재질',
       kind: 'objects',
       params: {
-        magazine: onDesk('잡지', '게임기 오른쪽 위에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다', [2.02, 0.5, -0.42, 1]),
-        keyboard: onDesk('옛 키보드', '게임기 왼쪽 위에 놓인 옛 키보드. 화면 가장자리에 걸쳐 일부만 보인다', [-3.25, 0.97, -0.4, 1]),
-        discs: onDesk(
-          '게임 디스크 무더기',
-          '무더기 가운데. 옮기거나 돌리면 잡지·게임기 위로 다시 떨어뜨려 쌓는다 (크기는 바꾸지 않는다)',
-          [1.75, -0.3, 0, 1],
-          ['x', 'y', 'turn'],
-        ),
-        earphones: onDesk('유선 이어폰', '게임기 곁 책상에 풀어 놓은 유선 이어폰 (외부 모델, 저작권 표시는 src/home/credits.ts)', [-1.15, -0.95, 0.5, 1]),
-        // 재질 슬롯 (단계 4). 키는 `<편집 대상 id><슬롯>`이고 `handheldView`의 편집 대상이 밝힌다.
         magazineCover: pbrSlot('잡지 표지', '표지 그림은 그대로 두고 그 위 마감(바탕색을 곱함·거칠기·금속성·결)을 바꾼다'),
         magazinePages: pbrSlot('잡지 종이 옆면', '종이 묶음의 옆면'),
         keyboardCase: pbrSlot('키보드 몸통', '쐐기꼴 케이스'),
