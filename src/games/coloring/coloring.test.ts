@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { placementFrame } from '../../lib/editable';
+import { readLayout } from '../../lib/sceneObjects';
 import { COLORING_TUNING } from './tuning';
+import { FURNITURE_KIND_SPECS, FURNITURE_LAYOUT, FURNITURE_REGISTRY } from './furnitureLayout';
+import LAYOUT_DATA from './layout.json';
 import {
   CAMERA_RADIUS,
   DOOR,
@@ -384,5 +387,41 @@ describe('방 안 가구 자리 (편집기)', () => {
       COLORING_TUNING.resetToSaved('objects', 'stand');
     }
     expect(lampPosition(LAMP_LIGHTS[2])).toEqual([4, 1.85, -3]);
+  });
+});
+
+describe('방 안 가구 배치 파일 (layout.json)', () => {
+  it('배치 파일로 옮기기 전(튜닝 objects 기본값)과 같은 자리다', () => {
+    expect(Object.fromEntries(FURNITURE_LAYOUT.objects.map((o) => [o.id, o.spot]))).toEqual({
+      rug: [0.6, -0.4, 0, 1],
+      table: [0.6, -0.4, 0, 1],
+      chairLeft: [-0.75, -0.4, 0, 1],
+      chairRight: [1.95, -0.4, Math.PI, 1],
+      sofa: [1.6, 3, 0, 1],
+      shelf: [-3.2, 3.35, 0, 1],
+      stand: [4, 3, 0, 1],
+      plant: [-3.9, -2.8, 0, 1],
+    });
+  });
+
+  it('배치 파일의 가구마다 집 조각이 붙어 있고, 조각이 붙은 가구는 모두 배치 파일에 있다', () => {
+    const owned = new Set(houseParts().flatMap(({ owner }) => (owner.kind === 'static' && owner.furniture ? [owner.furniture] : [])));
+    expect([...owned].sort()).toEqual([...FURNITURE_KEYS].sort());
+  });
+
+  it('가구 배치 페이지는 배치 파일에 저장하고, 이름은 오브젝트의 이름이며 크기는 바꾸지 않는다', () => {
+    const page = COLORING_TUNING.page('objects');
+    expect(page.kind).toBe('objects');
+    expect(page.store?.file).toBe('src/games/coloring/layout.json');
+    expect(page.params.chairLeft).toMatchObject({ space: 'plane', extent: 5, axes: ['x', 'y', 'turn'], label: '왼쪽 의자' });
+    expect(page.params.chairRight).toMatchObject({ label: '오른쪽 의자' });
+    expect(page.params.stand).toMatchObject({ label: '스탠드', help: '달린 등(빛)이 따라간다' });
+    expect(page.store?.write(page.store.saved as never)).toEqual(LAYOUT_DATA);
+  });
+
+  it('모양 값이 없는 종류라 params를 적으면 거부한다', () => {
+    expect(Object.keys(FURNITURE_KIND_SPECS)).toContain('chair');
+    const data = { version: 1, objects: [{ id: 'c', kind: 'chair', space: 'floor', transform: [0, 0, 0, 1], params: { legs: 4 } }] };
+    expect(() => readLayout(data, FURNITURE_REGISTRY)).toThrow('(c).params: 이 종류는 모양 값이 없다 (legs)');
   });
 });

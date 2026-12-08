@@ -43,10 +43,6 @@ import {
   DOOR,
   doorOpenness,
   type Feature,
-  FLOOR_FRAME,
-  FURNITURE_KEYS,
-  furniturePose,
-  type FurnitureKey,
   LAMP_LIGHTS,
   lampPosition,
   lampFlicker,
@@ -63,7 +59,15 @@ import {
 import type { FreeCamera } from '../freeCamera';
 import type { Rgb } from '../palette';
 import { COLORING_TUNING, TUNED } from '../tuning';
-import { defineEditScene, type Bounds, type CameraPose as EditorPose, type EditableObject, type Vec3 } from '../../../lib/editable';
+import { FURNITURE_KIND_SPECS, FURNITURE_LAYOUT, FURNITURE_SPACES, type FurnitureKey } from '../furnitureLayout';
+import { editableObjects, followTuning, spawnLayout, type KindDef, type Kinds, type KindSpec } from '../../../lib/sceneObjects';
+import { defineEditScene, type Bounds, type CameraPose as EditorPose, type Vec3 } from '../../../lib/editable';
+
+/** 방 안 가구 하나: 그 가구의 칠할 조각 메시들 */
+interface Furniture {
+  readonly key: FurnitureKey;
+  readonly meshes: readonly Mesh[];
+}
 
 /** 칠하기 셰이더. 툰 음영은 공용 조각(`lib/shading`의 `toonShade`)을 쓴다. */
 const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
@@ -376,55 +380,50 @@ export class HouseView {
 
   /**
    * 편집기 오브젝트 모드 (docs/analysis/tuningEditor.md): 방 안 가구를 고르고 바닥 위에서 옮기고 돌린다.
-   * 자리는 튜닝 `objects`(바닥 판 `[x, y, 돌린 각, 크기]`)이고, 바뀌면 그 가구의 메시와 달린 등을 옮긴다.
+   * 자리는 배치 파일 `layout.json`(튜닝 `objects`, 바닥 판 `[x, y, 돌린 각, 크기]`, 공용 구조 `lib/sceneObjects`)이고,
+   * 바뀌면 그 가구의 메시와 달린 등을 옮긴다. 가구의 메시는 집 조각으로 이미 만들어져 있어 종류의 `build`는 모으기만 한다.
    */
   private attachEditor(canvas: HTMLCanvasElement): void {
-    const meshesOf = (key: FurnitureKey) =>
+    const meshesOf = (key: string) =>
       this.paints.filter(({ part }) => part.owner.kind === 'static' && part.owner.furniture === key).map(({ mesh }) => mesh);
-    this.stopEditing.push(
-      COLORING_TUNING.onChange(({ key }) => {
-        if (!(FURNITURE_KEYS as string[]).includes(key)) return;
-        const furniture = key as FurnitureKey;
-        for (const mesh of meshesOf(furniture)) {
-          const { position, rotationY } = furniturePose(furniture, mesh.position.y);
-          mesh.position.set(...position);
-          mesh.rotation.y = rotationY;
-        }
-        LAMP_LIGHTS.forEach((lamp, i) => {
-          if (lamp.furniture === furniture) this.shared.uLampPos.value[i].set(...lampPosition(lamp));
-        });
-      }, 'objects'),
-    );
     const vp = new Matrix4();
     const own = new Matrix4();
     const inverse = new Matrix4();
     const box = new Box3();
     const part = new Box3();
     const relative = new Matrix4();
-    // 가구의 경계: 같은 가구 조각은 자리·돌림이 같으므로 첫 메시의 좌표로 모든 조각 상자를 모은다
-    const bounds = (key: FurnitureKey) => (): Bounds | null => {
-      const meshes = meshesOf(key);
-      if (meshes.length === 0) return null;
-      meshes[0].updateWorldMatrix(true, false);
-      own.copy(meshes[0].matrixWorld);
-      inverse.copy(own).invert();
-      box.makeEmpty();
-      for (const mesh of meshes) {
-        mesh.updateWorldMatrix(true, false);
-        const geometry = mesh.geometry;
-        if (!geometry.boundingBox) geometry.computeBoundingBox();
-        part.copy(geometry.boundingBox!).applyMatrix4(relative.multiplyMatrices(inverse, mesh.matrixWorld));
-        box.union(part);
-      }
-      return { min: box.min.toArray(), max: box.max.toArray(), matrix: own.toArray() };
+    const furniture: Omit<KindDef<Record<string, never>, Furniture>, keyof KindSpec> = {
+      build: ({ id }) => ({ key: id as FurnitureKey, meshes: meshesOf(id) }),
+      place: ({ key, meshes }, [x, y, turn]) => {
+        for (const mesh of meshes) {
+          mesh.position.set(x, mesh.position.y, -y);
+          mesh.rotation.y = turn;
+        }
+        LAMP_LIGHTS.forEach((lamp, i) => {
+          if (lamp.furniture === key) this.shared.uLampPos.value[i].set(...lampPosition(lamp));
+        });
+      },
+      // 가구의 경계: 같은 가구 조각은 자리·돌림이 같으므로 첫 메시의 좌표로 모든 조각 상자를 모은다
+      bounds: ({ meshes }): Bounds | null => {
+        if (meshes.length === 0) return null;
+        meshes[0].updateWorldMatrix(true, false);
+        own.copy(meshes[0].matrixWorld);
+        inverse.copy(own).invert();
+        box.makeEmpty();
+        for (const mesh of meshes) {
+          mesh.updateWorldMatrix(true, false);
+          const geometry = mesh.geometry;
+          if (!geometry.boundingBox) geometry.computeBoundingBox();
+          part.copy(geometry.boundingBox!).applyMatrix4(relative.multiplyMatrices(inverse, mesh.matrixWorld));
+          box.union(part);
+        }
+        return { min: box.min.toArray(), max: box.max.toArray(), matrix: own.toArray() };
+      },
     };
-    const objects: EditableObject[] = FURNITURE_KEYS.map((key) => ({
-      id: key,
-      label: COLORING_TUNING.param('objects', key).label ?? key,
-      group: '방 안 가구',
-      bounds: bounds(key),
-      placement: { page: 'objects', key, frame: () => FLOOR_FRAME },
-    }));
+    const kinds: Kinds = Object.fromEntries(Object.entries(FURNITURE_KIND_SPECS).map(([name, spec]) => [name, { ...spec, ...furniture }]));
+    const spawned = spawnLayout<Furniture>(FURNITURE_LAYOUT, kinds, TUNED.objects);
+    this.stopEditing.push(followTuning(COLORING_TUNING, 'objects', spawned, kinds));
+    const objects = editableObjects(spawned, { kinds, spaces: FURNITURE_SPACES, page: 'objects', group: '방 안 가구' });
     this.stopEditing.push(
       defineEditScene({
         content: 'coloring',

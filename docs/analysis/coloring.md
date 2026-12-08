@@ -40,7 +40,8 @@
 | `voice.ts` | 사람 목소리 |
 | `graphics/houseView.ts` | three.js 그리기: 조각 지오메트리, 재질, 문 경첩, 그림자 지도, 조명·빛줄기, 눈, 누르기(광선), 색종이, 편집 장면(방 안 가구) |
 | `shaders/paint.*`, `beam.*`, `sky.*` | 칠하기(번지기 + 공용 PBR `shading/pbr`·절차 재질 `shading/surface`), 가로등 빛줄기, 노을 하늘 구 |
-| `tuning.ts`, `tuning.json` | 보이는 값과 방 안 가구 자리(`objects`) ([tuningEditor.md](tuningEditor.md)) |
+| `tuning.ts`, `tuning.json` | 보이는 값과 방 안 가구 자리 페이지(`objects`) ([tuningEditor.md](tuningEditor.md)) |
+| `layout.json`, `furnitureLayout.ts` | 방 안 가구 배치 파일과 종류 명세·바닥 판 (공용 구조 [sceneObjects.md](sceneObjects.md), 2026-12-09) |
 | `coloring.test.ts` | 재질 규칙, 배치, 문·드나들기, 살아나는 물체, 카메라 충돌, 다음 색·잠김·완성, 기록 |
 
 테두리는 공용 외곽선(`lib/shading/`, [shading.md](shading.md)).
@@ -49,7 +50,7 @@
 
 - **좌표:** 미터, y 위, 건물 가운데가 원점, 문은 +z 벽, 처음 시점 `[0, 3, 19]`에서 -z를 본다.
 - **물체 더하기:** `houseParts`의 바깥·방 안 목록에 조각(`name`, 기본 도형, 주인, 무리)을 더한다. 영역 번호 = 목록 순서 + 1이라 중간에 끼우면 저장된 판의 색 번호가 어긋난다. 조각 수가 바뀌면 저장된 하다 만 판은 이어 하지 않고 지운다. 움직이는 물체는 `PartOwner`에 주인을 두고 `HouseView.update`에서 옮긴다.
-- **방 안 가구 자리:** 튜닝 `objects`의 바닥 판 값 `[x, y, 돌린 각, 1]`(x = 월드 x, y = 월드 -z). 편집기 `?game=coloring&edit` 오브젝트 탭에서 옮기고(`W`) 돌린다(`E`). 스탠드 등(`LAMP_LIGHTS[2]`)이 따라간다.
+- **방 안 가구 자리:** 배치 파일 `layout.json`(튜닝 `objects` 페이지)의 바닥 판 값 `[x, y, 돌린 각, 1]`(x = 월드 x, y = 월드 -z). 가구의 조각은 `houseParts`가 만들고(영역 번호 차례) 배치 파일은 이미 있는 가구의 자리·이름(`label`)만 정한다. 가구를 더하려면 조각과 배치 파일 오브젝트를 함께 더한다 (테스트가 둘이 맞는지 본다). 편집기 `?game=coloring&edit` 오브젝트 탭에서 옮기고(`W`) 돌린다(`E`). 스탠드 등(`LAMP_LIGHTS[2]`)이 따라간다.
 - **셰이더:** GLSL3를 직접 지정하므로 프래그먼트에서 `out vec4 fragColor`를 직접 선언한다. 시각·힌트·빛 uniform은 모든 재질이 한 객체를 나눠 쓴다. 색은 sRGB 값을 셰이더에서 그대로 쓰고, `MeshBasicMaterial`(색종이)만 `SRGBColorSpace`로 넣는다.
 - **빛:** 직사광은 해(역광)가 아니라 처음 시점의 왼쪽 위 앞에서 온다 (칠한 색이 어둡게 묻히지 않게). 조명은 조각과 조명의 방 안 여부가 같을 때만 비춘다 (벽 너머로 새지 않게). 그림자는 해를 칠한 뒤에만 그린다.
 - **기록:** 공용 기록장([saveRecords.md](saveRecords.md))에 `coloring`. 칠할 때마다 하다 만 판을 저장하고 이어 할 수 있다 (문·살아난 물체는 곧바로 켜진 채로).

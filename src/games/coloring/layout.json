@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "objects": [
+    {
+      "id": "rug",
+      "label": "깔개",
+      "kind": "rug",
+      "space": "floor",
+      "transform": [0.6, -0.4, 0, 1]
+    },
+    {
+      "id": "table",
+      "label": "탁자",
+      "kind": "table",
+      "space": "floor",
+      "transform": [0.6, -0.4, 0, 1]
+    },
+    {
+      "id": "chairLeft",
+      "label": "왼쪽 의자",
+      "kind": "chair",
+      "space": "floor",
+      "transform": [-0.75, -0.4, 0, 1]
+    },
+    {
+      "id": "chairRight",
+      "label": "오른쪽 의자",
+      "kind": "chair",
+      "space": "floor",
+      "transform": [1.95, -0.4, 3.141592653589793, 1]
+    },
+    {
+      "id": "sofa",
+      "label": "소파",
+      "kind": "sofa",
+      "space": "floor",
+      "transform": [1.6, 3, 0, 1]
+    },
+    {
+      "id": "shelf",
+      "label": "책장",
+      "kind": "shelf",
+      "space": "floor",
+      "transform": [-3.2, 3.35, 0, 1]
+    },
+    {
+      "id": "stand",
+      "label": "스탠드",
+      "kind": "stand",
+      "space": "floor",
+      "transform": [4, 3, 0, 1]
+    },
+    {
+      "id": "plant",
+      "label": "화분",
+      "kind": "plant",
+      "space": "floor",
+      "transform": [-3.9, -2.8, 0, 1]
+    }
+  ]
+}

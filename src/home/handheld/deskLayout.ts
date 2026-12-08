@@ -1,4 +1,4 @@
-import { planeSpace, readLayout, type KindSpec, type SpaceDef } from '../../lib/sceneObjects';
+import { noParams, planeSpace, readLayout, type KindSpec, type SpaceDef } from '../../lib/sceneObjects';
 import LAYOUT_DATA from './layout.json';
 
 /**
@@ -14,14 +14,7 @@ export type DeskKind = 'magazine' | 'keyboard' | 'discs' | 'earphones';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
-  return {
-    ...spec,
-    params: (raw, where) => {
-      const extra = Object.keys(raw);
-      if (extra.length > 0) throw new Error(`${where}: 이 종류는 모양 값이 없다 (${extra.join(', ')})`);
-      return {};
-    },
-  };
+  return { ...spec, params: noParams };
 }
 
 /** 책상 소품의 종류 명세. 재질 슬롯 키는 튜닝 `materials` 페이지의 키다 */

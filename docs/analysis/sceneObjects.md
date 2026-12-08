@@ -1,18 +1,18 @@
 # 오브젝트 배치 데이터와 스폰 구조 분석
 
-> 기준 커밋: `main` `93e5f8d` 위의 `feature/desk-layout` (2026-12-09)
+> 기준 커밋: `main` `291f56a` 위의 `feature/coloring-layout` (2026-12-09)
 
 정적인 오브젝트의 배치를 콘텐츠마다 배치 파일(`layout.json`)로 두고, 그 파일을 읽어 오브젝트를 만들고 편집기에 올리는 공용 구조(`src/lib/sceneObjects/`)를 정리한 문서다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(가져오기 규칙, 튜닝으로 옮기는 값, 결정 C2)
-- **계획:** [plans/objectLayout.md](../plans/objectLayout.md) (결정 L1~L9, 남은 단계 3~7)
-- **함께 쓰는 곳:** 편집 대상 등록부·튜닝 페이지·저장 경로 [tuningEditor.md](tuningEditor.md), 사용처 행성 표면 객체 [planet.md](planet.md)와 메인 페이지 책상 소품 [home.md](home.md)
+- **계획:** [plans/objectLayout.md](../plans/objectLayout.md) (결정 L1~L9, 남은 단계 4~7)
+- **함께 쓰는 곳:** 편집 대상 등록부·튜닝 페이지·저장 경로 [tuningEditor.md](tuningEditor.md), 사용처 행성 표면 객체 [planet.md](planet.md)·메인 페이지 책상 소품 [home.md](home.md)·색칠 놀이 방 안 가구 [coloring.md](coloring.md)
 
 ## 한눈에
 
 | 조각 | 하는 일 | 파일 |
 |---|---|---|
-| 배치 파일 | 콘텐츠의 정적인 오브젝트: `id`·`kind`·`space`·`transform`·`params` | `src/<content\|games\|home>/<이름>/layout.json` (행성 `src/content/planet/`, 메인 페이지 책상 소품 `src/home/handheld/`) |
+| 배치 파일 | 콘텐츠의 정적인 오브젝트: `id`·`kind`·`space`·`transform`·`params` | `src/<content\|games\|home>/<이름>/layout.json` (행성 `src/content/planet/`, 메인 페이지 책상 소품 `src/home/handheld/`, 색칠 놀이 방 안 가구 `src/games/coloring/`) |
 | 종류 명세 (`KindSpec`) | 이름·도움말·축·재질 슬롯, 모양 값 검사. GPU 없이 돈다 (튜닝이 가져온다) | 콘텐츠 쪽 (메인 페이지 `handheld/deskLayout.ts`의 `DESK_KIND_SPECS`) |
 | 종류 (`KindDef`) | 명세 + 만들기, 옮기기, 고르기 상자. 콘텐츠가 등록한다 | 콘텐츠 쪽 (행성 `objects/surfaceLayout.ts`의 `SURFACE_KINDS`, 메인 페이지 `handheld/graphics/deskObjects.ts`의 `deskKinds`) |
 | 놓이는 곳 (`SpaceDef`) | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. 판(`planeSpace`)·구 표면(`sphereSpace`) | `lib/sceneObjects` + 콘텐츠가 이름 붙여 등록 (행성 `SURFACE_SPACES`) |
@@ -30,6 +30,7 @@
   "objects": [
     {
       "id": "tv",                        // 콘텐츠 안에서 유일, 영문자로 시작. 튜닝·편집기 키라 바꾸지 않는다
+      "label": "텔레비전",                // (없어도 됨) 편집기 이름. 없으면 종류 이름. 같은 종류가 여럿일 때 가른다
       "kind": "tv",                      // 콘텐츠가 등록한 종류
       "space": "surface",                // 콘텐츠가 등록한 놓이는 곳
       "transform": { "latitude": 66, "longitude": 180 },  // 꼴은 놓이는 곳이 정한다
@@ -56,10 +57,10 @@
 
 | 항목 | 할 일 |
 |---|---|
-| `label` | 편집기 목록 이름 (없으면 id) |
+| `label` | 편집기 목록 이름 (오브젝트에 `label`이 없을 때. 둘 다 없으면 id) |
 | `help`, `axes` | 튜닝 칸 도움말, 바꿀 수 있는 축 (없으면 놓이는 곳 값. 디스크 무더기는 크기를 뺀다) |
 | `materials` | 재질 슬롯 `{ key, label }` (키는 `materialsPage` 튜닝 페이지의 키) |
-| `params(raw, where)` | 모양 값 검사. 틀리면 `where`(예: 0번째 `tv`의 모양 값이면 `objects[0]`, `(tv)`, `.params`를 이은 글)를 적어 예외 |
+| `params(raw, where)` (모양 값이 없으면 `noParams`) | 모양 값 검사. 틀리면 `where`(예: 0번째 `tv`의 모양 값이면 `objects[0]`, `(tv)`, `.params`를 이은 글)를 적어 예외 |
 | `build({ id, params }, spot)` | 그릴 것을 만든다. 그리기 방식은 콘텐츠 몫이다 (행성은 엔진 그리기 항목의 재료인 상자·모델 행렬, three.js 콘텐츠는 `Object3D`) |
 | `place(instance, spot)` | 같은 객체를 고쳐 옮긴다 (충돌 목록 같은 곳이 쥐고 있어도 따라오게) |
 | `bounds(instance)` | 편집기 고르기 상자 (제 좌표 상자 + 월드 행렬). 없으면 편집 대상에서 빠진다 |
@@ -76,6 +77,7 @@
 - `src/lib/sceneObjects/sceneObjects.test.ts`: 읽기·검사 메시지, 쓰기 왕복과 키 차례, 기준 아래 자리 남기기, 튜닝 페이지 꼴과 `store`, 튜닝 바뀜 따라가기, 편집 대상 목록.
 - 행성 `game.test.ts` "표면 배치 파일", "표면 객체 옮기기": 실제 `layout.json` 왕복, 위성 아래 자리, 같은 충돌 상자 객체 옮기기.
 - 메인 페이지 `handheld.test.ts` "책상 소품 배치 파일": 옛 자리와 같음, 페이지 `store`·축, 쓰기 왕복, 재질 키, 모양 값 거부.
+- 색칠 놀이 `coloring.test.ts` "방 안 가구 배치 파일": 옛 자리와 같음, 배치 파일 가구 = 조각이 붙은 가구, 오브젝트 이름, 쓰기 왕복.
 - `tools/tuning/save.test.mjs`: `layout.json`만 받는 경로, `formatLayout`.
 
 ## 새 콘텐츠를 붙이는 절차
