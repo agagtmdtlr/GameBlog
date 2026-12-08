@@ -56,7 +56,7 @@
 | 항목 | 할 일 |
 |---|---|
 | `label` | 편집기 목록 이름 (없으면 id) |
-| `params(raw, where)` | 모양 값 검사. 틀리면 `where`(예: `objects[0](tv).params`)를 적어 예외 |
+| `params(raw, where)` | 모양 값 검사. 틀리면 `where`(예: 0번째 `tv`의 모양 값이면 `objects[0]`, `(tv)`, `.params`를 이은 글)를 적어 예외 |
 | `build({ id, params }, spot)` | 그릴 것을 만든다. 그리기 방식은 콘텐츠 몫이다 (행성은 엔진 그리기 항목의 재료인 상자·모델 행렬, three.js 콘텐츠는 `Object3D`) |
 | `place(instance, spot)` | 같은 객체를 고쳐 옮긴다 (충돌 목록 같은 곳이 쥐고 있어도 따라오게) |
 | `bounds(instance)` | 편집기 고르기 상자 (제 좌표 상자 + 월드 행렬). 없으면 편집 대상에서 빠진다 |
