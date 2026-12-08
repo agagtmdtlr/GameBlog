@@ -5,7 +5,7 @@ description: 작업 워크트리 브랜치를 랜딩 에이전트(npm run task:e
 
 # land
 
-main 반영은 랜딩 에이전트만 한다 ([docs/analysis/gitFlow.md](../../../docs/analysis/gitFlow.md) "랜딩 에이전트"). `git merge`·`git push`를 손으로 하지 않는다 (훅이 막는다). 명령은 모두 작업 워크트리(`../GameBlog-wt/<주제>`)에서 돌린다.
+main 반영은 랜딩 에이전트만 한다 ([docs/analysis/gitFlow/landing.md](../../../docs/analysis/gitFlow/landing.md)). `git merge`·`git push`를 손으로 하지 않는다 (훅이 막는다). 명령은 모두 작업 워크트리(`../GameBlog-wt/<주제>`)에서 돌린다.
 
 1. **커밋 확인.** `git status`로 이 작업에서 바꾼 파일만 경로로 골라 커밋됐는지 본다. 모르는 변경이 보이면 커밋하지 말고 멈춰 사용자에게 알린다.
 2. **시각 변경 확인.** 씬·미니 게임·메인 페이지의 보이는 모습이 바뀌었으면, 이 세션에서 브라우저 미리 보기로 기본 카메라 시점을 넓은 화면과 모바일 크기 둘 다 확인했는지 본다. 안 했으면 지금 한다 (`task:preview` → `preview_start {name: "preview"}` → 끝나면 `preview_stop`). 확인할 수 없으면 보고에 그렇다고 적는다. `src/home/contents.json`의 `updated`와 메인 페이지 미리 보기 그림 최신화도 CLAUDE.md "콘텐츠·리소스"대로 했는지 본다.
