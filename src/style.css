@@ -543,6 +543,23 @@ a.comic-cut.is-youtube::after {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 콘텐츠 틀 (home/contentFrame.ts): 메인 페이지 위에 씬·미니 게임을 화면 가득 띄운다. 메인 페이지는 그대로 두고 가리기만 한다.
+   틀 안 문서에도 왼쪽 위 프레임 표시가 있으므로 바깥 것은 숨긴다. */
+.content-frame {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  z-index: 2147483100;
+  background: #000;
+}
+
+.has-content-frame #home,
+.has-content-frame body > .frame-counter {
+  visibility: hidden;
+}
+
 /* 로딩 화면 (handheldPage.ts, staticScreen.ts): 신호 없는 TV처럼 페이지 전체를 덮는 화이트 노이즈.
    알갱이가 STATIC_GRAIN 픽셀로 보이게 줄인 캔버스를 화면 크기로 키운다. 신호가 잡히면 opacity를 줄이다 걷는다. */
 .handheld-static {

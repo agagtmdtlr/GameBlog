@@ -12,10 +12,11 @@
    │   ├─ handheldPage.ts 휴대용 게임기 (지금 하나뿐인 보기, three.js는 따로 받는다)
    │   ├─ comicPage.ts    코믹 프레임 (숨김, 2026-12-02)
    │   └─ cardListPage.ts 아치형 카드 목록 (숨김, 2026-12-02)
-   ├─ open.scene  → ?scene=<id>  ── main.ts가 engine/app.ts와 content/를 불러와 씬을 올린다
-   ├─ open.game   → ?game=<id>   ── main.ts가 games/를 불러온다 ([architecture.md](architecture.md)의 "미니 게임 계층")
+   ├─ open.scene  → ?scene=<id>  ┐ contentFrame.ts: 페이지를 옮기지 않고 위에 덮는 iframe(콘텐츠 틀)에서 연다.
+   ├─ open.game   → ?game=<id>   ┘ 틀 안에서 main.ts가 engine/·content/ 또는 games/를 불러온다
    ├─ open.youtube / open.url → 새 탭
-?scene=<id>의 시작·일시 정지 화면 ── "메인으로" 링크 → ./
+틀 안 "메인으로" 링크 ── 부모에 알림 → 틀을 닫고 메모리에 남은 메인 페이지를 다시 보인다
+주소로 바로 연 ?scene=·?game= ── 틀 없이 단독으로 열리고 "메인으로"는 ./로 새로 연다
 ```
 
 - 메인 페이지와 씬은 주소로만 이어진다. `src/layers.test.ts`가 `home/`이 `engine/`, `content/`를 가져오지 않는지 검사한다.
@@ -27,7 +28,8 @@
 |---|---|
 | `contents.json`, `comicContents.ts` | 콘텐츠 목록과 읽기·검사(`loadCutContents`), 놓는 순서(`newestFirst`), 갈 주소(`targetLink`) |
 | `previewMedia.ts` | 미리 보기 그림·영상·YouTube 썸네일 요소와 리소스 주소 (모든 보기가 함께 씀) |
-| `homePage.ts` | 보기 고르기·바꾸기 버튼 |
+| `homePage.ts` | 보기 고르기·바꾸기 버튼, 보기 손잡이(`HomeViewHandle`: `dispose`·`suspend`·`resume`) |
+| `contentFrame.ts`, `lib/contentFrame/` | 콘텐츠 틀: 씬·미니 게임을 메인 페이지 위 iframe에 띄우고 돌아오기 (아래 "콘텐츠 틀") |
 | `credits.ts` | 외부 저작물 목록 `CREDITS`, 오른쪽 아래 © 버튼과 `Credits` 패널. 외부 리소스를 더하거나 빼면 고친다 |
 | `handheldPage.ts`, `lcdDither.ts` | 게임기 보기: 콘텐츠 순서, 미리 보기를 액정용으로 바꾸기, 로딩 화면, 입력, 접근성 링크 |
 | `handheld/layout.ts`, `lcdPaint.ts`, `clockFace.ts` | 파츠 자리·눕힌 각·카메라 거리 계산, 액정 텍스처, 시계 표시 (three.js·DOM 없음) |
@@ -106,6 +108,17 @@
 열 때마다 신호를 못 잡은 TV처럼 페이지 전체를 흑백 화이트 노이즈로 덮는다 (2026-12-06 사용자 요청, `staticScreen.ts`, 덮개는 `.handheld-static` 캔버스). 알갱이는 `STATIC_GRAIN`(3) CSS 픽셀이고 50ms마다 새로 뿌린다. 판을 따로 두지 않고, 가운데 둘레 노이즈를 부드럽게 눌러 그 안에서 `LOADING`과 진행 막대가 알갱이째 희끗희끗 비친다(`drawLoading`, 프레임마다 세기가 흔들리고 가끔 거의 꺼진다). 막대는 3D 모델 0.5·지금 콘텐츠 그림 0.4·최소 시간(1.2초) 0.1 몫으로 찬다(`bootTarget`, `bootStep`). 다 차고 0.18초 머물면 신호가 잡힌다: 장면은 움직이지 않고, 0.95초 동안 노이즈가 알갱이째 성글어지며(`signalCoverage`, `dissolveStatic`, 짙게 남는 띠가 흘러감) 그 사이로 장면이 드러난다. 프레임이 넘어가지 않아도 1.35초 뒤에는 덮개를 걷는다. 움직임 줄이기면 바로 걷는다. 로딩이 끝날 때까지 버튼·넘기기는 받지 않는다.
 
 **로딩 중 3D 멈춤 (`HandheldView.setPaused`):** 덮개가 다 가린 동안 3D는 첫 장면 한 장만 그리고 멈췄다가 신호가 잡힐 때 다시 그린다. 가려진 장면을 계속 그리면 GPU 없는 브라우저(랜딩 스크린샷의 swiftshader)에서 프레임이 아예 넘어가지 않아 덮개가 남고 스크린샷이 멈췄다 (2026-12-06).
+
+### 콘텐츠 틀 (메인 페이지 메모리에 두기)
+
+메인 페이지에서 씬·미니 게임을 열면 페이지를 옮기지 않고 화면 전체를 덮는 iframe(`.content-frame`)에 띄운다 (2026-12-08 사용자 요청: 콘텐츠를 하고 돌아와도 로딩 없이 바로 메인 페이지). 메인 페이지의 3D 모델·텍스처·WebGL·미리 보기는 그대로 메모리에 두고 그리기·영상만 멈춘다(`suspend`, `#home`은 `visibility: hidden`).
+
+- **열기:** `installContentFrame`이 문서의 링크 누르기를 받아, 같은 경로의 `?scene=`·`?game=` 주소면 기본 이동을 막고 `history.pushState`로 주소를 바꾼 뒤 틀을 연다. 새 탭·수정 키 누르기는 그대로 둔다. 보기 코드는 링크만 두면 되고 틀을 몰라도 된다.
+- **돌아오기:** 틀 안 문서는 `main.ts`가 `isInContentFrame()`을 보고 `routeHomeLinksToParent()`를 건다. 같은 경로의 콘텐츠 아닌 링크(`./`, 엔진의 `#screen-home`, 게임들의 집 버튼)를 누르면 이동을 막고 부모에 `gameblog:home` 메시지를 보낸다. 부모는 `history.back()`(틀을 연 기록이 있을 때)으로 돌아가고, `popstate`에서 틀을 지운다. 뒤로 가기·앞으로 가기도 같은 `popstate`로 닫고 연다.
+- **돌아올 때 화면:** 게임기 보기의 `resume`이 로딩 끝의 "신호가 잡히는" 연출(0.95초 노이즈 걷힘)만 다시 보여 준다 (2026-12-08 사용자 결정: 짧은 노이즈 전환). 막대와 LOADING은 없다. 움직임 줄이기면 바로 보인다. 첫 로딩 중에 틀이 열렸다 닫히면 그 로딩을 잇는다.
+- **콘텐츠 메모리:** 틀을 지우면 브라우저가 그 문서를 통째로 비운다. 그래서 엔진·게임에 따로 정리 코드가 없어도 여러 번 오가며 WebGL 컨텍스트나 메모리가 쌓이지 않는다. 콘텐츠의 코드·리소스 파일은 HTTP 캐시에서 다시 읽는다.
+- **프레임 표시:** 틀 안 문서가 자기 프레임 표시를 띄우므로 틀이 열린 동안 바깥 것은 숨긴다.
+- **주의:** 주소로 바로 연 콘텐츠(새로 고침 포함)는 틀 없이 열리고 "메인으로"는 평소처럼 페이지를 새로 연다. 콘텐츠 안에 다른 콘텐츠로 가는 링크를 두면 그 링크는 틀 안에서 이동한다.
 
 카메라는 처음부터 지금 구도에 있고 움직이지 않는다. 예전의 액정 정면에서 물러나는 카메라 무빙(`playIntro`)과 그 앞에 깔던 정면샷(`handheld/boot-shot`, `?capture=boot-shot`)은 2026-12-06에 뺐다.
 

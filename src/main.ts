@@ -1,4 +1,5 @@
 import { showHomePage } from './home/homePage';
+import { isInContentFrame, routeHomeLinksToParent } from './lib/contentFrame';
 import { showFrameCounter } from './lib/frameMeter';
 import './style.css';
 
@@ -13,11 +14,14 @@ const installEditor = (contentId?: string): void => {
  * 둘 다 없으면 메인 페이지(코믹 프레임이나 카드 목록, `home/`)를 보여 준다. 메인 페이지는 엔진·씬·게임 코드를 내려받지 않는다.
  * 개발 서버에서는 씬·미니 게임과 메인 페이지(콘텐츠 id `home`, 게임기 보기의 후처리 값, 2026-12-02 사용자 결정)에
  * 셰이더 편집기(`editor/`, 위쪽 설정 버튼 ⚙, `&edit`, ` 키)를 붙이고 값은 `tuning.json`에 저장한다.
+ * 메인 페이지에서 연 씬·미니 게임은 메인 페이지 위의 콘텐츠 틀(iframe, `home/contentFrame.ts`)에서 이 함수가 다시 돈다.
+ * 틀 안에서는 "메인으로" 링크가 페이지를 옮기지 않고 부모에게 알려, 메모리에 남은 메인 페이지로 바로 돌아간다.
  * 배포 사이트에는 편집기를 붙이지 않는다 (2026-12-04 사용자 결정: 편집 환경은 개발 서버 전용). 편집기 패널은 처음 열 때 내려받는다.
  */
 async function main(): Promise<void> {
   // 메인 페이지·씬·미니 게임 모두 왼쪽 위에 지금 프레임 수를 띄운다 (2026-12-06 사용자 요청, 배포 사이트에도).
   showFrameCounter();
+  if (isInContentFrame()) routeHomeLinksToParent();
   const params = new URLSearchParams(window.location.search);
   const gameId = params.get('game');
   if (gameId !== null) {
