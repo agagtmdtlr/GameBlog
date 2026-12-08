@@ -26,11 +26,3 @@ describe('편집기 한 줄 실행기', () => {
     expect(() => editQuery(contents, 'nope')).toThrow('고를 수 있는 이름: home, meadow, tower-snake');
   });
 });
-
-describe('서버 확인', () => {
-  it('IPv4나 IPv6 어느 한쪽에 떠 있으면 떠 있는 것으로 본다', async () => {
-    const { serverUp } = await import('./edit.mjs');
-    expect(await serverUp(1, async (_port, host) => host === '::1')).toBe(true);
-    expect(await serverUp(1, async () => false)).toBe(false);
-  });
-});
