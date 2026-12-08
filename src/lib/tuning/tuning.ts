@@ -243,18 +243,30 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
   }
 
   /**
-   * 저장할 파일과 내용. 맨 앞은 `tuning.json`(따로 두는 페이지를 뺀 값)이고, 따로 두는 페이지(`store`)는 값이 바뀐 것만 그 파일 내용으로 더한다.
+   * 저장할 파일과 내용. 맨 앞은 `tuning.json`(따로 두는 페이지를 뺀 값)이고, 따로 두는 파일(`store`)은 그 파일을 쓰는 페이지 중 하나라도 바뀌었을 때만
+   * 더한다. 같은 파일을 여러 페이지가 쓰면 페이지 차례로 `write`를 이어 불러(앞 내용이 `base`) 모든 페이지의 지금 값을 한 내용에 넣는다.
    * 따로 두는 페이지의 `write`가 예외를 던지면 그대로 던진다.
    */
   saveFiles(): { file: string; values: unknown }[] {
     const all = this.toJSON();
     const main: TuningFile = {};
-    const stored: { file: string; values: unknown }[] = [];
+    const byFile = new Map<string, { pages: string[]; dirty: boolean }>();
     for (const pageId of this.pageIds()) {
       const store = this.page(pageId).store;
-      if (!store) main[pageId] = all[pageId];
-      else if (this.isDirty(pageId)) stored.push({ file: store.file, values: store.write(all[pageId]) });
+      if (!store) {
+        main[pageId] = all[pageId];
+        continue;
+      }
+      const group = byFile.get(store.file) ?? { pages: [], dirty: false };
+      group.pages.push(pageId);
+      group.dirty ||= this.isDirty(pageId);
+      byFile.set(store.file, group);
     }
+    const stored = [...byFile].flatMap(([file, { pages, dirty }]) => {
+      if (!dirty) return [];
+      const values = pages.reduce<unknown>((base, pageId) => this.page(pageId).store!.write(all[pageId], base), undefined);
+      return [{ file, values }];
+    });
     return [{ file: this.file, values: main }, ...stored];
   }
 

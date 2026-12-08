@@ -1,5 +1,12 @@
 {
   "version": 1,
+  "camera": {
+    "fovY": 26,
+    "shift": [0, 0],
+    "distance": 1,
+    "pitch": 0,
+    "portraitFill": 0.94
+  },
   "objects": [
     {
       "id": "magazine",

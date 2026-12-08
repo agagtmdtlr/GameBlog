@@ -1,11 +1,11 @@
 # 오브젝트 배치 데이터와 스폰 구조 분석
 
-> 기준 커밋: `main` `291f56a` 위의 `feature/coloring-layout` (2026-12-09)
+> 기준 커밋: `main` `91e672b` 위의 `feature/home-camera-layout` (2026-12-09)
 
 정적인 오브젝트의 배치를 콘텐츠마다 배치 파일(`layout.json`)로 두고, 그 파일을 읽어 오브젝트를 만들고 편집기에 올리는 공용 구조(`src/lib/sceneObjects/`)를 정리한 문서다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(가져오기 규칙, 튜닝으로 옮기는 값, 결정 C2)
-- **계획:** [plans/objectLayout.md](../plans/objectLayout.md) (결정 L1~L9, 남은 단계 4~7)
+- **계획:** [plans/objectLayout.md](../plans/objectLayout.md) (결정 L1~L9, 남은 단계 5~7)
 - **함께 쓰는 곳:** 편집 대상 등록부·튜닝 페이지·저장 경로 [tuningEditor.md](tuningEditor.md), 사용처 행성 표면 객체 [planet.md](planet.md)·메인 페이지 책상 소품 [home.md](home.md)·색칠 놀이 방 안 가구 [coloring.md](coloring.md)
 
 ## 한눈에
@@ -43,6 +43,7 @@
 - **판 (`planeSpace`):** `transform`은 기준 자리 값 그대로 `[x, y, 돌림 rad, 크기]`. `frame()`(판 좌표 → 월드), `extent`, `axes`, `scale`을 콘텐츠가 준다.
 - **구 표면 (`sphereSpace`):** `transform`은 `{ latitude, longitude, heading? }`(도) 또는 `{ under: <기준>, heading? }`. 기준(`anchors`)은 콘텐츠가 이름 → 지금 위도·경도로 준다 (행성 `moon`). 기준 아래였던 것은 자리를 옮기지 않으면 `under`로 남고, 옮기면 위도·경도로 적는다. 방향 0은 적지 않는다. 크기는 늘 1이다.
 - 재질은 넣지 않는다: 셰이딩이라 튜닝(`tuning.json`)의 따로 된 페이지에 남긴다 (L4, 메인 페이지는 `materials` 페이지). 저장(`store`)이 페이지 단위라 자리 페이지와 섞지 않는다.
+- 맨 위 다른 값은 콘텐츠 몫이고 쓰기가 그대로 둔다: 메인 페이지 카메라 구도 `camera`(튜닝 `camera` 페이지가 같은 파일에 저장, [home.md](home.md)).
 - 파일 꼴: 들여쓰기 2칸, 수 배열과 값 4개 이하의 작은 객체는 한 줄 (`formatLayout`). 손으로 고쳐도 같은 꼴로 둔다.
 
 ## 데이터 흐름

@@ -147,8 +147,11 @@ export interface PageStore {
   readonly file: string;
   /** 그 파일에 지금 적힌 이 페이지의 값 (키 → 값) */
   readonly saved: Readonly<Record<string, unknown>>;
-  /** 이 페이지의 값을 넣은 파일 전체 내용 (JSON으로 쓸 객체). 잘못된 값이면 예외를 던진다 */
-  write(values: Readonly<Record<string, Value>>): unknown;
+  /**
+   * 이 페이지의 값을 넣은 파일 전체 내용 (JSON으로 쓸 객체). 잘못된 값이면 예외를 던진다.
+   * 같은 파일을 여러 페이지가 나눠 쓰면 `base`는 앞 페이지가 만든 내용이다 (없으면 읽어 둔 파일 내용에 넣는다).
+   */
+  write(values: Readonly<Record<string, Value>>, base?: unknown): unknown;
 }
 
 /** 페이지 id → 페이지. 넣은 순서가 패널에서 넘기는 순서다. */

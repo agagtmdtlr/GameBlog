@@ -4,7 +4,7 @@
 
 정적인 오브젝트의 배치(이동·회전·크기)와 메인 카메라 구도를 **데이터 파일**로 두고, 그 데이터를 읽어 오브젝트를 만드는 **공용 스폰 구조**(`lib/`)를 세운 뒤, 그 위에 셰이딩 없이 구도만 다루는 **별도 배치 조정 앱**을 얹는 계획이다.
 
-- **상태:** 진행 중. 결정 L1~L9는 2026-12-09 사용자가 추천안대로 확정했다. 단계 1(공용 구조 `lib/sceneObjects`, 행성 옮기기), 단계 2(메인 페이지 책상 소품, 재질은 튜닝 `materials` 페이지), 단계 3(색칠 놀이 가구, 오브젝트 이름 `label`)은 끝났다 ([analysis/sceneObjects.md](../analysis/sceneObjects.md)). 다음은 단계 4(메인 카메라 값).
+- **상태:** 진행 중. 결정 L1~L9는 2026-12-09 사용자가 추천안대로 확정했다. 단계 1(공용 구조 `lib/sceneObjects`, 행성 옮기기), 단계 2(메인 페이지 책상 소품, 재질은 튜닝 `materials` 페이지), 단계 3(색칠 놀이 가구, 오브젝트 이름 `label`), 단계 4(메인 카메라 구도 규칙 `layout.json`의 `camera`: `fovY`·`shift`·`distance`·`pitch`·`portraitFill`, [analysis/home.md](../analysis/home.md))는 끝났다 ([analysis/sceneObjects.md](../analysis/sceneObjects.md)). 다음은 단계 5(배치 조정 앱 틀).
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조"(가져오기 규칙, 튜닝으로 옮기는 값, 결정 C2), [rules/shading.md](../rules/shading.md), CLAUDE.md의 "작업 흐름"
 - **관련 분석:** [analysis/tuningEditor.md](../analysis/tuningEditor.md)(편집 대상 등록부, 오브젝트 모드, 카메라 창구, 저장 경로), [analysis/architecture.md](../analysis/architecture.md), [analysis/planet.md](../analysis/planet.md)(장면 파일), [analysis/home.md](../analysis/home.md)
 
@@ -30,7 +30,7 @@
 
 ### 메인 카메라
 
-메인 페이지 카메라에는 **저장된 자리가 없다.** 세로 시야각은 상수(`FOV`)이고, 자리는 화면 비율마다 게임기 윤곽이 들어오는 거리로 계산한다 (`layout.ts`의 `fitDistance`·`fitPointsDistance`, `handheldView.ts`의 `NOMINAL_CAMERA_DISTANCE`). 튜닝에 있는 카메라 값은 손떨림(`handheldCamera`)뿐이다. 색칠 놀이·행성 카메라는 놀이가 움직이는 카메라라 고정 구도가 없다.
+(단계 4 전, 2026-12-09 계획 때) 메인 페이지 카메라에는 **저장된 자리가 없다.** 세로 시야각은 상수(`FOV`)이고, 자리는 화면 비율마다 게임기 윤곽이 들어오는 거리로 계산한다 (`layout.ts`의 `fitDistance`·`fitPointsDistance`, `handheldView.ts`의 `NOMINAL_CAMERA_DISTANCE`). 튜닝에 있는 카메라 값은 손떨림(`handheldCamera`)뿐이다. 색칠 놀이·행성 카메라는 놀이가 움직이는 카메라라 고정 구도가 없다.
 
 ### 이미 있는 편집 부품 (`lib/editable/`)
 

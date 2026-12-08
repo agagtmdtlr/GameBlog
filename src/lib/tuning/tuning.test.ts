@@ -331,6 +331,27 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
     expect(tuning.toJSON().objects.tv).toEqual([60, 170, 0.25, 1]);
   });
 
+  it('같은 파일을 쓰는 페이지들은 하나만 바뀌어도 모든 페이지의 지금 값을 한 내용에 넣는다', () => {
+    const file = 'src/content/t/layout.json';
+    const shared = {
+      objects: {
+        label: '배치',
+        kind: 'objects',
+        store: { file, saved: { tv: [1, 2, 0, 1] }, write: (values: object, base?: unknown) => ({ ...(base as object), objects: values }) },
+        params: { tv: { type: 'transform', space: 'plane', extent: 5, default: [0, 0, 0, 1] } },
+      },
+      camera: {
+        label: '카메라',
+        store: { file, saved: { fov: 26 }, write: (values: object, base?: unknown) => ({ ...(base as object), camera: values }) },
+        params: { fov: { type: 'number', default: 30, min: 10, max: 60 } },
+      },
+    } as const satisfies ShaderPages;
+    const tuning = new Tuning('t-store-shared', 'src/content/t/tuning.json', shared, {});
+    expect(tuning.saveFiles()).toHaveLength(1);
+    tuning.set('camera', 'fov', 40);
+    expect(tuning.saveFiles()[1]).toEqual({ file, values: { objects: { tv: [1, 2, 0, 1] }, camera: { fov: 40 } } });
+  });
+
   it('tuning.json에 따로 두는 페이지가 있으면 문제로 적는다', () => {
     const tuning = new Tuning('t-store-dup', 'x.json', pages, { environment: { fog: 1 }, objects: { tv: [0, 0, 0, 1] } });
     expect(tuning.problems).toEqual(['objects: 값은 src/content/t/layout.json에 둔다']);

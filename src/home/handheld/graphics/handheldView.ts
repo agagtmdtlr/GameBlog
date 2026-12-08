@@ -13,7 +13,8 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { BODY, MODEL_SCALE, POSE, fitDistance, fitPointsDistance } from '../layout';
+import { BODY, MODEL_SCALE, POSE } from '../layout';
+import { CAMERA_RULE, frameCamera, type CameraRule } from '../cameraLayout';
 import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
@@ -62,15 +63,12 @@ export interface HandheldView {
 
 /** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
 const SWIPE_THRESHOLD = 24;
-const FOV = 26;
 /** 카메라가 볼 수 있는 가장 먼 거리. 지금 구도는 책상 둘레만 본다 */
 const FAR = 20;
 /** 편집기 자유 카메라의 가장 먼 거리: 책상에서 멀리 날아가도 장면이 잘리지 않게 늘린다 */
 const EDITOR_FAR = 200;
 /** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
 const NOMINAL_CAMERA_DISTANCE = 4.6;
-/** 세로로 긴 화면(휴대폰)에서 게임기 윤곽이 화면 가로를 채우는 몫 (2026-11-30 사용자 요청) */
-const PORTRAIT_FILL = 0.94;
 
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
@@ -83,7 +81,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   container.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(FOV, 1, 0.1, FAR);
+  const camera = new PerspectiveCamera(CAMERA_RULE.fovY, 1, 0.1, FAR);
 
   // 책상 위에 눕힌다: 정면에서 돌린 뒤(turnZ) 위쪽이 멀어지게 눕힌다(tiltX).
   const table = new Group();
@@ -209,6 +207,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 카메라 자리: 처음부터 지금 구도(rest)에 둔다. 로딩 화면은 페이지 전체를 덮는 노이즈라 카메라는 움직이지 않는다 (2026-12-06 사용자 요청).
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rest = { position: new Vector3(), quaternion: new Quaternion() };
+  // 구도를 맞출 게임기: 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다. 가로 화면은 몸체 가운데 조금 아래를 겨눈다.
+  const cameraBody = {
+    radius: (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08,
+    aim: [0, -0.06] as const,
+    outline,
+    outlineCenter: [outlineCenter.x, outlineCenter.y] as const,
+  };
   /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
   let editorPose: CameraPose | null = null;
   /** 화면 확대를 바꾼다 (바뀔 때만 투영을 다시 만든다) */
@@ -287,20 +292,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const fovY = (FOV * Math.PI) / 180;
-    // 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다.
-    const radius = (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08;
-    let distance = fitDistance(radius, fovY, camera.aspect);
-    let x = 0;
-    let y = -0.06;
-    // 세로로 긴 화면에서는 공 대신 실제 윤곽을 화면 가로에 붙여 맞춰 게임기를 꽉 차게 보인다.
-    if (camera.aspect < 1) {
-      x = outlineCenter.x;
-      y = outlineCenter.y;
-      distance = Math.min(distance, fitPointsDistance(outline, x, y, fovY, camera.aspect, PORTRAIT_FILL));
-    }
-    camera.position.set(x, y, distance);
-    camera.lookAt(x, y, 0);
+    // 구도 규칙 (튜닝 `camera`, 배치 파일 `layout.json`): 화면 비율에 맞춘 거리 위에 옮기기·거리 배수·숙임을 얹는다
+    const rule = TUNED.camera as unknown as CameraRule;
+    camera.fov = rule.fovY;
+    const framed = frameCamera(rule, camera.aspect, cameraBody);
+    camera.position.set(...framed.position);
+    camera.lookAt(...framed.target);
     rest.position.copy(camera.position);
     rest.quaternion.copy(camera.quaternion);
     camera.zoom = editorPose ? 1 : restZoom();
@@ -395,6 +392,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   });
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
+    // 구도 규칙이 바뀌면 지금 화면 비율로 다시 맞춘다 (햇빛 그림자 범위·먼지 크기도 함께)
+    if (change.page === 'camera') resize();
     if (change.page === 'materials') {
       const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);
