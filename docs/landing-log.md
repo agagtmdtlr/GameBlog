@@ -34,3 +34,4 @@
 | 2026-12-09 00:08 | docs/object-layout-plan | d3b3079 | success | 정상 | .git/gameblog/landing/docs--object-layout-plan-d3b3079.png |
 | 2026-12-09 00:16 | docs/split-big-analysis | 56e5737 | success | 정상 | .git/gameblog/landing/docs--split-big-analysis-56e5737.png |
 | 2026-12-09 00:27 | feature/scene-objects | 4784968 | success | 정상 | .git/gameblog/landing/feature--scene-objects-4784968.png |
+| 2026-12-09 00:40 | feature/desk-layout | 291f56a | success | 정상 | .git/gameblog/landing/feature--desk-layout-291f56a.png |
