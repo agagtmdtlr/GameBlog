@@ -6,6 +6,7 @@ import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
+import type { HomeViewHandle } from './homePage';
 import { previewFileUrl } from './previewMedia';
 import { STATIC_GRAIN, dissolveStatic, drawLoading, drawStatic, signalCoverage } from './staticScreen';
 
@@ -126,7 +127,7 @@ function hiddenButton(label: string): HTMLButtonElement {
  * 십자 버튼·B·화면 밀기·휠·화살표 키로 콘텐츠를 넘기고, 화면·A·START·Enter로 그 콘텐츠로 간다.
  * 3D 모델 코드는 이 보기를 열 때 따로 내려받는다. 돌려주는 함수를 부르면 입력·영상 갱신·렌더러를 멈춘다.
  */
-export function showHandheld(root: HTMLElement): () => void {
+export function showHandheld(root: HTMLElement): HomeViewHandle {
   const contents: CutContent[] = newestFirst(loadContents(contentsData));
   const count = contents.length;
 
@@ -175,6 +176,8 @@ export function showHandheld(root: HTMLElement): () => void {
   let frame = 0;
   let videoTimer = 0;
   let disposed = false;
+  /** 콘텐츠 틀이 화면을 덮은 동안 (`suspend`~`resume`): 그리기·영상·입력을 멈춘다. */
+  let suspended = false;
   // 로딩 화면 (2026-12-06 사용자 요청): 3D 모델과 지금 콘텐츠 미리 보기가 준비될 때까지 신호 없는 TV처럼 페이지 전체를
   // 화이트 노이즈로 덮고 가운데에 LOADING과 진행 막대를 띄운다. 다 되면 신호가 잡히며 노이즈가 걷히고 밑의 3D 장면이 나온다
   // (`staticScreen.ts`). 카메라는 처음부터 지금 구도에 있다.
@@ -291,7 +294,7 @@ export function showHandheld(root: HTMLElement): () => void {
     videoTimer = 0;
     const shown = index;
     void sources.get(shown)?.then((source) => {
-      if (disposed || shown !== index || !(source instanceof HTMLVideoElement) || !scratch) return;
+      if (disposed || suspended || shown !== index || !(source instanceof HTMLVideoElement) || !scratch) return;
       void source.play().catch(() => {});
       videoTimer = window.setInterval(() => {
         masks.set(shown, sourceToMask(source, scratch));
@@ -365,7 +368,7 @@ export function showHandheld(root: HTMLElement): () => void {
   /** 신호가 잡힌다: 장면은 제자리에 둔 채 노이즈가 알갱이째 성글어져 걷힌다 (움직임 줄이기면 바로 장면). */
   function startSignal(now: number): void {
     window.clearInterval(bootTimer);
-    view?.setPaused(false);
+    view?.setPaused(suspended);
     if (reduceMotion) {
       endSignal();
       return;
@@ -441,6 +444,7 @@ export function showHandheld(root: HTMLElement): () => void {
   });
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (suspended) return;
     const keys: Record<string, [HandheldControl, () => void]> = {
       ArrowLeft: ['left', ACTIONS.left],
       ArrowUp: ['up', ACTIONS.up],
@@ -507,7 +511,7 @@ export function showHandheld(root: HTMLElement): () => void {
       });
       view.lcdChanged();
       // 덮개가 다 가린 동안은 첫 장면 한 장만 그리고 멈춘다 (신호가 잡힐 때 다시 그린다).
-      view.setPaused(booting);
+      view.setPaused(booting || suspended);
       viewSettled = true;
       bootStep();
     })
@@ -520,7 +524,45 @@ export function showHandheld(root: HTMLElement): () => void {
       bootStep();
     });
 
-  return () => {
+  const pauseVideos = () => {
+    for (const loading of sources.values())
+      void loading.then((source) => {
+        if (source instanceof HTMLVideoElement) source.pause();
+      });
+  };
+
+  /** 콘텐츠 틀이 덮었다: 3D 그리기와 영상만 멈추고 모델·텍스처·미리 보기는 메모리에 둔다. */
+  const suspend = () => {
+    if (suspended) return;
+    suspended = true;
+    view?.setPaused(true);
+    window.clearInterval(videoTimer);
+    videoTimer = 0;
+    pauseVideos();
+  };
+
+  /**
+   * 콘텐츠에서 돌아왔다: 리소스는 그대로라 로딩 없이, 로딩 끝의 "신호가 잡히는" 연출만 다시 보여 주며 장면을 드러낸다
+   * (2026-12-08 사용자 결정: 짧은 노이즈 전환). 첫 로딩이 아직 안 끝났으면 그 로딩을 그대로 잇는다.
+   */
+  const resume = () => {
+    if (!suspended) return;
+    suspended = false;
+    playVideo();
+    if (booting) {
+      // 첫 로딩 중: 덮개가 다 가린 동안은 멈춘 채, 신호가 잡히는 중이면 다시 그린다.
+      view?.setPaused(signalStart === 0);
+      return;
+    }
+    booting = true;
+    bootShown = 1;
+    const now = performance.now();
+    root.append(staticCanvas);
+    paintStatic(now, signalCoverage(0));
+    startSignal(now);
+  };
+
+  const dispose = () => {
     disposed = true;
     window.removeEventListener('keydown', onKeyDown);
     window.clearInterval(videoTimer);
@@ -531,9 +573,8 @@ export function showHandheld(root: HTMLElement): () => void {
     frame = 0;
     view?.dispose();
     view = null;
-    for (const loading of sources.values())
-      void loading.then((source) => {
-        if (source instanceof HTMLVideoElement) source.pause();
-      });
+    pauseVideos();
   };
+
+  return { dispose, suspend, resume };
 }

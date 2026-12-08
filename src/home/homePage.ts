@@ -1,6 +1,7 @@
 import { storageKey } from '../lib/storage/namespace';
 import { showCardList } from './cardListPage';
 import { showComicPage } from './comicPage';
+import { installContentFrame } from './contentFrame';
 import { createCredits } from './credits';
 import { showHandheld } from './handheldPage';
 
@@ -14,10 +15,17 @@ export type HomeView = 'handheld' | 'comic' | 'cards';
  */
 const VIEW_ORDER: readonly HomeView[] = ['handheld'];
 
-const SHOW_VIEW: Record<HomeView, (root: HTMLElement) => () => void> = {
+/** 띄운 보기를 다루는 손잡이. 콘텐츠 틀이 덮은 동안 멈추고(`suspend`) 닫히면 다시 그린다(`resume`). */
+export interface HomeViewHandle {
+  dispose(): void;
+  suspend?(): void;
+  resume?(): void;
+}
+
+const SHOW_VIEW: Record<HomeView, (root: HTMLElement) => HomeViewHandle> = {
   handheld: showHandheld,
-  cards: showCardList,
-  comic: showComicPage,
+  cards: (root) => ({ dispose: showCardList(root) }),
+  comic: (root) => ({ dispose: showComicPage(root) }),
 };
 
 const nextView = (view: HomeView): HomeView => VIEW_ORDER[(VIEW_ORDER.indexOf(view) + 1) % VIEW_ORDER.length];
@@ -73,6 +81,7 @@ function drawIcon(button: HTMLButtonElement, view: HomeView): void {
 /**
  * 메인 페이지. `VIEW_ORDER`의 보기 가운데 고른 보기를 그리고, 보기가 둘 이상이면 구석의 버튼으로 차례로 바꾼다.
  * 고른 보기는 이 브라우저에 기억해 다음에 열 때 그대로 쓴다. 기억한 보기가 숨긴 보기면 첫 보기(게임기)로 연다.
+ * 씬·미니 게임은 콘텐츠 틀(`contentFrame.ts`)에 띄우고 이 페이지는 메모리에 남긴다.
  */
 export function showHomePage(root: HTMLElement): void {
   const button = document.createElement('button');
@@ -80,14 +89,14 @@ export function showHomePage(root: HTMLElement): void {
   button.className = 'home-view-toggle';
 
   let view = savedView();
-  let dispose = () => {};
+  let handle: HomeViewHandle = { dispose: () => {} };
   // 남의 저작물 저작권 표시 (오른쪽 아래 ©, 2026-12-04 사용자 요청). 보기가 화면을 비우므로 보기마다 다시 붙인다.
   const credits = createCredits();
 
   const show = (next: HomeView) => {
-    dispose();
+    handle.dispose();
     view = next;
-    dispose = SHOW_VIEW[view](root);
+    handle = SHOW_VIEW[view](root);
     root.append(...credits.nodes);
     if (VIEW_ORDER.length < 2) return;
     const other = nextView(view);
@@ -105,4 +114,9 @@ export function showHomePage(root: HTMLElement): void {
   });
 
   show(view);
+  // 콘텐츠는 페이지를 옮기지 않고 위에 띄워, 돌아오면 이 보기를 로딩 없이 다시 보여 준다.
+  installContentFrame({
+    suspend: () => handle.suspend?.(),
+    resume: () => handle.resume?.(),
+  });
 }
