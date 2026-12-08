@@ -67,7 +67,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | 콘텐츠 폴더 이름 (`planet`, `meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `engine/`, `lib/`, `home/`, `editor/`, `content/common/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
-| `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음) | `test:only`가 늘 함께 돌린다 |
+| `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs` (문서 색인 길이·링크) | `test:only`가 늘 함께 돌린다 |
 
 - 프로젝트 목록은 `tools/test/projects.mjs`가 `src/games/`, `src/content/`의 폴더에서 만든다. 게임 폴더를 더하면 프로젝트도 저절로 생긴다.
 - `npm run test:only`는 이름을 여러 개 받고, 모르는 이름이면 목록을 보여 주고 실패한다 (Vitest만으로는 오타가 `layers`만 돌고 통과해 버린다).

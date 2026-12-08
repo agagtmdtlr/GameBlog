@@ -19,7 +19,7 @@ export default defineConfig({
   build: { target: 'es2022' },
   test: {
     // 테스트 프로젝트 (docs/PROJECT_OVERVIEW.md의 "테스트"): 게임·콘텐츠 폴더마다 하나,
-    // 함께 쓰는 코드(`shared`: engine, lib, home, content/common, tools), 병합 대기열 도구(`gitflow`: tools/git), 계층 규칙(`layers`), 저장소 전체 검사(`repo`: git에 리소스 파일 없음, 남은 초안 없음).
+    // 함께 쓰는 코드(`shared`: engine, lib, home, content/common, tools), 병합 대기열 도구(`gitflow`: tools/git), 계층 규칙(`layers`), 저장소 전체 검사(`repo`: git에 리소스 파일 없음, 남은 초안 없음, 문서 색인).
     // `npm test`는 전부, `npm run test:only <이름>`은 그 프로젝트와 `layers`, `repo`만 돌린다.
     projects: [
       ...contentDirs.map((dir) => ({
@@ -31,13 +31,13 @@ export default defineConfig({
         test: {
           name: 'shared',
           include: ['src/**/*.test.ts', 'tools/**/*.test.mjs'],
-          exclude: ['src/layers.test.ts', 'tools/assets/repo.test.mjs', 'tools/git/**', ...contentDirs.map((dir) => `src/${dir}/**`)],
+          exclude: ['src/layers.test.ts', 'tools/assets/repo.test.mjs', 'tools/test/docsIndex.test.mjs', 'tools/git/**', ...contentDirs.map((dir) => `src/${dir}/**`)],
         },
       },
       // 병합 대기열 도구(tools/git/). 임시 저장소에서 git을 많이 돌려 느리다(수십 초~2분): 그 도구를 바꿀 때만 돈다 (docs/analysis/gitFlow.md)
       { extends: true, test: { name: 'gitflow', include: ['tools/git/**/*.test.mjs'], testTimeout: 60_000, hookTimeout: 60_000 } },
       { extends: true, test: { name: 'layers', include: ['src/layers.test.ts'] } },
-      { extends: true, test: { name: 'repo', include: ['tools/assets/repo.test.mjs'] } },
+      { extends: true, test: { name: 'repo', include: ['tools/assets/repo.test.mjs', 'tools/test/docsIndex.test.mjs'] } },
     ],
   },
 });
