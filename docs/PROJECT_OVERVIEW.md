@@ -55,7 +55,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 |
 | `assets/` | 리소스 목록 `manifest.json` ([assets/README.md](../assets/README.md)) |
 | `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅, 설정), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sticker/` |
-| `docs/` | `README.md` 색인, `rules/` 규칙, `analysis/` 분석, `plans/` 진행 중인 계획 |
+| `docs/` | `README.md` 색인, `rules/` 규칙, `analysis/` 분석(큰 것은 `analysis/<기능>/`로 나눔), `plans/` 진행 중인 계획 |
 
 ## 테스트
 
@@ -67,7 +67,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | 콘텐츠 폴더 이름 (`planet`, `meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `engine/`, `lib/`, `home/`, `editor/`, `content/common/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
-| `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs` (문서 색인 길이·링크) | `test:only`가 늘 함께 돌린다 |
+| `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs` (문서 색인 길이, 문서 크기, 링크) | `test:only`가 늘 함께 돌린다 |
 
 - 프로젝트 목록은 `tools/test/projects.mjs`가 `src/games/`, `src/content/`의 폴더에서 만든다. 게임 폴더를 더하면 프로젝트도 저절로 생긴다.
 - `npm run test:only`는 이름을 여러 개 받고, 모르는 이름이면 목록을 보여 주고 실패한다 (Vitest만으로는 오타가 `layers`만 돌고 통과해 버린다).

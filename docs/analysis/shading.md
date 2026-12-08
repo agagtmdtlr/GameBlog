@@ -46,7 +46,7 @@ git log --oneline c44aa12..HEAD -- src/lib/shading
 
 ## 재질 프리셋 (2026-12-03)
 
-콘텐츠 편집기의 재질 슬롯이 고르는 공용 목록이다 ([tuningEditor.md](tuningEditor.md) 결정 C6, 쓰는 법은 [tuningEditor.md](tuningEditor.md)의 "재질 바꾸기"). three.js 없이 수만 둔다 (`materialPresets.ts`).
+콘텐츠 편집기의 재질 슬롯이 고르는 공용 목록이다 ([tuningEditor.md](tuningEditor.md) 결정 C6, 쓰는 법은 [tuningEditor/editor.md](tuningEditor/editor.md)의 "재질 바꾸기"). three.js 없이 수만 둔다 (`materialPresets.ts`).
 
 - **프리셋:** 스타일 + 보이는 이름 + 표면 무늬(`SURFACE_KINDS` 이름 또는 `null`) + 바탕색(선형 RGB) + 거칠기 + 금속성. 무늬를 고르면 무늬가 밝기·요철·거칠기·금속성을 정하고 바탕색이 곱해진다.
 - **목록 (PBR 13):** `paper.matte`, `paper.glossy`, `plastic.matte`, `plastic.glossy`, `plastic.black`, `metal.brushed`, `metal.chrome`, `metal.gold`, `wood.light`, `wood.dark`, `fabric`, `stone`, `clay`. 툰 프리셋은 툰 재질 슬롯이 생길 때 더한다 (슬롯은 자기 스타일만 받는다: 스타일마다 정점 속성과 빛 환경이 다르다).

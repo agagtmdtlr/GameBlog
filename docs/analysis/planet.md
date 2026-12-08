@@ -71,7 +71,7 @@
 
 - 읽을 때 `validateSurfaceScene`이 꼴을 검사해 틀리면 객체와 값을 적어 예외를 던진다. 장면 파일은 번들에 들어간다.
 - 충돌은 모양과 관계없이 `size` 상자다. 로켓·텔레비전 모양은 `shapes/rocketShape.ts`, `content/common/tv/tvShape.ts`(초원 하늘 텔레비전과 함께 씀)에 있다.
-- 영상 화면: `engine/render/videoScreenLayer.ts`(CSS3D iframe, [threejs.md](threejs.md)의 "캔버스 구멍과 HTML 영상"). 소리는 플레이 중 거리 10 안에서 최대, 32 밖에서 무음 (`VIDEO_SOUND`).
+- 영상 화면: `engine/render/videoScreenLayer.ts`(CSS3D iframe, [threejs/porting.md](threejs/porting.md)의 "캔버스 구멍과 HTML 영상"). 소리는 플레이 중 거리 10 안에서 최대, 32 밖에서 무음 (`VIDEO_SOUND`).
 - 편집기에서 옮기기 (결정 C8): `?scene=planet&edit` → 오브젝트 탭에서 표면을 따라 옮기고(`W`) 돌린다(`E`). 튜닝 `objects` 페이지 값 `[위도°, 경도°, 방향 rad, 1]`을 저장하면 `writeSurfaceScene`이 장면 파일의 `placement`·`heading`만 고친다. 땅 고르기는 다시 불러와야 따라온다.
 - 다른 객체, 시작 지점, 기차 선로(위도 46~54)와 겹치지 않게 둔다. 테스트(`train.test.ts`, `terrain.test.ts`)가 검사한다. 새 `shape`·`placement` 종류는 `surfaceScene.ts`의 타입·검사·읽기와 `world.ts`의 그리기를 함께 고친다.
 
