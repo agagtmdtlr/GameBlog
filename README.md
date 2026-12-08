@@ -40,6 +40,7 @@ npm run dev
 | 명령 | 하는 일 |
 |---|---|
 | `npm run dev` | 개발 서버 실행 |
+| `npm run edit -- <콘텐츠>` | 개발 서버를 띄우고 그 콘텐츠의 편집기를 브라우저로 연다 (예: `meadow`, `snake`, 없으면 메인 페이지) |
 | `npm test` | 단위 테스트 전부 (Vitest) |
 | `npm run test:only <이름>` | 게임·콘텐츠 하나의 테스트만 (아래 "테스트" 참고) |
 | `npm run build` | 타입 검사 후 `dist/`에 빌드 |

@@ -1,0 +1,180 @@
+// 편집기 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--no-open]
+// (docs/analysis/tuningEditor.md "실행하기")
+// 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 브라우저에 콘텐츠 편집기 주소(`?scene=<id>&edit`)를 연다.
+//   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 tuning.json에.
+//   - 원래 폴더에서 --topic <주제>: 워크트리 `feature/<주제>`를 만들거나(있으면 그대로) 그 워크트리에서 위와 같이.
+//   - 원래 폴더에서 --topic 없이: 원래 폴더 서버(포트 25173)로 보기만 한다 (저장은 M9로 거절).
+// 이 명령이 띄운 서버는 Ctrl+C로 끄고, 받은 미리 보기 자리도 그때 돌려준다.
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { TaskError, context, portInUse, startTask } from '../git/task.mjs';
+import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
+import { SlotError, slotCommand } from './slot.mjs';
+
+/** 원래 폴더 서버 포트 (.claude/launch.json `gameblog`) */
+export const MAIN_PORT = 25173;
+/** 메인 페이지(게임기 보기)를 고르는 이름 */
+export const HOME_ID = 'home';
+
+export class EditError extends Error {}
+const fail = (message) => {
+  throw new EditError(message);
+};
+
+/** 명령 인자: { id, topic, open } */
+export function parseArgs(argv) {
+  const options = { id: HOME_ID, topic: null, open: true };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--no-open') options.open = false;
+    else if (arg === '--topic') options.topic = argv[++i] ?? fail('--topic 뒤에 주제를 씁니다 (예: --topic meadow-grass)');
+    else if (arg.startsWith('--')) fail(`모르는 옵션: ${arg}`);
+    else options.id = arg;
+  }
+  return options;
+}
+
+/** contents.json의 `open`에서 편집기 주소의 쿼리를 만든다. id가 없으면 고를 수 있는 이름과 함께 멈춘다 */
+export function editQuery(contents, id) {
+  if (id === HOME_ID) return '?edit';
+  const entries = contents.map((content) => content.open).filter((open) => open?.scene || open?.game);
+  const found = entries.find((open) => open.scene === id || open.game === id);
+  if (!found) {
+    const ids = [HOME_ID, ...entries.map((open) => open.scene ?? open.game)];
+    fail(`모르는 콘텐츠: ${id}. 고를 수 있는 이름: ${ids.join(', ')}`);
+  }
+  return found.scene ? `?scene=${found.scene}&edit` : `?game=${found.game}&edit`;
+}
+
+export const editUrl = (port, query) => `http://localhost:${port}/${query}`;
+
+/** vite는 localhost를 ::1(IPv6)로 열 수 있어 두 주소를 다 본다 */
+export async function serverUp(port, check = portInUse) {
+  return (await check(port, '127.0.0.1')) || (await check(port, '::1'));
+}
+
+function readContents(root) {
+  return JSON.parse(readFileSync(join(root, 'src/home/contents.json'), 'utf8')).contents;
+}
+
+/** 브라우저로 주소 열기. 셸을 거치지 않아 주소의 &가 깨지지 않는다 */
+function openBrowser(url) {
+  const [command, args] =
+    process.platform === 'win32'
+      ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+      : process.platform === 'darwin'
+        ? ['open', [url]]
+        : ['xdg-open', [url]];
+  spawn(command, args, { stdio: 'ignore', detached: true }).unref();
+}
+
+async function waitForPort(port, child, { timeoutMs = 60_000 } = {}) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (child.exitCode !== null) fail(`개발 서버가 뜨지 못하고 끝났습니다 (종료 코드 ${child.exitCode})`);
+    if (await serverUp(port)) return;
+    await new Promise((done) => setTimeout(done, 300));
+  }
+  fail(`${timeoutMs / 1000}초 안에 포트 ${port}에 서버가 뜨지 않았습니다`);
+}
+
+/** 원래 폴더에서 --topic이면 워크트리를 만들거나 찾아 그 경로를 돌려준다 */
+function worktreeFor(ctx, topic, log) {
+  const branch = `feature/${topic}`;
+  if (!BRANCH_PATTERN.test(branch)) fail('주제는 소문자·숫자·-로 씁니다 (예: --topic meadow-grass)');
+  const path = join(worktreesHome(ctx.mainRoot), topic);
+  if (existsSync(path)) {
+    log(`있는 워크트리를 씁니다: ${path}`);
+    return path;
+  }
+  return startTask({ branch, cwd: ctx.mainRoot, log }).path;
+}
+
+/** 서버를 띄울 계획: { port, cwd, start(), stop() } */
+async function plan(options, log) {
+  let ctx = context(process.cwd());
+  const inMain = ctx.branch === 'main' || !ctx.branch;
+  if (inMain && options.topic) ctx = context(worktreeFor(ctx, options.topic, log));
+  else if (!inMain && options.topic) fail('--topic은 원래 폴더에서 씁니다. 워크트리에서는 빼고 돌립니다');
+
+  if (ctx.branch === 'main' || !ctx.branch) {
+    log(`원래 폴더(main) 서버 → 보기만 합니다. 저장하려면 --topic <주제>로 작업 워크트리에서 엽니다`);
+    return {
+      port: MAIN_PORT,
+      root: ctx.top,
+      spawnServer: () =>
+        spawn(process.execPath, [join(ctx.top, 'node_modules/vite/bin/vite.js'), '--port', String(MAIN_PORT), '--strictPort'], { cwd: ctx.top, stdio: 'inherit' }),
+      release: () => {},
+    };
+  }
+
+  const running = await serverUp(PREVIEW_PORT);
+  const result = claimPreview(ctx.dir, ctx.branch, ctx.top, { running });
+  if (result.waiting !== undefined) {
+    const who = result.owner ? `${result.owner.branch}가 쓰는 중 (${running ? '서버 켜짐' : `서버 꺼짐, ${PREVIEW_IDLE_MS / 60_000}분 지나면 넘겨받음`})` : '먼저 온 브랜치가 있음';
+    fail(`미리 보기 자리를 받지 못했습니다: ${who}. 기다리는 ${result.waiting + 1}번째입니다. 조금 뒤 다시`);
+  }
+  if (result.took) log(`${result.took}의 자리를 넘겨받았습니다`);
+  log(`${ctx.branch} (${ctx.top}) → 저장은 이 워크트리의 tuning.json에`);
+  return {
+    port: PREVIEW_PORT,
+    root: ctx.top,
+    spawnServer: () => {
+      const command = slotCommand({ dir: ctx.dir });
+      touchPreview(ctx.dir, ctx.branch);
+      return spawn(command.command, command.args, { cwd: command.cwd, env: command.env, stdio: 'inherit' });
+    },
+    release: () => releasePreview(ctx.dir, ctx.branch),
+  };
+}
+
+export async function editTask({ argv = [], log = console.log } = {}) {
+  const options = parseArgs(argv);
+  const server = await plan(options, log);
+  const url = editUrl(server.port, editQuery(readContents(server.root), options.id));
+  const open = () => {
+    log(`편집기 → ${url}`);
+    if (options.open) openBrowser(url);
+  };
+
+  if (await serverUp(server.port)) {
+    log(`포트 ${server.port}에 서버가 이미 떠 있어 그대로 씁니다`);
+    open();
+    return;
+  }
+
+  const child = server.spawnServer();
+  let stopping = false;
+  let up = false;
+  const stop = (signal) => {
+    if (stopping) return;
+    stopping = true;
+    child.kill(signal);
+  };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(signal, () => stop(signal === 'SIGBREAK' ? 'SIGTERM' : signal));
+  child.on('exit', (code) => {
+    // 서버가 뜨지 못했으면(포트를 남이 쥠 등) 자리는 그대로 둔다: 떠 있는 서버가 이 브랜치 것일 수 있다.
+    if (up) server.release();
+    log(up ? '개발 서버를 껐습니다' + (server.port === PREVIEW_PORT ? ', 미리 보기 자리를 돌려주었습니다' : '') : '개발 서버가 뜨지 못했습니다');
+    process.exit(code ?? 0);
+  });
+  try {
+    await waitForPort(server.port, child);
+    up = true;
+  } catch (error) {
+    stop('SIGTERM');
+    throw error;
+  }
+  open();
+  log('끝내려면 Ctrl+C');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  editTask({ argv: process.argv.slice(2) }).catch((error) => {
+    const known = error instanceof EditError || error instanceof TaskError || error instanceof SlotError;
+    console.error(known ? error.message : (error.stack ?? error));
+    process.exitCode = 1;
+  });
+}
