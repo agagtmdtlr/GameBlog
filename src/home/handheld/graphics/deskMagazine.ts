@@ -3,7 +3,6 @@ import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
-import { deskPlacement, placeOnDesk } from './deskPlacement';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 
@@ -19,7 +18,7 @@ export const MAGAZINE = {
   width: 2.33,
   height: 3.1,
   thickness: 0.03,
-  // 책상(바닥) 위 자리는 튜닝 `objects.magazine` (`deskPlacement.ts`)
+  // 책상(바닥) 위 자리는 배치 파일 `layout.json`의 `magazine` (`deskObjects.ts`가 놓는다)
   /** 광택 코팅 표지의 거칠기 */
   coverRoughness: 0.3,
   /** 인쇄면 요철 높이 (미터, 굵은 글자·그림 자리가 살짝 도드라진다) */
@@ -304,10 +303,9 @@ export interface DeskMagazine {
 }
 
 /** 책상 위 잡지: 얇은 종이 묶음, 표지, 표지 위 그림자 판. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다. */
-export function createDeskMagazine(title: string, floorZ: number): DeskMagazine {
+export function createDeskMagazine(title: string): DeskMagazine {
   const group = new Group();
   group.name = 'magazine';
-  placeOnDesk(group, deskPlacement('magazine'), floorZ);
 
   const pbr = (options: { color?: number; map?: CanvasTexture; roughness?: number; surface?: number; bump?: number }): ShaderMaterial => {
     const c = new Color(options.color ?? 0xffffff);

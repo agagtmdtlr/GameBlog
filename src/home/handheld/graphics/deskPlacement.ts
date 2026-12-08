@@ -2,8 +2,8 @@ import type { Object3D } from 'three';
 import { TUNED } from '../tuning';
 
 /**
- * 책상 소품의 기준 자리 (튜닝 `objects`, docs/analysis/tuningEditor.md): 눕힌 책상 판 좌표의 x·y, 판 법선 둘레로 돌린 각, 고른 크기.
- * 편집기의 오브젝트 모드에서 끌어 바꾸고 `tuning.json`에 저장한다.
+ * 책상 소품의 기준 자리 (튜닝 `objects`, 배치 파일 `layout.json`, docs/analysis/sceneObjects.md): 눕힌 책상 판 좌표의 x·y, 판 법선 둘레로 돌린 각, 고른 크기.
+ * 편집기의 오브젝트 모드에서 끌어 바꾸고 배치 파일에 저장한다.
  */
 export type DeskPlacement = readonly [x: number, y: number, turn: number, scale: number];
 
@@ -14,8 +14,8 @@ export function placeOnDesk(object: Object3D, [x, y, turn, scale]: DeskPlacement
   object.scale.setScalar(scale);
 }
 
-/** 기준 자리를 튜닝에 둔 책상 소품 */
+/** 배치 파일에 둔 책상 소품 id (종류 이름과 같다) */
 export type DeskPropId = 'magazine' | 'keyboard' | 'discs' | 'earphones';
 
 /** 지금 튜닝의 기준 자리 */
-export const deskPlacement = (id: DeskPropId): DeskPlacement => TUNED.objects[id];
+export const deskPlacement = (id: DeskPropId): DeskPlacement => TUNED.objects[id] as DeskPlacement;

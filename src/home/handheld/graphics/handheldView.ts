@@ -18,11 +18,7 @@ import { type HandheldControl, createHandheldModel } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
 import { createWoodDesk } from './woodDesk';
-import { createDeskMagazine } from './deskMagazine';
-import { createDeskDiscs } from './deskDiscs';
-import { createDeskKeyboard } from './deskKeyboard';
-import { deskPlacement, placeOnDesk, type DeskPropId } from './deskPlacement';
-import { createDeskEarphones } from './deskEarphones';
+import { deskGroup, deskKinds, deskProp, type DeskObject } from './deskObjects';
 import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
 import { createDeskClock } from './deskClock';
 import { createDeskGlass } from './deskGlass';
@@ -33,6 +29,8 @@ import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
 import { defineEditScene, type Bounds, type CameraPose, type EditableObject } from '../../../lib/editable';
+import { editableObjects, followTuning, spawnLayout, type SpawnedObject, type Spot } from '../../../lib/sceneObjects';
+import { DESK_LAYOUT, deskSpace } from '../deskLayout';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -106,21 +104,21 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   desk.position.z = floorZ - 0.001;
   table.add(desk);
 
-  // 게임기 옆 책상에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
-  const magazineProp = createDeskMagazine(options.title, floorZ);
-  const magazine = magazineProp.group;
-  table.add(magazine);
-  // 게임기 왼쪽 위 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 이것도 화면 가장자리에 걸쳐 일부만 보인다.
-  // 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
-  const keyboard = createDeskKeyboard(floorZ);
-  table.add(keyboard.group);
-  // 게임기 오른쪽에 떨어뜨린 듯 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청). 잡지 아래쪽에 걸친다.
-  const discs = createDeskDiscs(floorZ);
-  table.add(discs.group);
-  // 게임기 곁 책상에 풀어 놓은 유선 이어폰 (2026-12-04 사용자 요청, 외부 모델. 저작권 표시는 `src/home/credits.ts`).
-  // 모델은 따로 불러오고, 다 오면 다시 그린다.
-  const earphones = createDeskEarphones(floorZ);
-  table.add(earphones.group);
+  // 책상 소품: 배치 파일 `layout.json`의 차례대로 만든다 (`lib/sceneObjects`, 종류는 `deskObjects.ts`). 자리는 튜닝 `objects` 값이다.
+  // - 잡지: 게임기 옆 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
+  // - 옛 키보드 (2026-12-01 사용자 요청): 이것도 가장자리에 걸친다. 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
+  // - 게임 디스크 무더기 (2026-12-01 사용자 요청): 떨어뜨린 듯 어지럽게 쌓이고 잡지 아래쪽에 걸친다.
+  // - 유선 이어폰 (2026-12-04 사용자 요청, 외부 모델. 저작권 표시는 `src/home/credits.ts`): 모델은 따로 불러오고, 다 오면 다시 그린다.
+  const deskObjects: SpawnedObject<DeskObject>[] = [];
+  const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
+  const kinds = deskKinds({ title: options.title, floorZ, magazineSpot: () => spotOf('magazine'), bounds: (object) => boundsOf(object)() });
+  deskObjects.push(...spawnLayout<DeskObject>(DESK_LAYOUT, kinds, TUNED.objects));
+  for (const { instance } of deskObjects) table.add(deskGroup(instance));
+  const prop = <K extends DeskObject['kind']>(kind: K) => deskProp(deskObjects, kind);
+  const magazineProp = prop('magazine');
+  const keyboard = prop('keyboard');
+  const discs = prop('discs');
+  const earphones = prop('earphones');
   // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기·방향과 상관없이 한 자리에 둔다 (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
   // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 시계 곁 한 자리에 선다.
   const clock = createDeskClock(floorZ, { object: createDeskGlass() });
@@ -347,47 +345,20 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     });
     return box.isEmpty() ? null : { min: box.min.toArray(), max: box.max.toArray(), matrix: ownFrame.toArray() };
   };
-  // 책상 소품의 기준 자리는 튜닝 `objects`에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
+  // 책상 소품의 기준 자리는 튜닝 `objects`(배치 파일)에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
   const deskFrame = new Matrix4();
   const floorLift = new Matrix4().makeTranslation(0, 0, floorZ);
-  const onDesk = (key: DeskPropId) => ({
-    page: 'objects',
-    key,
-    frame: () => {
+  const deskSpaces = {
+    desk: deskSpace(() => {
       table.updateWorldMatrix(true, false);
       return deskFrame.multiplyMatrices(table.matrixWorld, floorLift).elements;
-    },
-  });
-  // 재질 슬롯 (튜닝 `objects`의 `material` 값). 바뀌면 그 재질의 uniform을 바꾼다.
+    }),
+  };
+  // 재질 슬롯 (튜닝 `materials`의 `material` 값). 바뀌면 그 재질의 uniform을 바꾼다.
   const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots };
-  const slotLink = (key: DeskSlotKey, label: string) => ({ page: 'objects', key, label });
   const editables: EditableObject[] = [
     { id: 'handheld', label: '게임기', bounds: boundsOf(model.root) },
-    {
-      id: 'magazine',
-      label: '잡지',
-      group: '책상 소품',
-      bounds: boundsOf(magazine),
-      placement: onDesk('magazine'),
-      materials: [slotLink('magazineCover', '표지'), slotLink('magazinePages', '종이 옆면')],
-    },
-    {
-      id: 'keyboard',
-      label: '옛 키보드',
-      group: '책상 소품',
-      bounds: boundsOf(keyboard.group),
-      placement: onDesk('keyboard'),
-      materials: [slotLink('keyboardCase', '몸통'), slotLink('keyboardKeys', '키캡')],
-    },
-    { id: 'discs', label: '게임 디스크 무더기', group: '책상 소품', bounds: boundsOf(discs.group), placement: onDesk('discs') },
-    {
-      id: 'earphones',
-      label: '유선 이어폰',
-      group: '책상 소품',
-      bounds: boundsOf(earphones.group),
-      placement: onDesk('earphones'),
-      materials: [slotLink('earphonesBody', '몸체·줄')],
-    },
+    ...editableObjects(deskObjects, { kinds, spaces: deskSpaces, page: 'objects', group: '책상 소품', materialsPage: 'materials' }),
     { id: 'clock', label: '탁상 시계', group: '책상 소품', bounds: boundsOf(clock.group) },
     { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
   ];
@@ -418,14 +389,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
         },
       });
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
-  // 소품 자리가 바뀌면 옮기고, 잡지나 무더기가 움직이면 무더기를 다시 떨어뜨려 쌓는다.
+  // 소품 자리가 바뀌면 `followTuning`이 옮기고(종류의 `place`), 잡지가 움직이면 무더기도 다시 떨어뜨려 쌓는다.
+  const stopFollowing = followTuning(HOME_TUNING, 'objects', deskObjects, kinds, ({ id }) => {
+    if (id === 'magazine') discs.place(spotOf('discs'), spotOf('magazine'));
+  });
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
-    if (change.page === 'objects') {
-      if (change.key === 'magazine') placeOnDesk(magazine, deskPlacement('magazine'), floorZ);
-      if (change.key === 'keyboard') placeOnDesk(keyboard.group, deskPlacement('keyboard'), floorZ);
-      if (change.key === 'earphones') placeOnDesk(earphones.group, deskPlacement('earphones'), floorZ);
-      if (change.key === 'magazine' || change.key === 'discs') discs.place(deskPlacement('discs'), deskPlacement('magazine'));
+    if (change.page === 'materials') {
       const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);
     }
@@ -538,6 +508,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       window.removeEventListener('pointercancel', onWindowPointerEnd);
       document.documentElement.removeEventListener('mouseleave', onPageLeave);
       window.removeEventListener('blur', onPageLeave);
+      stopFollowing();
       stopTuning();
       stopEditing();
       window.clearTimeout(clockTimer);

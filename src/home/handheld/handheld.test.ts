@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, fitDistance, fitPointsDistance, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING } from './tuning';
+import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
+import LAYOUT_DATA from './layout.json';
+import { readLayout } from '../../lib/sceneObjects';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
 
 describe('게임기 파츠 배치', () => {
@@ -177,5 +180,35 @@ describe('버튼·스피커 구멍', () => {
 describe('메인 페이지 튜닝', () => {
   it('저장된 tuning.json이 스키마와 맞는다', () => {
     expect(HOME_TUNING.problems).toEqual([]);
+  });
+});
+
+describe('책상 소품 배치 파일 (layout.json)', () => {
+  it('배치 파일로 옮기기 전(튜닝 objects 기본값)과 같은 자리다', () => {
+    expect(Object.fromEntries(DESK_LAYOUT.objects.map((o) => [o.id, o.spot]))).toEqual({
+      magazine: [2.02, 0.5, -0.42, 1],
+      keyboard: [-3.25, 0.97, -0.4, 1],
+      discs: [1.75, -0.3, 0, 1],
+      earphones: [-1.15, -0.95, 0.5, 1],
+    });
+  });
+
+  it('오브젝트 배치 페이지는 배치 파일에 저장하고, 무더기는 크기를 바꾸지 않는다', () => {
+    const page = HOME_TUNING.page('objects');
+    expect(page.kind).toBe('objects');
+    expect(page.store?.file).toBe('src/home/handheld/layout.json');
+    expect(page.params.discs).toMatchObject({ space: 'plane', extent: 7, scale: [0.5, 2], axes: ['x', 'y', 'turn'], label: '게임 디스크 무더기' });
+    expect(page.params.magazine).toMatchObject({ label: '잡지' });
+    expect(page.store?.write(page.store.saved as never)).toEqual(LAYOUT_DATA);
+  });
+
+  it('재질 슬롯은 tuning.json의 materials 페이지에 있고 종류 명세가 같은 키를 가리킨다', () => {
+    const keys = Object.values(DESK_KIND_SPECS).flatMap((spec) => spec.materials?.map((m) => m.key) ?? []);
+    expect(keys.sort()).toEqual(Object.keys(HOME_TUNING.page('materials').params).sort());
+  });
+
+  it('모양 값이 없는 종류라 params를 적으면 거부한다', () => {
+    const data = { version: 1, objects: [{ id: 'm', kind: 'magazine', space: 'desk', transform: [0, 0, 0, 1], params: { size: 2 } }] };
+    expect(() => readLayout(data, DESK_REGISTRY)).toThrow('(m).params: 이 종류는 모양 값이 없다 (size)');
   });
 });

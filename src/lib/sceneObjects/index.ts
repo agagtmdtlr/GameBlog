@@ -59,12 +59,25 @@ export interface SpaceDef {
   readonly param: Pick<TransformParam, 'axes' | 'extent' | 'scale'>;
 }
 
-/** 종류. 모양 값을 검사하고 오브젝트를 만들고 옮긴다. `I`는 콘텐츠가 그리는 것 */
-export interface KindDef<P = unknown, I = unknown> {
+/**
+ * 종류의 명세. 이름·도움말·바꿀 축·재질 슬롯과 모양 값 검사. 그리기 없이 읽기·튜닝 페이지(`readLayout`·`writeLayout`·`layoutPage`)에 쓴다.
+ * GPU를 쓰는 콘텐츠는 이것을 튜닝 쪽 파일에 두고, 보기 코드에서 만들기·옮기기를 붙여 `KindDef`로 쓴다.
+ */
+export interface KindSpec<P = unknown> {
   /** 편집기 목록에 보일 이름 (없으면 id) */
   readonly label?: string;
+  /** 편집기 자리 칸 도움말 */
+  readonly help?: string;
+  /** 바꿀 수 있는 축. 없으면 놓이는 곳이 정한 축 */
+  readonly axes?: readonly TransformAxis[];
+  /** 재질 슬롯 (튜닝의 `material` 값 키와 패널 이름). 편집 대상에 붙는다 (`editableObjects`의 `materialsPage`) */
+  readonly materials?: readonly { readonly key: string; readonly label: string }[];
   /** 모양 값 검사. 잘못되면 `where`를 적어 예외 */
   params(raw: Record<string, unknown>, where: string): P;
+}
+
+/** 종류. 명세에 만들기·옮기기·고르기 상자를 더한 것. `I`는 콘텐츠가 그리는 것 */
+export interface KindDef<P = unknown, I = unknown> extends KindSpec<P> {
   /** 오브젝트를 만든다 */
   build(object: { id: string; params: P }, spot: Spot): I;
   /** 자리를 바꾼다. 같은 객체를 고쳐 쓴다 (충돌 목록 같은 것이 쥐고 있어도 따라오게) */
@@ -73,6 +86,7 @@ export interface KindDef<P = unknown, I = unknown> {
   bounds?(instance: I): Bounds | null;
 }
 
+export type KindSpecs = Readonly<Record<string, KindSpec<any>>>;
 export type Kinds = Readonly<Record<string, KindDef<any, any>>>;
 export type Spaces = Readonly<Record<string, SpaceDef>>;
 
@@ -98,7 +112,7 @@ const ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const DEG = Math.PI / 180;
 
 /** 배치 파일을 읽어 검사한다. 잘못된 값이 있으면 어느 오브젝트의 어느 값인지 적어 예외를 던진다 */
-export function readLayout(data: unknown, { kinds, spaces }: { kinds: Kinds; spaces: Spaces }): Layout {
+export function readLayout(data: unknown, { kinds, spaces }: { kinds: KindSpecs; spaces: Spaces }): Layout {
   if (!isRecord(data)) throw new Error('배치 파일이 객체가 아니다');
   if (data.version !== LAYOUT_VERSION) throw new Error(`배치 파일 version: ${LAYOUT_VERSION}이어야 한다`);
   if (!Array.isArray(data.objects)) throw new Error('배치 파일에 objects 배열이 없다');
@@ -134,7 +148,7 @@ export function readLayout(data: unknown, { kinds, spaces }: { kinds: Kinds; spa
 export function writeLayout(
   data: LayoutData,
   values: Readonly<Record<string, unknown>>,
-  registry: { kinds: Kinds; spaces: Spaces },
+  registry: { kinds: KindSpecs; spaces: Spaces },
 ): LayoutData {
   const out: LayoutData = {
     ...data,
@@ -164,11 +178,11 @@ export function layoutPage({
   /** 저장소 기준 배치 파일 경로 (예: `src/content/planet/layout.json`) */
   file: string;
   layout: Layout;
-  kinds: Kinds;
+  kinds: KindSpecs;
   spaces: Spaces;
   /** 패널에 보일 페이지 이름 */
   label: string;
-  /** 자리 칸 도움말 */
+  /** 자리 칸 도움말 (종류에 `help`가 없을 때) */
   help?: string;
 }): ShaderPage {
   return {
@@ -182,6 +196,8 @@ export function layoutPage({
     params: Object.fromEntries(
       layout.objects.map((o): [string, TransformParam] => {
         const space = spaces[o.space];
+        const kind = kinds[o.kind];
+        const text = kind.help ?? help;
         return [
           o.id,
           {
@@ -189,8 +205,9 @@ export function layoutPage({
             space: space.type,
             default: o.spot,
             ...space.param,
-            label: kinds[o.kind].label ?? o.id,
-            ...(help ? { help } : {}),
+            ...(kind.axes ? { axes: kind.axes } : {}),
+            label: kind.label ?? o.id,
+            ...(text ? { help: text } : {}),
           },
         ];
       }),
@@ -244,16 +261,22 @@ export function followTuning<I>(
   }, page);
 }
 
-/** 편집기에 올릴 편집 대상 목록. 종류에 `bounds`가 없는 것은 뺀다. 자리는 튜닝 `page`의 그 id 값이다 */
+/**
+ * 편집기에 올릴 편집 대상 목록. 종류에 `bounds`가 없는 것은 뺀다. 자리는 튜닝 `page`의 그 id 값이고,
+ * `materialsPage`가 있으면 종류의 재질 슬롯을 그 페이지의 값으로 붙인다.
+ */
 export function editableObjects<I>(
   objects: readonly SpawnedObject<I>[],
-  { kinds, spaces, page, group }: { kinds: Kinds; spaces: Spaces; page: string; group?: string },
+  { kinds, spaces, page, group, materialsPage }: { kinds: Kinds; spaces: Spaces; page: string; group?: string; materialsPage?: string },
 ): EditableObject[] {
   return objects.flatMap((o) => {
     const kind = kinds[o.kind] as KindDef<unknown, I>;
     if (!kind.bounds) return [];
     const placement = { page, key: o.id, ...spaces[o.space].edit() } as EditablePlacement;
-    return [{ id: o.id, label: kind.label ?? o.id, ...(group ? { group } : {}), bounds: () => kind.bounds!(o.instance), placement }];
+    const materials = materialsPage && kind.materials?.length ? kind.materials.map(({ key, label }) => ({ page: materialsPage, key, label })) : null;
+    return [
+      { id: o.id, label: kind.label ?? o.id, ...(group ? { group } : {}), bounds: () => kind.bounds!(o.instance), placement, ...(materials ? { materials } : {}) },
+    ];
   });
 }
 

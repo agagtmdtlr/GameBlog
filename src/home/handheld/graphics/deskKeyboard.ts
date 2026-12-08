@@ -21,7 +21,6 @@ import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
-import { deskPlacement, placeOnDesk } from './deskPlacement';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 
@@ -38,7 +37,7 @@ import { SUN_SHADOW } from './sunShadow';
 export const KEYBOARD = {
   /** 키 한 칸 (19.05mm) */
   unit: 0.01905 / 0.09,
-  // 책상(바닥) 위 자리는 튜닝 `objects.keyboard` (`deskPlacement.ts`)
+  // 책상(바닥) 위 자리는 배치 파일 `layout.json`의 `keyboard` (`deskObjects.ts`가 놓는다)
   /** 케이스 둘레 여백 (키 칸 단위): 왼쪽·오른쪽, 앞, 뒤 */
   margin: { side: 0.55, front: 0.6, back: 1.25 },
   /** 아래 케이스 높이: 앞, 뒤 (뒤가 높은 쐐기꼴). 그 위에 윗 케이스 테두리(`topCase`)가 얹힌다 */
@@ -468,12 +467,11 @@ export interface DeskKeyboard {
 }
 
 /** 책상 위 옛 키보드. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다. */
-export function createDeskKeyboard(floorZ: number): DeskKeyboard {
+export function createDeskKeyboard(): DeskKeyboard {
   const { unit, margin, colors } = KEYBOARD;
   const { width, depth } = keyboardSize();
   const group = new Group();
   group.name = 'keyboard';
-  placeOnDesk(group, deskPlacement('keyboard'), floorZ);
 
   const body = new Mesh(caseGeometry(width, depth), material({ color: colors.case, surface: SURFACE_KINDS.plastic }));
   body.castShadow = true;

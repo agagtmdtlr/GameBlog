@@ -5,7 +5,6 @@ import { assetUrl } from '../../../lib/assets/assetUrl';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
-import { deskPlacement, placeOnDesk } from './deskPlacement';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 
@@ -56,7 +55,7 @@ function material(map: Texture | null): ShaderMaterial {
 }
 
 export interface DeskEarphones {
-  /** 기준 자리(튜닝 `objects.earphones`)에 놓이는 그룹. 모델은 불러온 뒤 들어간다 */
+  /** 기준 자리(배치 파일 `earphones`)에 놓이는 그룹. 모델은 불러온 뒤 들어간다 */
   readonly group: Group;
   /** 모델을 다 불러와 그룹에 넣었을 때 (못 불러오면 빈 채로 끝난다) */
   readonly loaded: Promise<void>;
@@ -65,10 +64,9 @@ export interface DeskEarphones {
 }
 
 /** 이어폰 소품. 모델은 따로 불러와 다 오면 `loaded`가 풀린다 (부르는 쪽이 다시 그린다) */
-export function createDeskEarphones(floorZ: number): DeskEarphones {
+export function createDeskEarphones(): DeskEarphones {
   const group = new Group();
   group.name = 'earphones';
-  placeOnDesk(group, deskPlacement('earphones'), floorZ);
   const slots: DeskSlots = {};
 
   const loaded = new GLTFLoader()

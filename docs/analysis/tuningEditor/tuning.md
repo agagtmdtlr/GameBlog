@@ -43,7 +43,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 | 타워 뱀 (`tower-snake`) | `src/games/towerSnake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용), 사거리 원, 번개·터짐 (three.js 기본) | [towerSnake.md](../towerSnake.md) |
 | 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용), 가구 배치(`objects`: 방 안 가구 여덟의 바닥 판 자리, 오브젝트 모드에서 바꿈) | [coloring.md](../coloring.md) |
 | 룰렛 체스 (`chess`) | `src/games/chess/tuning.json` | 환경 (공용), 툰 (three.js MeshToonMaterial), 외곽선 (뒷면 껍데기) | [chess.md](../chess.md) |
-| 메인 페이지 (`home`) | `src/home/handheld/tuning.json` | 오브젝트 배치(`objects`: 잡지·옛 키보드·디스크 무더기의 기준 자리와 잡지 표지·종이 옆면, 키보드 몸통·키캡 재질, 오브젝트 모드에서 바꿈), 후처리 순서, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡·젖은 렌즈·필름 룩(체인에 더하면 쓰임, 처음에는 꺼짐) | [home.md](../home.md) |
+| 메인 페이지 (`home`) | `src/home/handheld/tuning.json` | 오브젝트 배치(`objects`: 잡지·옛 키보드·디스크 무더기·이어폰의 기준 자리, 값은 배치 파일 `layout.json`), 소품 재질(`materials`: 잡지 표지·종이 옆면, 키보드 몸통·키캡, 이어폰), 둘 다 오브젝트 모드에서 바꿈, 후처리 순서, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡·젖은 렌즈·필름 룩(체인에 더하면 쓰임, 처음에는 꺼짐) | [home.md](../home.md) |
 | 2048 (`2048`) | 없음 | 셰이더 없음(DOM). 편집기를 열면 "페이지 없음" | [game2048.md](../game2048.md) |
 
 옮기지 않은 값(엔진 `toon.frag`의 파스텔 물결·툰 단계, 초원 툰 단계·꽃 색·방송 빛, 행성의 위성·기차·캐릭터 색, 색칠 놀이 팔레트, 체스 차례 바탕색 등)은 계획서의 단계 3~5 결과에 적혀 있다.
