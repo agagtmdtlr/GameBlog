@@ -29,3 +29,4 @@
 | 2026-12-08 23:23 | feature/hide-chess-planet-coloring | d4089dd | success | 정상 | .git/gameblog/landing/feature--hide-chess-planet-coloring-d4089dd.png |
 | 2026-12-08 23:29 | feature/keep-home-loaded | 7a4621c | success | 정상 | .git/gameblog/landing/feature--keep-home-loaded-7a4621c.png |
 | 2026-12-08 23:49 | feature/edit-command | 3316736 | success | 정상 | .git/gameblog/landing/feature--edit-command-3316736.png |
+| 2026-12-08 23:57 | docs/slim-docs-index | 05a5acd | success | 정상 | .git/gameblog/landing/docs--slim-docs-index-05a5acd.png |
