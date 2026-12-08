@@ -1,6 +1,7 @@
-import { defineTuning, type TransformParam } from '../../lib/tuning';
-import { SURFACE_LABELS, surfaceSpotValue, validateSurfaceScene, writeSurfaceScene } from './objects/surfaceSceneFile';
-import SURFACE_SCENE_DATA from './scenes/surface.json';
+import { layoutPage, readLayout } from '../../lib/sceneObjects';
+import { defineTuning } from '../../lib/tuning';
+import LAYOUT_DATA from './layout.json';
+import { SURFACE_REGISTRY } from './objects/surfaceLayout';
 import saved from './tuning.json';
 
 /** sRGB 16진 색을 선형 RGB로 바꾼다 (지형물 파스텔 색의 기본값). */
@@ -17,36 +18,18 @@ function hex(code: string): [number, number, number] {
 const pastel = (code: string, label: string) =>
   ({ type: 'color', default: hex(code), space: 'linear', label, group: '지형물 파스텔 색' }) as const;
 
-/** 표면 객체의 장면 파일 (결정 C8: 편집기가 이 파일에 저장한다) */
-const SURFACE_SCENE = validateSurfaceScene(SURFACE_SCENE_DATA);
-
 /**
  * 표면 객체 배치 페이지 (docs/analysis/tuningEditor.md). 객체마다 기준 자리 `[위도°, 경도°, 방향 rad, 크기]`(구 표면)이고,
- * 값은 `tuning.json`이 아니라 장면 파일의 `placement`·`heading`에 둔다. 기본값(⌂)은 페이지를 열 때 장면 파일의 자리다.
- * 크기는 장면 파일의 `size`가 정해 바꾸지 않는다.
+ * 값은 `tuning.json`이 아니라 배치 파일 `layout.json`의 `transform`에 둔다 (`lib/sceneObjects`). 기본값(⌂)은 페이지를 열 때 배치 파일의 자리다.
+ * 크기는 배치 파일의 `params.size`가 정해 바꾸지 않는다.
  */
-const surfaceObjectsPage = {
+const surfaceObjectsPage = layoutPage({
+  file: 'src/content/planet/layout.json',
+  layout: readLayout(LAYOUT_DATA, SURFACE_REGISTRY),
+  ...SURFACE_REGISTRY,
   label: '표면 객체 배치',
-  kind: 'objects',
-  store: {
-    file: 'src/content/planet/scenes/surface.json',
-    saved: Object.fromEntries(SURFACE_SCENE.objects.map((o) => [o.id, surfaceSpotValue(o)])),
-    write: (values: Readonly<Record<string, unknown>>) => writeSurfaceScene(SURFACE_SCENE, values),
-  },
-  params: Object.fromEntries(
-    SURFACE_SCENE.objects.map((o): [string, TransformParam] => [
-      o.id,
-      {
-        type: 'transform',
-        space: 'sphere',
-        default: surfaceSpotValue(o),
-        axes: ['x', 'y', 'turn'],
-        label: SURFACE_LABELS[o.id] ?? o.id,
-        help: '위도·경도(도)와 방향. 땅 고르기(객체 둘레를 평평하게)는 저장하고 다시 불러와야 따라온다.',
-      },
-    ]),
-  ),
-} as const;
+  help: '위도·경도(도)와 방향. 땅 고르기(객체 둘레를 평평하게)는 저장하고 다시 불러와야 따라온다.',
+});
 
 /**
  * 행성의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.

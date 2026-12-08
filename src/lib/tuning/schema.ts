@@ -133,7 +133,7 @@ export interface ShaderPage {
    */
   kind?: 'objects';
   /**
-   * 이 페이지의 값을 `tuning.json` 대신 콘텐츠의 다른 파일에 둔다 (결정 C8, 행성 장면 파일 `scenes/surface.json` 같은 것).
+   * 이 페이지의 값을 `tuning.json` 대신 콘텐츠의 다른 파일에 둔다 (결정 C8, 행성 배치 파일 `layout.json` 같은 것, `lib/sceneObjects`).
    * 저장된 값은 콘텐츠가 그 파일을 읽어 넘기고, 저장할 때는 `write`가 만든 내용을 그 파일에 쓴다.
    */
   store?: PageStore;
@@ -143,7 +143,7 @@ export interface ShaderPage {
 
 /** 페이지 값을 따로 두는 파일 (`ShaderPage.store`) */
 export interface PageStore {
-  /** 저장소 기준 경로 (예: `src/content/planet/scenes/surface.json`). 저장 경로가 받는 꼴이어야 한다 (`tools/tuning/save.mjs`) */
+  /** 저장소 기준 경로 (예: `src/content/planet/layout.json`). 저장 경로가 받는 꼴이어야 한다 (`tools/tuning/save.mjs`) */
   readonly file: string;
   /** 그 파일에 지금 적힌 이 페이지의 값 (키 → 값) */
   readonly saved: Readonly<Record<string, unknown>>;

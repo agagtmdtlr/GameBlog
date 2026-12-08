@@ -1,37 +1,37 @@
 // 튜닝 저장 (docs/analysis/tuningEditor.md). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
 // 경로는 src/content/<이름>/tuning.json, src/games/<이름>/tuning.json, src/home/<이름>/tuning.json과
-// 씬의 장면 파일 src/content/<이름>/scenes/<이름>.json(docs/analysis/tuningEditor.md 결정 C8)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
+// 콘텐츠의 배치 파일 src/<content|games|home>/<이름>/layout.json(lib/sceneObjects, docs/analysis/sceneObjects.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 export const SAVE_PATH = '/__tuning/save';
 export const INFO_PATH = '/__tuning/info';
 export const TUNING_FILE = /^src\/(content|games|home)\/[A-Za-z0-9_-]+\/tuning\.json$/;
-/** 씬 장면 파일 (행성 `scenes/surface.json` 같은 것). 편집기는 이미 있는 파일만 고쳐 쓴다 */
-export const SCENE_FILE = /^src\/content\/[A-Za-z0-9_-]+\/scenes\/[A-Za-z0-9_-]+\.json$/;
+/** 콘텐츠의 배치 파일 (`lib/sceneObjects`, 행성 `layout.json` 같은 것). 편집기는 이미 있는 파일만 고쳐 쓴다 */
+export const LAYOUT_FILE = /^src\/(content|games|home)\/[A-Za-z0-9_-]+\/layout\.json$/;
 const MAX_BODY = 1024 * 1024;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** 저장소 기준 경로 `file`을 절대 경로로 푼다. 받지 않는 경로면 예외 */
 export function tuningTarget(root, file) {
-  if (typeof file !== 'string' || !(TUNING_FILE.test(file) || SCENE_FILE.test(file))) throw new Error(`받지 않는 경로: ${String(file)}`);
+  if (typeof file !== 'string' || !(TUNING_FILE.test(file) || LAYOUT_FILE.test(file))) throw new Error(`받지 않는 경로: ${String(file)}`);
   const target = resolve(root, file);
   const rel = relative(resolve(root), target);
   if (rel.startsWith('..') || rel.split(sep).join('/') !== file) throw new Error(`받지 않는 경로: ${file}`);
   const folder = dirname(target);
   if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`콘텐츠 폴더가 없다: ${file}`);
-  if (SCENE_FILE.test(file) && !existsSync(target)) throw new Error(`장면 파일이 없다: ${file}`);
+  if (LAYOUT_FILE.test(file) && !existsSync(target)) throw new Error(`배치 파일이 없다: ${file}`);
   return target;
 }
 
 const isPrimitive = (v) => v === null || typeof v === 'boolean' || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
 
 /**
- * 장면 파일 내용을 들여쓰기 2칸 JSON(끝 줄바꿈)으로 만든다. 수 배열과 값이 모두 글자·수인 작은 객체(`placement`)는 한 줄에 둔다.
- * 꼴 검사(객체 안 `objects` 배열 등)는 콘텐츠가 보내기 전에 한다 (행성 `validateSurfaceScene`). 여기서는 JSON 값인지만 본다.
+ * 배치 파일 내용을 들여쓰기 2칸 JSON(끝 줄바꿈)으로 만든다. 수 배열과 값이 모두 글자·수인 작은 객체(`placement`)는 한 줄에 둔다.
+ * 꼴 검사(형식 버전, `objects` 배열, 종류·놓이는 곳)는 콘텐츠가 보내기 전에 한다 (`lib/sceneObjects`의 `writeLayout`). 여기서는 JSON 값인지만 본다.
  */
-export function formatScene(scene) {
-  if (!isObject(scene)) throw new Error('장면이 객체가 아니다');
+export function formatLayout(scene) {
+  if (!isObject(scene)) throw new Error('배치가 객체가 아니다');
   const check = (v, where, depth) => {
     if (depth > 8) throw new Error(`${where}: 너무 깊다`);
     if (isPrimitive(v)) return;
@@ -39,7 +39,7 @@ export function formatScene(scene) {
     if (isObject(v)) return Object.entries(v).forEach(([k, c]) => check(c, `${where}.${k}`, depth + 1));
     throw new Error(`${where}: JSON 값이 아니다`);
   };
-  check(scene, '장면', 0);
+  check(scene, '배치', 0);
   const inline = (v) =>
     Array.isArray(v) ? `[${v.map((c) => JSON.stringify(c)).join(', ')}]` : `{ ${Object.entries(v).map(([k, c]) => `${JSON.stringify(k)}: ${JSON.stringify(c)}`).join(', ')} }`;
   const flat = (v) => (Array.isArray(v) && v.every((c) => typeof c === 'number')) || (isObject(v) && Object.values(v).every(isPrimitive) && Object.keys(v).length <= 4);
@@ -141,7 +141,7 @@ export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = ()
     let text;
     try {
       target = tuningTarget(root, body?.file);
-      text = SCENE_FILE.test(body.file) ? formatScene(body?.values) : formatTuning(body?.values);
+      text = LAYOUT_FILE.test(body.file) ? formatLayout(body?.values) : formatTuning(body?.values);
     } catch (error) {
       return send(res, 400, { error: error.message });
     }

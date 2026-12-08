@@ -4,18 +4,17 @@ import { SUN_RAYS } from './shapes/sunRays';
 import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../engine/math';
 import { CameraRig } from '../common/cameraRig';
 import {
-  loadSurfaceScene,
+  loadSurfaceLayout,
   surfaceBox,
   SURFACE_OBJECTS,
-  surfaceSpotValue,
+  SURFACE_REGISTRY,
   tvVideoScreen,
-  validateSurfaceScene,
   VIDEO_SOUND,
   videoVolume,
-  writeSurfaceScene,
   type SurfaceObject,
 } from './objects/surfaceScene';
-import SURFACE_SCENE_DATA from './scenes/surface.json';
+import LAYOUT_DATA from './layout.json';
+import { readLayout, writeLayout, type LayoutData } from '../../lib/sceneObjects';
 import { surfaceAxes } from '../../lib/editable';
 import { PLANET, surfaceDirection } from './planet';
 import { Player, PLAYER_RADIUS, type MoveCommand } from '../common/character/player';
@@ -30,7 +29,7 @@ import { PLANET_TUNING } from './tuning';
 
 function surfaceObject(id: string): SurfaceObject {
   const found = SURFACE_OBJECTS.find((o) => o.id === id);
-  if (!found) throw new Error(`장면 파일에 ${id}가 없다`);
+  if (!found) throw new Error(`배치 파일에 ${id}가 없다`);
   return found;
 }
 const TV = surfaceObject('tv');
@@ -201,17 +200,16 @@ describe('텔레비전 자리', () => {
   });
 });
 
-describe('표면 장면 파일', () => {
+describe('표면 배치 파일 (layout.json)', () => {
   const valid = {
     id: 'a',
-    shape: 'box',
-    placement: { latitude: 10, longitude: 20 },
-    size: [1, 1, 1],
-    sink: 0.1,
-    color: [0.5, 0.5, 0.5],
-    roughness: 0.5,
-    collides: true,
+    kind: 'box',
+    space: 'surface',
+    transform: { latitude: 10, longitude: 20 },
+    params: { size: [1, 1, 1], sink: 0.1, color: [0.5, 0.5, 0.5], roughness: 0.5, collides: true },
   };
+  const load = (...objects: unknown[]) => loadSurfaceLayout({ version: 1, objects }).map((o) => o.instance);
+  const withParams = (params: Record<string, unknown>) => ({ ...valid, params: { ...valid.params, ...params } });
 
   it('객체마다 id가 유일하다', () => {
     const ids = SURFACE_OBJECTS.map((o) => o.id);
@@ -219,28 +217,28 @@ describe('표면 장면 파일', () => {
   });
 
   it('위도·경도 자리를 그대로 쓰고, 위성 아래 자리는 위성 방향에서 계산한다', () => {
-    const [a, b] = loadSurfaceScene({ objects: [valid, { ...valid, id: 'b', placement: { under: 'moon' } }] });
+    const [a, b] = load(valid, { ...valid, id: 'b', transform: { under: 'moon' } });
     expect([a.latitude, a.longitude]).toEqual([10, 20]);
     expect(dot(surfaceDirection(b.latitude, b.longitude), MOON.direction)).toBeCloseTo(1, 6);
   });
 
   it('잘못된 값은 객체 id를 적어 거부한다', () => {
-    expect(() => loadSurfaceScene({})).toThrow('objects');
-    expect(() => loadSurfaceScene({ objects: [valid, valid] })).toThrow('겹친다');
-    expect(() => loadSurfaceScene({ objects: [{ ...valid, shape: 'cone' }] })).toThrow('(a).shape');
-    expect(() => loadSurfaceScene({ objects: [{ ...valid, size: [1, 0, 1] }] })).toThrow('(a).size');
-    expect(() => loadSurfaceScene({ objects: [{ ...valid, roughness: 2 }] })).toThrow('(a).roughness');
-    expect(() => loadSurfaceScene({ objects: [{ ...valid, placement: { under: 'sun' } }] })).toThrow('(a).placement');
-    expect(() => loadSurfaceScene({ objects: [{ ...valid, placement: { latitude: 100, longitude: 0 } }] })).toThrow(
-      '(a).placement',
-    );
-    expect(() => loadSurfaceScene({ objects: [{ ...valid, youtube: 'aqz-KE-bpKQ' }] })).toThrow('(a).youtube');
-    expect(() => loadSurfaceScene({ objects: [{ ...valid, shape: 'tv', youtube: 'watch?v=1' }] })).toThrow('(a).youtube');
-    expect(() => loadSurfaceScene({ objects: [{ ...valid, heading: 400 }] })).toThrow('(a).heading');
+    expect(() => loadSurfaceLayout({ objects: [] })).toThrow('version');
+    expect(() => loadSurfaceLayout({ version: 1 })).toThrow('objects');
+    expect(() => load(valid, valid)).toThrow('겹친다');
+    expect(() => load({ ...valid, kind: 'cone' })).toThrow('(a).kind');
+    expect(() => load({ ...valid, space: 'sky' })).toThrow('(a).space');
+    expect(() => load(withParams({ size: [1, 0, 1] }))).toThrow('(a).params.size');
+    expect(() => load(withParams({ roughness: 2 }))).toThrow('(a).params.roughness');
+    expect(() => load({ ...valid, transform: { under: 'sun' } })).toThrow('(a).transform.under');
+    expect(() => load({ ...valid, transform: { latitude: 100, longitude: 0 } })).toThrow('(a).transform');
+    expect(() => load(withParams({ youtube: 'aqz-KE-bpKQ' }))).toThrow('(a).params.youtube');
+    expect(() => load({ ...withParams({ youtube: 'watch?v=1' }), kind: 'tv' })).toThrow('(a).params.youtube');
+    expect(() => load({ ...valid, transform: { latitude: 10, longitude: 20, heading: 400 } })).toThrow('(a).transform.heading');
   });
 
   it('방향(heading, 도)은 표면 법선 둘레 오른손 돌림이고 편집기의 표면 축과 같다', () => {
-    const [a] = loadSurfaceScene({ objects: [{ ...valid, heading: 30 }] });
+    const [a] = load({ ...valid, transform: { latitude: 10, longitude: 20, heading: 30 } });
     expect(a.heading).toBeCloseTo(Math.PI / 6, 9);
     const { front, up } = surfaceAxes(10, 20, Math.PI / 6);
     const [, boxUp, boxFront] = a.box.axes;
@@ -251,24 +249,29 @@ describe('표면 장면 파일', () => {
   });
 });
 
-describe('표면 객체 옮기기 (편집기, 장면 파일에 저장)', () => {
-  const scene = validateSurfaceScene(SURFACE_SCENE_DATA);
+describe('표면 객체 옮기기 (편집기, 배치 파일에 저장)', () => {
+  const layout = readLayout(LAYOUT_DATA, SURFACE_REGISTRY);
+  const data = LAYOUT_DATA as LayoutData;
 
-  it('자리를 그대로 두면 장면 파일이 그대로 나온다 (위성 아래 자리도)', () => {
-    const values = Object.fromEntries(scene.objects.map((o) => [o.id, surfaceSpotValue(o)]));
-    expect(writeSurfaceScene(scene, values)).toEqual(SURFACE_SCENE_DATA);
+  it('자리를 그대로 두면 배치 파일이 그대로 나온다 (위성 아래 자리도)', () => {
+    const values = Object.fromEntries(layout.objects.map((o) => [o.id, o.spot]));
+    expect(writeLayout(data, values, SURFACE_REGISTRY)).toEqual(LAYOUT_DATA);
   });
 
   it('옮긴 자리는 위도·경도로, 방향은 도로 적고 키 차례를 지킨다', () => {
-    const out = writeSurfaceScene(scene, { rocket: [-20, 100, Math.PI / 4, 1], tv: [60, 170, 0, 1] });
+    const out = writeLayout(data, { rocket: [-20, 100, Math.PI / 4, 1], tv: [60, 170, 0, 1] }, SURFACE_REGISTRY);
     const rocket = out.objects.find((o) => o.id === 'rocket')!;
-    expect(rocket.placement).toEqual({ latitude: -20, longitude: 100 });
-    expect(rocket.heading).toBe(45);
-    expect(Object.keys(rocket).slice(0, 5)).toEqual(['id', 'shape', 'placement', 'heading', 'size']);
+    expect(rocket.transform).toEqual({ latitude: -20, longitude: 100, heading: 45 });
+    expect(Object.keys(rocket)).toEqual(['id', 'kind', 'space', 'transform', 'params']);
     const tv = out.objects.find((o) => o.id === 'tv')!;
-    expect(tv.placement).toEqual({ latitude: 60, longitude: 170 });
-    expect('heading' in tv).toBe(false);
-    expect(tv.youtube).toBe('aqz-KE-bpKQ');
+    expect(tv.transform).toEqual({ latitude: 60, longitude: 170 });
+    expect(tv.params?.youtube).toBe('aqz-KE-bpKQ');
+  });
+
+  it('위성 아래 자리는 방향만 바꾸면 위성 아래로 남는다', () => {
+    const rocket = layout.objects.find((o) => o.id === 'rocket')!;
+    const out = writeLayout(data, { rocket: [rocket.spot[0], rocket.spot[1], Math.PI / 2, 1] }, SURFACE_REGISTRY);
+    expect(out.objects.find((o) => o.id === 'rocket')!.transform).toEqual({ under: 'moon', heading: 90 });
   });
 
   it('튜닝 값을 바꾸면 같은 충돌 상자 객체가 옮겨지고 그리기 행렬도 따라온다', () => {

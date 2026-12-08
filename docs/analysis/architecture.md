@@ -29,7 +29,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 |---|---|---|---|
 | 코어 엔진 | `src/engine/` | 게임 루프와 시작·일시 정지(`app.ts`), 엔진·콘텐츠 약속(`scene.ts`), 렌더러와 툰·빌보드 셰이더(`render/`), 입력(`input.ts`), 수학·난수(`math.ts`, `random.ts`), 충돌과 고정 시간 간격(`physics/`), CPU 스키닝(`skinning.ts`), 메시 데이터 타입(`meshData.ts`), 화면 안내(`ui/overlay.ts`) | 어떤 씬이 있는지, 어떤 메시·그림·셰이더가 있는지 |
 | 공용 콘텐츠 | `src/content/common/` | 여러 씬이 쓰는 월드 오브젝트: 캐릭터 몸체·걸음·애니메이션·NPC·말풍선(`character/`), 구 표면 3인칭 카메라(`cameraRig.ts`), 중력 없이 나는 카메라(`flyCamera.ts`), 캐릭터 메시 등록(`character/characterGraphics.ts`) | 특정 씬 |
-| 씬 | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층·빌보드 그림 등록(`graphics/`), GLSL(`shaders/`), 장면 파일(`scenes/`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
+| 씬 | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층·빌보드 그림 등록(`graphics/`), GLSL(`shaders/`), 배치 파일(`layout.json`, `lib/sceneObjects`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
 
 `src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 씬 ↔ 씬 금지, 공용 → 씬 금지)과 three.js를 가져오는 곳을 검사한다.
 
@@ -112,7 +112,7 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 | `graphics/billboardImages.ts` | 빌보드 그림 목록 (`PLANET_BILLBOARD_IMAGES`) |
 | `graphics/bubbleLayer.ts` | 비눗방울 `RenderLayer` |
 | `shaders/` | `bubble.vert`, `bubble.frag` |
-| `scenes/surface.json`, `assets/` | 표면 객체 장면 파일, 우주인 스티커 그림 |
+| `layout.json`, `assets/` | 표면 객체 배치 파일, 우주인 스티커 그림 |
 
 ## 미니 게임 계층 (`src/games/`)
 

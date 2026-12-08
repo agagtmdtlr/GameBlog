@@ -4,36 +4,18 @@ import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scen
 import type { Graphics } from '../../engine/render/graphics';
 import type { YouTubeScreen } from '../../engine/render/videoScreenLayer';
 import { assetUrl } from '../../lib/assets/assetUrl';
-import { defineEditScene, poseForward, poseUp, type Bounds, type CameraPose, type EditableObject } from '../../lib/editable';
+import { defineEditScene, poseForward, poseUp, type CameraPose } from '../../lib/editable';
+import { editableObjects } from '../../lib/sceneObjects';
 import { CameraRig } from '../common/cameraRig';
 import { defineCharacterMeshes } from '../common/character/characterGraphics';
 import { PLANET_BILLBOARD_IMAGES } from './graphics/billboardImages';
 import { BubbleLayer } from './graphics/bubbleLayer';
 import { definePlanetMeshes } from './graphics/meshes';
-import { onSurfaceObjectMoved, SURFACE_OBJECTS, tvVideoScreen, videoVolume, type SurfaceObject } from './objects/surfaceScene';
-import { SURFACE_LABELS } from './objects/surfaceSceneFile';
+import { onSurfaceObjectMoved, SURFACE_OBJECTS, SURFACE_REGISTRY, SURFACE_SPAWNED, tvVideoScreen, videoVolume } from './objects/surfaceScene';
 import { TERRAIN } from './objects/terrain';
 import { PLANET } from './planet';
 import { drawSkyboxFaces } from './shapes/skybox';
 import { World } from './world';
-
-/** 표면 객체의 편집 대상: 경계는 충돌 상자(제 좌표 상자 + 축 행렬), 자리는 튜닝 `objects`의 구 표면 값 */
-function editableSurfaceObject(o: SurfaceObject): EditableObject {
-  return {
-    id: o.id,
-    label: SURFACE_LABELS[o.id] ?? o.id,
-    group: '표면 객체',
-    bounds: (): Bounds => {
-      const { center, axes, halfExtents } = o.box;
-      return {
-        min: [-halfExtents[0], -halfExtents[1], -halfExtents[2]],
-        max: [...halfExtents],
-        matrix: [...axes[0], 0, ...axes[1], 0, ...axes[2], 0, ...center, 1],
-      };
-    },
-    placement: { page: 'objects', key: o.id, sphere: () => PLANET },
-  };
-}
 
 /**
  * 작은 행성 위를 걸어 다니는 씬. 해·위성·인공위성·비눗방울 띠·별이 떠 있고, 표면에 기차와 텔레비전이 있다.
@@ -76,7 +58,7 @@ class PlanetScene implements SceneInstance {
     });
 
     // 편집기 오브젝트 모드 (docs/analysis/tuningEditor.md): 표면 객체를 고르고 표면을 따라 옮긴다.
-    // 자리는 튜닝 `objects`(장면 파일에 저장)이고, 바뀌면 `surfaceScene.ts`가 상자·충돌을 옮긴 뒤 여기서 영상 화면을 옮긴다.
+    // 자리는 튜닝 `objects`(배치 파일 `layout.json`에 저장)이고, 바뀌면 `surfaceScene.ts`가 상자·충돌을 옮긴 뒤 여기서 영상 화면을 옮긴다.
     this.stopEditing.push(
       onSurfaceObjectMoved((o) => {
         const screen = this.videoScreens.find((s) => s.id === o.id);
@@ -89,7 +71,7 @@ class PlanetScene implements SceneInstance {
         content: 'planet',
         canvas: () => graphics.canvas,
         viewProjection: () => graphics.viewProjection(),
-        objects: () => SURFACE_OBJECTS.map(editableSurfaceObject),
+        objects: () => editableObjects(SURFACE_SPAWNED, { ...SURFACE_REGISTRY, page: 'objects', group: '표면 객체' }),
         camera: {
           current: () => {
             const view = this.camera.view;

@@ -295,7 +295,7 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
       label: '표면 객체',
       kind: 'objects',
       store: {
-        file: 'src/content/t/scenes/surface.json',
+        file: 'src/content/t/layout.json',
         saved: { tv: [66, 180, 0, 1] },
         write: (values: Readonly<Record<string, unknown>>) => {
           written.push(values);
@@ -324,7 +324,7 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
     tuning.set('objects', 'tv', [60, 170, 0.25, 1]);
     expect(tuning.saveFiles()).toEqual([
       { file: 'src/content/t/tuning.json', values: { environment: { fog: 1 } } },
-      { file: 'src/content/t/scenes/surface.json', values: { objects: [{ id: 'tv', at: [60, 170, 0.25, 1] }] } },
+      { file: 'src/content/t/layout.json', values: { objects: [{ id: 'tv', at: [60, 170, 0.25, 1] }] } },
     ]);
     tuning.markSaved();
     expect(tuning.saveFiles()).toHaveLength(1);
@@ -333,7 +333,7 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
 
   it('tuning.json에 따로 두는 페이지가 있으면 문제로 적는다', () => {
     const tuning = new Tuning('t-store-dup', 'x.json', pages, { environment: { fog: 1 }, objects: { tv: [0, 0, 0, 1] } });
-    expect(tuning.problems).toEqual(['objects: 값은 src/content/t/scenes/surface.json에 둔다']);
+    expect(tuning.problems).toEqual(['objects: 값은 src/content/t/layout.json에 둔다']);
     expect(tuning.values.objects.tv).toEqual([66, 180, 0, 1]);
   });
 });

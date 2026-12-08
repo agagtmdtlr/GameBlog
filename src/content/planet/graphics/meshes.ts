@@ -47,7 +47,7 @@ export function definePlanetMeshes(graphics: Graphics): void {
   // 해 궤적처럼 큰 원을 그리므로 둘레를 촘촘하게, 관은 가늘어서 성기게 나눈다.
   graphics.defineMesh('ring', new TorusGeometry(1, RING_TUBE_RATIO, 6, 512));
   graphics.defineMesh('moon', displacedSphereGeometry(48, displaceToMoon));
-  // 로켓 자리의 모형. 장면 파일의 `size`가 한 변 1인 상자를 늘린다.
+  // 로켓 자리의 모형. 배치 파일의 `params.size`가 한 변 1인 상자를 늘린다.
   graphics.defineMesh('rocket', createRocketGeometry());
   graphics.defineMesh('rocketGlass', createRocketGlassGeometry());
   // 텔레비전 자리의 모형. 칠하는 색마다 지오메트리를 나눈다 (공용 `common/tv/`).

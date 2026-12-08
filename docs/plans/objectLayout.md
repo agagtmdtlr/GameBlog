@@ -4,7 +4,7 @@
 
 정적인 오브젝트의 배치(이동·회전·크기)와 메인 카메라 구도를 **데이터 파일**로 두고, 그 데이터를 읽어 오브젝트를 만드는 **공용 스폰 구조**(`lib/`)를 세운 뒤, 그 위에 셰이딩 없이 구도만 다루는 **별도 배치 조정 앱**을 얹는 계획이다.
 
-- **상태:** 계획. 결정(L1~L9)을 기다린다.
+- **상태:** 진행 중. 결정 L1~L9는 2026-12-09 사용자가 추천안대로 확정했다. 단계 1(공용 구조 `lib/sceneObjects`, 행성 옮기기)은 끝났다 ([analysis/sceneObjects.md](../analysis/sceneObjects.md)). 다음은 단계 2(메인 페이지 책상 소품).
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조"(가져오기 규칙, 튜닝으로 옮기는 값, 결정 C2), [rules/shading.md](../rules/shading.md), CLAUDE.md의 "작업 흐름"
 - **관련 분석:** [analysis/tuningEditor.md](../analysis/tuningEditor.md)(편집 대상 등록부, 오브젝트 모드, 카메라 창구, 저장 경로), [analysis/architecture.md](../analysis/architecture.md), [analysis/planet.md](../analysis/planet.md)(장면 파일), [analysis/home.md](../analysis/home.md)
 
@@ -82,8 +82,8 @@ spawned.dispose();
 - **종류(`kind`):** `build(params)` → three.js 객체, 선택 `bounds`(제 좌표 상자), `onPlace`(자리가 바뀌면 따라 옮길 것: 충돌 상자, 달린 빛, 영상 화면, 쌓기), `params` 검사. 모양 코드는 콘텐츠에 남는다. 공용 구조는 종류 이름만 안다.
 - **스폰기(`spawnObjects`):** 데이터를 읽어 만들고 놓고, 편집 대상 등록(`defineEditScene`)까지 한다. 지금 콘텐츠마다 손으로 하던 등록·경계·기준 자리 연결("콘텐츠 오브젝트를 편집기에 붙이는 절차" 4~5단계)을 대신한다.
 - **바뀜 받기:** `transform`만 바뀌면 다시 만들지 않고 옮긴 뒤 `onPlace`. `params`가 바뀌면 그 하나만 다시 만든다. 파일이 바뀌면(배치 앱이 저장) 개발 서버 HMR로 같은 길을 탄다.
-- **엔진 씬:** 엔진은 이 구조를 모른다. 행성 씬이 스폰기를 부르고 만든 three.js 객체를 엔진 `Graphics`에 등록하는 얇은 연결만 콘텐츠 쪽에 둔다 (엔진 렌더러가 three.js 객체를 받는 방식에 맞춘다, L6).
-- **나누기:** 데이터 형식·검사·자리 계산은 three.js 없는 파일, 스폰기는 three.js를 쓰는 파일로 나눈다. 편집기(`lib/`만 가져옴)는 앞의 것만 쓴다.
+- **엔진 씬:** 엔진은 이 구조를 모른다. 행성 씬은 종류가 만든 상자·모델 행렬을 지금처럼 그리기 목록(`world.ts`)에 넣는다 (L6). 그래서 1단계에서 공용 구조를 그리기 방식과 무관하게(three.js 없이) 만들었다: 종류가 만든 것을 콘텐츠가 그린다.
+- **나누기:** 공용 구조 전체가 three.js 없이 돈다 (1단계에서 정함). three.js 콘텐츠는 종류의 `build`에서 `Object3D`를 만든다.
 
 ### 범위
 
@@ -147,7 +147,7 @@ B·C는 A의 웹 코드를 감싸는 것이라 A를 먼저 만들면 나중에 �
 
 | 단계 | 할 일 | 브랜치 | 끝 기준 |
 |---|---|---|---|
-| 1 | `lib/sceneObjects/` 데이터 형식·검사·스폰기, 테스트. 행성 `scenes/surface.json`을 `layout.json`으로 옮기고 행성 표면 객체를 스폰기로 만든다 (이미 데이터 꼴이라 형식 검증에 가장 쉽다) | `feature/scene-objects` | 행성 화면·충돌·영상 화면이 같다. 편집기 오브젝트 모드가 그대로 된다 |
+| 1 (완료) | `lib/sceneObjects/` 데이터 형식·검사·스폰기, 테스트. 행성 `scenes/surface.json`을 `layout.json`으로 옮기고 행성 표면 객체를 스폰기로 만든다 (이미 데이터 꼴이라 형식 검증에 가장 쉽다) | `feature/scene-objects` | 행성 화면·충돌·영상 화면이 같다. 편집기 오브젝트 모드가 그대로 된다 |
 | 2 | 메인 페이지 책상 소품을 종류 등록부로 떼고 `tuning.json`의 자리 값을 `layout.json`으로 옮긴다. 재질 값은 튜닝에 남긴다 | `feature/desk-layout` | 메인 페이지 화면이 같다 |
 | 3 | 색칠 놀이 방 안 가구를 같은 방식으로 | `feature/coloring-layout` | 색칠 놀이 화면·칠하기·충돌이 같다 |
 | 4 | 메인 카메라 값(4장)을 `layout.json`에 두고 지금 계산을 그 값으로 | `feature/home-camera-layout` | 기본값에서 화면이 같다. 값을 바꾸면 모든 비율에서 따라온다 |
