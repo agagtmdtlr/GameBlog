@@ -10,7 +10,7 @@
 - **값 종류:** `number`(min, max, step), `int`, `bool`, `vec2`·`vec3`·`vec4`, `color`(`space: 'linear' | 'srgb'`, 편집기 색 고르기는 sRGB로 보여 주고 콘텐츠 색공간으로 넣는다), `select`(`options`), `list`(`options` 중 몇 개를 순서대로 늘어놓은 글자 목록, 겹침 없음, 목록 전체 규칙 `check`. 스크린 패스 체인 순서에 쓴다). 벡터·색 값의 타입은 튜플(`[number, number, number]`), 목록은 `string[]`이다. 목록 값도 같은 배열 객체를 고쳐 쓴다(길이가 바뀌어도).
 - **기준 자리 값 `transform` (2026-12-03):** 오브젝트가 처음 놓이는 자리 `[x, y, turn, scale]`(놓이는 공간의 값). 판 위 `space: 'plane'`은 판 좌표 x·y, 판 법선 둘레로 돌린 각 rad, 고른 크기이고, 구 표면 `space: 'sphere'`(2026-12-04, 행성 표면 객체)는 위도·경도(도), 표면 법선 둘레 방향 rad(0이면 위도 90 쪽, 위에서 보아 시계 반대), 크기다. 판 위는 x·y를 ±`extent`(꼭 있어야 함), 구 표면은 위도 ±90·경도 ±180으로 자르고, 각은 ±2π, 크기는 `scale` 범위(없으면 0.25~4)로 자른다. `axes`로 바꿀 수 있는 축을 줄이면 빠진 축은 늘 기본값이다 (저장 파일에 다른 값이 있으면 `problems`). 저장 파일에는 벡터처럼 한 줄 수 넷으로 쓴다. 이 값은 `kind: 'objects'` 페이지(키 = 편집 대상 id)에 두고, 그 페이지는 셰이더 페이지 넘기기·바로 가기에 들지 않는다 (오브젝트 모드에서 바꾼다).
 - **재질 값 `material` (2026-12-03):** 재질 슬롯 하나의 프리셋 이름 글자(`{ type: 'material', style: 'pbr', default, options }`). `options`는 `materialOptions(style)`(`original` + 그 스타일 프리셋)이고 `default`는 보통 `original`(콘텐츠가 만든 그대로)이다. `select`처럼 글자 값이라 저장·비교·실행 취소가 같다. `objects` 페이지에 자리 값과 나란히 두고 오브젝트 모드에서만 바꾼다 (셰이더 패널은 `transform`·`material` 칸을 그리지 않는다).
-- **따로 두는 페이지 `store` (2026-12-04, 결정 C8):** 페이지 값을 `tuning.json` 대신 콘텐츠의 다른 파일에 둔다. `{ file, saved, write(values) }`: 콘텐츠가 그 파일을 읽어 저장된 값(`saved`)을 넘기고, 편집기가 저장할 때 `write`가 만든 파일 전체 내용을 그 파일에 쓴다. `Tuning.saveFiles()`가 저장할 파일 목록을 준다 (맨 앞 `tuning.json`은 따로 두는 페이지를 빼고, 따로 두는 페이지는 값이 바뀐 것만). `tuning.json`에 그 페이지가 있으면 `problems`. 행성 표면 객체 배치(`scenes/surface.json`)가 쓴다.
+- **따로 두는 페이지 `store` (2026-12-04, 결정 C8):** 페이지 값을 `tuning.json` 대신 콘텐츠의 다른 파일에 둔다. `{ file, saved, write(values) }`: 콘텐츠가 그 파일을 읽어 저장된 값(`saved`)을 넘기고, 편집기가 저장할 때 `write`가 만든 파일 전체 내용을 그 파일에 쓴다. `Tuning.saveFiles()`가 저장할 파일 목록을 준다 (맨 앞 `tuning.json`은 따로 두는 페이지를 빼고, 따로 두는 페이지는 값이 바뀐 것만). `tuning.json`에 그 페이지가 있으면 `problems`. 행성 표면 객체 배치(`layout.json`, `lib/sceneObjects`의 `layoutPage`)가 쓴다.
 - **적용 방식 `apply`:** `live`(기본, 값만 바꾸면 다음 프레임에 보임), `rebuild`(손을 뗄 때 넣음, 콘텐츠가 바뀜 알림으로 다시 만든다), `reload`(지오메트리·상태에 구워 넣어 다시 불러와야 보이는 값).
 - **값 객체:** `TUNING.values.<페이지>.<키>`. 배열 값은 늘 같은 배열 객체를 고쳐 쓰므로, uniform이나 재질이 그 배열을 쥐고 있으면 따로 옮기지 않아도 바뀐다. 숫자 값은 `TUNING.uniform(페이지, 키)`가 돌려주는 `{ value }`를 uniform으로 넘기면 따라간다.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 문제가 있으면 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 비어 있기를 기대한다.
@@ -38,7 +38,7 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 | 콘텐츠 (id) | 튜닝 파일 | 페이지 (넘기는 순서) | 분석 문서 |
 |---|---|---|---|
 | 바람 부는 초원 (`meadow`) | `src/content/meadow/tuning.json` | 환경 (공용), 땅, 잔디, 하늘 텔레비전, 텔레비전 빛 번짐, 텔레비전 매단 줄, 거인, 번개, 비, 캠코더 화면, 후처리 순서, 렌즈 왜곡, 젖은 렌즈, 필름 룩 (값 81개) | [meadow.md](../meadow.md) |
-| 행성 산책 (`planet`) | `src/content/planet/tuning.json`, 표면 객체 배치는 `scenes/surface.json` | 환경 (공용), 툰 (엔진), 비눗방울 (값 32개), 표면 객체 배치(`objects`: 텔레비전·로켓의 위도·경도·방향, 장면 파일에 저장, 오브젝트 모드에서 바꿈) | [planet.md](../planet.md), [planet.md](../planet.md), [planet.md](../planet.md), [planet.md](../planet.md) |
+| 행성 산책 (`planet`) | `src/content/planet/tuning.json`, 표면 객체 배치는 `layout.json` | 환경 (공용), 툰 (엔진), 비눗방울 (값 32개), 표면 객체 배치(`objects`: 텔레비전·로켓의 위도·경도·방향, 배치 파일에 저장, 오브젝트 모드에서 바꿈) | [planet.md](../planet.md), [planet.md](../planet.md), [planet.md](../planet.md), [planet.md](../planet.md) |
 | 뱀 (`snake`) | `src/games/snake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용) | [snake.md](../snake.md) |
 | 타워 뱀 (`tower-snake`) | `src/games/towerSnake/tuning.json` | 환경 (공용), 툰 (공용), 외곽선 (공용), 사거리 원, 번개·터짐 (three.js 기본) | [towerSnake.md](../towerSnake.md) |
 | 색칠 놀이 (`coloring`) | `src/games/coloring/tuning.json` | 환경 (공용), 칠하기, 노을 하늘, 가로등 빛줄기, 외곽선 (공용), 가구 배치(`objects`: 방 안 가구 여덟의 바닥 판 자리, 오브젝트 모드에서 바꿈) | [coloring.md](../coloring.md) |
@@ -50,9 +50,9 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 
 ## 저장 경로 (`tools/tuning/`)
 
-- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`, `src/home/<이름>/tuning.json` 꼴과, 이미 있는 씬 장면 파일 `src/content/<이름>/scenes/<이름>.json`(2026-12-04, 결정 C8. `formatScene`: 들여쓰기 2칸, 수 배열과 작은 객체는 한 줄, 꼴 검사는 콘텐츠가 보내기 전에 한다)만 받는다 (메인 페이지 `src/home/handheld/tuning.json`은 2026-12-03까지 빠져 있어 저장이 400으로 실패했다) (그 밖, `..`, 절대 경로는 400). JSON만, 1MB까지. 다른 출처(로컬 호스트 밖 `Origin`)는 403.
+- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`, `src/home/<이름>/tuning.json` 꼴과, 이미 있는 배치 파일 `src/<content|games|home>/<이름>/layout.json`(2026-12-09, 결정 C8을 바꿈. `formatLayout`: 들여쓰기 2칸, 수 배열과 작은 객체는 한 줄, 꼴 검사는 콘텐츠가 보내기 전에 `writeLayout`이 한다, [sceneObjects.md](../sceneObjects.md))만 받는다 (메인 페이지 `src/home/handheld/tuning.json`은 2026-12-03까지 빠져 있어 저장이 400으로 실패했다) (그 밖, `..`, 절대 경로는 400). JSON만, 1MB까지. 다른 출처(로컬 호스트 밖 `Origin`)는 403.
 - `GET /__tuning/info`: 저장 폴더(개발 서버 작업 폴더).
-- 편집기가 쓴 지 2초 안의 `tuning.json`·장면 파일 변경은 HMR을 건너뛰어 페이지가 다시 불러와지지 않는다. 손으로 `tuning.json`을 고치면 Vite가 평소처럼 다시 불러온다.
+- 편집기가 쓴 지 2초 안의 `tuning.json`·배치 파일 변경은 HMR을 건너뛰어 페이지가 다시 불러와지지 않는다. 손으로 `tuning.json`을 고치면 Vite가 평소처럼 다시 불러온다.
 
 ## 새 값·새 콘텐츠를 튜닝으로 옮기는 절차
 

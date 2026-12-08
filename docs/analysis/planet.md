@@ -14,7 +14,7 @@
 | 씬 등록 | `index.ts`, `graphics/meshes.ts`, `graphics/billboardImages.ts` | 메시·빌보드 그림·층 등록, 리소스 불러오기 |
 | 보이는 값 | `tuning.ts`, `tuning.json` | 편집기 `?scene=planet&edit` |
 | 땅·지형물 | `objects/terrain.ts`, `shapes/dreamShape.ts` | `TERRAIN_SHAPE`, `PROP_LAYOUT`, `buildProp` |
-| 표면 객체(텔레비전·로켓) | `scenes/surface.json`, `objects/surfaceScene*.ts`, `shapes/rocketShape.ts`, `content/common/tv/` | 장면 파일 |
+| 표면 객체(텔레비전·로켓) | `layout.json`, `objects/surfaceLayout.ts`, `objects/surfaceScene.ts`, `shapes/rocketShape.ts`, `content/common/tv/` | 배치 파일 |
 | NPC | `content/common/character/npc.ts`, `bodyShape.ts`, `speechBubble.ts`, `world.ts`의 `NPCS` | `npcAt(위도, 경도, 색, 모양)` |
 | 문어 외계인 | `objects/alien.ts`, `shapes/alienShape.ts` | `ALIEN`, `ALIEN_SPAWNS`, `LEGS`·`CURLED_ARM`·`GUN_ARM` |
 | 기차·연기 | `objects/train.ts`, `shapes/trackPath.ts`, `objects/smoke.ts` | `TRACK_ROUTE`, `TRAIN_CARS`, `SMOKE` |
@@ -53,27 +53,28 @@
 - 땅 메시: `graphics/meshes.ts`의 `createTerrainGeometry`(세분 72, `TERRAIN_DETAIL`).
 - 한계: 다리와 발은 지형물을 몰라 벽에 붙으면 묻힐 수 있다.
 
-## 표면 객체 (장면 파일)
+## 표면 객체 (배치 파일)
 
-표면에 놓는 객체는 코드가 아니라 `scenes/surface.json`의 `objects`로 관리한다. 항목을 더하면 그리기·충돌·땅 고르기가 따라온다.
+표면에 놓는 객체는 코드가 아니라 배치 파일 `layout.json`의 `objects`로 관리한다 (공용 구조 `lib/sceneObjects`, [sceneObjects.md](sceneObjects.md)). 항목을 더하면 그리기·충돌·땅 고르기가 따라온다.
 
 ```jsonc
 {
-  "id": "tv", "shape": "tv",                        // shape: "box" | "rocket" | "tv"
-  "placement": { "latitude": 66, "longitude": 180 },// 또는 { "under": "moon" } (위성 바로 아래)
-  "heading": 15,                                    // 선택. 표면 법선 둘레 방향(도)
-  "size": [6.6, 6.0, 5.0], "sink": 0.25,            // 폭·높이·깊이, 표면 아래로 묻는 깊이
-  "color": [0.2, 0.075, 0.03], "roughness": 0.6,    // 선형 RGB
-  "collides": true,
-  "youtube": "aqz-KE-bpKQ"                          // 선택. tv 화면에서 반복 재생할 영상
+  "id": "tv", "kind": "tv", "space": "surface",     // kind: "box" | "rocket" | "tv", space는 행성 표면 하나
+  "transform": { "latitude": 66, "longitude": 180, "heading": 15 },  // 또는 { "under": "moon" } (위성 바로 아래). heading은 선택(도)
+  "params": {
+    "size": [6.6, 6.0, 5.0], "sink": 0.25,          // 폭·높이·깊이, 표면 아래로 묻는 깊이
+    "color": [0.2, 0.075, 0.03], "roughness": 0.6,  // 선형 RGB
+    "collides": true,
+    "youtube": "aqz-KE-bpKQ"                        // 선택. tv 화면에서 반복 재생할 영상
+  }
 }
 ```
 
-- 읽을 때 `validateSurfaceScene`이 꼴을 검사해 틀리면 객체와 값을 적어 예외를 던진다. 장면 파일은 번들에 들어간다.
+- 종류(`SURFACE_KINDS`)와 놓이는 곳(`SURFACE_SPACES`, 위성 기준 `moon`)은 `objects/surfaceLayout.ts`에 있다. 읽을 때 `readLayout`이 꼴을 검사해 틀리면 객체와 값을 적어 예외를 던진다. 배치 파일은 번들에 들어간다.
 - 충돌은 모양과 관계없이 `size` 상자다. 로켓·텔레비전 모양은 `shapes/rocketShape.ts`, `content/common/tv/tvShape.ts`(초원 하늘 텔레비전과 함께 씀)에 있다.
 - 영상 화면: `engine/render/videoScreenLayer.ts`(CSS3D iframe, [threejs/porting.md](threejs/porting.md)의 "캔버스 구멍과 HTML 영상"). 소리는 플레이 중 거리 10 안에서 최대, 32 밖에서 무음 (`VIDEO_SOUND`).
-- 편집기에서 옮기기 (결정 C8): `?scene=planet&edit` → 오브젝트 탭에서 표면을 따라 옮기고(`W`) 돌린다(`E`). 튜닝 `objects` 페이지 값 `[위도°, 경도°, 방향 rad, 1]`을 저장하면 `writeSurfaceScene`이 장면 파일의 `placement`·`heading`만 고친다. 땅 고르기는 다시 불러와야 따라온다.
-- 다른 객체, 시작 지점, 기차 선로(위도 46~54)와 겹치지 않게 둔다. 테스트(`train.test.ts`, `terrain.test.ts`)가 검사한다. 새 `shape`·`placement` 종류는 `surfaceScene.ts`의 타입·검사·읽기와 `world.ts`의 그리기를 함께 고친다.
+- 편집기에서 옮기기 (결정 C8): `?scene=planet&edit` → 오브젝트 탭에서 표면을 따라 옮기고(`W`) 돌린다(`E`). 튜닝 `objects` 페이지(`layoutPage`) 값 `[위도°, 경도°, 방향 rad, 1]`을 저장하면 `writeLayout`이 배치 파일의 `transform`만 고친다. 땅 고르기는 다시 불러와야 따라온다.
+- 다른 객체, 시작 지점, 기차 선로(위도 46~54)와 겹치지 않게 둔다. 테스트(`train.test.ts`, `terrain.test.ts`)가 검사한다. 새 종류는 `surfaceLayout.ts`의 `SURFACE_KINDS`와 `world.ts`의 그리기를 함께 고친다.
 
 ## 캐릭터들
 

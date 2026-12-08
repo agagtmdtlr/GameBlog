@@ -936,7 +936,7 @@ export class EditorPanel {
     if (!tuning) return;
     this.saveButton.disabled = true;
     try {
-      // tuning.json과, 값을 따로 두는 페이지(장면 파일, 결정 C8) 중 바뀐 것. 하나라도 실패하면 저장 표시를 하지 않는다
+      // tuning.json과, 값을 따로 두는 페이지(배치 파일 `layout.json`, 결정 C8) 중 바뀐 것. 하나라도 실패하면 저장 표시를 하지 않는다
       const files = tuning.saveFiles();
       for (const { file, values } of files) {
         const response = await fetch(SAVE_URL, {

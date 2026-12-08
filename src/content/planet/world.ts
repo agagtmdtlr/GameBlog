@@ -105,7 +105,7 @@ export const ALIEN_SPAWNS: readonly Vec3[] = [[68, 232]].map(([lat, lon]) => {
   return alienSpawn(dir, groundRadius(TERRAIN, dir));
 });
 
-/** 장면 파일(`scenes/surface.json`)의 표면 객체 중 캐릭터가 통과할 수 없는 상자 */
+/** 배치 파일(`layout.json`)의 표면 객체 중 캐릭터가 통과할 수 없는 상자 */
 const SURFACE_OBSTACLES: readonly Obstacle[] = [
   ...SURFACE_OBJECTS.filter((o) => o.collides).map((o) => o.box),
   ...PROP_COLLIDERS,

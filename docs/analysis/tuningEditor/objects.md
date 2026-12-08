@@ -49,9 +49,9 @@ const stop = defineEditScene({
 
 1. **고를 것 정하기:** 정적인 오브젝트만 넣는다 (결정 C2). 걸어 다니거나 절차로 생기는 것, 게임 판·칸처럼 규칙이 정하는 배치는 뺀다. 구도·빛의 기준이라 옮기면 안 되는 것은 고르기만 되게 `placement` 없이 둔다 (메인 페이지 게임기·책상).
 2. **`objects` 페이지:** `tuning.ts`에 `kind: 'objects'` 페이지를 두고, 키를 편집 대상 id로 `transform` 값을 늘어놓는다. 놓이는 곳이 판이면 `space: 'plane'`(+ `extent`), 구 표면이면 `space: 'sphere'`다. 바꾸면 안 되는 축은 `axes`에서 뺀다 (모양 값이 크기를 정하면 `scale`을 뺀다). 재질을 바꿀 면이 있으면 같은 페이지에 `material` 값(`style: 'pbr'`, 기본 `original`)을 둔다. 기본값은 옮기기 전 상수 그대로다.
-3. **장면 파일이 있는 콘텐츠:** 값을 장면 파일에 두려면 페이지에 `store`(`{ file, saved, write }`)를 주고, 저장 경로가 그 파일 꼴을 받는지 `tools/tuning/save.mjs`를 본다 (결정 C8, 행성 `scenes/surface.json`).
+3. **배치 파일로 두기 (2026-12-09부터 새 콘텐츠는 이 길):** 자리 값을 배치 파일 `layout.json`에 두고 `lib/sceneObjects`의 `layoutPage`로 `objects` 페이지를 만든다. 4~5단계(편집 대상·바뀜 받기)도 `editableObjects`·`followTuning`이 한다. 절차는 [sceneObjects.md](../sceneObjects.md)의 "새 콘텐츠를 붙이는 절차" (행성 표면 객체).
 4. **편집 장면 올리기:** 보기를 만드는 `graphics/` 쪽(엔진 씬은 씬 `index.ts`)에서 `defineEditScene({ content, canvas, viewProjection, objects, camera })`를 부르고, 치울 때 돌려받은 함수를 부른다. 편집 대상마다 `bounds()`(제 좌표 상자 + 행렬), `placement`(`{ page, key, frame() }` 또는 `{ page, key, sphere() }`), 재질이 있으면 `materials`를 준다. 엔진 씬은 `Graphics.canvas`·`viewProjection()`을 넘긴다. 자유 카메라를 받으려면 `camera`(`current`·`override`·`fovY`)를 주고 그리기 카메라가 `override`한 자리를 쓰게 한다 (위 "카메라 창구").
 5. **바뀜 받기:** 튜닝 `onChange`(그 페이지)에서 오브젝트를 새 자리로 옮기고, 그 자리에서 계산하는 것(충돌 상자, 달린 빛, 영상 화면, 쌓기)도 함께 옮긴다. 같은 값을 그리기·충돌이 함께 읽게 한다.
-6. **테스트:** `TUNING.problems`가 빈 배열, 기본값으로 만든 자리가 옮기기 전 상수와 같다, 값을 바꾸면 따라오는 것(충돌 상자·빛)이 따라온다. 장면 파일이면 다시 쓰기 왕복을 본다.
+6. **테스트:** `TUNING.problems`가 빈 배열, 기본값으로 만든 자리가 옮기기 전 상수와 같다, 값을 바꾸면 따라오는 것(충돌 상자·빛)이 따라온다. 배치 파일이면 다시 쓰기 왕복을 본다.
 7. **브라우저:** 미리 보기 자리에서 `&edit&mode=objects`로 열어 목록·상자·손잡이와 자유 카메라(오른쪽 버튼 끌기, F, 콘텐츠로 되돌리기)를 보고, 값을 바꿔 따라오는지, 저장 → 다시 불러오기를 본다. 확인만 했으면 바뀐 파일은 되돌린다. 기본값이 그대로면 화면이 같으니 `updated`와 미리 보기는 고치지 않는다.
 8. **문서:** [tuning.md](tuning.md)의 "콘텐츠별 페이지" 표의 그 콘텐츠 줄, "기준 자리 바꾸기"의 지금 목록, "수정할 파일" 표, 그 콘텐츠 분석 문서를 고친다.

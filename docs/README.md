@@ -11,6 +11,7 @@
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, 공용 GLSL `#include`, 재질 프리셋·`pbrLookSlot`, 새 스타일 | [rules/shading.md](rules/shading.md) | [analysis/shading.md](analysis/shading.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain` 순서, SSAO·DOF·빛줄기·렌즈·블룸, 새 모듈 | [rules/shading.md](rules/shading.md) | [analysis/screenPass.md](analysis/screenPass.md) |
 | 셰이더 편집기와 튜닝 | `src/editor/`·`lib/tuning/`·`lib/editable/`, `tuning.json`, `&edit`, 오브젝트 고르기·옮기기, 편집 카메라 | [rules/shading.md](rules/shading.md), [rules/world.md](rules/world.md) | [analysis/tuningEditor.md](analysis/tuningEditor.md) |
+| 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳 등록, `layoutPage`·`spawnLayout`, 새 콘텐츠 붙이기 | [rules/world.md](rules/world.md) | [analysis/sceneObjects.md](analysis/sceneObjects.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid`, 보이는 구간 모으기 | 없음 | [analysis/culling.md](analysis/culling.md) |
 | 빌보드 일괄 렌더링 | 카메라를 보는 빌보드(별·햇살) 한 번에 그리기, 텍스처 아틀라스 | 없음 | [analysis/billboard.md](analysis/billboard.md) |
 | 프레임 측정 | `lib/frameMeter/`, 왼쪽 위 FPS 표시, `latestFrameStats` | [rules/world.md](rules/world.md) | [analysis/frameMeter.md](analysis/frameMeter.md) |
@@ -42,7 +43,7 @@
 - [../README.md](../README.md): 저장소 소개, 조작, 시작 방법
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트
 - [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기 계획 (2026-12-01, 결정 G1~G5 대기)
-- [plans/objectLayout.md](plans/objectLayout.md): 정적인 오브젝트 배치와 메인 카메라 구도를 콘텐츠별 `layout.json`으로 두기, 그 데이터로 만드는 공용 스폰 구조(`lib/sceneObjects/`, 종류 등록부·스폰기, 엔진 코어가 아닌 `lib/`), 셰이딩 없이 구도만 다루는 별도 배치 조정 앱(같은 저장소의 `layout.html` + Edge 앱 창, `npm run layout`, 자동 저장, 비율 틀), 결정 L1~L9 (2026-12-09 계획)
+- [plans/objectLayout.md](plans/objectLayout.md): 오브젝트 배치 데이터·공용 스폰 구조·별도 배치 조정 앱 계획 (2026-12-09, 결정 L1~L9 확정, 단계 1 완료)
 
 코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md), 타워 뱀 D [analysis/towerSnake.md](analysis/towerSnake.md).
 

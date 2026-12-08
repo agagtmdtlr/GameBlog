@@ -5,7 +5,7 @@ import { normalize, type Vec3 } from '../../../engine/math';
  * three.js를 쓰지 않는 값과 계산만 둔다. 지오메트리는 `renderer.ts`가 이 값으로 만든다.
  *
  * 좌표는 한 변 1인 상자 안(-0.5~0.5)이다. 바닥(다리 끝)이 y = -0.5이고, 정면(+Z)에 창이 있다.
- * 장면 파일의 `size`가 이 상자를 늘린다.
+ * 배치 파일의 `params.size`가 이 상자를 늘린다.
  */
 export const ROCKET_SHAPE = {
   /** 몸통 단면을 나누는 수 */
