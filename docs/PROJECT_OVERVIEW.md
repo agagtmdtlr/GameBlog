@@ -29,6 +29,7 @@
 
 ```bash
 npm run dev      # 개발 서버. 씬·미니 게임 주소에 &edit를 붙이거나 ` 키로 편집기 (analysis/tuningEditor.md)
+npm run edit -- meadow   # 서버 띄우기와 편집기 열기를 한 번에 (워크트리면 미리 보기 자리, --topic <주제>면 워크트리부터)
 npm test         # 단위 테스트 전부
 npm run test:only chess   # 게임·콘텐츠 하나(와 계층 규칙)만. 이름 없이 돌리면 목록을 보여 준다
 npm run build    # 타입 검사 후 dist/ 생성
