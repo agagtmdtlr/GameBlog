@@ -5,6 +5,7 @@
       "title": "행성 산책",
       "added": "2026-11-24",
       "updated": "2026-11-25T22:14",
+      "hidden": true,
       "preview": { "image": "preview/planet" },
       "open": { "scene": "planet" }
     },
@@ -12,6 +13,7 @@
       "title": "색칠 놀이",
       "added": "2026-11-24",
       "updated": "2026-11-29T21:09",
+      "hidden": true,
       "preview": { "image": "preview/coloring" },
       "open": { "game": "coloring" }
     },
@@ -42,6 +44,7 @@
       "title": "룰렛 체스",
       "added": "2026-11-28",
       "updated": "2026-11-28T19:03",
+      "hidden": true,
       "preview": { "image": "preview/chess" },
       "open": { "game": "chess" }
     },
