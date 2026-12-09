@@ -24,7 +24,7 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 ## 콘텐츠는 씬 단위로 관리됩니다
 
-콘텐츠는 엔진 위에서 돌아가는 **씬**(3D 공간)이거나, 혼자 돌아가는 **미니 게임**입니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
+콘텐츠는 엔진 위에서 돌아가는 **씬**(걸어 다니는 3D 공간)이거나, 혼자 돌아가는 **미니 게임**입니다. 엔진(`engine/`)은 범용 게임 엔진이 아니라 이동·시점 조작과 시작·일시 정지를 전제로 한 씬 실행 틀이라, 칸·차례·클릭으로 노는 미니 게임은 그 틀 대신 공용 라이브러리(`lib/`)로 직접 그립니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
 
 ```mermaid
 flowchart LR
@@ -33,16 +33,17 @@ flowchart LR
     main -- "?scene=id" --> scenes["content/index.ts<br/>SCENES"]
     main -- "?game=id" --> games["games/index.ts<br/>GAMES"]
     scenes --> scene["content/&lt;씬&gt;/<br/>SceneDefinition"]
-    scene -- "메시·그림·셰이더<br/>등록" --> engine["engine/<br/>게임 루프 + 렌더러"]
+    scene -- "메시·그림·셰이더<br/>등록" --> engine["engine/<br/>씬 실행 틀 + 렌더러"]
     games --> game["games/&lt;게임&gt;/<br/>GameDefinition"]
     common["content/common/<br/>캐릭터, 카메라"] -.-> scene
-    lib["lib/<br/>공용 셰이더, 기록 저장"] -.-> scene
+    lib["lib/<br/>공용 셰이더, 기록 저장,<br/>게임 화면 뼈대"] -.-> scene
     lib -.-> game
+    lib -.-> engine
 ```
 
 - **필요할 때만 불러오기:** 메인 화면은 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 누를 때 그 코드만 불러옵니다.
 - **엔진은 콘텐츠를 모릅니다:** 씬의 `create(graphics)`가 `Graphics`로 메시, 그림, 셰이더 층을 등록하고, 엔진은 루프를 돌며 받은 것을 그릴 뿐입니다.
-- **폴더끼리 독립:** 씬끼리, 게임끼리 서로 가져다 쓰지 않고, 게임은 엔진을 쓰지 않으며, 엔진은 콘텐츠를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
+- **폴더끼리 독립:** 씬끼리, 게임끼리 서로 가져다 쓰지 않고, 엔진은 콘텐츠를 가져오지 않습니다. 게임은 씬 실행 틀인 엔진 대신 `lib/`을 씁니다: 셰이더·후처리(`shading/`), 기록(`save/`), 튜닝, 화면 뼈대(`gameShell/`: 렌더러·WebGL2 검사·프레임 고리·크기 따라가기). 씬과 게임이 함께 쓸 것은 엔진이 아니라 `lib/`에 둡니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
 - **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `engine/render/`, `lib/shading/`, `graphics/` 폴더에서만 씁니다.
 
 | 폴더 | 담는 것 |
@@ -52,7 +53,7 @@ flowchart LR
 | `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
 | `src/content/common/` | 여러 씬이 함께 쓰는 캐릭터, NPC, 카메라 |
 | `src/games/<게임>/` | 미니 게임 하나: 규칙, 화면, 그리기 |
-| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진(`shading/`), 플레이 기록 저장 |
+| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진(`shading/`), 플레이 기록 저장, 미니 게임 화면 뼈대(`gameShell/`) |
 | `docs/` | 기능별 규칙과 구조 분석 |
 
 **씬 더하기:** `src/content/<씬>/index.ts`에 `SceneDefinition`을 만들고, `src/content/index.ts`의 `SCENES`에 더한 뒤, `src/home/contents.json`에 칸 항목(`"open": { "scene": "<id>" }`)과 미리 보기 그림을 넣습니다. 미니 게임은 `GameDefinition`과 `GAMES`로 같은 방식입니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.

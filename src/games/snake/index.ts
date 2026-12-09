@@ -1,3 +1,4 @@
+import { runFrames, watchSize, whenLeaving } from '../../lib/gameShell';
 import { createRansomCanvas } from '../../lib/ransomText';
 import { openRecordBook, type RecordBook } from '../../lib/save';
 import type { GameDefinition } from '../game';
@@ -9,8 +10,6 @@ import { SnakeGame, type Cell, type Direction } from './snakeGame';
 const TOP_BAR = 64;
 /** 이 거리(CSS px)보다 끌면 그쪽으로 꺾는다. 이어서 끌면 다시 꺾을 수 있다. */
 const SWIPE_STEP = 22;
-/** 한 장면에서 따라잡는 가장 긴 시간 (초). 탭을 오래 비운 뒤 한꺼번에 나아가지 않게 */
-const MAX_FRAME = 0.1;
 
 const ICON_HOME =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg>';
@@ -227,19 +226,10 @@ function startSnake(root: HTMLElement): void {
   const autoPause = () => {
     if (phase === 'run') setPhase('pause');
   };
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) autoPause();
-  });
-  window.addEventListener('blur', autoPause);
+  whenLeaving(autoPause);
+  watchSize(shell, (width, height) => view.resize(width, height, TOP_BAR));
 
-  const layout = () => view.resize(shell.clientWidth, shell.clientHeight, TOP_BAR);
-  layout();
-  new ResizeObserver(layout).observe(shell);
-
-  let last = performance.now();
-  const frame = (now: number) => {
-    const dt = Math.min(MAX_FRAME, (now - last) / 1000);
-    last = now;
+  const frame = (dt: number) => {
     if (phase === 'run') {
       played += dt;
       pending += dt;
@@ -251,10 +241,9 @@ function startSnake(root: HTMLElement): void {
     }
     const alpha = phase === 'over' ? 1 : Math.min(1, pending * game.speed);
     view.render(dt, alpha, game.ticks, phase === 'over' && !game.full);
-    requestAnimationFrame(frame);
   };
   newGame();
-  requestAnimationFrame(frame);
+  runFrames(frame);
 
   // 기록장을 연다. 여는 동안에도 놀 수 있고, 연 뒤의 판부터 남는다.
   void (async () => {

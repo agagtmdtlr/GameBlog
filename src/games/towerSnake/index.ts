@@ -1,3 +1,4 @@
+import { runFrames, watchSize, whenLeaving } from '../../lib/gameShell';
 import { createRansomCanvas } from '../../lib/ransomText';
 import { openRecordBook, type RecordBook } from '../../lib/save';
 import type { GameDefinition } from '../game';
@@ -18,8 +19,6 @@ import { TowerSnakeWorld, type Cell, type Direction, type TowerBox } from './wor
 const TOP_BAR = 64;
 /** 이 거리(CSS px)보다 끌면 그쪽으로 꺾는다. 이어서 끌면 다시 꺾을 수 있다. */
 const SWIPE_STEP = 22;
-/** 한 장면에서 따라잡는 가장 긴 시간 (초) */
-const MAX_FRAME = 0.1;
 
 const ICON_HOME =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg>';
@@ -241,19 +240,10 @@ function startTowerSnake(root: HTMLElement): void {
   const autoPause = () => {
     if (phase === 'run') setPhase('pause');
   };
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) autoPause();
-  });
-  window.addEventListener('blur', autoPause);
+  whenLeaving(autoPause);
+  watchSize(shell, (width, height) => view.resize(width, height, TOP_BAR));
 
-  const layout = () => view.resize(shell.clientWidth, shell.clientHeight, TOP_BAR);
-  layout();
-  new ResizeObserver(layout).observe(shell);
-
-  let last = performance.now();
-  const frame = (now: number) => {
-    const dt = Math.min(MAX_FRAME, (now - last) / 1000);
-    last = now;
+  const frame = (dt: number, now: number) => {
     if (phase === 'run') {
       for (const event of world.update(dt)) {
         if (event.kind === 'blast' || event.kind === 'bolt') {
@@ -284,10 +274,9 @@ function startTowerSnake(root: HTMLElement): void {
     const alpha = phase === 'over' ? 1 : world.alpha;
     view.render(dt, { alpha, invulnerable: world.invulnerable, dead: phase === 'over', towers: world.towers, boxes: world.boxes, enemies: world.enemies, projectiles: world.projectiles });
     minimap.draw(world.body, world.boxes, world.enemies, view.focus, view.visible, world.invulnerable > 0 && Math.sin(now / 25) > 0);
-    requestAnimationFrame(frame);
   };
   newGame();
-  requestAnimationFrame(frame);
+  runFrames(frame);
 
   // 기록장을 연다. 여는 동안에도 놀 수 있고, 연 뒤의 판부터 남는다.
   void (async () => {

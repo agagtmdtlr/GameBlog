@@ -31,6 +31,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { createGameRenderer } from '../../../lib/gameShell/graphics/renderer';
 import { createOutlineMaterial, resolveShading, SURFACE_KINDS } from '../../../lib/shading';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import paintVert from '../shaders/paint.vert?raw';
@@ -263,8 +264,7 @@ export class HouseView {
     canvas: HTMLCanvasElement,
     parts: readonly PaintPart[],
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = createGameRenderer(canvas);
     this.renderer.setClearColor(srgb(PAPER));
     this.renderer.autoClear = false;
     this.camera.rotation.order = 'YXZ';

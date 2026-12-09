@@ -18,6 +18,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createGameRenderer } from '../../../lib/gameShell/graphics/renderer';
 import { createOutlineMaterial, createToonMaterial } from '../../../lib/shading';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GRID, type Cell } from '../snakeGame';
@@ -112,8 +113,7 @@ export class SnakeView {
   private distance = 30;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = createGameRenderer(canvas);
     this.renderer.setClearColor(srgb(PAPER));
     this.camera.rotation.order = 'YXZ';
 
