@@ -124,7 +124,8 @@ export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = ()
     if (!isLocalRequest(req.headers)) return send(res, 403, { error: '로컬 페이지의 요청만 받는다' });
     if (path === INFO_PATH) {
       if (req.method !== 'GET') return send(res, 405, { error: 'GET만 받는다' });
-      return send(res, 200, { root: resolve(root) });
+      // readOnly: 원래 폴더(main) 서버라 저장을 거절한다 (배치 앱이 보기 전용 표시를 띄운다)
+      return send(res, 200, { root: resolve(root), readOnly: branchOf() === 'main' });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'POST만 받는다' });
     if (branchOf() === 'main') return send(res, 409, { error: MAIN_REFUSED });

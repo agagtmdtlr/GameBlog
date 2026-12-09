@@ -30,6 +30,7 @@
 ```bash
 npm run dev      # 개발 서버. 씬·미니 게임 주소에 &edit를 붙이거나 ` 키로 편집기 (analysis/tuningEditor.md)
 npm run edit -- meadow   # 서버 띄우기와 편집기 열기를 한 번에 (워크트리면 미리 보기 자리, --topic <주제>면 워크트리부터)
+npm run layout           # 배치 조정 앱 창 (자리·카메라 구도, 자동 저장. 인자는 edit와 같다)
 npm test         # 단위 테스트 전부
 npm run test:only chess   # 게임·콘텐츠 하나(와 계층 규칙)만. 이름 없이 돌리면 목록을 보여 준다
 npm run build    # 타입 검사 후 dist/ 생성
@@ -52,6 +53,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | `src/home/` | 메인 페이지 ([analysis/home.md](analysis/home.md)) |
 | `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `gridSnake/`(뱀 몸), `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기 ([analysis/tuningEditor.md](analysis/tuningEditor.md)) |
+| `src/layout/`, `layout.html` | 배치 조정 앱, 개발 전용 ([analysis/layoutApp.md](analysis/layoutApp.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 |
 | `assets/` | 리소스 목록 `manifest.json` ([assets/README.md](../assets/README.md)) |
 | `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅, 설정), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sticker/` |

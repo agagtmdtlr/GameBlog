@@ -35,6 +35,7 @@
 | `handheld/layout.ts`, `lcdPaint.ts`, `clockFace.ts` | 파츠 자리·눕힌 각·카메라 거리 계산, 액정 텍스처, 시계 표시 (three.js·DOM 없음) |
 | `handheld/graphics/parts/` | 게임기 파츠 하나에 파일 하나 (케이스, 테두리, 액정, 표시등, 제목, 십자, A·B, SELECT·START, 스피커, 렌즈) |
 | `handheld/graphics/handheldModel.ts`, `handheldView.ts` | 파츠 합치기·누른 곳 찾기 / 렌더러·카메라·빛·책상·소품·스크린 패스·편집 대상 |
+| `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면 만들기(게임기 보기와 배치 앱이 함께 씀) / 배치 앱 등록부 (단색 툰, [layoutApp.md](layoutApp.md)) |
 | `handheld/graphics/desk*.ts`, `woodDesk.ts`, `discPile.ts` | 책상 소품(잡지, 키보드, 디스크 무더기, 탁상 시계, 물컵, 이어폰)과 나무 책상 |
 | `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 해 질 녘 조명·환경 맵, 창 틈새 빛 무늬, 햇빛 그림자 깊이 그림, 먼지, 스크린 패스 체인 |
 | `handheld/cameraLayout.ts` | 카메라 구도 규칙 값 읽기·튜닝 페이지·화면 비율 맞춤 (`layout.json`의 `camera`, GPU 없음) |

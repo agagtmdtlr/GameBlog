@@ -162,9 +162,14 @@ export class EditorPanel {
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
 
+  /** 자동 저장을 기다리는 타이머 */
+  private autoSaveTimer = 0;
+
   constructor(
     private readonly contentId: string | null,
     private readonly onPageChange: (pageId: string | null) => void,
+    /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱, docs/plans/objectLayout.md 5장). 없으면 저장 단추로만 */
+    private readonly autoSave: number | null = null,
   ) {
     this.root.setAttribute('aria-label', '셰이더 편집기');
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
@@ -253,6 +258,7 @@ export class EditorPanel {
     if (tuning) {
       this.unsubscribeAll = tuning.onChange((change) => {
         this.recordChange(change.page, change.key, change.value);
+        this.scheduleAutoSave();
         if (this.applying) return;
         // 저장된 값을 보다가 손으로 고치면 그 값이 새 편집이다.
         if (this.compare) {
@@ -386,7 +392,17 @@ export class EditorPanel {
     this.timer = window.setInterval(() => this.refreshMarks(), 500);
   }
 
+  /** 자동 저장이면 바뀜이 멈춘 뒤 저장한다. 저장된 값을 보는 동안(A/B 비교)에는 하지 않는다 */
+  private scheduleAutoSave(): void {
+    if (this.autoSave === null) return;
+    window.clearTimeout(this.autoSaveTimer);
+    this.autoSaveTimer = window.setTimeout(() => {
+      if (!this.compare && this.tuning && this.tuning.dirtyPages().length > 0) void this.save();
+    }, this.autoSave);
+  }
+
   dispose(): void {
+    window.clearTimeout(this.autoSaveTimer);
     this.objects.dispose();
     window.clearInterval(this.timer);
     this.stopFlash();
