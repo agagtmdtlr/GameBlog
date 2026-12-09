@@ -61,27 +61,28 @@ When you need a shader, don't write a new one per game or scene: first use the s
 
 ## Assets on Cloudflare R2
 
-Images, models and videos are not stored in git. The files live in a **Cloudflare R2** bucket under content-hash names (`<SHA-256>.<ext>`), and git holds only the list that maps each asset name to its file, `assets/manifest.json`.
+Large files such as images, models and videos are not stored in git. Git keeps every past version of a file in its history, so large files would make the repository heavier with every change. Instead, the actual files live in Cloudflare R2, and git holds only **a list of which name points to which file**, `assets/manifest.json`.
+
+```json
+"character": { "file": "deb6ce17…5553.glb", "bytes": 43480, "kind": "model" }
+```
+
+Each file in R2 is named after a hash (SHA-256) of its contents. When the contents change, so does the name, so an uploaded file never changes and browsers can safely cache it for a long time. Code never deals with hashes; it asks by name, as in `assetUrl('character')`.
 
 ```mermaid
 flowchart LR
-    subgraph local["Your PC (nothing uploaded)"]
-        edit["Blender, editor,<br/>assets:build"] --> slot[".assets/local/<br/>local test slot"]
-        slot --> dev["dev server<br/>/__assets/&lt;name&gt;"]
-    end
-    slot -- "assets:promote<br/>(task branch)" --> r2[("Cloudflare R2<br/>&lt;hash&gt;.&lt;ext&gt;")]
-    slot -- "assets:promote" --> manifest["assets/manifest.json<br/>(committed)"]
-    manifest --> site["Deployed site<br/>assetUrl(name)"]
-    r2 -- "public URL" --> site
+    edit["1. Edit<br/>on your PC only"] --> promote["2. Promote<br/>assets:promote"]
+    promote --> r2[("Upload file to R2")]
+    promote --> manifest["Update manifest.json<br/>→ commit"]
+    manifest --> deploy["3. Deploy<br/>read the list, fetch from R2"]
+    r2 --> deploy
 ```
 
-1. **Edit locally:** while you work, changed files stay in a local test slot (`.assets/local/`) and the dev server serves them from there first, then from a local cache, then from R2.
-2. **Promote once:** when the result is final, `npm run assets:promote <name>` on the task branch uploads the file to R2 and updates `assets/manifest.json`, which you commit.
-3. **Deploy:** the built site reads the manifest and loads each asset from the R2 public URL.
+1. **Edit:** nothing is uploaded while you work. Changed files stay in `.assets/local/` on your PC, and the dev server serves them first. However many times you change a file, nothing piles up in R2.
+2. **Promote:** when you are happy with the result, run `npm run assets:promote -- <name>` once on the task branch. The file is uploaded to R2, the list is updated with the new hash, and you commit that list change.
+3. **Deploy:** the built site reads the list and fetches the files from the R2 public URL.
 
-- The R2 access keys live outside the repository; the repository holds only a pointer to the key file.
-- Checks stop a branch that still has unpromoted local files, and a repo test fails if an asset file ends up in git.
-- When two branches change `assets/manifest.json`, a merge driver combines them name by name.
+The upload keys exist only on your PC outside the repository, so uploads happen only from there; the deploy CI builds from the list alone. Checks stop if unpromoted files remain or an asset file ends up in git.
 
 Commands and details: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
 
