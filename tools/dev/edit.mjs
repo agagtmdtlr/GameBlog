@@ -55,7 +55,7 @@ function readContents(root) {
 }
 
 /** 브라우저로 주소 열기. 셸을 거치지 않아 주소의 &가 깨지지 않는다 */
-function openBrowser(url) {
+export function openBrowser(url) {
   const [command, args] =
     process.platform === 'win32'
       ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
@@ -125,13 +125,17 @@ async function plan(options, log) {
   };
 }
 
-export async function editTask({ argv = [], log = console.log } = {}) {
+/**
+ * 편집기(또는 배치 앱)를 연다. `target`을 주면 주소와 여는 방법을 바꾼다 (배치 앱 `tools/dev/layout.mjs`).
+ * `target.url(port, root, id)`: 열 주소, `target.open(url)`: 여는 방법, `target.label`: 알림에 쓸 이름
+ */
+export async function editTask({ argv = [], log = console.log, target = null } = {}) {
   const options = parseArgs(argv);
   const server = await plan(options, log);
-  const url = editUrl(server.port, editQuery(readContents(server.root), options.id));
+  const url = target ? target.url(server.port, server.root, options.id) : editUrl(server.port, editQuery(readContents(server.root), options.id));
   const open = () => {
-    log(`편집기 → ${url}`);
-    if (options.open) openBrowser(url);
+    log(`${target?.label ?? '편집기'} → ${url}`);
+    if (options.open) (target?.open ?? openBrowser)(url);
   };
 
   if (await portInUse(server.port)) {

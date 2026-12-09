@@ -159,8 +159,10 @@ describe('튜닝 저장 미들웨어', () => {
     expect(readFileSync(join(root, file), 'utf8')).toBe(before);
   });
 
-  it('info는 작업 폴더를 알려 준다', async () => {
+  it('info는 작업 폴더와 보기 전용(main)인지 알려 준다', async () => {
     const result = await call(middleware, { method: 'GET', url: '/__tuning/info' });
-    expect(result).toEqual({ status: 200, body: { root } });
+    expect(result).toEqual({ status: 200, body: { root, readOnly: false } });
+    const onMain = createTuningMiddleware(root, () => {}, { branchOf: () => 'main' });
+    expect((await call(onMain, { method: 'GET', url: '/__tuning/info' })).body.readOnly).toBe(true);
   });
 });

@@ -8,6 +8,8 @@
 
 ### 한 줄로 열기 (`npm run edit`)
 
+배치(자리·돌림·크기)와 메인 카메라 구도만 바꿀 때는 자동 저장되는 배치 조정 앱 `npm run layout`이 편하다 ([layoutApp.md](../layoutApp.md)).
+
 아래 1·2단계를 한 명령으로 한다 (`tools/dev/edit.mjs`, 2026-12-08 사용자 요청).
 
 ```powershell
