@@ -2,20 +2,14 @@
 
 **English** | [한국어](README.md)
 
-GameBlog is a blog built as a 3D playground with three.js. Instead of reading posts, you enjoy it by moving and poking at the content on screen.
+A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene or mini game on the main page loads only that content's code and runs it in the browser.
 
-**Visit:** <https://agagtmdtlr.github.io/GameBlog/>
+**Deployed at:** <https://agagtmdtlr.github.io/GameBlog/>
 
-## Main page
-
-When you open the site, you see a main page split into panels like a comic book page. Each panel holds one piece of content; click the one you like to play it right away.
-
-- **Play instantly:** some are 3D spaces you walk around with a character, others are light mini games. Everything is rendered live in the browser and controlled with keyboard, mouse or touch.
-- **Newest first:** the most recently added content takes the first panel. As content grows, empty panels fill up one by one.
-- **Back to main:** every piece of content has a "Main" button that takes you back to the main page.
-- **Saved records:** mini game scores and games in progress are saved in the browser you are using.
-
-Controls differ per content. Please open the site in a browser that supports WebGL2.
+- The main page's panel list is `src/home/contents.json`; entries with the most recent `added` come first.
+- Input: keyboard, mouse and touch.
+- Mini game scores and progress are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
+- Requires a browser with WebGL2 support.
 
 ## Tech stack
 
