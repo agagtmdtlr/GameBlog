@@ -38,3 +38,4 @@
 | 2026-12-09 00:57 | feature/coloring-layout | ddd8bad | success | 정상 | .git/gameblog/landing/feature--coloring-layout-ddd8bad.png |
 | 2026-12-09 01:10 | feature/home-camera-layout | 8f89cdc | success | 정상 | .git/gameblog/landing/feature--home-camera-layout-8f89cdc.png |
 | 2026-12-09 20:42 | feature/layout-app | 3db11d6 | success | 정상 | .git/gameblog/landing/feature--layout-app-3db11d6.png |
+| 2026-12-09 21:11 | feature/layout-app-views | f80fb59 | success | 정상 | .git/gameblog/landing/feature--layout-app-views-f80fb59.png |
