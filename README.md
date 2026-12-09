@@ -1,33 +1,35 @@
 # GameBlog
 
-GameBlog는 three.js로 만든 3D 놀이 공간 블로그입니다. 글을 읽는 대신, 화면 속 콘텐츠를 직접 움직이고 눌러 보면서 즐기는 곳입니다.
+**English** | [한국어](README.ko.md)
 
-**바로 가기:** <https://agagtmdtlr.github.io/GameBlog/>
+GameBlog is a blog built as a 3D playground with three.js. Instead of reading posts, you enjoy it by moving and poking at the content on screen.
 
-## 메인 화면
+**Visit:** <https://agagtmdtlr.github.io/GameBlog/>
 
-사이트에 들어오면 만화책 한 페이지처럼 칸이 나뉜 메인 화면이 보입니다. 칸마다 콘텐츠가 하나씩 들어 있고, 마음에 드는 칸을 누르면 바로 그 콘텐츠를 플레이할 수 있습니다.
+## Main page
 
-- **바로 플레이하는 콘텐츠:** 캐릭터를 움직여 돌아다니는 3D 공간도 있고, 가볍게 즐기는 미니 게임도 있습니다. 모두 브라우저에서 실시간으로 그려지며 키보드, 마우스, 터치로 조작합니다.
-- **새 콘텐츠는 맨 앞에:** 가장 최근에 추가한 콘텐츠가 첫 칸에 놓입니다. 콘텐츠가 늘어나면 빈 칸이 하나씩 채워집니다.
-- **메인으로 돌아가기:** 콘텐츠 안의 "메인으로" 버튼을 누르면 메인 화면으로 돌아옵니다. 3D 공간에서는 시작 화면이나 일시 정지 화면에 이 버튼이 있습니다.
-- **기록 저장:** 미니 게임의 점수와 진행 중이던 판은 지금 쓰는 브라우저에 저장됩니다.
+When you open the site, you see a main page split into panels like a comic book page. Each panel holds one piece of content; click the one you like to play it right away.
 
-조작 방법은 콘텐츠마다 다릅니다. WebGL2를 지원하는 브라우저에서 열어 주세요.
+- **Play instantly:** some are 3D spaces you walk around with a character, others are light mini games. Everything is rendered live in the browser and controlled with keyboard, mouse or touch.
+- **Newest first:** the most recently added content takes the first panel. As content grows, empty panels fill up one by one.
+- **Back to main:** the "Main" button inside a piece of content takes you back to the main page. In 3D spaces it is on the start screen and the pause screen.
+- **Saved records:** mini game scores and games in progress are saved in the browser you are using.
 
-## 기술 구성
+Controls differ per content. Please open the site in a browser that supports WebGL2.
 
-| 항목 | 내용 |
+## Tech stack
+
+| Item | Details |
 |---|---|
-| 렌더링 | [three.js](https://threejs.org/) 0.187 (WebGL2). 조명과 재질은 직접 작성한 GLSL 셰이더로 그립니다. 툰·외곽선·PBR처럼 여러 곳에 쓰는 셰이더는 공용 셰이더 엔진(`src/lib/shading/`)에 두고 먼저 씁니다 |
-| 언어와 도구 | TypeScript, Vite, Vitest |
-| 배포 | `main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 올립니다 |
+| Rendering | [three.js](https://threejs.org/) 0.187 (WebGL2). Lighting and materials are drawn with hand-written GLSL shaders. Shaders used in many places (toon, outline, PBR) live in the shared shading engine (`src/lib/shading/`) and are used first |
+| Language and tools | TypeScript, Vite, Vitest |
+| Deployment | Pushing to `main` makes GitHub Actions run the tests and build, then publish to GitHub Pages |
 
-런타임 의존성은 `three` 하나뿐입니다.
+The only runtime dependency is `three`.
 
-## 시작하기
+## Getting started
 
-Node.js 24(배포 워크플로와 같은 버전)에서 확인했습니다.
+Tested with Node.js 24 (the same version as the deploy workflow).
 
 ```bash
 npm ci
@@ -37,84 +39,85 @@ npm ci
 npm run dev
 ```
 
-| 명령 | 하는 일 |
+| Command | What it does |
 |---|---|
-| `npm run dev` | 개발 서버 실행 |
-| `npm run edit -- <콘텐츠>` | 개발 서버를 띄우고 그 콘텐츠의 편집기를 브라우저로 연다 (예: `meadow`, `snake`, 없으면 메인 페이지) |
-| `npm test` | 단위 테스트 전부 (Vitest) |
-| `npm run test:only <이름>` | 게임·콘텐츠 하나의 테스트만 (아래 "테스트" 참고) |
-| `npm run build` | 타입 검사 후 `dist/`에 빌드 |
-| `npm run preview` | 빌드 결과 미리 보기 |
+| `npm run dev` | Start the dev server |
+| `npm run edit -- <content>` | Start the dev server and open that content's editor in the browser (e.g. `meadow`, `snake`; the main page if omitted) |
+| `npm test` | All unit tests (Vitest) |
+| `npm run test:only <name>` | Tests of one game or content only (see "Tests" below) |
+| `npm run build` | Type-check, then build into `dist/` |
+| `npm run preview` | Preview the build output |
 
-주소에 아무것도 붙이지 않으면 메인 화면이 열립니다. 특정 콘텐츠를 바로 열고 싶다면 주소 뒤에 다음을 붙이세요.
+With nothing appended to the address, the main page opens. To open a specific piece of content directly, append:
 
-- `?scene=<id>`: 3D 공간 (목록은 `src/content/index.ts`)
-- `?game=<id>`: 미니 게임 (목록은 `src/games/index.ts`)
+- `?scene=<id>`: a 3D space (list in `src/content/index.ts`)
+- `?game=<id>`: a mini game (list in `src/games/index.ts`)
 
-3D 공간에서는 브라우저 콘솔에 `window.__game`을 입력해 월드, 카메라, 입력, WebGL 컨텍스트를 살펴볼 수 있습니다.
+In a 3D space, type `window.__game` in the browser console to inspect the world, camera, input and WebGL context.
 
-메인 화면에 콘텐츠를 추가하려면 `src/home/contents.json`에 항목을 하나 추가하고, 미리 보기 그림을 `npm run assets:add -- preview/<이름> <파일>`로 리소스 저장소(R2)에 올리면 됩니다. 리소스는 git에 넣지 않습니다 ([assets/README.md](assets/README.md)). 자세한 방법은 [docs/analysis/home.md](docs/analysis/home.md)를 참고하세요.
+To add content to the main page, add an entry to `src/home/contents.json` and upload its preview image to the asset store (R2) with `npm run assets:add -- preview/<name> <file>`. Assets are not stored in git ([assets/README.md](assets/README.md)). See [docs/analysis/home.md](docs/analysis/home.md) for details.
 
-### 셰이더 편집기
+### Shader editor
 
-콘텐츠 위쪽의 설정 버튼(⚙)을 누르거나 주소 뒤에 `&edit`를 붙이면(예: `http://localhost:25173/?scene=meadow&edit`), 왼쪽에 콘텐츠, 오른쪽에 셰이더 값 패널이 뜹니다. `` ` `` 키로도 열고 닫을 수 있습니다. 값을 바꾸면 바로 화면에 보입니다. **저장**을 누르면 그 콘텐츠 폴더의 `tuning.json`에 쓰입니다. 편집기는 개발 서버 전용이라 배포된 블로그에는 ⚙도 편집기도 없습니다. 실행 방법과 콘텐츠별 주소, 안 될 때 할 일은 [docs/analysis/tuningEditor/run.md](docs/analysis/tuningEditor/run.md)를 참고하세요.
+Click the settings button (⚙) at the top of a piece of content, or append `&edit` to the address (e.g. `http://localhost:25173/?scene=meadow&edit`), to show the content on the left and a shader value panel on the right. The `` ` `` key also toggles it. Changes show up on screen immediately. **Save** writes them to `tuning.json` in that content's folder. The editor is dev-server only, so the deployed blog has neither the ⚙ button nor the editor. For how to run it, per-content addresses and troubleshooting, see [docs/analysis/tuningEditor/run.md](docs/analysis/tuningEditor/run.md).
 
-### 테스트
+### Tests
 
-게임과 콘텐츠는 서로 독립적으로 만들어지므로, 테스트도 폴더별로 나뉘어 있습니다. 고친 곳의 테스트만 돌리면 됩니다.
+Games and content are built independently of each other, so tests are split by folder too. Just run the tests for what you changed.
 
 ```bash
 npm run test:only chess
 ```
 
-| 이름 | 돌리는 테스트 |
+| Name | Tests it runs |
 |---|---|
-| 게임 폴더 이름 (`chess`, `snake` 등) | `src/games/<이름>/`의 테스트 |
-| 콘텐츠 폴더 이름 (`planet`, `meadow`) | `src/content/<이름>/`의 테스트 |
-| `shared` | 여러 곳이 함께 쓰는 코드: `engine/`, `lib/`, `home/`, `content/common/` |
+| Game folder name (`chess`, `snake`, ...) | Tests in `src/games/<name>/` |
+| Content folder name (`planet`, `meadow`) | Tests in `src/content/<name>/` |
+| `shared` | Code shared by many places: `engine/`, `lib/`, `home/`, `content/common/` |
 
-- 어떤 이름을 골라도 구조 규칙 테스트(`src/layers.test.ts`, 게임끼리 서로 가져다 쓰지 않는지 등)가 함께 돕니다.
-- 이름은 여러 개를 줄 수 있습니다 (`npm run test:only snake game2048`). 이름 없이 실행하거나 없는 이름을 주면 쓸 수 있는 목록을 보여 줍니다.
-- 게임 폴더를 새로 만들면 같은 이름의 테스트 묶음이 저절로 생깁니다.
-- 여러 곳에 걸친 변경이나 테스트 설정을 바꿨을 때는 `npm test`로 전부 돌립니다. 배포 워크플로도 전부 돌립니다.
+- Whatever name you pick, the structure rule tests (`src/layers.test.ts`, e.g. games must not import each other) run too.
+- You can pass several names (`npm run test:only snake game2048`). Running with no name or an unknown name lists the available ones.
+- Creating a new game folder automatically creates a test group of the same name.
+- For changes across many places or changes to the test setup, run everything with `npm test`. The deploy workflow runs everything as well.
 
-## 폴더 구조
+## Folder structure
 
 ```
 src/
-├─ main.ts        진입점: 주소에 따라 메인 화면, 3D 공간, 미니 게임 중 하나를 엽니다
-├─ home/          메인 화면: 칸 배치, 칸에 넣을 콘텐츠 목록(contents.json), 미리 보기 그림
-├─ engine/        코어 엔진: 게임 루프, 씬 정의, three.js 렌더러와 툰·빌보드 셰이더, 입력, 수학, 물리, 화면 안내
-├─ content/       엔진 위에서 돌아가는 3D 공간(씬)
-│  ├─ index.ts    씬 목록
-│  ├─ common/     여러 씬이 함께 쓰는 캐릭터, NPC, 카메라
-│  └─ <씬>/       씬별 월드, 오브젝트, 그래픽 등록, GLSL, 그림
-├─ games/         엔진 없이 돌아가는 미니 게임
-│  ├─ index.ts    게임 목록
-│  └─ <게임>/     게임별 규칙, 화면, 그리기
-└─ lib/           여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진(shading/), 플레이 기록 저장, 오려 붙인 글자 제목 등
-docs/             구조 분석과 규칙 문서
+├─ main.ts        Entry point: opens the main page, a 3D space or a mini game depending on the address
+├─ home/          Main page: panel layout, content list for the panels (contents.json), preview images
+├─ engine/        Core engine: game loop, scene definition, three.js renderer with toon/billboard shaders, input, math, physics, on-screen hints
+├─ content/       3D spaces (scenes) running on the engine
+│  ├─ index.ts    Scene list
+│  ├─ common/     Character, NPCs and camera shared by scenes
+│  └─ <scene>/    Per-scene world, objects, graphics registration, GLSL, images
+├─ games/         Mini games running without the engine
+│  ├─ index.ts    Game list
+│  └─ <game>/     Per-game rules, screens, drawing
+└─ lib/           Code shared by many pieces of content: shared shading engine (shading/), play record storage, cut-out letter titles, etc.
+docs/             Architecture analysis and rule documents
 ```
 
-메인 화면은 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 누를 때 필요한 코드만 불러옵니다. 엔진은 콘텐츠를 알지 못하며, 각 씬이 `Graphics`로 메시, 그림, 셰이더 층을 등록합니다. three.js는 `engine/render/`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠·게임의 `graphics/`에서만 쓰고, 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않으므로 브라우저 없이도 테스트할 수 있습니다. 자세한 구조는 [docs/analysis/architecture.md](docs/analysis/architecture.md)에 정리되어 있습니다.
+The main page loads no engine or game code up front; only the code needed is loaded when you click a piece of content. The engine knows nothing about content; each scene registers its meshes, images and shader layers through `Graphics`. three.js is used only in `engine/render/`, the shared shading engine (`lib/shading/`) and the `graphics/` folders of content and games. World and object state do not depend on the GPU or DOM, so they can be tested without a browser. The full architecture is described in [docs/analysis/architecture.md](docs/analysis/architecture.md).
 
-셰이더가 필요하면 게임·씬마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
+When you need a shader, don't write a new one per game or scene: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
 
-## 문서
+## Documents
 
-| 문서 | 내용 |
+Documents other than this README are written in Korean.
+
+| Document | Contents |
 |---|---|
-| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트 |
-| [docs/README.md](docs/README.md) | 기능별 규칙(`rules/`)과 구조 분석(`analysis/`) 색인 |
-| [CLAUDE.md](CLAUDE.md) | 작업 전 문서 확인 절차, 브랜치와 커밋 규칙 |
+| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Concept, tech, commands, folder map, test projects |
+| [docs/README.md](docs/README.md) | Index of per-feature rules (`rules/`) and architecture analysis (`analysis/`) |
+| [CLAUDE.md](CLAUDE.md) | How to check documents before work, branch and commit rules |
 
-기능을 고치기 전에 `docs/README.md`에서 그 기능의 규칙과 분석 문서를 먼저 확인해 주세요.
+Before changing a feature, please check its rule and analysis documents in `docs/README.md` first.
 
-## 작업 방식
+## Workflow
 
-여러 작업이 이 저장소를 함께 쓰기 때문에 `main`에서 직접 작업하지 않습니다. 자세한 절차는 [CLAUDE.md](CLAUDE.md)에 있습니다.
+Several tasks share this repository at once, so nobody works on `main` directly; work goes through the merge queue tools (`npm run task:*`). See [CLAUDE.md](CLAUDE.md) and [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md) for the full procedure.
 
-1. 최신 `main`에서 `feature/<주제>`, `fix/<주제>`, `docs/<주제>` 브랜치를 별도 worktree로 만듭니다.
-2. 바꾼 파일만 골라서 커밋합니다.
-3. 고친 곳의 테스트(`npm run test:only <이름>`, 여러 곳이면 `npm test`)와 `npm run build`를 통과시킨 뒤 `main`에 `--no-ff`로 병합하고 푸시합니다.
-4. worktree와 작업 브랜치를 지웁니다.
+1. `npm run task:start -- <feature|fix|docs>/<topic>` creates a task branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`).
+2. Make your changes in that worktree and commit only the files you changed.
+3. `npm run task:enqueue` puts the branch in the merge queue. The landing agent rebases, runs the checks (tests and build) and pushes to `main`.

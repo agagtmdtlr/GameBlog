@@ -42,7 +42,7 @@
 
 ## 프로젝트 전체
 
-- [../README.md](../README.md): 저장소 소개, 조작, 시작 방법
+- [../README.md](../README.md) (영문), [../README.ko.md](../README.ko.md) (한국어): 저장소 소개, 조작, 시작 방법. 한쪽을 고치면 다른 쪽도 같이 고친다
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트
 - [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기 계획 (2026-12-01, 결정 G1~G5 대기)
 
