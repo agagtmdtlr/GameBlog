@@ -12,5 +12,3 @@ r2-keys-path.local
 .env
 .env.*
 !.env.example
-# 랜딩 에이전트가 스크린샷을 찍을 주소. 세션이 워크트리에 써 둔다 (tools/git/agent.mjs)
-.landing.json

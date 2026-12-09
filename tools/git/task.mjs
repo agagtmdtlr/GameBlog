@@ -139,7 +139,7 @@ function syncModules(ctx, log) {
 
 // ---------- start ----------
 
-export function startTask({ branch, cwd = process.cwd(), now = Date.now(), log = console.log } = {}) {
+export function startTask({ branch, cwd = process.cwd(), now = Date.now(), deploy = latestDeploy, log = console.log } = {}) {
   if (!branch || !BRANCH_PATTERN.test(branch)) fail('사용법: npm run task:start -- <feature|fix|docs>/<주제> (주제는 소문자·숫자·-)');
   const mainRoot = mainRootOf(cwd);
   const dir = stateDir(mainRoot);
@@ -160,8 +160,43 @@ export function startTask({ branch, cwd = process.cwd(), now = Date.now(), log =
     tasks[branch] = { path, startedAt: now };
   });
   log(`${branch} → ${path}${linked ? ' (node_modules 정션)' : ''}`);
-  log('워크트리 경로에서 고치고 경로를 골라 커밋한 뒤 npm run task:enqueue (백그라운드로, 반영 결과까지 기다린다)');
+  const line = deployLine(deploy(mainRoot));
+  if (line?.startsWith('알림:')) log(line);
+  log('워크트리 경로에서 고치고 경로를 골라 커밋한 뒤 npm run task:enqueue (백그라운드로, push까지 기다린다)');
   return { path, branch };
+}
+
+// ---------- 최근 배포 ----------
+
+/** 배포 워크플로 파일 (.github/workflows/) */
+export const DEPLOY_WORKFLOW = 'deploy.yml';
+
+/**
+ * main의 가장 새 배포 워크플로: { sha, status, conclusion, url } | null (gh가 없거나 원격이 GitHub이 아니면).
+ * 반영은 push에서 끝나므로(랜딩 에이전트는 배포를 기다리지 않는다) 배포 실패는 status·start가 이것으로 알린다.
+ */
+export function latestDeploy(mainRoot) {
+  if (!/github\.com/.test(tryGit(['remote', 'get-url', 'origin'], mainRoot) ?? '')) return null;
+  const list = spawnSync('gh', ['run', 'list', '--workflow', DEPLOY_WORKFLOW, '--branch', 'main', '-L', '1', '--json', 'headSha,status,conclusion,url'], {
+    cwd: mainRoot,
+    encoding: 'utf8',
+  });
+  if (list.error || list.status !== 0) return null;
+  try {
+    const run = JSON.parse(list.stdout || '[]')[0];
+    return run ? { sha: run.headSha, status: run.status, conclusion: run.conclusion, url: run.url } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 최근 배포 한 줄. 실패면 '알림:'으로 시작한다 */
+export function deployLine(run) {
+  if (!run) return null;
+  const sha = run.sha?.slice(0, 7);
+  if (run.status !== 'completed') return `최근 배포: ${sha} 진행 중 (${run.url})`;
+  if (run.conclusion === 'success') return `최근 배포: ${sha} success`;
+  return `알림: 최근 배포가 ${run.conclusion}입니다 (${sha}, ${run.url}). 사용자에게 알린다`;
 }
 
 // ---------- sync ----------
@@ -515,7 +550,7 @@ export function overlayTask({ cwd = process.cwd(), argv = [], log = console.log 
 
 // ---------- status ----------
 
-export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, log = console.log } = {}) {
+export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, deploy = latestDeploy, log = console.log } = {}) {
   const mainRoot = mainRootOf(cwd);
   const dir = stateDir(mainRoot);
   const tasks = readTasks(dir);
@@ -538,6 +573,8 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, l
   const results = readResults(dir).slice(0, 5);
   if (results.length > 0) log('최근 랜딩 결과:');
   for (const result of results) log(`  ${result.branch}  ${result.status}  ${new Date(result.at).toLocaleString()}  ${result.message}`);
+  const line = deployLine(deploy(mainRoot));
+  if (line) log(line);
   const owner = readPreview(dir);
   if (!owner) log(`미리 보기 자리 (${PREVIEW_PORT}): 비었음`);
   else {

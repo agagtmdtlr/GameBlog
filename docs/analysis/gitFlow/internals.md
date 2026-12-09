@@ -7,8 +7,8 @@
 | 파일 | 역할 |
 |---|---|
 | `tools/git/task.mjs` | 명령 (`start`, `sync`, `check`, `enqueue`(=`land`), `preview`, `overlay`, `status`, `drop`), 병합·push(`mergeAndPush`), 정리 |
-| `tools/git/agent.mjs` | 랜딩 에이전트: 대기열 넣기·비우기(`enqueueTask`), rebase와 `.md` 덧붙이기 충돌 풀기, 배포 기다리기(`gh`), 사이트 스크린샷(Playwright), 잠금 밖 반영 확인(`verifyLanding`), git 밖 랜딩 기록 |
-| `docs/landing-log.md` | 2026-12-09까지의 랜딩 기록 (더는 덧붙이지 않는다. 그 뒤는 `.git/gameblog/landing/log.md`) |
+| `tools/git/agent.mjs` | 랜딩 에이전트: 대기열 넣기·비우기(`enqueueTask`), rebase와 `.md` 덧붙이기 충돌 풀기, 잠금 넘기기 |
+| `docs/landing-log.md` | 2026-12-09까지의 랜딩 기록 (더는 덧붙이지 않는다, M19) |
 | `tools/git/state.mjs` | 경로(원래 폴더, 공용 폴더, `-wt` 폴더), 브랜치 이름 꼴(`feature\|fix\|docs/<소문자-숫자>`), 잠금, 번호표, 작업 목록, 통과 기록, 미리 보기 자리 |
 | `tools/git/scope.mjs` | 바뀐 파일 → 테스트 범위, 다시 테스트 생략 규칙 (M4) |
 | `tools/git/overlay.mjs` | 세션별 로컬 기록 (`run`, `promote`), 대상 표(`TARGETS`, 지금은 `launch`) |
@@ -28,9 +28,9 @@
 
 ```
 lock                  랜딩 에이전트 잠금 { pid, branch, at }. 에이전트가 단계마다 at을 고친다. 죽은 pid·30분 안 움직인 잠금은 치운다
-land-queue.json       랜딩 대기열 [{ branch, path, since, seen }]. 시간이 지나도 버리지 않는다
-results/<브랜치>.json 랜딩 결과 { branch, status, message, merge, deploy, site, pages, screenshots, resolved, at }
-landing/              배포된 사이트 스크린샷 <브랜치>-<병합 커밋>.png
+land-queue.json       랜딩 대기열 [{ branch, path, wait, since, seen }]. 시간이 지나도 버리지 않는다
+results/<브랜치>.json 랜딩 결과 { branch, status, message, merge, resolved, at }
+landing/              2026-12-09까지 찍던 배포된 사이트 스크린샷 (지워도 된다)
 site.json             배포된 사이트 주소 (gh api로 한 번 묻고 둔다)
 tasks.json            진행 중인 작업 { <브랜치>: { path, startedAt } }
 checks/<브랜치>.json  check 통과 기록 { head, main, files, plan, at }
@@ -104,4 +104,4 @@ cleanup.log           따로 떨어진 정리의 결과
 
 ## 테스트
 
-`gitflow` 프로젝트: `state.test.mjs`(이름 꼴, 잠금 다툼·죽은 pid·오래된 잠금, 번호표, 자리), `scope.test.mjs`(범위 사례), `overlay.test.mjs`(겹쳐 쓰기 차례, `promote`가 워크트리 파일만 고침), `mergeLaunch.test.mjs`(이름별 병합, git이 부르는 꼴), `guardTool.test.mjs`(막을 것·둘 것 사례 표), `hooks.test.mjs`(임시 저장소에서 두 훅), `task.test.mjs`(임시 저장소 + 맨 원격: start, check 범위·실패, sync 충돌, 원래 폴더 변경 겹침, 도구 밖 커밋 따라잡기, 미리 보기 자리, drop), `agent.test.mjs`(임시 저장소 + 맨 원격, 실행기·`gh`·Playwright는 가짜: 문서 색인에 같은 자리 덧붙이기로 부딪힌 두 브랜치를 자동으로 풀어 차례로 반영, 같은 코드 줄을 바꾼 두 브랜치는 뒤의 것을 되돌리고 양쪽 요약, 잠금을 쥔 에이전트가 있을 때 넣기만 하고 다음 에이전트가 비우기, check 실패면 push 안 함, 사이트 문제는 되돌리지 않고 기록, 직렬 테스트 인자, 배포·사이트 주소, 랜딩 기록 줄). 진짜 `gh`·Playwright 길은 2026-12-05에 배포된 사이트에 읽기만 해서 확인했다. `shared`: `tools/dev/slot.test.mjs`, `tools/dev/namespace.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`(main 거절).
+`gitflow` 프로젝트: `state.test.mjs`(이름 꼴, 잠금 다툼·죽은 pid·오래된 잠금, 번호표, 자리), `scope.test.mjs`(범위 사례), `overlay.test.mjs`(겹쳐 쓰기 차례, `promote`가 워크트리 파일만 고침), `mergeLaunch.test.mjs`(이름별 병합, git이 부르는 꼴), `guardTool.test.mjs`(막을 것·둘 것 사례 표), `hooks.test.mjs`(임시 저장소에서 두 훅), `task.test.mjs`(임시 저장소 + 맨 원격: start, check 범위·실패, sync 충돌, 원래 폴더 변경 겹침, 도구 밖 커밋 따라잡기, 미리 보기 자리, drop), `agent.test.mjs`(임시 저장소 + 맨 원격, 실행기는 가짜: 문서 색인에 같은 자리 덧붙이기로 부딪힌 두 브랜치를 자동으로 풀어 차례로 반영, 같은 코드 줄을 바꾼 두 브랜치는 뒤의 것을 되돌리고 양쪽 요약, 잠금을 쥔 에이전트가 있을 때 넣기만 하고 다음 에이전트가 비우기, 세션 check 재사용, 기다리는 뒤 차례에 잠금 넘기기, check 실패면 push 안 함, 병렬 테스트·문서만이면 빌드 생략). `task.test.mjs`는 최근 배포 알림 문구도 본다. `shared`: `tools/dev/slot.test.mjs`, `tools/dev/namespace.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`(main 거절).

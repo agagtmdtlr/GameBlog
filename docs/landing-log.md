@@ -2,7 +2,7 @@
 
 랜딩 에이전트(`npm run task:enqueue`, [analysis/gitFlow.md](analysis/gitFlow.md) "랜딩 에이전트")가 main에 반영할 때마다 한 줄을 덧붙인다. 스크린샷은 git 밖(원래 폴더의 `.git/gameblog/landing/`)에 있다.
 
-2026-12-09부터는 덧붙이지 않는다. 기록 커밋·push가 잠금을 붙잡아 대기를 늘려서, 같은 꼴의 기록을 git 밖 `.git/gameblog/landing/log.md`에 적는다 ([analysis/gitFlow/landing.md](analysis/gitFlow/landing.md)). 반영 시각과 커밋은 `git log --first-parent --merges main`에도 있다.
+2026-12-09부터는 덧붙이지 않는다. 랜딩은 push에서 끝나고 배포 뒤 확인을 없앴다 ([analysis/gitFlow/landing.md](analysis/gitFlow/landing.md) "배포 뒤 확인을 두지 않는 까닭"). 반영 시각과 커밋은 `git log --first-parent --merges main`에 있다.
 
 | 시각 | 브랜치 | 커밋 | 배포(CI) | 사이트 | 스크린샷 |
 |---|---|---|---|---|---|
