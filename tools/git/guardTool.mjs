@@ -10,6 +10,8 @@
 // - 원래 폴더 안 파일의 Edit·Write (`.assets/local/@<브랜치>/`는 제외)
 // - 어느 워크트리에서든 `.claude/launch.json`의 Edit·Write (세션별 설정은 npm run task:overlay)
 // - 미리 보기 자리: preview_start 앞 확인, preview_stop 뒤 돌려주기 (guardPreview.mjs, PostToolUse로도 부른다)
+// 클라우드 세션(CLAUDE_CODE_REMOTE=true)은 받은 저장소 하나에서 혼자 일하고 PR로 반영한다 (docs/analysis/gitFlow/cloud.md).
+// 거기서는 원래 폴더·워크트리·미리 보기 자리 규칙을 두지 않고, 열쇠 변수·`git add -A`·main을 향한 push만 막는다.
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -19,6 +21,10 @@ const MAIN_GIT = new Set(['checkout', 'switch', 'restore', 'merge', 'rebase', 'r
 const NPM_CHANGE = new Set(['install', 'i', 'add', 'ci', 'uninstall', 'remove', 'rm', 'un', 'update', 'up', 'upgrade']);
 const START = '작업은 작업 브랜치 워크트리에서 합니다: npm run task:start <feature|fix|docs/주제> (docs/analysis/gitFlow.md)';
 const ENQUEUE = 'main 반영은 랜딩 에이전트가 합니다: 작업 워크트리에서 npm run task:enqueue (docs/analysis/gitFlow.md "랜딩 에이전트")';
+const CLOUD_PR = '클라우드 세션은 main에 push하지 않고 작업 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합합니다 (docs/analysis/gitFlow/cloud.md)';
+
+/** 클라우드 세션(Claude Code on the web)인지 */
+export const isCloud = (env = process.env) => env.CLAUDE_CODE_REMOTE === 'true';
 
 /**
  * git push 낱말(하위 명령 뒤)이 원격 main을 바꾸는지. `--all`·`--mirror`, 대상이 main인 refspec(`main`, `x:main`, `+HEAD:refs/heads/main`, `:main`).
@@ -105,7 +111,10 @@ function parseGit(words, cwd) {
  * `mainRoot`는 원래 폴더, `isJunction(path)`는 그 경로가 연결(junction·심볼릭 링크)인지.
  */
 export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = process.cwd() }, { mainRoot, isJunction = defaultIsJunction, env = process.env }) {
-  const inMain = (path) => mainRoot && isInside(mainRoot, path);
+  const cloud = isCloud(env);
+  // 클라우드에서는 받은 저장소가 곧 작업 자리다: 원래 폴더 규칙을 두지 않는다.
+  const inMain = (path) => !cloud && mainRoot && isInside(mainRoot, path);
+  if (cloud && tool !== 'Bash' && tool !== 'PowerShell') return null;
   if (tool === 'Edit' || tool === 'Write' || tool === 'NotebookEdit' || tool === 'MultiEdit') {
     const file = input.file_path ?? input.notebook_path;
     if (!file || !mainRoot) return null;
@@ -142,7 +151,7 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
         return `원래 폴더(main)에서 git ${sub}는 하지 않습니다 (다른 세션이 쓰는 폴더입니다). ${ENQUEUE}. ${START}`;
       }
       if (sub === 'push' && pushTargetsMain(rest) && env.LANDING_AGENT !== '1') {
-        return `기능 워크트리 세션은 main에 push하지 않습니다 (git push ${rest.join(' ')}). ${ENQUEUE}`;
+        return cloud ? `${CLOUD_PR} (git push ${rest.join(' ')})` : `기능 워크트리 세션은 main에 push하지 않습니다 (git push ${rest.join(' ')}). ${ENQUEUE}`;
       }
       if (sub === 'worktree' && rest[0] === 'remove') {
         const target = rest.slice(1).find((word) => !word.startsWith('-'));
@@ -189,7 +198,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   const cwd = payload.cwd || process.cwd();
   const mainRoot = mainRootFor(cwd) ?? (process.env.CLAUDE_PROJECT_DIR ? mainRootFor(process.env.CLAUDE_PROJECT_DIR) : null);
-  if (/preview_(start|stop)$/.test(String(payload.tool_name ?? ''))) {
+  if (/preview_(start|stop)$/.test(String(payload.tool_name ?? '')) && !isCloud()) {
     // guardPreview가 이 파일을 불러 쓰므로 최상위 await 없이 부른다 (순환 import가 멈추지 않게).
     import('./guardPreview.mjs')
       .then(({ handlePreviewHook }) => handlePreviewHook(payload, mainRoot))
