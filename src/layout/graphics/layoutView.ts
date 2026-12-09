@@ -1,21 +1,48 @@
-import { AmbientLight, Color, DirectionalLight, Matrix4, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import { AmbientLight, Color, DirectionalLight, Matrix4, PerspectiveCamera, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 import { defineEditScene, type CameraPose } from '../../lib/editable';
 import type { LayoutSceneView } from '../contents';
+import { RATIOS, clipToRect, guideLines, planPose, stripCells, type Rect } from '../frames';
 
-/** 자유 카메라의 가장 먼 거리 */
+/** 자유 카메라·평면도의 가장 먼 거리 */
 const FAR = 200;
+/** 바탕색 (sRGB) */
+const PAPER = 0xf4f1ea;
+/** 비율 띠의 바탕색 */
+const STRIP = 0xdcd7cc;
+
+/** 배치 앱 화면의 단추들 */
+export interface LayoutViewControls {
+  /** 평면도(위에서 내려다보기)를 켜고 끈다. 켜졌는지 돌려준다 */
+  togglePlan(): boolean;
+  /** 구도 안내선을 켜고 끈다. 켜졌는지 돌려준다 */
+  toggleGuides(): boolean;
+  dispose(): void;
+}
 
 /**
  * 배치 앱의 그리기 (docs/analysis/layoutApp.md): 콘텐츠 등록부가 만든 가벼운 장면을 그리고 편집 장면으로 올린다.
- * 콘텐츠 카메라는 등록부의 구도(화면 비율 맞춤)이고, 편집기 자유 카메라를 받으면 그 자리로 그린다. 빛은 위 앞에서 오는 하나와 고른 둘레빛뿐이다.
+ *
+ * - **작업 화면(위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 구도 차례다.
+ * - **비율 띠(아래):** 16:9 가로·세로 폰·태블릿의 콘텐츠 카메라 구도를 작게 나란히 그린다 (같은 구도 규칙, 비율마다 다시 맞춤).
+ * - **안내선:** 콘텐츠 구도로 볼 때 삼분할 선·안전 여백·가운데 표시(메인 페이지는 게임기 액정 가운데 ✕)를 겹친다.
+ *
+ * 빛은 위 앞에서 오는 하나와 고른 둘레빛뿐이다. 손에 든 카메라의 흔들림·확대(overscan)는 넣지 않는다.
  */
-export function createLayoutView(container: HTMLElement, content: string, view: LayoutSceneView): () => void {
+export function createLayoutView(container: HTMLElement, content: string, view: LayoutSceneView): LayoutViewControls {
+  const work = layer(container, 'layout-work');
+  const strip = layer(container, 'layout-strip');
+
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  container.append(renderer.domElement);
+  work.append(renderer.domElement);
+  const stripRenderer = new WebGLRenderer({ antialias: true });
+  stripRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  strip.append(stripRenderer.domElement);
+  const workGuides = overlay(work);
+  const stripGuides = overlay(strip);
 
   const scene = new Scene();
-  scene.background = new Color(0xf4f1ea);
+  scene.background = new Color(PAPER);
   scene.add(view.root);
   scene.add(new AmbientLight(0xffffff, 1.4));
   const sun = new DirectionalLight(0xffffff, 1.6);
@@ -23,41 +50,129 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
   scene.add(sun);
 
   const camera = new PerspectiveCamera(30, 1, 0.01, FAR);
-  const rest = { position: new Vector3(), target: new Vector3() };
+  const ratioCamera = new PerspectiveCamera(30, 1, 0.01, FAR);
   let editorPose: CameraPose | null = null;
+  let plan = false;
+  let guides = true;
 
-  const frame = () => {
-    const framed = view.frame(camera.aspect);
-    camera.fov = framed.fovY;
-    rest.position.set(...framed.position);
-    rest.target.set(...framed.target);
-    camera.updateProjectionMatrix();
-    placeCamera();
+  /** 콘텐츠 구도로 카메라를 놓는다 */
+  const compose = (target: PerspectiveCamera) => {
+    const framed = view.frame(target.aspect);
+    target.fov = framed.fovY;
+    target.up.set(0, 1, 0);
+    target.position.set(...framed.position);
+    target.lookAt(...framed.target);
+    target.updateProjectionMatrix();
+    target.updateMatrixWorld();
   };
+  /** 작업 화면 카메라: 자유 카메라 > 평면도 > 콘텐츠 구도 */
   const placeCamera = () => {
+    compose(camera);
     if (editorPose) {
       camera.position.set(...editorPose.position);
       camera.quaternion.set(...editorPose.orientation);
-    } else {
-      camera.position.copy(rest.position);
-      camera.lookAt(rest.target);
+    } else if (plan) {
+      const pose = planPose(view.plan(), (camera.fov * Math.PI) / 180);
+      camera.position.set(...pose.position);
+      camera.up.set(...pose.up);
+      camera.lookAt(...pose.target);
     }
     camera.updateMatrixWorld();
   };
+  /** 콘텐츠 구도로 보고 있는지 (작업 화면의 안내선은 그때만) */
+  const composing = () => !editorPose && !plan;
+
+  let cells: Rect[] = [];
   const resize = () => {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
-    if (!width || !height) return;
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    const size = renderer.getDrawingBufferSize(new Vector2());
-    view.resize(size.x, size.y);
-    frame();
+    const width = work.clientWidth;
+    const height = work.clientHeight;
+    if (width && height) {
+      renderer.setSize(width, height, false);
+      sizeOverlay(workGuides, width, height);
+      camera.aspect = width / height;
+      const size = renderer.getDrawingBufferSize(new Vector2());
+      view.resize(size.x, size.y);
+    }
+    const stripWidth = strip.clientWidth;
+    const stripHeight = strip.clientHeight;
+    if (stripWidth && stripHeight) {
+      stripRenderer.setSize(stripWidth, stripHeight, false);
+      sizeOverlay(stripGuides, stripWidth, stripHeight);
+      cells = stripCells(stripWidth, stripHeight, RATIOS.map((r) => r.aspect));
+    }
+    placeCamera();
+  };
+
+  const clip = new Vector4();
+  const focusPoint = (target: PerspectiveCamera, rect: Rect) => {
+    const [x, y, z] = view.focus();
+    clip.set(x, y, z, 1).applyMatrix4(target.matrixWorldInverse).applyMatrix4(target.projectionMatrix);
+    return clipToRect([clip.x, clip.y, clip.z, clip.w], rect);
+  };
+  const drawGuides = (context: CanvasRenderingContext2D, rect: Rect, target: PerspectiveCamera) => {
+    const { thirds, safe } = guideLines(rect);
+    context.save();
+    context.strokeStyle = 'rgba(40, 38, 44, 0.45)';
+    context.lineWidth = 1;
+    context.setLineDash([4, 4]);
+    for (const [x1, y1, x2, y2] of thirds) {
+      context.beginPath();
+      context.moveTo(x1, y1);
+      context.lineTo(x2, y2);
+      context.stroke();
+    }
+    context.strokeStyle = 'rgba(192, 57, 43, 0.6)';
+    context.setLineDash([]);
+    context.strokeRect(safe.x, safe.y, safe.width, safe.height);
+    const focus = focusPoint(target, rect);
+    if (focus) {
+      const [fx, fy] = focus;
+      const r = Math.max(4, Math.min(rect.width, rect.height) * 0.03);
+      context.strokeStyle = 'rgba(192, 57, 43, 0.9)';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(fx - r, fy - r);
+      context.lineTo(fx + r, fy + r);
+      context.moveTo(fx + r, fy - r);
+      context.lineTo(fx - r, fy + r);
+      context.stroke();
+    }
+    context.restore();
+  };
+
+  const drawStrip = () => {
+    const height = strip.clientHeight;
+    stripRenderer.setScissorTest(false);
+    stripRenderer.setClearColor(STRIP);
+    stripRenderer.clear();
+    stripRenderer.setScissorTest(true);
+    const context = stripGuides.getContext('2d')!;
+    context.clearRect(0, 0, strip.clientWidth, height);
+    context.font = '12px system-ui, sans-serif';
+    context.fillStyle = '#3a3640';
+    cells.forEach((cell, i) => {
+      if (cell.width < 2 || cell.height < 2) return;
+      // three.js 뷰포트는 아래에서 위로 잰다 (CSS 픽셀)
+      const y = height - cell.y - cell.height;
+      stripRenderer.setViewport(cell.x, y, cell.width, cell.height);
+      stripRenderer.setScissor(cell.x, y, cell.width, cell.height);
+      ratioCamera.aspect = cell.width / cell.height;
+      compose(ratioCamera);
+      stripRenderer.render(scene, ratioCamera);
+      // 좁은 틀(세로 폰)은 이름을 틀 너비에 맞춰 줄인다
+      context.fillText(RATIOS[i].label, cell.x, cell.y - 5, cell.width);
+      if (guides) drawGuides(context, cell, ratioCamera);
+    });
   };
 
   let raf = 0;
   const tick = () => {
+    if (editorPose) placeCamera();
     renderer.render(scene, camera);
+    const context = workGuides.getContext('2d')!;
+    context.clearRect(0, 0, work.clientWidth, work.clientHeight);
+    if (guides && composing()) drawGuides(context, { x: 0, y: 0, width: work.clientWidth, height: work.clientHeight }, camera);
+    drawStrip();
     raf = requestAnimationFrame(tick);
   };
 
@@ -68,9 +183,10 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
     viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
     objects: () => view.editables,
     camera: {
+      // 자유 카메라는 지금 보는 자리(콘텐츠 구도나 평면도)에서 시작한다
       current: () => {
-        const forward = rest.target.clone().sub(rest.position).normalize();
-        return { position: rest.position.toArray(), forward: forward.toArray() };
+        const forward = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        return { position: camera.position.toArray(), forward: forward.toArray() };
       },
       override: (pose) => {
         editorPose = pose;
@@ -79,19 +195,55 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
       fovY: () => (camera.fov * Math.PI) / 180,
     },
   });
-  const stopFollowing = view.follow(() => {}, frame);
+  const stopFollowing = view.follow(() => {}, placeCamera);
   const observer = new ResizeObserver(resize);
-  observer.observe(container);
+  observer.observe(work);
+  observer.observe(strip);
   resize();
   tick();
 
-  return () => {
-    cancelAnimationFrame(raf);
-    observer.disconnect();
-    stopFollowing();
-    stopEditing();
-    view.dispose();
-    renderer.dispose();
-    renderer.domElement.remove();
+  return {
+    togglePlan() {
+      plan = !plan;
+      placeCamera();
+      return plan;
+    },
+    toggleGuides() {
+      guides = !guides;
+      return guides;
+    },
+    dispose() {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      stopFollowing();
+      stopEditing();
+      view.dispose();
+      renderer.dispose();
+      stripRenderer.dispose();
+      work.remove();
+      strip.remove();
+    },
   };
+}
+
+function layer(container: HTMLElement, className: string): HTMLElement {
+  const element = document.createElement('div');
+  element.className = className;
+  container.append(element);
+  return element;
+}
+
+/** 캔버스 위에 겹치는 2D 그림판 (누르기는 아래 캔버스로 지나간다) */
+function overlay(parent: HTMLElement): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'layout-guides';
+  parent.append(canvas);
+  return canvas;
+}
+
+function sizeOverlay(canvas: HTMLCanvasElement, width: number, height: number): void {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  canvas.getContext('2d')!.setTransform(ratio, 0, 0, ratio, 0, 0);
 }

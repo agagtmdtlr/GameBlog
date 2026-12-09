@@ -1,4 +1,4 @@
-import { Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, type ShaderMaterial, Vector2 } from 'three';
+import { Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, type ShaderMaterial, Vector2, Vector3 } from 'three';
 import type { EditableObject } from '../../../lib/editable';
 import { createOutlineMaterial } from '../../../lib/shading';
 import { frameCamera, type CameraRule } from '../cameraLayout';
@@ -32,6 +32,10 @@ export interface LayoutSceneView {
   readonly editables: readonly EditableObject[];
   /** 화면 비율에 맞춘 콘텐츠 카메라 (세로 시야각은 도) */
   frame(aspect: number): { position: readonly [number, number, number]; target: readonly [number, number, number]; fovY: number };
+  /** 구도 안내선의 가운데 표시를 둘 곳 (월드, 메인 페이지는 게임기 액정 가운데) */
+  focus(): readonly [number, number, number];
+  /** 평면도: 놓이는 판 가운데·판 법선·화면 위쪽 방향(월드)과 보일 반지름 */
+  plan(): { center: readonly [number, number, number]; normal: readonly [number, number, number]; up: readonly [number, number, number]; radius: number };
   /** 그리기 버퍼 크기가 바뀌면 (외곽선 두께가 픽셀 단위라) */
   resize(width: number, height: number): void;
   /** 튜닝 값이 바뀌면 오브젝트를 옮기고 `redraw`를 부른다 (카메라 구도가 바뀌면 `reframe`도). 떼는 함수를 돌려준다 */
@@ -97,6 +101,18 @@ export function createLayoutScene(): LayoutSceneView {
     frame(aspect) {
       const rule = TUNED.camera as unknown as CameraRule;
       return { ...frameCamera(rule, aspect, desk.cameraBody), fovY: rule.fovY };
+    },
+    focus() {
+      const display = desk.model.root.getObjectByName('display');
+      return (display ? display.getWorldPosition(new Vector3()) : new Vector3()).toArray();
+    },
+    plan() {
+      desk.root.updateWorldMatrix(true, false);
+      const center = desk.root.localToWorld(new Vector3(0, 0.6, desk.floorZ));
+      const normal = new Vector3(0, 0, 1).transformDirection(desk.root.matrixWorld);
+      const up = new Vector3(0, 1, 0).transformDirection(desk.root.matrixWorld);
+      // 책상 판(±7) 중 소품이 놓이는 가운데 둘레
+      return { center: center.toArray(), normal: normal.toArray(), up: up.toArray(), radius: 4.5 };
     },
     resize(width, height) {
       resolution.set(width, height);

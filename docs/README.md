@@ -44,7 +44,7 @@
 - [../README.md](../README.md): 저장소 소개, 조작, 시작 방법
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트
 - [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기 계획 (2026-12-01, 결정 G1~G5 대기)
-- [plans/objectLayout.md](plans/objectLayout.md): 오브젝트 배치 데이터·공용 스폰 구조·별도 배치 조정 앱 계획 (2026-12-09, 결정 L1~L9 확정, 단계 1~5 완료)
+- [plans/objectLayout.md](plans/objectLayout.md): 오브젝트 배치 데이터·공용 스폰 구조·별도 배치 조정 앱 계획 (2026-12-09, 결정 L1~L9 확정, 단계 1~6 완료)
 
 코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md), 타워 뱀 D [analysis/towerSnake.md](analysis/towerSnake.md).
 

@@ -17,16 +17,73 @@ body {
   right: var(--te-width);
 }
 
-#layout-view canvas {
+/* 위는 작업 화면, 아래는 세 비율 띠 */
+#layout-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.layout-work {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.layout-strip {
+  position: relative;
+  flex: 0 0 30%;
+  min-height: 150px;
+  border-top: 1px solid #c9c2b4;
+}
+
+.layout-work > canvas,
+.layout-strip > canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
 }
 
+.layout-guides {
+  pointer-events: none;
+}
+
+.layout-toolbar {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  gap: 6px;
+  /* 편집기 고르기 겹판(998)보다 위, 패널(1000)보다 아래 */
+  z-index: 999;
+}
+
+.layout-toolbar button {
+  padding: 6px 12px;
+  border: 1px solid #3a3d46;
+  border-radius: 6px;
+  background: rgba(30, 31, 36, 0.85);
+  color: #fff;
+  font: 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.layout-toolbar button[aria-pressed='true'] {
+  background: #f0b429;
+  border-color: #f0b429;
+  color: #1e1f24;
+}
+
+/* 앱에서는 편집기 패널이 늘 열려 있어 여닫는 설정 단추(⚙)를 숨긴다 (` 키는 그대로) */
+.te-launch {
+  display: none !important;
+}
+
 .layout-badge {
   position: fixed;
   left: 12px;
-  bottom: 12px;
+  bottom: 8px;
   padding: 6px 10px;
   border-radius: 6px;
   background: rgba(30, 31, 36, 0.82);
