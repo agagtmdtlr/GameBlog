@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enqueueTask } from './agent.mjs';
 import { addPromote } from './overlay.mjs';
 import { readCheck, readPreview, readPreviewQueue, readTasks, stateDir } from './state.mjs';
-import { TaskError, checkTask, dropTask, previewTask, startTask, syncTask } from './task.mjs';
+import { TaskError, checkTask, deployLine, dropTask, previewTask, startTask, syncTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'task-')));
 const remote = join(base, 'remote.git');
@@ -28,16 +28,13 @@ const commit = (root, file, text) => {
 const runs = [];
 const runner = (args, cwd) => (runs.push({ args, cwd }), 0);
 const check = (cwd, extra = {}) => checkTask({ cwd, runner, folders, assetsPending: () => [], log: quiet, ...extra });
-// 반영은 랜딩 에이전트(agent.mjs)가 한다. 배포·사이트 확인은 가짜로 바꾼다 (agent.test.mjs가 따로 본다).
+// 반영은 랜딩 에이전트(agent.mjs)가 한다 (agent.test.mjs가 따로 본다).
 const land = (cwd) =>
   enqueueTask({
     cwd,
     runner,
     folders,
     assetsPending: () => [],
-    watchDeploy: async () => ({ status: 'success' }),
-    checkSite: async () => ({ ok: true, problems: [], warnings: [] }),
-    siteUrl: () => 'https://example.invalid/GameBlog/',
     checkPort: async () => false,
     cleanupMode: 'inline',
     pollMs: 10,
@@ -57,6 +54,15 @@ beforeAll(() => {
   git(['push', '-q', '-u', 'origin', 'main']);
 }, 60_000);
 afterAll(() => rmSync(base, { recursive: true, force: true }));
+
+describe('최근 배포 알림', () => {
+  it('성공·진행 중은 그냥 보이고, 실패는 알린다', () => {
+    expect(deployLine(null)).toBe(null);
+    expect(deployLine({ sha: 'abcdef123', status: 'completed', conclusion: 'success', url: 'u' })).toBe('최근 배포: abcdef1 success');
+    expect(deployLine({ sha: 'abcdef123', status: 'in_progress', conclusion: '', url: 'u' })).toBe('최근 배포: abcdef1 진행 중 (u)');
+    expect(deployLine({ sha: 'abcdef123', status: 'completed', conclusion: 'failure', url: 'u' })).toMatch(/^알림: 최근 배포가 failure/);
+  });
+});
 
 describe('병합 대기열', { timeout: 60_000 }, () => {
   it('start는 원래 폴더 옆 -wt에 워크트리를 만들고 이름 꼴을 지킨다', () => {

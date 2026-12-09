@@ -1,10 +1,10 @@
 # 브랜치·병합 대기열 분석
 
-> 기준 커밋: `c9e1e3c` + `feature/merge-queue` + `feature/landing-agent` + `feature/faster-landing`
+> 기준 커밋: `c9e1e3c` + `feature/merge-queue` + `feature/landing-agent` + `feature/faster-landing` + `feature/land-on-push`
 > 규칙: CLAUDE.md "작업 흐름", [rules/assets.md](../rules/assets.md)
 > 결정 M1~M19는 맨 아래 "결정"에 있고, 이 문서에서 번호로 부른다.
 
-여러 세션이 같은 저장소에서 동시에 일한다. `main`에서 직접 작업하지 않고 (2026-11-21 사용자 결정), 브랜치 만들기·병합·푸시·정리는 이 도구가 차례대로 한다 (2026-12-02 사용자 요청). 세션마다 브랜치·워크트리로 나뉘고, `main` 반영은 **랜딩 에이전트**(`npm run task:enqueue`)가 잠금 안에서 하나씩 한다: rebase → check → 병합·push (2026-12-05 사용자 요청). 배포 확인 → 사이트 스크린샷 → 랜딩 기록은 잠금을 놓은 뒤 그 브랜치를 넣은 명령이 한다 (2026-12-09 사용자 결정: 대기 시간 줄이기). 세션은 브랜치를 대기열에 넣기만 하고 main에 push하지 않는다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1).
+여러 세션이 같은 저장소에서 동시에 일한다. `main`에서 직접 작업하지 않고 (2026-11-21 사용자 결정), 브랜치 만들기·병합·푸시·정리는 이 도구가 차례대로 한다 (2026-12-02 사용자 요청). 세션마다 브랜치·워크트리로 나뉘고, `main` 반영은 **랜딩 에이전트**(`npm run task:enqueue`)가 잠금 안에서 하나씩 한다: rebase → check → 병합·push (2026-12-05 사용자 요청). push하면 끝이고 배포 뒤 확인은 하지 않는다 (2026-12-09 사용자 결정, M19). 세션은 브랜치를 대기열에 넣기만 하고 main에 push하지 않는다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1).
 
 ## 나눈 문서
 
@@ -12,7 +12,7 @@
 
 | 문서 | 담은 절 |
 |---|---|
-| [gitFlow/landing.md](gitFlow/landing.md) | "랜딩 에이전트 (M15~M18)" |
+| [gitFlow/landing.md](gitFlow/landing.md) | "랜딩 에이전트 (M15~M19)" |
 | [gitFlow/preview.md](gitFlow/preview.md) | "미리 보기 자리 (M7, M8)", "서버가 `EACCES`로 안 뜰 때: Windows 포트 예약 (2026-12-04)" |
 | [gitFlow/internals.md](gitFlow/internals.md) | "파일", "세션별 로컬 기록 (M7, M11)", "세션별 자료와 공용 자료", "훅", "켜기와 옛 절차", "테스트" |
 
@@ -25,7 +25,7 @@ npm run task:preview -- --release       자리 돌려주기. preview_stop 하면
 npm run task:overlay -- launch --arg …   이 세션의 미리 보기 실행 설정 (원래 폴더 파일을 고치지 않는다)
 … 워크트리에서 고치고 경로를 골라 커밋 …
 npm run task:check                       (골라서) 백그라운드로. sync → 바뀐 곳 테스트 → build → 통과 기록. 반영 전 미리 보기용
-npm run task:enqueue                     백그라운드로. 랜딩 대기열에 넣고 반영·배포 확인까지 기다린다 ([gitFlow/landing.md](gitFlow/landing.md))
+npm run task:enqueue                     백그라운드로. 랜딩 대기열에 넣고 push까지 기다린다 ([gitFlow/landing.md](gitFlow/landing.md))
 npm run task:enqueue -- --no-wait        넣기만 한다 (다른 에이전트가 돌고 있으면 바로 끝남, 종료 코드 75)
 npm run task:status                      진행 중인 작업, 랜딩 대기열·에이전트·최근 결과, 자리, 남은 폴더
 npm run task:drop -- [브랜치] [--force]  작업 버리기
@@ -56,7 +56,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 
 **정리** (`enqueue`의 결과가 반영됨일 때·`drop`): 자기 미리 보기 자리의 포트가 열려 있으면 미룬다 ("`preview_stop` 뒤 다시"). 아니면 자리 돌려주기 → 세션별 기록·통과 기록·번호표 지우기 → 리소스 브랜치 자리에서 병합된 파일 지우기(남은 것은 알림) → **정션을 먼저 떼기** → 작업 목록에서 빼기 → `git worktree remove`, `git branch -d`(`drop --force`는 `-D`). Windows는 프로세스의 작업 폴더를 지우지 못하므로, 명령이 그 워크트리 안에서 돌면 `cleanup.mjs`를 따로 띄워 명령이 끝난 뒤 지운다 (최대 60초, `cleanup.log`). 정리가 실패해도 반영은 되돌리지 않는다.
 
-**status**: 작업마다 상태(`check 전`·`check 통과`·`check 뒤 커밋 있음`·`폴더 없음`), 랜딩 대기열, 에이전트(잠금 주인과 지금 단계), 최근 랜딩 결과 5개, 자리(켜짐·주인 없음), git에 없는 `-wt` 아래 폴더, 작업 없는 세션별 기록.
+**status**: 작업마다 상태(`check 전`·`check 통과`·`check 뒤 커밋 있음`·`폴더 없음`), 랜딩 대기열, 에이전트(잠금 주인과 지금 단계), 최근 랜딩 결과 5개, main의 최근 배포 결론(`gh`), 자리(켜짐·주인 없음), git에 없는 `-wt` 아래 폴더, 작업 없는 세션별 기록.
 
 ## 결정
 
@@ -81,5 +81,5 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M15 | 랜딩 에이전트는 `task:enqueue`가 잠금을 잡으면 대기열을 비우는 꼴로 돈다. 따로 켜 두는 루프는 두지 않는다 (2026-12-05 사용자 결정). 자기 브랜치를 push한 뒤 다음 차례가 기다리는 명령의 것이면 잠금을 넘긴다 (2026-12-09) |
 | M16 | 에이전트의 check는 `gitflow`를 돌릴 때만 테스트 파일을 하나씩 돌린다 (`--no-file-parallelism`). 같은 `HEAD`·`main`의 통과 기록이 있으면 다시 돌리지 않는다 (2026-12-09) |
 | M17 | 반영 전에 브랜치를 그 워크트리에서 `main` 위로 rebase 한다. `.md`의 덧붙이기끼리 충돌만 자동으로 풀고, 그 밖은 되돌리고 알린다 |
-| M18 | 배포된 사이트는 Playwright로 확인하고, 문제가 보여도 자동으로 되돌리지 않고 알리기만 한다 (2026-12-05 사용자 결정) |
-| M19 | push 뒤 단계(배포 기다리기·사이트 스크린샷·랜딩 기록)는 잠금 밖에서 그 브랜치를 넣은 명령이 한다. 랜딩 기록은 git 밖 `.git/gameblog/landing/log.md`이고 커밋하지 않는다 (2026-12-09 사용자 결정: 대기 시간 줄이기) |
+| M18 | (없앰, 2026-12-09) 배포된 사이트를 Playwright로 확인하고 문제가 보여도 알리기만 하던 규칙. M19로 확인 자체를 없앴다 |
+| M19 | 반영은 push에서 끝난다. 배포 기다리기·사이트 스크린샷·랜딩 기록은 두지 않고, 확인은 세션의 로컬 미리 보기, 배포 실패는 CI와 `task:status`·`task:start` 알림으로 본다 (2026-12-09 사용자 결정) |

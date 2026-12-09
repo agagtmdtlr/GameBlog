@@ -21,7 +21,7 @@
 | 오림 글자 | `lib/ransomText/`, 종이를 오려 붙인 제목 글자 | [rules/world.md](rules/world.md) | [analysis/ransomText.md](analysis/ransomText.md) |
 | 플레이 기록 | `lib/save/`, IndexedDB 기록, 형식 버전, 새 게임에 붙이기 | [rules/world.md](rules/world.md) | [analysis/saveRecords.md](analysis/saveRecords.md) |
 | 리소스 저장소 | R2, `assets/manifest.json`, `assets:*` 명령, 로컬 시험 자리와 확정, `assetUrl`, R2 운영 | [rules/assets.md](rules/assets.md) | [analysis/assets.md](analysis/assets.md), [analysis/r2.md](analysis/r2.md) |
-| 브랜치와 병합 대기열 | `task:*` 명령, 워크트리, 랜딩 에이전트, 미리 보기 자리, 훅, 랜딩 기록 | CLAUDE.md "작업 흐름" | [analysis/gitFlow.md](analysis/gitFlow.md) |
+| 브랜치와 병합 대기열 | `task:*` 명령, 워크트리, 랜딩 에이전트, 미리 보기 자리, 훅, `landing-log.md` | CLAUDE.md "작업 흐름" | [analysis/gitFlow.md](analysis/gitFlow.md) |
 | 월드 컨셉 | 글 없이 그래픽으로 전달하는 컨셉, 지운 시스템의 참고 커밋 | [rules/world.md](rules/world.md) | [analysis/threejs.md](analysis/threejs.md) |
 
 ## 콘텐츠

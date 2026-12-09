@@ -1,15 +1,14 @@
 // 랜딩 에이전트를 임시 저장소(원래 폴더 + 맨 원격)에서 처음부터 끝까지 돌려 본다.
-// 서로 부딪히는 더미 브랜치들을 대기열에 넣고 rebase·자동 해결·중단·check·병합·push, 잠금 밖의 배포 확인·랜딩 기록을 본다.
-// 테스트·빌드 실행기, 배포 워크플로(gh), 배포된 사이트(Playwright)는 가짜로 바꾼다. 진짜 main·GitHub은 건드리지 않는다.
+// 서로 부딪히는 더미 브랜치들을 대기열에 넣고 rebase·자동 해결·중단·check·병합·push·잠금 넘기기를 본다.
+// 테스트·빌드 실행기는 가짜로 바꾼다. 진짜 main·GitHub은 건드리지 않는다.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { LANDING_LOG, additionsOnly, enqueueTask, landingPages, pageUrl } from './agent.mjs';
-import { checkTask } from './task.mjs';
+import { additionsOnly, enqueueTask } from './agent.mjs';
 import { LAND_QUEUE, readQueue, readResult, stateDir, tryLock } from './state.mjs';
-import { startTask } from './task.mjs';
+import { checkTask, startTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'agent-')));
 const remote = join(base, 'remote.git');
@@ -28,26 +27,15 @@ const commit = (root, file, text, message = `change ${file}`) => {
 };
 const start = (branch) => startTask({ branch, cwd: mainRoot, log: quiet }).path;
 const originLog = () => git(['log', '--first-parent', '--format=%s', 'origin/main']).split('\n');
-const landingLog = () => readFileSync(join(stateDir(mainRoot), LANDING_LOG), 'utf8').trim().split('\n');
 
 let runs;
-let deploys;
-let visits;
 let runnerStatus;
-let site;
 const enqueue = (cwd, extra = {}) =>
   enqueueTask({
     cwd,
     runner: (args, where) => (runs.push({ args, cwd: where }), runnerStatus(args)),
     folders,
     assetsPending: () => [],
-    watchDeploy: async ({ sha }) => (deploys.push(sha), { status: 'success', url: `https://ci.invalid/${sha.slice(0, 7)}` }),
-    checkSite: async ({ url, screenshot }) => {
-      visits.push(url);
-      write(dirname(screenshot), screenshot.slice(dirname(screenshot).length + 1), 'png');
-      return site(url);
-    },
-    siteUrl: () => 'https://example.invalid/GameBlog/',
     checkPort: async () => false,
     cleanupMode: 'inline',
     pollMs: 10,
@@ -70,10 +58,7 @@ beforeAll(() => {
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 beforeEach(() => {
   runs = [];
-  deploys = [];
-  visits = [];
   runnerStatus = () => 0;
-  site = () => ({ ok: true, problems: [], warnings: [] });
 });
 
 describe('덧붙이기끼리의 충돌', () => {
@@ -82,11 +67,6 @@ describe('덧붙이기끼리의 충돌', () => {
     expect(additionsOnly('<<<<<<< ours\n- A\n||||||| base\n- 처음\n=======\n- B\n>>>>>>> theirs\n')).toBe(false);
     expect(additionsOnly('<<<<<<< ours\n- A\n=======\n- B\n>>>>>>> theirs\n')).toBe(false);
     expect(additionsOnly('충돌 없음\n')).toBe(false);
-  });
-
-  it('스크린샷 주소', () => {
-    expect(pageUrl('https://example.invalid/GameBlog/', '?game=chess', 'abcdef123')).toBe('https://example.invalid/GameBlog/?game=chess&landing=abcdef1');
-    expect(pageUrl('https://example.invalid/GameBlog/', '', 'abcdef123')).toBe('https://example.invalid/GameBlog/?landing=abcdef1');
   });
 });
 
@@ -99,21 +79,15 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     commit(b, 'src/games/snake/a.ts', 'b\n');
 
     const first = await enqueue(a);
-    expect(first).toMatchObject({ status: 'landed', branch: 'docs/index-a', deploy: { status: 'success' } });
+    expect(first).toMatchObject({ status: 'landed', branch: 'docs/index-a' });
     const second = await enqueue(b);
-    expect(second).toMatchObject({ status: 'landed', resolved: ['docs/index.md'], pages: ['?game=snake'] });
+    expect(second).toMatchObject({ status: 'landed', resolved: ['docs/index.md'] });
 
     expect(git(['show', 'origin/main:docs/index.md'])).toBe('# 색인\n\n- 처음\n- A가 더함\n- B가 더함');
-    // 랜딩 기록은 git 밖이라 main에는 병합 커밋만 쌓인다
+    // push하면 끝이다: main에는 병합 커밋만 쌓인다
     expect(originLog().slice(0, 2)).toEqual(["Merge branch 'feature/snake-b'", "Merge branch 'docs/index-a'"]);
-    // gitflow를 안 돌리면 테스트는 병렬로, 문서만 바꾼 브랜치는 빌드를 건너뛴다. 배포는 병합 커밋마다, 사이트는 바뀐 게임으로
+    // gitflow를 안 돌리면 테스트는 병렬로, 문서만 바꾼 브랜치는 빌드를 건너뛴다
     expect(runs.map((run) => run.args)).toEqual([['run', 'test:only', 'shared'], ['run', 'test:only', 'snake'], ['run', 'build']]);
-    expect(deploys).toEqual([first.merge, second.merge]);
-    expect(visits).toEqual(['https://example.invalid/GameBlog/?landing=' + first.merge.slice(0, 7), `https://example.invalid/GameBlog/?game=snake&landing=${second.merge.slice(0, 7)}`]);
-    const rows = landingLog().filter((line) => line.startsWith('| 20'));
-    expect(rows).toHaveLength(2);
-    expect(rows[1]).toMatch(new RegExp(`\\| feature/snake-b \\| ${second.merge.slice(0, 7)} \\| success \\| 정상 \\| \\.git/gameblog/landing/feature--snake-b-${second.merge.slice(0, 7)}\\.png \\|$`));
-    expect(existsSync(join(mainRoot, '.git/gameblog/landing', `feature--snake-b-${second.merge.slice(0, 7)}.png`))).toBe(true);
     expect(existsSync(a) || existsSync(b)).toBe(false);
     expect(git(['rev-parse', 'main'])).toBe(git(['rev-parse', 'origin/main']));
   });
@@ -150,14 +124,11 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     other.release();
 
     expect(await enqueue(f)).toMatchObject({ status: 'landed', branch: 'feature/snake-f' });
-    // e는 push까지만 되어 있고, 배포 확인은 e의 세션이 잠금 밖에서 한다
-    expect(readResult(dir, 'feature/meadow-e')).toMatchObject({ status: 'landed', verified: false });
+    expect(readResult(dir, 'feature/meadow-e')).toMatchObject({ status: 'landed' });
     expect(originLog().filter((line) => line.startsWith('Merge')).slice(0, 2)).toEqual(["Merge branch 'feature/snake-f'", "Merge branch 'feature/meadow-e'"]);
     // e의 워크트리는 e의 세션이 결과를 볼 때 정리한다
     expect(existsSync(e)).toBe(true);
-    const late = await enqueue(e);
-    expect(late).toMatchObject({ status: 'landed', verified: true, deploy: { status: 'success' } });
-    expect(deploys.at(-1)).toBe(late.merge);
+    expect(await enqueue(e)).toMatchObject({ status: 'landed', already: true });
     expect(existsSync(e)).toBe(false);
   });
 
@@ -165,11 +136,11 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     const j = start('feature/snake-j');
     commit(j, 'src/games/snake/a.ts', 'j\n');
     checkTask({ cwd: j, runner: () => 0, folders, assetsPending: () => [], log: quiet });
-    expect(await enqueue(j)).toMatchObject({ status: 'landed', verified: true });
+    expect(await enqueue(j)).toMatchObject({ status: 'landed' });
     expect(runs).toEqual([]);
   });
 
-  it('뒤 브랜치가 기다리고 있으면 자기 것을 반영한 뒤 잠금을 넘기고 배포 확인으로 간다', async () => {
+  it('뒤 브랜치가 기다리고 있으면 자기 것을 반영한 뒤 잠금을 넘긴다', async () => {
     const k = start('feature/snake-k');
     const m = start('feature/meadow-m');
     commit(k, 'src/games/snake/a.ts', 'k\n');
@@ -180,8 +151,8 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     await new Promise((done) => setTimeout(done, 100));
     other.release();
     const [first, second] = await Promise.all(both);
-    expect(first).toMatchObject({ status: 'landed', verified: true });
-    expect(second).toMatchObject({ status: 'landed', verified: true });
+    expect(first).toMatchObject({ status: 'landed' });
+    expect(second).toMatchObject({ status: 'landed' });
     expect(originLog().filter((line) => line.startsWith('Merge')).slice(0, 2)).toEqual(["Merge branch 'feature/meadow-m'", "Merge branch 'feature/snake-k'"]);
   });
 
@@ -192,27 +163,5 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     const pushed = git(['rev-parse', 'origin/main']);
     expect(await enqueue(g)).toMatchObject({ status: 'check-failed', message: expect.stringMatching(/테스트가 실패/) });
     expect(git(['rev-parse', 'origin/main'])).toBe(pushed);
-    expect(deploys).toEqual([]);
-  });
-
-  it('배포된 사이트에 문제가 보여도 되돌리지 않고 기록·결과로 알린다', async () => {
-    const h = start('feature/pond-h');
-    commit(h, 'src/content/pond/a.ts', 'h\n', 'Pond from h\n\nLanding-Page: ?scene=pond&view=wide');
-    site = () => ({ ok: false, problems: ['화면이 한 가지 색뿐입니다'], warnings: [] });
-    const result = await enqueue(h);
-    expect(result).toMatchObject({ status: 'landed', pages: ['?scene=pond&view=wide'], site: { ok: false, problems: ['화면이 한 가지 색뿐입니다'] } });
-    expect(git(['rev-parse', 'origin/main'])).toBe(result.merge);
-    expect(landingLog().at(-1)).toMatch(/\| 문제: 화면이 한 가지 색뿐입니다 \|/);
-  });
-
-  it('워크트리의 .landing.json이 열어 볼 주소를 정한다', () => {
-    const path = start('feature/pages-i');
-    commit(path, 'src/games/snake/a.ts', 'i\n');
-    const tip = git(['rev-parse', 'main']);
-    expect(landingPages({ top: path, base: tip, folders })).toEqual(['?game=snake']);
-    write(path, '.landing.json', JSON.stringify({ pages: ['?game=snake&mode=hard', ''] }));
-    expect(landingPages({ top: path, base: tip, folders })).toEqual(['?game=snake&mode=hard', '']);
-    rmSync(join(path, '.landing.json'));
-    expect(readFileSync(join(path, 'src/games/snake/a.ts'), 'utf8')).toBe('i\n');
   });
 });
