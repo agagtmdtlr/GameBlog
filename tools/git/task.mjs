@@ -151,6 +151,7 @@ export function startTask({ branch, cwd = process.cwd(), now = Date.now(), deplo
   } finally {
     lock.release?.();
   }
+  sweepWorktrees({ mainRoot, cwd, log });
   const path = join(worktreesHome(mainRoot), topicOf(branch));
   if (existsSync(path)) fail(`${path}가 이미 있습니다. npm run task:status로 남은 작업을 봅니다`);
   if (revParse(`refs/heads/${branch}`, mainRoot)) fail(`${branch} 브랜치가 이미 있습니다`);
@@ -447,6 +448,60 @@ export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = 
   return result.removed;
 }
 
+// ---------- 남은 워크트리 치우기 ----------
+
+/** git에 등록된 -wt 아래 워크트리 [{ path, branch }] (branch는 떨어진 HEAD면 null) */
+function listWorktrees(mainRoot) {
+  const home = worktreesHome(mainRoot);
+  return git(['worktree', 'list', '--porcelain'], mainRoot)
+    .split(/\r?\n\r?\n/)
+    .map((block) => {
+      const path = /^worktree (.+)$/m.exec(block)?.[1];
+      return { path: path && resolve(path), branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null };
+    })
+    .filter((item) => item.path && isInside(item.path, home) && !samePath(item.path, home));
+}
+
+/**
+ * 반영이 끝났는데 남은 워크트리를 지운다. 랜딩 뒤 정리는 떨어진 프로세스(cleanup.mjs)가 하는데, 세션의 백그라운드 명령이 끝날 때
+ * 함께 꺼져 거의 못 지웠다 (2026-12-09 확인: 72개). 그래서 원래 폴더에서 도는 start·status가 남은 것을 치운다.
+ * 지우는 것: 작업 목록에 없고, 브랜치가 main에 들었고, 커밋 안 한 변경(추적 안 하는 파일 포함)이 없고, 랜딩 대기열·미리 보기 자리에 없고,
+ * 이 프로세스가 그 안에서 돌지 않는 워크트리. 정션을 먼저 떼고 지운다 (removeWorktree). 지우지 못하면(다른 프로세스가 쥠) 다음에 다시.
+ * 돌려주는 것: { removed: [경로], kept: [{ path, reason }] }
+ */
+export function sweepWorktrees({ mainRoot, cwd = process.cwd(), log = console.log } = {}) {
+  const dir = stateDir(mainRoot);
+  const tasks = readTasks(dir);
+  const queued = new Set(readQueue(dir, LAND_QUEUE).map((ticket) => ticket.branch));
+  const preview = readPreview(dir)?.branch;
+  const removed = [];
+  const kept = [];
+  for (const { path, branch } of listWorktrees(mainRoot)) {
+    if (!branch || tasks[branch] || queued.has(branch) || branch === preview) continue;
+    if (isInside(cwd, path)) continue;
+    if (existsSync(path)) {
+      if (!isAncestor(branch, 'main', mainRoot)) {
+        kept.push({ path, reason: 'main에 안 든 커밋이 있음' });
+        continue;
+      }
+      if (dirtyFiles(path).length > 0) {
+        kept.push({ path, reason: '커밋 안 한 변경이 있음' });
+        continue;
+      }
+    }
+    removeOverlay(dir, branch);
+    removeCheck(dir, branch);
+    const result = removeWorktree(mainRoot, path, branch, { deleteBranch: 'merged' });
+    if (result.removed) removed.push(path);
+    else kept.push({ path, reason: '지우지 못함 (다른 프로세스가 쥐고 있을 수 있음, 다음에 다시)' });
+  }
+  if (removed.length > 0) {
+    log(`반영이 끝나 남아 있던 워크트리 ${removed.length}개를 지웠습니다`);
+    appendLog(join(dir, 'cleanup.log'), `치우기: ${removed.length}개 지움`);
+  }
+  return { removed, kept };
+}
+
 // ---------- drop ----------
 
 export async function dropTask({ branch, cwd = process.cwd(), force = false, checkPort = portInUse, cleanupMode = 'auto', log = console.log } = {}) {
@@ -553,6 +608,7 @@ export function overlayTask({ cwd = process.cwd(), argv = [], log = console.log 
 export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, deploy = latestDeploy, log = console.log } = {}) {
   const mainRoot = mainRootOf(cwd);
   const dir = stateDir(mainRoot);
+  const { kept } = sweepWorktrees({ mainRoot, cwd, log });
   const tasks = readTasks(dir);
   const registered = git(['worktree', 'list', '--porcelain'], mainRoot)
     .split('\n')
@@ -597,10 +653,11 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
         .filter((path) => !registered.some((known) => samePath(known, path)))
     : [];
   if (leftovers.length > 0) log(`git에 없는 남은 폴더 (비었는지 보고 사용자에게 알린다): ${leftovers.join(', ')}`);
+  if (kept.length > 0) log(`작업 목록에 없는 워크트리 (사용자에게 알린다):\n${kept.map((item) => `  ${item.path}  ${item.reason}`).join('\n')}`);
   const knownSlugs = new Set(Object.keys(tasks).map(branchSlug));
   const strayOverlays = overlaySlugs(dir).filter((slug) => !knownSlugs.has(slug));
   if (strayOverlays.length > 0) log(`작업 없는 세션별 기록: ${strayOverlays.join(', ')}`);
-  return { tasks, queue, lock, leftovers };
+  return { tasks, queue, lock, leftovers, kept };
 }
 
 // ---------- 명령 ----------
