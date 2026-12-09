@@ -168,10 +168,12 @@ export class EditorPanel {
   constructor(
     private readonly contentId: string | null,
     private readonly onPageChange: (pageId: string | null) => void,
-    /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱, docs/plans/objectLayout.md 5장). 없으면 저장 단추로만 */
+    /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱, docs/analysis/layoutApp.md). 없으면 저장 단추로만 */
     private readonly autoSave: number | null = null,
     /** 파일에 저장한 뒤 (배치 앱이 실제 보기 창을 다시 불러온다) */
     private readonly onSaved: (() => void) | null = null,
+    /** 오브젝트 자리·카메라 구도를 여기서 바꾸는지 (배치 앱에 올라간 콘텐츠의 실제 화면 편집기는 끔, 결정 L8) */
+    private readonly placement = true,
   ) {
     this.root.setAttribute('aria-label', '셰이더 편집기');
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
@@ -182,6 +184,7 @@ export class EditorPanel {
       (text, error) => this.setStatus(text, error),
       () => this.tuning,
       (dragging) => (this.action = dragging ? ++this.actions : undefined),
+      placement,
     );
     const prev = button('te-step', '◀', '앞 셰이더 ([, PageUp)', () => this.step(-1));
     const next = button('te-step', '▶', '다음 셰이더 (], PageDown)', () => this.step(1));
@@ -272,7 +275,7 @@ export class EditorPanel {
     this.renderPresets();
     this.wanted = wantedPage ?? this.pageId ?? this.wanted;
     this.renderJump();
-    this.show(initialPage(shaderPageIds(tuning), this.wanted));
+    this.show(initialPage(shaderPageIds(tuning, this.placement), this.wanted));
   }
 
   /** 지금 보이는 페이지 */
@@ -386,7 +389,7 @@ export class EditorPanel {
 
   step(direction: number): void {
     if (!this.tuning) return;
-    this.show(stepPage(shaderPageIds(this.tuning), this.pageId, direction));
+    this.show(stepPage(shaderPageIds(this.tuning, this.placement), this.pageId, direction));
   }
 
   /** 꺼진 셰이더·바뀐 값 표시처럼 저절로 바뀌는 것을 다시 그린다. */
@@ -440,7 +443,7 @@ export class EditorPanel {
     }
 
     const page = tuning.page(pageId);
-    const ids = shaderPageIds(tuning);
+    const ids = shaderPageIds(tuning, this.placement);
     this.title.textContent = page.label;
     this.count.textContent = `${ids.indexOf(pageId) + 1} / ${ids.length}`;
     this.jump.value = pageId;
@@ -703,7 +706,7 @@ export class EditorPanel {
 
   private renderJump(): void {
     this.jump.replaceChildren();
-    for (const id of shaderPageIds(this.tuning)) {
+    for (const id of shaderPageIds(this.tuning, this.placement)) {
       const option = el('option', undefined, this.tuning?.page(id).label ?? id);
       option.value = id;
       this.jump.append(option);
@@ -1023,8 +1026,12 @@ const imageSize = (url: string): Promise<{ width: number; height: number } | nul
     image.src = url;
   });
 
-/** 셰이더 모드에서 넘기는 페이지 (오브젝트 배치 페이지 `kind: 'objects'`는 오브젝트 모드에서 바꾼다) */
-const shaderPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind !== 'objects') ?? [];
+/**
+ * 셰이더 모드에서 넘기는 페이지. 오브젝트 배치 페이지(`kind: 'objects'`)는 오브젝트 모드에서 바꾸고,
+ * 배치를 여기서 안 바꾸면(`placement` 거짓) 다른 배치 값 페이지(카메라 구도 같은 것)도 뺀다.
+ */
+const shaderPageIds = (tuning: Tuning | null, placement: boolean): string[] =>
+  tuning?.pageIds().filter((id) => tuning.page(id).kind !== 'objects' && (placement || !tuning.page(id).placement)) ?? [];
 
 const isBright = (value: Value): boolean => Array.isArray(value) && (value as unknown[]).some((c) => typeof c === 'number' && c > 1);
 

@@ -3,7 +3,7 @@ import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, fitDista
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING } from './tuning';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
-import { CAMERA_RULE, frameCamera, readCameraRule } from './cameraLayout';
+import { CAMERA_RULE, cameraPage, frameCamera, readCameraRule } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
 import { readLayout } from '../../lib/sceneObjects';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
@@ -270,5 +270,11 @@ describe('메인 카메라 구도 (layout.json camera)', () => {
       HOME_TUNING.resetToSaved('camera', 'fovY');
       HOME_TUNING.resetToSaved('objects', 'magazine');
     }
+  });
+});
+
+describe('카메라 구도 페이지', () => {
+  it('배치 값 페이지라 배치 앱에서 고친다 (실제 화면 편집기는 넘기기에서 뺀다)', () => {
+    expect(cameraPage().placement).toBe(true);
   });
 });

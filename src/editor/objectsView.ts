@@ -121,6 +121,8 @@ export class ObjectsView {
     private readonly tuning: () => Tuning | null,
     /** 끌기를 시작하고 끝낼 때 (그동안의 바뀜을 실행 취소 한 묶음으로) */
     private readonly onDragging: (dragging: boolean) => void = () => {},
+    /** 자리를 여기서 바꾸는지. 거짓이면 고르기·재질만 (배치는 배치 앱에서, 결정 L8) */
+    private readonly placement = true,
   ) {
     this.camera = new FreeCamera(
       () => this.scene,
@@ -379,6 +381,7 @@ export class ObjectsView {
 
   /** 오브젝트의 기준 자리 연결과 그 값의 스키마. 튜닝에 맞는 값이 없으면 `null` */
   private placementOf(id: string | null): { link: EditablePlacement; param: TransformParam } | null {
+    if (!this.placement) return null;
     const link = this.objects().find((o) => o.id === id)?.placement;
     const tuning = this.tuning();
     if (!link || !tuning || !tuning.pageIds().includes(link.page)) return null;
@@ -517,6 +520,7 @@ export class ObjectsView {
     this.placeButtons = null;
     this.shownValue = '';
     const found = this.placementOf(object.id);
+    if (!found && object.placement && !this.placement) return el('p', 'te-chain-help', '자리는 배치 앱(npm run layout)에서 바꾼다. 여기서는 재질만 바꾼다.');
     if (!found) return el('p', 'te-chain-help', object.placement ? '이 콘텐츠의 튜닝에 이 오브젝트의 자리 값이 없다.' : '이것은 자리를 바꾸지 않는다 (고르기만 된다).');
     const { link, param } = found;
     const wrap = el('section', 'te-place');

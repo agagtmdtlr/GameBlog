@@ -1,10 +1,10 @@
 # 배치 조정 앱 분석
 
-> 기준 커밋: `main` `3db11d6` 위의 `feature/layout-app-views` (2026-12-09)
+> 기준 커밋: `main` `7534b75` 위의 `feature/layout-app-cleanup` (2026-12-09)
 
 정적인 오브젝트의 배치(자리·돌림·크기)와 메인 카메라 구도를 콘텐츠 화면과 따로 된 앱 창에서 바꾸는 개발 도구다. 값은 콘텐츠의 배치 파일(`layout.json`)에 저절로 저장된다.
 
-- **계획:** [plans/objectLayout.md](../plans/objectLayout.md) 5장 (결정 L3·L7·L8, 남은 단계 7)
+- **결정:** 아래 "결정" (계획서 `plans/objectLayout.md`는 단계 1~7을 마치고 2026-12-09 지웠다)
 - **함께 쓰는 곳:** 배치 데이터·스폰 구조 [sceneObjects.md](sceneObjects.md), 편집기 오브젝트 모드 [tuningEditor/objects.md](tuningEditor/objects.md), 메인 페이지 [home.md](home.md)
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조" (가져오기 규칙)
 
@@ -56,14 +56,32 @@ npm run layout                         # 작업 워크트리 안: 미리 보기 
 
 - 앱(`src/layout/`)은 `lib/`, 편집기, 콘텐츠 등록부(`…/objects.ts`)만 가져오고, 아무도 앱을 가져오지 않는다. 편집기를 가져오는 곳은 `main.ts`와 `layout/main.ts`뿐이다. three.js는 `src/layout/graphics/`에서만.
 - 배치 앱은 개발 서버 전용이다. 저장 경로(`tools/tuning/save.mjs`)는 편집기와 같다.
-- 편집기 오브젝트 탭과 기능이 겹친다: 단계 7(결정 L8)에서 편집기 쪽 배치 기능을 지운다.
+- **배치는 한 곳에서 (결정 L8):** 앱에 올라간 콘텐츠(`lib/sceneObjects`의 `LAYOUT_APP_CONTENTS`, 지금 `home`)는 실제 화면 편집기(`?edit`)에서 자리 손잡이·자리 칸과 배치 값 페이지(`placement: true`, 카메라 구도)를 숨기고 재질만 바꾼다. 앱은 `installEditor(id, { placement: true })`로 켠다. 앱에 없는 콘텐츠(행성·색칠 놀이)는 앱에 올릴 때까지 편집기에서 배치한다. `LAYOUT_CONTENTS`의 이름 목록은 타입으로 `LAYOUT_APP_CONTENTS`와 같게 묶인다.
 
 ## 새 콘텐츠를 붙이는 절차
 
 1. 그 콘텐츠가 배치 파일·공용 구조로 옮겨져 있어야 한다 ([sceneObjects.md](sceneObjects.md)의 "새 콘텐츠를 붙이는 절차").
 2. 장면 만들기를 보기 코드에서 떼어 보기와 등록부가 함께 쓰게 한다 (메인 페이지 `deskScene.ts`).
 3. 콘텐츠의 `graphics/objects.ts`에 위 표의 셋을 둔다.
-4. `src/layout/contents.ts`의 `LAYOUT_CONTENTS`에 이름을, `main.ts`의 `REAL_VIEWS`에 실제 보기 주소를 더한다. `layers.test.ts`의 규칙이 그 파일을 받는지 본다 (미니 게임은 `main.ts`만 가져오는 규칙도 고친다).
+4. `lib/sceneObjects`의 `LAYOUT_APP_CONTENTS`와 `src/layout/contents.ts`의 `LAYOUT_CONTENTS`에 콘텐츠 id를, `main.ts`의 `REAL_VIEWS`에 실제 보기 주소를 더한다. 그때부터 실제 화면 편집기에서는 그 콘텐츠의 배치가 꺼진다. `layers.test.ts`의 규칙이 그 파일을 받는지 본다 (미니 게임은 `main.ts`만 가져오는 규칙도 고친다).
+
+## 결정
+
+2026-12-09 사용자가 계획(`plans/objectLayout.md`, 지움)의 추천안대로 확정한 것 중 남길 것. 요청의 까닭: 개발 서버 띄우기 → 고치기 → 확인 → 저장이 번거롭고, 배치 조정의 목적은 셰이딩이 아니라 레이아웃·구도 관리다.
+
+| 번호 | 결정 | 내용 |
+|---|---|---|
+| L1 | 공용 모듈 | `src/lib/sceneObjects/` (엔진 코어가 아니라 `lib/`: 엔진 없는 메인 페이지·미니 게임도 쓴다) |
+| L2 | 배치 파일 | 콘텐츠 폴더의 `layout.json` (행성 `scenes/surface.json`도 옮김) |
+| L3 | 앱 환경 | 같은 저장소의 두 번째 입구(`layout.html`) + Edge `--app` 창. 필요해지면 Electron으로 감싼다 |
+| L4 | 재질 값 | 튜닝(`tuning.json`)에 남긴다. 배치 파일은 재질 슬롯 이름만 가리킨다 |
+| L5 | 메인 카메라 | 구도 규칙(`layout.json`의 `camera`) + 지금 비율 맞춤 계산 ([home.md](home.md)) |
+| L6 | 엔진 씬 연결 | 엔진은 배치 구조를 모르고, 씬이 스폰 결과를 그리기 목록에 넣는다 |
+| L7 | 앱 가져오기 | 콘텐츠의 등록부 `objects.ts`만. `layers.test.ts`로 강제 |
+| L8 | 편집기 오브젝트 탭 | 앱에 올라간 콘텐츠는 실제 화면 편집기에서 재질만 (위 "지킬 것"). 앱에 없는 콘텐츠는 올리기 전까지 편집기에서 배치 (2026-12-09 사용자 결정 "앱에 있는 콘텐츠만 끄기") |
+| L9 | 옮긴 차례 | 행성 → 메인 페이지 → 색칠 놀이 → 메인 카메라 → 앱 |
+
+그 밖의 같은 날 사용자 결정: 앱 그리기는 단색 툰, 화면은 큰 작업 화면 + 아래 비율 띠 (위 "쓰는 법"·"등록부").
 
 ## 테스트
 
@@ -71,4 +89,5 @@ npm run layout                         # 작업 워크트리 안: 미리 보기 
 - `tools/dev/layout.test.mjs`: 주소, Edge → Chrome 고르기, 앱 창 인자·프로필.
 - `tools/tuning/save.test.mjs`: info의 `readOnly`.
 - `src/layers.test.ts`: 앱 가져오기 규칙.
+- `src/lib/sceneObjects/sceneObjects.test.ts`·`src/home/handheld/handheld.test.ts`: 앱에 올라간 콘텐츠 목록, 배치 값 페이지 표시(`placement`).
 - 브라우저 확인 (2026-12-09): `layout.html?content=home`이 단색 툰으로 열리고, 잡지 x를 바꾸면 0.5초 뒤 `layout.json`에만 저장되며 메인 페이지에 같은 자리로 보였다. 단계 6 뒤 같은 날: 비율 띠 셋이 함께 그려지고, 평면도에서 잡지를 옮기면 띠·저장이 따라왔다. 앱 창(Edge `--app`)과 실제 보기 팝업 창은 확인하지 않았다 (미리 보기 브라우저는 팝업을 같은 탭으로 연다).

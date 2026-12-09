@@ -10,6 +10,7 @@
  */
 import { storageKey } from '../lib/storage/namespace';
 import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } from '../lib/editable';
+import { placedInLayoutApp } from '../lib/sceneObjects';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel } from './panel';
 import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState, type EditorUrlState } from './state';
@@ -60,6 +61,11 @@ export interface EditorOptions {
   readonly autoSave?: number;
   /** 파일에 저장한 뒤 부른다 */
   readonly onSaved?: () => void;
+  /**
+   * 오브젝트 자리·카메라 구도를 여기서 바꿀지. 없으면 배치 앱에 올라간 콘텐츠는 끄고(재질만) 나머지는 켠다 (결정 L8).
+   * 배치 앱은 켠다.
+   */
+  readonly placement?: boolean;
 }
 
 /** 편집기를 설치한다. 주소에 `&edit`가 있으면 바로 연다. `contentId`를 안 주면 주소에서 읽는다. */
@@ -92,7 +98,8 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    panel = new EditorPanel(contentId, () => updateUrl(), options.autoSave ?? null, options.onSaved ?? null);
+    const placement = options.placement ?? !placedInLayoutApp(contentId);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.autoSave ?? null, options.onSaved ?? null, placement);
     launcher.setAttribute('aria-pressed', 'true');
     const root = panel.root;
     // 패널 안의 입력이 게임(창·문서에 건 키·마우스 듣기)으로 가지 않게 막는다.
