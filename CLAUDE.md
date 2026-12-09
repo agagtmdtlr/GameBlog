@@ -6,7 +6,7 @@
 
 ## 작업 흐름
 
-병합 대기열 도구(`npm run task:*`)로만 작업한다 ([docs/analysis/gitFlow.md](docs/analysis/gitFlow.md)).
+병합 대기열 도구(`npm run task:*`)로만 작업한다 ([docs/analysis/gitFlow.md](docs/analysis/gitFlow.md)). 클라우드 세션(`CLAUDE_CODE_REMOTE=true`)은 아래 대신 [docs/analysis/gitFlow/cloud.md](docs/analysis/gitFlow/cloud.md)대로 `claude/` 브랜치를 push해 PR을 연다. CI가 통과하면 워크플로가 병합·배포한다.
 
 1. 이 폴더에서 `npm run task:start -- <feature|fix|docs>/<주제>`. 이후 모든 일은 `../GameBlog-wt/<주제>`에서 한다.
 2. 화면을 볼 때는 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}`. "N번째"로 끝나면 조금 뒤 다시. 끝나면 `preview_stop`.

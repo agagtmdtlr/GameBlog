@@ -89,4 +89,16 @@ describe('도구 가드', () => {
     expect(edit(join(wt, '.claude/launch.json'), wt)).toMatch(/task:overlay/);
     expect(edit(join(wt, '.claude/settings.json'), wt)).toBeNull();
   });
+
+  it('클라우드 세션은 받은 저장소에서 고치고 커밋하되, main에 push하지 않는다', () => {
+    const cloud = { ...options, env: { CLAUDE_CODE_REMOTE: 'true' } };
+    const run = (command) => checkTool({ tool_name: 'Bash', tool_input: { command }, cwd: mainRoot }, cloud);
+    expect(checkTool({ tool_name: 'Edit', tool_input: { file_path: join(mainRoot, 'src/main.ts') }, cwd: mainRoot }, cloud)).toBeNull();
+    expect(checkTool({ tool_name: 'Write', tool_input: { file_path: join(mainRoot, '.claude/launch.json') }, cwd: mainRoot }, cloud)).toBeNull();
+    expect(run('git switch -c claude/topic && git commit -m x')).toBeNull();
+    expect(run('git push -u origin claude/topic')).toBeNull();
+    expect(run('git push origin HEAD:main')).toMatch(/PR/);
+    expect(run('git add -A')).toBeTypeOf('string');
+    expect(run('LANDING_AGENT=1 git push origin HEAD:main')).toBeTypeOf('string');
+  });
 });

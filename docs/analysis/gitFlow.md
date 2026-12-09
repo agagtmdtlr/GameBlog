@@ -1,10 +1,10 @@
 # 브랜치·병합 대기열 분석
 
-> 기준 커밋: `c9e1e3c` + `feature/merge-queue` + `feature/landing-agent` + `feature/faster-landing` + `feature/land-on-push`
+> 기준 커밋: `c9e1e3c` + `feature/merge-queue` + `feature/landing-agent` + `feature/faster-landing` + `feature/land-on-push` + `feature/cloud-pr-merge`
 > 규칙: CLAUDE.md "작업 흐름", [rules/assets.md](../rules/assets.md)
-> 결정 M1~M19는 맨 아래 "결정"에 있고, 이 문서에서 번호로 부른다.
+> 결정 M1~M20은 맨 아래 "결정"에 있고, 이 문서에서 번호로 부른다.
 
-여러 세션이 같은 저장소에서 동시에 일한다. `main`에서 직접 작업하지 않고 (2026-11-21 사용자 결정), 브랜치 만들기·병합·푸시·정리는 이 도구가 차례대로 한다 (2026-12-02 사용자 요청). 세션마다 브랜치·워크트리로 나뉘고, `main` 반영은 **랜딩 에이전트**(`npm run task:enqueue`)가 잠금 안에서 하나씩 한다: rebase → check → 병합·push (2026-12-05 사용자 요청). push하면 끝이고 배포 뒤 확인은 하지 않는다 (2026-12-09 사용자 결정, M19). 세션은 브랜치를 대기열에 넣기만 하고 main에 push하지 않는다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1).
+여러 세션이 같은 저장소에서 동시에 일한다. `main`에서 직접 작업하지 않고 (2026-11-21 사용자 결정), 브랜치 만들기·병합·푸시·정리는 이 도구가 차례대로 한다 (2026-12-02 사용자 요청). 세션마다 브랜치·워크트리로 나뉘고, `main` 반영은 **랜딩 에이전트**(`npm run task:enqueue`)가 잠금 안에서 하나씩 한다: rebase → check → 병합·push (2026-12-05 사용자 요청). push하면 끝이고 배포 뒤 확인은 하지 않는다 (2026-12-09 사용자 결정, M19). 세션은 브랜치를 대기열에 넣기만 하고 main에 push하지 않는다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1). 클라우드 세션은 이 도구 대신 PR로 반영하고, CI가 통과하면 워크플로가 병합한다 ([gitFlow/cloud.md](gitFlow/cloud.md), M20).
 
 ## 나눈 문서
 
@@ -14,6 +14,7 @@
 |---|---|
 | [gitFlow/landing.md](gitFlow/landing.md) | "랜딩 에이전트 (M15~M19)" |
 | [gitFlow/preview.md](gitFlow/preview.md) | "미리 보기 자리 (M7, M8)", "서버가 `EACCES`로 안 뜰 때: Windows 포트 예약 (2026-12-04)" |
+| [gitFlow/cloud.md](gitFlow/cloud.md) | "클라우드 세션 (M20)" |
 | [gitFlow/internals.md](gitFlow/internals.md) | "파일", "세션별 로컬 기록 (M7, M11)", "세션별 자료와 공용 자료", "훅", "켜기와 옛 절차", "테스트" |
 
 ## 쓰는 법 (세션)
@@ -85,3 +86,4 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M17 | 반영 전에 브랜치를 그 워크트리에서 `main` 위로 rebase 한다. `.md`의 덧붙이기끼리 충돌만 자동으로 풀고, 그 밖은 되돌리고 알린다 |
 | M18 | (없앰, 2026-12-09) 배포된 사이트를 Playwright로 확인하고 문제가 보여도 알리기만 하던 규칙. M19로 확인 자체를 없앴다 |
 | M19 | 반영은 push에서 끝난다. 배포 기다리기·사이트 스크린샷·랜딩 기록은 두지 않고, 확인은 세션의 로컬 미리 보기, 배포 실패는 CI와 `task:status`·`task:start` 알림으로 본다 (2026-12-09 사용자 결정) |
+| M20 | 클라우드 세션(`CLAUDE_CODE_REMOTE=true`)은 `task:*`·랜딩 에이전트를 쓰지 않고 `claude/` 브랜치를 push해 PR을 연다. `pr.yml`이 검사하고 통과하면 병합 커밋으로 병합한 뒤 배포를 부른다. GitHub 자동 병합·브랜치 보호는 쓰지 않는다 (2026-12-09 사용자 결정) |

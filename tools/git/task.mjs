@@ -664,6 +664,10 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
 
 async function main(argv) {
   const [command, ...rest] = argv;
+  // 클라우드 세션은 받은 저장소 하나뿐이라 워크트리·잠금·대기열을 쓰지 않는다. 반영은 PR (docs/analysis/gitFlow/cloud.md)
+  if (process.env.CLAUDE_CODE_REMOTE === 'true') {
+    fail('클라우드 세션에서는 task:* 명령을 쓰지 않습니다. 지금 브랜치(main이면 git switch -c claude/<주제>)에서 고치고 커밋한 뒤 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합·배포합니다 (docs/analysis/gitFlow/cloud.md)');
+  }
   const flag = (name) => rest.includes(name);
   const positional = rest.filter((arg) => !arg.startsWith('--'));
   switch (command) {
