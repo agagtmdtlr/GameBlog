@@ -13,12 +13,13 @@
 아래 1·2단계를 한 명령으로 한다 (`tools/dev/edit.mjs`, 2026-12-08 사용자 요청).
 
 ```powershell
-npm run edit -- meadow                       # 원래 폴더: 보기만 (포트 25173, 저장은 거절)
+npm run edit                                 # 번호 메뉴: 콘텐츠 → (원래 폴더면) 새 작업·이어서·보기만 (environments.md "고르기 메뉴")
+npm run edit -- meadow --view                # 원래 폴더: 보기만 (포트 25173, 저장은 거절)
 npm run edit -- meadow --topic meadow-grass  # 원래 폴더: feature/meadow-grass 워크트리를 만들거나 찾아 그 서버로 (저장 가능)
 npm run edit -- snake                        # 작업 워크트리: 미리 보기 자리(25180)를 받아 그 워크트리 서버로
 ```
 
-- 콘텐츠 이름은 `src/home/contents.json`의 `open.scene`·`open.game`이다. 없으면 메인 페이지(`?edit`), 틀리면 고를 수 있는 이름을 보이고 멈춘다.
+- 콘텐츠 이름은 `src/home/contents.json`의 `open.scene`·`open.game`이다. 안 주면 터미널에서는 번호 메뉴로 고르고 (`tools/dev/menu.mjs`), 터미널이 아니면 메인 페이지(`?edit`)다. 원래 폴더에서 `--topic`·`--view` 없이 터미널이 아니면 보기만이다. 틀리면 고를 수 있는 이름을 보이고 멈춘다.
 - 서버가 이미 떠 있으면 새로 띄우지 않고 주소만 연다. `--no-open`이면 브라우저를 열지 않고 주소만 찍는다 (앱 세션은 이것 뒤 브라우저 창에서 연다).
 - 미리 보기 자리를 다른 브랜치가 쓰면 기다리는 번호를 보이고 멈춘다 (조금 뒤 다시).
 - 이 명령이 띄운 서버는 Ctrl+C로 끄고, 그때 받은 미리 보기 자리도 돌려준다. 서버가 뜨지 못하고 끝나면 자리는 그대로 둔다.

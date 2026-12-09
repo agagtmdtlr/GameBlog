@@ -1,9 +1,10 @@
-// 편집기 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--no-open]
-// (docs/analysis/tuningEditor.md "실행하기")
+// 편집기 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--view] [--no-open]
+// (docs/analysis/tuningEditor.md "실행하기", docs/analysis/environments.md)
+// 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 ① 콘텐츠 ② 작업 자리(원래 폴더에서 --topic·--view가 없을 때)를 고른다.
 // 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 브라우저에 콘텐츠 편집기 주소(`?scene=<id>&edit`)를 연다.
 //   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 tuning.json에.
 //   - 원래 폴더에서 --topic <주제>: 워크트리 `feature/<주제>`를 만들거나(있으면 그대로) 그 워크트리에서 위와 같이.
-//   - 원래 폴더에서 --topic 없이: 원래 폴더 서버(포트 25173)로 보기만 한다 (저장은 M9로 거절).
+//   - 원래 폴더에서 --view(또는 메뉴의 "보기만", 메뉴 없이 --topic 없음): 원래 폴더 서버(포트 25173)로 보기만 한다 (저장은 M9로 거절).
 // 이 명령이 띄운 서버는 Ctrl+C로 끄고, 받은 미리 보기 자리도 그때 돌려준다.
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TaskError, context, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
+import { askChoice, contentChoices, listWorktrees, placeChoices } from './menu.mjs';
 import { SlotError, slotCommand } from './slot.mjs';
 
 /** 원래 폴더 서버 포트 (.claude/launch.json `gameblog`) */
@@ -23,12 +25,13 @@ const fail = (message) => {
   throw new EditError(message);
 };
 
-/** 명령 인자: { id, topic, open } */
+/** 명령 인자: { id, topic, view, open }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지) */
 export function parseArgs(argv) {
-  const options = { id: HOME_ID, topic: null, open: true };
+  const options = { id: null, topic: null, view: false, open: true };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--no-open') options.open = false;
+    else if (arg === '--view') options.view = true;
     else if (arg === '--topic') options.topic = argv[++i] ?? fail('--topic 뒤에 주제를 씁니다 (예: --topic meadow-grass)');
     else if (arg.startsWith('--')) fail(`모르는 옵션: ${arg}`);
     else options.id = arg;
@@ -91,11 +94,12 @@ function worktreeFor(ctx, topic, log) {
 async function plan(options, log) {
   let ctx = context(process.cwd());
   const inMain = ctx.branch === 'main' || !ctx.branch;
+  if (options.topic && options.view) fail('--topic과 --view는 함께 쓰지 않습니다');
   if (inMain && options.topic) ctx = context(worktreeFor(ctx, options.topic, log));
-  else if (!inMain && options.topic) fail('--topic은 원래 폴더에서 씁니다. 워크트리에서는 빼고 돌립니다');
+  else if (!inMain && (options.topic || options.view)) fail('--topic·--view는 원래 폴더에서 씁니다. 워크트리에서는 빼고 돌립니다');
 
   if (ctx.branch === 'main' || !ctx.branch) {
-    log(`원래 폴더(main) 서버 → 보기만 합니다. 저장하려면 --topic <주제>로 작업 워크트리에서 엽니다`);
+    log(`원래 폴더(main) 서버 → 보기만 합니다. 저장하려면 메뉴에서 작업 자리를 고르거나 --topic <주제>로 엽니다`);
     return {
       port: MAIN_PORT,
       root: ctx.top,
@@ -126,11 +130,30 @@ async function plan(options, log) {
 }
 
 /**
+ * 콘텐츠를 안 줬으면 번호 메뉴로 고른다 (터미널이 아니면 메인 페이지). 원래 폴더에서 작업 자리(--topic·--view)도 안 줬으면
+ * 새 작업·있는 워크트리·보기만 중에 고른다. 메뉴 없이(터미널 아님) 원래 폴더면 지금처럼 보기만.
+ */
+async function chooseMissing(options, kind, interactive) {
+  const ctx = context(process.cwd());
+  if (options.id === null) {
+    const items = contentChoices(ctx.top, kind).map((item) => ({ ...item, label: `${item.label}  (${item.id})` }));
+    options.id = interactive ? (await askChoice('어느 콘텐츠를 열까요?', items)).id : HOME_ID;
+  }
+  const inMain = ctx.branch === 'main' || !ctx.branch;
+  if (!inMain || options.topic || options.view || !interactive) return;
+  const worktrees = listWorktrees(ctx.mainRoot, worktreesHome(ctx.mainRoot));
+  const place = await askChoice('어디서 열까요? (저장은 작업 워크트리에서만 됩니다)', placeChoices({ kind, id: options.id, worktrees }));
+  if (place.view) options.view = true;
+  else options.topic = place.topic;
+}
+
+/**
  * 편집기(또는 배치 앱)를 연다. `target`을 주면 주소와 여는 방법을 바꾼다 (배치 앱 `tools/dev/layout.mjs`).
  * `target.url(port, root, id)`: 열 주소, `target.open(url)`: 여는 방법, `target.label`: 알림에 쓸 이름
  */
-export async function editTask({ argv = [], log = console.log, target = null } = {}) {
+export async function editTask({ argv = [], log = console.log, target = null, interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
   const options = parseArgs(argv);
+  await chooseMissing(options, target ? 'layout' : 'edit', interactive);
   const server = await plan(options, log);
   const url = target ? target.url(server.port, server.root, options.id) : editUrl(server.port, editQuery(readContents(server.root), options.id));
   const open = () => {

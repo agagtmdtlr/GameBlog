@@ -11,11 +11,11 @@
 ## 쓰는 법
 
 ```powershell
-npm run layout -- --topic desk-props   # 원래 폴더: feature/desk-props 워크트리를 만들거나 찾아 그 서버로 (저장됨)
-npm run layout                         # 작업 워크트리 안: 미리 보기 자리(25180)로 / 원래 폴더: 보기 전용(25173)
+npm run layout                         # 원래 폴더: 번호 메뉴로 새 작업·이어서·보기만을 고른다 / 작업 워크트리 안: 미리 보기 자리(25180)로
+npm run layout -- --topic desk-props   # 원래 폴더: feature/desk-props 워크트리를 만들거나 찾아 그 서버로 (저장됨), --view면 보기 전용(25173)
 ```
 
-- 콘텐츠 이름을 앞에 줄 수 있다 (`npm run layout -- home`, 지금은 `home`만). `--no-open`이면 주소만 알린다.
+- 콘텐츠 이름을 앞에 줄 수 있다 (`npm run layout -- home`, 지금은 `home`만). 안 주면 메뉴로 고른다 ([environments.md](environments.md) "고르기 메뉴"). `--no-open`이면 주소만 알린다.
 - 주소창 없는 앱 창(Edge, 없으면 Chrome의 `--app`)으로 연다. 둘 다 없으면 기본 브라우저. 앱 창은 저장소 밖 `~/.gameblog/layout-app` 프로필이라 평소 탭·확장과 섞이지 않고 창 크기를 기억한다.
 - 서버는 `npm run edit`과 같은 실행기(`tools/dev/edit.mjs`의 `editTask`)가 띄우고 Ctrl+C로 끈다. 서버가 이미 떠 있으면 그대로 쓴다.
 - 왼쪽 위는 작업 화면, 왼쪽 아래는 비율 띠, 오른쪽은 편집기 오브젝트 모드 패널 그대로다 (목록, 화면에서 고르기, `W`·`E`·`R` 손잡이, `Shift` 맞춤, 자유 카메라, `F`, 실행 취소). 셰이더 탭의 "카메라 구도" 페이지로 메인 카메라 값도 바꾼다.
@@ -36,6 +36,7 @@ npm run layout                         # 작업 워크트리 안: 미리 보기 
 | 그리기 | 작업 화면·비율 띠 렌더러, 안내선 겹판, 평면도, 편집 장면 올리기 (`defineEditScene`) | `src/layout/graphics/layoutView.ts` |
 | 틀 계산 | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) | `src/layout/frames.ts` (+ `frames.test.ts`) |
 | 실행기 | 서버 띄우기·앱 창 열기 (`appBrowser`, `appArgs`, `appProfile`) | `tools/dev/layout.mjs` (+ `layout.test.mjs`) |
+| 고르기 메뉴 | 이름 없이 돌리면 콘텐츠·작업 자리를 번호로 고름 (편집기 실행기와 함께) | `tools/dev/menu.mjs` (+ `menu.test.mjs`) |
 | 등록부 (메인 페이지) | 가벼운 장면: 같은 책상 장면을 단색 툰·외곽선으로 칠함, 구도, 튜닝 따라가기 | `src/home/handheld/graphics/objects.ts` |
 | 책상 장면 | 게임기·나무 책상·소품·시계와 편집 대상, 구도용 윤곽. 게임기 보기와 앱이 함께 쓴다 | `src/home/handheld/graphics/deskScene.ts` |
 
@@ -87,6 +88,7 @@ npm run layout                         # 작업 워크트리 안: 미리 보기 
 
 - `src/layout/frames.test.ts`: 비율 틀 놓기(같은 높이·가운데·넘치지 않음), 안내선, 클립 → 픽셀, 평면도 거리.
 - `tools/dev/layout.test.mjs`: 주소, Edge → Chrome 고르기, 앱 창 인자·프로필.
+- `tools/dev/menu.test.mjs`: 콘텐츠 목록(앱은 `LAYOUT_APP_CONTENTS`를 읽음), 새 작업 이름, 남은 워크트리 거르기, 번호 묻기.
 - `tools/tuning/save.test.mjs`: info의 `readOnly`.
 - `src/layers.test.ts`: 앱 가져오기 규칙.
 - `src/lib/sceneObjects/sceneObjects.test.ts`·`src/home/handheld/handheld.test.ts`: 앱에 올라간 콘텐츠 목록, 배치 값 페이지 표시(`placement`).
