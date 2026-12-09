@@ -12,7 +12,7 @@ GameBlog는 three.js로 만든 3D 놀이 공간 블로그입니다. 글을 읽�
 
 - **바로 플레이하는 콘텐츠:** 캐릭터를 움직여 돌아다니는 3D 공간도 있고, 가볍게 즐기는 미니 게임도 있습니다. 모두 브라우저에서 실시간으로 그려지며 키보드, 마우스, 터치로 조작합니다.
 - **새 콘텐츠는 맨 앞에:** 가장 최근에 추가한 콘텐츠가 첫 칸에 놓입니다. 콘텐츠가 늘어나면 빈 칸이 하나씩 채워집니다.
-- **메인으로 돌아가기:** 콘텐츠 안의 "메인으로" 버튼을 누르면 메인 화면으로 돌아옵니다. 3D 공간에서는 시작 화면이나 일시 정지 화면에 이 버튼이 있습니다.
+- **메인으로 돌아가기:** 콘텐츠마다 있는 "메인으로" 버튼을 누르면 메인 화면으로 돌아옵니다.
 - **기록 저장:** 미니 게임의 점수와 진행 중이던 판은 지금 쓰는 브라우저에 저장됩니다.
 
 조작 방법은 콘텐츠마다 다릅니다. WebGL2를 지원하는 브라우저에서 열어 주세요.
@@ -21,86 +21,118 @@ GameBlog는 three.js로 만든 3D 놀이 공간 블로그입니다. 글을 읽�
 
 | 항목 | 내용 |
 |---|---|
-| 렌더링 | [three.js](https://threejs.org/) 0.187 (WebGL2). 조명과 재질은 직접 작성한 GLSL 셰이더로 그립니다. 툰·외곽선·PBR처럼 여러 곳에 쓰는 셰이더는 공용 셰이더 엔진(`src/lib/shading/`)에 두고 먼저 씁니다 |
+| 렌더링 | [three.js](https://threejs.org/) (WebGL2), 직접 작성한 GLSL 셰이더 |
 | 언어와 도구 | TypeScript, Vite, Vitest |
+| 리소스 | Cloudflare R2 (아래 "리소스: Cloudflare R2" 참고) |
 | 배포 | `main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 올립니다 |
 
 런타임 의존성은 `three` 하나뿐입니다.
+
+## 콘텐츠는 씬 단위로 관리됩니다
+
+콘텐츠는 엔진 위에서 돌아가는 **씬**(3D 공간)이거나, 혼자 돌아가는 **미니 게임**입니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
+
+```mermaid
+flowchart LR
+    list["src/home/contents.json<br/>칸 목록"] --> home["메인 화면<br/>칸"]
+    home -- "칸 누르기" --> main["main.ts<br/>주소 읽기"]
+    main -- "?scene=id" --> scenes["content/index.ts<br/>SCENES"]
+    main -- "?game=id" --> games["games/index.ts<br/>GAMES"]
+    scenes --> scene["content/&lt;씬&gt;/<br/>SceneDefinition"]
+    scene -- "메시·그림·셰이더<br/>등록" --> engine["engine/<br/>게임 루프 + 렌더러"]
+    games --> game["games/&lt;게임&gt;/<br/>GameDefinition"]
+    common["content/common/<br/>캐릭터, 카메라"] -.-> scene
+    lib["lib/<br/>공용 셰이더, 기록 저장"] -.-> scene
+    lib -.-> game
+```
+
+- **필요할 때만 불러오기:** 메인 화면은 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 누를 때 그 코드만 불러옵니다.
+- **엔진은 콘텐츠를 모릅니다:** 씬의 `create(graphics)`가 `Graphics`로 메시, 그림, 셰이더 층을 등록하고, 엔진은 루프를 돌며 받은 것을 그릴 뿐입니다.
+- **폴더끼리 독립:** 씬끼리, 게임끼리 서로 가져다 쓰지 않고, 게임은 엔진을 쓰지 않으며, 엔진은 콘텐츠를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
+- **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `engine/render/`, `lib/shading/`, `graphics/` 폴더에서만 씁니다.
+
+| 폴더 | 담는 것 |
+|---|---|
+| `src/home/` | 메인 화면: 칸 배치, 칸 목록(`contents.json`) |
+| `src/engine/` | 코어 엔진: 게임 루프, 렌더러, 입력, 수학, 물리 |
+| `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
+| `src/content/common/` | 여러 씬이 함께 쓰는 캐릭터, NPC, 카메라 |
+| `src/games/<게임>/` | 미니 게임 하나: 규칙, 화면, 그리기 |
+| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진(`shading/`), 플레이 기록 저장 |
+| `docs/` | 기능별 규칙과 구조 분석 |
+
+**씬 더하기:** `src/content/<씬>/index.ts`에 `SceneDefinition`을 만들고, `src/content/index.ts`의 `SCENES`에 더한 뒤, `src/home/contents.json`에 칸 항목(`"open": { "scene": "<id>" }`)과 미리 보기 그림을 넣습니다. 미니 게임은 `GameDefinition`과 `GAMES`로 같은 방식입니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
+
+셰이더가 필요하면 게임·씬마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
+
+## 리소스: Cloudflare R2
+
+그림, 모델, 영상은 git에 넣지 않습니다. 파일은 **Cloudflare R2** 버킷에 내용 해시 이름(`<SHA-256>.<확장자>`)으로 있고, git에는 리소스 이름과 파일을 잇는 목록 `assets/manifest.json`만 있습니다.
+
+```mermaid
+flowchart LR
+    subgraph local["내 PC (올리지 않음)"]
+        edit["Blender, 편집기,<br/>assets:build"] --> slot[".assets/local/<br/>로컬 시험 자리"]
+        slot --> dev["개발 서버<br/>/__assets/&lt;이름&gt;"]
+    end
+    slot -- "assets:promote<br/>(작업 브랜치)" --> r2[("Cloudflare R2<br/>&lt;해시&gt;.&lt;확장자&gt;")]
+    slot -- "assets:promote" --> manifest["assets/manifest.json<br/>(커밋)"]
+    manifest --> site["배포된 사이트<br/>assetUrl(이름)"]
+    r2 -- "공개 주소" --> site
+```
+
+1. **로컬에서 고치기:** 작업하는 동안 바꾼 파일은 로컬 시험 자리(`.assets/local/`)에 두고, 개발 서버는 거기서 먼저, 그다음 로컬 캐시, 마지막으로 R2에서 가져와 보여 줍니다.
+2. **한 번에 확정:** 다 고쳤으면 작업 브랜치에서 `npm run assets:promote <이름>`으로 R2에 올리고 `assets/manifest.json`을 고쳐 커밋합니다.
+3. **배포:** 빌드된 사이트는 목록을 보고 R2 공개 주소에서 리소스를 받습니다.
+
+- R2 접근 키는 저장소 밖에 있고, 저장소에는 키 파일 경로만 있습니다.
+- 확정하지 않은 로컬 파일이 남은 브랜치는 검사에서 멈추고, 리소스 파일이 git에 들어가면 저장소 테스트가 실패합니다.
+- 두 브랜치가 `assets/manifest.json`을 고치면 병합 드라이버가 이름별로 합칩니다.
+
+명령과 자세한 내용: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
+
+## 에이전트 병렬 작업과 병합
+
+여러 에이전트 세션이 이 저장소에서 동시에 일합니다. `main`에서 직접 작업하지 않고, 세션마다 브랜치와 워크트리를 따로 받으며, **병합 대기열**이 브랜치를 하나씩 `main`에 반영합니다. 이 길을 벗어나는 작업은 훅이 막습니다.
+
+```mermaid
+flowchart TB
+    subgraph sessions["동시에 일하는 세션들"]
+        a["세션 A<br/>task:start feature/x"] --> wa["워크트리<br/>../GameBlog-wt/x"]
+        b["세션 B<br/>task:start fix/y"] --> wb["워크트리<br/>../GameBlog-wt/y"]
+    end
+    wa -- "자기 파일만 커밋,<br/>task:enqueue" --> q
+    wb -- "자기 파일만 커밋,<br/>task:enqueue" --> q
+    q[["랜딩 대기열<br/>(먼저 온 차례)"]] --> agent
+    subgraph agent["랜딩 에이전트 (잠금 안에서 한 번에 하나)"]
+        direction LR
+        s1["main<br/>따라잡기"] --> s2["main 위로<br/>rebase"] --> s3["check<br/>테스트 + 빌드"] --> s4["merge --no-ff<br/>+ push"]
+    end
+    s2 -- "conflict" --> back["세션으로 돌려보냄:<br/>고쳐서 다시 넣기"]
+    s3 -- "check-failed" --> back
+    s4 --> ci["GitHub Actions<br/>테스트, 빌드, Pages"]
+```
+
+1. **시작:** `npm run task:start -- <feature|fix|docs>/<주제>`가 최신 `main`에서 브랜치와 워크트리(`../GameBlog-wt/<주제>`)를 만듭니다. 세션끼리 서로의 파일을 건드리지 않습니다.
+2. **작업:** 세션은 자기 워크트리에서만 고치고 바꾼 파일만 골라 커밋합니다. 로컬 미리 보기 자리는 하나를 차례로 나눠 씁니다(`npm run task:preview`).
+3. **넣기:** `npm run task:enqueue`가 브랜치를 대기열에 넣고 결과를 기다립니다. 상주 프로세스는 없습니다. 잠금을 잡은 `enqueue` 명령이 랜딩 에이전트가 되어 다른 세션의 브랜치까지 대기열을 비웁니다.
+4. **반영:** 에이전트는 브랜치마다 `main` 위로 rebase하고, 바뀐 곳의 테스트와 빌드를 돌린 뒤 병합하고 push합니다. 반영은 push에서 끝나고, 배포 실패는 CI와 `npm run task:status`로 봅니다.
+5. **충돌:** 마크다운의 같은 자리에 양쪽이 줄을 덧붙이기만 한 충돌(문서 색인에 행 추가 등)은 자동으로 합칩니다. 그 밖의 충돌이나 검사 실패는 브랜치를 그대로 세션에 돌려보냅니다.
+
+전체 절차: [CLAUDE.md](CLAUDE.md), [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md).
 
 ## 시작하기
 
 Node.js 24(배포 워크플로와 같은 버전)에서 확인했습니다.
 
-```bash
-npm ci
-```
-
-```bash
-npm run dev
-```
-
 | 명령 | 하는 일 |
 |---|---|
+| `npm ci` | 의존성 설치 |
 | `npm run dev` | 개발 서버 실행 |
-| `npm run edit -- <콘텐츠>` | 개발 서버를 띄우고 그 콘텐츠의 편집기를 브라우저로 연다 (예: `meadow`, `snake`, 없으면 메인 페이지) |
 | `npm test` | 단위 테스트 전부 (Vitest) |
-| `npm run test:only <이름>` | 게임·콘텐츠 하나의 테스트만 (아래 "테스트" 참고) |
 | `npm run build` | 타입 검사 후 `dist/`에 빌드 |
-| `npm run preview` | 빌드 결과 미리 보기 |
 
-주소에 아무것도 붙이지 않으면 메인 화면이 열립니다. 특정 콘텐츠를 바로 열고 싶다면 주소 뒤에 다음을 붙이세요.
-
-- `?scene=<id>`: 3D 공간 (목록은 `src/content/index.ts`)
-- `?game=<id>`: 미니 게임 (목록은 `src/games/index.ts`)
-
-3D 공간에서는 브라우저 콘솔에 `window.__game`을 입력해 월드, 카메라, 입력, WebGL 컨텍스트를 살펴볼 수 있습니다.
-
-메인 화면에 콘텐츠를 추가하려면 `src/home/contents.json`에 항목을 하나 추가하고, 미리 보기 그림을 `npm run assets:add -- preview/<이름> <파일>`로 리소스 저장소(R2)에 올리면 됩니다. 리소스는 git에 넣지 않습니다 ([assets/README.md](assets/README.md)). 자세한 방법은 [docs/analysis/home.md](docs/analysis/home.md)를 참고하세요.
-
-### 셰이더 편집기
-
-콘텐츠 위쪽의 설정 버튼(⚙)을 누르거나 주소 뒤에 `&edit`를 붙이면(예: `http://localhost:25173/?scene=meadow&edit`), 왼쪽에 콘텐츠, 오른쪽에 셰이더 값 패널이 뜹니다. `` ` `` 키로도 열고 닫을 수 있습니다. 값을 바꾸면 바로 화면에 보입니다. **저장**을 누르면 그 콘텐츠 폴더의 `tuning.json`에 쓰입니다. 편집기는 개발 서버 전용이라 배포된 블로그에는 ⚙도 편집기도 없습니다. 실행 방법과 콘텐츠별 주소, 안 될 때 할 일은 [docs/analysis/tuningEditor/run.md](docs/analysis/tuningEditor/run.md)를 참고하세요.
-
-### 테스트
-
-게임과 콘텐츠는 서로 독립적으로 만들어지므로, 테스트도 폴더별로 나뉘어 있습니다. 고친 곳의 테스트만 돌리면 됩니다.
-
-```bash
-npm run test:only chess
-```
-
-| 이름 | 돌리는 테스트 |
-|---|---|
-| 게임 폴더 이름 (`chess`, `snake` 등) | `src/games/<이름>/`의 테스트 |
-| 콘텐츠 폴더 이름 (`planet`, `meadow`) | `src/content/<이름>/`의 테스트 |
-| `shared` | 여러 곳이 함께 쓰는 코드: `engine/`, `lib/`, `home/`, `content/common/` |
-
-- 어떤 이름을 골라도 구조 규칙 테스트(`src/layers.test.ts`, 게임끼리 서로 가져다 쓰지 않는지 등)가 함께 돕니다.
-- 이름은 여러 개를 줄 수 있습니다 (`npm run test:only snake game2048`). 이름 없이 실행하거나 없는 이름을 주면 쓸 수 있는 목록을 보여 줍니다.
-- 게임 폴더를 새로 만들면 같은 이름의 테스트 묶음이 저절로 생깁니다.
-- 여러 곳에 걸친 변경이나 테스트 설정을 바꿨을 때는 `npm test`로 전부 돌립니다. 배포 워크플로도 전부 돌립니다.
-
-## 폴더 구조
-
-```
-src/
-├─ main.ts        진입점: 주소에 따라 메인 화면, 3D 공간, 미니 게임 중 하나를 엽니다
-├─ home/          메인 화면: 칸 배치, 칸에 넣을 콘텐츠 목록(contents.json), 미리 보기 그림
-├─ engine/        코어 엔진: 게임 루프, 씬 정의, three.js 렌더러와 툰·빌보드 셰이더, 입력, 수학, 물리, 화면 안내
-├─ content/       엔진 위에서 돌아가는 3D 공간(씬)
-│  ├─ index.ts    씬 목록
-│  ├─ common/     여러 씬이 함께 쓰는 캐릭터, NPC, 카메라
-│  └─ <씬>/       씬별 월드, 오브젝트, 그래픽 등록, GLSL, 그림
-├─ games/         엔진 없이 돌아가는 미니 게임
-│  ├─ index.ts    게임 목록
-│  └─ <게임>/     게임별 규칙, 화면, 그리기
-└─ lib/           여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진(shading/), 플레이 기록 저장, 오려 붙인 글자 제목 등
-docs/             구조 분석과 규칙 문서
-```
-
-메인 화면은 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 누를 때 필요한 코드만 불러옵니다. 엔진은 콘텐츠를 알지 못하며, 각 씬이 `Graphics`로 메시, 그림, 셰이더 층을 등록합니다. three.js는 `engine/render/`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠·게임의 `graphics/`에서만 쓰고, 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않으므로 브라우저 없이도 테스트할 수 있습니다. 자세한 구조는 [docs/analysis/architecture.md](docs/analysis/architecture.md)에 정리되어 있습니다.
-
-셰이더가 필요하면 게임·씬마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
+주소에 아무것도 붙이지 않으면 메인 화면이 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`(3D 공간)나 `?game=<id>`(미니 게임)를 붙입니다. 개발 서버에서는 ⚙ 버튼으로 셰이더 값을 고치는 편집기가 열립니다. 폴더별 테스트, 편집기, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
 
 ## 문서
 
@@ -108,14 +140,6 @@ docs/             구조 분석과 규칙 문서
 |---|---|
 | [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트 |
 | [docs/README.md](docs/README.md) | 기능별 규칙(`rules/`)과 구조 분석(`analysis/`) 색인 |
-| [CLAUDE.md](CLAUDE.md) | 작업 전 문서 확인 절차, 브랜치와 커밋 규칙 |
+| [CLAUDE.md](CLAUDE.md) | 작업 전 문서 확인 절차, 작업 흐름, 콘텐츠·리소스 규칙 |
 
 기능을 고치기 전에 `docs/README.md`에서 그 기능의 규칙과 분석 문서를 먼저 확인해 주세요.
-
-## 작업 방식
-
-여러 작업이 이 저장소를 함께 쓰기 때문에 `main`에서 직접 작업하지 않고 병합 대기열 도구(`npm run task:*`)를 씁니다. 자세한 절차는 [CLAUDE.md](CLAUDE.md)와 [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md)에 있습니다.
-
-1. `npm run task:start -- <feature|fix|docs>/<주제>`로 최신 `main`에서 작업 브랜치와 별도 worktree(`../GameBlog-wt/<주제>`)를 만듭니다.
-2. 그 worktree에서 고치고, 바꾼 파일만 골라서 커밋합니다.
-3. `npm run task:enqueue`로 병합 대기열에 넣습니다. 랜딩 에이전트가 rebase, 검사(테스트·빌드), `main` 푸시까지 처리합니다.

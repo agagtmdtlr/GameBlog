@@ -12,7 +12,7 @@ When you open the site, you see a main page split into panels like a comic book 
 
 - **Play instantly:** some are 3D spaces you walk around with a character, others are light mini games. Everything is rendered live in the browser and controlled with keyboard, mouse or touch.
 - **Newest first:** the most recently added content takes the first panel. As content grows, empty panels fill up one by one.
-- **Back to main:** the "Main" button inside a piece of content takes you back to the main page. In 3D spaces it is on the start screen and the pause screen.
+- **Back to main:** every piece of content has a "Main" button that takes you back to the main page.
 - **Saved records:** mini game scores and games in progress are saved in the browser you are using.
 
 Controls differ per content. Please open the site in a browser that supports WebGL2.
@@ -21,86 +21,118 @@ Controls differ per content. Please open the site in a browser that supports Web
 
 | Item | Details |
 |---|---|
-| Rendering | [three.js](https://threejs.org/) 0.187 (WebGL2). Lighting and materials are drawn with hand-written GLSL shaders. Shaders used in many places (toon, outline, PBR) live in the shared shading engine (`src/lib/shading/`) and are used first |
+| Rendering | [three.js](https://threejs.org/) (WebGL2) with hand-written GLSL shaders |
 | Language and tools | TypeScript, Vite, Vitest |
+| Assets | Cloudflare R2 (see "Assets on Cloudflare R2" below) |
 | Deployment | Pushing to `main` makes GitHub Actions run the tests and build, then publish to GitHub Pages |
 
 The only runtime dependency is `three`.
+
+## How content is organized
+
+Every piece of content is either a **scene** (a 3D space running on the engine) or a **mini game** (runs on its own). Each one lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
+
+```mermaid
+flowchart LR
+    list["src/home/contents.json<br/>panel list"] --> home["Main page<br/>panels"]
+    home -- "click a panel" --> main["main.ts<br/>reads the address"]
+    main -- "?scene=id" --> scenes["content/index.ts<br/>SCENES"]
+    main -- "?game=id" --> games["games/index.ts<br/>GAMES"]
+    scenes --> scene["content/&lt;scene&gt;/<br/>SceneDefinition"]
+    scene -- "registers meshes,<br/>images, shaders" --> engine["engine/<br/>game loop + renderer"]
+    games --> game["games/&lt;game&gt;/<br/>GameDefinition"]
+    common["content/common/<br/>character, camera"] -.-> scene
+    lib["lib/<br/>shared shading, saves"] -.-> scene
+    lib -.-> game
+```
+
+- **Loaded on demand:** the main page loads no engine or game code up front; the code of a piece of content is fetched only when you click it.
+- **The engine knows no content:** a scene's `create(graphics)` registers its meshes, images and shader layers through `Graphics`, and the engine just runs the loop and draws what it is given.
+- **Isolated folders:** scenes don't import each other, games don't import each other or the engine, and the engine never imports content. `src/layers.test.ts` checks these rules.
+- **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `engine/render/`, `lib/shading/` and the `graphics/` folders.
+
+| Folder | Contents |
+|---|---|
+| `src/home/` | Main page: panel layout, panel list (`contents.json`) |
+| `src/engine/` | Core engine: game loop, renderer, input, math, physics |
+| `src/content/<scene>/` | One scene: world and rules, objects, graphics registration, GLSL |
+| `src/content/common/` | Character, NPCs and camera shared by scenes |
+| `src/games/<game>/` | One mini game: rules, screens, drawing |
+| `src/lib/` | Code shared by many pieces of content: shared shading engine (`shading/`), play record storage |
+| `docs/` | Rules and architecture analysis per feature |
+
+**Adding a scene:** create a `SceneDefinition` in `src/content/<scene>/index.ts`, add it to `SCENES` in `src/content/index.ts`, then add a panel entry (`"open": { "scene": "<id>" }`) and its preview image to `src/home/contents.json`. Mini games work the same way with `GameDefinition` and `GAMES`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
+
+When you need a shader, don't write a new one per game or scene: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
+
+## Assets on Cloudflare R2
+
+Images, models and videos are not stored in git. The files live in a **Cloudflare R2** bucket under content-hash names (`<SHA-256>.<ext>`), and git holds only the list that maps each asset name to its file, `assets/manifest.json`.
+
+```mermaid
+flowchart LR
+    subgraph local["Your PC (nothing uploaded)"]
+        edit["Blender, editor,<br/>assets:build"] --> slot[".assets/local/<br/>local test slot"]
+        slot --> dev["dev server<br/>/__assets/&lt;name&gt;"]
+    end
+    slot -- "assets:promote<br/>(task branch)" --> r2[("Cloudflare R2<br/>&lt;hash&gt;.&lt;ext&gt;")]
+    slot -- "assets:promote" --> manifest["assets/manifest.json<br/>(committed)"]
+    manifest --> site["Deployed site<br/>assetUrl(name)"]
+    r2 -- "public URL" --> site
+```
+
+1. **Edit locally:** while you work, changed files stay in a local test slot (`.assets/local/`) and the dev server serves them from there first, then from a local cache, then from R2.
+2. **Promote once:** when the result is final, `npm run assets:promote <name>` on the task branch uploads the file to R2 and updates `assets/manifest.json`, which you commit.
+3. **Deploy:** the built site reads the manifest and loads each asset from the R2 public URL.
+
+- The R2 access keys live outside the repository; the repository holds only a pointer to the key file.
+- Checks stop a branch that still has unpromoted local files, and a repo test fails if an asset file ends up in git.
+- When two branches change `assets/manifest.json`, a merge driver combines them name by name.
+
+Commands and details: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
+
+## Parallel work with agents
+
+Several agent sessions work on this repository at the same time. Nobody works on `main` directly: each session gets its own branch and worktree, and a **merge queue** lands the branches on `main` one at a time. Hooks block anything that goes around this path.
+
+```mermaid
+flowchart TB
+    subgraph sessions["Sessions working in parallel"]
+        a["Session A<br/>task:start feature/x"] --> wa["worktree<br/>../GameBlog-wt/x"]
+        b["Session B<br/>task:start fix/y"] --> wb["worktree<br/>../GameBlog-wt/y"]
+    end
+    wa -- "commit own files,<br/>task:enqueue" --> q
+    wb -- "commit own files,<br/>task:enqueue" --> q
+    q[["Landing queue<br/>(first come, first served)"]] --> agent
+    subgraph agent["Landing agent (one branch at a time, under a lock)"]
+        direction LR
+        s1["catch up<br/>with main"] --> s2["rebase on<br/>main"] --> s3["check<br/>tests + build"] --> s4["merge --no-ff<br/>+ push"]
+    end
+    s2 -- "conflict" --> back["back to the session:<br/>fix, enqueue again"]
+    s3 -- "check-failed" --> back
+    s4 --> ci["GitHub Actions<br/>tests, build, Pages"]
+```
+
+1. **Start:** `npm run task:start -- <feature|fix|docs>/<topic>` creates a branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`), so sessions never touch each other's files.
+2. **Work:** the session edits only in its worktree and commits only the files it changed. A single local preview slot is shared by taking turns (`npm run task:preview`).
+3. **Enqueue:** `npm run task:enqueue` puts the branch in the queue and waits. There is no daemon: whichever `enqueue` command grabs the lock becomes the landing agent and empties the queue, others' branches included.
+4. **Land:** for each branch the agent rebases onto `main`, runs only the tests for what changed plus the build, then merges and pushes. Pushing is the end of landing; deploy failures show up in CI and in `npm run task:status`.
+5. **Conflicts:** appends to the same Markdown spot (e.g. two rows added to a doc index) are merged automatically. Any other conflict or a failed check sends the branch back to its session untouched.
+
+Full procedure: [CLAUDE.md](CLAUDE.md), [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md).
 
 ## Getting started
 
 Tested with Node.js 24 (the same version as the deploy workflow).
 
-```bash
-npm ci
-```
-
-```bash
-npm run dev
-```
-
 | Command | What it does |
 |---|---|
+| `npm ci` | Install dependencies |
 | `npm run dev` | Start the dev server |
-| `npm run edit -- <content>` | Start the dev server and open that content's editor in the browser (e.g. `meadow`, `snake`; the main page if omitted) |
 | `npm test` | All unit tests (Vitest) |
-| `npm run test:only <name>` | Tests of one game or content only (see "Tests" below) |
 | `npm run build` | Type-check, then build into `dist/` |
-| `npm run preview` | Preview the build output |
 
-With nothing appended to the address, the main page opens. To open a specific piece of content directly, append:
-
-- `?scene=<id>`: a 3D space (list in `src/content/index.ts`)
-- `?game=<id>`: a mini game (list in `src/games/index.ts`)
-
-In a 3D space, type `window.__game` in the browser console to inspect the world, camera, input and WebGL context.
-
-To add content to the main page, add an entry to `src/home/contents.json` and upload its preview image to the asset store (R2) with `npm run assets:add -- preview/<name> <file>`. Assets are not stored in git ([assets/README.md](assets/README.md)). See [docs/analysis/home.md](docs/analysis/home.md) for details.
-
-### Shader editor
-
-Click the settings button (⚙) at the top of a piece of content, or append `&edit` to the address (e.g. `http://localhost:25173/?scene=meadow&edit`), to show the content on the left and a shader value panel on the right. The `` ` `` key also toggles it. Changes show up on screen immediately. **Save** writes them to `tuning.json` in that content's folder. The editor is dev-server only, so the deployed blog has neither the ⚙ button nor the editor. For how to run it, per-content addresses and troubleshooting, see [docs/analysis/tuningEditor/run.md](docs/analysis/tuningEditor/run.md).
-
-### Tests
-
-Games and content are built independently of each other, so tests are split by folder too. Just run the tests for what you changed.
-
-```bash
-npm run test:only chess
-```
-
-| Name | Tests it runs |
-|---|---|
-| Game folder name (`chess`, `snake`, ...) | Tests in `src/games/<name>/` |
-| Content folder name (`planet`, `meadow`) | Tests in `src/content/<name>/` |
-| `shared` | Code shared by many places: `engine/`, `lib/`, `home/`, `content/common/` |
-
-- Whatever name you pick, the structure rule tests (`src/layers.test.ts`, e.g. games must not import each other) run too.
-- You can pass several names (`npm run test:only snake game2048`). Running with no name or an unknown name lists the available ones.
-- Creating a new game folder automatically creates a test group of the same name.
-- For changes across many places or changes to the test setup, run everything with `npm test`. The deploy workflow runs everything as well.
-
-## Folder structure
-
-```
-src/
-├─ main.ts        Entry point: opens the main page, a 3D space or a mini game depending on the address
-├─ home/          Main page: panel layout, content list for the panels (contents.json), preview images
-├─ engine/        Core engine: game loop, scene definition, three.js renderer with toon/billboard shaders, input, math, physics, on-screen hints
-├─ content/       3D spaces (scenes) running on the engine
-│  ├─ index.ts    Scene list
-│  ├─ common/     Character, NPCs and camera shared by scenes
-│  └─ <scene>/    Per-scene world, objects, graphics registration, GLSL, images
-├─ games/         Mini games running without the engine
-│  ├─ index.ts    Game list
-│  └─ <game>/     Per-game rules, screens, drawing
-└─ lib/           Code shared by many pieces of content: shared shading engine (shading/), play record storage, cut-out letter titles, etc.
-docs/             Architecture analysis and rule documents
-```
-
-The main page loads no engine or game code up front; only the code needed is loaded when you click a piece of content. The engine knows nothing about content; each scene registers its meshes, images and shader layers through `Graphics`. three.js is used only in `engine/render/`, the shared shading engine (`lib/shading/`) and the `graphics/` folders of content and games. World and object state do not depend on the GPU or DOM, so they can be tested without a browser. The full architecture is described in [docs/analysis/architecture.md](docs/analysis/architecture.md).
-
-When you need a shader, don't write a new one per game or scene: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
+With nothing appended to the address, the main page opens. To open a piece of content directly, append `?scene=<id>` (3D space) or `?game=<id>` (mini game). On the dev server, the ⚙ button opens an editor for tuning shader values. Other commands (per-folder tests, editor, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
 
 ## Documents
 
@@ -110,14 +142,6 @@ Documents other than this README are written in Korean.
 |---|---|
 | [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Concept, tech, commands, folder map, test projects |
 | [docs/README.md](docs/README.md) | Index of per-feature rules (`rules/`) and architecture analysis (`analysis/`) |
-| [CLAUDE.md](CLAUDE.md) | How to check documents before work, branch and commit rules |
+| [CLAUDE.md](CLAUDE.md) | How to check documents before work, the task workflow, content and asset rules |
 
 Before changing a feature, please check its rule and analysis documents in `docs/README.md` first.
-
-## Workflow
-
-Several tasks share this repository at once, so nobody works on `main` directly; work goes through the merge queue tools (`npm run task:*`). See [CLAUDE.md](CLAUDE.md) and [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md) for the full procedure.
-
-1. `npm run task:start -- <feature|fix|docs>/<topic>` creates a task branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`).
-2. Make your changes in that worktree and commit only the files you changed.
-3. `npm run task:enqueue` puts the branch in the merge queue. The landing agent rebases, runs the checks (tests and build) and pushes to `main`.
