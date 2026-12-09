@@ -1,6 +1,6 @@
 # GameBlog
 
-**English** | [한국어](README.md)
+[![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
 A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene or mini game on the main page loads only that content's code and runs it in the browser.
 

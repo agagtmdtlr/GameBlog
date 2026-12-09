@@ -1,6 +1,6 @@
 # GameBlog
 
-[English](README.en.md) | **한국어**
+[![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
 three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이지에서 3D 씬과 미니 게임을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
 
