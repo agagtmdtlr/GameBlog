@@ -27,6 +27,8 @@
 
 ## 명령어
 
+어느 환경에서 무엇을 하는지(포트·저장 여부·배포)는 [analysis/environments.md](analysis/environments.md)에 한 장으로 있다.
+
 ```bash
 npm run dev      # 개발 서버. 씬·미니 게임 주소에 &edit를 붙이거나 ` 키로 편집기 (analysis/tuningEditor.md)
 npm run edit -- meadow   # 서버 띄우기와 편집기 열기를 한 번에 (워크트리면 미리 보기 자리, --topic <주제>면 워크트리부터)
