@@ -1,147 +1,145 @@
 # GameBlog
 
-**English** | [한국어](README.ko.md)
+[English](README.en.md) | **한국어**
 
-GameBlog is a blog built as a 3D playground with three.js. Instead of reading posts, you enjoy it by moving and poking at the content on screen.
+GameBlog는 three.js로 만든 3D 놀이 공간 블로그입니다. 글을 읽는 대신, 화면 속 콘텐츠를 직접 움직이고 눌러 보면서 즐기는 곳입니다.
 
-**Visit:** <https://agagtmdtlr.github.io/GameBlog/>
+**바로 가기:** <https://agagtmdtlr.github.io/GameBlog/>
 
-## Main page
+## 메인 화면
 
-When you open the site, you see a main page split into panels like a comic book page. Each panel holds one piece of content; click the one you like to play it right away.
+사이트에 들어오면 만화책 한 페이지처럼 칸이 나뉜 메인 화면이 보입니다. 칸마다 콘텐츠가 하나씩 들어 있고, 마음에 드는 칸을 누르면 바로 그 콘텐츠를 플레이할 수 있습니다.
 
-- **Play instantly:** some are 3D spaces you walk around with a character, others are light mini games. Everything is rendered live in the browser and controlled with keyboard, mouse or touch.
-- **Newest first:** the most recently added content takes the first panel. As content grows, empty panels fill up one by one.
-- **Back to main:** every piece of content has a "Main" button that takes you back to the main page.
-- **Saved records:** mini game scores and games in progress are saved in the browser you are using.
+- **바로 플레이하는 콘텐츠:** 캐릭터를 움직여 돌아다니는 3D 공간도 있고, 가볍게 즐기는 미니 게임도 있습니다. 모두 브라우저에서 실시간으로 그려지며 키보드, 마우스, 터치로 조작합니다.
+- **새 콘텐츠는 맨 앞에:** 가장 최근에 추가한 콘텐츠가 첫 칸에 놓입니다. 콘텐츠가 늘어나면 빈 칸이 하나씩 채워집니다.
+- **메인으로 돌아가기:** 콘텐츠마다 있는 "메인으로" 버튼을 누르면 메인 화면으로 돌아옵니다.
+- **기록 저장:** 미니 게임의 점수와 진행 중이던 판은 지금 쓰는 브라우저에 저장됩니다.
 
-Controls differ per content. Please open the site in a browser that supports WebGL2.
+조작 방법은 콘텐츠마다 다릅니다. WebGL2를 지원하는 브라우저에서 열어 주세요.
 
-## Tech stack
+## 기술 구성
 
-| Item | Details |
+| 항목 | 내용 |
 |---|---|
-| Rendering | [three.js](https://threejs.org/) (WebGL2) with hand-written GLSL shaders |
-| Language and tools | TypeScript, Vite, Vitest |
-| Assets | Cloudflare R2 (see "Assets on Cloudflare R2" below) |
-| Deployment | Pushing to `main` makes GitHub Actions run the tests and build, then publish to GitHub Pages |
+| 렌더링 | [three.js](https://threejs.org/) (WebGL2), 직접 작성한 GLSL 셰이더 |
+| 언어와 도구 | TypeScript, Vite, Vitest |
+| 리소스 | Cloudflare R2 (아래 "리소스: Cloudflare R2" 참고) |
+| 배포 | `main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 올립니다 |
 
-The only runtime dependency is `three`.
+런타임 의존성은 `three` 하나뿐입니다.
 
-## How content is organized
+## 콘텐츠는 씬 단위로 관리됩니다
 
-Every piece of content is either a **scene** (a 3D space running on the engine) or a **mini game** (runs on its own). Each one lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
+콘텐츠는 엔진 위에서 돌아가는 **씬**(3D 공간)이거나, 혼자 돌아가는 **미니 게임**입니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
 
 ```mermaid
 flowchart LR
-    list["src/home/contents.json<br/>panel list"] --> home["Main page<br/>panels"]
-    home -- "click a panel" --> main["main.ts<br/>reads the address"]
+    list["src/home/contents.json<br/>칸 목록"] --> home["메인 화면<br/>칸"]
+    home -- "칸 누르기" --> main["main.ts<br/>주소 읽기"]
     main -- "?scene=id" --> scenes["content/index.ts<br/>SCENES"]
     main -- "?game=id" --> games["games/index.ts<br/>GAMES"]
-    scenes --> scene["content/&lt;scene&gt;/<br/>SceneDefinition"]
-    scene -- "registers meshes,<br/>images, shaders" --> engine["engine/<br/>game loop + renderer"]
-    games --> game["games/&lt;game&gt;/<br/>GameDefinition"]
-    common["content/common/<br/>character, camera"] -.-> scene
-    lib["lib/<br/>shared shading, saves"] -.-> scene
+    scenes --> scene["content/&lt;씬&gt;/<br/>SceneDefinition"]
+    scene -- "메시·그림·셰이더<br/>등록" --> engine["engine/<br/>게임 루프 + 렌더러"]
+    games --> game["games/&lt;게임&gt;/<br/>GameDefinition"]
+    common["content/common/<br/>캐릭터, 카메라"] -.-> scene
+    lib["lib/<br/>공용 셰이더, 기록 저장"] -.-> scene
     lib -.-> game
 ```
 
-- **Loaded on demand:** the main page loads no engine or game code up front; the code of a piece of content is fetched only when you click it.
-- **The engine knows no content:** a scene's `create(graphics)` registers its meshes, images and shader layers through `Graphics`, and the engine just runs the loop and draws what it is given.
-- **Isolated folders:** scenes don't import each other, games don't import each other or the engine, and the engine never imports content. `src/layers.test.ts` checks these rules.
-- **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `engine/render/`, `lib/shading/` and the `graphics/` folders.
+- **필요할 때만 불러오기:** 메인 화면은 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 누를 때 그 코드만 불러옵니다.
+- **엔진은 콘텐츠를 모릅니다:** 씬의 `create(graphics)`가 `Graphics`로 메시, 그림, 셰이더 층을 등록하고, 엔진은 루프를 돌며 받은 것을 그릴 뿐입니다.
+- **폴더끼리 독립:** 씬끼리, 게임끼리 서로 가져다 쓰지 않고, 게임은 엔진을 쓰지 않으며, 엔진은 콘텐츠를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
+- **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `engine/render/`, `lib/shading/`, `graphics/` 폴더에서만 씁니다.
 
-| Folder | Contents |
+| 폴더 | 담는 것 |
 |---|---|
-| `src/home/` | Main page: panel layout, panel list (`contents.json`) |
-| `src/engine/` | Core engine: game loop, renderer, input, math, physics |
-| `src/content/<scene>/` | One scene: world and rules, objects, graphics registration, GLSL |
-| `src/content/common/` | Character, NPCs and camera shared by scenes |
-| `src/games/<game>/` | One mini game: rules, screens, drawing |
-| `src/lib/` | Code shared by many pieces of content: shared shading engine (`shading/`), play record storage |
-| `docs/` | Rules and architecture analysis per feature |
+| `src/home/` | 메인 화면: 칸 배치, 칸 목록(`contents.json`) |
+| `src/engine/` | 코어 엔진: 게임 루프, 렌더러, 입력, 수학, 물리 |
+| `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
+| `src/content/common/` | 여러 씬이 함께 쓰는 캐릭터, NPC, 카메라 |
+| `src/games/<게임>/` | 미니 게임 하나: 규칙, 화면, 그리기 |
+| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진(`shading/`), 플레이 기록 저장 |
+| `docs/` | 기능별 규칙과 구조 분석 |
 
-**Adding a scene:** create a `SceneDefinition` in `src/content/<scene>/index.ts`, add it to `SCENES` in `src/content/index.ts`, then add a panel entry (`"open": { "scene": "<id>" }`) and its preview image to `src/home/contents.json`. Mini games work the same way with `GameDefinition` and `GAMES`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
+**씬 더하기:** `src/content/<씬>/index.ts`에 `SceneDefinition`을 만들고, `src/content/index.ts`의 `SCENES`에 더한 뒤, `src/home/contents.json`에 칸 항목(`"open": { "scene": "<id>" }`)과 미리 보기 그림을 넣습니다. 미니 게임은 `GameDefinition`과 `GAMES`로 같은 방식입니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
 
-When you need a shader, don't write a new one per game or scene: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
+셰이더가 필요하면 게임·씬마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
 
-## Assets on Cloudflare R2
+## 리소스: Cloudflare R2
 
-Images, models and videos are not stored in git. The files live in a **Cloudflare R2** bucket under content-hash names (`<SHA-256>.<ext>`), and git holds only the list that maps each asset name to its file, `assets/manifest.json`.
+그림, 모델, 영상은 git에 넣지 않습니다. 파일은 **Cloudflare R2** 버킷에 내용 해시 이름(`<SHA-256>.<확장자>`)으로 있고, git에는 리소스 이름과 파일을 잇는 목록 `assets/manifest.json`만 있습니다.
 
 ```mermaid
 flowchart LR
-    subgraph local["Your PC (nothing uploaded)"]
-        edit["Blender, editor,<br/>assets:build"] --> slot[".assets/local/<br/>local test slot"]
-        slot --> dev["dev server<br/>/__assets/&lt;name&gt;"]
+    subgraph local["내 PC (올리지 않음)"]
+        edit["Blender, 편집기,<br/>assets:build"] --> slot[".assets/local/<br/>로컬 시험 자리"]
+        slot --> dev["개발 서버<br/>/__assets/&lt;이름&gt;"]
     end
-    slot -- "assets:promote<br/>(task branch)" --> r2[("Cloudflare R2<br/>&lt;hash&gt;.&lt;ext&gt;")]
-    slot -- "assets:promote" --> manifest["assets/manifest.json<br/>(committed)"]
-    manifest --> site["Deployed site<br/>assetUrl(name)"]
-    r2 -- "public URL" --> site
+    slot -- "assets:promote<br/>(작업 브랜치)" --> r2[("Cloudflare R2<br/>&lt;해시&gt;.&lt;확장자&gt;")]
+    slot -- "assets:promote" --> manifest["assets/manifest.json<br/>(커밋)"]
+    manifest --> site["배포된 사이트<br/>assetUrl(이름)"]
+    r2 -- "공개 주소" --> site
 ```
 
-1. **Edit locally:** while you work, changed files stay in a local test slot (`.assets/local/`) and the dev server serves them from there first, then from a local cache, then from R2.
-2. **Promote once:** when the result is final, `npm run assets:promote <name>` on the task branch uploads the file to R2 and updates `assets/manifest.json`, which you commit.
-3. **Deploy:** the built site reads the manifest and loads each asset from the R2 public URL.
+1. **로컬에서 고치기:** 작업하는 동안 바꾼 파일은 로컬 시험 자리(`.assets/local/`)에 두고, 개발 서버는 거기서 먼저, 그다음 로컬 캐시, 마지막으로 R2에서 가져와 보여 줍니다.
+2. **한 번에 확정:** 다 고쳤으면 작업 브랜치에서 `npm run assets:promote <이름>`으로 R2에 올리고 `assets/manifest.json`을 고쳐 커밋합니다.
+3. **배포:** 빌드된 사이트는 목록을 보고 R2 공개 주소에서 리소스를 받습니다.
 
-- The R2 access keys live outside the repository; the repository holds only a pointer to the key file.
-- Checks stop a branch that still has unpromoted local files, and a repo test fails if an asset file ends up in git.
-- When two branches change `assets/manifest.json`, a merge driver combines them name by name.
+- R2 접근 키는 저장소 밖에 있고, 저장소에는 키 파일 경로만 있습니다.
+- 확정하지 않은 로컬 파일이 남은 브랜치는 검사에서 멈추고, 리소스 파일이 git에 들어가면 저장소 테스트가 실패합니다.
+- 두 브랜치가 `assets/manifest.json`을 고치면 병합 드라이버가 이름별로 합칩니다.
 
-Commands and details: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
+명령과 자세한 내용: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
 
-## Parallel work with agents
+## 에이전트 병렬 작업과 병합
 
-Several agent sessions work on this repository at the same time. Nobody works on `main` directly: each session gets its own branch and worktree, and a **merge queue** lands the branches on `main` one at a time. Hooks block anything that goes around this path.
+여러 에이전트 세션이 이 저장소에서 동시에 일합니다. `main`에서 직접 작업하지 않고, 세션마다 브랜치와 워크트리를 따로 받으며, **병합 대기열**이 브랜치를 하나씩 `main`에 반영합니다. 이 길을 벗어나는 작업은 훅이 막습니다.
 
 ```mermaid
 flowchart TB
-    subgraph sessions["Sessions working in parallel"]
-        a["Session A<br/>task:start feature/x"] --> wa["worktree<br/>../GameBlog-wt/x"]
-        b["Session B<br/>task:start fix/y"] --> wb["worktree<br/>../GameBlog-wt/y"]
+    subgraph sessions["동시에 일하는 세션들"]
+        a["세션 A<br/>task:start feature/x"] --> wa["워크트리<br/>../GameBlog-wt/x"]
+        b["세션 B<br/>task:start fix/y"] --> wb["워크트리<br/>../GameBlog-wt/y"]
     end
-    wa -- "commit own files,<br/>task:enqueue" --> q
-    wb -- "commit own files,<br/>task:enqueue" --> q
-    q[["Landing queue<br/>(first come, first served)"]] --> agent
-    subgraph agent["Landing agent (one branch at a time, under a lock)"]
+    wa -- "자기 파일만 커밋,<br/>task:enqueue" --> q
+    wb -- "자기 파일만 커밋,<br/>task:enqueue" --> q
+    q[["랜딩 대기열<br/>(먼저 온 차례)"]] --> agent
+    subgraph agent["랜딩 에이전트 (잠금 안에서 한 번에 하나)"]
         direction LR
-        s1["catch up<br/>with main"] --> s2["rebase on<br/>main"] --> s3["check<br/>tests + build"] --> s4["merge --no-ff<br/>+ push"]
+        s1["main<br/>따라잡기"] --> s2["main 위로<br/>rebase"] --> s3["check<br/>테스트 + 빌드"] --> s4["merge --no-ff<br/>+ push"]
     end
-    s2 -- "conflict" --> back["back to the session:<br/>fix, enqueue again"]
+    s2 -- "conflict" --> back["세션으로 돌려보냄:<br/>고쳐서 다시 넣기"]
     s3 -- "check-failed" --> back
-    s4 --> ci["GitHub Actions<br/>tests, build, Pages"]
+    s4 --> ci["GitHub Actions<br/>테스트, 빌드, Pages"]
 ```
 
-1. **Start:** `npm run task:start -- <feature|fix|docs>/<topic>` creates a branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`), so sessions never touch each other's files.
-2. **Work:** the session edits only in its worktree and commits only the files it changed. A single local preview slot is shared by taking turns (`npm run task:preview`).
-3. **Enqueue:** `npm run task:enqueue` puts the branch in the queue and waits. There is no daemon: whichever `enqueue` command grabs the lock becomes the landing agent and empties the queue, others' branches included.
-4. **Land:** for each branch the agent rebases onto `main`, runs only the tests for what changed plus the build, then merges and pushes. Pushing is the end of landing; deploy failures show up in CI and in `npm run task:status`.
-5. **Conflicts:** appends to the same Markdown spot (e.g. two rows added to a doc index) are merged automatically. Any other conflict or a failed check sends the branch back to its session untouched.
+1. **시작:** `npm run task:start -- <feature|fix|docs>/<주제>`가 최신 `main`에서 브랜치와 워크트리(`../GameBlog-wt/<주제>`)를 만듭니다. 세션끼리 서로의 파일을 건드리지 않습니다.
+2. **작업:** 세션은 자기 워크트리에서만 고치고 바꾼 파일만 골라 커밋합니다. 로컬 미리 보기 자리는 하나를 차례로 나눠 씁니다(`npm run task:preview`).
+3. **넣기:** `npm run task:enqueue`가 브랜치를 대기열에 넣고 결과를 기다립니다. 상주 프로세스는 없습니다. 잠금을 잡은 `enqueue` 명령이 랜딩 에이전트가 되어 다른 세션의 브랜치까지 대기열을 비웁니다.
+4. **반영:** 에이전트는 브랜치마다 `main` 위로 rebase하고, 바뀐 곳의 테스트와 빌드를 돌린 뒤 병합하고 push합니다. 반영은 push에서 끝나고, 배포 실패는 CI와 `npm run task:status`로 봅니다.
+5. **충돌:** 마크다운의 같은 자리에 양쪽이 줄을 덧붙이기만 한 충돌(문서 색인에 행 추가 등)은 자동으로 합칩니다. 그 밖의 충돌이나 검사 실패는 브랜치를 그대로 세션에 돌려보냅니다.
 
-Full procedure: [CLAUDE.md](CLAUDE.md), [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md).
+전체 절차: [CLAUDE.md](CLAUDE.md), [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md).
 
-## Getting started
+## 시작하기
 
-Tested with Node.js 24 (the same version as the deploy workflow).
+Node.js 24(배포 워크플로와 같은 버전)에서 확인했습니다.
 
-| Command | What it does |
+| 명령 | 하는 일 |
 |---|---|
-| `npm ci` | Install dependencies |
-| `npm run dev` | Start the dev server |
-| `npm test` | All unit tests (Vitest) |
-| `npm run build` | Type-check, then build into `dist/` |
+| `npm ci` | 의존성 설치 |
+| `npm run dev` | 개발 서버 실행 |
+| `npm test` | 단위 테스트 전부 (Vitest) |
+| `npm run build` | 타입 검사 후 `dist/`에 빌드 |
 
-With nothing appended to the address, the main page opens. To open a piece of content directly, append `?scene=<id>` (3D space) or `?game=<id>` (mini game). On the dev server, the ⚙ button opens an editor for tuning shader values. Other commands (per-folder tests, editor, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
+주소에 아무것도 붙이지 않으면 메인 화면이 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`(3D 공간)나 `?game=<id>`(미니 게임)를 붙입니다. 개발 서버에서는 ⚙ 버튼으로 셰이더 값을 고치는 편집기가 열립니다. 폴더별 테스트, 편집기, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
 
-## Documents
+## 문서
 
-Documents other than this README are written in Korean.
-
-| Document | Contents |
+| 문서 | 내용 |
 |---|---|
-| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Concept, tech, commands, folder map, test projects |
-| [docs/README.md](docs/README.md) | Index of per-feature rules (`rules/`) and architecture analysis (`analysis/`) |
-| [CLAUDE.md](CLAUDE.md) | How to check documents before work, the task workflow, content and asset rules |
+| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트 |
+| [docs/README.md](docs/README.md) | 기능별 규칙(`rules/`)과 구조 분석(`analysis/`) 색인 |
+| [CLAUDE.md](CLAUDE.md) | 작업 전 문서 확인 절차, 작업 흐름, 콘텐츠·리소스 규칙 |
 
-Before changing a feature, please check its rule and analysis documents in `docs/README.md` first.
+기능을 고치기 전에 `docs/README.md`에서 그 기능의 규칙과 분석 문서를 먼저 확인해 주세요.
