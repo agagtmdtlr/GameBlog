@@ -58,6 +58,8 @@ function storeWidth(width: number): void {
 export interface EditorOptions {
   /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱). 없으면 저장 단추로만 */
   readonly autoSave?: number;
+  /** 파일에 저장한 뒤 부른다 */
+  readonly onSaved?: () => void;
 }
 
 /** 편집기를 설치한다. 주소에 `&edit`가 있으면 바로 연다. `contentId`를 안 주면 주소에서 읽는다. */
@@ -90,7 +92,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    panel = new EditorPanel(contentId, () => updateUrl(), options.autoSave ?? null);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.autoSave ?? null, options.onSaved ?? null);
     launcher.setAttribute('aria-pressed', 'true');
     const root = panel.root;
     // 패널 안의 입력이 게임(창·문서에 건 키·마우스 듣기)으로 가지 않게 막는다.

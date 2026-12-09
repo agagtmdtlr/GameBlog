@@ -170,6 +170,8 @@ export class EditorPanel {
     private readonly onPageChange: (pageId: string | null) => void,
     /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱, docs/plans/objectLayout.md 5장). 없으면 저장 단추로만 */
     private readonly autoSave: number | null = null,
+    /** 파일에 저장한 뒤 (배치 앱이 실제 보기 창을 다시 불러온다) */
+    private readonly onSaved: (() => void) | null = null,
   ) {
     this.root.setAttribute('aria-label', '셰이더 편집기');
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
@@ -964,6 +966,7 @@ export class EditorPanel {
         if (!response.ok) throw new Error(`${file}: ${result.error ?? `HTTP ${response.status}`}`);
       }
       tuning.markSaved();
+      this.onSaved?.();
       const time = new Date().toLocaleTimeString();
       this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}. 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.`);
       this.reloadButton.hidden = !this.reloadPending;

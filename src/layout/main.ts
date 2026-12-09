@@ -13,6 +13,32 @@ import './layout.css';
 /** 자동 저장까지 기다리는 시간 (ms). 끌기를 놓거나 칸을 바꾼 뒤 */
 const AUTO_SAVE_MS = 500;
 
+/** 실제 보기 창 주소 (콘텐츠 이름 → 페이지) */
+const REAL_VIEWS: Readonly<Record<string, string>> = { home: '/' };
+
+type ToolButton =
+  | { label: string; title: string; toggle(): boolean; pressed: boolean }
+  | { label: string; title: string; press(): void };
+
+/** 작업 화면 왼쪽 위의 단추 줄 */
+function toolbar(buttons: readonly ToolButton[]): HTMLElement {
+  const bar = document.createElement('div');
+  bar.className = 'layout-toolbar';
+  for (const spec of buttons) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = spec.label;
+    button.title = spec.title;
+    if ('toggle' in spec) button.setAttribute('aria-pressed', String(spec.pressed));
+    button.addEventListener('click', () => {
+      if ('toggle' in spec) button.setAttribute('aria-pressed', String(spec.toggle()));
+      else spec.press();
+    });
+    bar.append(button);
+  }
+  return bar;
+}
+
 async function start(): Promise<void> {
   const container = document.getElementById('layout-view')!;
   const name = contentOf(location.search);
@@ -24,14 +50,32 @@ async function start(): Promise<void> {
   }
   const module = await load();
   document.title = `배치 조정 · ${module.LAYOUT_LABEL}`;
-  createLayoutView(container, module.LAYOUT_CONTENT, module.createLayoutScene());
+  const controls = createLayoutView(container, module.LAYOUT_CONTENT, module.createLayoutScene());
+
+  // 실제 보기: 콘텐츠 화면(셰이딩·후처리 포함)을 옆 창으로 연다. 저장할 때마다 다시 불러와 바뀐 배치를 보인다.
+  let realView: Window | null = null;
+  const openRealView = () => {
+    if (realView && !realView.closed) realView.focus();
+    else realView = window.open(REAL_VIEWS[name] ?? '/', `gameblog-real-${name}`, 'popup,width=1280,height=800');
+  };
+  const reloadRealView = () => {
+    if (realView && !realView.closed) realView.location.reload();
+  };
+  // 편집기의 고르기 겹판(z-index 998)보다 위에 둔다
+  document.body.append(
+    toolbar([
+      { label: '평면도', title: '위에서 내려다본다 (다시 누르면 콘텐츠 구도)', toggle: () => controls.togglePlan(), pressed: false },
+      { label: '안내선', title: '삼분할 선·안전 여백·가운데 표시', toggle: () => controls.toggleGuides(), pressed: true },
+      { label: '실제 보기', title: '콘텐츠 화면을 옆 창으로 연다. 저장하면 다시 불러온다', press: openRealView },
+    ]),
+  );
 
   // 편집기를 오브젝트 모드로 연다 (주소에 `edit`·`mode=objects`를 넣어 두면 설치할 때 바로 열린다)
   const url = new URL(location.href);
   url.searchParams.set('edit', '');
   url.searchParams.set('mode', 'objects');
   history.replaceState(history.state, '', url);
-  installEditor(module.LAYOUT_CONTENT, { autoSave: AUTO_SAVE_MS });
+  installEditor(module.LAYOUT_CONTENT, { autoSave: AUTO_SAVE_MS, onSaved: reloadRealView });
 
   const badge = document.createElement('div');
   badge.className = 'layout-badge';
