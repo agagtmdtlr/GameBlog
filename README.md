@@ -6,7 +6,7 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 **배포 주소:** <https://agagtmdtlr.github.io/GameBlog/>
 
-- 메인 페이지의 칸 목록은 `src/home/contents.json`이며, `added`가 최근인 항목이 앞에 놓입니다.
+- 메인 페이지는 책상 위 휴대용 게임기를 3D로 그린 화면이고, 게임기 액정에서 콘텐츠를 고릅니다. 콘텐츠 목록은 `src/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - 입력은 키보드, 마우스, 터치를 받습니다.
 - 미니 게임의 점수와 진행 상태는 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
 - WebGL2를 지원하는 브라우저가 필요합니다.
@@ -18,18 +18,23 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 | 렌더링 | [three.js](https://threejs.org/) (WebGL2), 직접 작성한 GLSL 셰이더 |
 | 언어와 도구 | TypeScript, Vite, Vitest |
 | 리소스 | Cloudflare R2 (아래 "리소스: Cloudflare R2" 참고) |
-| 배포 | `main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 올립니다 |
+| 배포 | `main`에 반영되면 GitHub Actions가 리소스 검사(`assets:check`), 테스트, 빌드를 거쳐 GitHub Pages에 올립니다 |
 
 런타임 의존성은 `three` 하나뿐입니다.
 
-## 콘텐츠는 씬 단위로 관리됩니다
+## 콘텐츠 구조: 씬과 미니 게임
 
-콘텐츠는 엔진 위에서 돌아가는 **씬**(걸어 다니는 3D 공간)이거나, 혼자 돌아가는 **미니 게임**입니다. 엔진(`engine/`)은 범용 게임 엔진이 아니라 이동·시점 조작과 시작·일시 정지를 전제로 한 씬 실행 틀이라, 칸·차례·클릭으로 노는 미니 게임은 그 틀 대신 공용 라이브러리(`lib/`)로 직접 그립니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
+콘텐츠는 두 종류입니다.
+
+- **씬:** 걸어 다니는 3D 공간입니다. 엔진(`engine/`) 위에서 돌아갑니다. 엔진은 범용 게임 엔진이 아니라 이동·시점 조작과 시작·일시 정지를 전제로 한 씬 실행 틀입니다.
+- **미니 게임:** 칸·차례·클릭으로 노는 게임입니다. 엔진을 쓰지 않고 공용 라이브러리(`lib/`)로 직접 그립니다.
+
+콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
 
 ```mermaid
 flowchart LR
-    list["src/home/contents.json<br/>칸 목록"] --> home["메인 화면<br/>칸"]
-    home -- "칸 누르기" --> main["main.ts<br/>주소 읽기"]
+    list["src/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>휴대용 게임기"]
+    home -- "콘텐츠 고르기" --> main["main.ts<br/>주소 읽기"]
     main -- "?scene=id" --> scenes["content/index.ts<br/>SCENES"]
     main -- "?game=id" --> games["games/index.ts<br/>GAMES"]
     scenes --> scene["content/&lt;씬&gt;/<br/>SceneDefinition"]
@@ -41,24 +46,26 @@ flowchart LR
     lib -.-> engine
 ```
 
-- **필요할 때만 불러오기:** 메인 화면은 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 누를 때 그 코드만 불러옵니다.
+- **필요할 때만 불러오기:** 메인 페이지는 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 고를 때 그 코드만 불러옵니다.
 - **엔진은 콘텐츠를 모릅니다:** 씬의 `create(graphics)`가 `Graphics`로 메시, 그림, 셰이더 층을 등록하고, 엔진은 루프를 돌며 받은 것을 그릴 뿐입니다.
-- **폴더끼리 독립:** 씬끼리, 게임끼리 서로 가져다 쓰지 않고, 엔진은 콘텐츠를 가져오지 않습니다. 게임은 씬 실행 틀인 엔진 대신 `lib/`을 씁니다: 셰이더·후처리(`shading/`), 기록(`save/`), 튜닝, 화면 뼈대(`gameShell/`: 렌더러·WebGL2 검사·프레임 고리·크기 따라가기). 씬과 게임이 함께 쓸 것은 엔진이 아니라 `lib/`에 둡니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
-- **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `engine/render/`, `lib/shading/`, `graphics/` 폴더에서만 씁니다.
+- **폴더끼리 독립:** 씬끼리, 게임끼리 서로 가져다 쓰지 않습니다. 엔진은 콘텐츠를, 메인 페이지는 엔진과 콘텐츠를 가져오지 않습니다. 게임은 엔진도 가져오지 않습니다. 씬과 게임이 함께 쓸 것은 엔진이 아니라 `lib/`에 두고, `lib/`은 엔진·콘텐츠·메인 페이지를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
+- **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `engine/render/`, `engine/app.ts`, `lib/shading/`, 그리고 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 씁니다.
 
 | 폴더 | 담는 것 |
 |---|---|
-| `src/home/` | 메인 화면: 칸 배치, 칸 목록(`contents.json`) |
-| `src/engine/` | 코어 엔진: 게임 루프, 렌더러, 입력, 수학, 물리 |
+| `src/home/` | 메인 페이지: 휴대용 게임기 화면, 콘텐츠 목록(`contents.json`) |
+| `src/engine/` | 씬 실행 틀: 루프, 렌더러, 입력, 수학, 물리 (씬 전용, 미니 게임은 쓰지 않음) |
 | `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
 | `src/content/common/` | 여러 씬이 함께 쓰는 캐릭터, NPC, 카메라 |
 | `src/games/<게임>/` | 미니 게임 하나: 규칙, 화면, 그리기 |
-| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진(`shading/`), 플레이 기록 저장, 미니 게임 화면 뼈대(`gameShell/`) |
+| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 미니 게임 화면 뼈대(`gameShell/`: 렌더러·WebGL2 검사·프레임 고리·크기 따라가기), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
+| `src/editor/` | 개발 전용 셰이더 편집기 (`npm run edit`, 배포본에 없음) |
+| `src/layout/` | 개발 전용 배치 조정 앱 (`npm run layout`, 배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 분석 |
 
-**씬 더하기:** `src/content/<씬>/index.ts`에 `SceneDefinition`을 만들고, `src/content/index.ts`의 `SCENES`에 더한 뒤, `src/home/contents.json`에 칸 항목(`"open": { "scene": "<id>" }`)과 미리 보기 그림을 넣습니다. 미니 게임은 `GameDefinition`과 `GAMES`로 같은 방식입니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
+**씬 더하기:** `src/content/<씬>/index.ts`에 `SceneDefinition`을 만들고, `src/content/index.ts`의 `SCENES`에 더한 뒤, `src/home/contents.json`에 콘텐츠 항목(`"open": { "scene": "<id>" }`)과 미리 보기 그림을 넣습니다. 미니 게임은 `GameDefinition`과 `GAMES`로 같은 방식입니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
 
-셰이더가 필요하면 게임·씬마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
+**셰이더 더하기:** 게임·씬마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
 
 ## 리소스: Cloudflare R2
 
@@ -79,11 +86,11 @@ flowchart LR
     r2 --> deploy
 ```
 
-1. **고치기:** 고치는 동안에는 R2에 올리지 않습니다. 바꾼 파일은 내 PC의 `.assets/local/`에 두고, 개발 서버가 이 파일을 우선 보여 줍니다. 몇 번을 고쳐도 R2에는 아무것도 쌓이지 않습니다.
+1. **고치기:** 고치는 동안에는 R2에 올리지 않습니다. 바꾼 파일은 로컬 PC 저장소 폴더의 `.assets/local/`(로컬 시험 자리)에 두고, 개발 서버가 이 파일을 우선 보여 줍니다. 몇 번을 고쳐도 R2에는 아무것도 쌓이지 않습니다.
 2. **확정:** 결과가 마음에 들면 작업 브랜치에서 `npm run assets:promote -- <이름>`을 한 번 실행합니다. 파일이 R2에 올라가고 목록이 새 해시로 바뀌며, 이 목록 변경을 커밋합니다.
 3. **배포:** 빌드된 사이트는 목록을 보고 R2 공개 주소에서 파일을 받습니다.
 
-업로드 키는 저장소 밖 내 PC에만 있으므로 업로드는 이 PC에서만 하고, 배포 CI는 목록만 보고 빌드합니다. 확정하지 않은 파일이 남았거나 리소스 파일이 git에 들어가면 검사가 멈춥니다.
+R2 업로드 키는 저장소 주인의 로컬 PC에서 저장소 밖에만 두므로, 확정(업로드)은 그 PC의 로컬 세션에서만 합니다. 클라우드 세션과 배포 CI는 키 없이 목록만 보고 검사·빌드합니다. 확정하지 않은 파일이 남았거나 리소스 파일이 git에 들어가면 검사가 멈춥니다.
 
 명령과 자세한 내용: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
 
@@ -96,7 +103,7 @@ flowchart LR
 | `npm run edit` | 셰이더, 후처리, 재질 값 (콘텐츠 화면 옆 패널) | 저장 단추 → `tuning.json` |
 | `npm run layout` | 오브젝트 위치·회전·크기, 메인 카메라 구도 (따로 된 앱 창, 16:9·폰·태블릿 비율을 나란히 표시) | 0.5초 뒤 자동 → `layout.json` |
 
-- 이름 없이 실행하면 번호 메뉴로 콘텐츠와 작업 자리(새 작업, 이어서, 보기만)를 고릅니다. `npm run edit -- meadow`처럼 이름을 주면 바로 엽니다.
+- 이름 없이 실행하면 번호 메뉴로 열 콘텐츠와 어디서 열지(새 작업 워크트리 만들기, 반영 안 된 워크트리 이어서, 저장 없이 `main` 보기만)를 고릅니다. `npm run edit -- meadow`처럼 이름을 주면 바로 엽니다.
 - 저장은 작업 워크트리의 서버에서만 됩니다. 원래 폴더(`main`)의 서버는 보기 전용입니다.
 - 저장된 파일은 다른 변경처럼 커밋해서 병합 대기열로 반영합니다.
 
@@ -104,7 +111,10 @@ flowchart LR
 
 ## 에이전트 병렬 작업과 병합
 
-여러 에이전트 세션이 이 저장소에서 동시에 일합니다. `main`에서 직접 작업하지 않고, 세션마다 브랜치와 워크트리를 따로 받으며, **병합 대기열**이 브랜치를 하나씩 `main`에 반영합니다. 이 길을 벗어나는 작업은 훅이 막습니다.
+여러 에이전트 세션이 이 저장소에서 동시에 일합니다. 어느 세션도 `main`에서 직접 작업하거나 `main`에 push하지 않으며, 이 길을 벗어나는 작업은 훅이 막습니다. 세션이 도는 곳에 따라 반영하는 길이 둘입니다.
+
+- **로컬 세션**(저장소 주인의 PC): 세션마다 브랜치와 워크트리를 따로 받고, **병합 대기열**이 브랜치를 하나씩 `main`에 반영합니다. 아래 그림과 절차가 이 길입니다.
+- **클라우드 세션**(Claude Code 웹): `claude/` 브랜치를 push하고 `main`으로 PR을 엽니다. 아래 "클라우드 세션"을 봅니다.
 
 ```mermaid
 flowchart TB
@@ -130,7 +140,9 @@ flowchart TB
 4. **반영:** 에이전트는 브랜치마다 `main` 위로 rebase하고, 바뀐 곳의 테스트와 빌드를 돌린 뒤 병합하고 push합니다. 반영은 push에서 끝나고, 배포 실패는 CI와 `npm run task:status`로 봅니다.
 5. **충돌:** 마크다운의 같은 자리에 양쪽이 줄을 덧붙이기만 한 충돌(문서 색인에 행 추가 등)은 자동으로 합칩니다. 그 밖의 충돌이나 검사 실패는 브랜치를 그대로 세션에 돌려보냅니다.
 
-전체 절차: [CLAUDE.md](CLAUDE.md), [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md).
+**클라우드 세션:** 로컬 워크트리·대기열·R2 키가 없으므로 `npm run task:*`는 바로 멈추고 PR 절차를 알립니다. 세션은 `claude/<주제>` 브랜치에 바꾼 파일만 커밋해 push하고 PR을 엽니다. PR 워크플로(`.github/workflows/pr.yml`)가 배포와 같은 검사(리소스 검사, 테스트, 빌드)를 돌리고, 통과하면 이 저장소의 `claude/` 브랜치에서 온 초안 아닌 PR만 병합한 뒤 배포를 부릅니다. 리소스 확정과 미리 보기 그림 다시 찍기는 로컬 세션에서 합니다.
+
+전체 절차: [CLAUDE.md](CLAUDE.md), [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md), 클라우드는 [docs/analysis/gitFlow/cloud.md](docs/analysis/gitFlow/cloud.md).
 
 ## 시작하기
 
@@ -143,7 +155,7 @@ Node.js 24(배포 워크플로와 같은 버전)에서 확인했습니다.
 | `npm test` | 단위 테스트 전부 (Vitest) |
 | `npm run build` | 타입 검사 후 `dist/`에 빌드 |
 
-주소에 아무것도 붙이지 않으면 메인 화면이 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`(3D 공간)나 `?game=<id>`(미니 게임)를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
+주소에 아무것도 붙이지 않으면 메인 페이지가 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`(3D 공간)나 `?game=<id>`(미니 게임)를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
 
 ## 문서
 
