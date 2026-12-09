@@ -6,6 +6,7 @@ import {
   defineEditScene,
   dragInSpace,
   dragPlacement,
+  readPlacement,
   findEditScene,
   placementFrameIn,
   placementSpace,
@@ -286,5 +287,27 @@ describe('구 표면 기준 자리', () => {
     close(placementFrameIn(plane, [0.5, 0.5, 0, 1]), placementFrame(plane.frame, [0.5, 0.5, 0, 1]));
     close(placementFrameIn(space, [10, 20, 0, 1]), surfaceFrame(sphere, [10, 20, 0, 1]));
     expect(placementSpace({ page: 'objects', key: 'tv', sphere: () => sphere })).toEqual(space);
+  });
+});
+
+describe('끌기 시작 자리 읽기', () => {
+  it('튜닝 배열을 복사해 읽어, 끄는 동안 제자리에서 고쳐 써도 시작 자리가 그대로다 (이동량이 쌓이지 않는다)', () => {
+    // 튜닝은 transform 값을 같은 배열에 제자리로 고쳐 쓴다 (Tuning.assign의 splice)
+    const stored = [1, 2, 0, 1];
+    const start = readPlacement(stored)!;
+    const grab: [number, number] = [0, 0];
+    for (const step of [0.1, 0.2, 0.3]) {
+      const next = dragPlacement('move', start, grab, [step, 0]);
+      stored.splice(0, stored.length, ...next);
+    }
+    // 포인터가 0.3 움직였으면 자리도 0.3 (쌓였으면 0.6)
+    expect(stored[0]).toBeCloseTo(1.3, 9);
+    expect(start).toEqual([1, 2, 0, 1]);
+  });
+
+  it('네 수가 아니면 null', () => {
+    expect(readPlacement([1, 2, 3])).toBeNull();
+    expect(readPlacement('x')).toBeNull();
+    expect(readPlacement([1, 2, 3, '4'])).toBeNull();
   });
 });

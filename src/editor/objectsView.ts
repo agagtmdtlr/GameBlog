@@ -10,6 +10,7 @@ import {
   projectBoxEdges,
   projectPoint,
   rayFromScreen,
+  readPlacement,
   roundPlacement,
   spaceHit,
   spacePointToWorld,
@@ -391,7 +392,7 @@ export class ObjectsView {
 
   private placementValue(link: EditablePlacement): Placement | null {
     const value = this.tuning()?.get(link.page as never, link.key as never) as unknown;
-    return Array.isArray(value) && value.length === 4 ? (value as unknown as Placement) : null;
+    return readPlacement(value);
   }
 
   private setPlacement(link: EditablePlacement, value: Placement): void {
