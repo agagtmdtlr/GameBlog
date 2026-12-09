@@ -101,3 +101,81 @@ describe('문서 크기와 나눈 문서', () => {
     expect(missing).toEqual([]);
   });
 });
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+
+/** docs 밖에서 문서를 거는 파일 (저장소 기준 경로): 소개, 작업 지침, 리소스 안내, 프로젝트 스킬 */
+function outsideDocs() {
+  const skills = join(root, '.claude/skills');
+  const skillFiles = existsSync(skills)
+    ? readdirSync(skills).map((name) => `.claude/skills/${name}/SKILL.md`).filter((file) => existsSync(join(root, file)))
+    : [];
+  return ['README.md', 'README.en.md', 'CLAUDE.md', 'assets/README.md', ...skillFiles].filter((file) => existsSync(join(root, file)));
+}
+
+/** 코드 주석이 문서 절을 가리키는 파일 (저장소 기준 경로) */
+function codeFiles(folder) {
+  return readdirSync(join(root, folder), { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile() && /\.(ts|mjs|js|glsl)$/.test(entry.name))
+    .map((entry) => relative(root, join(entry.parentPath ?? entry.path, entry.name)).replaceAll('\\', '/'));
+}
+
+/** 문서 안 절의 이름들: 제목과 굵은 글씨로 시작하는 문단 (`**이름**`, `- **이름:**`) */
+function sectionNames(file) {
+  const text = readFileSync(file, 'utf8');
+  const headings = [...text.matchAll(/^#+\s+(.+)$/gm)].map((match) => match[1]);
+  const bold = [...text.matchAll(/\*\*([^*\n]+)\*\*/g)].map((match) => match[1]);
+  return [...headings, ...bold];
+}
+
+/** 나눈 문서까지 합친 절 이름 (analysis/<기능>.md면 analysis/<기능>/*.md도) */
+function sectionsWithSplits(file) {
+  const split = file.replace(/\.md$/, '');
+  const parts = existsSync(split) && !split.endsWith('docs') ? readdirSync(split).filter((name) => name.endsWith('.md')).map((name) => join(split, name)) : [];
+  return [file, ...parts].flatMap(sectionNames);
+}
+
+/** 문서의 `[이름.md](경로)의 "절"`과 주석의 `docs/` 경로 뒤 큰따옴표 절 이름을 찾아 [가리키는 파일 절대 경로, 절 이름] */
+function sectionRefs(file, text) {
+  const refs = [];
+  for (const match of text.matchAll(/\]\(([^)#\s]+\.md)\)의 "([^"\n]+)"/g)) refs.push([join(dirname(file), decodeURI(match[1])), match[2]]);
+  for (const match of text.matchAll(/(?<![\w/.])((?:docs\/)[\w/.-]+\.md|CLAUDE\.md) "([^"\n]+)"/g)) refs.push([join(root, match[1]), match[2]]);
+  return refs;
+}
+
+describe('docs 밖 문서와 절 참조', () => {
+  it('docs 밖 문서(README·CLAUDE.md·assets/README·스킬)의 상대 링크 대상이 있다', () => {
+    const missing = outsideDocs().flatMap((file) =>
+      linkTargets(readFileSync(join(root, file), 'utf8'))
+        .filter((href) => !existsSync(join(root, dirname(file), decodeURI(href))))
+        .map((href) => `${file} → ${href}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('프로젝트 스킬이 분석 문서에 링크로 걸려 있다', () => {
+    const linked = allDocs()
+      .flatMap((file) => linkTargets(readFileSync(join(docs, file), 'utf8')).map((href) => join(docs, dirname(file), decodeURI(href))))
+      .map((path) => relative(root, path).replaceAll('\\', '/'));
+    const skills = outsideDocs().filter((file) => file.startsWith('.claude/skills/'));
+    expect(skills.filter((file) => !linked.includes(file))).toEqual([]);
+  });
+
+  it('`문서.md "절 이름"` 참조가 가리키는 절이 있다 (제목이나 굵은 글씨 문단, 나눈 문서 포함)', () => {
+    const sources = [
+      ...allDocs().map((file) => join(docs, file)),
+      ...outsideDocs().map((file) => join(root, file)),
+      ...['src', 'tools'].flatMap(codeFiles).map((file) => join(root, file)),
+    ];
+    const missing = sources.flatMap((source) =>
+      sectionRefs(source, readFileSync(source, 'utf8'))
+        .filter(([target, name]) => {
+          if (!existsSync(target)) return true;
+          const wanted = name.replace(/\s*\(.*\)$/, '').trim();
+          return !sectionsWithSplits(target).some((section) => section.includes(wanted));
+        })
+        .map(([target, name]) => `${relative(root, source)} → ${relative(root, target)} "${name}"`),
+    );
+    expect(missing).toEqual([]);
+  });
+});

@@ -22,7 +22,7 @@
 | 플레이 기록 | `lib/save/`, IndexedDB 기록, 형식 버전, 새 게임에 붙이기 | [rules/world.md](rules/world.md) | [analysis/saveRecords.md](analysis/saveRecords.md) |
 | 리소스 저장소 | R2, `assets/manifest.json`, `assets:*` 명령, 로컬 시험 자리와 확정, `assetUrl`, R2 운영 | [rules/assets.md](rules/assets.md) | [analysis/assets.md](analysis/assets.md), [analysis/r2.md](analysis/r2.md) |
 | 개발·편집·배포 환경 | 환경 한눈에, 포트 25173·25180·4173, 원래 폴더와 워크트리, `npm run edit`·`layout`, 배포 사이트 | CLAUDE.md "작업 흐름" | [analysis/environments.md](analysis/environments.md) |
-| 브랜치와 병합 대기열 | `task:*` 명령, 워크트리, 랜딩 에이전트, 미리 보기 자리, 훅, `landing-log.md` | CLAUDE.md "작업 흐름" | [analysis/gitFlow.md](analysis/gitFlow.md) |
+| 브랜치와 병합 대기열 | `task:*` 명령, 스킬 `/land`, 워크트리, 랜딩 에이전트, 미리 보기 자리, 훅, `landing-log.md` | CLAUDE.md "작업 흐름" | [analysis/gitFlow.md](analysis/gitFlow.md) |
 | 월드 컨셉 | 글 없이 그래픽으로 전달하는 컨셉, 지운 시스템의 참고 커밋 | [rules/world.md](rules/world.md) | [analysis/threejs.md](analysis/threejs.md) |
 
 ## 콘텐츠
@@ -68,7 +68,7 @@
 - 기능에 요소를 더하거나 고칠 때는 분석 문서만 고치고 이 표는 그대로 둔다. 키워드는 다른 기능의 행과 헷갈릴 이름이 생길 때만 더한다.
 - 새 기능은 맞는 표에 한 줄을 더한다 (아래 "새 기능 문서 추가").
 - 문서 하나는 24KB 안으로 둔다. 넘으면 `analysis/<기능>/<주제>.md`로 나누고, 상위 문서에는 머리(기준 커밋·규칙), 쓰는 법이나 한눈에 보기, 결정, "나눈 문서" 표(어느 절이 어느 문서에 있는지)만 남긴다. 코드 주석이 `<기능>.md "절 이름"`으로 가리키면 그 표에서 찾는다. 예: [analysis/tuningEditor.md](analysis/tuningEditor.md), [analysis/gitFlow.md](analysis/gitFlow.md), [analysis/threejs.md](analysis/threejs.md).
-- 테스트 프로젝트 `repo`의 `tools/test/docsIndex.test.mjs`가 키워드 길이, 색인과 문서 크기, 모든 문서의 링크 대상, 모든 `rules/`·`analysis/`·`plans/` 문서가 이 색인에 걸렸는지, 나눈 문서가 상위 문서에 걸렸는지 검사한다.
+- 테스트 프로젝트 `repo`의 `tools/test/docsIndex.test.mjs`가 키워드 길이, 색인과 문서 크기, 모든 문서의 링크 대상, 모든 `rules/`·`analysis/`·`plans/` 문서가 이 색인에 걸렸는지, 나눈 문서가 상위 문서에 걸렸는지, docs 밖 문서(README·CLAUDE.md·스킬)의 링크 대상, 프로젝트 스킬이 분석 문서에 걸렸는지, `문서.md "절 이름"` 참조의 절이 있는지 검사한다.
 
 ## 새 기능 문서 추가
 
