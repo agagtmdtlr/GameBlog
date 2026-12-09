@@ -7,8 +7,8 @@
 | 파일 | 역할 |
 |---|---|
 | `tools/git/task.mjs` | 명령 (`start`, `sync`, `check`, `enqueue`(=`land`), `preview`, `overlay`, `status`, `drop`), 병합·push(`mergeAndPush`), 정리 |
-| `tools/git/agent.mjs` | 랜딩 에이전트: 대기열 넣기·비우기(`enqueueTask`), rebase와 `.md` 덧붙이기 충돌 풀기, 배포 기다리기(`gh`), 사이트 스크린샷(Playwright), 랜딩 기록 |
-| `docs/landing-log.md` | 랜딩 기록 (반영마다 한 줄, 에이전트가 `[skip ci]` 커밋으로 덧붙인다) |
+| `tools/git/agent.mjs` | 랜딩 에이전트: 대기열 넣기·비우기(`enqueueTask`), rebase와 `.md` 덧붙이기 충돌 풀기, 배포 기다리기(`gh`), 사이트 스크린샷(Playwright), 잠금 밖 반영 확인(`verifyLanding`), git 밖 랜딩 기록 |
+| `docs/landing-log.md` | 2026-12-09까지의 랜딩 기록 (더는 덧붙이지 않는다. 그 뒤는 `.git/gameblog/landing/log.md`) |
 | `tools/git/state.mjs` | 경로(원래 폴더, 공용 폴더, `-wt` 폴더), 브랜치 이름 꼴(`feature\|fix\|docs/<소문자-숫자>`), 잠금, 번호표, 작업 목록, 통과 기록, 미리 보기 자리 |
 | `tools/git/scope.mjs` | 바뀐 파일 → 테스트 범위, 다시 테스트 생략 규칙 (M4) |
 | `tools/git/overlay.mjs` | 세션별 로컬 기록 (`run`, `promote`), 대상 표(`TARGETS`, 지금은 `launch`) |

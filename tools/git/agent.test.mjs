@@ -1,5 +1,5 @@
 // 랜딩 에이전트를 임시 저장소(원래 폴더 + 맨 원격)에서 처음부터 끝까지 돌려 본다.
-// 서로 부딪히는 더미 브랜치들을 대기열에 넣고 rebase·자동 해결·중단·직렬 check·병합·push·배포 확인·랜딩 기록을 본다.
+// 서로 부딪히는 더미 브랜치들을 대기열에 넣고 rebase·자동 해결·중단·check·병합·push, 잠금 밖의 배포 확인·랜딩 기록을 본다.
 // 테스트·빌드 실행기, 배포 워크플로(gh), 배포된 사이트(Playwright)는 가짜로 바꾼다. 진짜 main·GitHub은 건드리지 않는다.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LANDING_LOG, additionsOnly, enqueueTask, landingPages, pageUrl } from './agent.mjs';
+import { checkTask } from './task.mjs';
 import { LAND_QUEUE, readQueue, readResult, stateDir, tryLock } from './state.mjs';
 import { startTask } from './task.mjs';
 
@@ -27,6 +28,7 @@ const commit = (root, file, text, message = `change ${file}`) => {
 };
 const start = (branch) => startTask({ branch, cwd: mainRoot, log: quiet }).path;
 const originLog = () => git(['log', '--first-parent', '--format=%s', 'origin/main']).split('\n');
+const landingLog = () => readFileSync(join(stateDir(mainRoot), LANDING_LOG), 'utf8').trim().split('\n');
 
 let runs;
 let deploys;
@@ -102,17 +104,13 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     expect(second).toMatchObject({ status: 'landed', resolved: ['docs/index.md'], pages: ['?game=snake'] });
 
     expect(git(['show', 'origin/main:docs/index.md'])).toBe('# 색인\n\n- 처음\n- A가 더함\n- B가 더함');
-    expect(originLog().slice(0, 4)).toEqual([
-      'Log landing of feature/snake-b [skip ci]',
-      "Merge branch 'feature/snake-b'",
-      'Log landing of docs/index-a [skip ci]',
-      "Merge branch 'docs/index-a'",
-    ]);
-    // 테스트는 직렬로, 배포는 병합 커밋마다, 사이트는 바뀐 게임으로
-    expect(runs.filter((run) => run.args[0] !== 'run' || run.args[1] !== 'build').every((run) => run.args.at(-1) === '--no-file-parallelism')).toBe(true);
+    // 랜딩 기록은 git 밖이라 main에는 병합 커밋만 쌓인다
+    expect(originLog().slice(0, 2)).toEqual(["Merge branch 'feature/snake-b'", "Merge branch 'docs/index-a'"]);
+    // gitflow를 안 돌리면 테스트는 병렬로, 문서만 바꾼 브랜치는 빌드를 건너뛴다. 배포는 병합 커밋마다, 사이트는 바뀐 게임으로
+    expect(runs.map((run) => run.args)).toEqual([['run', 'test:only', 'shared'], ['run', 'test:only', 'snake'], ['run', 'build']]);
     expect(deploys).toEqual([first.merge, second.merge]);
     expect(visits).toEqual(['https://example.invalid/GameBlog/?landing=' + first.merge.slice(0, 7), `https://example.invalid/GameBlog/?game=snake&landing=${second.merge.slice(0, 7)}`]);
-    const rows = git(['show', `origin/main:${LANDING_LOG}`]).split('\n').filter((line) => line.startsWith('| 20'));
+    const rows = landingLog().filter((line) => line.startsWith('| 20'));
     expect(rows).toHaveLength(2);
     expect(rows[1]).toMatch(new RegExp(`\\| feature/snake-b \\| ${second.merge.slice(0, 7)} \\| success \\| 정상 \\| \\.git/gameblog/landing/feature--snake-b-${second.merge.slice(0, 7)}\\.png \\|$`));
     expect(existsSync(join(mainRoot, '.git/gameblog/landing', `feature--snake-b-${second.merge.slice(0, 7)}.png`))).toBe(true);
@@ -152,12 +150,39 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     other.release();
 
     expect(await enqueue(f)).toMatchObject({ status: 'landed', branch: 'feature/snake-f' });
-    expect(readResult(dir, 'feature/meadow-e')).toMatchObject({ status: 'landed' });
+    // e는 push까지만 되어 있고, 배포 확인은 e의 세션이 잠금 밖에서 한다
+    expect(readResult(dir, 'feature/meadow-e')).toMatchObject({ status: 'landed', verified: false });
     expect(originLog().filter((line) => line.startsWith('Merge')).slice(0, 2)).toEqual(["Merge branch 'feature/snake-f'", "Merge branch 'feature/meadow-e'"]);
     // e의 워크트리는 e의 세션이 결과를 볼 때 정리한다
     expect(existsSync(e)).toBe(true);
-    expect(await enqueue(e)).toMatchObject({ status: 'landed', already: true });
+    const late = await enqueue(e);
+    expect(late).toMatchObject({ status: 'landed', verified: true, deploy: { status: 'success' } });
+    expect(deploys.at(-1)).toBe(late.merge);
     expect(existsSync(e)).toBe(false);
+  });
+
+  it('세션이 통과한 check가 rebase 뒤에도 그대로면 다시 돌리지 않는다', async () => {
+    const j = start('feature/snake-j');
+    commit(j, 'src/games/snake/a.ts', 'j\n');
+    checkTask({ cwd: j, runner: () => 0, folders, assetsPending: () => [], log: quiet });
+    expect(await enqueue(j)).toMatchObject({ status: 'landed', verified: true });
+    expect(runs).toEqual([]);
+  });
+
+  it('뒤 브랜치가 기다리고 있으면 자기 것을 반영한 뒤 잠금을 넘기고 배포 확인으로 간다', async () => {
+    const k = start('feature/snake-k');
+    const m = start('feature/meadow-m');
+    commit(k, 'src/games/snake/a.ts', 'k\n');
+    commit(m, 'src/content/meadow/a.ts', 'm\n');
+    const dir = stateDir(mainRoot);
+    const other = tryLock(join(dir, 'lock'), { branch: 'agent someone' });
+    const both = [enqueue(k), enqueue(m)];
+    await new Promise((done) => setTimeout(done, 100));
+    other.release();
+    const [first, second] = await Promise.all(both);
+    expect(first).toMatchObject({ status: 'landed', verified: true });
+    expect(second).toMatchObject({ status: 'landed', verified: true });
+    expect(originLog().filter((line) => line.startsWith('Merge')).slice(0, 2)).toEqual(["Merge branch 'feature/meadow-m'", "Merge branch 'feature/snake-k'"]);
   });
 
   it('check가 실패하면 push하지 않는다', async () => {
@@ -176,8 +201,8 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     site = () => ({ ok: false, problems: ['화면이 한 가지 색뿐입니다'], warnings: [] });
     const result = await enqueue(h);
     expect(result).toMatchObject({ status: 'landed', pages: ['?scene=pond&view=wide'], site: { ok: false, problems: ['화면이 한 가지 색뿐입니다'] } });
-    expect(git(['rev-parse', 'origin/main~1'])).toBe(result.merge);
-    expect(git(['show', `origin/main:${LANDING_LOG}`]).trim().split('\n').at(-1)).toMatch(/\| 문제: 화면이 한 가지 색뿐입니다 \|/);
+    expect(git(['rev-parse', 'origin/main'])).toBe(result.merge);
+    expect(landingLog().at(-1)).toMatch(/\| 문제: 화면이 한 가지 색뿐입니다 \|/);
   });
 
   it('워크트리의 .landing.json이 열어 볼 주소를 정한다', () => {

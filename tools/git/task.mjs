@@ -238,6 +238,7 @@ export function checkTask({
   cwd = process.cwd(),
   allowLocal = false,
   serial = false,
+  reuse = false,
   runner = npmRunner,
   folders = contentFolders(),
   assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
@@ -257,16 +258,29 @@ export function checkTask({
   if (local.length > 0 && !allowLocal) {
     fail(`이 브랜치의 리소스 시험 자리에 확정 안 한 파일이 있습니다: ${local.join(', ')}. 사용자에게 확정할지 묻고, 확정(npm run assets:promote)하거나 사용자가 남기기로 하면 --allow-local`);
   }
-  // serial: 테스트 파일을 하나씩 돌린다. 랜딩 에이전트가 쓴다 (git을 띄우는 테스트가 병렬 부하에서 시간 초과되지 않게)
-  const testArgs = [...(plan.kind === 'all' ? ['test'] : ['run', 'test:only', ...plan.names]), ...(serial ? ['--', '--no-file-parallelism'] : [])];
+  const head = revParse('HEAD', ctx.top);
+  // reuse: 같은 HEAD·main으로 통과한 기록이 있으면 테스트·빌드를 다시 돌리지 않는다 (랜딩 에이전트가 rebase로 바뀐 것이 없을 때)
+  const earlier = reuse ? readCheck(ctx.dir, ctx.branch) : null;
+  if (earlier && earlier.head === head && earlier.main === base) {
+    log(`이미 통과한 check를 씁니다: ${head.slice(0, 7)} (main ${base.slice(0, 7)} 위)`);
+    return earlier;
+  }
+  // serial: 테스트 파일을 하나씩 돌린다. 랜딩 에이전트가 쓴다 (git을 띄우는 gitflow 테스트가 병렬 부하에서 시간 초과되지 않게).
+  // gitflow를 돌리지 않으면 병렬로 둔다.
+  const slow = plan.kind === 'all' || plan.names.includes('gitflow');
+  const testArgs = [...(plan.kind === 'all' ? ['test'] : ['run', 'test:only', ...plan.names]), ...(serial && slow ? ['--', '--no-file-parallelism'] : [])];
   log(`테스트: npm ${testArgs.join(' ')}`);
   if (runner(testArgs, ctx.top) !== 0) fail('테스트가 실패했습니다');
-  log('빌드: npm run build');
-  if (runner(['run', 'build'], ctx.top) !== 0) fail('빌드가 실패했습니다');
+  // 문서(.md)만 바꿨으면 빌드에 들어가는 것이 없어 빌드를 건너뛴다
+  if (files.every((file) => file.endsWith('.md'))) log('빌드: 문서만 바뀌어 건너뜁니다');
+  else {
+    log('빌드: npm run build');
+    if (runner(['run', 'build'], ctx.top) !== 0) fail('빌드가 실패했습니다');
+  }
   for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) {
     log(`알림: ${folder}(${id})를 바꿨는데 src/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/analysis/home.md "미리 보기 최신화")`);
   }
-  const record = { branch: ctx.branch, head: revParse('HEAD', ctx.top), main: base, files, plan, at: now };
+  const record = { branch: ctx.branch, head, main: base, files, plan, at: now };
   writeCheck(ctx.dir, ctx.branch, record);
   log(`통과: ${record.head.slice(0, 7)} (main ${base.slice(0, 7)} 위)`);
   return record;
