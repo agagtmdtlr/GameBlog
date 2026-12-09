@@ -64,7 +64,7 @@ function readPreview(value: unknown, where: string): CutPreview {
     if (!YOUTUBE_ID.test(text)) throw new Error(`${where}.youtube: 11자 영상 id여야 합니다`);
     return { kind: 'youtube', videoId: text };
   }
-  if (!ASSET_ID_PATTERN.test(text)) throw new Error(`${where}.${key}: 리소스 이름(assets/manifest.json, 예: preview/planet)이어야 합니다`);
+  if (!ASSET_ID_PATTERN.test(text)) throw new Error(`${where}.${key}: 리소스 이름(assets/manifest.json, 예: preview/meadow)이어야 합니다`);
   return key === 'image' ? { kind: 'image', asset: text } : { kind: 'video', asset: text };
 }
 

@@ -148,7 +148,7 @@ export interface ShaderPage {
 
 /** 페이지 값을 따로 두는 파일 (`ShaderPage.store`) */
 export interface PageStore {
-  /** 저장소 기준 경로 (예: `src/content/planet/layout.json`). 저장 경로가 받는 꼴이어야 한다 (`tools/tuning/save.mjs`) */
+  /** 저장소 기준 경로 (예: `src/home/handheld/layout.json`). 저장 경로가 받는 꼴이어야 한다 (`tools/tuning/save.mjs`) */
   readonly file: string;
   /** 그 파일에 지금 적힌 이 페이지의 값 (키 → 값) */
   readonly saved: Readonly<Record<string, unknown>>;

@@ -2,59 +2,11 @@
   "title": "Game Blog",
   "contents": [
     {
-      "title": "행성 산책",
-      "added": "2026-11-24",
-      "updated": "2026-11-25T22:14",
-      "hidden": true,
-      "preview": { "image": "preview/planet" },
-      "open": { "scene": "planet" }
-    },
-    {
-      "title": "색칠 놀이",
-      "added": "2026-11-24",
-      "updated": "2026-11-29T21:09",
-      "hidden": true,
-      "preview": { "image": "preview/coloring" },
-      "open": { "game": "coloring" }
-    },
-    {
-      "title": "2048",
-      "added": "2026-11-25",
-      "updated": "2026-11-25T21:15",
-      "hidden": true,
-      "preview": { "image": "preview/2048" },
-      "open": { "game": "2048" }
-    },
-    {
       "title": "바람 부는 초원",
       "added": "2026-11-25",
       "updated": "2026-12-02T19:15",
       "preview": { "image": "preview/meadow" },
       "open": { "scene": "meadow" }
-    },
-    {
-      "title": "뱀",
-      "added": "2026-11-28",
-      "updated": "2026-11-28T10:36",
-      "hidden": true,
-      "preview": { "image": "preview/snake" },
-      "open": { "game": "snake" }
-    },
-    {
-      "title": "룰렛 체스",
-      "added": "2026-11-28",
-      "updated": "2026-11-28T19:03",
-      "hidden": true,
-      "preview": { "image": "preview/chess" },
-      "open": { "game": "chess" }
-    },
-    {
-      "title": "타워 뱀",
-      "added": "2026-11-28",
-      "updated": "2026-11-28T23:58",
-      "hidden": true,
-      "preview": { "image": "preview/tower-snake" },
-      "open": { "game": "tower-snake" }
     },
     {
       "title": "구체 들판",

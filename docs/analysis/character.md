@@ -19,7 +19,7 @@ git log --oneline cc0d160..HEAD -- tools/blender assets/manifest.json src/conten
 | 물리 | `content/common/character/player.ts` | 반지름 0.88 × `CHARACTER_SCALE`(1.32)의 보이지 않는 충돌 구. 중심이 몸의 중심이고, 반지름이 다리가 몸을 받치는 높이다. 굴러가는 회전은 계산하지 않는다. 행성 말고도 `obstacles`로 받은 상자(지금은 텔레비전과 로켓 자리)와 충돌한다 |
 | 클립 | `content/common/character/characterClips.ts`, `content/common/character/keyframes.ts` | 서기·걷기·내딛기 키프레임 클립과 트랙 샘플링 |
 | 걸음 | `content/common/character/walker.ts` | 물리 결과(위치, 속도, 접지)를 보고 클립을 재생해 몸의 위치·엉덩이 기울기와 두 발의 위치를 정한다. 그릴 때 두 마디 IK로 무릎을 풀어 다리마다 뼈 3개의 위치와 축을 낸다 |
-| 그리기 목록 | `content/planet/world.ts` | 몸(`sphere`)과 다리마다 `leg` 항목 하나를 만든다. 전체 순서는 행성, 표면 장면 상자들, 몸, 왼다리, 오른다리, NPC마다 몸·왼다리·오른다리([planet.md](planet.md)), 위성, 해, 해 궤적 고리다. 플레이어와 NPC가 `characterDrawItems(walker, alpha, color)`를 함께 쓴다. 다리 항목의 `skin`은 뼈마다 `지금 뼈 × 기본 자세 뼈의 역행렬`이다 |
+| 그리기 항목 | `content/common/character/characterDraw.ts` | `characterDrawItems(walker, alpha, color, shape)`가 몸(`sphere`)과 다리마다 `leg` 항목 하나를 만든다. 다리 항목의 `skin`은 뼈마다 `지금 뼈 × 기본 자세 뼈의 역행렬`이다. 지금 캐릭터를 그리는 씬은 없다 (그리던 행성 씬은 2026-12-09에 지움, [지운 콘텐츠 기록](removedContents.md)). 초원은 몸(`Player`)만 쓰고 1인칭이라 그리지 않는다 |
 | 스키닝 | `engine/skinning.ts` | 정점마다 뼈 행렬을 가중치로 섞는 선형 블렌드 스키닝 (CPU) |
 | 모델 불러오기 | `content/common/character/characterGraphics.ts` | `defineCharacterMeshes`가 glb를 `GLTFLoader`로 불러와 기본 자세 정점과 뼈 번호·가중치를 꺼내 `graphics.defineSkinnedMesh('leg', …)`로 등록한다. NPC의 `pyramid` 메시도 여기서 등록한다 |
 | 렌더러 | `engine/render/renderer.ts` | 풀의 메시마다 스킨 메시 지오메트리 복사본을 두고 매 프레임 스키닝 결과를 쓴다. 뼈로 옮기는 속성은 `position`, `normal`뿐이고 나머지 속성은 원본 배열을 함께 쓴다. 스킨이 등록되기 전에는 그리지 않으므로 몸만 보인다 |
@@ -89,7 +89,7 @@ npm run assets:promote -- character  # 마음에 들면 확정 (작업 브랜치
 
 ## 다리 IK (`solveLegs`, `solveTwoBone`)
 
-- 엉덩이 = 몸 중심 + 오른쪽 × ±0.35 + 위 × 0.33 (배율 1 기준, `SPHERE_HIP`). `Walker` 생성자의 `hip`으로 바꿀 수 있고, NPC의 모난 몸이 쓴다([planet.md](planet.md)). 축은 `hipAxes(pose)`가 낸다. 몸 구의 바깥 위쪽 약 43°에 붙는다 (2026-11-21 사용자 요청으로 옆 0.45·위 0.05에서 올림). 오른쪽·위 축은 `roll`만큼 진행 방향 축으로 돌린다. 다리 메시가 몸 구(반지름 0.5) 안에서 시작해 이음매가 보이지 않는다.
+- 엉덩이 = 몸 중심 + 오른쪽 × ±0.35 + 위 × 0.33 (배율 1 기준, `SPHERE_HIP`). `Walker` 생성자의 `hip`으로 바꿀 수 있고, NPC의 모난 몸이 쓴다([지운 콘텐츠 기록](removedContents.md)). 축은 `hipAxes(pose)`가 낸다. 몸 구의 바깥 위쪽 약 43°에 붙는다 (2026-11-21 사용자 요청으로 옆 0.45·위 0.05에서 올림). 오른쪽·위 축은 `roll`만큼 진행 방향 축으로 돌린다. 다리 메시가 몸 구(반지름 0.5) 안에서 시작해 이음매가 보이지 않는다.
 - 발목 목표 = 발바닥 + 발 위치의 위쪽 × 0.12.
 - 무릎은 `옆 + 위 × 2.0` 방향(pole)으로 굽어 컨셉처럼 바깥 위로 솟는다. 닿지 않는 목표면 다리를 곧게 편다.
 - 허벅지와 정강이 뼈는 원점이 관절, +Y가 뻗는 방향, +Z가 pole 쪽이다. 발 뼈는 발 위치의 위쪽을 Y로, 발의 진행 방향에서 바깥으로 75° 돌린 방향을 발끝(Z)으로 놓는다.

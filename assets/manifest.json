@@ -2,11 +2,6 @@
   "version": 1,
   "baseUrl": "https://pub-07564ce795cf473887f32e5777e9ccee.r2.dev/",
   "assets": {
-    "astronaut-sticker": {
-      "file": "b286ca3ba2900d042126da3b2fd73ea9749efe3b1c7a98eaea956e50e1f463c7.png",
-      "bytes": 251480,
-      "kind": "texture"
-    },
     "character": {
       "file": "deb6ce1740604880923241d801e9013dd471d34eb41129a03ba1e0e3d29a5553.glb",
       "bytes": 43480,
@@ -17,21 +12,6 @@
       "bytes": 960728,
       "kind": "model"
     },
-    "preview/2048": {
-      "file": "04b8183e411f2fc101628fcccc0cf5fe10a7c2b9306a750d6e0f71ebac536173.svg",
-      "bytes": 9571,
-      "kind": "texture"
-    },
-    "preview/chess": {
-      "file": "882ba9a7bdf587cef36407f9cd00dff225a6cee545fbf5bcf8394232cc69d71b.jpg",
-      "bytes": 70736,
-      "kind": "texture"
-    },
-    "preview/coloring": {
-      "file": "f5bd11998bf6bcd16792549feecf6988cd0fecde1de1db192c0c42a094ce92f6.jpg",
-      "bytes": 84664,
-      "kind": "texture"
-    },
     "preview/holo": {
       "file": "85f5cc443e8e1e6aa7c1176bfba07d79a47f33fc800218b2177bd33fe0fa3da6.jpg",
       "bytes": 176185,
@@ -40,16 +20,6 @@
     "preview/meadow": {
       "file": "ba5f86a7c6a2c1090e06d0f9053c2f4b6019d81340cb0f7f168608beeed30e13.jpg",
       "bytes": 99372,
-      "kind": "texture"
-    },
-    "preview/planet": {
-      "file": "aa24401f567764b5a2999413ecdaf506d435018ad250eb6f39d2e54b02473384.jpg",
-      "bytes": 75356,
-      "kind": "texture"
-    },
-    "preview/snake": {
-      "file": "bef0df2b6e75c8e941ebb938202bc4795c0c647add1d73f334df67e3254dd6c2.jpg",
-      "bytes": 70222,
       "kind": "texture"
     },
     "preview/spheres": {
@@ -62,11 +32,6 @@
       "bytes": 67039,
       "kind": "texture"
     },
-    "preview/tower-snake": {
-      "file": "8e8a96a77e5d2672ad962bb2e6673b4afc79210735a651b39351eedcebc9db30.jpg",
-      "bytes": 87657,
-      "kind": "texture"
-    },
     "sponza/model": {
       "file": "0bc75db81a6559eb0b512c226abd93ac74c175ed28aa1d877cda4627aa493405.glb",
       "bytes": 21225736,
@@ -74,11 +39,6 @@
     }
   },
   "sources": {
-    "astronaut-source": {
-      "file": "4f38d98336c3136fc14aafcba1982afc6626a6f75e6d8fcc8e61c4c70ce79f6e.png",
-      "bytes": 106187,
-      "name": "astronaut-source.png"
-    },
     "sponza-source": {
       "file": "6dadc1e9e69be09cb33a9a7daa32aaa336961175b3be691953e9b109a5ba4432.zip",
       "bytes": 52703930,

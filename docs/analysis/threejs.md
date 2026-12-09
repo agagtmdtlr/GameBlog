@@ -34,10 +34,10 @@ git log --oneline cc0d160..HEAD -- src/engine src/content/*/graphics src/content
 
 - `scene`: `DrawItem`마다 `Mesh` 하나. 메시 풀은 셰이더(`ShaderKind`)마다 따로 있고, 그리기 항목은 재질의 셰이더 풀로 간다 (툰 재질은 `toon`). 풀은 필요한 만큼 늘어나고, 남는 메시는 `visible = false`로 숨긴다. 메시의 정점 속성이 셰이더의 `layout`과 맞지 않으면 그 항목을 숨기고 한 번만 알린다. 정점 속성과 셰이더 등록은 [architecture.md](architecture.md)의 "정점 속성과 셰이더"에 있다 (2026-11-24).
 - `camera`: `CameraRig.view`의 값으로 매 프레임 갱신하는 `PerspectiveCamera`. 행성 위에서는 위쪽이 계속 바뀌므로 `lookAt` 전에 `camera.up`도 갱신한다
-- `skyScene`: 씬이 `setSkybox`로 넘긴 큐브맵을 `background`로만 가진 장면. 없으면 그리지 않는다. 행성 씬은 먼 우주를 넘긴다. 메인 패스에서 가장 먼저 그린다 ([planet.md](planet.md), 2026-11-21)
+- `skyScene`: 씬이 `setSkybox`로 넘긴 큐브맵을 `background`로만 가진 장면. 없으면 그리지 않는다. 행성 씬은 먼 우주를 넘긴다. 메인 패스에서 가장 먼저 그린다 ([지운 콘텐츠 기록](removedContents.md), 2026-11-21)
 - `billboardScene`: 별, 햇살, 해 눈을 한 번에 그리는 `BillboardBatch`의 메시 하나만 가진 장면. 그림자 패스에 넣지 않으려고 분리했다. 구조는 [analysis/billboard.md](billboard.md)에 있다 (2026-11-21, 그 전에는 별 `Sprite`만 가진 `skyScene`이었다)
-- 콘텐츠 층: 씬이 `addLayer`로 더한 `RenderLayer`마다 장면 하나. 빌보드 뒤에 더한 순서대로 그린다. `overlay`인 층은 후처리가 있으면 후처리 뒤에 화면에 바로 그린다. 행성 씬의 비눗방울(`BubbleLayer`)이 여기 있다. 깊이를 쓰지 않고 가산 혼합한다 ([planet.md](planet.md), 2026-11-22, 2026-11-24까지는 렌더러의 `bubbleScene`)
-- `lightCamera`: 그림자용 `OrthographicCamera`. 광원 방향은 해를 따라 매 프레임 바뀌고([planet.md](planet.md)), 방향이 +Y와 거의 나란하면 `lookAt`이 퇴화하지 않게 위쪽을 +Z로 바꾼다
+- 콘텐츠 층: 씬이 `addLayer`로 더한 `RenderLayer`마다 장면 하나. 빌보드 뒤에 더한 순서대로 그린다. `overlay`인 층은 후처리가 있으면 후처리 뒤에 화면에 바로 그린다. 행성 씬의 비눗방울(`BubbleLayer`)이 여기 있다. 깊이를 쓰지 않고 가산 혼합한다 ([지운 콘텐츠 기록](removedContents.md), 2026-11-22, 2026-11-24까지는 렌더러의 `bubbleScene`)
+- `lightCamera`: 그림자용 `OrthographicCamera`. 광원 방향은 해를 따라 매 프레임 바뀌고([지운 콘텐츠 기록](removedContents.md)), 방향이 +Y와 거의 나란하면 `lookAt`이 퇴화하지 않게 위쪽을 +Z로 바꾼다
 
 프레임 순서는 포팅 전과 같다. `renderer.autoClear = false`로 두고 지우기를 직접 호출한다.
 
@@ -72,7 +72,7 @@ git log --oneline cc0d160..HEAD -- src/engine src/content/*/graphics src/content
 
 - **직사광:** `NoL × 그림자`를 `TOON_EDGES`(0.06, 0.32, 0.68)에서 끊어 0, 0.4, 0.75, 1의 4단계로 만든다. 그림자를 곱한 뒤 나누므로 몸의 음영과 드리운 그림자가 같은 단계로 보인다. 경계는 `fwidth` 폭만 부드럽게 넘겨 계단 현상을 막는다.
 - **하이라이트:** `pow(NoH, mix(96, 6, roughness))`를 0.5에서 끊은 한 단계 점. 세기는 `(1 - roughness) × 0.25`라 거칠기 1이면 없고, 빛이 두 번째 단계 이상인 곳에만 생긴다. `metallic`이면 바탕색으로 물든다.
-- **달빛:** 밤인 곳은 해 반대쪽에서 오는 `uMoonColor` 달빛을 같은 4단계로 받는다. 그림자는 없다. 밤의 정도는 `dot(normalize(vWorldPos), L)`(행성 중심이 원점)로 정한다 ([planet.md](planet.md)).
+- **달빛:** 밤인 곳은 해 반대쪽에서 오는 `uMoonColor` 달빛을 같은 4단계로 받는다. 그림자는 없다. 밤의 정도는 `dot(normalize(vWorldPos), L)`(행성 중심이 원점)로 정한다 ([지운 콘텐츠 기록](removedContents.md)).
 - **하프톤 점 (2026-11-22):** 그늘과 그림자에 코믹스 풍 점 무늬를 씌운다. 빛의 양은 해(`N·L × 그림자`)와 달빛(`N·(-L) × 밤`) 중 큰 값이고, `HALFTONE_LIGHT_LIMIT`(0.5) 이상이면 점이 없고 0에 가까울수록 점이 커진다(반지름 최대 `HALFTONE_MAX_RADIUS` 0.48칸, 넓이로 약 72%). 몸 아래 오클루전도 그늘로 쳐서 점을 찍는다. 점은 그 자리 색(직사광+앰비언트)을 `HALFTONE_INK`(0.5)배로 어둡게 칠하고, 발광에는 적용하지 않는다. 격자는 화면 공간(`gl_FragCoord`)이고 `HALFTONE_ANGLE`(0.35라디안) 기울인다. 칸 크기는 `renderer.ts`의 `HALFTONE_CELL_CSS_PX`(7) × 기기 픽셀 비율을 `uHalftoneCell`로 넘겨 화면 해상도와 상관없이 같은 크기로 보인다. 화면 공간이라 카메라가 움직이면 점 무늬는 화면에 고정되고 물체가 그 아래로 지나간다.
 - **앰비언트:** 낮에는 하늘색과 땅색을 6:4로 섞은 한 색, 밤에는 `uNightAmbient`(푸른색)라 그늘이 평평한 한 색이 된다. 캐릭터 몸 아래 오클루전도 0.18에서 끊어 한 단계(45% 어둡게)로 둔다.
 - 단계를 바꾸려면 `TOON_EDGES`(경계)와 `TOON_STEPS`(각 경계에서 오르는 밝기, 합 1)를 고친다.

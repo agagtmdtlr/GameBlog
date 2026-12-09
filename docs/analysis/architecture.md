@@ -28,7 +28,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 | 계층 | 폴더 | 담는 것 | 모르는 것 |
 |---|---|---|---|
 | 코어 엔진 | `src/engine/` | 게임 루프와 시작·일시 정지(`app.ts`), 엔진·콘텐츠 약속(`scene.ts`), 렌더러와 툰·빌보드 셰이더(`render/`), 입력(`input.ts`), 수학·난수(`math.ts`, `random.ts`), 충돌과 고정 시간 간격(`physics/`), CPU 스키닝(`skinning.ts`), 메시 데이터 타입(`meshData.ts`), 화면 안내(`ui/overlay.ts`) | 어떤 씬이 있는지, 어떤 메시·그림·셰이더가 있는지 |
-| 공용 콘텐츠 | `src/content/common/` | 여러 씬이 쓰는 월드 오브젝트: 캐릭터 몸체·걸음·애니메이션·NPC·말풍선(`character/`), 구 표면 3인칭 카메라(`cameraRig.ts`), 중력 없이 나는 카메라(`flyCamera.ts`), 캐릭터 메시 등록(`character/characterGraphics.ts`) | 특정 씬 |
+| 공용 콘텐츠 | `src/content/common/` | 여러 씬이 쓰는 월드 오브젝트: 캐릭터 몸체·걸음·애니메이션·NPC·말풍선(`character/`), 중력 없이 나는 카메라(`flyCamera.ts`), 캐릭터 메시 등록(`character/characterGraphics.ts`) | 특정 씬 |
 | 씬 | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층·빌보드 그림 등록(`graphics/`), GLSL(`shaders/`), 배치 파일(`layout.json`, `lib/sceneObjects`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
 
 `src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 씬 ↔ 씬 금지, 공용 → 씬 금지)과 three.js를 가져오는 곳을 검사한다.
@@ -43,7 +43,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
   2. 플레이 중이면 `FixedStepper`가 `fixedStep(dt)`를 120Hz로 부른다.
   3. `update(frameSeconds, alpha, playing)`: 일시 정지 중에도 부른다. 카메라 따라가기, 영상 소리 같은 프레임 단위 일.
   4. `frame(alpha)`가 돌려준 `FrameData`를 렌더러가 그린다.
-- `debug`: 개발 서버에서 `window.__game`에 더해진다. 행성 씬은 `world`, `camera`를 넣는다. 엔진은 `scene`(씬 id), `app`, `input`, `gl`, `getState`를 넣는다.
+- `debug`: 개발 서버에서 `window.__game`에 더해진다. 씬이 제 상태(초원은 `world` 같은)를 넣는다. 엔진은 `scene`(씬 id), `app`, `input`, `gl`, `getState`를 넣는다.
 
 ### 그래픽 등록 (`engine/render/graphics.ts`의 `Graphics`)
 
@@ -85,7 +85,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 ### 엔진에 남긴 것
 
 - 툰 셰이더(`engine/render/shaders/toon.frag`, `engine/render/toonShader.ts`)는 모든 씬이 함께 쓰는 기본 셰이더다. 톤 매핑·sRGB 변환은 공용 셰이더 엔진의 조각(`lib/shading/`, [shading.md](shading.md))이고, 렌더러는 `ShaderSpec` 원문의 `#include <shading/...>`를 재질을 만들 때 푼다 (2026-11-29). 재질 입력은 `Material`(`frame.ts`)이다. 콘텐츠가 툰 셰이더를 바탕으로 제 셰이더를 만들 때는 `MESH_VERTEX_SHADER`, `TOON_FRAGMENT_SHADER` 원문을 가져다 고친다.
-- 툰 셰이더의 땅 무늬 `SurfacePattern.Dreamy`, `Gradient`는 행성 씬 전용이지만 툰 셰이더 안에 있어서 엔진에 남겼다. 씬마다 무늬를 바꾸려면 툰 셰이더에 조각을 끼우는 방법(`onBeforeCompile` 같은)이 필요하다.
+- 툰 셰이더의 땅 무늬 `SurfacePattern.Dreamy`, `Gradient`는 지운 행성 씬([지운 콘텐츠 기록](removedContents.md))이 쓰던 것이지만 툰 셰이더 안에 있어서 엔진에 남겼다. 씬마다 무늬를 바꾸려면 툰 셰이더에 조각을 끼우는 방법(`onBeforeCompile` 같은)이 필요하다.
 - 조명 모델(`Environment`: 해·달빛·하늘·땅 앰비언트, 그림자 반경)과 캐릭터 오클루전(`occluder`)도 엔진의 약속이다. 그림자 맵의 가운데(`shadowCenter`)와 밤을 정하는 땅의 중심(`worldCenter`)은 씬이 줄 수 있고, 없으면 원점이다. 거리 안개(`fog`, 배경색으로 섞음)도 씬이 켤 수 있다 (초원 씬이 쓴다, [meadow.md](meadow.md)).
 
 ## 초원 씬 (`content/meadow/`)
@@ -100,23 +100,9 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 
 Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판과 같은 공용 나는 카메라(`content/common/flyCamera.ts`)를 쓰고, 모델·그림자·하늘 가림은 `RenderLayer` 하나가 그린다. 자세한 것은 [sponza.md](sponza.md)에 있다.
 
-## 행성 씬 (`content/planet/`)
-
-| 파일 | 내용 |
-|---|---|
-| `index.ts` | `planetScene`. 캐릭터·행성 메시, 먼 우주 배경, 빌보드 그림, 비눗방울 층, 텔레비전 영상을 등록하고 `World`와 `CameraRig`를 돌린다 |
-| `world.ts`, `planet.ts` | 월드 조립과 게임 규칙, 행성 크기 |
-| `objects/` | 해, 위성, 우주인, 인공위성, 비눗방울 띠, 기차·연기, 외계인, 땅·지형물, 표면 장면 |
-| `shapes/` | three.js 없이 계산하는 모양: 외계인, 위성, 로켓, 텔레비전, 접시 안테나, 신호 물결, 지형물 단면, 선로, 별, 햇살, 먼 우주 |
-| `graphics/meshes.ts` | 행성 메시 등록 (`definePlanetMeshes`) |
-| `graphics/billboardImages.ts` | 빌보드 그림 목록 (`PLANET_BILLBOARD_IMAGES`) |
-| `graphics/bubbleLayer.ts` | 비눗방울 `RenderLayer` |
-| `shaders/` | `bubble.vert`, `bubble.frag` |
-| `layout.json`, `assets/` | 표면 객체 배치 파일, 우주인 스티커 그림 |
-
 ## 미니 게임 계층 (`src/games/`)
 
-`engine/`은 범용 게임 엔진이 아니라 **걸어 다니는 3D 씬의 실행 틀**이다: 조작은 이동·시점(`Controls`)뿐이고, 포인터 잠금, 시작·일시 정지 화면, 고정 간격 물리, 등록한 메시를 `FrameData`로 그리는 렌더러를 전제로 한다. 칸·차례·클릭으로 노는 미니 게임은 이 틀에 맞지 않아(넣으면 엔진에 게임별 갈래가 늘거나 게임이 엔진 대부분을 안 쓴다) 엔진을 거치지 않고 three.js를 직접 쓰는 계층으로 따로 둔다 ([rules/world.md](../rules/world.md)의 "구조"). 그래서 "게임이 엔진을 쓰지 않음"은 결함이 아니라 실행 틀이 둘인 구조다: 씬과 게임은 모두 `lib/`을 쓰고, 둘이 함께 쓸 것은 엔진이 아니라 `lib/`에 둔다 (예: `lib/shading/` 셰이더·후처리, `lib/save/`, `lib/tuning/`, `lib/editable/`, `lib/gridSnake/`).
+`engine/`은 범용 게임 엔진이 아니라 **걸어 다니는 3D 씬의 실행 틀**이다: 조작은 이동·시점(`Controls`)뿐이고, 포인터 잠금, 시작·일시 정지 화면, 고정 간격 물리, 등록한 메시를 `FrameData`로 그리는 렌더러를 전제로 한다. 칸·차례·클릭으로 노는 미니 게임은 이 틀에 맞지 않아(넣으면 엔진에 게임별 갈래가 늘거나 게임이 엔진 대부분을 안 쓴다) 엔진을 거치지 않고 three.js를 직접 쓰는 계층으로 따로 둔다 ([rules/world.md](../rules/world.md)의 "구조"). 그래서 "게임이 엔진을 쓰지 않음"은 결함이 아니라 실행 틀이 둘인 구조다: 씬과 게임은 모두 `lib/`을 쓰고, 둘이 함께 쓸 것은 엔진이 아니라 `lib/`에 둔다 (예: `lib/shading/` 셰이더·후처리, `lib/save/`, `lib/tuning/`, `lib/editable/`).
 
 게임 화면의 뼈대는 `lib/gameShell/`이 맡는다 (2026-12-09, 게임마다 따로 만들던 것을 모음):
 
@@ -141,7 +127,7 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 - `src/layers.test.ts`가 검사한다: 게임은 `engine/`, `content/`, `home/`, 다른 게임을 가져오지 않고, `main.ts` 말고는 게임을 가져오지 않는다. three.js는 게임의 `graphics/`에서만 가져온다. 게임이 `lib/`을 가져오는 것은 된다.
 - 메인 페이지 컷은 `"open": { "game": "<id>" }`로 게임을 연다 ([home.md](home.md)).
 
-지금 게임: 색칠 놀이(`coloring`, [coloring.md](coloring.md)), 2048(`2048`, [game2048.md](game2048.md)), 뱀(`snake`, [snake.md](snake.md)), 룰렛 체스(`chess`, [chess.md](chess.md)), 타워 뱀(`tower-snake`, [towerSnake.md](towerSnake.md)).
+지금 게임: 없다. 숨겨 두었던 색칠 놀이·2048·뱀·룰렛 체스·타워 뱀은 2026-12-09에 지웠다 ([지운 콘텐츠 기록](removedContents.md)). 계층과 `lib/gameShell/`은 새 게임을 위해 남겼다.
 
 새 게임 추가: `src/games/<게임>/index.ts`에 `GameDefinition`을 만들고(3D면 렌더러는 `createGameRenderer`, 고리·크기는 `lib/gameShell`) `GAMES`에 더한 뒤, `contents.json`의 `contents` 목록 끝에 `open.game`과 `added`로 항목을 더한다 (최근 콘텐츠가 첫 컷에 온다, [home.md](home.md)).
 
