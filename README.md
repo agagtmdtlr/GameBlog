@@ -61,27 +61,28 @@ flowchart LR
 
 ## 리소스: Cloudflare R2
 
-그림, 모델, 영상은 git에 넣지 않습니다. 파일은 **Cloudflare R2** 버킷에 내용 해시 이름(`<SHA-256>.<확장자>`)으로 있고, git에는 리소스 이름과 파일을 잇는 목록 `assets/manifest.json`만 있습니다.
+그림, 모델, 영상 같은 큰 파일은 git에 넣지 않습니다. git은 파일을 고칠 때마다 이전 판을 모두 기록에 남기기 때문에, 큰 파일을 넣으면 저장소가 계속 무거워집니다. 그래서 실제 파일은 Cloudflare R2에 두고, git에는 **어떤 이름이 어느 파일인지 적은 목록** `assets/manifest.json` 하나만 둡니다.
+
+```json
+"character": { "file": "deb6ce17…5553.glb", "bytes": 43480, "kind": "model" }
+```
+
+R2의 파일 이름은 파일 내용으로 만든 해시(SHA-256)입니다. 내용이 바뀌면 이름도 바뀌므로 한 번 올라간 파일은 다시 바뀌지 않고, 브라우저가 오래 캐시해도 안전합니다. 코드는 해시를 몰라도 되고 `assetUrl('character')`처럼 이름으로만 부릅니다.
 
 ```mermaid
 flowchart LR
-    subgraph local["내 PC (올리지 않음)"]
-        edit["Blender, 편집기,<br/>assets:build"] --> slot[".assets/local/<br/>로컬 시험 자리"]
-        slot --> dev["개발 서버<br/>/__assets/&lt;이름&gt;"]
-    end
-    slot -- "assets:promote<br/>(작업 브랜치)" --> r2[("Cloudflare R2<br/>&lt;해시&gt;.&lt;확장자&gt;")]
-    slot -- "assets:promote" --> manifest["assets/manifest.json<br/>(커밋)"]
-    manifest --> site["배포된 사이트<br/>assetUrl(이름)"]
-    r2 -- "공개 주소" --> site
+    edit["1. 고치기<br/>내 PC에서만"] --> promote["2. 확정<br/>assets:promote"]
+    promote --> r2[("R2에 파일 업로드")]
+    promote --> manifest["manifest.json 수정<br/>→ 커밋"]
+    manifest --> deploy["3. 배포<br/>목록을 보고 R2에서 받기"]
+    r2 --> deploy
 ```
 
-1. **로컬에서 고치기:** 작업하는 동안 바꾼 파일은 로컬 시험 자리(`.assets/local/`)에 두고, 개발 서버는 거기서 먼저, 그다음 로컬 캐시, 마지막으로 R2에서 가져와 보여 줍니다.
-2. **한 번에 확정:** 다 고쳤으면 작업 브랜치에서 `npm run assets:promote <이름>`으로 R2에 올리고 `assets/manifest.json`을 고쳐 커밋합니다.
-3. **배포:** 빌드된 사이트는 목록을 보고 R2 공개 주소에서 리소스를 받습니다.
+1. **고치기:** 고치는 동안에는 R2에 올리지 않습니다. 바꾼 파일은 내 PC의 `.assets/local/`에 두고, 개발 서버가 이 파일을 우선 보여 줍니다. 몇 번을 고쳐도 R2에는 아무것도 쌓이지 않습니다.
+2. **확정:** 결과가 마음에 들면 작업 브랜치에서 `npm run assets:promote -- <이름>`을 한 번 실행합니다. 파일이 R2에 올라가고 목록이 새 해시로 바뀌며, 이 목록 변경을 커밋합니다.
+3. **배포:** 빌드된 사이트는 목록을 보고 R2 공개 주소에서 파일을 받습니다.
 
-- R2 접근 키는 저장소 밖에 있고, 저장소에는 키 파일 경로만 있습니다.
-- 확정하지 않은 로컬 파일이 남은 브랜치는 검사에서 멈추고, 리소스 파일이 git에 들어가면 저장소 테스트가 실패합니다.
-- 두 브랜치가 `assets/manifest.json`을 고치면 병합 드라이버가 이름별로 합칩니다.
+업로드 키는 저장소 밖 내 PC에만 있으므로 업로드는 이 PC에서만 하고, 배포 CI는 목록만 보고 빌드합니다. 확정하지 않은 파일이 남았거나 리소스 파일이 git에 들어가면 검사가 멈춥니다.
 
 명령과 자세한 내용: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
 
