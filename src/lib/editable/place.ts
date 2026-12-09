@@ -8,6 +8,16 @@ import { invert4, multiply4, transform4, type Ray, type Vec3 } from './pick';
 /** 기준 자리 값: 판 좌표 x·y, 판 법선 둘레로 돌린 각(rad, 시계 반대), 고른 크기 */
 export type Placement = readonly [x: number, y: number, turn: number, scale: number];
 
+/**
+ * 튜닝의 `transform` 값을 기준 자리로 읽는다 (네 수가 아니면 `null`). 새 배열로 복사한다:
+ * 튜닝은 배열 값을 제자리에서 고쳐 쓰므로(uniform이 같은 배열을 쥔다) 끌기 시작 자리처럼 붙잡아 둘 값은 복사해야
+ * 끄는 동안 함께 바뀌어 이동량이 쌓이지 않는다 (2026-12-09 배치 앱에서 끌기가 포인터보다 튀던 버그).
+ */
+export function readPlacement(value: unknown): Placement | null {
+  if (!Array.isArray(value) || value.length !== 4 || !value.every((v) => typeof v === 'number')) return null;
+  return [value[0], value[1], value[2], value[3]];
+}
+
 /** 끌어서 바꾸는 것 (편집기 단축키 W·E·R) */
 export type PlaceTool = 'move' | 'turn' | 'scale';
 
