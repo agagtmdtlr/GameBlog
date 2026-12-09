@@ -1,3 +1,4 @@
+import { runFrames, watchSize } from '../../lib/gameShell';
 import { createRansomCanvas } from '../../lib/ransomText';
 import { openRecordBook, type RecordBook } from '../../lib/save';
 import type { GameDefinition } from '../game';
@@ -441,9 +442,7 @@ function startColoring(root: HTMLElement): void {
   // 논 시간을 남기려고 화면을 떠날 때도 하다 만 판을 저장한다.
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveProgress());
   window.addEventListener('pagehide', saveProgress);
-  const resize = () => view.resize(shell.clientWidth, shell.clientHeight);
-  new ResizeObserver(resize).observe(shell);
-  resize();
+  watchSize(shell, (width, height) => view.resize(width, height));
   newGame();
 
   // 기록장을 열고, 하다 만 판이 있으면 이어 한다. 그 사이에 칠하기 시작했으면 새 판을 그대로 둔다.
@@ -459,10 +458,7 @@ function startColoring(root: HTMLElement): void {
     if (saved && paints === 0 && !resume(saved)) opened.clearProgress().catch(warn);
   })();
 
-  let last = performance.now();
-  const frame = (now: number) => {
-    const seconds = Math.min((now - last) / 1000, 0.1);
-    last = now;
+  runFrames((seconds) => {
     stepGlide(seconds);
     walk(seconds);
     if (!state.isComplete && paints > 0) playSeconds += seconds;
@@ -471,9 +467,7 @@ function startColoring(root: HTMLElement): void {
     view.setHint(state.isComplete ? 0 : Math.max(0, Math.min(1, idle)));
     showDoorButton();
     view.render(camera, seconds);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+  });
 
   if (import.meta.env.DEV) {
     Object.assign(window, {
@@ -517,11 +511,6 @@ function startColoring(root: HTMLElement): void {
 export const coloringGame: GameDefinition = {
   id: 'coloring',
   start(root) {
-    try {
-      startColoring(root);
-    } catch (error) {
-      console.error(error);
-      root.textContent = '3D 그래픽을 시작하지 못했습니다. 새로 고쳐 주세요.';
-    }
+    startColoring(root);
   },
 };

@@ -1,3 +1,4 @@
+import { runFrames, watchSize } from '../../lib/gameShell';
 import { createRansomCanvas } from '../../lib/ransomText';
 import { openRecordBook, type RecordBook } from '../../lib/save';
 import type { GameDefinition } from '../game';
@@ -462,22 +463,13 @@ function startChess(root: HTMLElement): void {
     newGame();
   });
 
-  const resize = () => view.resize(shell.clientWidth, shell.clientHeight);
-  new ResizeObserver(resize).observe(shell);
-  resize();
+  watchSize(shell, (width, height) => view.resize(width, height));
   view.setBoard(position.board);
   void pointWheel('u', false);
   highlight();
   showState();
 
-  let last = performance.now();
-  const frame = (now: number) => {
-    const seconds = Math.min((now - last) / 1000, 0.1);
-    last = now;
-    view.render(seconds);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+  runFrames((seconds) => view.render(seconds));
 
   // 기록장을 열고, 하다 만 판이 있으면 이어 한다.
   void (async () => {
@@ -520,11 +512,6 @@ function startChess(root: HTMLElement): void {
 export const chessGame: GameDefinition = {
   id: 'chess',
   start(root) {
-    try {
-      startChess(root);
-    } catch (error) {
-      console.error(error);
-      root.textContent = '3D 그래픽을 시작하지 못했습니다. 새로 고쳐 주세요.';
-    }
+    startChess(root);
   },
 };

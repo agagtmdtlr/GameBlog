@@ -116,7 +116,16 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 
 ## 미니 게임 계층 (`src/games/`)
 
-3D 엔진(`engine/`)은 캐릭터 이동, 포인터 잠금, 시작·일시 정지 화면을 전제로 해서, 미니 게임은 엔진을 거치지 않고 three.js를 직접 쓰는 계층으로 따로 둔다. 게임끼리 함께 쓸 코드는 `lib/`에 둔다 (예: `lib/gridSnake/`, `lib/save/`, `lib/shading/`).
+`engine/`은 범용 게임 엔진이 아니라 **걸어 다니는 3D 씬의 실행 틀**이다: 조작은 이동·시점(`Controls`)뿐이고, 포인터 잠금, 시작·일시 정지 화면, 고정 간격 물리, 등록한 메시를 `FrameData`로 그리는 렌더러를 전제로 한다. 칸·차례·클릭으로 노는 미니 게임은 이 틀에 맞지 않아(넣으면 엔진에 게임별 갈래가 늘거나 게임이 엔진 대부분을 안 쓴다) 엔진을 거치지 않고 three.js를 직접 쓰는 계층으로 따로 둔다 ([rules/world.md](../rules/world.md)의 "구조"). 그래서 "게임이 엔진을 쓰지 않음"은 결함이 아니라 실행 틀이 둘인 구조다: 씬과 게임은 모두 `lib/`을 쓰고, 둘이 함께 쓸 것은 엔진이 아니라 `lib/`에 둔다 (예: `lib/shading/` 셰이더·후처리, `lib/save/`, `lib/tuning/`, `lib/editable/`, `lib/gridSnake/`).
+
+게임 화면의 뼈대는 `lib/gameShell/`이 맡는다 (2026-12-09, 게임마다 따로 만들던 것을 모음):
+
+| 파일 | 내용 |
+|---|---|
+| `src/lib/gameShell/index.ts` | `runFrames`(프레임 고리, 한 프레임 상한 `MAX_FRAME_SECONDS` 0.1초), `watchSize`(바로 한 번 + `ResizeObserver`), `whenLeaving`(탭 가림·창 포커스 잃음), `webgl2Available`, `WebGLUnavailableError`, `showStartError`(씬과 같은 안내 말) |
+| `src/lib/gameShell/graphics/renderer.ts` | `createGameRenderer(canvas)`: WebGL2 검사, 안티에일리어싱, 픽셀 비율 상한 `MAX_PIXEL_RATIO` 2. 그림자·지우기 색 같은 게임별 설정은 게임이 한다 |
+
+`main.ts`가 `game.start(root)`를 감싸 던지면 `showStartError`로 안내를 띄운다 (게임마다 두던 `try`/`catch`를 모음). `GameDefinition`에는 정리 함수가 없다: 메인 페이지의 콘텐츠 틀이 닫을 때 iframe째 지운다 ([home.md](home.md)의 "콘텐츠 틀").
 
 ```
 ?game=<id> ── main.ts ── import('./games') ── findGame(id).start(#play)
@@ -124,7 +133,7 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 
 | 파일 | 내용 |
 |---|---|
-| `src/games/game.ts` | `GameDefinition { id, start(root) }`. 게임이 `root` 안에 화면을 만든다 |
+| `src/games/game.ts` | `GameDefinition { id, start(root) }`. 게임이 `root` 안에 화면을 만든다. 3D 게임은 `createGameRenderer`·`runFrames`·`watchSize`를 쓴다 |
 | `src/games/index.ts` | `GAMES` 목록과 `findGame` |
 
 - `main.ts`가 `?game=`을 먼저 보고, 맞는 게임이 없으면 `?scene=`·메인 페이지로 넘어간다. 게임 화면에서는 `<html>`에 `is-game`을 붙여 엔진의 캔버스·안내 화면을 숨기고 `#play`(index.html)를 쓴다.
@@ -134,7 +143,7 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 
 지금 게임: 색칠 놀이(`coloring`, [coloring.md](coloring.md)), 2048(`2048`, [game2048.md](game2048.md)), 뱀(`snake`, [snake.md](snake.md)), 룰렛 체스(`chess`, [chess.md](chess.md)), 타워 뱀(`tower-snake`, [towerSnake.md](towerSnake.md)).
 
-새 게임 추가: `src/games/<게임>/index.ts`에 `GameDefinition`을 만들고 `GAMES`에 더한 뒤, `contents.json`의 `contents` 목록 끝에 `open.game`과 `added`로 항목을 더한다 (최근 콘텐츠가 첫 컷에 온다, [home.md](home.md)).
+새 게임 추가: `src/games/<게임>/index.ts`에 `GameDefinition`을 만들고(3D면 렌더러는 `createGameRenderer`, 고리·크기는 `lib/gameShell`) `GAMES`에 더한 뒤, `contents.json`의 `contents` 목록 끝에 `open.game`과 `added`로 항목을 더한다 (최근 콘텐츠가 첫 컷에 온다, [home.md](home.md)).
 
 ## 새 씬 추가 절차
 

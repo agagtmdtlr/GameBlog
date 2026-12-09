@@ -1,3 +1,4 @@
+import { watchSize } from '../../lib/gameShell';
 import { createRansomCanvas } from '../../lib/ransomText';
 import { openRecordBook, type RecordBook } from '../../lib/save';
 import type { GameDefinition } from '../game';
@@ -249,9 +250,7 @@ function start2048(root: HTMLElement): void {
     }
   };
 
-  const layout = () => {
-    const width = shell.clientWidth;
-    const height = shell.clientHeight;
+  const layout = (width: number, height: number) => {
     const size = Math.max(160, Math.min(width - MARGIN * 2, height - TOP_BAR - MARGIN * 2, 620));
     cell = size / (SIZE + (SIZE + 1) * GAP_SHARE);
     gap = cell * GAP_SHARE;
@@ -318,8 +317,7 @@ function start2048(root: HTMLElement): void {
     newGame();
   });
 
-  layout();
-  new ResizeObserver(layout).observe(shell);
+  watchSize(shell, layout);
 
   // 기록장을 열고, 하다 만 판이 있으면 이어 한다.
   void (async () => {

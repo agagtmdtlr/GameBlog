@@ -31,6 +31,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createGameRenderer } from '../../../lib/gameShell/graphics/renderer';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BISHOP, colorOf, fileOf, KING, KNIGHT, PAWN, QUEEN, rankOf, ROOK, typeOf, type MoveEffect } from '../rules';
 import { TUNED } from '../tuning';
@@ -248,8 +249,7 @@ export class ChessView {
   private height = 1;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = createGameRenderer(canvas);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     this.scene.background = srgb(PAPER);

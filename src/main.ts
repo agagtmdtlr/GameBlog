@@ -1,6 +1,7 @@
 import { showHomePage } from './home/homePage';
 import { isInContentFrame, routeHomeLinksToParent } from './lib/contentFrame';
 import { showFrameCounter } from './lib/frameMeter';
+import { showStartError } from './lib/gameShell';
 import './style.css';
 
 /** 편집기를 붙인다. 배포 빌드에서는 이 갈래가 빠져 편집기 코드가 번들에 들지 않는다. */
@@ -31,7 +32,12 @@ async function main(): Promise<void> {
       document.documentElement.classList.add('is-game');
       const root = document.getElementById('play') as HTMLElement;
       root.hidden = false;
-      game.start(root);
+      try {
+        game.start(root);
+      } catch (error) {
+        // WebGL2가 없거나 그래픽을 만들지 못하면 게임 자리에 안내를 띄운다 (씬은 engine/app.ts가 같은 말로 띄운다).
+        showStartError(root, error);
+      }
       installEditor();
       return;
     }

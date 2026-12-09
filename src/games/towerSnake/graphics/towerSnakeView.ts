@@ -28,6 +28,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createGameRenderer } from '../../../lib/gameShell/graphics/renderer';
 import { createOutlineMaterial, createToonMaterial } from '../../../lib/shading';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import ringVert from '../shaders/ring.vert?raw';
@@ -326,8 +327,7 @@ export class TowerSnakeView {
   private headYaw = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = createGameRenderer(canvas);
     this.renderer.setClearColor(srgb(PAPER));
 
     this.outline = createOutlineMaterial({ thickness: TOWER_SNAKE_TUNING.uniform('outline', 'thickness'), resolution: this.resolution, ink: { value: INK } });

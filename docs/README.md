@@ -6,7 +6,7 @@
 
 | 기능 | 키워드 | 규칙 | 분석 |
 |---|---|---|---|
-| 엔진·콘텐츠 계층과 씬 | `engine/`·`content/`·`games/` 나누기, `SceneDefinition`·`Graphics`, 새 씬·새 게임, `defineShader`, 가져오기 규칙 | [rules/world.md](rules/world.md) | [analysis/architecture.md](analysis/architecture.md) |
+| 엔진·콘텐츠 계층과 씬 | `engine/`·`content/`·`games/` 나누기, `SceneDefinition`·`Graphics`, 새 씬·새 게임, 게임 뼈대 `lib/gameShell/`, 가져오기 규칙 | [rules/world.md](rules/world.md) | [analysis/architecture.md](analysis/architecture.md) |
 | three.js 렌더러 | 렌더러, 그림자 패스, 툰 셰이더, 셰이더 규약, three.js 버전, 브라우저 확인 | [rules/threejs.md](rules/threejs.md) | [analysis/threejs.md](analysis/threejs.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, 공용 GLSL `#include`, 재질 프리셋·`pbrLookSlot`, 새 스타일 | [rules/shading.md](rules/shading.md) | [analysis/shading.md](analysis/shading.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain` 순서, SSAO·DOF·빛줄기·렌즈·블룸, 새 모듈 | [rules/shading.md](rules/shading.md) | [analysis/screenPass.md](analysis/screenPass.md) |
