@@ -7,8 +7,8 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enqueueTask } from './agent.mjs';
 import { addPromote } from './overlay.mjs';
-import { readCheck, readPreview, readPreviewQueue, readTasks, stateDir } from './state.mjs';
-import { TaskError, checkTask, deployLine, dropTask, previewTask, startTask, syncTask } from './task.mjs';
+import { readCheck, readPreview, readPreviewQueue, readTasks, stateDir, updateTasks } from './state.mjs';
+import { TaskError, checkTask, deployLine, dropTask, previewTask, startTask, sweepWorktrees, syncTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'task-')));
 const remote = join(base, 'remote.git');
@@ -156,5 +156,26 @@ describe('병합 대기열', { timeout: 60_000 }, () => {
     expect(await preview(b, false, { release: true })).toMatchObject({ branch: 'feature/look-b' });
     expect(readPreview(dir)).toBeNull();
     await dropTask({ branch: 'feature/look-b', cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
+  });
+
+  it('작업 목록에서 빠졌는데 남은 워크트리: 반영된 깨끗한 것만 치우고, 나머지는 알린다', () => {
+    const done = start('feature/sweep-done');
+    const dirty = start('feature/sweep-dirty');
+    const ahead = start('feature/sweep-ahead');
+    const busy = start('feature/sweep-busy');
+    write(dirty, 'notes.txt', 'draft\n');
+    commit(ahead, 'src/lib/sweep.ts', 'x\n');
+    const dir = stateDir(mainRoot);
+    updateTasks(dir, (tasks) => {
+      for (const branch of ['feature/sweep-done', 'feature/sweep-dirty', 'feature/sweep-ahead']) delete tasks[branch];
+    });
+    const result = sweepWorktrees({ mainRoot, cwd: mainRoot, log: quiet });
+    expect(result.removed).toEqual([done]);
+    expect(existsSync(done)).toBe(false);
+    expect(git(['branch', '--list', 'feature/sweep-done'])).toBe('');
+    expect(result.kept.map((item) => item.path).sort()).toEqual([ahead, dirty].sort());
+    // 작업 목록에 있는 것(busy)과 이 프로세스가 그 안에서 도는 것은 건드리지 않는다
+    expect(existsSync(busy)).toBe(true);
+    expect(sweepWorktrees({ mainRoot, cwd: dirty, log: quiet }).kept.map((item) => item.path)).toEqual([ahead]);
   });
 });
