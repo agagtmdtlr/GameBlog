@@ -85,6 +85,21 @@ flowchart LR
 
 Commands and details: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
 
+## Local editing tools
+
+Tools that attach only to the dev server: you adjust values while watching the screen, and they are saved to files in the content's folder. They are not included in the deployed build.
+
+| Command | What you adjust | Saved to |
+|---|---|---|
+| `npm run edit` | Shader, post-processing and material values (panel next to the content) | Save button → `tuning.json` |
+| `npm run layout` | Object position, rotation and scale, main camera framing (separate app window showing 16:9, phone and tablet ratios side by side) | Automatically after 0.5 s → `layout.json` |
+
+- Run without a name to pick the content and the workspace (new task, continue, view only) from a numbered menu. Give a name to open it directly, e.g. `npm run edit -- meadow`.
+- Saving works only on a task worktree's server. The server in the main checkout (`main`) is view-only.
+- Saved files are committed like any other change and land through the merge queue.
+
+Ports and environments: [docs/analysis/environments.md](docs/analysis/environments.md).
+
 ## Parallel work with agents
 
 Several agent sessions work on this repository at the same time. Nobody works on `main` directly: each session gets its own branch and worktree, and a **merge queue** lands the branches on `main` one at a time. Hooks block anything that goes around this path.
@@ -126,7 +141,7 @@ Tested with Node.js 24 (the same version as the deploy workflow).
 | `npm test` | All unit tests (Vitest) |
 | `npm run build` | Type-check, then build into `dist/` |
 
-With nothing appended to the address, the main page opens. To open a piece of content directly, append `?scene=<id>` (3D space) or `?game=<id>` (mini game). On the dev server, the ⚙ button opens an editor for tuning shader values. Other commands (per-folder tests, editor, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
+With nothing appended to the address, the main page opens. To open a piece of content directly, append `?scene=<id>` (3D space) or `?game=<id>` (mini game). Other commands (per-folder tests, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
 
 ## Documents
 

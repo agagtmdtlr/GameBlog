@@ -85,6 +85,21 @@ flowchart LR
 
 명령과 자세한 내용: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
 
+## 로컬 편집 환경
+
+개발 서버에만 붙는 도구로, 화면을 보면서 값을 직접 고치고 콘텐츠 폴더의 파일에 저장합니다. 배포본에는 들어가지 않습니다.
+
+| 명령 | 고치는 것 | 저장 |
+|---|---|---|
+| `npm run edit` | 셰이더, 후처리, 재질 값 (콘텐츠 화면 옆 패널) | 저장 단추 → `tuning.json` |
+| `npm run layout` | 오브젝트 위치·회전·크기, 메인 카메라 구도 (따로 된 앱 창, 16:9·폰·태블릿 비율을 나란히 표시) | 0.5초 뒤 자동 → `layout.json` |
+
+- 이름 없이 실행하면 번호 메뉴로 콘텐츠와 작업 자리(새 작업, 이어서, 보기만)를 고릅니다. `npm run edit -- meadow`처럼 이름을 주면 바로 엽니다.
+- 저장은 작업 워크트리의 서버에서만 됩니다. 원래 폴더(`main`)의 서버는 보기 전용입니다.
+- 저장된 파일은 다른 변경처럼 커밋해서 병합 대기열로 반영합니다.
+
+포트와 환경별 정리: [docs/analysis/environments.md](docs/analysis/environments.md).
+
 ## 에이전트 병렬 작업과 병합
 
 여러 에이전트 세션이 이 저장소에서 동시에 일합니다. `main`에서 직접 작업하지 않고, 세션마다 브랜치와 워크트리를 따로 받으며, **병합 대기열**이 브랜치를 하나씩 `main`에 반영합니다. 이 길을 벗어나는 작업은 훅이 막습니다.
@@ -126,7 +141,7 @@ Node.js 24(배포 워크플로와 같은 버전)에서 확인했습니다.
 | `npm test` | 단위 테스트 전부 (Vitest) |
 | `npm run build` | 타입 검사 후 `dist/`에 빌드 |
 
-주소에 아무것도 붙이지 않으면 메인 화면이 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`(3D 공간)나 `?game=<id>`(미니 게임)를 붙입니다. 개발 서버에서는 ⚙ 버튼으로 셰이더 값을 고치는 편집기가 열립니다. 폴더별 테스트, 편집기, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
+주소에 아무것도 붙이지 않으면 메인 화면이 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`(3D 공간)나 `?game=<id>`(미니 게임)를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
 
 ## 문서
 
