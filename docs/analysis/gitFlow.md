@@ -32,7 +32,7 @@ npm run task:status                      진행 중인 작업, 랜딩 대기열�
 npm run task:drop -- [브랜치] [--force]  작업 버리기
 ```
 
-`task:land`는 `task:enqueue`의 옛 이름이다. 명령은 모두 워크트리 안에서 돌린다 (`start`·`status`·`drop`은 원래 폴더에서도 된다). 마무리(커밋 확인 → 시각 변경 확인 → `enqueue` → 보고)는 프로젝트 스킬 `/land`(`.claude/skills/land/SKILL.md`)로 묶어 두었다. 스킬은 이 도구만 부르고 `git merge`·`push`를 손으로 하지 않는다. 미리 보기 최신화, `contents.json`의 `updated`, 리소스 확정 규칙은 CLAUDE.md "콘텐츠·리소스"이며, 확정 안 한 리소스는 `check`가 막고 `updated`를 빠뜨린 콘텐츠는 `check`가 알린다.
+`task:land`는 `task:enqueue`의 옛 이름이다. 명령은 모두 워크트리 안에서 돌린다 (`start`·`status`·`drop`은 원래 폴더에서도 된다). 마무리(커밋 확인 → 시각 변경 확인 → `enqueue` → 보고)는 프로젝트 스킬 `/land`([.claude/skills/land/SKILL.md](../../.claude/skills/land/SKILL.md))로 묶어 두었다. 스킬은 이 도구만 부르고 `git merge`·`push`를 손으로 하지 않는다. 미리 보기 최신화, `contents.json`의 `updated`, 리소스 확정 규칙은 CLAUDE.md "콘텐츠·리소스"이며, 확정 안 한 리소스는 `check`가 막고 `updated`를 빠뜨린 콘텐츠는 `check`가 알린다.
 
 ## 명령
 
