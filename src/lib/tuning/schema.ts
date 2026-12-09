@@ -133,6 +133,11 @@ export interface ShaderPage {
    */
   kind?: 'objects';
   /**
+   * 배치 값(오브젝트 자리·카메라 구도)이라 배치 앱에서 고친다는 표시. 배치 앱에 올라간 콘텐츠(`LAYOUT_APP_CONTENTS`)면
+   * 실제 화면 편집기는 이 페이지를 넘기기에서 뺀다 (결정 L8, docs/analysis/layoutApp.md).
+   */
+  placement?: true;
+  /**
    * 이 페이지의 값을 `tuning.json` 대신 콘텐츠의 다른 파일에 둔다 (결정 C8, 행성 배치 파일 `layout.json` 같은 것, `lib/sceneObjects`).
    * 저장된 값은 콘텐츠가 그 파일을 읽어 넘기고, 저장할 때는 `write`가 만든 내용을 그 파일에 쓴다.
    */

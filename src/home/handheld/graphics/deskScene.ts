@@ -49,7 +49,7 @@ export interface DeskScene {
 }
 
 /**
- * 메인 페이지의 책상 장면을 만든다 (docs/analysis/home.md). 게임기 보기(`handheldView.ts`)와 배치 앱(`objects.ts`, docs/plans/objectLayout.md)이
+ * 메인 페이지의 책상 장면을 만든다 (docs/analysis/home.md). 게임기 보기(`handheldView.ts`)와 배치 앱(`objects.ts`, docs/analysis/layoutApp.md)이
  * 같은 장면을 쓴다. 빛·그림자·후처리·먼지·누르기는 보기 쪽 몫이다.
  */
 export function createDeskScene(options: DeskSceneOptions): DeskScene {

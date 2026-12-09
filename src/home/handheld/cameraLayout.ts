@@ -5,7 +5,7 @@ import LAYOUT_DATA from './layout.json';
 import { DESK_LAYOUT_FILE } from './deskLayout';
 
 /**
- * 메인 페이지 카메라 구도 규칙 (계획 docs/plans/objectLayout.md 결정 L5, docs/analysis/home.md).
+ * 메인 페이지 카메라 구도 규칙 (결정 L5 docs/analysis/layoutApp.md, docs/analysis/home.md).
  * 값은 배치 파일 `layout.json`의 `camera`에 두고 튜닝 `camera` 페이지로 바꾼다. 자리는 값이 아니라 규칙이다:
  * 화면 비율마다 게임기가 잘리지 않는 거리(`fitDistance`·`fitPointsDistance`)를 구한 뒤 이 값으로 옮기고 키운다.
  * 손떨림·포인터 고개(튜닝 `handheldCamera`)는 이 구도 위에 얹힌다. GPU·DOM 없음.
@@ -63,6 +63,7 @@ export const CAMERA_RULE = readCameraRule(LAYOUT_DATA);
 export function cameraPage(): ShaderPage {
   return {
     label: '카메라 구도',
+    placement: true,
     store: {
       file: DESK_LAYOUT_FILE,
       saved: { ...CAMERA_RULE },

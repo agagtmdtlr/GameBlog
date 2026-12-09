@@ -1,5 +1,5 @@
 // 배치 조정 앱 한 줄 실행기: npm run layout -- [콘텐츠] [--topic <주제>] [--no-open]
-// (docs/analysis/layoutApp.md, 계획 docs/plans/objectLayout.md 5장)
+// (docs/analysis/layoutApp.md)
 // 편집기 실행기(`edit.mjs`)와 같이 서버를 띄우고(작업 워크트리면 미리 보기 자리, 원래 폴더에서 --topic이면 그 워크트리, 아니면 원래 폴더 서버로 보기 전용),
 // `layout.html?content=<콘텐츠>`를 주소창 없는 앱 창(Edge, 없으면 Chrome의 --app)으로 연다. 둘 다 없으면 기본 브라우저로 연다.
 // 앱 창은 저장소 밖 사용자 폴더의 따로 된 브라우저 프로필로 열어 평소 탭·확장과 섞이지 않고 창 크기를 기억한다.

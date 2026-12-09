@@ -5,7 +5,7 @@
 정적인 오브젝트의 배치를 콘텐츠마다 배치 파일(`layout.json`)로 두고, 그 파일을 읽어 오브젝트를 만들고 편집기에 올리는 공용 구조(`src/lib/sceneObjects/`)를 정리한 문서다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(가져오기 규칙, 튜닝으로 옮기는 값, 결정 C2)
-- **계획:** [plans/objectLayout.md](../plans/objectLayout.md) (결정 L1~L9, 남은 단계 5~7)
+- **결정:** L1~L9는 [layoutApp.md](layoutApp.md)의 "결정" (계획서는 끝나고 지웠다). 배치를 바꾸는 곳은 배치 앱 [layoutApp.md](layoutApp.md), 앱에 없는 콘텐츠는 편집기 오브젝트 모드
 - **함께 쓰는 곳:** 편집 대상 등록부·튜닝 페이지·저장 경로 [tuningEditor.md](tuningEditor.md), 사용처 행성 표면 객체 [planet.md](planet.md)·메인 페이지 책상 소품 [home.md](home.md)·색칠 놀이 방 안 가구 [coloring.md](coloring.md)
 
 ## 한눈에
