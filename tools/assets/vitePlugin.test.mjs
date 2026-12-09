@@ -7,6 +7,9 @@ import { findLocal, writeLocal } from './local.mjs';
 import { formatManifest, sha256 } from './manifest.mjs';
 import { createAssetMiddleware, parseAssetPath } from './vitePlugin.mjs';
 
+/** fetch가 거절하는 포트 (https://fetch.spec.whatwg.org/#port-blocking 중 1024 이상) */
+const FETCH_BAD_PORTS = new Set([1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080]);
+
 const R2_BYTES = Buffer.from('from-r2');
 const R2_FILE = `${sha256(R2_BYTES)}.glb`;
 const servers = [];
@@ -50,7 +53,12 @@ async function start({ assets, fetchImpl, promote, branch = null } = {}) {
     res.end('next');
   }));
   servers.push(server);
-  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  // fetch가 막는 포트(WHATWG "bad port", 예: 6697·10080)를 받으면 다시 받는다
+  for (;;) {
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
+    if (!FETCH_BAD_PORTS.has(server.address().port)) break;
+    await new Promise((done) => server.close(done));
+  }
   const base = `http://127.0.0.1:${server.address().port}`;
   return { home, fetched, get: (path, init) => fetch(base + path, init) };
 }

@@ -1,10 +1,10 @@
 # 브랜치·병합 대기열 분석
 
-> 기준 커밋: `c9e1e3c` + `feature/merge-queue` + `feature/landing-agent`
+> 기준 커밋: `c9e1e3c` + `feature/merge-queue` + `feature/landing-agent` + `feature/faster-landing`
 > 규칙: CLAUDE.md "작업 흐름", [rules/assets.md](../rules/assets.md)
-> 결정 M1~M18은 맨 아래 "결정"에 있고, 이 문서에서 번호로 부른다.
+> 결정 M1~M19는 맨 아래 "결정"에 있고, 이 문서에서 번호로 부른다.
 
-여러 세션이 같은 저장소에서 동시에 일한다. `main`에서 직접 작업하지 않고 (2026-11-21 사용자 결정), 브랜치 만들기·병합·푸시·정리는 이 도구가 차례대로 한다 (2026-12-02 사용자 요청). 세션마다 브랜치·워크트리로 나뉘고, `main` 반영은 **랜딩 에이전트**(`npm run task:enqueue`)가 잠금 안에서 하나씩 한다: rebase → check → 병합·push → 배포 확인 → 사이트 스크린샷 → 랜딩 기록 (2026-12-05 사용자 요청). 세션은 브랜치를 대기열에 넣기만 하고 main에 push하지 않는다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1).
+여러 세션이 같은 저장소에서 동시에 일한다. `main`에서 직접 작업하지 않고 (2026-11-21 사용자 결정), 브랜치 만들기·병합·푸시·정리는 이 도구가 차례대로 한다 (2026-12-02 사용자 요청). 세션마다 브랜치·워크트리로 나뉘고, `main` 반영은 **랜딩 에이전트**(`npm run task:enqueue`)가 잠금 안에서 하나씩 한다: rebase → check → 병합·push (2026-12-05 사용자 요청). 배포 확인 → 사이트 스크린샷 → 랜딩 기록은 잠금을 놓은 뒤 그 브랜치를 넣은 명령이 한다 (2026-12-09 사용자 결정: 대기 시간 줄이기). 세션은 브랜치를 대기열에 넣기만 하고 main에 push하지 않는다. 훅은 그 길 밖으로 나가는 것을 막는다. 상주 프로세스는 없다 (M1).
 
 ## 나눈 문서
 
@@ -25,7 +25,7 @@ npm run task:preview -- --release       자리 돌려주기. preview_stop 하면
 npm run task:overlay -- launch --arg …   이 세션의 미리 보기 실행 설정 (원래 폴더 파일을 고치지 않는다)
 … 워크트리에서 고치고 경로를 골라 커밋 …
 npm run task:check                       (골라서) 백그라운드로. sync → 바뀐 곳 테스트 → build → 통과 기록. 반영 전 미리 보기용
-npm run task:enqueue                     백그라운드로. 랜딩 대기열에 넣고 결과까지 기다린다 ([gitFlow/landing.md](gitFlow/landing.md))
+npm run task:enqueue                     백그라운드로. 랜딩 대기열에 넣고 반영·배포 확인까지 기다린다 ([gitFlow/landing.md](gitFlow/landing.md))
 npm run task:enqueue -- --no-wait        넣기만 한다 (다른 에이전트가 돌고 있으면 바로 끝남, 종료 코드 75)
 npm run task:status                      진행 중인 작업, 랜딩 대기열·에이전트·최근 결과, 자리, 남은 폴더
 npm run task:drop -- [브랜치] [--force]  작업 버리기
@@ -39,7 +39,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 
 **sync**: 커밋 안 한 변경이 있으면 멈춤 → fetch → 최신 `main`(원래 폴더가 뒤처졌으면 `origin/main`)을 브랜치로 병합. 부딪히면 그대로 두고 파일을 알리며 `conflicts.log`에 적는다 (세션이 풀고 커밋한 뒤 다시). 그다음 정션 맞추기(M14), 진행 중인 다른 브랜치와 `merge-tree`로 미리 합쳐 부딪힐 파일을 알린다 (막지 않는다).
 
-**check**: 랜딩 에이전트가 rebase 바로 뒤에 돌린다. 세션이 미리 돌려 볼 수도 있다. `sync` → 바뀐 파일(`main..HEAD`)로 범위 계산 → 반영 안 한 `promote`가 있으면 실패 (M11) → 이 브랜치 리소스 자리에 확정 안 한 파일이 있으면 실패 (사용자가 남기기로 하면 `--allow-local`) → 테스트 → `npm run build` → 바뀐 게임·콘텐츠 폴더인데 `src/home/contents.json`의 그 `updated`가 그대로면 알림 (막지 않는다. 보이는 모습·놀이가 바뀌었는지는 세션이 판단, id는 폴더 `index.ts`의 `id`) → 통과 기록.
+**check**: 랜딩 에이전트가 rebase 바로 뒤에 돌린다. 세션이 미리 돌려 두면, rebase가 아무것도 바꾸지 않았을 때(같은 `HEAD`·`main`) 에이전트는 그 통과 기록을 쓰고 테스트·빌드를 다시 돌리지 않는다. `sync` → 바뀐 파일(`main..HEAD`)로 범위 계산 → 반영 안 한 `promote`가 있으면 실패 (M11) → 이 브랜치 리소스 자리에 확정 안 한 파일이 있으면 실패 (사용자가 남기기로 하면 `--allow-local`) → 테스트 → `npm run build`(바뀐 파일이 모두 `.md`면 건너뜀) → 바뀐 게임·콘텐츠 폴더인데 `src/home/contents.json`의 그 `updated`가 그대로면 알림 (막지 않는다. 보이는 모습·놀이가 바뀌었는지는 세션이 판단, id는 폴더 `index.ts`의 `id`) → 통과 기록.
 
 테스트는 바뀐 곳만 돌린다 (2026-11-28 사용자 결정, 게임·콘텐츠는 서로 독립이다). 손으로 돌릴 때도 같은 표를 따른다. 이름 목록은 `npm run test:only`가 보여 주고, `test:only`는 저장소 검사(`layers`, `repo`)도 늘 함께 돌린다.
 
@@ -50,7 +50,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | `tools/git/` (+함께 쓰는 코드·문서) | `test:only gitflow shared` |
 | 여러 폴더, 테스트 설정(`vite.config.ts`, `tools/test/`, `package(-lock).json`, `tsconfig*.json`) | `npm test` |
 
-`gitflow` 프로젝트(`tools/git/**/*.test.mjs`)는 임시 저장소에서 git을 많이 돌려 느리다(이 PC에서 2분 남짓, git 한 번에 0.2초). 그래서 `shared`에서 빼서 따로 둔다. 랜딩 에이전트는 `check`를 `serial`로 불러 테스트 뒤에 `-- --no-file-parallelism`을 붙인다 (`test:only`는 `--`로 시작하는 인자를 vitest에 넘긴다). 병렬 부하에서 git을 띄우는 테스트가 시간 초과되던 것을 피한다 (M16).
+`gitflow` 프로젝트(`tools/git/**/*.test.mjs`)는 임시 저장소에서 git을 많이 돌려 느리다(이 PC에서 2분 남짓, git 한 번에 0.2초). 그래서 `shared`에서 빼서 따로 둔다. 랜딩 에이전트는 `check`를 `serial`로 불러, `gitflow`를 돌릴 때(`gitflow` 또는 `npm test`)만 테스트 뒤에 `-- --no-file-parallelism`을 붙인다 (`test:only`는 `--`로 시작하는 인자를 vitest에 넘긴다). 병렬 부하에서 git을 띄우는 테스트가 시간 초과되던 것을 피한다 (M16). 그 밖에는 병렬로 돌린다.
 
 **enqueue**: [gitFlow/landing.md](gitFlow/landing.md).
 
@@ -78,7 +78,8 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M12 | 리소스 시험 자리는 세션별 브랜치 자리 `@<브랜치>/`, 찾는 차례는 브랜치 → 공용 → 캐시 → R2 |
 | M13 | 개발 서버에서만 브라우저 저장소에 브랜치 이름 공간을 붙인다 |
 | M14 | `package-lock.json`이 `main`과 같을 때만 `node_modules` 정션, 정션 위 설치는 훅이 막는다. vite 캐시는 워크트리마다 |
-| M15 | 랜딩 에이전트는 `task:enqueue`가 잠금을 잡으면 대기열을 끝까지 비우는 꼴로 돈다. 따로 켜 두는 루프는 두지 않는다 (2026-12-05 사용자 결정) |
-| M16 | 에이전트의 check는 테스트 파일을 하나씩 돌린다 (`--no-file-parallelism`) |
+| M15 | 랜딩 에이전트는 `task:enqueue`가 잠금을 잡으면 대기열을 비우는 꼴로 돈다. 따로 켜 두는 루프는 두지 않는다 (2026-12-05 사용자 결정). 자기 브랜치를 push한 뒤 다음 차례가 기다리는 명령의 것이면 잠금을 넘긴다 (2026-12-09) |
+| M16 | 에이전트의 check는 `gitflow`를 돌릴 때만 테스트 파일을 하나씩 돌린다 (`--no-file-parallelism`). 같은 `HEAD`·`main`의 통과 기록이 있으면 다시 돌리지 않는다 (2026-12-09) |
 | M17 | 반영 전에 브랜치를 그 워크트리에서 `main` 위로 rebase 한다. `.md`의 덧붙이기끼리 충돌만 자동으로 풀고, 그 밖은 되돌리고 알린다 |
 | M18 | 배포된 사이트는 Playwright로 확인하고, 문제가 보여도 자동으로 되돌리지 않고 알리기만 한다 (2026-12-05 사용자 결정) |
+| M19 | push 뒤 단계(배포 기다리기·사이트 스크린샷·랜딩 기록)는 잠금 밖에서 그 브랜치를 넣은 명령이 한다. 랜딩 기록은 git 밖 `.git/gameblog/landing/log.md`이고 커밋하지 않는다 (2026-12-09 사용자 결정: 대기 시간 줄이기) |
