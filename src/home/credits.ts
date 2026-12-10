@@ -47,6 +47,35 @@ export const CREDITS: readonly Credit[] = [
     rights: '© 2007 Nintendo / Intelligent Systems',
     usedAs: 'handheld/disc-paper',
   },
+  // 책상 디스크 케이스 표지 (2026-12-10 사용자 요청, `handheld/graphics/deskDiscs.ts`). 그림은 Super Mario Wiki의 표지 모음에서 가져왔다
+  {
+    title: 'Super Mario Galaxy 2 (Wii) North American box art',
+    url: 'https://www.mariowiki.com/File:Smg2boxart.png',
+    author: 'Nintendo',
+    rights: '© 2010 Nintendo',
+    usedAs: 'handheld/case-galaxy2',
+  },
+  {
+    title: 'Super Paper Mario (Wii) North American box art',
+    url: 'https://www.mariowiki.com/File:SuperPaperMarioBoxart.jpg',
+    author: 'Nintendo / Intelligent Systems',
+    rights: '© 2007 Nintendo / Intelligent Systems',
+    usedAs: 'handheld/case-paper',
+  },
+  {
+    title: 'Super Mario Galaxy (Wii) North American box art',
+    url: 'https://www.mariowiki.com/File:Super_Mario_Galaxy_NA_Box_Art.jpg',
+    author: 'Nintendo',
+    rights: '© 2007 Nintendo',
+    usedAs: 'handheld/case-galaxy',
+  },
+  {
+    title: 'New Super Mario Bros. Wii North American box art',
+    url: 'https://www.mariowiki.com/File:NSMBW_NA_Box_Art.jpg',
+    author: 'Nintendo',
+    rights: '© 2009 Nintendo',
+    usedAs: 'handheld/case-nsmbw',
+  },
   // 책상 잡지 표지 사진 (2026-12-10 사용자 요청, `handheld/graphics/deskMagazine.ts`)
   {
     title: 'RETRO Videogame Magazine, Issue #3 cover (Hyper Light Drifter)',

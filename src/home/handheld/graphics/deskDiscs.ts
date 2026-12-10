@@ -29,8 +29,8 @@ import { SUN_SHADOW } from './sunShadow';
  * 쌓인 자리는 `dropPile`이 차례로 떨어뜨려 구한다 (아래 물건에 일부만 걸치면 기울어 기댄다). 잡지와 게임기 몸체도 받침으로 친다.
  * 케이스는 CD 주얼 케이스(검은 받침, 표지 인쇄지, 왼쪽 경첩), 디스크는 가운데 구멍이 뚫린 원판(인쇄 라벨 면 또는 은빛 기록 면)이다.
  * 표지·라벨은 캔버스로 그린 이 블로그만의 그림이다. 실제 게임·회사의 이름·로고·캐릭터는 쓰지 않고, 글자는 읽히지 않는 막대로 그린다.
- * 다만 라벨이 위로 보이는 디스크 몇 장은 실제 게임 디스크 라벨 사진(`photo`, 리소스)을 입힌다 (2026-12-10 사용자 요청).
- * 사진은 남의 저작물이라 `src/home/credits.ts`에 저작권 표시를 함께 둔다. 사진을 불러오기 전과 못 불러왔을 때는 그린 라벨이 보인다.
+ * 다만 라벨이 위로 보이는 디스크 두 장과 케이스 네 개는 실제 Wii 게임 디스크 라벨·표지 사진(`photo`, 리소스)을 입힌다 (2026-12-10 사용자 요청).
+ * 사진은 남의 저작물이라 `src/home/credits.ts`에 저작권 표시를 함께 둔다. 사진을 불러오기 전과 못 불러왔을 때는 그린 그림이 보인다.
  *
  * 단위: 월드 1 = 9cm (게임기 몸체 너비). 자리는 게임기 가운데 기준 눕힌 판의 x·y다.
  */
@@ -57,22 +57,27 @@ export const DISCS = {
 type Art = 'space' | 'racer' | 'castle' | 'blocks' | 'meadow';
 
 type PieceKind =
-  | { readonly kind: 'case'; readonly art: Art }
+  | { readonly kind: 'case'; readonly art: Art; readonly photo?: CasePhoto }
   | { readonly kind: 'disc'; readonly art: Art; readonly face: 'label' | 'data'; readonly photo?: DiscPhoto };
 
 /** 라벨 면에 입히는 실제 디스크 라벨 사진 (리소스 이름). 정사각 그림의 내접원이 디스크 면이다 */
 type DiscPhoto = 'handheld/disc-galaxy2' | 'handheld/disc-paper';
+/**
+ * 케이스 표지 인쇄지에 입히는 실제 표지 사진 (리소스 이름). 표지 자리(경첩 오른쪽, 가로 : 세로 = 1.46 : 1.39) 비율로 미리 잘라 둔
+ * 그림이다 (세로로 긴 Wii 케이스 표지에서 제목이 있는 위쪽이나 아래쪽을 잘라 냄)
+ */
+type CasePhoto = 'handheld/case-galaxy2' | 'handheld/case-paper' | 'handheld/case-galaxy' | 'handheld/case-nsmbw';
 
 /**
  * 떨어뜨린 차례대로 (먼저 놓인 것이 아래). 자리는 무더기 가운데 기준 x·y, 돌린 각.
  * 한 줌을 쏟은 듯 가운데 몰려 있되 바깥으로 갈수록 덜 겹치게 흩었다.
  */
 const PIECES: readonly (PieceKind & { readonly x: number; readonly y: number; readonly turn: number })[] = [
-  { kind: 'case', art: 'blocks', x: 0.15, y: -0.6, turn: -0.4 },
-  { kind: 'case', art: 'castle', x: 0, y: 0.5, turn: 0.3 },
-  { kind: 'case', art: 'meadow', x: 0.45, y: -1.25, turn: -0.9 },
+  { kind: 'case', art: 'blocks', photo: 'handheld/case-nsmbw', x: 0.15, y: -0.6, turn: -0.4 },
+  { kind: 'case', art: 'castle', photo: 'handheld/case-paper', x: 0, y: 0.5, turn: 0.3 },
+  { kind: 'case', art: 'meadow', photo: 'handheld/case-galaxy2', x: 0.45, y: -1.25, turn: -0.9 },
   { kind: 'disc', art: 'castle', face: 'data', x: -0.3, y: -0.3, turn: 0 },
-  { kind: 'case', art: 'space', x: 0.6, y: -0.05, turn: 1.1 },
+  { kind: 'case', art: 'space', photo: 'handheld/case-galaxy', x: 0.6, y: -0.05, turn: 1.1 },
   { kind: 'disc', art: 'space', face: 'label', photo: 'handheld/disc-galaxy2', x: -0.35, y: 0.45, turn: 2.1 },
   { kind: 'disc', art: 'racer', face: 'label', photo: 'handheld/disc-paper', x: 0.45, y: 0.9, turn: 0.9 },
 ];
@@ -366,10 +371,11 @@ function drawDataSide(size: number): HTMLCanvasElement {
 }
 
 /**
- * 라벨 캔버스를 사진으로 다시 칠한다 (텍스처는 그대로 두고 `needsUpdate`만 켠다). 못 불러오면 그린 라벨을 둔다.
+ * 라벨·표지 캔버스를 사진으로 다시 칠한다 (텍스처는 그대로 두고 `needsUpdate`만 켠다). 못 불러오면 그린 그림을 둔다.
+ * 캔버스는 정사각이고 면 비율대로 늘어나 입혀지므로, 면 비율로 잘라 둔 사진을 캔버스에 꽉 채워 그린다.
  * R2는 다른 출처라 픽셀을 캔버스에 그리려면 `crossOrigin`이 있어야 한다 (rules/assets.md).
  */
-function paintPhoto(texture: CanvasTexture, photo: DiscPhoto): Promise<void> {
+function paintPhoto(texture: CanvasTexture, photo: DiscPhoto | CasePhoto): Promise<void> {
   const image = new Image();
   image.crossOrigin = 'anonymous';
   image.src = assetUrl(photo);
@@ -383,7 +389,7 @@ function paintPhoto(texture: CanvasTexture, photo: DiscPhoto): Promise<void> {
       texture.needsUpdate = true;
     })
     .catch((error: unknown) => {
-      console.warn('디스크 라벨 사진을 불러오지 못했다', photo, error);
+      console.warn('디스크 사진을 불러오지 못했다', photo, error);
     });
 }
 
@@ -425,8 +431,8 @@ function texture(canvas: HTMLCanvasElement): CanvasTexture {
   return t;
 }
 
-/** 주얼 케이스 하나 (바닥 가운데가 원점, 위 +z) */
-function createCase(art: Art): Group {
+/** 주얼 케이스 하나 (바닥 가운데가 원점, 위 +z). 사진을 다 칠하면 `loaded`가 풀린다 */
+function createCase(art: Art, photo?: CasePhoto): { group: Group; loaded: Promise<void> } {
   const { caseWidth: w, caseDepth: d, caseThickness: t, hingeWidth: hinge } = DISCS;
   const group = new Group();
   const tray = new Mesh(new BoxGeometry(w, d, t), pbr({ color: DISCS.trayColor, roughness: 0.25, surface: SURFACE_KINDS.glossyPlastic }));
@@ -436,7 +442,9 @@ function createCase(art: Art): Group {
 
   // 표지 인쇄지: 경첩 오른쪽에 정사각에 가깝게 (투명 뚜껑 아래라 매끈하게 비친다)
   const coverWidth = w - hinge;
-  const cover = new Mesh(new PlaneGeometry(coverWidth, d), pbr({ map: texture(drawCover(art, DISCS.pixels)), roughness: 0.12 }));
+  const coverMap = texture(drawCover(art, DISCS.pixels));
+  const loaded = photo ? paintPhoto(coverMap, photo) : Promise.resolve();
+  const cover = new Mesh(new PlaneGeometry(coverWidth, d), pbr({ map: coverMap, roughness: 0.12 }));
   cover.position.set(hinge / 2, 0, t + 0.0006);
   group.add(cover);
 
@@ -444,7 +452,7 @@ function createCase(art: Art): Group {
   const hingeBar = new Mesh(new BoxGeometry(hinge, d, 0.02), pbr({ color: DISCS.hingeColor, roughness: 0.2, surface: SURFACE_KINDS.glossyPlastic }));
   hingeBar.position.set(-w / 2 + hinge / 2, 0, t - 0.005);
   group.add(hingeBar);
-  return group;
+  return { group, loaded };
 }
 
 /** 알맹이 디스크 하나 (바닥 가운데가 원점, 위 +z). `face`는 위로 보이는 면. 사진을 다 칠하면 `loaded`가 풀린다 */
@@ -493,13 +501,9 @@ export function createDeskDiscs(floorZ: number): DeskDiscs {
   root.position.z = floorZ;
   const loads: Promise<void>[] = [];
   const meshes = PIECES.map((piece) => {
-    let mesh: Group;
-    if (piece.kind === 'case') mesh = createCase(piece.art);
-    else {
-      const disc = createDisc(piece.art, piece.face, piece.photo);
-      loads.push(disc.loaded);
-      mesh = disc.group;
-    }
+    const made = piece.kind === 'case' ? createCase(piece.art, piece.photo) : createDisc(piece.art, piece.face, piece.photo);
+    loads.push(made.loaded);
+    const mesh = made.group;
     root.add(mesh);
     return mesh;
   });
