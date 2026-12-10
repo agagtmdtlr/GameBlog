@@ -57,8 +57,6 @@ export const MONITOR = {
   roomBoost: 2.4,
   /** 화면 빛이 앞 책상에 번지는 자국 (2026-12-10 저녁 방): 크기(월드), 세기(화면 평균색에 곱함), 늘 있는 푸른 바탕빛 */
   glow: { width: 8, depth: 6, strength: 0.4, base: [0.03, 0.045, 0.08] as const },
-  /** 화면 둘레 빛 번짐: 베젤 안쪽 테두리에 번지는 세기 (화면 평균색에 곱함) */
-  halo: 0.5,
 } as const;
 
 /** 모델 모양 (미터, 그룹 좌표 = Blender 좌표). `tools/blender/crtMonitor.py`의 치수와 맞춘다 */
@@ -139,12 +137,8 @@ export function createDeskMonitor(): DeskMonitor {
   // 화면 빛 번짐: 어두운 방에서 화면 앞 책상이 화면 평균색으로 옅게 밝다. 책상 위에 더하기로 겹치는 판이다 (소품이 가리면 그 뒤는 안 밝다).
   const glow = createGlow();
   group.add(glow.mesh);
-  // 화면 둘레 빛 번짐: 밝은 화면 빛이 베젤 안쪽에 번진다 (2026-12-11). 화면 가운데는 비운 테두리 판이다.
-  const halo = createHalo();
-  group.add(halo.mesh);
   const tintGlow = () => {
     glow.setColor(screen.average);
-    halo.setColor(screen.average);
   };
   tintGlow();
   const caseMaterial = createPbrMaterial({
@@ -410,51 +404,13 @@ function createGlow(): { mesh: Mesh; setColor(screen: Color): void } {
   writeSrgbToTarget(material);
   const mesh = new Mesh(new PlaneGeometry(width, depth), material);
   mesh.name = 'monitor-glow';
-  // 모니터 앞 베젤(그룹 y ≈ −0.36)부터 앞으로 `depth`만큼. 책상 면에서 조금 띄워 깊이 싸움을 피한다
-  mesh.position.set(0, -0.3 - depth / 2, 0.01);
+  // 모니터 앞 베젤(그룹 y ≈ −0.36)부터 앞으로 `depth`만큼. 책상 면에서 조금 띄워 깊이 싸움을 피하고, 장패드(두께 0.033) 위에도 번지게 그보다 높이 둔다
+  mesh.position.set(0, -0.3 - depth / 2, 0.05);
   mesh.renderOrder = 1;
   return {
     mesh,
     setColor(screen) {
       material.color.setRGB(base[0] + screen.r * strength, base[1] + screen.g * strength, base[2] + screen.b * strength);
-    },
-  };
-}
-
-/** 화면 둘레 빛 번짐 판: 보이는 화면 크기의 구멍을 비우고 그 둘레로 옅게 퍼지는 빛 (그룹 좌표, 베젤 바로 앞에 세움) */
-function createHalo(): { mesh: Mesh; setColor(screen: Color): void } {
-  // 미터: 보이는 화면 0.325 × 0.244, 판은 둘레로 넉넉히
-  const [screenW, screenH] = [0.325, 0.244];
-  const [planeW, planeH] = [screenW * 1.32, screenH * 1.42];
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = Math.round((256 * planeH) / planeW);
-  const g = canvas.getContext('2d');
-  if (g) {
-    const w = (canvas.width * screenW) / planeW;
-    const h = (canvas.height * screenH) / planeH;
-    const x = (canvas.width - w) / 2;
-    const y = (canvas.height - h) / 2;
-    g.shadowColor = 'rgba(255,255,255,0.9)';
-    g.shadowBlur = canvas.width * 0.07;
-    g.fillStyle = '#fff';
-    g.fillRect(x, y, w, h);
-    g.shadowBlur = 0;
-    g.clearRect(x + 2, y + 2, w - 4, h - 4);
-  }
-  const texture = new CanvasTexture(canvas);
-  const material = new MeshBasicMaterial({ map: texture, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
-  writeSrgbToTarget(material);
-  const mesh = new Mesh(new PlaneGeometry(planeW * MONITOR.scale, planeH * MONITOR.scale), material);
-  mesh.name = 'monitor-halo';
-  // 판 법선(+z)을 앞(−y)으로 돌린다. 화면 가운데 높이, 베젤 앞면(−0.0325m)보다 조금 앞
-  mesh.rotation.x = Math.PI / 2;
-  mesh.position.set(0, -0.036 * MONITOR.scale, SHAPE.screenCenter[2] * MONITOR.scale);
-  mesh.renderOrder = 2;
-  return {
-    mesh,
-    setColor(screen) {
-      material.color.setRGB(screen.r * MONITOR.halo + 0.02, screen.g * MONITOR.halo + 0.03, screen.b * MONITOR.halo + 0.05);
     },
   };
 }

@@ -54,10 +54,10 @@
 - `mergeParts`는 텔레비전 부품만 써서 텔레비전 그래픽 파일로 옮겼다. 캔버스 `alpha: true`는 층의 섞임이 달라지지 않게 그대로 둔다.
 - 메인 페이지의 로딩 노이즈는 실행 틀·three.js를 받기 전에 `main.ts`가 먼저 띄운다 (`home/bootCover.ts`). 첫 화면이 늦어지지 않게 하려고.
 - 콘텐츠가 렌더러를 고른다 (`ContentDefinition.graphics`: `antialias`, `powerPreference`, `optional`). 메인 페이지는 MSAA를 끄고 WebGL2가 없어도 열린다.
+- 정리 목록(2026-12-10, 계획 뒤): 씬 셋의 `create`마다 있던 같은 `dispose`(조작·화면 모듈, 튜닝 감시 끊기)를 `RuntimeContext.own`으로 묶었다 (`runtime/owned.ts`). `ContentInstance.dispose`는 없어도 된다. 메인 페이지는 폴더 이동과 부딪히지 않게 그대로 뒀다.
 
 ## 남은 일
 
 - **로컬 화면 확인:** 단계 3(씬 넷 전후, Sponza 모델 포함)과 단계 6(메인 페이지, 실제 GPU). 클라우드는 헤드리스 SwiftShader로만 봤고 R2(Sponza 모델·미리 보기 그림)를 받지 못했다. 실제 기기 조작감(포인터 잠금, 휴대폰 조이스틱)도 한 번 본다.
 - **메인 페이지 폴더:** `src/home/`을 `content/home/`으로 옮기면 R1과 맞는다. 튜닝 저장 경로, 배치 앱, 도구(`tools/`), 문서의 경로가 많아 따로 한다.
-- **정리 목록:** 씬 넷의 `create`에 `PlayScreen`·`WalkFlyControls` 만들기와 `dispose`가 똑같이 있다. 모듈이 늘면 `ctx`에 정리 목록(`own(disposable)`)을 두는 것을 생각한다.
 - **새 놀이:** 누르기·칸 꺾기 같은 게임은 콘텐츠 하나로 더하고, 필요한 조작 모듈(칸 꺾기는 `492373c`의 뱀·2048 참고)을 그때 만든다.

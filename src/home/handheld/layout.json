@@ -2,8 +2,8 @@
   "version": 1,
   "camera": {
     "fovY": 26,
-    "shift": [-0.55, 0.5],
-    "distance": 1.06,
+    "shift": [-1, 0],
+    "distance": 1.3,
     "pitch": -33,
     "portraitFill": 0.94
   },
@@ -12,55 +12,73 @@
       "id": "handheld",
       "kind": "handheld",
       "space": "desk",
-      "transform": [-0.5, -0.2, 0.62, 1]
+      "transform": [0.5, -1.7, 0.35, 1]
     },
     {
       "id": "magazine",
       "kind": "magazine",
       "space": "desk",
-      "transform": [-1.2, 0.6, 0.3, 1]
+      "transform": [-2.2, -1.6, 0.4, 1]
     },
     {
       "id": "keyboard",
       "kind": "keyboard",
       "space": "desk",
-      "transform": [-3, 2.4, 0.28, 1]
+      "transform": [0.8, -0.7, -0.18, 1]
     },
     {
       "id": "mouse",
       "kind": "mouse",
       "space": "desk",
-      "transform": [-0.5, 2.3, 0.9, 1]
+      "transform": [4.4, -0.25, -0.18, 1]
     },
     {
       "id": "discs",
       "kind": "discs",
       "space": "desk",
-      "transform": [-2.6, 0, 0, 1]
+      "transform": [-4.3, -0.9, 0, 1]
     },
     {
       "id": "earphones",
       "kind": "earphones",
       "space": "desk",
-      "transform": [0.5, -0.1, -0.6, 1]
+      "transform": [1.4, -0.9, -0.5, 1]
     },
     {
       "id": "clock",
       "kind": "clock",
       "space": "desk",
-      "transform": [-1, 1.8, 0.45, 0.9]
+      "transform": [3.5, -1.9, -0.35, 0.9]
     },
     {
       "id": "glass",
       "kind": "glass",
       "space": "desk",
-      "transform": [-0.2, 1.1, 0.32, 0.9]
+      "transform": [3.3, 0.2, 0.3, 0.9]
+    },
+    {
+      "id": "deskMat",
+      "kind": "deskMat",
+      "space": "desk",
+      "transform": [-0.87, 0.14, -0.18, 1]
+    },
+    {
+      "id": "calendar",
+      "kind": "calendar",
+      "space": "desk",
+      "transform": [-2.4, 1.6, 0.35, 1]
     },
     {
       "id": "monitor",
       "kind": "monitor",
       "space": "desk",
-      "transform": [1.9, 1.4, -0.21, 1]
+      "transform": [1.6, 1.2, -0.18, 1]
+    },
+    {
+      "id": "monitor2",
+      "kind": "monitor",
+      "space": "desk",
+      "transform": [-4.2, 3.2, 0.5, 1]
     }
   ]
 }

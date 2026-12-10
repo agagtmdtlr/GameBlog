@@ -11,7 +11,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -35,7 +35,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   keyboard: deskKind({
     label: '옛 키보드',
-    help: '게임기 왼쪽 위에 놓인 옛 키보드. 화면 가장자리에 걸쳐 일부만 보인다',
+    help: '모니터 앞 장패드 위에 놓인 옛 키보드. 장패드 위에 있으면 두께만큼 들려 놓인다',
     materials: [
       { key: 'keyboardCase', label: '몸통' },
       { key: 'keyboardKeys', label: '키캡' },
@@ -63,6 +63,17 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   glass: deskKind({
     label: '물컵',
     help: '시계 곁에 놓인 투명한 물컵',
+  }),
+  deskMat: deskKind({
+    label: '장패드',
+    help: '키보드 밑에 깐 긴 천 장패드 (그림 저작권 표시는 src/home/credits.ts). 키보드가 위에 있으면 두께만큼 들려 놓인다',
+    axes: ['x', 'y', 'turn'],
+    materials: [{ key: 'deskMatPrint', label: '인쇄면' }],
+  }),
+  calendar: deskKind({
+    label: '스탠드 달력',
+    help: 'ㅅ자로 세운 탁상 종이 달력. 보는 사람의 기기 날짜로 이번 달을 보이고 오늘에 동그라미를 친다',
+    materials: [{ key: 'calendarPaper', label: '달력 종이' }],
   }),
   monitor: deskKind({
     label: 'CRT 모니터',

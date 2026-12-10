@@ -1,5 +1,6 @@
 import type { FrameView } from './frame';
 import type { Input } from './input';
+import type { Owned } from './owned';
 import type { Graphics, GraphicsOptions } from './render/graphics';
 import type { PlaySession } from './session';
 
@@ -30,6 +31,11 @@ export interface RuntimeContext {
   readonly session: PlaySession;
   /** 비동기로 불러오다 실패해 더 그릴 수 없을 때 부른다. 실행 틀이 안내를 띄우고 멈춘다 */
   onError(error: unknown): void;
+  /**
+   * 콘텐츠를 떠날 때 끊을 것을 맡긴다 (조작·화면 모듈, 패널, 튜닝 `onChange`의 끊는 함수 등). 넣은 것을 그대로 돌려준다.
+   * 실행 틀이 `ContentInstance.dispose` 다음에 넣은 반대 차례로 끊는다 (`runtime/owned.ts`).
+   */
+  own<T extends Owned>(item: T): T;
 }
 
 /** 만들어진 콘텐츠. 놀이 상태 말고는 콘텐츠가 모두 가진다. 실행 틀이 프레임마다 부르는 순서는 아래 차례다 */
@@ -53,8 +59,11 @@ export interface ContentInstance {
    * 움직인 것이 없으면 그리지 않아도 된다: 캔버스에는 마지막 그림이 남는다 (계획서 "단계 3 전에 정한 것" 3번, 단계 6에서 정함).
    */
   draw?(): void;
-  /** 콘텐츠를 떠날 때 부른다. 만든 모듈을 끊는다. `graphics`에 등록한 것은 실행 틀이 지운다 */
-  dispose(): void;
+  /**
+   * 콘텐츠를 떠날 때 부른다. `ctx.own`에 맡기지 않은 것만 여기서 끊는다 (맡긴 것은 이 다음에 실행 틀이 끊는다).
+   * `graphics`에 등록한 것은 실행 틀이 지운다.
+   */
+  dispose?(): void;
   /** 개발 서버에서 `window.__content`에 더해 둘 값 */
   readonly debug?: Readonly<Record<string, unknown>>;
 }

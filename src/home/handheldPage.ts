@@ -272,14 +272,24 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     lcdDirty = true;
   };
 
-  /** CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 컬러 그대로 띄운다 (아직 안 왔으면 온 뒤에) */
+  /**
+   * CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 컬러 그대로 띄운다 (아직 안 왔으면 온 뒤에).
+   * 왼쪽 옆 모니터에는 다음 콘텐츠를 띄운다 (2026-12-11, 마지막이면 꺼진 화면).
+   */
   const showOnMonitor = () => {
     const shown = index;
     const loading = sources.get(shown);
-    if (!loading) return view?.showOnMonitor(null);
-    void loading.then((source) => {
-      if (!disposed && shown === index) view?.showOnMonitor(source);
-    });
+    if (!loading) view?.showOnMonitor(null);
+    else
+      void loading.then((source) => {
+        if (!disposed && shown === index) view?.showOnMonitor(source);
+      });
+    const next = sources.get(shown + 1);
+    if (shown + 1 >= count || !next) view?.showOnSideMonitor(null);
+    else
+      void next.then((source) => {
+        if (!disposed && shown === index) view?.showOnSideMonitor(source);
+      });
   };
 
   /** 지금 화면이 영상이면 일정한 간격으로 장면을 다시 읽어 그린다. */
@@ -504,6 +514,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         title: titleText,
         onPress: (control) => ACTIONS[control](),
         onSwipe: (direction) => goTo(index - direction),
+        onSideScreen: () => goTo(index + 1),
       });
       view.lcdChanged();
       showOnMonitor();

@@ -32,6 +32,11 @@
       "bytes": 133536,
       "kind": "model"
     },
+    "handheld/desk-mat": {
+      "file": "ec55aa43cb5225418c4d9cb4f990c4e87e6d7c29e3525df0f31ecc0fdf41619d.jpg",
+      "bytes": 339692,
+      "kind": "texture"
+    },
     "handheld/disc-galaxy2": {
       "file": "b5cd9569450dd821bb9766518a747a6899a5af98bc4d940edc490000f606deb1.jpg",
       "bytes": 83886,

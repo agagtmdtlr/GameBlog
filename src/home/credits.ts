@@ -76,6 +76,14 @@ export const CREDITS: readonly Credit[] = [
     rights: '© 2009 Nintendo',
     usedAs: 'handheld/case-nsmbw',
   },
+  // 책상 장패드 인쇄 그림 (2026-12-11 사용자 요청, `handheld/graphics/deskMat.ts`). 가로로 돌리고 아래 띠의 상표 글자는 지웠다
+  {
+    title: 'Illustration (girl with a cola bottle over a red city), Pinterest pin',
+    url: 'https://i.pinimg.com/1200x/73/41/31/734131e1009bf6165fc7cbd5083c7e85.jpg',
+    author: 'Unknown artist',
+    rights: '© the original artist',
+    usedAs: 'handheld/desk-mat',
+  },
   // 책상 잡지 표지 사진 (2026-12-10 사용자 요청, `handheld/graphics/deskMagazine.ts`)
   {
     title: 'RETRO Videogame Magazine, Issue #3 cover (Hyper Light Drifter)',
