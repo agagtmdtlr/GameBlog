@@ -54,7 +54,7 @@
       "id": "monitor",
       "kind": "monitor",
       "space": "desk",
-      "transform": [1.9, 1.4, -0.42, 1]
+      "transform": [1.9, 1.4, -0.21, 1]
     }
   ]
 }
