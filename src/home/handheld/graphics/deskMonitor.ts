@@ -1,5 +1,7 @@
 import {
+  AdditiveBlending,
   CanvasTexture,
+  Color,
   Group,
   type Intersection,
   LinearFilter,
@@ -48,6 +50,8 @@ export const MONITOR = {
   roughness: 0.45,
   /** 빛줄기 밖에서 묻히지 않게 방 빛에 곱하는 몫 (이어폰의 `roomBoost`와 같은 꾀) */
   roomBoost: 2.4,
+  /** 화면 빛이 앞 책상에 번지는 자국 (2026-12-10 저녁 방): 크기(월드), 세기(화면 평균색에 곱함), 늘 있는 푸른 바탕빛 */
+  glow: { width: 8, depth: 6, strength: 0.4, base: [0.03, 0.045, 0.08] as const },
 } as const;
 
 /** 모델 모양 (미터, 그룹 좌표 = Blender 좌표). `tools/blender/crtMonitor.py`의 치수와 맞춘다 */
@@ -125,6 +129,11 @@ export function createDeskMonitor(): DeskMonitor {
   // 화면 재질은 장면에 들어가기 전에 만들어 sRGB 고치기를 바로 건다 (모델이 스크린 패스보다 늦게 와도 맞게).
   const glass = new MeshBasicMaterial({ map: screen.target.texture, toneMapped: false });
   writeSrgbToTarget(glass);
+  // 화면 빛 번짐: 어두운 방에서 화면 앞 책상이 화면 평균색으로 옅게 밝다. 책상 위에 더하기로 겹치는 판이다 (소품이 가리면 그 뒤는 안 밝다).
+  const glow = createGlow();
+  group.add(glow.mesh);
+  const tintGlow = () => glow.setColor(screen.average);
+  tintGlow();
   const caseMaterial = createPbrMaterial({
     baseColor: [...MONITOR.caseColor],
     roughness: MONITOR.roughness,
@@ -188,12 +197,14 @@ export function createDeskMonitor(): DeskMonitor {
     },
     show(source) {
       screen.draw(source);
+      tintGlow();
       dirty = true;
       // 번쩍임은 다음 `render`에서 그 시각부터 잰다
       switchStart = Number.NaN;
     },
     frameChanged() {
       screen.redraw();
+      tintGlow();
       dirty = true;
     },
     render(renderer, seconds) {
@@ -270,6 +281,8 @@ const CRT_SHADER = {
 };
 
 interface Screen extends MonitorScreen {
+  /** 지금 화면 그림의 평균색 (선형). 그림을 읽을 수 없으면 옅은 푸른빛 */
+  readonly average: Color;
   draw(source: MonitorSource): void;
   redraw(): void;
   setSwitch(t: number): void;
@@ -291,6 +304,18 @@ function createScreen(): Screen {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   let current: MonitorSource = null;
+  const average = new Color(0.3, 0.4, 0.6);
+  const tiny = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const measure = () => {
+    if (!tiny) return;
+    tiny.drawImage(canvas, 0, 0, 1, 1);
+    try {
+      const [r, g, b] = tiny.getImageData(0, 0, 1, 1).data;
+      average.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace);
+    } catch {
+      // 다른 출처 그림이라 읽을 수 없으면 그대로 둔다.
+    }
+  };
   const paint = () => {
     if (!context) return;
     context.fillStyle = '#050607';
@@ -307,6 +332,7 @@ function createScreen(): Screen {
       }
     }
     texture.needsUpdate = true;
+    measure();
   };
   paint();
 
@@ -324,6 +350,7 @@ function createScreen(): Screen {
     target,
     scene,
     camera,
+    average,
     draw(source) {
       current = source;
       paint();
@@ -334,6 +361,45 @@ function createScreen(): Screen {
     },
     setTime(seconds) {
       material.uniforms.uTime.value = seconds % 1000;
+    },
+  };
+}
+
+/** 화면 앞 책상에 번지는 빛 자국: 모니터 앞에서 밝고 멀어질수록 사라지는 판 (그룹 좌표, 책상 면 바로 위) */
+function createGlow(): { mesh: Mesh; setColor(screen: Color): void } {
+  const { width, depth, strength, base } = MONITOR.glow;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d');
+  if (g) {
+    // 캔버스 위쪽(판의 모니터 쪽)에서 퍼지는 반타원. 판 가장자리에서 완전히 0이 되게 반지름을 판 안에 둔다
+    g.scale(1, 2);
+    const gradient = g.createRadialGradient(64, 0, 0, 64, 0, 62);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(0.3, 'rgba(255,255,255,0.5)');
+    gradient.addColorStop(0.65, 'rgba(255,255,255,0.15)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, 128, 64);
+  }
+  const texture = new CanvasTexture(canvas);
+  const material = new MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  writeSrgbToTarget(material);
+  const mesh = new Mesh(new PlaneGeometry(width, depth), material);
+  mesh.name = 'monitor-glow';
+  // 모니터 앞 베젤(그룹 y ≈ −0.36)부터 앞으로 `depth`만큼. 책상 면에서 조금 띄워 깊이 싸움을 피한다
+  mesh.position.set(0, -0.3 - depth / 2, 0.01);
+  mesh.renderOrder = 1;
+  return {
+    mesh,
+    setColor(screen) {
+      material.color.setRGB(base[0] + screen.r * strength, base[1] + screen.g * strength, base[2] + screen.b * strength);
     },
   };
 }

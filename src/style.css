@@ -542,10 +542,11 @@ a.comic-cut.is-youtube::after {
   width: min(100cqw, 100cqh * 4 / 3);
   height: min(100cqh, 100cqw * 3 / 4);
   overflow: hidden;
-  /* 해 질 녘 실내: 왼쪽 창에서 든 노을빛이 책상에 번지고, 오른쪽 안쪽은 어둑하다 (3D 조명은 graphics/duskRoom.ts) */
+  /* 저녁 어두운 방 (2026-12-10): 왼쪽 창에서 옅은 밤빛이 번지고, 모니터 뒤 벽은 화면 빛을 받아 살짝 밝다 (3D 조명은 graphics/duskRoom.ts) */
   background:
-    radial-gradient(70% 85% at 12% 30%, rgb(255 168 98 / 0.55), transparent 70%),
-    linear-gradient(160deg, #a8705e 0%, #6e4650 55%, #3a2633 100%);
+    radial-gradient(45% 60% at 66% 40%, rgb(70 100 170 / 0.28), transparent 70%),
+    radial-gradient(60% 80% at 8% 30%, rgb(60 80 140 / 0.22), transparent 70%),
+    linear-gradient(160deg, #1a2035 0%, #11152a 55%, #090b16 100%);
 }
 
 /* 세로 화면: 장면 대신 휴대폰을 가로로 돌리라는 그림 */
@@ -560,7 +561,7 @@ a.comic-cut.is-youtube::after {
   width: min(40vw, 160px);
   height: auto;
   fill: none;
-  stroke: #e8b48c;
+  stroke: #9fb4e6;
   stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
