@@ -294,6 +294,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   };
   tickClock();
   void earphones.loaded.then(invalidate);
+  void deskScene.prop('discs').loaded.then(invalidate);
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();

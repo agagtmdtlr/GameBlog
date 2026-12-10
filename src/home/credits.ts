@@ -9,8 +9,10 @@ export interface Credit {
   readonly url: string;
   /** 만든 사람 */
   readonly author: string;
-  /** 라이선스 이름과 주소 */
-  readonly license: { readonly name: string; readonly url: string };
+  /** 라이선스 이름과 주소. 허락받은 라이선스가 없는 저작물(상표·게임 그림)은 비우고 `rights`를 쓴다 */
+  readonly license?: { readonly name: string; readonly url: string };
+  /** 라이선스 없이 쓴 저작물의 권리 표시 (예: `© 2010 Nintendo`). 뒤에 "All rights reserved."가 붙는다 */
+  readonly rights?: string;
   /** 이 블로그에서 쓴 곳 (리소스 이름) */
   readonly usedAs: string;
 }
@@ -30,6 +32,21 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CRYENGINE Limited License Agreement', url: 'https://www.cryengine.com/ce-terms' },
     usedAs: 'sponza/model',
   },
+  // 책상 디스크 라벨 사진 (2026-12-10 사용자 요청, `handheld/graphics/deskDiscs.ts`)
+  {
+    title: 'Super Mario Galaxy 2 (Wii) disc label',
+    url: 'https://i.pinimg.com/originals/b0/7e/6d/b07e6dabb90173e514ac5da070a9cca8.png',
+    author: 'Nintendo',
+    rights: '© 2010 Nintendo',
+    usedAs: 'handheld/disc-galaxy2',
+  },
+  {
+    title: 'Super Paper Mario (Wii) disc label',
+    url: 'https://i.pinimg.com/originals/7b/4e/99/7b4e99a3ffc479ca49a434b076080ae2.png',
+    author: 'Nintendo / Intelligent Systems',
+    rights: '© 2007 Nintendo / Intelligent Systems',
+    usedAs: 'handheld/disc-paper',
+  },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {
@@ -41,16 +58,15 @@ function link(text: string, href: string): HTMLAnchorElement {
   return a;
 }
 
-/** 저작권 한 줄: "<이름>" (<주소>) by <만든 사람> is licensed under <라이선스> (<주소>). */
+/**
+ * 저작권 한 줄: "<이름>" (<주소>) by <만든 사람> is licensed under <라이선스> (<주소>).
+ * 라이선스가 없으면: "<이름>" (<주소>) <권리 표시>. All rights reserved. Trademarks belong to their owners.
+ */
 function creditItem(credit: Credit): HTMLLIElement {
   const item = document.createElement('li');
-  item.append(
-    '"',
-    link(credit.title, credit.url),
-    `" by ${credit.author} is licensed under `,
-    link(credit.license.name, credit.license.url),
-    '.',
-  );
+  item.append('"', link(credit.title, credit.url));
+  if (credit.license) item.append(`" by ${credit.author} is licensed under `, link(credit.license.name, credit.license.url), '.');
+  else item.append(`" ${credit.rights ?? `© ${credit.author}`}. All rights reserved. Trademarks belong to their owners.`);
   return item;
 }
 
