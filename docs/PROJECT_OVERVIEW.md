@@ -12,7 +12,7 @@
 
 - **메인 페이지:** 책상 위 휴대용 게임기 3D 모델의 액정에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([analysis/home.md](analysis/home.md)).
 - **3D 씬 (`?content=`):** 잔디가 바람에 눕는 초원 씬([analysis/meadow.md](analysis/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판 씬([analysis/spheres.md](analysis/spheres.md)), Crytek Sponza 아트리움을 PBR로 둘러보는 Sponza 씬([analysis/sponza.md](analysis/sponza.md)).
-- **미니 게임:** 지금은 없다. 숨겨 두었던 행성 씬과 미니 게임 다섯은 2026-12-09에 지웠고 ([analysis/removedContents.md](analysis/removedContents.md)), 빈 미니 게임 계층(`?game=`)은 2026-12-10에 걷었다. 콘텐츠를 실행 틀 하나와 모듈 조합으로 합치는 계획은 [plans/contentRuntime.md](plans/contentRuntime.md)에 있다.
+- **미니 게임:** 지금은 없다. 숨겨 두었던 행성 씬과 미니 게임 다섯은 2026-12-09에 지웠고 ([analysis/removedContents.md](analysis/removedContents.md)), 빈 미니 게임 계층(`?game=`)은 2026-12-10에 걷었다. 새 게임도 실행 틀 위의 콘텐츠 하나로 더한다 ([analysis/contentRuntime.md](analysis/contentRuntime.md)).
 - **지원 환경:** PC 브라우저 우선, 모바일은 터치로 플레이 ([analysis/input.md](analysis/input.md)). WebGL2가 없으면 안내 화면.
 
 ## 기술 구성
@@ -58,7 +58,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 |
 | `assets/` | 리소스 목록 `manifest.json` ([assets/README.md](../assets/README.md)) |
 | `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅, 설정), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/` |
-| `docs/` | `README.md` 색인, `rules/` 규칙, `analysis/` 분석(큰 것은 `analysis/<기능>/`로 나눔), `plans/` 진행 중인 계획 |
+| `docs/` | `README.md` 색인, `rules/` 규칙, `analysis/` 분석(큰 것은 `analysis/<기능>/`로 나눔), `plans/` 진행 중인 계획(끝나면 결정을 분석 문서로 옮기고 지운다) |
 
 ## 테스트
 
