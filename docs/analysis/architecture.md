@@ -20,7 +20,7 @@ git log --oneline bad8369..HEAD -- src/lib/camera src/lib/character src/lib/tv s
 ## 계층
 
 ```
-main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (ContentDefinition)
+main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts, home/index.ts (ContentDefinition, 연 것만 받음)
    │                                             │ 고른 모듈: runtime/controls/ (걷기·나는 조작), runtime/ui/playScreen.ts (시작·멈춤 화면),
    │                                             │            lib/camera/, lib/character/, lib/tv/, lib/physics/, lib/math/ …
    └── runtime/app.ts (실행 틀) ── runtime/loop.ts (프레임 진행), runtime/session.ts (놀이 상태),
@@ -31,9 +31,9 @@ main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (Conten
 |---|---|---|---|
 | 코어 엔진 (실행 틀) | `src/runtime/` | 실행 틀(`app.ts`)과 프레임 진행(`loop.ts`), 놀이 상태(`session.ts`), 실행 틀·콘텐츠 약속(`content.ts`), 카메라·빛 타입(`frame.ts`), 렌더러(`render/`: 배경·층·후처리), 원시 입력(`input.ts`), 고정 간격·박자(`physics/`), 실패 안내(`ui/notice.ts`). 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) | 어떤 씬이 있는지, 무엇을 어떻게 그리는지, 어떤 조작을 쓰는지 |
 | 모듈 | `src/lib/` | 콘텐츠가 골라 쓰는 것: 나는 카메라(`camera/`), 캐릭터 몸체·걸음·애니메이션·NPC(`character/`), 텔레비전 모양과 부품 지오메트리(`tv/`), 벡터·행렬·난수(`math/`), 충돌(`physics/`), 그 밖의 공용 기능(셰이더, 튜닝, 기록 …) | 실행 틀 안(약속 타입만 `import type`), 콘텐츠, 메인 페이지 |
-| 씬 | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층(`graphics/`), GLSL(`shaders/`), 배치 파일(`layout.json`, `lib/sceneObjects`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
+| 씬 (메인 페이지는 `src/home/`, [home.md](home.md)) | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층(`graphics/`), GLSL(`shaders/`), 배치 파일(`layout.json`, `lib/sceneObjects`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
 
-`src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 콘텐츠 ↔ 콘텐츠 금지, `lib/` → 엔진은 약속 타입 `runtime/frame`·`runtime/content`의 `import type`만)과 three.js를 가져오는 곳, 상태 코드와 시뮬레이션 모듈에 DOM·three.js가 없는지를 검사한다.
+`src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 콘텐츠 ↔ 콘텐츠 금지(메인 페이지도 콘텐츠 하나, 등록부만 모두를 가져옴), `lib/` → 엔진은 약속 타입 `runtime/frame`·`runtime/content`의 `import type`만)과 three.js를 가져오는 곳, 상태 코드와 시뮬레이션 모듈에 DOM·three.js가 없는지를 검사한다.
 
 **공용 콘텐츠를 모듈로 (2026-12-10, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 4):** `content/common/`(나는 카메라, 캐릭터, 텔레비전)을 `lib/camera/`·`lib/character/`·`lib/tv/`로 옮기고 `content/common/`을 없앴다. 이들이 기대던 `runtime/math.ts`·`runtime/random.ts`는 `lib/math/`로, `runtime/physics/collision.ts`는 `lib/physics/`로 함께 옮겼다 (`lib/`은 엔진을 가져올 수 없어서). 실행 틀의 시계(`physics/fixedStepper.ts`, `ticker.ts`)는 엔진에 남는다. 나는 카메라가 돌려주는 `CameraView`는 약속 타입이라 `import type`으로 가져온다.
 
@@ -43,27 +43,27 @@ main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (Conten
 
 - 콘텐츠는 `?content=<id>` 하나로 연다 (결정 R2, 배치 앱 `layout.html?content=`과 같은 이름). 없으면 메인 페이지(튜닝·편집기 id `home`)다. 주소를 읽고 만드는 곳은 모두 이 파일의 `contentIdOf`, `contentHref`, `isContentUrl`, `homeHrefOf`를 쓴다 (`main.ts`, 콘텐츠 틀, 메인 페이지 링크, 편집기).
 - 옛 주소: `?scene=<id>`는 같은 id로 읽고, `main.ts`가 `modernizeContentUrl`로 주소창을 `?content=<id>`로 바꾼다 (`history.replaceState`, 다른 쿼리·순서·값 없는 `&edit`는 그대로). 걷은 미니 게임의 `?game=`은 지우고 메인 페이지를 연다.
-- `contents.json`의 `open`은 `{ "content": "<id>" }`다. 등록부 id는 겹치지 않고 주소에 쓸 수 있는 꼴이며 `home`이 아니다 (`content/index.test.ts`).
+- `contents.json`의 `open`은 `{ "content": "<id>" }`다. 등록부는 id마다 내려받는 함수(`CONTENT_LOADERS`)라 id가 겹치지 않고, 키와 정의의 `id`가 같으며 주소에 쓸 수 있는 꼴이다 (`content/index.test.ts`). 진입 콘텐츠 `home`(`HOME_CONTENT_ID`)도 등록되어 있고, 모르는 id는 `FALLBACK_CONTENT`(초원)로 연다.
 
 ## 실행 틀과 콘텐츠의 약속
 
 `runtime/content.ts`. 2026-12-10에 `engine/scene.ts`의 `SceneDefinition`·`SceneInstance`(`applyControls(Controls)`, `frame()`)를 바꿨다 ([plans/contentRuntime.md](../plans/contentRuntime.md) 단계 2). 조작 방식이 실행 틀에서 빠지고, 콘텐츠가 모듈을 골라 쓴다.
 
-- `ContentDefinition { id, create(ctx) }`: 콘텐츠가 하나씩 내놓는다. `id`는 주소의 `?content=` 값이다 (아래 "주소").
-- `RuntimeContext`: `canvas`, `graphics`(아래 `Graphics`), `input`(원시 입력), `clock`(고정 간격), `session`(놀이 상태), `onError`(비동기 불러오기 실패: 실행 틀이 안내를 띄우고 멈춘다). 길잡이(`navigation`)는 단계 6에서 더한다.
+- `ContentDefinition { id, graphics?, create(ctx) }`: 콘텐츠가 하나씩 내놓는다. `id`는 주소의 `?content=` 값이다 (위 "주소"). `graphics`는 바라는 렌더러(`antialias`, `powerPreference`, `optional`: WebGL2가 없어도 열기)이고 실행 틀이 렌더러를 만들 때 한 번 읽는다.
+- `RuntimeContext`: `canvas`, `graphics`(아래 `Graphics`), `input`(원시 입력), `clock`(고정 간격), `session`(놀이 상태), `onError`(비동기 불러오기 실패: 실행 틀이 안내를 띄우고 멈춘다). 길잡이는 `ctx`에 넣지 않고 콘텐츠가 고르는 모듈로 뒀다 (단계 6: 링크 지도 `lib/linkMap`, 콘텐츠 틀 `lib/contentFrame/overlay.ts`, 돌아가기 `routeHomeLinksToParent`).
 - `ContentInstance`: 놀이 상태 말고는 콘텐츠가 모두 가진다. 실행 틀이 프레임마다 부르는 순서(`runtime/loop.ts`의 `ContentLoop.advance`)는 다음과 같다.
   1. 플레이 중이면 `beforeStep?(seconds)`: 고정 걸음 전에 한 번. 조작 모듈을 읽어 시점을 돌리고 이동 방향을 정한다. 옮기기 전 `applyControls`와 같은 자리라서 조작이 한 프레임 늦지 않는다 (계획서의 약속 초안에 없던 것을 더함).
   2. 플레이 중이면 `fixedStep?(dt)`를 `clock` 간격으로 여러 번.
   3. `update(seconds, alpha)`: 멈춘 동안에도. 카메라 따라가기, 영상 소리 같은 프레임 단위 일. 플레이 중인지는 `ctx.session.playing`으로 본다.
-  4. `render?(alpha)`가 돌려준 `FrameView { camera, environment }`(`frame.ts`)를 렌더러가 층마다 `RenderLayer.update`로 넘기고 그린다. 없으면 그리지 않는다 (마지막 그림이 남는다. `render` 없는 콘텐츠의 화면은 단계 6에서 정한다).
+  4. `render?(alpha)`가 돌려준 `FrameView { camera, environment }`(`frame.ts`)를 렌더러가 층마다 `RenderLayer.update`로 넘기고 그린다. `render`가 없으면 층을 그리지 않고 `draw?()`를 부른다: 콘텐츠가 제 장면을 `graphics.webgl`(실행 틀이 만든 three.js 렌더러)로 직접 그린다 (메인 페이지). 그릴 것이 없으면 그리지 않아도 되고, 캔버스에는 마지막 그림이 남는다 ("단계 3 전에 정한 것" 3번, 2026-12-10 사용자 결정으로 단계 6에서 정함).
   - `dispose()`: 떠날 때. 만든 모듈(조작·화면)을 끊는다. `graphics`에 등록한 것은 실행 틀이 지운다.
 - `debug`: 개발 서버에서 `window.__content`에 더해진다 (2026-12-10까지 `__game`). 콘텐츠가 제 상태(초원은 `world`, `camera`)를 넣고, 실행 틀은 `id`, `app`, `input`, `session`, `gl`, `getState`(놀이 상태)를 넣는다.
 
 ### 실행 틀 (`runtime/app.ts`)
 
-- 렌더러와 원시 입력을 한 번 만들고, WebGL2가 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄운다.
+- `App.create(canvas, definition)`: 첫 콘텐츠가 바라는 대로 렌더러를 한 번 만들고 원시 입력을 잇는다. WebGL2가 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄운다. 콘텐츠가 `graphics.optional`이면 안내 없이 `NoGraphics`(그리지 않음, `webgl`은 `null`)로 연다. 렌더러는 층 경로에서만 자동 지우기를 끄므로(`autoClear`), 직접 그리는 콘텐츠는 three.js 기본값으로 그린다.
 - **시계:** 고정 간격 `FixedStepper`(기본 `DEFAULT_FIXED_STEP_SECONDS` = 1/120초, 프레임 상한 `MAX_FRAME_SECONDS` = 0.1초). 콘텐츠가 `ctx.clock.setFixedStep(초)`로 간격을 바꾸고, 콘텐츠를 바꿀 때 기본값으로 돌린다. 느린 박자(칸 이동 같은)는 간격을 늦추지 말고 `physics/ticker.ts`의 `Ticker`로 고정 걸음을 센다 (`advance(dt)`가 찬 박자 수, `progress`가 다음 박자까지 비율).
-- **놀이 상태:** 콘텐츠마다 같은 `PlaySession` 하나 (아래 "놀이 상태"). 실행 틀은 `playing`·`paused`로 갈 때 원시 입력을 비우고(`input.clear()`), `playing`이면 캔버스에 포커스를 준다. 탭이 가려지면(`visibilitychange`) 멈춘다. 콘텐츠 틀에 덮일 때 멈춤은 메인 페이지를 콘텐츠로 옮길 때(단계 6) 더한다. 지금 씬은 덮는 틀 안에서 돌고, 덮이는 쪽은 메인 페이지다.
+- **놀이 상태:** 콘텐츠마다 같은 `PlaySession` 하나 (아래 "놀이 상태"). 실행 틀은 `playing`·`paused`로 갈 때 원시 입력을 비우고(`input.clear()`), `playing`이면 캔버스에 포커스를 준다. 탭이 가려지면(`visibilitychange`) 멈춘다. 콘텐츠 틀에 덮이는 쪽은 메인 페이지라, 메인 페이지 콘텐츠가 덮일 때 멈추고 닫히면 이어 간다 (시작 화면이 없어 탭에서 돌아와도 스스로 이어 간다). 씬은 덮는 틀 안에서 돈다.
 - 조작 방식(키 배치, 포인터 잠금, 조이스틱)과 시작·멈춤 화면은 모른다 (결정 R4).
 
 ### 놀이 상태 (`runtime/session.ts`)
@@ -141,8 +141,8 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 2. `create(ctx)`에서 쓸 모듈(시작·멈춤 화면 `PlayScreen`, 조작 `WalkFlyControls`)을 만들고 `ctx.graphics`로 필요한 그래픽을 등록한다. 그리는 것은 모두 `RenderLayer`로 만들어 `ctx.graphics.addLayer`로 더한다.
 3. 게임 상태는 GPU 없이 테스트할 수 있게 `world.ts`와 `objects/`에 두고, `render()`에서 층에 상태를 넘기고 카메라·빛(`FrameView`)을 돌려준다. 고정 간격이 120Hz가 아니어야 하면 `ctx.clock.setFixedStep`, 느린 박자는 `Ticker`.
 4. 새 셰이더를 쓰기 전에 공용 셰이더 엔진(`lib/shading/`, [shading.md](shading.md))의 스타일·조각으로 되는지 본다. 씬에만 맞는 셰이더는 `content/<씬>/shaders/`에 두고 `graphics/`의 `RenderLayer`에서 쓴다.
-5. `src/content/index.ts`의 `CONTENTS`에 더한다. 첫째는 `?content=`의 id를 찾지 못했을 때 쓰는 씬이다.
-6. 메인 페이지에서 들어가게 하려면 `src/home/contents.json`의 빈 컷에 `"open": { "content": "<id>" }`와 미리 보기를 넣는다.
+5. `src/content/index.ts`의 `CONTENT_LOADERS`에 id와 내려받는 함수를 더한다.
+6. 메인 페이지에서 들어가게 하려면 `src/home/contents.json`에 `"open": { "content": "<id>" }`와 미리 보기를 넣는다.
 7. 다른 콘텐츠와 함께 쓸 것이 생기면 `lib/`의 모듈로 올린다. 모듈은 DOM·three.js 없는 상태 코드와 `*Graphics.ts`·`graphics/`의 그리기를 나눈다.
 
 ## 실행 틀 일반화 확인 (2026-12-10)

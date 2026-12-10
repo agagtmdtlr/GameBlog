@@ -30,7 +30,7 @@
 - 씬은 `content/<씬>/`에 둔다. 콘텐츠끼리는 서로 가져오지 않고, 여러 콘텐츠가 함께 쓰는 것(캐릭터, 카메라)은 `lib/`의 모듈로 올린다 (2026-12-10, `content/common/`을 대체). 모듈은 실행 틀의 약속 타입(`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져온다.
 - 씬 안에서 three.js와 GLSL은 `graphics/`(와 `shaders/`)에만 둔다. `World`와 상태(`objects/`)·모양(`shapes/`) 코드는 GPU와 DOM에 의존하지 않는다.
 - `Renderer`에 게임 상태를 두지 않는다. 프레임마다 카메라·빛(`FrameView`, `runtime/frame.ts`)만 받고, 나머지는 층이 제 상태로 그린다.
-- 메인 페이지(`src/home/`)는 `runtime/`과 `content/`를 가져오지 않고 씬을 id로만 가리킨다. 씬은 주소 `?content=<id>`로 연다.
+- 메인 페이지(`src/home/`)는 주소에 `?content=`가 없을 때 여는 진입 콘텐츠 `home`이다 (2026-12-10, 결정 R5). 실행 틀 위에서 다른 콘텐츠와 같이 돌고, 다른 콘텐츠를 가져오지 않고 id로만 가리킨다. 콘텐츠는 주소 `?content=<id>`로 연다.
 - 메인 페이지에서 연 씬은 메인 페이지를 메모리에 둔 채 위에 덮는 틀에서 열고, 돌아오면 로딩 없이 짧은 노이즈 전환만 보인다 (2026-12-08 사용자 요청, [analysis/home.md](../analysis/home.md)의 "콘텐츠 틀").
 - 엔진을 거치지 않는 실행 틀을 따로 두지 않는다. 콘텐츠는 플레이 방식과 상관없이 실행 틀 하나 위에 그래픽 공간·조작·상호작용·시뮬레이션 모듈을 조합해 만든다 (2026-12-10 사용자 결정, 미니 게임 계층 `src/games/`·`?game=`·`lib/gameShell/`을 대체). 옮겨 가는 단계와 결정은 [plans/contentRuntime.md](../plans/contentRuntime.md)에 있다. 그때까지 새 콘텐츠는 씬(`content/<씬>/`)으로 더한다.
 - 여러 곳이 함께 쓰는 기능은 `src/lib/<기능>/`에 둔다. 셰이더는 공용 셰이더 엔진(`lib/shading/`)을 먼저 쓴다 ([shading.md](shading.md)). `lib/`은 `runtime/`(약속 타입 `import type` 말고), `content/`, `home/`을 가져오지 않고, 누구나 `lib/`을 가져올 수 있다. 오림 글자(`lib/ransomText/`)는 영어만 지원한다 (2026-11-24 사용자 결정).
@@ -42,4 +42,4 @@
 - 바꾼 곳의 테스트(`npm run test:only <이름>`, 여러 곳이면 `npm test`)와 `npm run build`가 통과한다.
 - 렌더링이 바뀌면 브라우저에서 바뀐 장면을 보고, WebGL과 콘솔 오류가 없는지 본다. 방법은 [analysis/threejs.md](../analysis/threejs.md)의 "브라우저 확인 방법"에 있다.
 - 동작이나 구조가 바뀌면 같은 변경에서 해당 분석 문서를 고친다. 폴더 지도·명령어·테스트 프로젝트가 바뀌면 [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md)도 고친다.
-- 콘텐츠(씬)의 보이는 모습이나 놀이가 바뀌면 같은 변경에서 `contents.json`의 `updated`를 고친다. 보이는 모습이 바뀌면 메인 페이지 미리 보기 그림도 최신 화면으로 다시 찍는다 (2026-11-29 사용자 요청). 메인 페이지(코믹 컷, 카드 목록)가 늘 지금 콘텐츠의 모습을 보여 주게 하기 위해서다. 절차는 [analysis/home.md](../analysis/home.md)의 "미리 보기 최신화"에 있다.
+- 콘텐츠(씬)의 보이는 모습이나 놀이가 바뀌면 같은 변경에서 `contents.json`의 `updated`를 고친다. 보이는 모습이 바뀌면 메인 페이지 미리 보기 그림도 최신 화면으로 다시 찍는다 (2026-11-29 사용자 요청). 메인 페이지(게임기 액정)가 늘 지금 콘텐츠의 모습을 보여 주게 하기 위해서다. 절차는 [analysis/home.md](../analysis/home.md)의 "미리 보기 최신화"에 있다.

@@ -43,4 +43,22 @@ export interface Graphics {
   readonly canvas: HTMLCanvasElement;
   /** 지난 프레임을 그린 카메라의 투영 × 뷰 행렬 (열 우선 16개). 아직 그리지 않았으면 `null` */
   viewProjection(): readonly number[] | null;
+  /**
+   * 층 대신 장면을 직접 그리는 콘텐츠(`ContentInstance.draw`, 메인 페이지)가 쓰는 three.js 렌더러. 실행 틀이 한 번 만든 것이다.
+   * WebGL2 없이 연 콘텐츠(`GraphicsOptions.optional`)에서 렌더러를 만들지 못했으면 `null`.
+   */
+  readonly webgl: WebGLRenderer | null;
+}
+
+/** 콘텐츠가 실행 틀에 바라는 렌더러 (`ContentDefinition.graphics`). 렌더러를 만들 때 한 번 읽는다 */
+export interface GraphicsOptions {
+  /** 가장자리 계단 줄이기 (MSAA). 기본 `true` */
+  readonly antialias?: boolean;
+  /** GPU 고르기 힌트. 기본 `'high-performance'` */
+  readonly powerPreference?: WebGLPowerPreference;
+  /**
+   * `true`면 WebGL2를 쓸 수 없거나 렌더러를 만들지 못해도 콘텐츠를 연다. 그때 `webgl`은 `null`이고 등록한 것은 그리지 않는다
+   * (콘텐츠가 그림 없이 보일 길을 갖는다). 기본 `false`: 안내를 띄우고 콘텐츠를 열지 않는다.
+   */
+  readonly optional?: boolean;
 }

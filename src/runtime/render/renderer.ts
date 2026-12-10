@@ -10,7 +10,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { FrameView } from '../frame';
-import type { Graphics, RenderLayer } from './graphics';
+import type { Graphics, GraphicsOptions, RenderLayer } from './graphics';
 import { ScreenPassChain } from '../../lib/shading/post/chain';
 import type { ScreenPass } from '../../lib/shading/post/screenPass';
 
@@ -38,17 +38,15 @@ export class Renderer implements Graphics {
   private readonly viewProjectionMatrix = new Matrix4();
 
   /** `onShaderError`는 셰이더 컴파일이나 링크가 실패했을 때 한 번 이상 호출된다. */
-  constructor(canvas: HTMLCanvasElement, onShaderError: () => void) {
+  constructor(canvas: HTMLCanvasElement, onShaderError: () => void, options: GraphicsOptions = {}) {
     this.renderer = new WebGLRenderer({
       canvas,
       // 캔버스에 알파 채널을 둔다. 지운 영상 화면(캔버스 구멍)을 위해 켰던 것인데, 끄면 알파를 1보다 작게 쓰는 층이
-      // 화면에 섞이는 모습이 달라질 수 있어 그대로 둔다. 배경은 알파 1로 지운다.
+      // 화면에 섞이는 모습이 달라질 수 있어 그대로 둔다. 배경은 알파 1로 지운다. 메인 페이지는 투명한 바탕에 페이지 색이 비친다.
       alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
+      antialias: options.antialias ?? true,
+      powerPreference: options.powerPreference ?? 'high-performance',
     });
-    // 지우기와 그리기 순서를 직접 제어한다 (배경 → 콘텐츠 층 → 스크린 패스 → 덧그리는 층).
-    this.renderer.autoClear = false;
     this.renderer.debug.onShaderError = (gl, program) => {
       console.error(`셰이더 오류:\n${gl.getProgramInfoLog(program)}`);
       onShaderError();
@@ -84,6 +82,10 @@ export class Renderer implements Graphics {
 
   get canvas(): HTMLCanvasElement {
     return this.renderer.domElement;
+  }
+
+  get webgl(): WebGLRenderer {
+    return this.renderer;
   }
 
   viewProjection(): readonly number[] | null {
@@ -123,6 +125,9 @@ export class Renderer implements Graphics {
 
   render(frame: FrameView, aspect: number): void {
     const r = this.renderer;
+    // 지우기와 그리기 순서를 직접 제어한다 (배경 → 콘텐츠 층 → 스크린 패스 → 덧그리는 층).
+    // 직접 그리는 콘텐츠(`webgl`)는 three.js 기본값(자동 지우기)으로 그리므로 여기서만 끈다.
+    r.autoClear = false;
     this.updateCamera(frame, aspect);
     for (const { layer } of this.layers) layer.update(frame);
     for (const { layer } of this.layers) layer.prepare?.(r);

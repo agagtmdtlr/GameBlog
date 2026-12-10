@@ -26,10 +26,6 @@
   right: calc(16px + var(--te-width) + env(safe-area-inset-right)) !important;
 }
 
-.is-editing .home-view-toggle {
-  right: calc(14px + var(--te-width) + env(safe-area-inset-right));
-}
-
 /* 저작권 버튼·패널도 편집기 패널 옆으로 옮긴다 (src/home/credits.ts) */
 .is-editing .home-credits-button,
 .is-editing .home-credits {
@@ -347,11 +343,6 @@
 
   .is-editing #pause-button {
     right: calc(16px + env(safe-area-inset-right)) !important;
-  }
-
-  .is-editing .home-view-toggle {
-    right: calc(14px + env(safe-area-inset-right));
-    bottom: calc(14px + var(--te-sheet));
   }
 
   .is-editing .home-credits-button,

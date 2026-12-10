@@ -1,48 +1,48 @@
 # 메인 페이지 분석
 
-사이트 첫 화면(`src/home/`)의 구조다. 지금 보이는 보기는 휴대용 게임기 하나이고(책상 위 3D 게임기와 소품), 콘텐츠 목록(`contents.json`)과 미리 보기 절차는 모든 콘텐츠 작업이 함께 쓴다. 게임기·소품의 세부 수치는 코드 상수와 튜닝이 기준이고, 바꿔 온 과정과 브라우저 확인 기록은 git 기록에 있다.
+사이트 첫 화면(`src/home/`)의 구조다. 메인 페이지는 실행 틀에서 도는 진입 콘텐츠 `home`이고(2026-12-10, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 6), 보기는 휴대용 게임기 하나다(책상 위 3D 게임기와 소품). 콘텐츠 목록(`contents.json`)과 미리 보기 절차는 모든 콘텐츠 작업이 함께 쓴다. 게임기·소품의 세부 수치는 코드 상수와 튜닝이 기준이고, 바꿔 온 과정과 브라우저 확인 기록은 git 기록에 있다.
 
-- **규칙:** [rules/world.md](../rules/world.md)의 "컨셉"(첫 화면·게임기·숨긴 보기)과 "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
+- **규칙:** [rules/world.md](../rules/world.md)의 "컨셉"(첫 화면·게임기)과 "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
 - **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위)부터 `feature/handheld-*`(2026-11-29~12-04)까지, 2026-12-04 줄임. 옛 CSS 게임기는 커밋 `5ed2b05`, 손 그림 카드 목록은 `1c79c48`에 있다
 
 ## 흐름
 
 ```
-/ (?content= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다 (엔진·씬 코드는 받지 않는다)
-   │   ├─ handheldPage.ts 휴대용 게임기 (지금 하나뿐인 보기, three.js는 따로 받는다)
-   │   ├─ comicPage.ts    코믹 프레임 (숨김, 2026-12-02)
-   │   └─ cardListPage.ts 아치형 카드 목록 (숨김, 2026-12-02)
-   ├─ open.content  → ?content=<id>  contentFrame.ts: 페이지를 옮기지 않고 위에 덮는 iframe(콘텐츠 틀)에서 연다.
-   │                             틀 안에서 main.ts가 runtime/·content/를 불러온다
+/ (?content= 없음) ── main.ts: 노이즈 덮개를 먼저 띄운다 (bootCover.ts)
+   └─ 실행 틀(runtime/app.ts)이 등록부에서 콘텐츠 home(home/index.ts)만 받아 연다 (씬 코드는 받지 않는다)
+        └─ handheldPage.ts 휴대용 게임기 (3D 모델 코드는 따로 받고, 실행 틀의 렌더러로 그린다)
+   ├─ open.content  → ?content=<id>  lib/contentFrame/overlay.ts: 페이지를 옮기지 않고 위에 덮는 iframe(콘텐츠 틀)에서 연다.
+   │                             틀 안에서 main.ts가 그 콘텐츠를 불러온다
    ├─ open.youtube / open.url → 새 탭
 틀 안 "메인으로" 링크 ── 부모에 알림 → 틀을 닫고 메모리에 남은 메인 페이지를 다시 보인다
 주소로 바로 연 ?content= ── 틀 없이 단독으로 열리고 "메인으로"는 ./로 새로 연다
 ```
 
-- 메인 페이지와 씬은 주소로만 이어진다. `src/layers.test.ts`가 `home/`이 `runtime/`, `content/`를 가져오지 않는지 검사한다.
-- 보이는 보기는 `homePage.ts`의 `VIEW_ORDER`(지금 `handheld` 하나라 보기 바꾸기 버튼이 없다). 둘 이상 넣으면 오른쪽 아래 버튼이 그 순서로 돈다. 고른 보기는 `localStorage`의 `gameblog.homeView`.
+- 메인 페이지와 다른 콘텐츠는 주소로만 이어진다. `src/layers.test.ts`가 메인 페이지도 콘텐츠 하나로 보고 다른 콘텐츠를 가져오지 않는지, 등록부 말고는 메인 페이지를 가져오지 않는지 검사한다.
+- **실행 틀에서 (`home/index.ts`):** 층 대신 `draw`로 게임기 장면을 실행 틀이 만든 렌더러(`graphics.webgl`, `antialias: false`)에 직접 그린다. 움직인 것이 없으면 그리지 않는다(마지막 그림이 남는다). 놀이 상태는 시작 화면 없이 바로 `playing`, 콘텐츠 틀이 덮은 동안 `paused`. WebGL2가 없어도 열고(`graphics.optional`) 액정 그림만 평면으로 보인다.
+- 코믹 프레임·카드 목록 보기는 2026-12-10에 지웠다 (결정 R7, [removedContents.md](removedContents.md) "지운 메인 페이지 보기").
 
 ## 파일
 
 | 파일 | 내용 |
 |---|---|
-| `contents.json`, `comicContents.ts` | 콘텐츠 목록과 읽기·검사(`loadCutContents`), 놓는 순서(`newestFirst`), 갈 주소(`targetLink`) |
-| `previewMedia.ts` | 미리 보기 그림·영상·YouTube 썸네일 요소와 리소스 주소 (모든 보기가 함께 씀) |
-| `homePage.ts` | 보기 고르기·바꾸기 버튼, 보기 손잡이(`HomeViewHandle`: `dispose`·`suspend`·`resume`) |
-| `contentFrame.ts`, `lib/contentFrame/` | 콘텐츠 틀: 씬을 메인 페이지 위 iframe에 띄우고 돌아오기 (아래 "콘텐츠 틀") |
+| `index.ts` | 콘텐츠 `home` 정의: 게임기 보기·저작권 표시·콘텐츠 틀을 잇고, 덮임·탭 가림에 놀이 상태를 맞춘다 |
+| `contents.json`, `lib/linkMap/` | 콘텐츠 목록과 읽기·검사(`loadContents`), 놓는 순서(`newestFirst`), 갈 주소(`targetLink`) (길잡이 모듈 "링크 지도") |
+| `previewMedia.ts` | 미리 보기 리소스 주소 |
+| `lib/contentFrame/` | 콘텐츠 주소, 콘텐츠 틀(`overlay.ts`): 씬을 메인 페이지 위 iframe에 띄우고 돌아오기 (아래 "콘텐츠 틀") |
 | `credits.ts` | 외부 저작물 목록 `CREDITS`, 오른쪽 아래 © 버튼과 `Credits` 패널. 외부 리소스를 더하거나 빼면 고친다 |
-| `handheldPage.ts`, `lcdDither.ts` | 게임기 보기: 콘텐츠 순서, 미리 보기를 액정용으로 바꾸기, 로딩 화면, 입력, 접근성 링크 |
+| `bootCover.ts`, `staticScreen.ts` | 로딩 덮개 (아래 "로딩 화면") |
+| `handheldPage.ts`, `lcdDither.ts` | 게임기 보기: 콘텐츠 순서, 미리 보기를 액정용으로 바꾸기, 로딩 진행, 입력, 접근성 링크 |
 | `handheld/layout.ts`, `lcdPaint.ts`, `clockFace.ts` | 파츠 자리·눕힌 각·카메라 거리 계산, 액정 텍스처, 시계 표시 (three.js·DOM 없음) |
 | `handheld/graphics/parts/` | 게임기 파츠 하나에 파일 하나 (케이스, 테두리, 액정, 표시등, 제목, 십자, A·B, SELECT·START, 스피커, 렌즈) |
-| `handheld/graphics/handheldModel.ts`, `handheldView.ts` | 파츠 합치기·누른 곳 찾기 / 렌더러·카메라·빛·책상·소품·스크린 패스·편집 대상 |
+| `handheld/graphics/handheldModel.ts`, `handheldView.ts` | 파츠 합치기·누른 곳 찾기 / 카메라·빛·책상·소품·스크린 패스·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면 만들기(게임기 보기와 배치 앱이 함께 씀) / 배치 앱 등록부 (단색 툰, [layoutApp.md](layoutApp.md)) |
 | `handheld/graphics/desk*.ts`, `woodDesk.ts`, `discPile.ts` | 책상 소품(잡지, 키보드, 디스크 무더기, 탁상 시계, 물컵, 이어폰)과 나무 책상 |
 | `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 해 질 녘 조명·환경 맵, 창 틈새 빛 무늬, 햇빛 그림자 깊이 그림, 먼지, 스크린 패스 체인 |
 | `handheld/cameraLayout.ts` | 카메라 구도 규칙 값 읽기·튜닝 페이지·화면 비율 맞춤 (`layout.json`의 `camera`, GPU 없음) |
 | `handheld/layout.json`, `handheld/deskLayout.ts`, `handheld/graphics/deskObjects.ts` | 책상 소품 배치 파일과 종류 명세·놓이는 곳(GPU 없음), 종류 만들기·옮기기 (공용 구조 [sceneObjects.md](sceneObjects.md)) |
 | `handheld/graphics/deskPlacement.ts`, `deskMaterials.ts`, `handheld/tuning.ts` | 소품을 책상 판에 놓기·재질 슬롯과 메인 페이지 튜닝(콘텐츠 id `home`) |
-| `comicLayout.ts`, `comicPage.ts`, `cardArc.ts`, `cardListPage.ts` | 숨긴 두 보기 |
-| `*.test.ts` | 콘텐츠 목록·컷 배치·카드 배치·액정 처리·파츠 배치·시계·무더기 검사 (`shared` 프로젝트) |
+| `*.test.ts` | `contents.json`·액정 처리·파츠 배치·시계·무더기 검사 (`shared` 프로젝트) |
 
 ## 콘텐츠 목록 (`contents.json`)
 
@@ -55,12 +55,12 @@
 |---|---|
 | `title` | 스크린 리더 이름. 화면에 글로 쓰지 않고 마우스 툴팁도 띄우지 않는다 |
 | `added` | 더한 날 `YYYY-MM-DD` |
-| `updated` | 마지막으로 최신화한 때 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서를 정한다**: 최근 것이 맨 앞(첫 컷, 게임기 첫 화면), 같으면 `added`가 늦은 것, 그것도 같으면 목록 뒤의 것. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 |
+| `updated` | 마지막으로 최신화한 때 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서를 정한다**: 최근 것이 맨 앞(게임기 첫 화면), 같으면 `added`가 늦은 것, 그것도 같으면 목록 뒤의 것. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 |
 | `preview` | 하나만: `image`(리소스 `preview/<콘텐츠>`), `video`(리소스, 소리 없이 반복), `youtube`(영상 id → 썸네일). 리소스는 R2에 있다 ([assets.md](assets.md)) |
-| `open` | 하나만: `scene`(`CONTENTS`의 id), `youtube`, `url`(`https://`). 미니 게임의 `game`은 계층을 걷으며 뺐다 (2026-12-10, [architecture.md](architecture.md)) |
-| `hidden` | 선택. `true`면 어느 보기에도 놓지 않는다 (주소로는 열린다). 지금 숨긴 콘텐츠는 없다 (숨겨 두었던 여섯 콘텐츠는 2026-12-09 사용자 요청으로 코드째 지웠다, [removedContents.md](removedContents.md)) |
+| `open` | 하나만: `content`(등록부 `CONTENT_IDS`의 id), `youtube`, `url`(`https://`). 미니 게임의 `game`은 계층을 걷으며 뺐다 (2026-12-10, [architecture.md](architecture.md)) |
+| `hidden` | 선택. `true`면 메인 페이지에 놓지 않는다 (주소로는 열린다). 지금 숨긴 콘텐츠는 없다 (숨겨 두었던 여섯 콘텐츠는 2026-12-09 사용자 요청으로 코드째 지웠다, [removedContents.md](removedContents.md)) |
 
-테스트가 `scene` id, 미리 보기 리소스가 목록에 알맞은 종류로 있는지, 순서를 검사한다.
+테스트가 `content` id, 미리 보기 리소스가 목록에 알맞은 종류로 있는지, 순서를 검사한다.
 
 ### 콘텐츠를 넣는 절차
 
@@ -76,7 +76,7 @@
 
 1. 작업 워크트리의 개발 서버(미리 보기 자리)에서 그 콘텐츠를 열고 특징이 잘 보이는 장면을 만든다. HUD는 숨기거나 잘라 낸다. 판을 놓는 개발용 함수가 있는 콘텐츠는 그 분석 문서에 적는다.
 2. 튜닝 편집기의 **"미리 보기 자리에"** 버튼으로 지금 화면을 찍어 `preview/<콘텐츠>` 로컬 시험 자리에 넣는다 ([tuningEditor.md](tuningEditor.md)). 손으로 찍을 때는 three.js 캔버스를 그린 직후(`render` 바로 뒤)에 `toDataURL('image/jpeg', 0.85)`로 읽는다.
-3. 그림은 게임기 액정에 10:9로(160 × 144로 줄여 디더링), 숨긴 보기에서는 컷·카드 비율로 가운데가 잘려 들어간다. 주인공을 가운데에 둔다.
+3. 그림은 게임기 액정에 10:9로(160 × 144로 줄여 디더링) 가운데가 잘려 들어간다. 주인공을 가운데에 둔다.
 4. 메인 페이지에서 확인하고 작업 브랜치에서 `npm run assets:promote -- preview/<콘텐츠>`(편집기 리소스 칸의 "확정"과 같다)로 확정한다. `assets/manifest.json`을 커밋하고 `contents.json`의 `updated`를 고친다.
 5. 찍은 구도(화면 크기, 카메라, 장면)가 다음에 필요하면 그 콘텐츠 분석 문서에 한 줄로 적는다.
 
@@ -111,6 +111,8 @@
 
 열 때마다 신호를 못 잡은 TV처럼 페이지 전체를 흑백 화이트 노이즈로 덮는다 (2026-12-06 사용자 요청, `staticScreen.ts`, 덮개는 `.handheld-static` 캔버스). 알갱이는 `STATIC_GRAIN`(3) CSS 픽셀이고 50ms마다 새로 뿌린다. 판을 따로 두지 않고, 가운데 둘레 노이즈를 부드럽게 눌러 그 안에서 `LOADING`과 진행 막대가 알갱이째 희끗희끗 비친다(`drawLoading`, 프레임마다 세기가 흔들리고 가끔 거의 꺼진다). 막대는 3D 모델 0.5·지금 콘텐츠 그림 0.4·최소 시간(1.2초) 0.1 몫으로 찬다(`bootTarget`, `bootStep`). 다 차고 0.18초 머물면 신호가 잡힌다: 장면은 움직이지 않고, 0.95초 동안 노이즈가 알갱이째 성글어지며(`signalCoverage`, `dissolveStatic`, 짙게 남는 띠가 흘러감) 그 사이로 장면이 드러난다. 프레임이 넘어가지 않아도 1.35초 뒤에는 덮개를 걷는다. 움직임 줄이기면 바로 걷는다. 로딩이 끝날 때까지 버튼·넘기기는 받지 않는다.
 
+**먼저 띄우기 (`bootCover.ts`, 2026-12-10):** 실행 틀과 three.js를 받기 전에 `main.ts`가 덮개를 띄워 최소 시간 몫만 채우며 돌리고, 게임기 보기가 `takeBootCover`로 이어받아 진행을 잇는다. 그래서 메인 페이지를 콘텐츠로 옮긴 뒤에도 첫 화면은 바로 노이즈다.
+
 **로딩 중 3D 멈춤 (`HandheldView.setPaused`):** 덮개가 다 가린 동안 3D는 첫 장면 한 장만 그리고 멈췄다가 신호가 잡힐 때 다시 그린다. 가려진 장면을 계속 그리면 GPU 없는 브라우저(랜딩 스크린샷의 swiftshader)에서 프레임이 아예 넘어가지 않아 덮개가 남고 스크린샷이 멈췄다 (2026-12-06).
 
 ### 콘텐츠 틀 (메인 페이지 메모리에 두기)
@@ -125,9 +127,3 @@
 - **주의:** 주소로 바로 연 콘텐츠(새로 고침 포함)는 틀 없이 열리고 "메인으로"는 평소처럼 페이지를 새로 연다. 콘텐츠 안에 다른 콘텐츠로 가는 링크를 두면 그 링크는 틀 안에서 이동한다.
 
 카메라는 처음부터 지금 구도에 있고 움직이지 않는다. 예전의 액정 정면에서 물러나는 카메라 무빙(`playIntro`)과 그 앞에 깔던 정면샷(`handheld/boot-shot`, `?capture=boot-shot`)은 2026-12-06에 뺐다.
-
-## 숨긴 보기 (2026-12-02부터)
-
-- **코믹 프레임:** 안쪽 영역 100 × 150 좌표의 볼록 다각형 컷 여덟(`COMIC_LAYOUT`), 이웃 컷과 변을 함께 쓰게 틈 없이 적고 여백은 `placeCuts`가 낸다. 컷을 바꿀 때 사선 위 꼭짓점은 그 사선 위에 정확히 둔다 (테스트가 넓이 합·볼록·id를 본다). 제목 띠에 `contents.json`의 `title`을 오림 글자([ransomText.md](ransomText.md))로 그린다.
-- **카드 목록:** 원 위 호에 카드를 늘어놓고(`arcLayout`, `cardPose`) 가운데가 포커스, 휠·끌기·키로 넘긴다. 손가락 터치는 터치 이벤트만 쓴다(앱 안 브라우저마다 포인터 이벤트가 달라서).
-- 되살리려면 `VIEW_ORDER`에 다시 넣는다.

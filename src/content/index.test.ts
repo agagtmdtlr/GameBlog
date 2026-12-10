@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENTS, findContent } from '.';
+import { CONTENT_IDS, CONTENT_LOADERS, FALLBACK_CONTENT, loadContent } from '.';
+import { HOME_CONTENT_ID } from '../lib/contentFrame';
 
 describe('콘텐츠 등록부', () => {
-  it('id는 겹치지 않고 주소에 그대로 쓸 수 있는 꼴이다 (?content=<id>)', () => {
-    const ids = CONTENTS.map((content) => content.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) expect(id, id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  it('id는 주소에 그대로 쓸 수 있는 꼴이다 (?content=<id>)', () => {
+    for (const id of CONTENT_IDS) expect(id, id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
   });
 
-  it('메인 페이지 id(home)는 콘텐츠 id로 쓰지 않는다', () => {
-    expect(CONTENTS.map((content) => content.id)).not.toContain('home');
+  it('키와 내려받은 정의의 id가 같다 (객체 키라 겹치지 않는다)', async () => {
+    for (const id of CONTENT_IDS) expect((await CONTENT_LOADERS[id]()).id).toBe(id);
   });
 
-  it('모르는 id는 첫째 콘텐츠로 연다', () => {
-    expect(findContent('없는-콘텐츠')).toBe(CONTENTS[0]);
-    expect(findContent(CONTENTS[1].id)).toBe(CONTENTS[1]);
+  it('메인 페이지(진입 콘텐츠)가 등록되어 있다', () => {
+    expect(CONTENT_IDS).toContain(HOME_CONTENT_ID);
+  });
+
+  it('모르는 id는 기본 콘텐츠로 연다', async () => {
+    expect((await loadContent('없는-콘텐츠')).id).toBe(FALLBACK_CONTENT);
+    expect((await loadContent('constructor')).id).toBe(FALLBACK_CONTENT);
+    expect((await loadContent('spheres')).id).toBe('spheres');
   });
 });
