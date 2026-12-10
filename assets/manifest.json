@@ -7,6 +7,26 @@
       "bytes": 43480,
       "kind": "model"
     },
+    "handheld/case-galaxy": {
+      "file": "f77d67aca2fc7f9083b9c879f26747330de613d630cce5b3215977ceaa575baa.jpg",
+      "bytes": 158041,
+      "kind": "texture"
+    },
+    "handheld/case-galaxy2": {
+      "file": "81a395b9afe5c16ea4d0044cb321cc23c33b7029a462c56929561b21da92fa4e.jpg",
+      "bytes": 171210,
+      "kind": "texture"
+    },
+    "handheld/case-nsmbw": {
+      "file": "fac3bb44e8b1c5764eb6627407f1134e3032c473430955d199dc841209ecdfd9.jpg",
+      "bytes": 133828,
+      "kind": "texture"
+    },
+    "handheld/case-paper": {
+      "file": "341a8953046e966b1a764b942c25c2b75adc53972dcc811dd2399a750dd71f3e.jpg",
+      "bytes": 178960,
+      "kind": "texture"
+    },
     "handheld/disc-galaxy2": {
       "file": "b5cd9569450dd821bb9766518a747a6899a5af98bc4d940edc490000f606deb1.jpg",
       "bytes": 83886,
