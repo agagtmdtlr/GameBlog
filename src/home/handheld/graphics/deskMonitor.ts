@@ -410,8 +410,8 @@ function createGlow(): { mesh: Mesh; setColor(screen: Color): void } {
   writeSrgbToTarget(material);
   const mesh = new Mesh(new PlaneGeometry(width, depth), material);
   mesh.name = 'monitor-glow';
-  // 모니터 앞 베젤(그룹 y ≈ −0.36)부터 앞으로 `depth`만큼. 책상 면에서 조금 띄워 깊이 싸움을 피한다
-  mesh.position.set(0, -0.3 - depth / 2, 0.01);
+  // 모니터 앞 베젤(그룹 y ≈ −0.36)부터 앞으로 `depth`만큼. 책상 면에서 조금 띄워 깊이 싸움을 피하고, 장패드(두께 0.033) 위에도 번지게 그보다 높이 둔다
+  mesh.position.set(0, -0.3 - depth / 2, 0.05);
   mesh.renderOrder = 1;
   return {
     mesh,
