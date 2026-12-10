@@ -44,7 +44,7 @@ main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (Conten
   1. 플레이 중이면 `beforeStep?(seconds)`: 고정 걸음 전에 한 번. 조작 모듈을 읽어 시점을 돌리고 이동 방향을 정한다. 옮기기 전 `applyControls`와 같은 자리라서 조작이 한 프레임 늦지 않는다 (계획서의 약속 초안에 없던 것을 더함).
   2. 플레이 중이면 `fixedStep?(dt)`를 `clock` 간격으로 여러 번.
   3. `update(seconds, alpha)`: 멈춘 동안에도. 카메라 따라가기, 영상 소리 같은 프레임 단위 일. 플레이 중인지는 `ctx.session.playing`으로 본다.
-  4. `render?(alpha)`가 돌려준 `FrameData`(카메라·빛·툰 그리기 목록)를 렌더러가 그린다. 없으면 그리지 않는다. 툰 그리기 목록은 초원만 채우고, 선택 그래픽 모듈로 내리는 것은 단계 3이다.
+  4. `render?(alpha)`가 돌려준 `FrameData`(카메라·빛·툰 그리기 목록)를 렌더러가 그린다. 없으면 그리지 않는다. 툰 그리기 목록은 씬 넷 모두 비워 두고(초원의 `buildDrawList()`도 `[]`), 단계 3에서 그 그리기 경로를 지운다 (결정 R3).
   - `dispose()`: 떠날 때. 만든 모듈(조작·화면)을 끊는다. `graphics`에 등록한 것은 실행 틀이 지운다.
 - `debug`: 개발 서버에서 `window.__content`에 더해진다 (2026-12-10까지 `__game`). 콘텐츠가 제 상태(초원은 `world`, `camera`)를 넣고, 실행 틀은 `id`, `app`, `input`, `session`, `gl`, `getState`(놀이 상태)를 넣는다.
 

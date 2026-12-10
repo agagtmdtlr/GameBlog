@@ -45,7 +45,7 @@ export interface ContentInstance {
   update(seconds: number, alpha: number): void;
   /**
    * 4. 이번 프레임에 그릴 카메라·빛과 툰 그리기 목록. 없으면 실행 틀이 그리지 않는다.
-   * 툰 그리기 목록(`FrameData.items`)은 초원만 채운다. 선택 그래픽 모듈로 내리는 것은 계획서 단계 3이다.
+   * 툰 그리기 목록(`FrameData.items`)은 지금 아무 콘텐츠도 채우지 않는다. 계획서 단계 3에서 그 경로를 지운다 (결정 R3).
    */
   render?(alpha: number): FrameData;
   /** 콘텐츠를 떠날 때 부른다. 만든 모듈을 끊는다. `graphics`에 등록한 것은 실행 틀이 지운다 */
