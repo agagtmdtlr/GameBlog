@@ -26,7 +26,7 @@ The only runtime dependency is `three`.
 
 All content today is a **scene** (a 3D space) running on the engine (`runtime/`). The engine owns the real-time loop, input and renderer; a scene registers its own world and graphics. Each piece of content lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
 
-The engine (runtime) now holds only the loop, clock, play state and raw input; walk/fly controls and the start/pause screen are modules each piece of content picks. We are moving to a structure where every piece of content, the main page included, is built on one runtime by combining control, interaction and simulation modules, whatever its play style ([docs/plans/contentRuntime.md](docs/plans/contentRuntime.md), in Korean). The separate mini game layer that bypassed the engine (`?game=`) has been removed.
+The engine (runtime) now holds only the loop, clock, play state and raw input; walk/fly controls and the start/pause screen are modules each piece of content picks. Every piece of content, the main page included, is built on one runtime by combining control, interaction, simulation and navigation modules, whatever its play style (moved on 2026-12-10; decisions and open items in [docs/analysis/contentRuntime.md](docs/analysis/contentRuntime.md), in Korean). The separate mini game layer that bypassed the engine (`?game=`) has been removed.
 
 ```mermaid
 flowchart LR

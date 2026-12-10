@@ -4,7 +4,7 @@
 
 - **규칙:** 없음
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** 커밋 `cc0d160` (2026-11-21, 전체 문서 재검토). 원시 입력과 조작 모듈 나누기는 2026-12-10 (`bad8369` 위, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 2)
+- **분석 기준:** 커밋 `cc0d160` (2026-11-21, 전체 문서 재검토). 원시 입력과 조작 모듈 나누기는 2026-12-10 (`bad8369` 위, [contentRuntime.md](contentRuntime.md) 단계 2)
 
 ## 구조
 

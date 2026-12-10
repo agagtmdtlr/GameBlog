@@ -14,7 +14,7 @@ git show 492373c:docs/analysis/chess.md          # 지운 분석 문서 읽기
 git checkout 492373c -- src/games/chess          # 코드 되살리기
 ```
 
-미니 게임 다섯이 쓰던 계층(`src/games/game.ts`·`index.ts`, `lib/gameShell/`, `main.ts`의 `?game=` 갈래, `index.html`의 `#play`, `style.css`의 `is-game` 절)은 2026-12-10에 걷었다 ([architecture.md](architecture.md)의 "걷은 미니 게임 계층"). 게임을 되살리려면 그 계층을 `748ba60`에서 함께 꺼내거나, 실행 틀 하나로 합친 뒤라면 그 콘텐츠 약속으로 옮긴다 ([plans/contentRuntime.md](../plans/contentRuntime.md)).
+미니 게임 다섯이 쓰던 계층(`src/games/game.ts`·`index.ts`, `lib/gameShell/`, `main.ts`의 `?game=` 갈래, `index.html`의 `#play`, `style.css`의 `is-game` 절)은 2026-12-10에 걷었다 ([architecture.md](architecture.md)의 "걷은 미니 게임 계층"). 게임을 되살리려면 계층은 꺼내지 말고, 게임을 `content/<id>/`의 `ContentDefinition`으로 옮겨 실행 틀 위에 올린다 ([contentRuntime.md](contentRuntime.md)): 제 rAF 고리는 `update`/`fixedStep`(느린 박자는 `Ticker`)으로, 놀이 상태(`ready`·`run`·`pause`·`over`)는 `ctx.session`으로, 키·포인터는 원시 입력(`ctx.input`)이나 새 조작 모듈로, `createGameRenderer`는 `ctx.graphics`(층) 또는 `draw`(직접 그리기)로, `home.href` 단추는 시작·멈춤 화면 모듈의 "메인으로"로 바꾼다.
 
 행성 산책이 쓰던 엔진 그리기 경로(툰 셰이더·그림자 패스·빌보드·CPU 스키닝·영상 화면)는 2026-12-10에 엔진에서 지웠다 ([architecture.md](architecture.md)의 "지운 엔진 그리기 경로"). 행성을 되살리려면 그 경로를 `7cad6c5`에서 꺼내 그래픽 모듈(`RenderLayer`)로 만들어야 한다.
 

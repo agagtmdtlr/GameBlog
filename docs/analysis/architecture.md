@@ -4,14 +4,14 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조", [rules/threejs.md](../rules/threejs.md)의 "범위"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `feature/engine-content-layers` (2026-11-24, 커밋 `02fadc5` 위에서 계층을 나눔). 실행 틀과 콘텐츠 약속은 실행 틀 일반화(2026-12-10, `bad8369` 위, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 2) 기준. 렌더러·`Graphics`·`frame.ts`는 엔진 그리기 경로를 걷은 뒤(2026-12-10, `7cad6c5` 위, 단계 3) 기준
+- **분석 기준:** `feature/engine-content-layers` (2026-11-24, 커밋 `02fadc5` 위에서 계층을 나눔). 실행 틀과 콘텐츠 약속은 실행 틀 일반화(2026-12-10, `bad8369` 위, [contentRuntime.md](contentRuntime.md) 단계 2) 기준. 렌더러·`Graphics`·`frame.ts`는 엔진 그리기 경로를 걷은 뒤(2026-12-10, `7cad6c5` 위, 단계 3) 기준
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
 git log --oneline bad8369..HEAD -- src/lib/camera src/lib/character src/lib/tv src/runtime/frame.ts src/runtime/content.ts src/runtime/app.ts src/runtime/loop.ts src/runtime/session.ts src/runtime/controls src/runtime/ui src/runtime/render/graphics.ts src/runtime/render/renderer.ts src/content/index.ts src/layers.test.ts
 ```
 
-엔진을 쓰지 않던 미니 게임 계층(`src/games/`, `?game=`)은 2026-12-10에 걷었다. 아래 "걷은 미니 게임 계층"을 본다. 씬·메인 페이지를 실행 틀 하나와 모듈 조합으로 합치는 일은 [plans/contentRuntime.md](../plans/contentRuntime.md)에서 진행 중이다.
+엔진을 쓰지 않던 미니 게임 계층(`src/games/`, `?game=`)은 2026-12-10에 걷었다. 아래 "걷은 미니 게임 계층"을 본다. 씬·메인 페이지를 실행 틀 하나와 모듈 조합으로 합친 결정과 남은 일은 [contentRuntime.md](contentRuntime.md)에 있다.
 
 ## 왜 나눴나
 
@@ -35,9 +35,9 @@ main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts,
 
 `src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 콘텐츠 ↔ 콘텐츠 금지(메인 페이지도 콘텐츠 하나, 등록부만 모두를 가져옴), `lib/` → 엔진은 약속 타입 `runtime/frame`·`runtime/content`의 `import type`만)과 three.js를 가져오는 곳, 상태 코드와 시뮬레이션 모듈에 DOM·three.js가 없는지를 검사한다.
 
-**공용 콘텐츠를 모듈로 (2026-12-10, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 4):** `content/common/`(나는 카메라, 캐릭터, 텔레비전)을 `lib/camera/`·`lib/character/`·`lib/tv/`로 옮기고 `content/common/`을 없앴다. 이들이 기대던 `runtime/math.ts`·`runtime/random.ts`는 `lib/math/`로, `runtime/physics/collision.ts`는 `lib/physics/`로 함께 옮겼다 (`lib/`은 엔진을 가져올 수 없어서). 실행 틀의 시계(`physics/fixedStepper.ts`, `ticker.ts`)는 엔진에 남는다. 나는 카메라가 돌려주는 `CameraView`는 약속 타입이라 `import type`으로 가져온다.
+**공용 콘텐츠를 모듈로 (2026-12-10, [contentRuntime.md](contentRuntime.md) 단계 4):** `content/common/`(나는 카메라, 캐릭터, 텔레비전)을 `lib/camera/`·`lib/character/`·`lib/tv/`로 옮기고 `content/common/`을 없앴다. 이들이 기대던 `runtime/math.ts`·`runtime/random.ts`는 `lib/math/`로, `runtime/physics/collision.ts`는 `lib/physics/`로 함께 옮겼다 (`lib/`은 엔진을 가져올 수 없어서). 실행 틀의 시계(`physics/fixedStepper.ts`, `ticker.ts`)는 엔진에 남는다. 나는 카메라가 돌려주는 `CameraView`는 약속 타입이라 `import type`으로 가져온다.
 
-**이름과 주소 (2026-12-10, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 5):** 실행 틀 폴더 `src/engine/`을 `src/runtime/`으로 바꿨다. 문서의 "엔진"은 이 실행 틀이다.
+**이름과 주소 (2026-12-10, [contentRuntime.md](contentRuntime.md) 단계 5):** 실행 틀 폴더 `src/engine/`을 `src/runtime/`으로 바꿨다. 문서의 "엔진"은 이 실행 틀이다.
 
 ### 주소 (`lib/contentFrame/index.ts`)
 
@@ -47,7 +47,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts,
 
 ## 실행 틀과 콘텐츠의 약속
 
-`runtime/content.ts`. 2026-12-10에 `engine/scene.ts`의 `SceneDefinition`·`SceneInstance`(`applyControls(Controls)`, `frame()`)를 바꿨다 ([plans/contentRuntime.md](../plans/contentRuntime.md) 단계 2). 조작 방식이 실행 틀에서 빠지고, 콘텐츠가 모듈을 골라 쓴다.
+`runtime/content.ts`. 2026-12-10에 `engine/scene.ts`의 `SceneDefinition`·`SceneInstance`(`applyControls(Controls)`, `frame()`)를 바꿨다 ([contentRuntime.md](contentRuntime.md) 단계 2). 조작 방식이 실행 틀에서 빠지고, 콘텐츠가 모듈을 골라 쓴다.
 
 - `ContentDefinition { id, graphics?, create(ctx) }`: 콘텐츠가 하나씩 내놓는다. `id`는 주소의 `?content=` 값이다 (위 "주소"). `graphics`는 바라는 렌더러(`antialias`, `powerPreference`, `optional`: WebGL2가 없어도 열기)이고 실행 틀이 렌더러를 만들 때 한 번 읽는다.
 - `RuntimeContext`: `canvas`, `graphics`(아래 `Graphics`), `input`(원시 입력), `clock`(고정 간격), `session`(놀이 상태), `onError`(비동기 불러오기 실패: 실행 틀이 안내를 띄우고 멈춘다). 길잡이는 `ctx`에 넣지 않고 콘텐츠가 고르는 모듈로 뒀다 (단계 6: 링크 지도 `lib/linkMap`, 콘텐츠 틀 `lib/contentFrame/overlay.ts`, 돌아가기 `routeHomeLinksToParent`).
@@ -97,7 +97,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts,
 
 ### 지운 엔진 그리기 경로 (2026-12-10)
 
-씬 넷이 모두 `RenderLayer`(three.js 직접)로 그리고 툰 그리기 목록을 비워 두어서, 그 목록만 쓰던 엔진 그리기 경로를 지웠다 ([plans/contentRuntime.md](../plans/contentRuntime.md) 단계 3, 결정 R3). 지운 경로는 빈 장면과 빈 빌보드만 그리고 있었으므로 보이는 모습은 바뀌지 않는다.
+씬 넷이 모두 `RenderLayer`(three.js 직접)로 그리고 툰 그리기 목록을 비워 두어서, 그 목록만 쓰던 엔진 그리기 경로를 지웠다 ([contentRuntime.md](contentRuntime.md) 단계 3, 결정 R3). 지운 경로는 빈 장면과 빈 빌보드만 그리고 있었으므로 보이는 모습은 바뀌지 않는다.
 
 | 지운 것 | 있던 곳 |
 |---|---|
@@ -130,7 +130,7 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 
 ## 걷은 미니 게임 계층 (2026-12-10)
 
-엔진을 거치지 않고 three.js를 직접 쓰던 미니 게임 계층(`src/games/`: `GameDefinition { id, start(root) }`·`GAMES`, 게임 뼈대 `lib/gameShell/`, `main.ts`의 `?game=` 갈래, `index.html`의 `#play`, `is-game` 스타일)을 지웠다. 게임 다섯을 2026-12-09에 지운 뒤 빈 계층만 남아 있었고, 콘텐츠를 실행 틀 하나 위에 모듈로 조합하기로 해서(사용자 요청, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 1) 새 게임도 그 틀에 더한다.
+엔진을 거치지 않고 three.js를 직접 쓰던 미니 게임 계층(`src/games/`: `GameDefinition { id, start(root) }`·`GAMES`, 게임 뼈대 `lib/gameShell/`, `main.ts`의 `?game=` 갈래, `index.html`의 `#play`, `is-game` 스타일)을 지웠다. 게임 다섯을 2026-12-09에 지운 뒤 빈 계층만 남아 있었고, 콘텐츠를 실행 틀 하나 위에 모듈로 조합하기로 해서(사용자 요청, [contentRuntime.md](contentRuntime.md) 단계 1) 새 게임도 그 틀에 더한다.
 
 - 옛 `?game=<id>` 주소는 메인 페이지가 열린다. `contents.json`의 `open`은 `game`을 받지 않는다.
 - 지운 코드는 커밋 `492373c`(게임이 있던 때)와 `748ba60`(빈 계층)에 있다. 계층을 두었던 까닭(엔진이 이동·시점 조작을 전제로 해서 칸·차례·클릭 놀이가 맞지 않음)과 그 결과 게임마다 고리·상태·입력을 다시 만든 것은 계획서 "평가"에 있다.
