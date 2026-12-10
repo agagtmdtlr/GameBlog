@@ -27,6 +27,12 @@
       "transform": [-3, 2.4, 0.28, 1]
     },
     {
+      "id": "mouse",
+      "kind": "mouse",
+      "space": "desk",
+      "transform": [-0.5, 2.3, 0.9, 1]
+    },
+    {
       "id": "discs",
       "kind": "discs",
       "space": "desk",

@@ -17,6 +17,7 @@ import { createDeskScene, type DeskScene } from './deskScene';
 const PROP_COLORS: Readonly<Record<string, number>> = {
   magazine: 0xf2a65a,
   keyboard: 0x5b8def,
+  mouse: 0xe0607e,
   discs: 0x5fbf77,
   earphones: 0xb07fe0,
 };

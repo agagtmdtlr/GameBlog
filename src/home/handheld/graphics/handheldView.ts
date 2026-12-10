@@ -77,6 +77,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   scene.add(table);
   const magazineProp = deskScene.prop('magazine');
   const keyboard = deskScene.prop('keyboard');
+  const mouse = deskScene.prop('mouse');
   const earphones = deskScene.prop('earphones');
   const monitor = deskScene.prop('monitor');
 
@@ -119,6 +120,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     lastTime = now;
     let moving = model.update(dt);
     if (keyboard.update(dt)) moving = true;
+    if (mouse.update(dt)) moving = true;
     // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
     if (editorPose) applyEditorPose(editorPose);
     else if (!reduceMotion) holdCamera(now / 1000, dt);
@@ -258,7 +260,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
   // 크기를 빼므로 상자 크기는 월드 단위다.
   // 재질 슬롯 (튜닝 `materials`의 `material` 값). 바뀌면 그 재질의 uniform을 바꾼다.
-  const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots };
+  const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots, ...mouse.slots };
   const editables = deskScene.editables;
   const viewProjection = new Matrix4();
   const stopEditing = defineEditScene({
@@ -321,15 +323,20 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 누르기: 버튼은 누르는 순간 움직이고 동작한다. 화면은 뗄 때 밀었는지 눌렀는지 가린다.
   const raycaster = new Raycaster();
   const pointer = new Vector2();
-  /** 누른 곳: 게임기 버튼·화면, 모니터 화면·버튼, 또는 책상 위 키보드의 키캡 */
-  type Target = { kind: 'handheld'; control: HandheldControl } | { kind: 'monitor'; control: HandheldControl } | { kind: 'key'; mesh: Mesh };
-  const pickables: object[] = [...model.pickables, ...keyboard.keys];
+  /** 누른 곳: 게임기 버튼·화면, 모니터 화면·버튼, 또는 책상 위 키보드의 키캡·마우스 버튼 */
+  type Target =
+    | { kind: 'handheld'; control: HandheldControl }
+    | { kind: 'monitor'; control: HandheldControl }
+    | { kind: 'key'; mesh: Mesh }
+    | { kind: 'mouse'; mesh: Mesh };
+  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons];
   const monitorMeshes = new Set<object>();
   void monitor.loaded.then(() => {
     pickables.push(...monitor.pickables);
     for (const mesh of monitor.pickables) monitorMeshes.add(mesh);
   });
   const keyMeshes = new Set<object>(keyboard.keys);
+  const mouseButtons = new Set<object>(mouse.buttons);
   const pick = (event: PointerEvent): Target | null => {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
@@ -337,6 +344,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     const hit = raycaster.intersectObjects(pickables as never[], false)[0];
     if (!hit) return null;
     if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
+    if (mouseButtons.has(hit.object)) return { kind: 'mouse', mesh: hit.object as Mesh };
     if (monitorMeshes.has(hit.object)) {
       const pressed = monitor.controlAt(hit);
       return pressed ? { kind: 'monitor', control: pressed } : null;
@@ -349,6 +357,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const release = () => {
     if (down?.target.kind === 'handheld') model.hold(down.target.control, false);
     else if (down?.target.kind === 'key') keyboard.hold(down.target.mesh, false);
+    else if (down?.target.kind === 'mouse') mouse.hold(down.target.mesh, false);
     down = null;
     invalidate();
   };
@@ -364,6 +373,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       // 붙잡지 못해도 누르기는 된다.
     }
     if (target.kind === 'key') keyboard.hold(target.mesh, true);
+    else if (target.kind === 'mouse') mouse.hold(target.mesh, true);
     else if (target.kind === 'monitor') {
       if (target.control !== 'screen') options.onPress(target.control);
     } else if (target.control !== 'screen') {
@@ -376,7 +386,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!down || event.pointerId !== down.id) return;
     const { target, x, y } = down;
     release();
-    if (target.kind === 'key' || target.control !== 'screen') return;
+    if (target.kind === 'key' || target.kind === 'mouse' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
     else {

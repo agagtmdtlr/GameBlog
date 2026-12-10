@@ -11,7 +11,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -40,6 +40,11 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
       { key: 'keyboardCase', label: '몸통' },
       { key: 'keyboardKeys', label: '키캡' },
     ],
+  }),
+  mouse: deskKind({
+    label: '볼 마우스',
+    help: '옛 키보드 오른쪽 곁의 80년대 볼 마우스. 버튼 둘을 누르면 눌린다',
+    materials: [{ key: 'mouseBody', label: '몸체·버튼' }],
   }),
   discs: deskKind({
     label: '게임 디스크 무더기',
