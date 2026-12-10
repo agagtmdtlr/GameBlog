@@ -5,6 +5,7 @@
 //   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 tuning.json에.
 //   - 원래 폴더에서 --topic <주제>: 워크트리 `feature/<주제>`를 만들거나(있으면 그대로) 그 워크트리에서 위와 같이.
 //   - 원래 폴더에서 --view(또는 메뉴의 "보기만", 메뉴 없이 --topic 없음): 원래 폴더 서버(포트 25173)로 보기만 한다 (저장은 M9로 거절).
+// 작업 워크트리 서버를 띄우기 전에 최신 main을 받는다 (`resume.mjs`, 원래 폴더 보기만은 main 빨리 감기).
 // 이 명령이 띄운 서버는 Ctrl+C로 끄고, 받은 미리 보기 자리도 그때 돌려준다.
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { TaskError, context, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
 import { askChoice, contentChoices, listWorktrees, placeChoices } from './menu.mjs';
+import { catchUpView, resumeSync } from './resume.mjs';
 import { SlotError, slotCommand } from './slot.mjs';
 
 /** 원래 폴더 서버 포트 (.claude/launch.json `gameblog`) */
@@ -99,6 +101,7 @@ async function plan(options, log) {
   else if (!inMain && (options.topic || options.view)) fail('--topic·--view는 원래 폴더에서 씁니다. 워크트리에서는 빼고 돌립니다');
 
   if (ctx.branch === 'main' || !ctx.branch) {
+    catchUpView(ctx, { log });
     log(`원래 폴더(main) 서버 → 보기만 합니다. 저장하려면 메뉴에서 작업 자리를 고르거나 --topic <주제>로 엽니다`);
     return {
       port: MAIN_PORT,
@@ -116,6 +119,13 @@ async function plan(options, log) {
     fail(`미리 보기 자리를 받지 못했습니다: ${who}. 기다리는 ${result.waiting + 1}번째입니다. 조금 뒤 다시`);
   }
   if (result.took) log(`${result.took}의 자리를 넘겨받았습니다`);
+  // 최신 main 받기 (resume.mjs). 이 워크트리 서버가 떠 있으면 열린 편집기가 옛 값을 다시 저장할 수 있어 받지 않는다.
+  if (running) log('이 워크트리 서버가 이미 떠 있어 최신 main을 받지 않습니다. 받으려면 그 서버를 Ctrl+C로 끄고 다시 엽니다');
+  else resumeSync(ctx, { log });
+  if (!existsSync(join(ctx.top, 'node_modules/vite/bin/vite.js'))) {
+    releasePreview(ctx.dir, ctx.branch);
+    fail(`이 워크트리에 node_modules가 없습니다 (의존성이 main과 다름). ${ctx.top}에서 npm ci 뒤 다시 엽니다`);
+  }
   log(`${ctx.branch} (${ctx.top}) → 저장은 이 워크트리의 tuning.json에`);
   return {
     port: PREVIEW_PORT,

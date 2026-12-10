@@ -17,7 +17,7 @@ npm run layout -- --topic desk-props   # 원래 폴더: feature/desk-props 워�
 
 - 콘텐츠 이름을 앞에 줄 수 있다 (`npm run layout -- home`, 지금은 `home`만). 안 주면 메뉴로 고른다 ([environments.md](environments.md) "고르기 메뉴"). `--no-open`이면 주소만 알린다.
 - 주소창 없는 앱 창(Edge, 없으면 Chrome의 `--app`)으로 연다. 둘 다 없으면 기본 브라우저. 앱 창은 저장소 밖 `~/.gameblog/layout-app` 프로필이라 평소 탭·확장과 섞이지 않고 창 크기를 기억한다.
-- 서버는 `npm run edit`과 같은 실행기(`tools/dev/edit.mjs`의 `editTask`)가 띄우고 Ctrl+C로 끈다. 서버가 이미 떠 있으면 그대로 쓴다.
+- 서버는 `npm run edit`과 같은 실행기(`tools/dev/edit.mjs`의 `editTask`)가 띄우고 Ctrl+C로 끈다. 서버가 이미 떠 있으면 그대로 쓴다. 띄우기 전에 최신 main을 받는다 ([environments.md](environments.md) "이어서 열 때 최신 main 받기").
 - 왼쪽 위는 작업 화면, 왼쪽 아래는 비율 띠, 오른쪽은 편집기 오브젝트 모드 패널 그대로다 (목록, 화면에서 고르기, `W`·`E`·`R` 손잡이, `Shift` 맞춤, 자유 카메라, `F`, 실행 취소). 셰이더 탭의 "카메라 구도" 페이지로 메인 카메라 값도 바꾼다.
 - **화면 배치 (2026-12-09 사용자 결정 "큰 작업 화면 + 아래 띠"):**
   - 작업 화면: 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 구도 차례다. 자유 카메라는 지금 보는 자리에서 시작한다.
