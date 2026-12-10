@@ -46,12 +46,19 @@ export const MONITOR = {
   /** 렌더 타깃 크기 (보이는 화면 4:3) */
   targetSize: [640, 480] as const,
   /** 케이스 색 (밝은 회백색 플라스틱) */
-  caseColor: [0.86, 0.82, 0.72] as const,
+  caseColor: [0.9, 0.86, 0.78] as const,
+  /**
+   * 케이스가 스스로 내는 옅은 빛 (선형). 어두운 남색 방 빛만 받으면 회백색이 짙은 파랑으로 보여, 화면에서 새어 나온 빛을
+   * 받는 셈으로 중립색을 조금 더한다 (2026-12-11)
+   */
+  caseFill: [0.034, 0.032, 0.029] as const,
   roughness: 0.45,
   /** 빛줄기 밖에서 묻히지 않게 방 빛에 곱하는 몫 (이어폰의 `roomBoost`와 같은 꾀) */
   roomBoost: 2.4,
   /** 화면 빛이 앞 책상에 번지는 자국 (2026-12-10 저녁 방): 크기(월드), 세기(화면 평균색에 곱함), 늘 있는 푸른 바탕빛 */
   glow: { width: 8, depth: 6, strength: 0.4, base: [0.03, 0.045, 0.08] as const },
+  /** 화면 둘레 빛 번짐: 베젤 안쪽 테두리에 번지는 세기 (화면 평균색에 곱함) */
+  halo: 0.5,
 } as const;
 
 /** 모델 모양 (미터, 그룹 좌표 = Blender 좌표). `tools/blender/crtMonitor.py`의 치수와 맞춘다 */
@@ -132,10 +139,17 @@ export function createDeskMonitor(): DeskMonitor {
   // 화면 빛 번짐: 어두운 방에서 화면 앞 책상이 화면 평균색으로 옅게 밝다. 책상 위에 더하기로 겹치는 판이다 (소품이 가리면 그 뒤는 안 밝다).
   const glow = createGlow();
   group.add(glow.mesh);
-  const tintGlow = () => glow.setColor(screen.average);
+  // 화면 둘레 빛 번짐: 밝은 화면 빛이 베젤 안쪽에 번진다 (2026-12-11). 화면 가운데는 비운 테두리 판이다.
+  const halo = createHalo();
+  group.add(halo.mesh);
+  const tintGlow = () => {
+    glow.setColor(screen.average);
+    halo.setColor(screen.average);
+  };
   tintGlow();
   const caseMaterial = createPbrMaterial({
     baseColor: [...MONITOR.caseColor],
+    emissive: [...MONITOR.caseFill],
     roughness: MONITOR.roughness,
     lightDir: LIGHT_DIRECTION,
     lightColor: DUSK.sunColor,
@@ -273,6 +287,9 @@ const CRT_SHADER = {
       color *= pow(clamp(edge.x * edge.y * 18.0, 0.0, 1.0), 0.3);
       // 아주 옅은 깜빡임
       color *= 0.985 + 0.015 * sin(uTime * 60.0);
+      // 볼록한 유리에 방이 비친 옅은 사선 광택과 위쪽 가장자리 반사 (2026-12-11)
+      float band = dot(vUv - vec2(0.18, 0.86), normalize(vec2(1.0, -0.8)));
+      color += vec3(0.55, 0.62, 0.8) * (exp(-band * band * 60.0) * 0.035 + smoothstep(0.86, 1.0, vUv.y) * 0.025);
       // 펴질 때 번쩍임
       color += vec3(0.6, 0.65, 0.7) * (1.0 - smoothstep(0.4, 1.0, uSwitch)) * step(0.001, uSwitch);
       gl_FragColor = vec4(color, 1.0);
@@ -400,6 +417,44 @@ function createGlow(): { mesh: Mesh; setColor(screen: Color): void } {
     mesh,
     setColor(screen) {
       material.color.setRGB(base[0] + screen.r * strength, base[1] + screen.g * strength, base[2] + screen.b * strength);
+    },
+  };
+}
+
+/** 화면 둘레 빛 번짐 판: 보이는 화면 크기의 구멍을 비우고 그 둘레로 옅게 퍼지는 빛 (그룹 좌표, 베젤 바로 앞에 세움) */
+function createHalo(): { mesh: Mesh; setColor(screen: Color): void } {
+  // 미터: 보이는 화면 0.325 × 0.244, 판은 둘레로 넉넉히
+  const [screenW, screenH] = [0.325, 0.244];
+  const [planeW, planeH] = [screenW * 1.32, screenH * 1.42];
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = Math.round((256 * planeH) / planeW);
+  const g = canvas.getContext('2d');
+  if (g) {
+    const w = (canvas.width * screenW) / planeW;
+    const h = (canvas.height * screenH) / planeH;
+    const x = (canvas.width - w) / 2;
+    const y = (canvas.height - h) / 2;
+    g.shadowColor = 'rgba(255,255,255,0.9)';
+    g.shadowBlur = canvas.width * 0.07;
+    g.fillStyle = '#fff';
+    g.fillRect(x, y, w, h);
+    g.shadowBlur = 0;
+    g.clearRect(x + 2, y + 2, w - 4, h - 4);
+  }
+  const texture = new CanvasTexture(canvas);
+  const material = new MeshBasicMaterial({ map: texture, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+  writeSrgbToTarget(material);
+  const mesh = new Mesh(new PlaneGeometry(planeW * MONITOR.scale, planeH * MONITOR.scale), material);
+  mesh.name = 'monitor-halo';
+  // 판 법선(+z)을 앞(−y)으로 돌린다. 화면 가운데 높이, 베젤 앞면(−0.0325m)보다 조금 앞
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.set(0, -0.036 * MONITOR.scale, SHAPE.screenCenter[2] * MONITOR.scale);
+  mesh.renderOrder = 2;
+  return {
+    mesh,
+    setColor(screen) {
+      material.color.setRGB(screen.r * MONITOR.halo + 0.02, screen.g * MONITOR.halo + 0.03, screen.b * MONITOR.halo + 0.05);
     },
   };
 }
