@@ -8,18 +8,18 @@
 ## 흐름
 
 ```
-/ (?scene= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다 (엔진·씬 코드는 받지 않는다)
+/ (?content= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다 (엔진·씬 코드는 받지 않는다)
    │   ├─ handheldPage.ts 휴대용 게임기 (지금 하나뿐인 보기, three.js는 따로 받는다)
    │   ├─ comicPage.ts    코믹 프레임 (숨김, 2026-12-02)
    │   └─ cardListPage.ts 아치형 카드 목록 (숨김, 2026-12-02)
-   ├─ open.scene  → ?scene=<id>  contentFrame.ts: 페이지를 옮기지 않고 위에 덮는 iframe(콘텐츠 틀)에서 연다.
-   │                             틀 안에서 main.ts가 engine/·content/를 불러온다
+   ├─ open.content  → ?content=<id>  contentFrame.ts: 페이지를 옮기지 않고 위에 덮는 iframe(콘텐츠 틀)에서 연다.
+   │                             틀 안에서 main.ts가 runtime/·content/를 불러온다
    ├─ open.youtube / open.url → 새 탭
 틀 안 "메인으로" 링크 ── 부모에 알림 → 틀을 닫고 메모리에 남은 메인 페이지를 다시 보인다
-주소로 바로 연 ?scene= ── 틀 없이 단독으로 열리고 "메인으로"는 ./로 새로 연다
+주소로 바로 연 ?content= ── 틀 없이 단독으로 열리고 "메인으로"는 ./로 새로 연다
 ```
 
-- 메인 페이지와 씬은 주소로만 이어진다. `src/layers.test.ts`가 `home/`이 `engine/`, `content/`를 가져오지 않는지 검사한다.
+- 메인 페이지와 씬은 주소로만 이어진다. `src/layers.test.ts`가 `home/`이 `runtime/`, `content/`를 가져오지 않는지 검사한다.
 - 보이는 보기는 `homePage.ts`의 `VIEW_ORDER`(지금 `handheld` 하나라 보기 바꾸기 버튼이 없다). 둘 이상 넣으면 오른쪽 아래 버튼이 그 순서로 돈다. 고른 보기는 `localStorage`의 `gameblog.homeView`.
 
 ## 파일
@@ -48,7 +48,7 @@
 
 ```json
 { "title": "바람 부는 초원", "added": "2026-11-25", "updated": "2026-12-02T19:15",
-  "preview": { "image": "preview/meadow" }, "open": { "scene": "meadow" } }
+  "preview": { "image": "preview/meadow" }, "open": { "content": "meadow" } }
 ```
 
 | 키 | 값 |
@@ -117,7 +117,7 @@
 
 메인 페이지에서 씬을 열면 페이지를 옮기지 않고 화면 전체를 덮는 iframe(`.content-frame`)에 띄운다 (2026-12-08 사용자 요청: 콘텐츠를 하고 돌아와도 로딩 없이 바로 메인 페이지). 메인 페이지의 3D 모델·텍스처·WebGL·미리 보기는 그대로 메모리에 두고 그리기·영상만 멈춘다(`suspend`, `#home`은 `visibility: hidden`).
 
-- **열기:** `installContentFrame`이 문서의 링크 누르기를 받아, 같은 경로의 `?scene=` 주소면 기본 이동을 막고 `history.pushState`로 주소를 바꾼 뒤 틀을 연다. 새 탭·수정 키 누르기는 그대로 둔다. 보기 코드는 링크만 두면 되고 틀을 몰라도 된다.
+- **열기:** `installContentFrame`이 문서의 링크 누르기를 받아, 같은 경로의 `?content=` 주소면 기본 이동을 막고 `history.pushState`로 주소를 바꾼 뒤 틀을 연다. 새 탭·수정 키 누르기는 그대로 둔다. 보기 코드는 링크만 두면 되고 틀을 몰라도 된다.
 - **돌아오기:** 틀 안 문서는 `main.ts`가 `isInContentFrame()`을 보고 `routeHomeLinksToParent()`를 건다. 같은 경로의 콘텐츠 아닌 링크(`./`, 엔진의 `#screen-home`)를 누르면 이동을 막고 부모에 `gameblog:home` 메시지를 보낸다. 부모는 `history.back()`(틀을 연 기록이 있을 때)으로 돌아가고, `popstate`에서 틀을 지운다. 뒤로 가기·앞으로 가기도 같은 `popstate`로 닫고 연다.
 - **돌아올 때 화면:** 게임기 보기의 `resume`이 로딩 끝의 "신호가 잡히는" 연출(0.95초 노이즈 걷힘)만 다시 보여 준다 (2026-12-08 사용자 결정: 짧은 노이즈 전환). 막대와 LOADING은 없다. 움직임 줄이기면 바로 보인다. 첫 로딩 중에 틀이 열렸다 닫히면 그 로딩을 잇는다.
 - **콘텐츠 메모리:** 틀을 지우면 브라우저가 그 문서를 통째로 비운다. 그래서 엔진·게임에 따로 정리 코드가 없어도 여러 번 오가며 WebGL 컨텍스트나 메모리가 쌓이지 않는다. 콘텐츠의 코드·리소스 파일은 HTTP 캐시에서 다시 읽는다.

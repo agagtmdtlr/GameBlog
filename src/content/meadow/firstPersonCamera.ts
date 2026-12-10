@@ -1,4 +1,4 @@
-import type { CameraView } from '../../engine/frame';
+import type { CameraView } from '../../runtime/frame';
 import {
   add,
   clamp,

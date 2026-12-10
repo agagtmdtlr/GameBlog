@@ -5,7 +5,7 @@ import type { PlaySession } from './session';
 
 /**
  * 실행 틀과 콘텐츠 사이의 약속 (docs/analysis/architecture.md "실행 틀과 콘텐츠의 약속").
- * 콘텐츠 층(`content/`)은 콘텐츠마다 `ContentDefinition` 하나를 내놓고, 실행 틀(`engine/app.ts`)은 그것을 만들어
+ * 콘텐츠 층(`content/`)은 콘텐츠마다 `ContentDefinition` 하나를 내놓고, 실행 틀(`runtime/app.ts`)은 그것을 만들어
  * 고정 간격으로 진행하고, 프레임마다 갱신하고 그린다. 실행 틀은 콘텐츠 안에 무엇이 있는지, 어떻게 조작하는지 모른다.
  * 조작(`controls/`)과 시작·멈춤 화면(`ui/playScreen.ts`)은 콘텐츠가 `create`에서 골라 만드는 모듈이다.
  */
@@ -56,7 +56,7 @@ export interface ContentInstance {
 
 /** 콘텐츠가 실행 틀에 등록하는 것 */
 export interface ContentDefinition {
-  /** 콘텐츠 이름. 지금은 주소의 `?scene=` 값이다 */
+  /** 콘텐츠 이름. 주소의 `?content=` 값이고, 등록부(`content/index.ts`)에서 겹치지 않는다 (테스트) */
   readonly id: string;
   create(ctx: RuntimeContext): ContentInstance;
 }

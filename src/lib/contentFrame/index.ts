@@ -9,9 +9,69 @@ export const HOME_MESSAGE = 'gameblog:home';
 /** 콘텐츠 틀 iframe의 클래스. 틀 안 문서는 이것으로 자기가 틀 안에 떠 있는지 안다. */
 export const CONTENT_FRAME_CLASS = 'content-frame';
 
-/** 이 사이트의 콘텐츠 주소인지 (`?scene=`) */
+/** 콘텐츠를 고르는 주소 쿼리 이름: `?content=<id>` (계획서 결정 R2). 없으면 메인 페이지(id `home`)다 */
+export const CONTENT_PARAM = 'content';
+/** 옛 쿼리. `scene`은 같은 id로 바꿔 읽고, 걷은 미니 게임의 `game`은 메인 페이지로 연다 */
+const LEGACY_SCENE_PARAM = 'scene';
+const LEGACY_GAME_PARAM = 'game';
+
+/** 주소 쿼리(`location.search`)에서 콘텐츠 id. 옛 `?scene=`도 읽는다. 없으면 `null`(메인 페이지) */
+export function contentIdOf(search: string): string | null {
+  const params = new URLSearchParams(search);
+  return params.get(CONTENT_PARAM) ?? params.get(LEGACY_SCENE_PARAM);
+}
+
+/** 콘텐츠 `id`를 여는 주소 쿼리 */
+export function contentHref(id: string): string {
+  return `?${CONTENT_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/**
+ * 옛 쿼리(`?scene=`, `?game=`)를 새 주소로 바꾼 주소. 바꿀 것이 없으면 `null`.
+ * `scene`은 `content`로 이름만 바꾸고(다른 쿼리와 순서, 값 없는 `&edit`는 그대로), `game`은 지운다 (메인 페이지가 열린다).
+ * 밖에 걸린 옛 링크를 받아 주소창을 `history.replaceState`로 새 주소로 고칠 때 쓴다.
+ */
+export function modernizeContentUrl(href: string): string | null {
+  const url = new URL(href);
+  const parts = queryParts(url);
+  const keyOf = queryKey;
+  if (!parts.some((part) => keyOf(part) === LEGACY_SCENE_PARAM || keyOf(part) === LEGACY_GAME_PARAM)) return null;
+  let placed = parts.some((part) => keyOf(part) === CONTENT_PARAM);
+  const next = parts.flatMap((part) => {
+    const key = keyOf(part);
+    if (key === LEGACY_GAME_PARAM) return [];
+    if (key !== LEGACY_SCENE_PARAM) return [part];
+    // `content`가 이미 있거나 `scene`이 둘이면 첫 값만 쓴다 (`contentIdOf`와 같다).
+    if (placed) return [];
+    placed = true;
+    const equals = part.indexOf('=');
+    return [CONTENT_PARAM + (equals < 0 ? '' : part.slice(equals))];
+  });
+  url.search = next.length > 0 ? `?${next.join('&')}` : '';
+  return url.toString();
+}
+
+/** 이 사이트의 콘텐츠 주소인지 (`?content=`, 옛 `?scene=`) */
 export function isContentUrl(url: URL): boolean {
-  return url.searchParams.has('scene');
+  return contentIdOf(url.search) !== null;
+}
+
+/** 주소에서 콘텐츠 쿼리를 모두 뺀 메인 페이지 주소 (경로·나머지 쿼리·해시는 그대로) */
+export function homeHrefOf(href: string): string {
+  const url = new URL(href);
+  const drop = [CONTENT_PARAM, LEGACY_SCENE_PARAM, LEGACY_GAME_PARAM];
+  const rest = queryParts(url).filter((part) => !drop.includes(queryKey(part)));
+  return url.pathname + (rest.length > 0 ? `?${rest.join('&')}` : '') + url.hash;
+}
+
+/** 쿼리를 `&`로 나눈 조각. 값 없는 쿼리(`edit`)를 `edit=`로 바꾸지 않으려고 `URLSearchParams` 대신 쓴다 */
+function queryParts(url: URL): string[] {
+  return url.search.replace(/^\?/, '').split('&').filter(Boolean);
+}
+
+/** 쿼리 조각의 이름 */
+function queryKey(part: string): string {
+  return decodeURIComponent(part.split('=')[0].replace(/\+/g, ' '));
 }
 
 /** 같은 페이지(같은 출처·경로)를 가리키는 주소인지. 콘텐츠와 메인 페이지는 쿼리만 다르다. */

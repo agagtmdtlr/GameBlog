@@ -92,7 +92,7 @@ describe('컷 콘텐츠 (contents.json)', () => {
       added,
       updated,
       preview: { kind: 'image', asset: 'preview/a' },
-      open: { kind: 'scene', sceneId: title },
+      open: { kind: 'content', contentId: title },
     });
     const placed = placeContents(
       [
@@ -119,7 +119,7 @@ describe('컷 콘텐츠 (contents.json)', () => {
 
   it('씬으로 들어가는 컷은 있는 씬을 가리키고, 미리 보기는 리소스 목록에 있는 알맞은 종류다', () => {
     for (const [id, content] of contents) {
-      if (content.open.kind === 'scene') expect(CONTENTS.map((s) => s.id), id).toContain(content.open.sceneId);
+      if (content.open.kind === 'content') expect(CONTENTS.map((s) => s.id), id).toContain(content.open.contentId);
       if (content.preview.kind !== 'youtube') {
         const entry = assetEntryOf(content.preview.asset);
         expect(entry, `${id}: ${content.preview.asset}`).toBeDefined();
@@ -129,13 +129,13 @@ describe('컷 콘텐츠 (contents.json)', () => {
   });
 
   it('hidden: true인 콘텐츠는 메인 페이지에 놓지 않는다', () => {
-    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'preview/a' }, open: { scene: 'planet' } };
+    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'preview/a' }, open: { content: 'planet' } };
     const list = loadContents({ contents: [cut, { ...cut, title: 'h', hidden: true }, { ...cut, title: 'v', hidden: false }] });
     expect(list.map((c) => c.title)).toEqual(['t', 'v']);
   });
 
   it('누르면 갈 주소를 만든다', () => {
-    expect(targetLink({ kind: 'scene', sceneId: 'planet' })).toEqual({ href: '?scene=planet', external: false });
+    expect(targetLink({ kind: 'content', contentId: 'planet' })).toEqual({ href: '?content=planet', external: false });
     expect(targetLink({ kind: 'youtube', videoId: 'aqz-KE-bpKQ' })).toEqual({
       href: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
       external: true,
@@ -143,7 +143,7 @@ describe('컷 콘텐츠 (contents.json)', () => {
   });
 
   it('모양이 틀린 콘텐츠를 알린다', () => {
-    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'preview/a' }, open: { scene: 'planet' } };
+    const cut = { title: 't', added: '2026-11-28', updated: '2026-11-29T14:20', preview: { image: 'preview/a' }, open: { content: 'planet' } };
     expect(() => loadContents({ contents: [cut] })).not.toThrow();
     expect(() => loadContents({ contents: [{ ...cut, updated: '2026-11-28' }] })).not.toThrow();
     expect(() => loadContents({ contents: [{ ...cut, updated: undefined }] })).toThrow('contents[0].updated');

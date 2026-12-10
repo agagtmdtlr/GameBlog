@@ -14,7 +14,7 @@
 | 배포 사이트 | 사람들이 보는 결과 | (main에 push되면 저절로) | <https://agagtmdtlr.github.io/GameBlog/> | 없음. 편집기도 붙지 않는다 |
 | 원래 폴더 개발 서버 | main을 보기만 할 때 | 원래 폴더에서 `npm run dev` (앱: `preview_start {name: "gameblog"}`) | `http://localhost:25173/` | 거절 (409, 보기 전용) |
 | 작업 워크트리 미리 보기 | 작업 브랜치의 화면을 볼 때 | 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}` | `http://localhost:25180/` | 그 워크트리 파일에 저장 |
-| 셰이더 편집기 | 셰이더·후처리·재질 값 | `npm run edit` (번호 메뉴) 또는 주소에 `&edit`, `` ` `` 키 | 위 두 개발 서버 주소 + `?scene=…&edit` | 저장 단추 → 콘텐츠 `tuning.json` |
+| 셰이더 편집기 | 셰이더·후처리·재질 값 | `npm run edit` (번호 메뉴) 또는 주소에 `&edit`, `` ` `` 키 | 위 두 개발 서버 주소 + `?content=…&edit` | 저장 단추 → 콘텐츠 `tuning.json` |
 | 배치 조정 앱 | 오브젝트 자리·메인 카메라 구도 | `npm run layout` (번호 메뉴) | `…/layout.html?content=home` (앱 창) | 0.5초 뒤 저절로 → 콘텐츠 `layout.json` |
 | 빌드 미리 보기 | 배포본과 같은 빌드를 로컬에서 | `npm run build` 뒤 `npm run preview` (앱: `preview_start {name: "gameblog-production"}`) | `http://localhost:4173/` | 없음 |
 | 리소스 시험 자리 | 그림·모델·영상을 고쳐 볼 때 | `npm run assets:status`, 확정은 `assets:promote` | 개발 서버의 `/__assets/…` | 로컬 파일 → 확정하면 R2 + `assets/manifest.json` |
@@ -71,7 +71,7 @@ PS D:\AgentD\GameBlog> npm run edit
 
 ### 셰이더 편집기 (`?edit`)
 
-- **열기:** `npm run edit`이 서버 띄우기와 편집기 열기를 한 번에 한다 (위 "고르기 메뉴"). 원래 폴더에서 보기만이면 25173, 작업 자리면 미리 보기 자리(25180). 콘텐츠 이름은 `src/home/contents.json`의 `open.scene`, 없으면 메인 페이지.
+- **열기:** `npm run edit`이 서버 띄우기와 편집기 열기를 한 번에 한다 (위 "고르기 메뉴"). 원래 폴더에서 보기만이면 25173, 작업 자리면 미리 보기 자리(25180). 콘텐츠 이름은 `src/home/contents.json`의 `open.content`, 없으면 메인 페이지.
 - **바꾸는 것:** 셰이더·후처리 페이지, 오브젝트 모드의 재질. 배치 앱에 없는 콘텐츠(행성·색칠 놀이)는 오브젝트 모드에서 자리도 바꾼다.
 - **저장:** 저장 단추로 콘텐츠 폴더의 `tuning.json`(배치 값은 `layout.json`)에 쓴다. 개발 서버에만 붙고 배포본에는 들어가지 않는다.
 - **자세히:** [tuningEditor/run.md](tuningEditor/run.md)(열기·저장), [tuningEditor.md](tuningEditor.md)

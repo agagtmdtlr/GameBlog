@@ -13,13 +13,14 @@
  * - `preview`: `{ "image": "<리소스 이름>" }`, `{ "video": "<리소스 이름>" }`(소리 없이 반복),
  *   `{ "youtube": "<영상 id>" }`(YouTube 썸네일) 중 하나. 리소스 이름은 `assets/manifest.json`의 이름(`preview/<콘텐츠>`)이다.
  *   그림·영상 파일은 git에 없고 R2에 있다 (`assets/README.md`).
- * - `open`: `{ "scene": "<씬 id>" }`(이 사이트의 3D 씬으로 들어감),
+ * - `open`: `{ "content": "<콘텐츠 id>" }`(이 사이트의 콘텐츠로 들어감, 주소 `?content=<id>`),
  *   `{ "youtube": "<영상 id>" }`, `{ "url": "https://..." }`(새 탭) 중 하나
  * - `title`: 화면에 글로 쓰지 않고 스크린 리더에만 쓴다 (마우스 툴팁은 띄우지 않는다).
  * - `hidden`: `true`면 모양은 검사하되 메인 페이지에 놓지 않는다 (주소로는 그대로 열린다). 빼면 `false`.
  */
 
 import { ASSET_ID_PATTERN } from '../lib/assets/assetUrl';
+import { contentHref } from '../lib/contentFrame';
 
 export type CutPreview =
   | { readonly kind: 'image'; readonly asset: string }
@@ -27,7 +28,7 @@ export type CutPreview =
   | { readonly kind: 'youtube'; readonly videoId: string };
 
 export type CutTarget =
-  | { readonly kind: 'scene'; readonly sceneId: string }
+  | { readonly kind: 'content'; readonly contentId: string }
   | { readonly kind: 'youtube'; readonly videoId: string }
   | { readonly kind: 'url'; readonly href: string };
 
@@ -68,8 +69,8 @@ function readPreview(value: unknown, where: string): CutPreview {
 }
 
 function readTarget(value: unknown, where: string): CutTarget {
-  const [key, text] = onlyKey(value, where, ['scene', 'youtube', 'url']);
-  if (key === 'scene') return { kind: 'scene', sceneId: text };
+  const [key, text] = onlyKey(value, where, ['content', 'youtube', 'url']);
+  if (key === 'content') return { kind: 'content', contentId: text };
   if (key === 'youtube') {
     if (!YOUTUBE_ID.test(text)) throw new Error(`${where}.youtube: 11자 영상 id여야 합니다`);
     return { kind: 'youtube', videoId: text };
@@ -175,8 +176,8 @@ export function titleLineOptions(title: string): string[] {
 /** 컷을 눌렀을 때 갈 주소와 새 탭으로 열지 여부 */
 export function targetLink(target: CutTarget): { href: string; external: boolean } {
   switch (target.kind) {
-    case 'scene':
-      return { href: `?scene=${encodeURIComponent(target.sceneId)}`, external: false };
+    case 'content':
+      return { href: contentHref(target.contentId), external: false };
     case 'youtube':
       return { href: `https://www.youtube.com/watch?v=${target.videoId}`, external: true };
     case 'url':

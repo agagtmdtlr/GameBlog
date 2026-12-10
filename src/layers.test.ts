@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * 계층 규칙 (`docs/rules/world.md`의 "구조"):
- * - `engine/`은 `content/`를 가져오지 않는다.
+ * - `runtime/`은 `content/`를 가져오지 않는다.
  * - 실행 틀의 상태 코드(놀이 상태, 프레임 진행, 조작 읽기, 고정 간격·박자)와 시뮬레이션 모듈(`lib/`의 수학·충돌·캐릭터·카메라·텔레비전 모양)은
  *   DOM과 three.js를 쓰지 않는다 (테스트에서 그대로 돈다).
- * - three.js는 `engine/render/`, `engine/app.ts`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠의 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 가져온다.
+ * - three.js는 `runtime/render/`, `runtime/app.ts`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠의 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 가져온다.
  * - 콘텐츠끼리는 서로 가져오지 않는다. 함께 쓰는 것은 모듈(`lib/`)로 올린다 (`content/common/`은 2026-12-10에 없앴다).
  * - 메인 페이지(`home/`)는 엔진과 콘텐츠를 가져오지 않는다. 씬은 id로만 가리킨다.
  * - 여러 곳이 함께 쓰는 기능과 모듈(`lib/`)은 엔진, 콘텐츠, 메인 페이지를 가져오지 않는다. 엔진에서는 실행 틀과의 약속 타입
- *   (`engine/frame.ts`, `engine/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
+ *   (`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
  * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
  *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다. 배치 앱(`layout/main.ts`)도 편집기를 가져온다.
  * - 배치 앱(`layout/`, 개발 전용)은 `lib/`, 편집기, 콘텐츠의 등록부 파일(`.../objects.ts`)만 가져오고 (결정 L7), 아무도 배치 앱을 가져오지 않는다.
@@ -32,10 +32,10 @@ function resolve(file: string, spec: string): string {
 const LIL_GUI = 'three/addons/libs/lil-gui.module.min.js';
 const THREE_ALLOWED = (file: string, spec: string) =>
   (file.startsWith('./editor/') && spec === LIL_GUI) ||
-  file.startsWith('./engine/render/') || file === './engine/app.ts' || file.startsWith('./lib/shading/') || /\/graphics\//.test(file) || /Graphics\.ts$/.test(file);
+  file.startsWith('./runtime/render/') || file === './runtime/app.ts' || file.startsWith('./lib/shading/') || /\/graphics\//.test(file) || /Graphics\.ts$/.test(file);
 
 /** `lib/`이 타입만 가져올 수 있는 실행 틀의 약속 파일 */
-const CONTRACT_TYPES = ['./engine/frame', './engine/content'];
+const CONTRACT_TYPES = ['./runtime/frame', './runtime/content'];
 
 /** `import type { … } from '…'`로 가져오는 경로 */
 const typeImports = (source: string): string[] =>
@@ -51,7 +51,7 @@ describe('계층 규칙', () => {
   });
 
   it('엔진은 콘텐츠를 가져오지 않는다', () => {
-    for (const [file, source] of files.filter(([f]) => f.startsWith('./engine/'))) {
+    for (const [file, source] of files.filter(([f]) => f.startsWith('./runtime/'))) {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/content\//);
       }
@@ -62,8 +62,8 @@ describe('계층 규칙', () => {
     const STATE_MODULES = ['./lib/math/', './lib/physics/', './lib/character/', './lib/camera/', './lib/tv/tvShape.ts'];
     const stateFiles = files.filter(
       ([f]) =>
-        ['./engine/session.ts', './engine/loop.ts', './engine/controls/walkFly.ts'].includes(f) ||
-        f.startsWith('./engine/physics/') ||
+        ['./runtime/session.ts', './runtime/loop.ts', './runtime/controls/walkFly.ts'].includes(f) ||
+        f.startsWith('./runtime/physics/') ||
         STATE_MODULES.some((m) => f.startsWith(m)),
     );
     expect(stateFiles.length).toBeGreaterThanOrEqual(14);

@@ -4,13 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { activeWorktrees, askChoice, editChoices, layoutAppContents, layoutChoices, newTopic, parseWorktrees, placeChoices } from './menu.mjs';
 
 const contents = [
-  { title: '행성 산책', open: { scene: 'planet' } },
+  { title: '행성 산책', open: { content: 'planet' } },
   { title: '안 열리는 것' },
-  { title: '타워 뱀', open: { game: 'tower-snake' } },
+  { title: '영상', open: { youtube: 'abcdefghijk' } },
+  { title: '타워 뱀', open: { content: 'tower-snake' } },
 ];
 
 describe('실행기 고르기 메뉴', () => {
-  it('편집기 콘텐츠는 메인 페이지 + 씬·미니 게임', () => {
+  it('편집기 콘텐츠는 메인 페이지 + 이 사이트 콘텐츠 (영상·바깥 주소는 뺀다)', () => {
     expect(editChoices(contents)).toEqual([
       { id: 'home', label: '메인 페이지' },
       { id: 'planet', label: '행성 산책' },

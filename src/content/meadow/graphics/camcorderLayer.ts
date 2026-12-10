@@ -18,8 +18,8 @@ import {
 } from 'three';
 import camcorderVert from '../shaders/camcorder.vert?raw';
 import camcorderFrag from '../shaders/camcorder.frag?raw';
-import type { CameraView, Environment } from '../../../engine/frame';
-import type { RenderLayer } from '../../../engine/render/graphics';
+import type { CameraView, Environment } from '../../../runtime/frame';
+import type { RenderLayer } from '../../../runtime/render/graphics';
 import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn, type HudText } from '../objects/camcorder';
 
 /** 글자 아틀라스 크기와 칸 (캔버스 픽셀, 왼쪽 위 원점 `[x, y, 폭, 높이]`). 칸의 가로세로 비는 화면 칸(`hudTextRects`)과 같다. */

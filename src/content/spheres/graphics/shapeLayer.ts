@@ -19,8 +19,8 @@ import {
 } from 'three';
 import shapeVert from '../shaders/shape.vert?raw';
 import shapeFrag from '../shaders/shape.frag?raw';
-import type { CameraView, Environment } from '../../../engine/frame';
-import type { RenderLayer } from '../../../engine/render/graphics';
+import type { CameraView, Environment } from '../../../runtime/frame';
+import type { RenderLayer } from '../../../runtime/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import { MESH_SHAPE_KINDS, type ShapeKind, type SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';

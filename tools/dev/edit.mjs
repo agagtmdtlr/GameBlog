@@ -1,7 +1,7 @@
 // 편집기 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--view] [--no-open]
 // (docs/analysis/tuningEditor.md "실행하기", docs/analysis/environments.md)
 // 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 ① 콘텐츠 ② 작업 자리(원래 폴더에서 --topic·--view가 없을 때)를 고른다.
-// 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 브라우저에 콘텐츠 편집기 주소(`?scene=<id>&edit`)를 연다.
+// 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 브라우저에 콘텐츠 편집기 주소(`?content=<id>&edit`)를 연다.
 //   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 tuning.json에.
 //   - 원래 폴더에서 --topic <주제>: 워크트리 `feature/<주제>`를 만들거나(있으면 그대로) 그 워크트리에서 위와 같이.
 //   - 원래 폴더에서 --view(또는 메뉴의 "보기만", 메뉴 없이 --topic 없음): 원래 폴더 서버(포트 25173)로 보기만 한다 (저장은 M9로 거절).
@@ -44,13 +44,13 @@ export function parseArgs(argv) {
 /** contents.json의 `open`에서 편집기 주소의 쿼리를 만든다. id가 없으면 고를 수 있는 이름과 함께 멈춘다 */
 export function editQuery(contents, id) {
   if (id === HOME_ID) return '?edit';
-  const entries = contents.map((content) => content.open).filter((open) => open?.scene);
-  const found = entries.find((open) => open.scene === id);
+  const entries = contents.map((content) => content.open).filter((open) => open?.content);
+  const found = entries.find((open) => open.content === id);
   if (!found) {
-    const ids = [HOME_ID, ...entries.map((open) => open.scene)];
+    const ids = [HOME_ID, ...entries.map((open) => open.content)];
     fail(`모르는 콘텐츠: ${id}. 고를 수 있는 이름: ${ids.join(', ')}`);
   }
-  return `?scene=${found.scene}&edit`;
+  return `?content=${found.content}&edit`;
 }
 
 export const editUrl = (port, query) => `http://localhost:${port}/${query}`;

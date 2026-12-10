@@ -4,7 +4,7 @@
 
 씬(`content/`), 미니 게임(`games/`), 메인 페이지(`home/`)를 서로 다른 실행 틀로 나눈 지금 구조를, **하나의 실시간 실행 틀 위에 그래픽 공간·조작·상호작용·시뮬레이션·길잡이 모듈을 조합해 콘텐츠를 만드는 구조**로 바꾸는 계획이다.
 
-- **상태:** 진행 중. 결정 R1~R7을 모두 정했다 (2026-12-10 사용자, R3은 같은 날 "지운다"로 바꿈). 단계 1(미니 게임 계층 걷기), 단계 2(실행 틀 일반화), 단계 3(쓰지 않는 그리기 경로 걷기), 단계 4(공용 콘텐츠를 모듈로)를 했다. 단계 3은 로컬 화면 확인이 남았다. 단계 2·3의 결과는 아래 "단계 2에서 한 것", "단계 3에서 한 것"과 [analysis/architecture.md](../analysis/architecture.md) "실행 틀과 콘텐츠의 약속"에 있다.
+- **상태:** 진행 중. 결정 R1~R7을 모두 정했다 (2026-12-10 사용자, R3은 같은 날 "지운다"로 바꿈). 단계 1(미니 게임 계층 걷기), 단계 2(실행 틀 일반화), 단계 3(쓰지 않는 그리기 경로 걷기), 단계 4(공용 콘텐츠를 모듈로), 단계 5(이름·주소)를 했다. 단계 3은 로컬 화면 확인이 남았다. 단계 2·3의 결과는 아래 "단계 2에서 한 것", "단계 3에서 한 것"과 [analysis/architecture.md](../analysis/architecture.md) "실행 틀과 콘텐츠의 약속"에 있다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조" (이 계획이 확정되면 그 절을 고친다), [rules/threejs.md](../rules/threejs.md)
 - **지금 구조:** [analysis/architecture.md](../analysis/architecture.md), 메인 페이지 [analysis/home.md](../analysis/home.md), 지운 게임 [analysis/removedContents.md](../analysis/removedContents.md)
 
@@ -132,7 +132,7 @@ interface ContentInstance {
 | 2. 실행 틀 일반화 (2026-12-10 함) | `App`에서 조작을 뗀다: 시계(`FixedStepper` 간격 설정, `Ticker`), 놀이 상태 기계(`over` 포함), 원시 입력과 걷기·나는 조작 모듈, 시작·멈춤 화면 모듈. 콘텐츠 약속을 `ContentDefinition`·`ContentInstance`로 바꾸고 씬 넷을 옮긴다 | `engine/app.ts`, `engine/scene.ts`, `engine/input.ts`, `engine/ui/`, 씬 넷 `index.ts` | 시계·상태·조작 단위 테스트(DOM 없이), 씬 넷의 이동·시점·멈춤 손 확인 |
 | 3. 쓰지 않는 그리기 경로 걷기 (R3, 2026-12-10 함, 로컬 화면 확인 남음) | 아무도 쓰지 않는 엔진 그리기 경로를 지운다: 툰 그리기 목록(`FrameData.items`·`DrawItem`·메시 풀·툰 셰이더), 엔진 그림자 패스, 빌보드, CPU 스키닝, 영상 화면, 캐릭터 오클루전, 이것만 쓰는 `Graphics` 함수(`defineMesh`·`defineSkinnedMesh`·`defineShader`·빌보드 두 함수·영상 두 함수)와 정점 속성 추상화. 남는 것: 층·후처리·하늘 상자·`canvas`·`viewProjection`, 콘텐츠의 `render`는 카메라·빛만. 지운 커밋과 되살리는 길을 분석 문서에 남긴다. 아래 "단계 3 전에 정한 것"대로 한다 | `engine/render/`, 씬 넷 `index.ts` | 씬마다 바꾸기 전과 같은 장면, `gl.getError()` 0 |
 | 4. 공용 콘텐츠를 모듈로 (2026-12-10 함) | `content/common/`(나는 카메라, 캐릭터, 텔레비전)을 `lib/` 모듈로 올린다 | `content/common/`, 쓰는 씬 | 이동·캐릭터 테스트 |
-| 5. 주소·폴더·이름 | `engine/` → `runtime/`. 주소 `?content=<id>` 하나 (옛 `?scene=`은 바꿔 씀), `contents.json`의 `open`은 `{ "content": "<id>" }`. 등록부 id 겹침 테스트. 주소를 읽는 곳을 모두 고친다 | `main.ts`, `lib/contentFrame`, `home/contentFrame.ts`, `home/comicContents.ts`, `editor/state.ts`, `tools/dev/edit.mjs`, `contents.json`, `layers.test.ts` | 전체 `npm test`, 빌드, 모든 콘텐츠를 새·옛 주소로 열기 |
+| 5. 주소·폴더·이름 (2026-12-10 함) | `engine/` → `runtime/`. 주소 `?content=<id>` 하나 (옛 `?scene=`은 바꿔 씀), `contents.json`의 `open`은 `{ "content": "<id>" }`. 등록부 id 겹침 테스트. 주소를 읽는 곳을 모두 고친다 | `main.ts`, `lib/contentFrame`, `home/contentFrame.ts`, `home/comicContents.ts`, `editor/state.ts`, `tools/dev/edit.mjs`, `contents.json`, `layers.test.ts` | 전체 `npm test`, 빌드, 모든 콘텐츠를 새·옛 주소로 열기 |
 | 6. 메인 페이지를 콘텐츠로 | `home/`을 콘텐츠 `home`으로: 휴대용 게임기 고리·입력·멈춤을 실행 틀로, 링크 지도·돌아가기·콘텐츠 틀을 길잡이 모듈로. 숨긴 보기는 R7대로 | `home/`, `lib/contentFrame/`, `engine/ui/overlay.ts`의 `#screen-home` | 메인에서 콘텐츠 열고 돌아오기(노이즈 전환), 액정 고르기·버튼·밀기, 덮인 동안 멈춤 |
 | 7. 문서 | 분석 문서를 새 구조로 고치고 이 계획서를 지운다 (결정은 분석 문서 "결정"으로). `removedContents.md`의 되살리기 절차도 새 구조에 맞춘다 (지운 게임은 `ContentDefinition`으로 옮겨야 붙는다) | `analysis/architecture.md`, `rules/world.md` "구조", `analysis/home.md`, `analysis/removedContents.md`, README 두 개, `PROJECT_OVERVIEW.md` | `repo` 테스트(문서 링크) |
 
@@ -149,12 +149,10 @@ interface ContentInstance {
 
 ### 단계 3 전에 정한 것 (2026-12-10 사용자)
 
-R3을 "지운다"로 바꾼 뒤 남은 네 가지를 정했다.
-
-1. **공용 콘텐츠의 그리기 코드:** 단계 3에서 함께 지운다 (캐릭터·텔레비전 메시 등록, 말풍선). 초원이 쓰는 캐릭터 몸·걸음과 텔레비전 모양은 남는다.
-2. **카메라·빛을 받는 곳:** 콘텐츠의 `render(alpha)`는 `{ camera, environment }`만 돌려준다 (층 `RenderLayer.update`가 받는 꼴). `Environment`에서 엔진 툰 렌더러만 읽던 `moonColor`, `nightAmbient`, `shadowRadius`, `shadowCenter`, `worldCenter`를 뺀다 (단계 2 뒤 확인: `lib/`·`content/`의 층은 이 다섯을 읽지 않고, 씬 넷이 값을 넣기만 한다). 층이 쓰는 것은 `lightDirection`, `lightColor`, `skyColor`, `groundColor`, `background`, `fog`다.
-3. **`render`가 없는 콘텐츠의 화면:** 지금처럼 둔다 (그리지 않아 마지막 그림이 남음). 지금 `render` 없는 콘텐츠가 없고, 실제로 생기는 단계 6(메인 페이지)에서 정한다.
-4. **확인 자리:** 로컬 세션에서 본다. 구현은 클라우드에서 해도 되지만 PR에 "로컬 화면 확인 필요"를 적고, 씬 넷(Sponza 모델 포함)을 실제 기기에서 바꾸기 전과 같은 장면인지, `gl.getError()` 0인지 견준다.
+1. **공용 콘텐츠의 그리기 코드:** 단계 3에서 함께 지운다. 초원이 쓰는 캐릭터 몸·걸음과 텔레비전 모양은 남는다.
+2. **카메라·빛을 받는 곳:** `render(alpha)`는 `{ camera, environment }`만 돌려준다. `Environment`에서 툰 렌더러만 읽던 `moonColor`, `nightAmbient`, `shadowRadius`, `shadowCenter`, `worldCenter`를 뺀다.
+3. **`render`가 없는 콘텐츠의 화면:** 지금처럼 둔다 (마지막 그림이 남음). 단계 6(메인 페이지)에서 정한다.
+4. **확인 자리:** 로컬 세션에서 본다. 클라우드 PR에는 "로컬 화면 확인 필요"를 적고, 씬 넷(Sponza 모델 포함)을 바꾸기 전과 견주고 `gl.getError()` 0을 본다.
 
 ### 단계 3에서 한 것 (2026-12-10)
 
@@ -165,6 +163,10 @@ R3을 "지운다"로 바꾼 뒤 남은 네 가지를 정했다.
 ### 단계 4에서 한 것 (2026-12-10)
 
 `content/common/`을 `lib/camera/`·`lib/character/`·`lib/tv/`로 옮기고 없앴다. 함께 수학·난수는 `lib/math/`, 충돌은 `lib/physics/`로. 계층 규칙은 "`lib/`은 약속 타입(`engine/frame`, `engine/content`)만 `import type`"으로 고쳤다. 조작·화면 모듈은 `input.ts`·`session.ts`·`ui/screenCard.ts`에 기대어 엔진에 두고 단계 5에서 정한다. 자세한 것은 [analysis/architecture.md](../analysis/architecture.md) "계층".
+
+### 단계 5에서 한 것 (2026-12-10)
+
+`src/engine/` → `src/runtime/`. 주소는 `?content=<id>` 하나, 읽기·만들기는 `lib/contentFrame`에 모았다. 옛 `?scene=`은 같은 id로 읽고 `main.ts`가 주소창을 `replaceState`로 고치며, `?game=`은 지운다. `contents.json`의 `open`은 `{ "content": "<id>" }`, 등록부 id 테스트는 `content/index.test.ts`. [analysis/architecture.md](../analysis/architecture.md) "주소". 조작·화면 모듈은 `runtime/` 안에 그대로 둔다.
 
 ### 단계 2 뒤에 남은 것
 

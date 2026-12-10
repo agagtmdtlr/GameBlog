@@ -37,7 +37,7 @@ export function defineTuning<const P extends ShaderPages>(content: string, file:
   return tuning;
 }
 
-/** 콘텐츠 id(`?scene=` 값, 메인 페이지는 `home`)로 튜닝을 찾는다. */
+/** 콘텐츠 id(`?content=` 값, 메인 페이지는 `home`)로 튜닝을 찾는다. */
 export const findTuning = (content: string): Tuning | undefined => registry.get(content);
 
 /** 등록된 튜닝 전부 (등록한 순서) */

@@ -35,7 +35,7 @@
 
 ## 공용 셰이더 엔진 안
 
-- `lib/shading/`은 `engine/`, `content/`, `home/`을 가져오지 않는다. 누구나 가져올 수 있고, three.js를 가져와도 된다 (`src/layers.test.ts`).
+- `lib/shading/`은 `runtime/`, `content/`, `home/`을 가져오지 않는다. 누구나 가져올 수 있고, three.js를 가져와도 된다 (`src/layers.test.ts`).
 - 조각(`chunks/`)은 함수만 담는다. uniform·속성·출력을 선언하지 않아서 `ShaderMaterial`과 `RawShaderMaterial` 어디에나 넣을 수 있다. `instancing` 조각만 three.js `ShaderMaterial`이 선언하는 `modelMatrix`, `instanceMatrix`, `instanceColor`를 읽는다.
 - 스타일 재질의 uniform은 셰이더가 선언한 uniform과 같아야 한다. 테스트가 검사한다.
 - 스타일마다 색공간을 밝힌다. 툰·외곽선은 sRGB 값을 그대로 받아 그대로 내고(게임 방식), PBR은 선형 RGB로 받아 ACES 톤 매핑과 sRGB 변환을 해서 낸다(엔진 방식).
