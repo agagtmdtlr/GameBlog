@@ -10,7 +10,7 @@ import {
   scale,
   sub,
   type Vec3,
-} from '../../engine/math';
+} from '../../lib/math/math';
 
 /**
  * 1인칭 카메라 값 (2026-11-29 사용자 요청, 3인칭 궤도 카메라와 캐릭터 모델을 대체).

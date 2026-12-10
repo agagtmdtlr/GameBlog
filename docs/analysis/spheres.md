@@ -20,7 +20,7 @@
 |---|---|
 | `index.ts` | 씬 정의, 조명(`spheresEnvironment`), 배치 튜닝을 바꾸면 다시 뿌리기 |
 | `field.ts` | 튜닝 값 → 배치 값(`fieldSpec`), 구·메시 모양 나누기(`splitField`). 홀로그램 들판과 함께 쓴다 |
-| `../common/flyCamera.ts` | 나는 카메라, `FLY`(빠르기, Shift 배수 `boost`, 가속, 감도, 가까운 면). W·S 바라보는 쪽, A·D 옆, E·Q 곧장 위·아래 (2026-12-05). Sponza 씬과 함께 쓰고 씬마다 값을 바꿀 수 있다 (2026-12-05 공용으로 옮김) |
+| `lib/camera/flyCamera.ts` | 나는 카메라, `FLY`(빠르기, Shift 배수 `boost`, 가속, 감도, 가까운 면). W·S 바라보는 쪽, A·D 옆, E·Q 곧장 위·아래 (2026-12-05). Sponza 씬과 함께 쓰고 씬마다 값을 바꿀 수 있다 (2026-12-05 공용으로 옮김) |
 | `objects/sphereField.ts` | 모양 목록(`SHAPE_KINDS`, 0이 구), 뿌리기(`buildSphereField`: 감싸는 구·모양·자세·색과 도는 빠르기), 구와 메시 모양 나누기(`pickField`). 같은 값이면 같은 배치 |
 | `objects/materials.ts` | 재질 목록(`FIELD_MATERIALS`: 공용 프리셋, 무리 색 몫 `tint`, 프리셋 색이 우주 배경에서 바래 보이면 쓰는 `base`), 셰이더 재질 표(`materialTable`), 비중으로 고르기(`materialPicker`). 재질은 배치와 다른 난수 줄을 써서 비중을 바꿔도 개체 자리·모양은 그대로다 |
 | `shaders/material.glsl`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 재질 음영 `shadeFieldMaterial`(툰 또는 공용 PBR + 공용 절차 무늬)과 그 uniform. `FIELD_MATERIAL_COUNT`는 `FIELD_MATERIALS` 수와 같아야 한다(층을 만들 때 검사). 층은 음영 갈래 `FieldLook`(조각 원문·uniform·프레임마다 값)을 받고, 기본이 이 재질(`FIELD_MATERIAL_LOOK`)이다 |

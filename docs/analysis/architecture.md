@@ -8,7 +8,7 @@
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
-git log --oneline bad8369..HEAD -- src/engine/frame.ts src/engine/content.ts src/engine/app.ts src/engine/loop.ts src/engine/session.ts src/engine/controls src/engine/ui src/engine/render/graphics.ts src/engine/render/renderer.ts src/content/index.ts src/layers.test.ts
+git log --oneline bad8369..HEAD -- src/lib/camera src/lib/character src/lib/tv src/engine/frame.ts src/engine/content.ts src/engine/app.ts src/engine/loop.ts src/engine/session.ts src/engine/controls src/engine/ui src/engine/render/graphics.ts src/engine/render/renderer.ts src/content/index.ts src/layers.test.ts
 ```
 
 엔진을 쓰지 않던 미니 게임 계층(`src/games/`, `?game=`)은 2026-12-10에 걷었다. 아래 "걷은 미니 게임 계층"을 본다. 씬·메인 페이지를 실행 틀 하나와 모듈 조합으로 합치는 일은 [plans/contentRuntime.md](../plans/contentRuntime.md)에서 진행 중이다.
@@ -21,18 +21,21 @@ git log --oneline bad8369..HEAD -- src/engine/frame.ts src/engine/content.ts src
 
 ```
 main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (ContentDefinition)
-   │                                             │ 고른 모듈: engine/controls/ (걷기·나는 조작), engine/ui/playScreen.ts (시작·멈춤 화면)
+   │                                             │ 고른 모듈: engine/controls/ (걷기·나는 조작), engine/ui/playScreen.ts (시작·멈춤 화면),
+   │                                             │            lib/camera/, lib/character/, lib/tv/, lib/physics/, lib/math/ …
    └── engine/app.ts (실행 틀) ── engine/loop.ts (프레임 진행), engine/session.ts (놀이 상태),
                                   engine/input.ts (원시 입력), engine/render/renderer.ts (Graphics 구현)
 ```
 
 | 계층 | 폴더 | 담는 것 | 모르는 것 |
 |---|---|---|---|
-| 코어 엔진 (실행 틀) | `src/engine/` | 실행 틀(`app.ts`)과 프레임 진행(`loop.ts`), 놀이 상태(`session.ts`), 실행 틀·콘텐츠 약속(`content.ts`), 카메라·빛 타입(`frame.ts`), 렌더러(`render/`: 배경·층·후처리), 원시 입력(`input.ts`), 수학·난수(`math.ts`, `random.ts`), 충돌과 고정 간격·박자(`physics/`), 실패 안내(`ui/notice.ts`). 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) | 어떤 씬이 있는지, 무엇을 어떻게 그리는지, 어떤 조작을 쓰는지 |
-| 공용 콘텐츠 | `src/content/common/` | 여러 씬이 쓰는 월드 오브젝트: 캐릭터 몸체·걸음·애니메이션·NPC(`character/`), 텔레비전 모양과 부품 지오메트리(`tv/`), 중력 없이 나는 카메라(`flyCamera.ts`) | 특정 씬 |
+| 코어 엔진 (실행 틀) | `src/engine/` | 실행 틀(`app.ts`)과 프레임 진행(`loop.ts`), 놀이 상태(`session.ts`), 실행 틀·콘텐츠 약속(`content.ts`), 카메라·빛 타입(`frame.ts`), 렌더러(`render/`: 배경·층·후처리), 원시 입력(`input.ts`), 고정 간격·박자(`physics/`), 실패 안내(`ui/notice.ts`). 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) | 어떤 씬이 있는지, 무엇을 어떻게 그리는지, 어떤 조작을 쓰는지 |
+| 모듈 | `src/lib/` | 콘텐츠가 골라 쓰는 것: 나는 카메라(`camera/`), 캐릭터 몸체·걸음·애니메이션·NPC(`character/`), 텔레비전 모양과 부품 지오메트리(`tv/`), 벡터·행렬·난수(`math/`), 충돌(`physics/`), 그 밖의 공용 기능(셰이더, 튜닝, 기록 …) | 실행 틀 안(약속 타입만 `import type`), 콘텐츠, 메인 페이지 |
 | 씬 | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층(`graphics/`), GLSL(`shaders/`), 배치 파일(`layout.json`, `lib/sceneObjects`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
 
-`src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 씬 ↔ 씬 금지, 공용 → 씬 금지)과 three.js를 가져오는 곳을 검사한다.
+`src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 콘텐츠 ↔ 콘텐츠 금지, `lib/` → 엔진은 약속 타입 `engine/frame`·`engine/content`의 `import type`만)과 three.js를 가져오는 곳, 상태 코드와 시뮬레이션 모듈에 DOM·three.js가 없는지를 검사한다.
+
+**공용 콘텐츠를 모듈로 (2026-12-10, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 4):** `content/common/`(나는 카메라, 캐릭터, 텔레비전)을 `lib/camera/`·`lib/character/`·`lib/tv/`로 옮기고 `content/common/`을 없앴다. 이들이 기대던 `engine/math.ts`·`engine/random.ts`는 `lib/math/`로, `engine/physics/collision.ts`는 `lib/physics/`로 함께 옮겼다 (`lib/`은 엔진을 가져올 수 없어서). 실행 틀의 시계(`physics/fixedStepper.ts`, `ticker.ts`)는 엔진에 남는다. 나는 카메라가 돌려주는 `CameraView`는 약속 타입이라 `import type`으로 가져온다.
 
 ## 실행 틀과 콘텐츠의 약속
 
@@ -97,7 +100,7 @@ main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (Conten
 | CPU 스키닝 | `engine/skinning.ts` |
 | 캔버스 구멍과 YouTube 영상 화면 (`#video-layer`) | `engine/render/videoScreenLayer.ts`, `style.css`·`editor/editor.css` |
 | 캐릭터 오클루전 (`FrameData.occluder`) | `engine/frame.ts` |
-| 정점 속성 추상화 (`GeometryData`·`VertexLayout`)와 지오메트리 도우미 | `engine/vertex.ts`, `engine/meshData.ts`, `engine/render/geometry.ts` (`mergeParts`만 `content/common/tv/tvGraphics.ts`로 옮김) |
+| 정점 속성 추상화 (`GeometryData`·`VertexLayout`)와 지오메트리 도우미 | `engine/vertex.ts`, `engine/meshData.ts`, `engine/render/geometry.ts` (`mergeParts`만 텔레비전 부품 쪽으로 옮김, 지금 `lib/tv/tvGraphics.ts`) |
 | `Graphics`의 `defineMesh`·`defineSkinnedMesh`·`defineShader`·`setBillboardImages`·`loadBillboardImage`·`addVideoScreen`·`moveVideoScreen` | `engine/render/graphics.ts` |
 | `Environment`의 `moonColor`·`nightAmbient`·`shadowRadius`·`shadowCenter`·`worldCenter` (툰 렌더러만 읽음) | `engine/frame.ts`, 씬 넷 |
 | 공용 콘텐츠의 그리기: 캐릭터(`characterDrawItems`·`defineCharacterMeshes`·`bodyShape.ts`), 텔레비전 메시 등록(`defineTvMeshes`), 말풍선(`speechBubble.ts`) | `content/common/` |
@@ -107,7 +110,7 @@ main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (Conten
 
 ## 초원 씬 (`content/meadow/`)
 
-바람 부는 넓은 초원. 캐릭터와 카메라는 공용(`content/common/`)을 쓰고, 땅은 반지름 4000인 구의 꼭대기다. 잔디는 `RenderLayer`로 그린다. 자세한 것은 [meadow.md](meadow.md)에 있다.
+바람 부는 넓은 초원. 캐릭터 몸과 텔레비전 모양은 모듈(`lib/character/`, `lib/tv/`)을 쓰고, 땅은 반지름 4000인 구의 꼭대기다. 잔디는 `RenderLayer`로 그린다. 자세한 것은 [meadow.md](meadow.md)에 있다.
 
 ## 구체 들판 씬 (`content/spheres/`)
 
@@ -115,7 +118,7 @@ main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (Conten
 
 ## Sponza 씬 (`content/sponza/`)
 
-Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판과 같은 공용 나는 카메라(`content/common/flyCamera.ts`)를 쓰고, 모델·그림자·하늘 가림은 `RenderLayer` 하나가 그린다. 자세한 것은 [sponza.md](sponza.md)에 있다.
+Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판과 같은 나는 카메라 모듈(`lib/camera/flyCamera.ts`)를 쓰고, 모델·그림자·하늘 가림은 `RenderLayer` 하나가 그린다. 자세한 것은 [sponza.md](sponza.md)에 있다.
 
 ## 걷은 미니 게임 계층 (2026-12-10)
 
@@ -132,7 +135,7 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 4. 새 셰이더를 쓰기 전에 공용 셰이더 엔진(`lib/shading/`, [shading.md](shading.md))의 스타일·조각으로 되는지 본다. 씬에만 맞는 셰이더는 `content/<씬>/shaders/`에 두고 `graphics/`의 `RenderLayer`에서 쓴다.
 5. `src/content/index.ts`의 `CONTENTS`에 더한다. 첫째는 `?scene=`의 id를 찾지 못했을 때 쓰는 씬이다.
 6. 메인 페이지에서 들어가게 하려면 `src/home/contents.json`의 빈 컷에 `"open": { "scene": "<id>" }`와 미리 보기를 넣는다.
-7. 다른 씬과 함께 쓸 것이 생기면 `content/common/`으로 옮긴다.
+7. 다른 콘텐츠와 함께 쓸 것이 생기면 `lib/`의 모듈로 올린다. 모듈은 DOM·three.js 없는 상태 코드와 `*Graphics.ts`·`graphics/`의 그리기를 나눈다.
 
 ## 실행 틀 일반화 확인 (2026-12-10)
 

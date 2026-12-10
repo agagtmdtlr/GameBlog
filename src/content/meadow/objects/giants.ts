@@ -1,4 +1,4 @@
-import { add, cross, normalize, scale, sub, type Vec3 } from '../../../engine/math';
+import { add, cross, normalize, scale, sub, type Vec3 } from '../../../lib/math/math';
 import { MEADOW_CENTER, meadowPoint } from './meadowTerrain';
 
 /**

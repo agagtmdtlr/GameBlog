@@ -1,7 +1,7 @@
 import { type IUniform, Vector2, Vector3, Vector4 } from 'three';
 import materialGlsl from '../shaders/material.glsl?raw';
 import type { Environment } from '../../../engine/frame';
-import { normalize } from '../../../engine/math';
+import { normalize } from '../../../lib/math/math';
 import { resolveShading } from '../../../lib/shading';
 import { FIELD_MATERIALS, materialTable } from '../objects/materials';
 import { TUNED } from '../tuning';

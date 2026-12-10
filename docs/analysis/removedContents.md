@@ -33,7 +33,7 @@ git checkout 492373c -- src/games/chess          # 코드 되살리기
 
 함께 지운 것: 우주인 스티커 리소스 `astronaut-sticker`·원본 `astronaut-source`와 만드는 스크립트 `tools/sticker/`(행성만 씀), 미리 보기 그림 `preview/planet`·`coloring`·`2048`·`snake`·`chess`·`tower-snake`의 목록 항목.
 
-남긴 공용 모듈: 캐릭터(`content/common/character/`, 초원이 몸을 씀), 기록장(`lib/save/`). 함께 남겼던 게임 뼈대(`lib/gameShell/`)와 빈 미니 게임 계층은 2026-12-10에 걷었다.
+남긴 공용 모듈: 캐릭터(지금 `lib/character/`, 초원이 몸을 씀), 기록장(`lib/save/`). 함께 남겼던 게임 뼈대(`lib/gameShell/`)와 빈 미니 게임 계층은 2026-12-10에 걷었다.
 
 ## 행성 산책
 

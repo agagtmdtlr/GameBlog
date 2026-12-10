@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mat4LookAt, mat4Multiply, mat4Perspective } from '../../engine/math';
+import { mat4LookAt, mat4Multiply, mat4Perspective } from '../math/math';
 import { ChunkGrid, Containment, Frustum, VisibleRanges } from '.';
 
 /** 원점에서 -Z를 보는 90도 카메라 (가까운 면 1, 먼 면 100) */

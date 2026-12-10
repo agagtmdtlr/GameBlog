@@ -1,5 +1,5 @@
-import type { Vec3 } from '../../../engine/math';
-import { createRandom } from '../../../engine/random';
+import type { Vec3 } from '../../../lib/math/math';
+import { createRandom } from '../../../lib/math/random';
 import { materialPicker } from './materials';
 
 /**

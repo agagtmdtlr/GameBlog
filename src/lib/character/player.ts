@@ -1,5 +1,5 @@
-import { add, dot, normalize, scale, sub, type Vec3 } from '../../../engine/math';
-import { reflectVelocity, sphereVsGround, sphereVsObstacle, type Ground, type Obstacle } from '../../../engine/physics/collision';
+import { add, dot, normalize, scale, sub, type Vec3 } from '../math/math';
+import { reflectVelocity, sphereVsGround, sphereVsObstacle, type Ground, type Obstacle } from '../physics/collision';
 import { CHARACTER_SCALE } from './walker';
 
 /**

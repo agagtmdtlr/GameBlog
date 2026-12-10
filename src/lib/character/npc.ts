@@ -1,5 +1,5 @@
-import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../../../engine/math';
-import type { Ground, Obstacle } from '../../../engine/physics/collision';
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/math';
+import type { Ground, Obstacle } from '../physics/collision';
 import { PLAYER_RADIUS, Player, type MoveCommand } from './player';
 import { CHARACTER_SCALE, Walker, type WalkerHip } from './walker';
 

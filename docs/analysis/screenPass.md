@@ -29,7 +29,7 @@ git log --oneline 23a0770..HEAD -- src/lib/shading/post src/lib/shading/chunks/s
 | `post/srgbTarget.ts` | `writeSrgbToTargets(root)`, `writeSrgbToTarget(material)`: three.js 내장 재질이 렌더 타깃에도 sRGB 값을 쓰게 고치기 |
 | `chunks/screenPass.glsl` | `screenRead(uv)`, `screenReadLod(uv, lod)`, `screenWrite(c)`, `screenDecode(c)` (조각, `#include <shading/screenPass>`) |
 | `post/passes/<이름>/` | 모듈 하나: `params.ts`(튜닝 조각, GPU 없이 읽음), `<이름>.frag`, `index.ts`(`create<이름>`) |
-| `post/passes/random.ts` | 모듈이 쓰는 고정 시드 난수 `createPassRandom` (`engine/random`과 같은 mulberry32) |
+| `post/passes/random.ts` | 모듈이 쓰는 고정 시드 난수 `createPassRandom` (`lib/math/random`과 같은 mulberry32) |
 | `post/post.test.ts` | 순서 검사, 차례 계산, 재질 머리말·혼합, sRGB 고침, 렌즈 계산, 모듈 성질 |
 
 ## 구조

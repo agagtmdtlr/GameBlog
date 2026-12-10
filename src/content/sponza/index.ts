@@ -2,7 +2,7 @@ import type { Environment } from '../../engine/frame';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../engine/content';
 import { WalkFlyControls } from '../../engine/controls/walkFlyControls';
 import { PlayScreen } from '../../engine/ui/playScreen';
-import { FlyCamera } from '../common/flyCamera';
+import { FlyCamera } from '../../lib/camera/flyCamera';
 import { skyFaces } from './graphics/skyFaces';
 import { SponzaLayer } from './graphics/sponzaLayer';
 import { SPONZA_TUNING, TUNED } from './tuning';

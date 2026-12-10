@@ -1,5 +1,5 @@
 import type { CameraView } from '../../../engine/frame';
-import { mat4LookAt, mat4Multiply, mat4Perspective } from '../../../engine/math';
+import { mat4LookAt, mat4Multiply, mat4Perspective } from '../../../lib/math/math';
 
 /** 한 프레임의 컬링 결과 (개발 콘솔 `__content.spheres.stats`, `__content.shapes.stats`) */
 export interface CullStats {

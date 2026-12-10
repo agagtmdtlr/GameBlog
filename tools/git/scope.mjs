@@ -12,7 +12,7 @@ export function areaOf(file, { contents }) {
   if (TEST_CONFIG.some((pattern) => pattern.test(file))) return 'config';
   if (file.startsWith('tools/git/')) return 'gitflow';
   const content = /^src\/content\/([^/]+)\//.exec(file);
-  if (content && content[1] !== 'common' && contents.includes(content[1])) return `content:${content[1]}`;
+  if (content && contents.includes(content[1])) return `content:${content[1]}`;
   return 'shared';
 }
 

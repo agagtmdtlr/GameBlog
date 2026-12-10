@@ -13,7 +13,7 @@ describe('바뀐 파일의 테스트 범위', () => {
     // 걷은 미니 게임 폴더는 함께 쓰는 자리로 본다
     expect(areaOf('src/games/snake/index.ts', folders)).toBe('shared');
     expect(areaOf('src/content/meadow/scene.ts', folders)).toBe('content:meadow');
-    expect(areaOf('src/content/common/sky.ts', folders)).toBe('shared');
+    expect(areaOf('src/lib/character/walker.ts', folders)).toBe('shared');
     expect(areaOf('src/engine/loop.ts', folders)).toBe('shared');
     expect(areaOf('CLAUDE.md', folders)).toBe('shared');
     expect(areaOf('tools/git/task.mjs', folders)).toBe('gitflow');

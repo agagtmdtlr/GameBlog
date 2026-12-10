@@ -15,7 +15,7 @@ import lightningVert from '../shaders/lightning.vert?raw';
 import lightningFrag from '../shaders/lightning.frag?raw';
 import lightningGlowVert from '../shaders/lightningGlow.vert?raw';
 import lightningGlowFrag from '../shaders/lightningGlow.frag?raw';
-import type { Vec3 } from '../../../engine/math';
+import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
 import { LIGHTNING, type LightningStrike } from '../objects/lightning';

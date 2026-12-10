@@ -23,7 +23,7 @@
 | 입력 | 처리 |
 |---|---|
 | WASD, 방향키 | `Input.isDown`. 앞뒤와 좌우가 각각 -1~1. 방향키는 페이지 스크롤을 막으려고 기본 동작을 취소한다 |
-| E·Q, Shift | `Controls.rise`(E +1, Q -1)와 `Controls.fast`(Shift). 나는 카메라(`content/common/flyCamera.ts`, 구체 들판·Sponza)만 쓰고 다른 씬은 무시한다 (2026-12-05). 터치에는 아직 없다 |
+| E·Q, Shift | `Controls.rise`(E +1, Q -1)와 `Controls.fast`(Shift). 나는 카메라(`lib/camera/flyCamera.ts`, 구체 들판·Sponza)만 쓰고 다른 씬은 무시한다 (2026-12-05). 터치에는 아직 없다 |
 | 마우스 | 포인터 잠금 중이거나 왼쪽 버튼을 누른 채 움직이면 `lookX/Y`에 쌓는다 |
 | 터치, 캔버스 왼쪽 절반 (개발 편집기를 열면 캔버스가 화면 왼쪽 칸만 차지하므로 화면이 아니라 캔버스 기준, 2026-11-29) | 누른 자리가 원점인 가상 조이스틱. 반지름 `JOYSTICK_RADIUS`(56px), 데드존 12%. `moveAxis`가 길이 1 이하의 아날로그 값을 준다 |
 | 터치, 화면 오른쪽 절반 | 드래그 이동량에 `TOUCH_LOOK_SCALE`(2)를 곱해 `lookX/Y`에 쌓는다 |

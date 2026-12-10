@@ -1,4 +1,4 @@
-import type { Quat, Vec3 } from '../../../engine/math';
+import type { Quat, Vec3 } from '../../../lib/math/math';
 import { meadowPoint } from './meadowTerrain';
 
 /**

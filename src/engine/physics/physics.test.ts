@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reflectVelocity, sphereVsBox, sphereVsSphere, type OrientedBox, type Sphere } from './collision';
+import { reflectVelocity, sphereVsBox, sphereVsSphere, type OrientedBox, type Sphere } from '../../lib/physics/collision';
 import { FixedStepper } from './fixedStepper';
 
 const PLANET: Sphere = { center: [0, 0, 0], radius: 10 };

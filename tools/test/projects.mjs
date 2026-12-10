@@ -9,11 +9,11 @@ const folders = (parent) =>
 
 /**
  * 따로 돌릴 수 있는 콘텐츠 폴더 (`src/content/<이름>/`).
- * `content/common/`은 여러 콘텐츠가 함께 써서 `shared`에 들어간다.
+ * 여러 콘텐츠가 함께 쓰는 모듈은 `lib/`에 있어 `shared`에 들어간다.
  */
 export function contentFolders() {
   return {
-    contents: folders('content').filter((name) => name !== 'common'),
+    contents: folders('content'),
   };
 }
 
