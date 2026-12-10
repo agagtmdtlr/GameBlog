@@ -91,7 +91,7 @@ interface ScreenPass {
 
 ### 쓰는 법
 
-엔진 씬은 `Graphics.setScreenPasses([...])`로 넘긴다 (렌더러가 체인을 돌린다, [threejs.md](threejs.md)). 엔진 밖(메인 페이지, 미니 게임)은 체인을 직접 쓴다.
+엔진 씬은 `Graphics.setScreenPasses([...])`로 넘긴다 (렌더러가 체인을 돌린다, [threejs.md](threejs.md)). 엔진 밖(메인 페이지)은 체인을 직접 쓴다.
 
 ```ts
 writeSrgbToTargets(scene); // 장면을 다 꾸민 뒤

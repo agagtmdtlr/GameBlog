@@ -71,7 +71,7 @@ PS D:\AgentD\GameBlog> npm run edit
 
 ### 셰이더 편집기 (`?edit`)
 
-- **열기:** `npm run edit`이 서버 띄우기와 편집기 열기를 한 번에 한다 (위 "고르기 메뉴"). 원래 폴더에서 보기만이면 25173, 작업 자리면 미리 보기 자리(25180). 콘텐츠 이름은 `src/home/contents.json`의 `open.scene`·`open.game`, 없으면 메인 페이지.
+- **열기:** `npm run edit`이 서버 띄우기와 편집기 열기를 한 번에 한다 (위 "고르기 메뉴"). 원래 폴더에서 보기만이면 25173, 작업 자리면 미리 보기 자리(25180). 콘텐츠 이름은 `src/home/contents.json`의 `open.scene`, 없으면 메인 페이지.
 - **바꾸는 것:** 셰이더·후처리 페이지, 오브젝트 모드의 재질. 배치 앱에 없는 콘텐츠(행성·색칠 놀이)는 오브젝트 모드에서 자리도 바꾼다.
 - **저장:** 저장 단추로 콘텐츠 폴더의 `tuning.json`(배치 값은 `layout.json`)에 쓴다. 개발 서버에만 붙고 배포본에는 들어가지 않는다.
 - **자세히:** [tuningEditor/run.md](tuningEditor/run.md)(열기·저장), [tuningEditor.md](tuningEditor.md)

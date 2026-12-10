@@ -55,7 +55,7 @@ afterAll(() => rmSync(base, { recursive: true, force: true }));
 describe('편집기 저장 파일 가르기', () => {
   it('tuning.json·layout.json만 편집기 저장 파일이다', () => {
     expect(isSaveFile('src/content/meadow/tuning.json')).toBe(true);
-    expect(isSaveFile('src/games/coloring/layout.json')).toBe(true);
+    expect(isSaveFile('src/games/coloring/layout.json')).toBe(false); // 걷은 미니 게임 폴더
     expect(isSaveFile('src/home/handheld/tuning.json')).toBe(true);
     expect(isSaveFile('src/content/meadow/index.ts')).toBe(false);
     expect(isSaveFile('package.json')).toBe(false);

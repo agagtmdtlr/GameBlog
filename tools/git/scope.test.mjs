@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { areaOf, contentsToRefresh, testPlan } from './scope.mjs';
 
-const folders = { games: ['snake', 'game2048'], contents: ['meadow', 'common'] };
+const folders = { contents: ['snake', 'game2048', 'meadow', 'common'] };
 
 describe('바뀐 파일의 테스트 범위', () => {
   it('파일의 자리', () => {
@@ -9,7 +9,9 @@ describe('바뀐 파일의 테스트 범위', () => {
     expect(areaOf('vite.config.ts', folders)).toBe('config');
     expect(areaOf('tools/test/only.mjs', folders)).toBe('config');
     expect(areaOf('package-lock.json', folders)).toBe('config');
-    expect(areaOf('src/games/snake/index.ts', folders)).toBe('game:snake');
+    expect(areaOf('src/content/snake/index.ts', folders)).toBe('content:snake');
+    // 걷은 미니 게임 폴더는 함께 쓰는 자리로 본다
+    expect(areaOf('src/games/snake/index.ts', folders)).toBe('shared');
     expect(areaOf('src/content/meadow/scene.ts', folders)).toBe('content:meadow');
     expect(areaOf('src/content/common/sky.ts', folders)).toBe('shared');
     expect(areaOf('src/engine/loop.ts', folders)).toBe('shared');
@@ -20,21 +22,21 @@ describe('바뀐 파일의 테스트 범위', () => {
   it('테스트 계획', () => {
     expect(testPlan([], folders)).toEqual({ kind: 'none' });
     expect(testPlan(['docs/a.md'], folders)).toEqual({ kind: 'only', names: ['shared'] });
-    expect(testPlan(['src/games/snake/a.ts', 'docs/a.md'], folders)).toEqual({ kind: 'only', names: ['snake'] });
+    expect(testPlan(['src/content/snake/a.ts', 'docs/a.md'], folders)).toEqual({ kind: 'only', names: ['snake'] });
     expect(testPlan(['src/lib/a.ts'], folders)).toEqual({ kind: 'only', names: ['shared'] });
-    expect(testPlan(['src/games/snake/a.ts', 'src/content/meadow/b.ts'], folders)).toEqual({ kind: 'all' });
-    expect(testPlan(['src/games/snake/a.ts', 'vite.config.ts'], folders)).toEqual({ kind: 'all' });
+    expect(testPlan(['src/content/snake/a.ts', 'src/content/meadow/b.ts'], folders)).toEqual({ kind: 'all' });
+    expect(testPlan(['src/content/snake/a.ts', 'vite.config.ts'], folders)).toEqual({ kind: 'all' });
     expect(testPlan(['tools/git/task.mjs', 'tools/assets/cli.mjs', 'docs/a.md'], folders)).toEqual({ kind: 'only', names: ['gitflow', 'shared'] });
-    expect(testPlan(['tools/git/task.mjs', 'src/games/snake/a.ts'], folders)).toEqual({ kind: 'all' });
+    expect(testPlan(['tools/git/task.mjs', 'src/content/snake/a.ts'], folders)).toEqual({ kind: 'all' });
   });
 
   it('updated를 고치지 않은 콘텐츠', () => {
-    const list = (snake, meadow) => ({ contents: [{ open: { game: 'snake' }, updated: snake }, { open: { scene: 'meadow' }, updated: meadow }] });
+    const list = (snake, meadow) => ({ contents: [{ open: { scene: 'snake' }, updated: snake }, { open: { scene: 'meadow' }, updated: meadow }] });
     const idOf = (type, folder) => folder;
-    const files = ['src/games/snake/index.ts', 'src/content/meadow/scene.ts', 'src/games/game2048/board.test.ts', 'docs/a.md'];
+    const files = ['src/content/snake/index.ts', 'src/content/meadow/scene.ts', 'src/content/game2048/board.test.ts', 'docs/a.md'];
     expect(contentsToRefresh(files, folders, { before: list('a', 'b'), after: list('a', 'c'), idOf })).toEqual([{ folder: 'snake', id: 'snake' }]);
     expect(contentsToRefresh(files, folders, { before: list('a', 'b'), after: list('x', 'c'), idOf })).toEqual([]);
-    expect(contentsToRefresh(['src/games/game2048/a.ts'], folders, { before: list('a', 'b'), after: list('a', 'b'), idOf })).toEqual([]);
+    expect(contentsToRefresh(['src/content/game2048/a.ts'], folders, { before: list('a', 'b'), after: list('a', 'b'), idOf })).toEqual([]);
     expect(contentsToRefresh(files, folders, { before: null, after: null, idOf })).toEqual([]);
   });
 });

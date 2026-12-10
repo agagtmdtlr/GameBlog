@@ -252,9 +252,9 @@ function npmRunner(args, cwd) {
   return spawnSync('npm', args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' }).status;
 }
 
-/** 게임·씬 폴더의 id (HEAD의 index.ts에서 처음 나오는 `id: '…'`, 못 찾으면 폴더 이름). type은 'game' | 'content' */
+/** 콘텐츠 폴더의 id (HEAD의 index.ts에서 처음 나오는 `id: '…'`, 못 찾으면 폴더 이름). type은 'content' */
 export function contentIdOf(type, folder, top) {
-  const source = tryGit(['show', `HEAD:src/${type === 'game' ? 'games' : 'content'}/${folder}/index.ts`], top) ?? '';
+  const source = tryGit(['show', `HEAD:src/content/${folder}/index.ts`], top) ?? '';
   return /\bid:\s*['"]([^'"]+)['"]/.exec(source)?.[1] ?? folder;
 }
 

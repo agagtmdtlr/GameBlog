@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { SCENES } from '../content';
-import { GAMES } from '../games';
 import { loadContents, loadCutContents, loadPageTitle, placeContents, targetLink, titleLineOptions, type CutContent } from './comicContents';
 import { COMIC_LAYOUT, insetPolygon, isConvex, MIN_PAGE_ASPECT, naturalAspect, placeCuts, signedArea, type Point } from './comicLayout';
 import contentsData from './contents.json';
@@ -93,7 +92,7 @@ describe('컷 콘텐츠 (contents.json)', () => {
       added,
       updated,
       preview: { kind: 'image', asset: 'preview/a' },
-      open: { kind: 'game', gameId: title },
+      open: { kind: 'scene', sceneId: title },
     });
     const placed = placeContents(
       [
@@ -121,7 +120,6 @@ describe('컷 콘텐츠 (contents.json)', () => {
   it('씬으로 들어가는 컷은 있는 씬을 가리키고, 미리 보기는 리소스 목록에 있는 알맞은 종류다', () => {
     for (const [id, content] of contents) {
       if (content.open.kind === 'scene') expect(SCENES.map((s) => s.id), id).toContain(content.open.sceneId);
-      if (content.open.kind === 'game') expect(GAMES.map((g) => g.id), id).toContain(content.open.gameId);
       if (content.preview.kind !== 'youtube') {
         const entry = assetEntryOf(content.preview.asset);
         expect(entry, `${id}: ${content.preview.asset}`).toBeDefined();
@@ -138,7 +136,6 @@ describe('컷 콘텐츠 (contents.json)', () => {
 
   it('누르면 갈 주소를 만든다', () => {
     expect(targetLink({ kind: 'scene', sceneId: 'planet' })).toEqual({ href: '?scene=planet', external: false });
-    expect(targetLink({ kind: 'game', gameId: 'coloring' })).toEqual({ href: '?game=coloring', external: false });
     expect(targetLink({ kind: 'youtube', videoId: 'aqz-KE-bpKQ' })).toEqual({
       href: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
       external: true,

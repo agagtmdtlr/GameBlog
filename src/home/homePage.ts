@@ -81,7 +81,7 @@ function drawIcon(button: HTMLButtonElement, view: HomeView): void {
 /**
  * 메인 페이지. `VIEW_ORDER`의 보기 가운데 고른 보기를 그리고, 보기가 둘 이상이면 구석의 버튼으로 차례로 바꾼다.
  * 고른 보기는 이 브라우저에 기억해 다음에 열 때 그대로 쓴다. 기억한 보기가 숨긴 보기면 첫 보기(게임기)로 연다.
- * 씬·미니 게임은 콘텐츠 틀(`contentFrame.ts`)에 띄우고 이 페이지는 메모리에 남긴다.
+ * 씬은 콘텐츠 틀(`contentFrame.ts`)에 띄우고 이 페이지는 메모리에 남긴다.
  */
 export function showHomePage(root: HTMLElement): void {
   const button = document.createElement('button');

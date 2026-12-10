@@ -8,7 +8,7 @@ export interface ContentFrameHost {
   resume(): void;
 }
 
-/** 주소에서 콘텐츠 쿼리(`scene`·`game`)를 뺀 메인 페이지 주소 */
+/** 주소에서 콘텐츠 쿼리(`scene`, 걷은 미니 게임의 옛 `game`)를 뺀 메인 페이지 주소 */
 function homeHref(): string {
   const url = new URL(location.href);
   url.searchParams.delete('scene');
@@ -17,7 +17,7 @@ function homeHref(): string {
 }
 
 /**
- * 메인 페이지에서 씬·미니 게임을 열 때 페이지를 옮기지 않고 화면 전체를 덮는 틀(iframe)에 띄운다 (2026-12-08 사용자 요청).
+ * 메인 페이지에서 씬을 열 때 페이지를 옮기지 않고 화면 전체를 덮는 틀(iframe)에 띄운다 (2026-12-08 사용자 요청).
  * 메인 페이지의 3D 모델·텍스처·WebGL은 그대로 메모리에 두고 그리기만 멈춰서, "메인으로"나 뒤로 가기로 돌아오면
  * 로딩 없이 바로 보인다. 콘텐츠의 메모리는 틀을 지울 때 브라우저가 문서째 비운다.
  * 주소창에는 콘텐츠 주소를 `pushState`로 남겨 뒤로 가기·앞으로 가기·주소 공유가 그대로 된다.

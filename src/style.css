@@ -708,27 +708,6 @@ a.comic-cut.is-youtube::after {
   --credits-right: calc(70px + env(safe-area-inset-right));
 }
 
-/* 미니 게임 (src/games/): 엔진 화면을 숨기고 #play만 쓴다. */
-.is-game #game,
-.is-game #screen,
-.is-game #pause-button,
-.is-game #joystick {
-  display: none !important;
-}
-
-.is-game {
-  --paper: #fbf6ec;
-  --ink: #2a221e;
-  background: var(--paper);
-}
-
-#play {
-  position: fixed;
-  inset: 0;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  color: var(--ink);
-}
-
 /* 공용 프레임 표시 (lib/frameMeter): 모든 화면 왼쪽 위 구석. 누르기를 막지 않고 로딩 화면·편집기보다 위에 뜬다. */
 .frame-counter {
   position: fixed;
@@ -739,7 +718,7 @@ a.comic-cut.is-youtube::after {
   border-bottom-right-radius: 4px;
   background: rgba(10, 10, 20, 0.6);
   color: #e6e6f0;
-  /* 높이 12px: 미니 게임의 왼쪽 위 버튼(top 12px)에 닿지 않는다. */
+  /* 높이 12px: 콘텐츠의 왼쪽 위 버튼(top 12px)에 닿지 않는다. */
   font: 10px/12px ui-monospace, Consolas, monospace;
   white-space: pre;
   pointer-events: none;

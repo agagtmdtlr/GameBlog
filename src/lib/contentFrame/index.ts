@@ -1,5 +1,5 @@
 /**
- * 메인 페이지가 콘텐츠(씬·미니 게임)를 페이지를 옮기지 않고 위에 띄우는 틀(iframe)의 약속 (docs/analysis/home.md "콘텐츠 틀").
+ * 메인 페이지가 콘텐츠(씬)를 페이지를 옮기지 않고 위에 띄우는 틀(iframe)의 약속 (docs/analysis/home.md "콘텐츠 틀").
  * 메인 페이지 쪽은 `home/contentFrame.ts`, 틀 안 콘텐츠 쪽은 `main.ts`가 `routeHomeLinksToParent`를 부른다.
  */
 
@@ -9,9 +9,9 @@ export const HOME_MESSAGE = 'gameblog:home';
 /** 콘텐츠 틀 iframe의 클래스. 틀 안 문서는 이것으로 자기가 틀 안에 떠 있는지 안다. */
 export const CONTENT_FRAME_CLASS = 'content-frame';
 
-/** 이 사이트의 콘텐츠 주소인지 (`?scene=` 또는 `?game=`) */
+/** 이 사이트의 콘텐츠 주소인지 (`?scene=`) */
 export function isContentUrl(url: URL): boolean {
-  return url.searchParams.has('scene') || url.searchParams.has('game');
+  return url.searchParams.has('scene');
 }
 
 /** 같은 페이지(같은 출처·경로)를 가리키는 주소인지. 콘텐츠와 메인 페이지는 쿼리만 다르다. */

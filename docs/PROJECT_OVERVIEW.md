@@ -12,7 +12,7 @@
 
 - **메인 페이지:** 책상 위 휴대용 게임기 3D 모델의 액정에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([analysis/home.md](analysis/home.md)).
 - **3D 씬 (`?scene=`):** 잔디가 바람에 눕는 초원 씬([analysis/meadow.md](analysis/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판 씬([analysis/spheres.md](analysis/spheres.md)), Crytek Sponza 아트리움을 PBR로 둘러보는 Sponza 씬([analysis/sponza.md](analysis/sponza.md)).
-- **미니 게임 (`?game=`):** 지금은 없다. 계층과 게임 뼈대(`lib/gameShell/`)만 남겼다. 숨겨 두었던 행성 씬과 미니 게임 다섯은 2026-12-09에 지웠다 ([analysis/removedContents.md](analysis/removedContents.md)).
+- **미니 게임:** 지금은 없다. 숨겨 두었던 행성 씬과 미니 게임 다섯은 2026-12-09에 지웠고 ([analysis/removedContents.md](analysis/removedContents.md)), 빈 미니 게임 계층(`?game=`)은 2026-12-10에 걷었다. 콘텐츠를 실행 틀 하나와 모듈 조합으로 합치는 계획은 [plans/contentRuntime.md](plans/contentRuntime.md)에 있다.
 - **지원 환경:** PC 브라우저 우선, 모바일은 터치로 플레이 ([analysis/input.md](analysis/input.md)). WebGL2가 없으면 안내 화면.
 
 ## 기술 구성
@@ -44,16 +44,15 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 
 ## 폴더 지도
 
-계층과 새 씬·미니 게임 추가 절차는 [analysis/architecture.md](analysis/architecture.md)에 있다.
+계층과 새 씬 추가 절차는 [analysis/architecture.md](analysis/architecture.md)에 있다.
 
 | 자리 | 내용 |
 |---|---|
-| `src/main.ts` | 진입점: `?game=`이면 미니 게임, `?scene=`이면 엔진과 씬, 둘 다 없으면 메인 페이지. 편집기를 붙인다 |
+| `src/main.ts` | 진입점: `?scene=`이면 엔진과 씬, 없으면 메인 페이지. 편집기를 붙인다 |
 | `src/engine/` | 코어 엔진: 게임 루프, 입력, 물리, three.js 렌더러, 빌보드([analysis/billboard.md](analysis/billboard.md)). 어떤 씬이 있는지 모른다 |
 | `src/content/` | 씬: `meadow/`, `spheres/`, `sponza/`, 여러 씬이 쓰는 `common/`(캐릭터 [analysis/character.md](analysis/character.md), 카메라, 텔레비전 모양) |
-| `src/games/` | 엔진 없는 미니 게임 계층 (`game.ts`, 빈 목록 `index.ts`) |
 | `src/home/` | 메인 페이지 ([analysis/home.md](analysis/home.md)) |
-| `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `gameShell/`(게임 화면 뼈대), `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)) |
+| `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기 ([analysis/tuningEditor.md](analysis/tuningEditor.md)) |
 | `src/layout/`, `layout.html` | 배치 조정 앱, 개발 전용 ([analysis/layoutApp.md](analysis/layoutApp.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 |
@@ -63,17 +62,16 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 
 ## 테스트
 
-게임과 콘텐츠는 서로 독립이라 테스트를 Vitest 프로젝트로 나눠 바꾼 곳만 돌릴 수 있다 (2026-11-28 사용자 결정, `vite.config.ts`의 `test.projects`). 어느 것을 돌릴지는 `npm run task:check`(랜딩 에이전트도 이것을 부른다)가 고른다 ([analysis/gitFlow.md](analysis/gitFlow.md)).
+콘텐츠는 서로 독립이라 테스트를 Vitest 프로젝트로 나눠 바꾼 곳만 돌릴 수 있다 (2026-11-28 사용자 결정, `vite.config.ts`의 `test.projects`). 어느 것을 돌릴지는 `npm run task:check`(랜딩 에이전트도 이것을 부른다)가 고른다 ([analysis/gitFlow.md](analysis/gitFlow.md)).
 
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
-| 게임 폴더 이름 (지금 없음) | `src/games/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | 콘텐츠 폴더 이름 (`meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `engine/`, `lib/`, `home/`, `editor/`, `content/common/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
 | `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs` (문서 색인 길이, 문서 크기, 링크) | `test:only`가 늘 함께 돌린다 |
 
-- 프로젝트 목록은 `tools/test/projects.mjs`가 `src/games/`, `src/content/`의 폴더에서 만든다. 게임 폴더를 더하면 프로젝트도 저절로 생긴다.
+- 프로젝트 목록은 `tools/test/projects.mjs`가 `src/content/`의 폴더(`common` 빼고)에서 만든다. 콘텐츠 폴더를 더하면 프로젝트도 저절로 생긴다.
 - `npm run test:only`는 이름을 여러 개 받고, 모르는 이름이면 목록을 보여 주고 실패한다 (Vitest만으로는 오타가 `layers`만 돌고 통과해 버린다).
 - 렌더러, 입력, UI, `engine/app.ts`, 씬 정의와 그래픽 등록(`graphics/`)은 단위 테스트가 없다. 렌더링이 바뀌면 브라우저로 본다 ([rules/world.md](rules/world.md)의 "완료 조건").
 

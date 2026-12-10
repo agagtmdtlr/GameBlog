@@ -6,7 +6,7 @@
 
 | 기능 | 키워드 | 규칙 | 분석 |
 |---|---|---|---|
-| 엔진·콘텐츠 계층과 씬 | `engine/`·`content/`·`games/` 나누기, `SceneDefinition`·`Graphics`, 새 씬·새 게임, 게임 뼈대 `lib/gameShell/`, 가져오기 규칙 | [rules/world.md](rules/world.md) | [analysis/architecture.md](analysis/architecture.md) |
+| 엔진·콘텐츠 계층과 씬 | `engine/`·`content/` 나누기, `SceneDefinition`·`Graphics`, 새 씬, 걷은 미니 게임 계층, 가져오기 규칙 | [rules/world.md](rules/world.md) | [analysis/architecture.md](analysis/architecture.md) |
 | three.js 렌더러 | 렌더러, 그림자 패스, 툰 셰이더, 셰이더 규약, three.js 버전, 브라우저 확인 | [rules/threejs.md](rules/threejs.md) | [analysis/threejs.md](analysis/threejs.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, 공용 GLSL `#include`, 재질 프리셋·`pbrLookSlot`, 새 스타일 | [rules/shading.md](rules/shading.md) | [analysis/shading.md](analysis/shading.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain` 순서, SSAO·DOF·빛줄기·렌즈·블룸, 새 모듈 | [rules/shading.md](rules/shading.md) | [analysis/screenPass.md](analysis/screenPass.md) |
@@ -40,6 +40,7 @@
 - [../README.md](../README.md) (한국어, 기본), [../README.en.md](../README.en.md) (영문): 저장소 소개, 조작, 시작 방법. 한쪽을 고치면 다른 쪽도 같이 고친다
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트
 - [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기 계획 (2026-12-01, 결정 G1~G5 대기)
+- [plans/contentRuntime.md](plans/contentRuntime.md): 씬·미니 게임·메인 페이지를 실행 틀 하나와 모듈 조합으로 합치는 계획 (2026-12-10, 진행 중: 단계 1 함)
 
 코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md).
 

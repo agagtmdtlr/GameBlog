@@ -11,7 +11,7 @@
 git log --oneline 02fadc5..HEAD -- src/engine/scene.ts src/engine/app.ts src/engine/render/graphics.ts src/engine/render/renderer.ts src/content/index.ts src/layers.test.ts
 ```
 
-엔진을 쓰지 않는 미니 게임(`src/games/`, `?game=<id>`, three.js를 직접 쓴다)은 이 두 계층 밖에 있다. 아래 "미니 게임 계층"을 본다.
+엔진을 쓰지 않던 미니 게임 계층(`src/games/`, `?game=`)은 2026-12-10에 걷었다. 아래 "걷은 미니 게임 계층"을 본다. 씬·메인 페이지를 실행 틀 하나와 모듈 조합으로 합치는 일은 [plans/contentRuntime.md](../plans/contentRuntime.md)에서 진행 중이다.
 
 ## 왜 나눴나
 
@@ -100,36 +100,12 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 
 Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판과 같은 공용 나는 카메라(`content/common/flyCamera.ts`)를 쓰고, 모델·그림자·하늘 가림은 `RenderLayer` 하나가 그린다. 자세한 것은 [sponza.md](sponza.md)에 있다.
 
-## 미니 게임 계층 (`src/games/`)
+## 걷은 미니 게임 계층 (2026-12-10)
 
-`engine/`은 범용 게임 엔진이 아니라 **걸어 다니는 3D 씬의 실행 틀**이다: 조작은 이동·시점(`Controls`)뿐이고, 포인터 잠금, 시작·일시 정지 화면, 고정 간격 물리, 등록한 메시를 `FrameData`로 그리는 렌더러를 전제로 한다. 칸·차례·클릭으로 노는 미니 게임은 이 틀에 맞지 않아(넣으면 엔진에 게임별 갈래가 늘거나 게임이 엔진 대부분을 안 쓴다) 엔진을 거치지 않고 three.js를 직접 쓰는 계층으로 따로 둔다 ([rules/world.md](../rules/world.md)의 "구조"). 그래서 "게임이 엔진을 쓰지 않음"은 결함이 아니라 실행 틀이 둘인 구조다: 씬과 게임은 모두 `lib/`을 쓰고, 둘이 함께 쓸 것은 엔진이 아니라 `lib/`에 둔다 (예: `lib/shading/` 셰이더·후처리, `lib/save/`, `lib/tuning/`, `lib/editable/`).
+엔진을 거치지 않고 three.js를 직접 쓰던 미니 게임 계층(`src/games/`: `GameDefinition { id, start(root) }`·`GAMES`, 게임 뼈대 `lib/gameShell/`, `main.ts`의 `?game=` 갈래, `index.html`의 `#play`, `is-game` 스타일)을 지웠다. 게임 다섯을 2026-12-09에 지운 뒤 빈 계층만 남아 있었고, 콘텐츠를 실행 틀 하나 위에 모듈로 조합하기로 해서(사용자 요청, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 1) 새 게임도 그 틀에 더한다.
 
-게임 화면의 뼈대는 `lib/gameShell/`이 맡는다 (2026-12-09, 게임마다 따로 만들던 것을 모음):
-
-| 파일 | 내용 |
-|---|---|
-| `src/lib/gameShell/index.ts` | `runFrames`(프레임 고리, 한 프레임 상한 `MAX_FRAME_SECONDS` 0.1초), `watchSize`(바로 한 번 + `ResizeObserver`), `whenLeaving`(탭 가림·창 포커스 잃음), `webgl2Available`, `WebGLUnavailableError`, `showStartError`(씬과 같은 안내 말) |
-| `src/lib/gameShell/graphics/renderer.ts` | `createGameRenderer(canvas)`: WebGL2 검사, 안티에일리어싱, 픽셀 비율 상한 `MAX_PIXEL_RATIO` 2. 그림자·지우기 색 같은 게임별 설정은 게임이 한다 |
-
-`main.ts`가 `game.start(root)`를 감싸 던지면 `showStartError`로 안내를 띄운다 (게임마다 두던 `try`/`catch`를 모음). `GameDefinition`에는 정리 함수가 없다: 메인 페이지의 콘텐츠 틀이 닫을 때 iframe째 지운다 ([home.md](home.md)의 "콘텐츠 틀").
-
-```
-?game=<id> ── main.ts ── import('./games') ── findGame(id).start(#play)
-```
-
-| 파일 | 내용 |
-|---|---|
-| `src/games/game.ts` | `GameDefinition { id, start(root) }`. 게임이 `root` 안에 화면을 만든다. 3D 게임은 `createGameRenderer`·`runFrames`·`watchSize`를 쓴다 |
-| `src/games/index.ts` | `GAMES` 목록과 `findGame` |
-
-- `main.ts`가 `?game=`을 먼저 보고, 맞는 게임이 없으면 `?scene=`·메인 페이지로 넘어간다. 게임 화면에서는 `<html>`에 `is-game`을 붙여 엔진의 캔버스·안내 화면을 숨기고 `#play`(index.html)를 쓴다.
-- 게임 코드는 `import()`로 따로 청크가 된다. three.js 청크는 씬과 함께 쓴다.
-- `src/layers.test.ts`가 검사한다: 게임은 `engine/`, `content/`, `home/`, 다른 게임을 가져오지 않고, `main.ts` 말고는 게임을 가져오지 않는다. three.js는 게임의 `graphics/`에서만 가져온다. 게임이 `lib/`을 가져오는 것은 된다.
-- 메인 페이지 컷은 `"open": { "game": "<id>" }`로 게임을 연다 ([home.md](home.md)).
-
-지금 게임: 없다. 숨겨 두었던 색칠 놀이·2048·뱀·룰렛 체스·타워 뱀은 2026-12-09에 지웠다 ([지운 콘텐츠 기록](removedContents.md)). 계층과 `lib/gameShell/`은 새 게임을 위해 남겼다.
-
-새 게임 추가: `src/games/<게임>/index.ts`에 `GameDefinition`을 만들고(3D면 렌더러는 `createGameRenderer`, 고리·크기는 `lib/gameShell`) `GAMES`에 더한 뒤, `contents.json`의 `contents` 목록 끝에 `open.game`과 `added`로 항목을 더한다 (최근 콘텐츠가 첫 컷에 온다, [home.md](home.md)).
+- 옛 `?game=<id>` 주소는 메인 페이지가 열린다. `contents.json`의 `open`은 `game`을 받지 않는다.
+- 지운 코드는 커밋 `492373c`(게임이 있던 때)와 `748ba60`(빈 계층)에 있다. 계층을 두었던 까닭(엔진이 이동·시점 조작을 전제로 해서 칸·차례·클릭 놀이가 맞지 않음)과 그 결과 게임마다 고리·상태·입력을 다시 만든 것은 계획서 "평가"에 있다.
 
 ## 새 씬 추가 절차
 

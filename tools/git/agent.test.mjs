@@ -13,7 +13,7 @@ import { checkTask, startTask } from './task.mjs';
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'agent-')));
 const remote = join(base, 'remote.git');
 const mainRoot = join(base, 'GameBlog');
-const folders = { games: ['snake'], contents: ['meadow', 'pond'] };
+const folders = { contents: ['snake', 'meadow', 'pond'] };
 const quiet = () => {};
 const git = (args, cwd = mainRoot) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const write = (root, file, text) => {
@@ -48,7 +48,7 @@ beforeAll(() => {
   git(['init', '-q', '-b', 'main', mainRoot], base);
   git(['config', 'user.name', 'test']);
   git(['config', 'user.email', 'test@example.invalid']);
-  for (const file of ['src/games/snake/a.ts', 'src/content/meadow/a.ts', 'src/content/pond/a.ts', 'src/lib/x.ts']) write(mainRoot, file, 'one\n');
+  for (const file of ['src/content/snake/a.ts', 'src/content/meadow/a.ts', 'src/content/pond/a.ts', 'src/lib/x.ts']) write(mainRoot, file, 'one\n');
   write(mainRoot, 'docs/index.md', '# 색인\n\n- 처음\n');
   git(['add', '--', 'src', 'docs']);
   git(['commit', '-q', '-m', 'init']);
@@ -76,7 +76,7 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     const b = start('feature/snake-b');
     commit(a, 'docs/index.md', '# 색인\n\n- 처음\n- A가 더함\n');
     commit(b, 'docs/index.md', '# 색인\n\n- 처음\n- B가 더함\n');
-    commit(b, 'src/games/snake/a.ts', 'b\n');
+    commit(b, 'src/content/snake/a.ts', 'b\n');
 
     const first = await enqueue(a);
     expect(first).toMatchObject({ status: 'landed', branch: 'docs/index-a' });
@@ -116,7 +116,7 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     const e = start('feature/meadow-e');
     const f = start('feature/snake-f');
     commit(e, 'src/content/meadow/a.ts', 'e\n');
-    commit(f, 'src/games/snake/a.ts', 'f\n');
+    commit(f, 'src/content/snake/a.ts', 'f\n');
     const dir = stateDir(mainRoot);
     const other = tryLock(join(dir, 'lock'), { branch: 'agent someone' });
     expect(await enqueue(e, { wait: false })).toEqual({ queued: true });
@@ -134,7 +134,7 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
 
   it('세션이 통과한 check가 rebase 뒤에도 그대로면 다시 돌리지 않는다', async () => {
     const j = start('feature/snake-j');
-    commit(j, 'src/games/snake/a.ts', 'j\n');
+    commit(j, 'src/content/snake/a.ts', 'j\n');
     checkTask({ cwd: j, runner: () => 0, folders, assetsPending: () => [], log: quiet });
     expect(await enqueue(j)).toMatchObject({ status: 'landed' });
     expect(runs).toEqual([]);
@@ -143,7 +143,7 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
   it('뒤 브랜치가 기다리고 있으면 자기 것을 반영한 뒤 잠금을 넘긴다', async () => {
     const k = start('feature/snake-k');
     const m = start('feature/meadow-m');
-    commit(k, 'src/games/snake/a.ts', 'k\n');
+    commit(k, 'src/content/snake/a.ts', 'k\n');
     commit(m, 'src/content/meadow/a.ts', 'm\n');
     const dir = stateDir(mainRoot);
     const other = tryLock(join(dir, 'lock'), { branch: 'agent someone' });

@@ -5,7 +5,7 @@
  * 배포 빌드는 `main.ts`가 불러오지 않는다), 값은 콘텐츠 폴더의 `tuning.json` 파일에 저장한다.
  * 패널(`panel.ts`, lil-gui 포함)은 처음 열 때 내려받는다.
  *
- * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?game=`이나 `?scene=`이고,
+ * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?scene=`이고,
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
 import { storageKey } from '../lib/storage/namespace';
