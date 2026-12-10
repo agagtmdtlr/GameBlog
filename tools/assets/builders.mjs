@@ -40,12 +40,6 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python', 'tools/blender/build_character.py', '--', '--out', out]],
   },
-  'astronaut-sticker': {
-    inputs: ['tools/sticker/make_astronaut_sticker.py'],
-    sources: ['astronaut-source'],
-    ext: 'png',
-    command: (out, sources, temp) => [python(), ['-I', 'tools/sticker/make_astronaut_sticker.py', sources['astronaut-source'], out, join(temp, 'preview.png')]],
-  },
   // Sponza 씬 모델: Khronos glTF Sponza 폴더 묶음(zip)의 그림을 줄여 GLB 하나로 (docs/analysis/sponza.md)
   'sponza/model': {
     inputs: ['tools/sponza/pack_sponza.py'],

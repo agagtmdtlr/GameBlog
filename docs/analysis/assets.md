@@ -35,7 +35,7 @@
 | `tools/assets/cli.mjs` | `add`, `draft`, `promote`, `status [--prune]`, `push`, `pull [--source]`, `check`(초안이 있으면 실패), `gc`, `build`, `watch` |
 | `tools/assets/gc.mjs` | 모든 커밋(`git log --all --reflog`)과 모든 워크트리의 목록이 가리키는 파일을 모으고, 그 밖의 오래된 버킷 파일을 고른다 |
 | `tools/assets/mergeManifest.mjs` | 병합 드라이버. 이름별 3방향 병합, 같은 이름을 양쪽이 다르게 바꾸면 충돌 |
-| `tools/assets/builders.mjs` | 스크립트로 만드는 리소스: `character`(Blender, `tools/blender/build_character.py --out`), `astronaut-sticker`(Python, 원본 `astronaut-source`). `.assets/build/`에서 만들어 로컬 자리에 쓴다 |
+| `tools/assets/builders.mjs` | 스크립트로 만드는 리소스: `character`(Blender, `tools/blender/build_character.py --out`), `sponza/model`(Python, 원본 `sponza-source`). `.assets/build/`에서 만들어 로컬 자리에 쓴다 |
 | `tools/assets/r2.mjs` | 키 파일 찾기(환경 변수 → 경로 파일 → 원래 저장소의 경로 파일 → `~/.gameblog/r2-keys.env`, 경로가 폴더면 그 안의 `r2-keys.env`), git 안의 키 파일 거절, S3 호환 API(`aws4fetch`: `put`, `head`, `get`, `list`, `remove`) |
 | `tools/assets/vitePlugin.mjs` | 개발 서버의 `/__assets/` (아래 "개발 서버") |
 | `tools/git/setup.mjs` | 병합 드라이버를 git 설정에 등록한다. `npm install`의 `prepare`가 돌린다 |
@@ -104,11 +104,9 @@
 | 이름 | 종류 | 쓰는 곳 | 만드는 법 |
 |---|---|---|---|
 | `character` | glb | `content/common/character/characterGraphics.ts` (`GLTFLoader`) | `assets:build -- character` (Blender) |
-| `astronaut-sticker` | png | `content/planet/index.ts` (`loadBillboardImage`, `crossOrigin`) | `assets:build -- astronaut-sticker` |
 | `preview/<콘텐츠>` | jpg, svg | `home/contents.json`의 `preview` → `home/previewMedia.ts`, `home/handheldPage.ts`(픽셀을 읽어 `crossOrigin`) | 편집기 "미리 보기 자리에" |
 | `sponza/model` | glb | `content/sponza/graphics/sponzaLayer.ts` (`GLTFLoader`) | `assets:build -- sponza/model` (원본 `sponza-source`, [sponza.md](sponza.md)) |
 | 원본 `sponza-source` | zip | `tools/sponza/pack_sponza.py`의 입력 (Khronos glTF Sponza 폴더) | 직접 |
-| 원본 `astronaut-source` | png | `tools/sticker/make_astronaut_sticker.py`의 입력 | 직접 |
 
 ## 응답 헤더
 

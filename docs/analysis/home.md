@@ -47,8 +47,8 @@
 ## 콘텐츠 목록 (`contents.json`)
 
 ```json
-{ "title": "행성 산책", "added": "2026-11-24", "updated": "2026-11-25T22:14",
-  "preview": { "image": "preview/planet" }, "open": { "scene": "planet" } }
+{ "title": "바람 부는 초원", "added": "2026-11-25", "updated": "2026-12-02T19:15",
+  "preview": { "image": "preview/meadow" }, "open": { "scene": "meadow" } }
 ```
 
 | 키 | 값 |
@@ -58,7 +58,7 @@
 | `updated` | 마지막으로 최신화한 때 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서를 정한다**: 최근 것이 맨 앞(첫 컷, 게임기 첫 화면), 같으면 `added`가 늦은 것, 그것도 같으면 목록 뒤의 것. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 |
 | `preview` | 하나만: `image`(리소스 `preview/<콘텐츠>`), `video`(리소스, 소리 없이 반복), `youtube`(영상 id → 썸네일). 리소스는 R2에 있다 ([assets.md](assets.md)) |
 | `open` | 하나만: `scene`(`SCENES`의 id), `game`(`GAMES`의 id), `youtube`, `url`(`https://`) |
-| `hidden` | 선택. `true`면 어느 보기에도 놓지 않는다 (주소로는 열린다). 지금 2048, 뱀, 타워 뱀, 행성 산책, 색칠 놀이, 룰렛 체스가 숨겨져 있다 (뒤의 셋은 2026-12-08 사용자 요청) |
+| `hidden` | 선택. `true`면 어느 보기에도 놓지 않는다 (주소로는 열린다). 지금 숨긴 콘텐츠는 없다 (숨겨 두었던 여섯 콘텐츠는 2026-12-09 사용자 요청으로 코드째 지웠다, [removedContents.md](removedContents.md)) |
 
 테스트가 `scene`·`game` id, 미리 보기 리소스가 목록에 알맞은 종류로 있는지, 순서를 검사한다.
 
@@ -74,7 +74,7 @@
 
 콘텐츠(씬·미니 게임)의 보이는 모습(장면, 색, 모양, 화면 구성, 카메라)이 바뀌면 같은 작업에서 그 콘텐츠의 미리 보기를 다시 찍는다 (2026-11-29 사용자 요청, [rules/world.md](../rules/world.md)의 "완료 조건"). 수치·내부 구조만 바뀌어 화면이 그대로면 찍지 않는다.
 
-1. 작업 워크트리의 개발 서버(미리 보기 자리)에서 그 콘텐츠를 열고 특징이 잘 보이는 장면을 만든다. HUD는 숨기거나 잘라 낸다. 게임마다 판을 놓는 개발용 함수가 있다(`__towerSnake.load`, `__chess.setGame`, `__snake.load`, `__coloring.fillAll` 등, 각 분석 문서).
+1. 작업 워크트리의 개발 서버(미리 보기 자리)에서 그 콘텐츠를 열고 특징이 잘 보이는 장면을 만든다. HUD는 숨기거나 잘라 낸다. 판을 놓는 개발용 함수가 있는 콘텐츠는 그 분석 문서에 적는다.
 2. 튜닝 편집기의 **"미리 보기 자리에"** 버튼으로 지금 화면을 찍어 `preview/<콘텐츠>` 로컬 시험 자리에 넣는다 ([tuningEditor.md](tuningEditor.md)). 손으로 찍을 때는 three.js 캔버스를 그린 직후(`render` 바로 뒤)에 `toDataURL('image/jpeg', 0.85)`로 읽는다.
 3. 그림은 게임기 액정에 10:9로(160 × 144로 줄여 디더링), 숨긴 보기에서는 컷·카드 비율로 가운데가 잘려 들어간다. 주인공을 가운데에 둔다.
 4. 메인 페이지에서 확인하고 작업 브랜치에서 `npm run assets:promote -- preview/<콘텐츠>`(편집기 리소스 칸의 "확정"과 같다)로 확정한다. `assets/manifest.json`을 커밋하고 `contents.json`의 `updated`를 고친다.
