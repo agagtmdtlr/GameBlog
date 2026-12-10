@@ -258,7 +258,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
   // 크기를 빼므로 상자 크기는 월드 단위다.
   // 재질 슬롯 (튜닝 `materials`의 `material` 값). 바뀌면 그 재질의 uniform을 바꾼다.
-  const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots };
+  const deskMat = deskScene.prop('deskMat');
+  const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots, ...deskMat.slots };
   const editables = deskScene.editables;
   const viewProjection = new Matrix4();
   const stopEditing = defineEditScene({
@@ -313,6 +314,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   void earphones.loaded.then(invalidate);
   void deskScene.prop('discs').loaded.then(invalidate);
   void magazineProp.loaded.then(invalidate);
+  void deskMat.loaded.then(invalidate);
   void monitor.loaded.then(invalidate);
   const observer = new ResizeObserver(resize);
   observer.observe(container);

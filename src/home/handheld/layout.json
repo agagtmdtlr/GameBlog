@@ -2,7 +2,7 @@
   "version": 1,
   "camera": {
     "fovY": 26,
-    "shift": [-0.55, 0.5],
+    "shift": [-0.55, -0.4],
     "distance": 1.06,
     "pitch": -33,
     "portraitFill": 0.94
@@ -24,7 +24,7 @@
       "id": "keyboard",
       "kind": "keyboard",
       "space": "desk",
-      "transform": [-3, 2.4, 0.28, 1]
+      "transform": [1.41, -0.92, -0.21, 1]
     },
     {
       "id": "discs",
@@ -49,6 +49,12 @@
       "kind": "glass",
       "space": "desk",
       "transform": [-0.2, 1.1, 0.32, 0.9]
+    },
+    {
+      "id": "deskMat",
+      "kind": "deskMat",
+      "space": "desk",
+      "transform": [-0.26, -0.08, -0.21, 1]
     },
     {
       "id": "monitor",
