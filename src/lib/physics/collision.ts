@@ -1,4 +1,4 @@
-import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math';
+import { add, cross, dot, length, normalize, scale, sub, type Vec3 } from '../math/math';
 
 export interface Sphere {
   center: Vec3;

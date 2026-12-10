@@ -25,11 +25,11 @@ import skyTvGlowFrag from '../shaders/skyTvGlow.frag?raw';
 import tvSignalGlsl from '../shaders/tvSignal.glsl?raw';
 import skyTvStringVert from '../shaders/skyTvString.vert?raw';
 import skyTvStringFrag from '../shaders/skyTvString.frag?raw';
-import type { Vec3 } from '../../../engine/math';
+import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView, Environment } from '../../../engine/frame';
 import type { RenderLayer } from '../../../engine/render/graphics';
-import { createTvPartGeometries } from '../../common/tv/tvGraphics';
-import { TV_CABINET_BOTTOM, TV_SHAPE, tvScreenDepths } from '../../common/tv/tvShape';
+import { createTvPartGeometries } from '../../../lib/tv/tvGraphics';
+import { TV_CABINET_BOTTOM, TV_SHAPE, tvScreenDepths } from '../../../lib/tv/tvShape';
 import { growScale, type SkyTv } from '../objects/skyTvs';
 import { TUNED } from '../tuning';
 

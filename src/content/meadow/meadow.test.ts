@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dot, length, normalize, sub, type Vec3 } from '../../engine/math';
-import { groundNormal, groundRadius } from '../../engine/physics/collision';
-import { PLAYER_RADIUS } from '../common/character/player';
+import { dot, length, normalize, sub, type Vec3 } from '../../lib/math/math';
+import { groundNormal, groundRadius } from '../../lib/physics/collision';
+import { PLAYER_RADIUS } from '../../lib/character/player';
 import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
 import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn } from './objects/camcorder';
 import { filmLookUnit } from '../../lib/shading/post/passes/filmLook/params';
 import { createPassRandom } from '../../lib/shading/post/passes/random';
-import { createRandom } from '../../engine/random';
+import { createRandom } from '../../lib/math/random';
 import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';

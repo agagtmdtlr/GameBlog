@@ -34,24 +34,22 @@ flowchart LR
     home -- "pick content" --> main["main.ts<br/>reads the address"]
     main -- "?scene=id" --> scenes["content/index.ts<br/>CONTENTS"]
     scenes --> scene["content/&lt;scene&gt;/<br/>ContentDefinition"]
-    scene -- "registers meshes,<br/>images, shaders" --> engine["engine/<br/>scene runtime + renderer"]
-    common["content/common/<br/>character, camera"] -.-> scene
-    lib["lib/<br/>shared shading, saves,<br/>tuning"] -.-> scene
+    scene -- "registers layers,<br/>post-processing" --> engine["engine/<br/>scene runtime + renderer"]
+    lib["lib/<br/>modules: camera, character, collision,<br/>shared shading, saves, tuning"] -.-> scene
     lib -.-> engine
 ```
 
 - **Loaded on demand:** the main page loads no engine or scene code up front; the code of a piece of content is fetched only when you pick it.
-- **The engine knows no content:** a content's `create(ctx)` registers its meshes, images and shader layers through `ctx.graphics`, and the engine just runs the loop and draws what it is given.
-- **Isolated folders:** scenes don't import each other. The engine never imports content, and the main page imports neither the engine nor content. Anything shared goes in `lib/`, and `lib/` imports none of the engine, content or main page. `src/layers.test.ts` checks these rules.
+- **The engine knows no content:** a content's `create(ctx)` registers its shader layers and post-processing through `ctx.graphics`, and the engine just runs the loop and draws them with the camera and light the content hands back.
+- **Isolated folders:** pieces of content don't import each other. The engine never imports content, and the main page imports neither the engine nor content. Anything shared goes in `lib/` as a module, and `lib/` imports none of the engine (except its contract types), content or main page. `src/layers.test.ts` checks these rules.
 - **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `engine/render/`, `engine/app.ts`, `lib/shading/`, and in `graphics/` folders and `*Graphics.ts` files.
 
 | Folder | Contents |
 |---|---|
 | `src/home/` | Main page: handheld console view, content list (`contents.json`) |
-| `src/engine/` | Runtime: loop, clock and play state, renderer, raw input, math, physics. Modules content picks: walk/fly controls (`controls/`), start/pause screen (`ui/playScreen.ts`) |
+| `src/engine/` | Runtime: loop, clock and play state, renderer, raw input. Modules content picks: walk/fly controls (`controls/`), start/pause screen (`ui/playScreen.ts`) |
 | `src/content/<scene>/` | One scene: world and rules, objects, graphics registration, GLSL |
-| `src/content/common/` | Character, NPCs and camera shared by scenes |
-| `src/lib/` | Code shared by many pieces of content: shared shading engine and post-processing (`shading/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
+| `src/lib/` | Modules content picks from: fly camera (`camera/`), character body and gait (`character/`), TV shape (`tv/`), math (`math/`), collision (`physics/`), shared shading engine and post-processing (`shading/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
 | `src/editor/` | Dev-only shader editor (`npm run edit`, not in the deployed build) |
 | `src/layout/` | Dev-only layout app (`npm run layout`, not in the deployed build) |
 | `docs/` | Rules and architecture analysis per feature |

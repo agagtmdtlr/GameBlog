@@ -1,4 +1,4 @@
-import type { Vec3 } from './math';
+import type { Vec3 } from '../lib/math/math';
 
 /**
  * 한 프레임을 그리는 데 필요한 값의 모양: 카메라와 빛. 콘텐츠의 `render`가 돌려주고, 실행 틀이 층(`RenderLayer.update`)에 넘긴다.

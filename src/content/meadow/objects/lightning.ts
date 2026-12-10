@@ -1,4 +1,4 @@
-import { normalize, sub, type Vec3 } from '../../../engine/math';
+import { normalize, sub, type Vec3 } from '../../../lib/math/math';
 import { TUNED } from '../tuning';
 import { meadowPoint } from './meadowTerrain';
 

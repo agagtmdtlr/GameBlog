@@ -67,7 +67,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
 | 콘텐츠 폴더 이름 (`meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
-| `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `engine/`, `lib/`, `home/`, `editor/`, `content/common/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
+| `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `engine/`, `lib/`, `home/`, `editor/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
 | `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs` (문서 색인 길이, 문서 크기, 링크) | `test:only`가 늘 함께 돌린다 |
 

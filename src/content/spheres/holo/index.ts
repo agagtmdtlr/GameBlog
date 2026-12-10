@@ -3,7 +3,7 @@ import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../.
 import { WalkFlyControls } from '../../../engine/controls/walkFlyControls';
 import { PlayScreen } from '../../../engine/ui/playScreen';
 import { ScreenPassList, standalonePassFactories } from '../../../lib/shading/post';
-import { FlyCamera } from '../../common/flyCamera';
+import { FlyCamera } from '../../../lib/camera/flyCamera';
 import { ShapeLayer } from '../graphics/shapeLayer';
 import { SphereLayer } from '../graphics/sphereLayer';
 import { fieldSpec, splitField } from '../field';

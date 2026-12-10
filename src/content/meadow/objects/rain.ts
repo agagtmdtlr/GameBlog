@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../../engine/math';
+import type { Vec3 } from '../../../lib/math/math';
 import { TUNED } from '../tuning';
 import type { WindFrame } from './wind';
 

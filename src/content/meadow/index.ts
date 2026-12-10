@@ -1,9 +1,9 @@
-import { add, length, scale, type Vec3 } from '../../engine/math';
+import { add, length, scale, type Vec3 } from '../../lib/math/math';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../engine/content';
 import { WalkFlyControls } from '../../engine/controls/walkFlyControls';
 import type { PlaySession } from '../../engine/session';
 import { PlayScreen } from '../../engine/ui/playScreen';
-import { PLAYER_RADIUS } from '../common/character/player';
+import { PLAYER_RADIUS } from '../../lib/character/player';
 import { FirstPersonCamera } from './firstPersonCamera';
 import { CamcorderLayer } from './graphics/camcorderLayer';
 import { GiantLayer } from './graphics/giantLayer';

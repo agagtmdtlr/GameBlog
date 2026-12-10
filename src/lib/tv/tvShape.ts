@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../../engine/math';
+import type { Vec3 } from '../math/math';
 
 /**
  * 표면에 세우는 아날로그 텔레비전 모형. 다리 넷 달린 나무 상자 앞면 왼쪽에 둥근 모서리의 브라운관 화면,

@@ -12,9 +12,9 @@ import {
   scale,
   sub,
   type Vec3,
-} from '../../../engine/math';
-import blenderScript from '../../../../tools/blender/build_character.py?raw';
-import type { Sphere } from '../../../engine/physics/collision';
+} from '../math/math';
+import blenderScript from '../../../tools/blender/build_character.py?raw';
+import type { Sphere } from '../physics/collision';
 import { Player, PLAYER_RADIUS, type MoveCommand } from './player';
 import { IDLE_CLIP, STEP_CLIP, WALK_CLIP } from './characterClips';
 import { sampleTrack, track } from './keyframes';

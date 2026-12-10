@@ -1,6 +1,6 @@
-import { add, dot, lerp, normalize, scale, sub, type Vec3 } from '../../engine/math';
+import { add, dot, lerp, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { Environment } from '../../engine/frame';
-import { PLAYER_RADIUS, Player, type MoveCommand } from '../common/character/player';
+import { PLAYER_RADIUS, Player, type MoveCommand } from '../../lib/character/player';
 import { Giants, type GiantSegment } from './objects/giants';
 import { Lightning, LIGHTNING } from './objects/lightning';
 import { keepInside, MeadowGround, meadowPoint } from './objects/meadowTerrain';

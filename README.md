@@ -34,24 +34,22 @@ flowchart LR
     home -- "콘텐츠 고르기" --> main["main.ts<br/>주소 읽기"]
     main -- "?scene=id" --> scenes["content/index.ts<br/>CONTENTS"]
     scenes --> scene["content/&lt;씬&gt;/<br/>ContentDefinition"]
-    scene -- "메시·그림·셰이더<br/>등록" --> engine["engine/<br/>씬 실행 틀 + 렌더러"]
-    common["content/common/<br/>캐릭터, 카메라"] -.-> scene
-    lib["lib/<br/>공용 셰이더, 기록 저장,<br/>튜닝"] -.-> scene
+    scene -- "층·후처리<br/>등록" --> engine["engine/<br/>씬 실행 틀 + 렌더러"]
+    lib["lib/<br/>모듈: 카메라, 캐릭터, 충돌,<br/>공용 셰이더, 기록 저장, 튜닝"] -.-> scene
     lib -.-> engine
 ```
 
 - **필요할 때만 불러오기:** 메인 페이지는 처음에 엔진이나 씬 코드를 받지 않고, 콘텐츠를 고를 때 그 코드만 불러옵니다.
-- **엔진은 콘텐츠를 모릅니다:** 콘텐츠의 `create(ctx)`가 `ctx.graphics`로 메시, 그림, 셰이더 층을 등록하고, 엔진은 루프를 돌며 받은 것을 그릴 뿐입니다.
-- **폴더끼리 독립:** 씬끼리 서로 가져다 쓰지 않습니다. 엔진은 콘텐츠를, 메인 페이지는 엔진과 콘텐츠를 가져오지 않습니다. 여러 곳이 함께 쓸 것은 `lib/`에 두고, `lib/`은 엔진·콘텐츠·메인 페이지를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
+- **엔진은 콘텐츠를 모릅니다:** 콘텐츠의 `create(ctx)`가 `ctx.graphics`로 셰이더 층과 후처리를 등록하고, 엔진은 루프를 돌며 콘텐츠가 넘긴 카메라·빛으로 그릴 뿐입니다.
+- **폴더끼리 독립:** 콘텐츠끼리 서로 가져다 쓰지 않습니다. 엔진은 콘텐츠를, 메인 페이지는 엔진과 콘텐츠를 가져오지 않습니다. 여러 곳이 함께 쓸 것은 `lib/`에 모듈로 두고, `lib/`은 엔진(약속 타입 말고)·콘텐츠·메인 페이지를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
 - **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `engine/render/`, `engine/app.ts`, `lib/shading/`, 그리고 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 씁니다.
 
 | 폴더 | 담는 것 |
 |---|---|
 | `src/home/` | 메인 페이지: 휴대용 게임기 화면, 콘텐츠 목록(`contents.json`) |
-| `src/engine/` | 실행 틀: 고리·시계·놀이 상태, 렌더러, 원시 입력, 수학, 물리. 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) |
+| `src/engine/` | 실행 틀: 고리·시계·놀이 상태, 렌더러, 원시 입력. 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) |
 | `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
-| `src/content/common/` | 여러 씬이 함께 쓰는 캐릭터, NPC, 카메라 |
-| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
+| `src/lib/` | 여러 콘텐츠가 골라 쓰는 모듈: 나는 카메라(`camera/`), 캐릭터 몸·걸음(`character/`), 텔레비전 모양(`tv/`), 수학(`math/`), 충돌(`physics/`), 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
 | `src/editor/` | 개발 전용 셰이더 편집기 (`npm run edit`, 배포본에 없음) |
 | `src/layout/` | 개발 전용 배치 조정 앱 (`npm run layout`, 배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 분석 |

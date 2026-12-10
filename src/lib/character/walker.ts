@@ -11,8 +11,8 @@ import {
   scale,
   sub,
   type Vec3,
-} from '../../../engine/math';
-import { groundRadius, type Ground } from '../../../engine/physics/collision';
+} from '../math/math';
+import { groundRadius, type Ground } from '../physics/collision';
 import { IDLE_CLIP, STEP_CLIP, WALK_CLIP } from './characterClips';
 import { sampleClip } from './keyframes';
 
