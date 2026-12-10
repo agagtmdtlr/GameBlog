@@ -9,6 +9,7 @@ import { createDeskEarphones, type DeskEarphones } from './deskEarphones';
 import { createDeskGlass } from './deskGlass';
 import { createDeskKeyboard, type DeskKeyboard } from './deskKeyboard';
 import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
+import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
 import { placeOnDesk } from './deskPlacement';
 
 /** 책상 소품 하나 (종류가 만드는 것) */
@@ -24,7 +25,8 @@ export type DeskObject =
   | { readonly kind: 'discs'; readonly prop: DeskDiscs }
   | { readonly kind: 'earphones'; readonly prop: DeskEarphones }
   | { readonly kind: 'clock'; readonly prop: DeskClock }
-  | { readonly kind: 'glass'; readonly prop: DeskGroupProp };
+  | { readonly kind: 'glass'; readonly prop: DeskGroupProp }
+  | { readonly kind: 'monitor'; readonly prop: DeskMonitor };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -35,6 +37,7 @@ export interface DeskProps {
   earphones: DeskEarphones;
   clock: DeskClock;
   glass: DeskGroupProp;
+  monitor: DeskMonitor;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -95,5 +98,6 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     earphones: kind('earphones', () => ({ kind: 'earphones', prop: createDeskEarphones() })),
     clock: kind('clock', () => ({ kind: 'clock', prop: createDeskClock(floorZ) })),
     glass: kind('glass', () => ({ kind: 'glass', prop: { group: createDeskGlass() } })),
+    monitor: kind('monitor', () => ({ kind: 'monitor', prop: createDeskMonitor() })),
   };
 }

@@ -49,6 +49,12 @@
       "kind": "glass",
       "space": "desk",
       "transform": [-1.6307, -0.1416, 0.32, 0.9]
+    },
+    {
+      "id": "monitor",
+      "kind": "monitor",
+      "space": "desk",
+      "transform": [0, 3.2, 0, 1]
     }
   ]
 }

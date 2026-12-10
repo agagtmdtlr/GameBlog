@@ -36,6 +36,7 @@
 | `handheld/graphics/parts/` | 게임기 파츠 하나에 파일 하나 (케이스, 테두리, 액정, 표시등, 제목, 십자, A·B, SELECT·START, 스피커, 렌즈) |
 | `handheld/graphics/handheldModel.ts`, `handheldView.ts` | 파츠 합치기·누른 곳 찾기 / 렌더러·카메라·빛·책상·소품·스크린 패스·편집 대상 |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면 만들기(게임기 보기와 배치 앱이 함께 씀) / 배치 앱 등록부 (단색 툰, [layoutApp.md](layoutApp.md)) |
+| `handheld/graphics/deskMonitor.ts` | CRT 모니터 ([home/crtMonitor.md](home/crtMonitor.md)) |
 | `handheld/graphics/desk*.ts`, `woodDesk.ts`, `discPile.ts` | 책상 소품(잡지, 키보드, 디스크 무더기, 탁상 시계, 물컵, 이어폰)과 나무 책상 |
 | `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 해 질 녘 조명·환경 맵, 창 틈새 빛 무늬, 햇빛 그림자 깊이 그림, 먼지, 스크린 패스 체인 |
 | `handheld/cameraLayout.ts` | 카메라 구도 규칙 값 읽기·튜닝 페이지·화면 비율 맞춤 (`layout.json`의 `camera`, GPU 없음) |
@@ -131,3 +132,9 @@
 - **코믹 프레임:** 안쪽 영역 100 × 150 좌표의 볼록 다각형 컷 여덟(`COMIC_LAYOUT`), 이웃 컷과 변을 함께 쓰게 틈 없이 적고 여백은 `placeCuts`가 낸다. 컷을 바꿀 때 사선 위 꼭짓점은 그 사선 위에 정확히 둔다 (테스트가 넓이 합·볼록·id를 본다). 제목 띠에 `contents.json`의 `title`을 오림 글자([ransomText.md](ransomText.md))로 그린다.
 - **카드 목록:** 원 위 호에 카드를 늘어놓고(`arcLayout`, `cardPose`) 가운데가 포커스, 휠·끌기·키로 넘긴다. 손가락 터치는 터치 이벤트만 쓴다(앱 안 브라우저마다 포인터 이벤트가 달라서).
 - 되살리려면 `VIEW_ORDER`에 다시 넣는다.
+
+## 나눈 문서
+
+| 문서 | 내용 |
+|---|---|
+| [home/crtMonitor.md](home/crtMonitor.md) | CRT 모니터 모델·화면 렌더 타깃 |

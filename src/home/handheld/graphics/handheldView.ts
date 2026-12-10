@@ -70,6 +70,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const magazineProp = deskScene.prop('magazine');
   const keyboard = deskScene.prop('keyboard');
   const earphones = deskScene.prop('earphones');
+  const monitor = deskScene.prop('monitor');
 
   // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
   // 움직임 줄이기를 켰으면 멈춘 채로 둔다.
@@ -111,6 +112,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     dust.update(reduceMotion ? 0 : now / 1000, focus);
     if (!reduceMotion) moving = true;
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
+    // CRT 모니터 화면: 내용이 바뀌었을 때만 렌더 타깃에 다시 그린다 (`deskMonitor.ts`).
+    monitor.render(renderer);
     drawSunShadow(renderer, scene);
     screenPasses.render(renderer, scene, camera, 1);
     frame = moving && !paused ? requestAnimationFrame(tick) : 0;
@@ -296,6 +299,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   void earphones.loaded.then(invalidate);
   void deskScene.prop('discs').loaded.then(invalidate);
   void magazineProp.loaded.then(invalidate);
+  void monitor.loaded.then(invalidate);
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();

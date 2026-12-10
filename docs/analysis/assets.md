@@ -35,7 +35,7 @@
 | `tools/assets/cli.mjs` | `add`, `draft`, `promote`, `status [--prune]`, `push`, `pull [--source]`, `check`(초안이 있으면 실패), `gc`, `build`, `watch` |
 | `tools/assets/gc.mjs` | 모든 커밋(`git log --all --reflog`)과 모든 워크트리의 목록이 가리키는 파일을 모으고, 그 밖의 오래된 버킷 파일을 고른다 |
 | `tools/assets/mergeManifest.mjs` | 병합 드라이버. 이름별 3방향 병합, 같은 이름을 양쪽이 다르게 바꾸면 충돌 |
-| `tools/assets/builders.mjs` | 스크립트로 만드는 리소스: `character`(Blender, `tools/blender/build_character.py --out`), `sponza/model`(Python, 원본 `sponza-source`). `.assets/build/`에서 만들어 로컬 자리에 쓴다 |
+| `tools/assets/builders.mjs` | 스크립트로 만드는 리소스: `character`(Blender, `tools/blender/build_character.py --out`), `handheld/crt-monitor`(Blender, `tools/blender/crtMonitor.py`), `sponza/model`(Python, 원본 `sponza-source`). `.assets/build/`에서 만들어 로컬 자리에 쓴다 |
 | `tools/assets/r2.mjs` | 키 파일 찾기(환경 변수 → 경로 파일 → 원래 저장소의 경로 파일 → `~/.gameblog/r2-keys.env`, 경로가 폴더면 그 안의 `r2-keys.env`), git 안의 키 파일 거절, S3 호환 API(`aws4fetch`: `put`, `head`, `get`, `list`, `remove`) |
 | `tools/assets/vitePlugin.mjs` | 개발 서버의 `/__assets/` (아래 "개발 서버") |
 | `tools/git/setup.mjs` | 병합 드라이버를 git 설정에 등록한다. `npm install`의 `prepare`가 돌린다 |

@@ -27,6 +27,11 @@
       "bytes": 178960,
       "kind": "texture"
     },
+    "handheld/crt-monitor": {
+      "draft": true,
+      "kind": "model",
+      "ext": "glb"
+    },
     "handheld/disc-galaxy2": {
       "file": "b5cd9569450dd821bb9766518a747a6899a5af98bc4d940edc490000f606deb1.jpg",
       "bytes": 83886,
