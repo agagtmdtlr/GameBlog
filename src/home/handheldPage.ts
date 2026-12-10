@@ -163,6 +163,12 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   a11y.append(heading, screenLink, controls.prev, controls.next, controls.first);
   stage.append(a11y);
 
+  // 가로 화면 전용 (2026-12-10 사용자 요청): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 가로 화면은 둘레를 어둡게 둔다.
+  // 세로 화면에서는 장면 대신 휴대폰을 가로로 돌리라는 그림(`.handheld-rotate`, 글 없음)만 보인다 (틀이 숨어 3D는 그리지 않는다).
+  const frameBox = document.createElement('div');
+  frameBox.className = 'handheld-frame';
+  stage.append(frameBox, rotateHint());
+
   // 액정 텍스처: 픽셀 하나를 LCD_TEXEL 칸으로 키워 격자와 그림자를 넣는다.
   const lcd = document.createElement('canvas');
   lcd.width = LCD_WIDTH * LCD_TEXEL;
@@ -266,6 +272,16 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     lcdDirty = true;
   };
 
+  /** CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 컬러 그대로 띄운다 (아직 안 왔으면 온 뒤에) */
+  const showOnMonitor = () => {
+    const shown = index;
+    const loading = sources.get(shown);
+    if (!loading) return view?.showOnMonitor(null);
+    void loading.then((source) => {
+      if (!disposed && shown === index) view?.showOnMonitor(source);
+    });
+  };
+
   /** 지금 화면이 영상이면 일정한 간격으로 장면을 다시 읽어 그린다. */
   const playVideo = () => {
     window.clearInterval(videoTimer);
@@ -276,6 +292,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
       void source.play().catch(() => {});
       videoTimer = window.setInterval(() => {
         masks.set(shown, sourceToMask(source, scratch));
+        view?.monitorFrameChanged();
         redraw();
       }, VIDEO_FRAME_MS);
     });
@@ -388,6 +405,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     prepare(index + 1);
     prepare(index - 1);
     playVideo();
+    showOnMonitor();
     redraw();
   };
   const open = () => {
@@ -480,7 +498,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     .then(({ createHandheldView }) => {
       if (disposed) return;
       if (!webgl) throw new Error('WebGL2를 쓸 수 없습니다');
-      view = createHandheldView(stage, webgl, {
+      view = createHandheldView(frameBox, webgl, {
         lcdCanvas: lcd,
         titleCanvas,
         title: titleText,
@@ -488,6 +506,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         onSwipe: (direction) => goTo(index - direction),
       });
       view.lcdChanged();
+      showOnMonitor();
       // 덮개가 다 가린 동안은 첫 장면 한 장만 그리고 멈춘다 (신호가 잡힐 때 다시 그린다).
       view.setPaused(booting || suspended);
       viewSettled = true;
@@ -561,4 +580,17 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   const draw = (now: number) => view?.draw(now);
 
   return { update, draw, dispose, suspend, resume };
+}
+
+/** 세로 화면에서 보이는 "가로로 돌리세요" 그림: 휴대폰 윤곽이 세로에서 가로로 돈다. 글은 쓰지 않는다 (CSS `.handheld-rotate`) */
+function rotateHint(): HTMLElement {
+  const hint = document.createElement('div');
+  hint.className = 'handheld-rotate';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.innerHTML = `<svg viewBox="-60 -60 120 120" width="120" height="120">
+    <path class="handheld-rotate-arrow" d="M -38 -30 A 48 48 0 0 1 30 -38" />
+    <path class="handheld-rotate-arrow" d="M 22 -46 L 31 -38 L 20 -31" />
+    <g class="handheld-rotate-phone"><rect x="-16" y="-28" width="32" height="56" rx="6" /><line x1="-6" y1="22" x2="6" y2="22" /></g>
+  </svg>`;
+  return hint;
 }

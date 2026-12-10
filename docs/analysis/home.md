@@ -1,6 +1,6 @@
 # 메인 페이지 분석
 
-사이트 첫 화면(`src/home/`)의 구조다. 메인 페이지는 실행 틀에서 도는 진입 콘텐츠 `home`이고(2026-12-10, [contentRuntime.md](contentRuntime.md) 단계 6), 보기는 휴대용 게임기 하나다(책상 위 3D 게임기와 소품). 콘텐츠 목록(`contents.json`)과 미리 보기 절차는 모든 콘텐츠 작업이 함께 쓴다. 게임기·소품의 세부 수치는 코드 상수와 튜닝이 기준이고, 바꿔 온 과정과 브라우저 확인 기록은 git 기록에 있다.
+사이트 첫 화면(`src/home/`)의 구조다. 메인 페이지는 실행 틀에서 도는 진입 콘텐츠 `home`이고(2026-12-10, [contentRuntime.md](contentRuntime.md) 단계 6), 보기는 책상 위 3D 장면 하나다(2026-12-10부터 주인공은 CRT 모니터 [home/crtMonitor.md](home/crtMonitor.md), 게임기는 소품). 콘텐츠 목록(`contents.json`)과 미리 보기 절차는 모든 콘텐츠 작업이 함께 쓴다. 세부 수치는 코드 상수와 튜닝이 기준이고, 바꿔 온 과정은 git 기록에 있다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "컨셉"(첫 화면·게임기)과 "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
 - **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위)부터 `feature/handheld-*`(2026-11-29~12-04)까지, 2026-12-04 줄임. 옛 CSS 게임기는 커밋 `5ed2b05`, 손 그림 카드 목록은 `1c79c48`에 있다
@@ -37,6 +37,7 @@
 | `handheld/graphics/parts/` | 게임기 파츠 하나에 파일 하나 (케이스, 테두리, 액정, 표시등, 제목, 십자, A·B, SELECT·START, 스피커, 렌즈) |
 | `handheld/graphics/handheldModel.ts`, `handheldView.ts` | 파츠 합치기·누른 곳 찾기 / 카메라·빛·책상·소품·스크린 패스·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면 만들기(게임기 보기와 배치 앱이 함께 씀) / 배치 앱 등록부 (단색 툰, [layoutApp.md](layoutApp.md)) |
+| `handheld/graphics/deskMonitor.ts` | CRT 모니터 ([home/crtMonitor.md](home/crtMonitor.md)) |
 | `handheld/graphics/desk*.ts`, `woodDesk.ts`, `discPile.ts` | 책상 소품(잡지, 키보드, 디스크 무더기, 탁상 시계, 물컵, 이어폰)과 나무 책상 |
 | `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 해 질 녘 조명·환경 맵, 창 틈새 빛 무늬, 햇빛 그림자 깊이 그림, 먼지, 스크린 패스 체인 |
 | `handheld/cameraLayout.ts` | 카메라 구도 규칙 값 읽기·튜닝 페이지·화면 비율 맞춤 (`layout.json`의 `camera`, GPU 없음) |
@@ -84,13 +85,13 @@
 
 - **모델:** 파츠 자리를 정면 그림 좌표(몸체 100 × 164)로 `layout.ts`에 적고 `toModel`로 옮겨 따로 만든 파츠가 그대로 합쳐진다. 모델은 0.01배(몸체 너비 1, 실제 9cm로 보고 결 크기를 맞춤 `METERS_PER_UNIT`). 회사 이름·상표·글은 넣지 않는다.
 - **버튼·스피커 구멍 (2026-12-06, `handheld/sockets.ts`, `parts/sockets.ts`):** 버튼은 앞면에 뚫린 진짜 구멍에서 나온다. 구멍 하나는 테두리 → 비스듬한 입술 → 얕은 접시 바닥 → 버튼과 좁은 틈(`SOCKET.gap` 0.5)을 둔 구멍 벽 → 짙은 밑바닥(깊이 8) 순서다. 십자는 둥근 접시(`DPAD.well`) 속 십자 구멍, A·B는 원, SELECT·START는 알약, 스피커는 접시 없는 긴 구멍이다. 윤곽은 three.js 없는 점 목록이라 테스트가 겹침·틈·깊이를 본다. **함정:** 케이스 밀기의 둥근 깎기(`bevel` 3)는 `Shape.holes`에도 걸려 구멍이 가운데서 좁아지므로, 케이스는 밀어 낸 몸체에서 앞 뚜껑만 빼고 같은 윤곽(같은 `curveSegments`)에 구멍을 뚫은 면을 끼운다(`caseShell.ts`). 버튼 자리·크기를 바꾸면 테스트가 구멍 겹침과 눌린 버튼 밑 깊이를 다시 본다.
-- **재질과 빛:** 모두 공용 PBR([shading.md](shading.md)). 해 질 녘 실내(`DUSK`): 왼쪽 창에서 낮게 드는 주황 직사광 + `createDuskRoom`으로 그린 푸른 저녁 방 환경 맵(해 진 하늘빛 창, 짙은 남색 벽, 2026-12-06 사용자 요청: 햇빛 줄무늬 밖은 진한 푸른빛). 줄무늬 밖 색은 `duskRoom.ts`의 `ROOM`(벽·천장·바닥)과 `DUSK.skyColor`·`groundColor`, 액정·제목 그림은 `unlitTint`로 정한다. 햇빛은 창 틈새 빛 가림 그림(`windowLight.ts`, 공용 PBR `lightMask`)을 곱해 사선 빛줄기로만 든다. **그림자:** `sunShadow.ts`가 해 쪽에서 `castShadow`인 메시만 깊이 그림(2048²)에 그리고, 모든 PBR 재질이 `shadow: SUN_SHADOW`로 그것을 읽는다 (게임기 버튼이 앞면에, 소품끼리도 그림자가 진다). 그릴 때마다 다시 그린다. 그림이 덮는 범위는 화면 크기가 바뀔 때 `fitSunShadow`가 지금 구도·정면 구도에 보이는 책상 면(빛 쪽에서 본 자리 + 여백 0.4)에 맞춘다 (2026-12-06, 고정 ±2는 넓은 화면의 키보드 쪽을 덮지 못했다). 해는 창 틈새 빛줄기에만 들므로 빛줄기 밖(키보드·시계 둘레)에는 해 그림자가 보이지 않고 SSAO만 진다. 새 PBR 재질에도 `shadow: SUN_SHADOW`를 넣고, 그림자를 드리울 메시는 `castShadow = true`로 둔다. three.js 그림자(`shadowMap`, `ShadowMaterial` 판)는 2026-12-05에 뺐다 (PBR 표면이 받지 못해 평평한 판 위에만 졌다). 빛줄기 밖에서 묻히는 소품은 `roomBoost`(방 빛 배수), 짙은 책상은 `sunBoost`로 밝힌다.
-- **놓임:** 14° 돌리고 36° 눕혀(`POSE`) 나무 책상 위에 둔다. 카메라(시야각 26°)는 가로 화면에서 몸체를 감싼 공이, 세로 화면에서 게임기 윤곽이 화면 가로 94%에 맞는 거리다.
+- **재질과 빛:** 모두 공용 PBR([shading.md](shading.md)). 저녁 방(`DUSK`, 2026-12-10, [home/crtMonitor.md](home/crtMonitor.md) "저녁 방"; 아래는 전 값): 왼쪽 창에서 낮게 드는 주황 직사광 + `createDuskRoom`으로 그린 푸른 저녁 방 환경 맵(해 진 하늘빛 창, 짙은 남색 벽, 2026-12-06 사용자 요청: 햇빛 줄무늬 밖은 진한 푸른빛). 줄무늬 밖 색은 `duskRoom.ts`의 `ROOM`(벽·천장·바닥)과 `DUSK.skyColor`·`groundColor`, 액정·제목 그림은 `unlitTint`로 정한다. 햇빛은 창 틈새 빛 가림 그림(`windowLight.ts`, 공용 PBR `lightMask`)을 곱해 사선 빛줄기로만 든다. **그림자:** `sunShadow.ts`가 해 쪽에서 `castShadow`인 메시만 깊이 그림(2048²)에 그리고, 모든 PBR 재질이 `shadow: SUN_SHADOW`로 그것을 읽는다 (게임기 버튼이 앞면에, 소품끼리도 그림자가 진다). 그릴 때마다 다시 그린다. 그림이 덮는 범위는 화면 크기가 바뀔 때 `fitSunShadow`가 지금 구도·정면 구도에 보이는 책상 면(빛 쪽에서 본 자리 + 여백 0.4)에 맞춘다 (2026-12-06, 고정 ±2는 넓은 화면의 키보드 쪽을 덮지 못했다). 해는 창 틈새 빛줄기에만 들므로 빛줄기 밖(키보드·시계 둘레)에는 해 그림자가 보이지 않고 SSAO만 진다. 새 PBR 재질에도 `shadow: SUN_SHADOW`를 넣고, 그림자를 드리울 메시는 `castShadow = true`로 둔다. three.js 그림자(`shadowMap`, `ShadowMaterial` 판)는 2026-12-05에 뺐다 (PBR 표면이 받지 못해 평평한 판 위에만 졌다). 빛줄기 밖에서 묻히는 소품은 `roomBoost`(방 빛 배수), 짙은 책상은 `sunBoost`로 밝힌다.
+- **놓임:** 14° 돌리고 36° 눕혀(`POSE`) 나무 책상 위에 둔다. 화면은 가로 4:3 전용이다 (2026-12-10, [home/crtMonitor.md](home/crtMonitor.md) "4:3 틀").
 - **카메라 구도 규칙 (2026-12-09, 계획 결정 L5):** 값은 배치 파일 `handheld/layout.json`의 `camera`(`fovY` 시야각, `shift` 겨누는 곳 옮기기, `distance` 거리 배수, `pitch` 숙임 각, `portraitFill` 세로 화면 채우기)이고 튜닝 `camera` 페이지(편집기 셰이더 탭 "카메라 구도")에서 바꾼다. 자리는 값이 아니라 규칙이라 비율 맞춤 거리를 구한 뒤 그 값을 얹는다 (`handheld/cameraLayout.ts`의 `frameCamera`). 바꾸면 곧바로 다시 맞춘다. 기본값이 위 구도다. 손떨림은 그 위에 얹힌다.
 - **스크린 패스:** `createHandheldScreenPasses`가 튜닝 `post.chain`(처음 `[ssao, depthOfField, lightShafts]`)으로 공용 체인을 만든다 ([screenPass.md](screenPass.md)). SSAO(2026-12-05)는 버튼 둘레·키캡 사이·소품이 책상에 닿는 곳을 어둡게 하며, 반지름 0.15(게임기 너비 1 기준)다. 피사계 심도 초점은 액정이고 선명한 구간은 게임기 깊이(`focusSpread`), 세로 화면에서는 시계까지 늘인다(`keepSharp`). 빛줄기는 깊이 텍스처로 빛 상자를 레이마칭한다. **주의:** 렌더 타깃에서도 내장 재질이 sRGB를 쓰게 고치는 `writeSrgbToTargets`는 그 순간 장면에 있는 재질에만 걸리므로, 새 내장 재질은 `createHandheldScreenPasses`보다 먼저 장면에 넣는다.
 - **먼지:** `Points` 900알이 빛줄기 안에서만 반짝인다. 피사계 심도에 번지지 않게 깊이를 쓰고 옅은 픽셀은 버린다. 움직임 줄이기를 켜지 않으면 늘 다시 그린다.
 - **책상 소품 (기준 자리는 배치 파일 `handheld/layout.json`, 재질은 튜닝 `materials` 페이지, 둘 다 편집기 오브젝트 모드에서 바꿈, 2026-12-09):** 잡지(오른쪽, 그린 표지 위에 실제 잡지 표지 사진 `handheld/magazine-cover`(RETRO 3호)를 칠하고 `CREDITS`에 권리 표시, 2026-12-10 사용자 요청), 옛 키보드(왼쪽 위, 키캡 101개, 누르면 들어감. 아래 케이스 위에 키 배열 자리를 뚫은 윗 케이스 테두리 `KEYBOARD.topCase`가 얹혀 키가 한 단 내려앉아 있고, 키캡은 `capRest`만큼 떠 있어 끝까지 눌러도 키 밑 판에 닿지 않는다), 디스크 무더기(오른쪽, 물리 엔진 없이 하나씩 떨어뜨려 쌓는 `dropPile`, 자리를 옮기면 다시 쌓음. 라벨이 위인 디스크 두 장은 실제 Wii 디스크 라벨 사진 `handheld/disc-galaxy2`·`handheld/disc-paper`를, 케이스 네 개는 표지 자리 비율로 자른 Wii 표지 사진 `handheld/case-*`를 그린 캔버스 위에 칠하고 `CREDITS`에 권리 표시를 둔다, 2026-12-10 사용자 요청), 디지털 탁상 시계와 물컵(기기 시각 `HH:MM`), 유선 이어폰(외부 모델 `handheld/earphones`, CC BY 4.0, `CREDITS`에 있음). 이 사진들과 잡지 표지 말고는 실제 게임·회사의 이름·로고·캐릭터는 쓰지 않는다. 소품은 누르기 대상이 아니다 (키보드만 눌림).
-- **게임기·시계·물컵 자리 (배치 파일 `handheld/layout.json`의 `handheld`·`clock`·`glass`, 2026-12-10 사용자 요청):** 다른 소품처럼 편집기 오브젝트 모드(배치 앱)에서 옮긴다. 2026-12-06 "시계를 한 자리에 고정" 요청은 화면 크기에 따라 자리·크기가 바뀌던 것을 없애려던 것이지 편집을 막으려던 것이 아니었다. 시계는 화면 크기·방향이 바뀌어도 배치 파일 자리에 있고, 세로 휴대폰처럼 가장자리에 걸치거나 화면 밖이어도 된다. 물컵은 전에 시계 그룹 안에 붙어 있었고 지금은 따로 놓인다 (자리는 붙어 있던 때와 같음). 게임기는 x·y·돌림만 바꾸고(크기는 안 바꿈), 옮기면 구도용 윤곽·겨누는 곳(`deskScene.ts`의 `cameraBody`)과 피사계 심도 초점(액정 가운데)이 따라가고 카메라를 다시 맞추며, 디스크 무더기를 게임기 위로 다시 쌓는다. 둘레 반사광 띠 방향은 처음 자리로 한 번만 구한다. 나무 책상은 고르기만 된다. 전에는 화면 크기마다 후보(`CLOCK.spots`) 가운데 시계·컵이 보이는 자리를 골라(`place`), 휴대폰을 돌리면 시계와 그 그룹 안의 컵이 함께 다른 자리로 뛰었다.
+- **게임기·시계·물컵 자리 (배치 파일 `handheld/layout.json`의 `handheld`·`clock`·`glass`, 2026-12-10 사용자 요청):** 다른 소품처럼 편집기 오브젝트 모드(배치 앱)에서 옮긴다. 2026-12-06 "시계를 한 자리에 고정" 요청은 화면 크기에 따라 자리·크기가 바뀌던 것을 없애려던 것이지 편집을 막으려던 것이 아니었다. 시계는 화면 크기·방향이 바뀌어도 배치 파일 자리에 있고, 세로 휴대폰처럼 가장자리에 걸치거나 화면 밖이어도 된다. 물컵은 전에 시계 그룹 안에 붙어 있었고 지금은 따로 놓인다 (2026-12-10 다시 놓음, [home/crtMonitor.md](home/crtMonitor.md)). 게임기는 x·y·돌림만 바꾸고(크기는 안 바꿈), 옮기면 구도용 윤곽·겨누는 곳(`deskScene.ts`의 `cameraBody`)과 피사계 심도 초점(액정 가운데)이 따라가고 카메라를 다시 맞추며, 디스크 무더기를 게임기 위로 다시 쌓는다. 둘레 반사광 띠 방향은 처음 자리로 한 번만 구한다. 나무 책상은 고르기만 된다. 전에는 화면 크기마다 후보(`CLOCK.spots`) 가운데 시계·컵이 보이는 자리를 골라(`place`), 휴대폰을 돌리면 시계와 그 그룹 안의 컵이 함께 다른 자리로 뛰었다.
 - **이어폰은 화면 확인을 못 했다** (2026-12-04, 포트 예약 문제로 테스트만으로 반영). 기본 자리가 시계·키보드와 겹치지 않는지 다음에 확인한다.
 - **액정:** 미리 보기를 10:9로 잘라 160 × 144, 자동 레벨·감마 뒤 앳킨슨 디더링으로 어두운/빈 픽셀만 남기고(`ditherToLcd`), 4 × 4로 키운 올리브 초록 텍스처로 칠한다(`paintLcd`). 미리 보기를 다시 찍으면 액정도 따라 바뀐다.
 - **입력:** 3D 모델을 레이캐스트로 누른다. 십자 ←↑·B 이전, →↓ 다음, SELECT 처음, A·START·화면 누르기 열기. 화면 좌우 밀기, 화살표·Home·End·Enter, 휠. 보이지 않는 링크·버튼(`.handheld-a11y`)이 스크린 리더와 Tab을 받는다. 보던 번호는 `sessionStorage`의 `gameblog.handheldIndex`.
@@ -127,3 +128,9 @@
 - **주의:** 주소로 바로 연 콘텐츠(새로 고침 포함)는 틀 없이 열리고 "메인으로"는 평소처럼 페이지를 새로 연다. 콘텐츠 안에 다른 콘텐츠로 가는 링크를 두면 그 링크는 틀 안에서 이동한다.
 
 카메라는 처음부터 지금 구도에 있고 움직이지 않는다. 예전의 액정 정면에서 물러나는 카메라 무빙(`playIntro`)과 그 앞에 깔던 정면샷(`handheld/boot-shot`, `?capture=boot-shot`)은 2026-12-06에 뺐다.
+
+## 나눈 문서
+
+| 문서 | 내용 |
+|---|---|
+| [home/crtMonitor.md](home/crtMonitor.md) | CRT 모니터 모델·화면 렌더 타깃 |

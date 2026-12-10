@@ -6,12 +6,12 @@ import LAYOUT_DATA from './layout.json';
  * 튜닝(`tuning.ts`)이 이것으로 오브젝트 배치 페이지를 만들고, 보기(`graphics/deskObjects.ts`)가 만들기·옮기기를 붙여 소품을 만든다.
  * 그래서 튜닝·three.js를 가져오지 않는다. GPU·DOM 없음.
  *
- * 게임기·탁상 시계·물컵도 배치 파일에 있어 편집기에서 옮긴다 (2026-12-10 사용자 요청). 게임기를 옮기면 카메라 구도·초점이 게임기를 따라간다.
+ * 게임기·탁상 시계·물컵·모니터도 배치 파일에 있어 편집기에서 옮긴다 (2026-12-10 사용자 요청). 모니터를 옮기면 카메라 구도·초점이 모니터를 따라간다.
  * 나무 책상은 소품이 놓이는 판이라 넣지 않는다 (편집기에서 고르기만 된다).
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'discs' | 'earphones' | 'clock' | 'glass';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -22,7 +22,7 @@ function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSp
 export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, never>>>> = {
   handheld: deskKind({
     label: '게임기',
-    help: '책상 가운데의 휴대용 게임기. 옮기면 카메라 구도·초점이 따라가고 디스크 무더기를 다시 쌓는다 (크기는 바꾸지 않는다)',
+    help: '모니터 앞 책상의 휴대용 게임기. 옮기면 디스크 무더기를 다시 쌓는다 (크기는 바꾸지 않는다)',
     axes: ['x', 'y', 'turn'],
   }),
   magazine: deskKind({
@@ -58,6 +58,11 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   glass: deskKind({
     label: '물컵',
     help: '시계 곁에 놓인 투명한 물컵',
+  }),
+  monitor: deskKind({
+    label: 'CRT 모니터',
+    help: '주인공 장치인 17인치급 CRT 모니터. 옮기면 카메라 구도·초점이 따라간다. 화면은 렌더 타깃을 그대로 입힌다 (크기는 바꾸지 않는다)',
+    axes: ['x', 'y', 'turn'],
   }),
 };
 

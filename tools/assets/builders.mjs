@@ -40,6 +40,13 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python', 'tools/blender/build_character.py', '--', '--out', out]],
   },
+  // 메인 페이지 책상의 CRT 모니터 (docs/analysis/home/crtMonitor.md)
+  'handheld/crt-monitor': {
+    inputs: ['tools/blender/crtMonitor.py'],
+    sources: [],
+    ext: 'glb',
+    command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python', 'tools/blender/crtMonitor.py', '--', '--out', out]],
+  },
   // Sponza 씬 모델: Khronos glTF Sponza 폴더 묶음(zip)의 그림을 줄여 GLB 하나로 (docs/analysis/sponza.md)
   'sponza/model': {
     inputs: ['tools/sponza/pack_sponza.py'],
