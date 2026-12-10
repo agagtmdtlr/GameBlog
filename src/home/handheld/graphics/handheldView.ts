@@ -266,6 +266,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
             invalidate();
           },
           fovY: () => (camera.fov * Math.PI) / 180,
+          // 책상 장면은 판째 눕혀 있다(`POSE.tiltX`): 월드 +Y가 아니라 책상 면 법선을 위로 삼아야 둘러볼 때 책상이 기울어 보이지 않는다
+          up: () => deskNormal.toArray(),
         },
       });
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
