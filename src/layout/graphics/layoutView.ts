@@ -193,6 +193,8 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
         placeCamera();
       },
       fovY: () => (camera.fov * Math.PI) / 180,
+      // 책상 장면은 판째 눕혀 있다: 월드 +Y가 아니라 판 법선을 위로 삼아야 둘러볼 때 책상이 기울어 보이지 않는다
+      up: () => [...view.plan().normal],
     },
   });
   const stopFollowing = view.follow(() => {}, placeCamera);
