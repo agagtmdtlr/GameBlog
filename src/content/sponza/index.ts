@@ -38,34 +38,26 @@ export function sponzaEnvironment(): Environment {
 }
 
 class SponzaContent implements ContentInstance {
-  private readonly playScreen: PlayScreen;
   private readonly controls: WalkFlyControls;
   private readonly camera = new FlyCamera(SPONZA_START.position, SPONZA_FLY);
   private readonly sponza: SponzaLayer;
-  private readonly stopWatching: () => void;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
     const graphics = ctx.graphics;
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
-    this.playScreen = new PlayScreen(ctx.session);
-    this.controls = new WalkFlyControls(ctx);
+    ctx.own(new PlayScreen(ctx.session));
+    this.controls = ctx.own(new WalkFlyControls(ctx));
     const paintSky = () => graphics.setSkybox(skyFaces(TUNED.environment.skyZenith, TUNED.environment.skyHorizon));
     paintSky();
     // 하늘 색을 편집기에서 바꾸면 하늘 상자를 다시 그린다.
-    const stops = [SPONZA_TUNING.onChange(paintSky, 'environment', 'skyZenith'), SPONZA_TUNING.onChange(paintSky, 'environment', 'skyHorizon')];
-    this.stopWatching = () => stops.forEach((stop) => stop());
+    ctx.own(SPONZA_TUNING.onChange(paintSky, 'environment', 'skyZenith'));
+    ctx.own(SPONZA_TUNING.onChange(paintSky, 'environment', 'skyHorizon'));
     this.camera.yaw = SPONZA_START.yaw;
     this.camera.pitch = SPONZA_START.pitch;
     this.sponza = new SponzaLayer(ctx.onError);
     graphics.addLayer(this.sponza);
     this.debug = { camera: this.camera, sponza: this.sponza };
-  }
-
-  dispose(): void {
-    this.stopWatching();
-    this.controls.dispose();
-    this.playScreen.dispose();
   }
 
   beforeStep(): void {
