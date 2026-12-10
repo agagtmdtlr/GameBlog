@@ -40,7 +40,7 @@
 - [../README.md](../README.md) (한국어, 기본), [../README.en.md](../README.en.md) (영문): 저장소 소개, 조작, 시작 방법. 한쪽을 고치면 다른 쪽도 같이 고친다
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트
 - [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기 계획 (2026-12-01, 결정 G1~G5 대기)
-- [plans/contentRuntime.md](plans/contentRuntime.md): 씬·미니 게임을 실행 틀 하나와 모듈 조합으로 합치는 계획 (2026-12-10, 결정 R1~R6 대기)
+- [plans/contentRuntime.md](plans/contentRuntime.md): 씬·미니 게임·메인 페이지를 실행 틀 하나와 모듈 조합으로 합치는 계획 (2026-12-10, 결정 R1·R3·R4·R6·R7 대기)
 
 코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md).
 
