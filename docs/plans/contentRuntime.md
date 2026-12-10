@@ -2,7 +2,7 @@
 
 > 기준 커밋: `2d92802`
 
-씬(`content/`)과 미니 게임(`games/`)을 서로 다른 실행 틀로 나눈 지금 구조를, **하나의 실시간 실행 틀 위에 그래픽 공간·조작·상호작용·시뮬레이션 모듈을 조합해 콘텐츠를 만드는 구조**로 바꾸는 계획이다.
+씬(`content/`), 미니 게임(`games/`), 메인 페이지(`home/`)를 서로 다른 실행 틀로 나눈 지금 구조를, **하나의 실시간 실행 틀 위에 그래픽 공간·조작·상호작용·시뮬레이션 모듈을 조합해 콘텐츠를 만드는 구조**로 바꾸는 계획이다.
 
 - **상태:** 계획. 결정(R1~R6)을 기다린다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조" (이 계획이 확정되면 그 절을 고친다), [rules/threejs.md](../rules/threejs.md)
@@ -33,7 +33,7 @@
 | 개발 창구 | `window.__game` (엔진이 모아 둔다) | `window.__snake`, `__towerSnake`… 게임마다 이름이 다르다 |
 | 정리 | `SceneInstance.dispose` | 없음 (iframe째 지움에 기댄다) |
 
-메인 페이지의 휴대용 게임기(`home/handheldPage.ts`)도 제 rAF 고리를 따로 돈다 (세 번째 실행 틀).
+메인 페이지의 휴대용 게임기(`home/handheldPage.ts`)도 제 rAF 고리를 따로 돈다 (세 번째 실행 틀). 메인 페이지로 돌아가는 장치도 흩어져 있다: 게임 다섯이 각자 `home.href = './'` 단추를 만들고, 씬은 엔진 안내 화면의 `#screen-home`을 쓰며, 콘텐츠 틀 안에서는 `lib/contentFrame`의 `routeHomeLinksToParent`가 그 링크들을 가로챈다.
 
 ### 근거: 엔진의 그리기 길이 씬 사이에서도 갈라져 있다
 
@@ -79,6 +79,15 @@ interface ContentInstance {
 }
 ```
 
+### 메인 페이지도 콘텐츠다 (2026-12-10 사용자 의견)
+
+메인 페이지는 다른 콘텐츠와 같은 구조(그래픽 공간 + 조작 + 상호작용 + 시뮬레이션)이고, 다른 점은 둘뿐이다.
+
+- **진입 콘텐츠:** 주소에 `?content=`가 없으면 여는 콘텐츠다 (id `home`). 배치 앱(`layout.html?content=home`)과 튜닝 경로(`src/home/<이름>/tuning.json`)는 이미 메인 페이지를 콘텐츠 하나로 다룬다.
+- **길잡이 모듈:** 메인 페이지는 **링크 지도** 모듈(`contents.json`의 목록을 읽어 다른 콘텐츠를 id로 연다)을, 다른 콘텐츠는 **돌아가기** 모듈(메인 페이지로 돌아가는 단추·키)을 쓴다. 둘 다 콘텐츠를 가져오지 않고 id와 주소로만 가리키므로 폴더 독립은 그대로다.
+- **콘텐츠 틀:** 메인 페이지를 메모리에 둔 채 다른 콘텐츠를 위에 덮는 틀(지금 `home/contentFrame.ts`·`lib/contentFrame`)은 실행 틀의 길잡이 기능으로 옮긴다. 덮인 동안 메인 페이지는 놀이 상태 `paused`가 되고(지금 `HomeViewHandle`의 `suspend`·`resume`), 닫히면 다시 돈다.
+- 로딩 노이즈 전환(`staticScreen.ts`)은 메인 페이지 콘텐츠의 그래픽으로 남긴다.
+
 ### 모듈 (`lib/` 아래, 콘텐츠가 골라 쓴다)
 
 | 갈래 | 모듈 | 지금 있는 곳 |
@@ -92,10 +101,12 @@ interface ContentInstance {
 | 그래픽 | 툰 그리기 목록(`FrameData`·`Graphics`) | `engine/render/` |
 | 그래픽 | 층·후처리·공용 셰이더 | `lib/shading/` (그대로) |
 | 기록 | 기록장 | `lib/save/` (그대로) |
+| 길잡이 | 링크 지도 (메인 페이지) | `home/comicContents.ts`의 목록 읽기·정렬, `home/handheldPage.ts`의 고르기 |
+| 길잡이 | 돌아가기 (다른 콘텐츠) | 게임 다섯의 `home.href = './'`, 엔진 `#screen-home`, `lib/contentFrame` |
 
 ### 계층 규칙 (새 `layers.test.ts`)
 
-- `runtime/`은 콘텐츠·`home/`을 가져오지 않는다. 모듈(`lib/`)은 `runtime/`의 약속 타입만 가져올 수 있고 콘텐츠를 가져오지 않는다.
+- `runtime/`은 콘텐츠(메인 페이지 포함)를 가져오지 않는다. 모듈(`lib/`)은 `runtime/`의 약속 타입만 가져올 수 있고 콘텐츠를 가져오지 않는다.
 - 콘텐츠끼리는 서로 가져오지 않는다. 두 콘텐츠가 함께 쓸 것은 모듈로 올린다 (`content/common/`은 없앤다).
 - three.js는 `runtime/`의 렌더러, 그래픽 모듈, 콘텐츠의 `graphics/`·`*Graphics.ts`에서만.
 - 상태와 시뮬레이션 모듈은 GPU·DOM에 기대지 않는다 (지금과 같다).
@@ -112,9 +123,9 @@ interface ContentInstance {
 | 4. 입력과 조작 모듈 | `Input`을 원시 입력으로, `Controls`를 걷기 조작 모듈로 나눈다. 칸 꺾기·누르기 조작 모듈을 만들고 게임이 쓴다. 색칠 놀이의 `walk()`는 걷기 조작 모듈로 | `engine/input.ts`, `games/*/index.ts` | 조작 모듈 단위 테스트, 키·끌기·터치 손 확인 |
 | 5. 카메라·캐릭터 모듈 | `content/common/`을 `lib/` 모듈로 올리고, `freeCamera.ts`와 `flyCamera.ts`의 겹침을 합친다 (벽 충돌은 선택) | `content/common/`, `games/coloring/` | 이동·충돌 테스트, 씬·색칠 놀이 이동 손 확인 |
 | 6. 폴더와 이름 | `engine/` → `runtime/`, `games/<id>` → `content/<id>`, 등록부 하나. 주소는 `?content=<id>` 하나로 합치고, 옛 `?scene=`·`?game=`은 열 때 새 주소로 바꿔 쓴다(`history.replaceState`). `contents.json`의 `open`은 `{ "content": "<id>" }`로 옮긴다. 등록부에서 id가 겹치지 않는지 테스트한다. 새 계층 규칙으로 `layers.test.ts`를 고친다 | 폴더 이동, `layers.test.ts`, `tools/test/`, `vite.config.ts` 테스트 프로젝트, 튜닝 저장 경로(`tools/tuning/`), 주소를 읽는 곳(`main.ts`, `lib/contentFrame`, `home/contentFrame.ts`, `home/comicContents.ts`, `editor/state.ts`, `tools/dev/edit.mjs`), `contents.json` | 전체 `npm test`, 빌드, 모든 콘텐츠 열기 |
+| 6b. 메인 페이지 | `home/`을 콘텐츠 `home`으로 옮긴다: 휴대용 게임기 고리를 실행 틀로, 링크 지도·돌아가기·콘텐츠 틀을 길잡이 모듈로. 숨긴 보기(코믹·카드)는 지우거나 같은 모듈로 옮긴다 (R7) | `home/`, `lib/contentFrame/`, 게임 다섯의 집 단추, `engine/ui/overlay.ts` | 메인에서 콘텐츠 열고 돌아오기(노이즈 전환), 액정 고르기, 콘텐츠 틀 멈춤·다시 돌기 |
 | 7. 문서 | 분석 문서를 새 구조로 고치고 이 계획서를 지운다 (결정은 분석 문서 "결정"으로) | `analysis/architecture.md`, `rules/world.md` "구조", README 두 개, `PROJECT_OVERVIEW.md`, 콘텐츠 분석 문서의 경로 | `repo` 테스트(문서 링크) |
 
-메인 페이지 휴대용 게임기를 실행 틀로 옮기는 일은 R5에 따른다.
 
 ## 5. 위험과 대응
 
@@ -131,5 +142,6 @@ interface ContentInstance {
 | R2 | 주소 `?scene=`·`?game=`을 어떻게 할까 | `?content=<id>` 하나로 합친다 (2026-12-10 사용자 의견). 배치 앱의 `layout.html?content=`과 같은 이름이고, 튜닝·편집기는 이미 id 하나로 찾는다. 옛 주소는 받아서 새 주소로 바꾼다 (밖에 걸린 링크 보호). id는 지금 열 개 모두 겹치지 않는다 |
 | R3 | 툰 그리기 목록(`FrameData`·`DrawItem`)을 어떻게 할까 | 선택 그래픽 모듈로 남긴다 (행성·초원만 쓴다). 없애는 것은 따로 판단 |
 | R4 | 시작·멈춤 화면 | 실행 틀은 상태만 갖고, 화면은 콘텐츠가 고르는 모듈 (씬은 지금 화면, 게임은 지금 상단 막대) |
-| R5 | 메인 페이지 휴대용 게임기도 실행 틀로 옮길까 | 이번 범위에서 뺀다. 단계 6 뒤 따로 |
-| R6 | 순서 | 1 → 2 → 3 → 4 → 5 → 6 → 7. 1·2만으로도 중복의 절반이 사라지므로 그 뒤 다시 평가해도 된다 |
+| R5 | 메인 페이지도 실행 틀로 옮길까 | 옮긴다 (2026-12-10 사용자 의견: 메인 페이지는 진입 콘텐츠). 단계 6b |
+| R7 | 숨긴 보기(코믹 프레임·카드 목록, 2026-12-02부터 숨김) | 옮기지 않고 지운다 (git 기록에 남는다). 다시 쓰려면 링크 지도 모듈 위에 새로 |
+| R6 | 순서 | 1 → 2 → 3 → 4 → 5 → 6 → 6b → 7. 1·2만으로도 중복의 절반이 사라지므로 그 뒤 다시 평가해도 된다 |
