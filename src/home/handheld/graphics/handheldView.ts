@@ -105,7 +105,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   let lastTime = 0;
   const focusOffset = new Vector3();
   const viewDirection = new Vector3();
+  /** 틀이 숨었으면(세로 화면, 2026-12-10) 그리지 않는다. 다시 보이면 `resize`가 다시 그린다 */
+  const hidden = () => !container.clientWidth || !container.clientHeight;
   const tick = (now: number) => {
+    if (hidden()) {
+      frame = 0;
+      return;
+    }
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
     let moving = model.update(dt);
@@ -125,7 +131,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     frame = moving && !paused ? requestAnimationFrame(tick) : 0;
   };
   const invalidate = () => {
-    if (frame || paused) return;
+    if (frame || paused || hidden()) return;
     lastTime = performance.now();
     frame = requestAnimationFrame(tick);
   };

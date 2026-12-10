@@ -187,12 +187,12 @@ describe('메인 페이지 튜닝', () => {
 describe('책상 소품 배치 파일 (layout.json)', () => {
   it('CRT 모니터 구도의 자리다 (2026-12-10: 모니터는 오른쪽에 비스듬히, 소품은 왼쪽 앞에 흩어 놓음)', () => {
     expect(Object.fromEntries(DESK_LAYOUT.objects.map((o) => [o.id, o.spot]))).toEqual({
-      handheld: [-0.5, -0.6, 0.62, 1],
+      handheld: [-0.7, -0.3, 0.62, 1],
       magazine: [-1.3, 0.3, 0.3, 1],
       keyboard: [-3.6, 2.2, 0.28, 1],
-      discs: [-3, -0.6, 0, 1],
-      earphones: [0.7, -0.5, -0.6, 1],
-      clock: [-1.9, 1.2, 0.45, 0.9],
+      discs: [-3, -0.2, 0, 1],
+      earphones: [0.6, -0.2, -0.6, 1],
+      clock: [-1.3, 1.5, 0.45, 0.9],
       glass: [-2.8, 0.8, 0.32, 0.9],
       monitor: [2.1, 1.3, -0.42, 1],
     });

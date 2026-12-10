@@ -153,6 +153,12 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
   a11y.append(heading, screenLink, controls.prev, controls.next, controls.first);
   stage.append(a11y);
 
+  // 가로 화면 전용 (2026-12-10 사용자 요청): 장면은 늘 16:9 틀(`.handheld-frame`)에 그리고, 비율이 다른 가로 화면은 둘레를 어둡게 둔다.
+  // 세로 화면에서는 장면 대신 휴대폰을 가로로 돌리라는 그림(`.handheld-rotate`, 글 없음)만 보인다 (틀이 숨어 3D는 그리지 않는다).
+  const frameBox = document.createElement('div');
+  frameBox.className = 'handheld-frame';
+  stage.append(frameBox, rotateHint());
+
   // 액정 텍스처: 픽셀 하나를 LCD_TEXEL 칸으로 키워 격자와 그림자를 넣는다.
   const lcd = document.createElement('canvas');
   lcd.width = LCD_WIDTH * LCD_TEXEL;
@@ -514,7 +520,7 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
   void import('./handheld/graphics/handheldView')
     .then(({ createHandheldView }) => {
       if (disposed) return;
-      view = createHandheldView(stage, {
+      view = createHandheldView(frameBox, {
         lcdCanvas: lcd,
         titleCanvas,
         title: titleText,
@@ -590,4 +596,17 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
   };
 
   return { dispose, suspend, resume };
+}
+
+/** 세로 화면에서 보이는 "가로로 돌리세요" 그림: 휴대폰 윤곽이 세로에서 가로로 돈다. 글은 쓰지 않는다 (CSS `.handheld-rotate`) */
+function rotateHint(): HTMLElement {
+  const hint = document.createElement('div');
+  hint.className = 'handheld-rotate';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.innerHTML = `<svg viewBox="-60 -60 120 120" width="120" height="120">
+    <path class="handheld-rotate-arrow" d="M -38 -30 A 48 48 0 0 1 30 -38" />
+    <path class="handheld-rotate-arrow" d="M 22 -46 L 31 -38 L 20 -31" />
+    <g class="handheld-rotate-phone"><rect x="-16" y="-28" width="32" height="56" rx="6" /><line x1="-6" y1="22" x2="6" y2="22" /></g>
+  </svg>`;
+  return hint;
 }

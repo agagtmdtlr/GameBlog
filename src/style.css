@@ -526,13 +526,76 @@ a.comic-cut.is-youtube::after {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* 가로 화면 전용 (2026-12-10): 16:9 틀 밖은 어둡게 */
+  background: #0c0a0e;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 장면을 그리는 16:9 틀: 화면 안에 들어가는 가장 큰 크기로 가운데에 둔다 */
+.handheld-frame {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 100cqh * 16 / 9);
+  height: min(100cqh, 100cqw * 9 / 16);
+  overflow: hidden;
   /* 해 질 녘 실내: 왼쪽 창에서 든 노을빛이 책상에 번지고, 오른쪽 안쪽은 어둑하다 (3D 조명은 graphics/duskRoom.ts) */
   background:
     radial-gradient(70% 85% at 12% 30%, rgb(255 168 98 / 0.55), transparent 70%),
     linear-gradient(160deg, #a8705e 0%, #6e4650 55%, #3a2633 100%);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+}
+
+/* 세로 화면: 장면 대신 휴대폰을 가로로 돌리라는 그림 */
+.handheld-rotate {
+  display: none;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+}
+
+.handheld-rotate svg {
+  width: min(40vw, 160px);
+  height: auto;
+  fill: none;
+  stroke: #e8b48c;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.handheld-rotate-phone {
+  transform-origin: 0 0;
+  animation: handheld-rotate 2.4s ease-in-out infinite;
+}
+
+.handheld-rotate-arrow {
+  opacity: 0.6;
+}
+
+@keyframes handheld-rotate {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (orientation: portrait) {
+  .handheld-frame {
+    display: none;
+  }
+
+  .handheld-rotate {
+    display: grid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .handheld-rotate-phone {
+    animation: none;
+    transform: rotate(-90deg);
+  }
 }
 
 .handheld-canvas {
