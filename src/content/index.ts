@@ -1,16 +1,16 @@
-import type { SceneDefinition } from '../engine/scene';
-import { meadowScene } from './meadow';
-import { holoScene } from './spheres/holo';
-import { spheresScene } from './spheres';
-import { sponzaScene } from './sponza';
+import type { ContentDefinition } from '../engine/content';
+import { meadowContent } from './meadow';
+import { holoContent } from './spheres/holo';
+import { spheresContent } from './spheres';
+import { sponzaContent } from './sponza';
 
 /**
- * 콘텐츠 층이 내놓는 씬 목록. 새 씬은 `content/<씬>/index.ts`에 `SceneDefinition`을 만들고 여기에 더한다.
- * 주소에 `?scene=<id>`가 있으면 그 씬으로 시작한다 (없으면 메인 페이지, `src/home/`). 첫째는 id를 찾지 못했을 때 쓴다.
+ * 콘텐츠 층이 내놓는 콘텐츠 목록 (등록부). 새 콘텐츠는 `content/<id>/index.ts`에 `ContentDefinition`을 만들고 여기에 더한다.
+ * 주소에 `?scene=<id>`가 있으면 그 콘텐츠로 시작한다 (없으면 메인 페이지, `src/home/`). 첫째는 id를 찾지 못했을 때 쓴다.
  */
-export const SCENES: readonly SceneDefinition[] = [meadowScene, spheresScene, sponzaScene, holoScene];
+export const CONTENTS: readonly ContentDefinition[] = [meadowContent, spheresContent, sponzaContent, holoContent];
 
-/** `id`의 씬. 없으면 기본 씬 */
-export function findScene(id: string | null): SceneDefinition {
-  return SCENES.find((scene) => scene.id === id) ?? SCENES[0];
+/** `id`의 콘텐츠. 없으면 기본 콘텐츠 */
+export function findContent(id: string | null): ContentDefinition {
+  return CONTENTS.find((content) => content.id === id) ?? CONTENTS[0];
 }

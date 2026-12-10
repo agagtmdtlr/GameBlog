@@ -1,6 +1,7 @@
 import type { Environment } from '../../engine/frame';
-import type { Graphics } from '../../engine/render/graphics';
-import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../engine/content';
+import { WalkFlyControls } from '../../engine/controls/walkFlyControls';
+import { PlayScreen } from '../../engine/ui/playScreen';
 import { FlyCamera } from '../common/flyCamera';
 import { DebugPanel } from './graphics/debugPanel';
 import { ShapeLayer } from './graphics/shapeLayer';
@@ -14,10 +15,10 @@ import { SPHERES_TUNING, TUNED } from './tuning';
  * 구·정육면체·토러스·원뿔·원기둥·팔면체·토러스 매듭이 성운처럼 뭉친 무리와 흩어진 것으로 놓이고, 도형은 제 축으로 천천히 돈다.
  * 카메라 시야 절두체 밖의 개체는 격자 칸 단위로 걸러 그리지 않는다.
  */
-export const spheresScene: SceneDefinition = {
+export const spheresContent: ContentDefinition = {
   id: 'spheres',
-  create(graphics) {
-    return new SpheresScene(graphics);
+  create(ctx) {
+    return new SpheresContent(ctx);
   },
 };
 
@@ -37,7 +38,9 @@ export function spheresEnvironment(): Environment {
   };
 }
 
-class SpheresScene implements SceneInstance {
+class SpheresContent implements ContentInstance {
+  private readonly playScreen: PlayScreen;
+  private readonly controls: WalkFlyControls;
   // 공간 한쪽 바깥에서 가운데를 보고 시작한다.
   private readonly camera = new FlyCamera([0, 0, TUNED.field.halfSize + 40]);
   private readonly spheres: SphereLayer;
@@ -49,7 +52,11 @@ class SpheresScene implements SceneInstance {
   private readonly panel: DebugPanel;
   readonly debug: Readonly<Record<string, unknown>>;
 
-  constructor(graphics: Graphics) {
+  constructor(ctx: RuntimeContext) {
+    const graphics = ctx.graphics;
+    // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
+    this.playScreen = new PlayScreen(ctx.session);
+    this.controls = new WalkFlyControls(ctx);
     graphics.setSkybox(null);
     const { spheres, shapes } = splitField(buildSphereField(fieldSpec()));
     this.spheres = new SphereLayer(spheres, graphics.canvas);
@@ -83,9 +90,12 @@ class SpheresScene implements SceneInstance {
   dispose(): void {
     this.stopWatching();
     this.panel.dispose();
+    this.controls.dispose();
+    this.playScreen.dispose();
   }
 
-  applyControls({ forward, strafe, rise, fast, lookX, lookY }: Controls): void {
+  beforeStep(): void {
+    const { forward, strafe, rise, fast, lookX, lookY } = this.controls.read();
     this.camera.applyLook(lookX, lookY);
     this.camera.steer(forward, strafe, rise, fast);
   }
@@ -99,7 +109,7 @@ class SpheresScene implements SceneInstance {
     this.panel.frame();
   }
 
-  frame(alpha: number) {
+  render(alpha: number) {
     const e = TUNED.environment;
     const view = this.camera.view(alpha, e.fovDegrees, e.far);
     this.shapes.set(this.time);

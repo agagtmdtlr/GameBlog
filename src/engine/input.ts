@@ -1,133 +1,140 @@
+/**
+ * 원시 입력: 키보드·포인터·터치의 상태를 모은다 (docs/analysis/input.md). 조작 방식은 모른다.
+ * 누른 키는 여기서 바로 묻고(`isDown`), 포인터 이동과 터치는 조작 모듈(`controls/`)이 `listen`으로 받아 제 방식으로 읽는다.
+ * `Input`은 DOM 없이 만들 수 있고(테스트), 브라우저 이벤트는 `bindDomInput`이 이어 준다.
+ */
+
 const PREVENT_DEFAULT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
-/** 가상 조이스틱의 손잡이가 움직일 수 있는 최대 거리 (CSS px) */
-export const JOYSTICK_RADIUS = 56;
-/** 이보다 작게 기울이면 움직이지 않는다 (반지름 대비 비율) */
-const JOYSTICK_DEAD_ZONE = 0.12;
-/** 터치 드래그는 마우스보다 이동량이 작아서 시점 회전을 키운다. */
-const TOUCH_LOOK_SCALE = 2;
-
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
 
-/** 화면에 그릴 가상 조이스틱의 상태 (CSS px, 뷰포트 기준) */
-export interface JoystickState {
-  origin: Point;
-  /** 손잡이의 원점 기준 위치. 길이는 `JOYSTICK_RADIUS` 이하다. */
-  knob: Point;
+/** 포인터 이동 한 번 (`mousemove`의 이동량과 눌린 단추) */
+export interface PointerMove {
+  dx: number;
+  dy: number;
+  /** `MouseEvent.buttons` (1: 왼쪽) */
+  buttons: number;
 }
 
-/**
- * 키보드, 마우스, 터치 입력을 모은다. 게임 규칙은 모른다.
- * 터치는 화면 왼쪽 절반이 이동 조이스틱, 오른쪽 절반이 시점 드래그다.
- */
+/** 손가락 하나 (CSS px, 뷰포트 기준) */
+export interface TouchPoint extends Point {
+  /** `Touch.identifier` */
+  id: number;
+}
+
+/** 입력을 받는 화면 (캔버스). 터치를 화면 기준으로 나눌 때 쓴다 */
+export interface InputSurface {
+  /** 뷰포트 기준 자리와 크기 (`getBoundingClientRect`) */
+  rect(): { left: number; top: number; width: number; height: number };
+  isPointerLocked(): boolean;
+}
+
+/** 조작 모듈이 받는 입력. 필요한 것만 둔다 */
+export interface InputListener {
+  pointerMove?(move: PointerMove): void;
+  /** 손가락이 닿았다. 한 이벤트에 닿은 손가락은 차례로 온다 */
+  touchStart?(touch: TouchPoint, surface: ReturnType<InputSurface['rect']>): void;
+  touchMove?(touch: TouchPoint): void;
+  touchEnd?(id: number): void;
+  /** 입력을 모두 잊는다 (멈춤, 창 포커스 잃음) */
+  clear?(): void;
+}
+
 export class Input {
   private readonly keys = new Set<string>();
-  private lookX = 0;
-  private lookY = 0;
-  private stick: { id: number; origin: Point; knob: Point } | null = null;
-  private lookTouch: { id: number; last: Point } | null = null;
+  private readonly listeners = new Set<InputListener>();
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
-    window.addEventListener('keydown', (event) => {
-      if (PREVENT_DEFAULT.has(event.code)) event.preventDefault();
-      this.keys.add(event.code);
-    });
-    window.addEventListener('keyup', (event) => this.keys.delete(event.code));
-    window.addEventListener('blur', () => this.clear());
-    document.addEventListener('mousemove', (event) => {
-      // 포인터 잠금이 안 되는 환경에서도 왼쪽 버튼 드래그로 시점을 돌릴 수 있다.
-      if (this.isPointerLocked || (event.buttons & 1) !== 0) {
-        this.lookX += event.movementX;
-        this.lookY += event.movementY;
-      }
-    });
-
-    // 휴대폰 브라우저마다 Pointer Events의 캡처·잠금 동작이 달라 터치는 Touch Events로 받는다.
-    // 터치 대상은 처음 누른 요소로 고정되므로 손가락이 캔버스 밖으로 나가도 계속 받는다.
-    const touchOptions: AddEventListenerOptions = { passive: false };
-    canvas.addEventListener('touchstart', (event) => this.onTouchStart(event), touchOptions);
-    canvas.addEventListener('touchmove', (event) => this.onTouchMove(event), touchOptions);
-    canvas.addEventListener('touchend', (event) => this.onTouchEnd(event), touchOptions);
-    canvas.addEventListener('touchcancel', (event) => this.onTouchEnd(event), touchOptions);
-  }
+  constructor(private readonly surface: InputSurface) {}
 
   get isPointerLocked(): boolean {
-    return document.pointerLockElement === this.canvas;
+    return this.surface.isPointerLocked();
   }
 
   isDown(...codes: string[]): boolean {
     return codes.some((code) => this.keys.has(code));
   }
 
-  /** 조이스틱 기울기. x는 오른쪽, y는 앞쪽이 양수이고 길이는 1 이하다. */
-  get moveAxis(): Point {
-    if (!this.stick) return { x: 0, y: 0 };
-    const { x, y } = this.stick.knob;
-    const amount = Math.hypot(x, y) / JOYSTICK_RADIUS;
-    if (amount < JOYSTICK_DEAD_ZONE) return { x: 0, y: 0 };
-    // 데드존 밖에서 0부터 다시 올라가도록 길이를 다시 맞춘다.
-    const scale = (amount - JOYSTICK_DEAD_ZONE) / (1 - JOYSTICK_DEAD_ZONE) / amount / JOYSTICK_RADIUS;
-    return { x: x * scale, y: -y * scale };
+  /** 포인터·터치·지우기를 받는다. 돌려준 함수로 끊는다 */
+  listen(listener: InputListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 
-  get joystick(): JoystickState | null {
-    return this.stick && { origin: this.stick.origin, knob: this.stick.knob };
+  keyDown(code: string): void {
+    this.keys.add(code);
   }
 
-  consumeLook(): { x: number; y: number } {
-    const look = { x: this.lookX, y: this.lookY };
-    this.lookX = 0;
-    this.lookY = 0;
-    return look;
+  keyUp(code: string): void {
+    this.keys.delete(code);
   }
 
+  pointerMove(move: PointerMove): void {
+    for (const listener of this.listeners) listener.pointerMove?.(move);
+  }
+
+  touchStart(touches: readonly TouchPoint[]): void {
+    const rect = this.surface.rect();
+    for (const touch of touches) for (const listener of this.listeners) listener.touchStart?.(touch, rect);
+  }
+
+  touchMove(touches: readonly TouchPoint[]): void {
+    for (const touch of touches) for (const listener of this.listeners) listener.touchMove?.(touch);
+  }
+
+  touchEnd(ids: readonly number[]): void {
+    for (const id of ids) for (const listener of this.listeners) listener.touchEnd?.(id);
+  }
+
+  /** 키, 그리고 조작 모듈이 쌓은 시점·터치를 모두 지운다. 실행 틀이 시작·멈춤과 창 포커스를 잃을 때 부른다 */
   clear(): void {
     this.keys.clear();
-    this.lookX = 0;
-    this.lookY = 0;
-    this.stick = null;
-    this.lookTouch = null;
+    for (const listener of this.listeners) listener.clear?.();
   }
+}
 
-  private onTouchStart(event: TouchEvent): void {
-    // 스크롤, 확대, 호환용 마우스 이벤트를 막는다.
-    event.preventDefault();
-    // 캔버스의 가운데로 나눈다. 개발 편집기를 열면 캔버스가 화면 왼쪽 칸만 차지한다.
-    const rect = this.canvas.getBoundingClientRect();
-    for (const touch of Array.from(event.changedTouches)) {
-      const point = { x: touch.clientX, y: touch.clientY };
-      const onLeft = point.x < rect.left + rect.width / 2;
-      if (onLeft && !this.stick) {
-        this.stick = { id: touch.identifier, origin: point, knob: { x: 0, y: 0 } };
-      } else if (!onLeft && !this.lookTouch) {
-        this.lookTouch = { id: touch.identifier, last: point };
-      }
-    }
-  }
+const touchPoints = (event: TouchEvent): TouchPoint[] =>
+  Array.from(event.changedTouches, (touch) => ({ id: touch.identifier, x: touch.clientX, y: touch.clientY }));
 
-  private onTouchMove(event: TouchEvent): void {
-    event.preventDefault();
-    for (const touch of Array.from(event.changedTouches)) {
-      if (this.stick?.id === touch.identifier) {
-        const dx = touch.clientX - this.stick.origin.x;
-        const dy = touch.clientY - this.stick.origin.y;
-        const limit = Math.min(1, JOYSTICK_RADIUS / Math.max(Math.hypot(dx, dy), 1e-6));
-        this.stick.knob = { x: dx * limit, y: dy * limit };
-      } else if (this.lookTouch?.id === touch.identifier) {
-        this.lookX += (touch.clientX - this.lookTouch.last.x) * TOUCH_LOOK_SCALE;
-        this.lookY += (touch.clientY - this.lookTouch.last.y) * TOUCH_LOOK_SCALE;
-        this.lookTouch.last = { x: touch.clientX, y: touch.clientY };
-      }
-    }
-  }
+/** 캔버스의 원시 입력을 만들고 브라우저 이벤트를 잇는다 */
+export function createDomInput(canvas: HTMLCanvasElement): Input {
+  const input = new Input({
+    rect: () => canvas.getBoundingClientRect(),
+    isPointerLocked: () => document.pointerLockElement === canvas,
+  });
+  window.addEventListener('keydown', (event) => {
+    // 방향키로 페이지가 스크롤되지 않게 한다.
+    if (PREVENT_DEFAULT.has(event.code)) event.preventDefault();
+    input.keyDown(event.code);
+  });
+  window.addEventListener('keyup', (event) => input.keyUp(event.code));
+  window.addEventListener('blur', () => input.clear());
+  document.addEventListener('mousemove', (event) => input.pointerMove({ dx: event.movementX, dy: event.movementY, buttons: event.buttons }));
 
-  private onTouchEnd(event: TouchEvent): void {
-    for (const touch of Array.from(event.changedTouches)) {
-      if (this.stick?.id === touch.identifier) this.stick = null;
-      if (this.lookTouch?.id === touch.identifier) this.lookTouch = null;
-    }
-  }
+  // 휴대폰 브라우저마다 Pointer Events의 캡처·잠금 동작이 달라 터치는 Touch Events로 받는다.
+  // 터치 대상은 처음 누른 요소로 고정되므로 손가락이 캔버스 밖으로 나가도 계속 받는다.
+  const touchOptions: AddEventListenerOptions = { passive: false };
+  canvas.addEventListener(
+    'touchstart',
+    (event) => {
+      // 스크롤, 확대, 호환용 마우스 이벤트를 막는다.
+      event.preventDefault();
+      input.touchStart(touchPoints(event));
+    },
+    touchOptions,
+  );
+  canvas.addEventListener(
+    'touchmove',
+    (event) => {
+      event.preventDefault();
+      input.touchMove(touchPoints(event));
+    },
+    touchOptions,
+  );
+  const end = (event: TouchEvent) => input.touchEnd(Array.from(event.changedTouches, (touch) => touch.identifier));
+  canvas.addEventListener('touchend', end, touchOptions);
+  canvas.addEventListener('touchcancel', end, touchOptions);
+  return input;
 }

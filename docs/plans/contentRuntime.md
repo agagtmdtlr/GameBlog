@@ -4,7 +4,7 @@
 
 씬(`content/`), 미니 게임(`games/`), 메인 페이지(`home/`)를 서로 다른 실행 틀로 나눈 지금 구조를, **하나의 실시간 실행 틀 위에 그래픽 공간·조작·상호작용·시뮬레이션·길잡이 모듈을 조합해 콘텐츠를 만드는 구조**로 바꾸는 계획이다.
 
-- **상태:** 진행 중. 결정 R1~R7을 모두 정했다 (2026-12-10 사용자). 단계 1(미니 게임 계층 걷기)을 했다.
+- **상태:** 진행 중. 결정 R1~R7을 모두 정했다 (2026-12-10 사용자). 단계 1(미니 게임 계층 걷기)과 단계 2(실행 틀 일반화)를 했다. 단계 2의 결과는 아래 "단계 2에서 한 것"과 [analysis/architecture.md](../analysis/architecture.md) "실행 틀과 콘텐츠의 약속"에 있다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조" (이 계획이 확정되면 그 절을 고친다), [rules/threejs.md](../rules/threejs.md)
 - **지금 구조:** [analysis/architecture.md](../analysis/architecture.md), 메인 페이지 [analysis/home.md](../analysis/home.md), 지운 게임 [analysis/removedContents.md](../analysis/removedContents.md)
 
@@ -102,18 +102,18 @@ interface ContentInstance {
 
 | 갈래 | 모듈 | 지금 있는 곳 |
 |---|---|---|
-| 조작 | 걷기·나는 시점(`Controls`, 조이스틱, 포인터 잠금) | `engine/input.ts`, `App.readControls` |
+| 조작 | 걷기·나는 시점(`Controls`, 조이스틱, 포인터 잠금) | `engine/controls/` (단계 2에서 `engine/input.ts`·`App.readControls`를 뗌) |
 | 조작 | 누르기·끌기·밀기 | `home/handheldPage.ts`(버튼 레이캐스트·화면 밀기), `lib/editable/pick.ts` |
 | 조작 | 칸 꺾기(방향키 + 끌기) | 지금 없음. 처음 필요한 게임이 만든다 (`492373c`의 뱀·2048 참고) |
 | 카메라 | 나는 카메라 | `content/common/flyCamera.ts` (구체 들판·홀로그램·Sponza) |
-| 시뮬레이션 | 고정 간격, 박자(`Ticker`), 충돌 | `engine/physics/` |
+| 시뮬레이션 | 고정 간격, 박자(`Ticker`), 충돌 | `engine/physics/` (`Ticker`는 단계 2) |
 | 시뮬레이션 | 캐릭터 몸·걸음·NPC | `content/common/character/` (초원) |
 | 그래픽 | 텔레비전 모양·그리기 | `content/common/tv/` (초원) |
 | 그래픽 | 툰 그리기 목록(`FrameData`·`Graphics`) | `engine/render/` (초원만 채움) |
 | 그래픽 | 층·후처리·공용 셰이더 | `lib/shading/` (그대로) |
 | 기록 | 기록장 | `lib/save/` (그대로) |
 | 길잡이 | 링크 지도 | `home/comicContents.ts`의 목록 읽기·정렬, `home/handheldPage.ts`의 고르기 |
-| 길잡이 | 돌아가기 | 엔진 `#screen-home`, `lib/contentFrame`의 `routeHomeLinksToParent` |
+| 길잡이 | 돌아가기 | 시작·멈춤 화면 모듈(`engine/ui/playScreen.ts`) 카드의 `#screen-home`, `lib/contentFrame`의 `routeHomeLinksToParent` |
 
 ### 계층 규칙 (새 `layers.test.ts`)
 
@@ -129,7 +129,7 @@ interface ContentInstance {
 | 단계 | 할 일 | 바뀌는 곳 | 확인 |
 |---|---|---|---|
 | 1. 미니 게임 계층 걷기 (2026-12-10 함) | 빈 계층을 지우고 엔진 하나로 모은다: `games/`(`GameDefinition`, 빈 `GAMES`), `main.ts`의 `?game=` 갈래, `lib/gameShell/`(`showStartError`는 엔진 안내로), `layers.test.ts`의 게임 규칙, 튜닝 저장 경로의 `src/games/`. 옛 `?game=` 주소는 메인 페이지로 | `src/games/`, `main.ts`, `lib/gameShell/`, `layers.test.ts`, `tools/tuning/save.mjs`, `tools/test/projects.mjs`, `vite.config.ts`, 문서 | `npm test`, 빌드, 씬 넷 열기 |
-| 2. 실행 틀 일반화 | `App`에서 조작을 뗀다: 시계(`FixedStepper` 간격 설정, `Ticker`), 놀이 상태 기계(`over` 포함), 원시 입력과 걷기·나는 조작 모듈, 시작·멈춤 화면 모듈. 콘텐츠 약속을 `ContentDefinition`·`ContentInstance`로 바꾸고 씬 넷을 옮긴다 | `engine/app.ts`, `engine/scene.ts`, `engine/input.ts`, `engine/ui/`, 씬 넷 `index.ts` | 시계·상태·조작 단위 테스트(DOM 없이), 씬 넷의 이동·시점·멈춤 손 확인 |
+| 2. 실행 틀 일반화 (2026-12-10 함) | `App`에서 조작을 뗀다: 시계(`FixedStepper` 간격 설정, `Ticker`), 놀이 상태 기계(`over` 포함), 원시 입력과 걷기·나는 조작 모듈, 시작·멈춤 화면 모듈. 콘텐츠 약속을 `ContentDefinition`·`ContentInstance`로 바꾸고 씬 넷을 옮긴다 | `engine/app.ts`, `engine/scene.ts`, `engine/input.ts`, `engine/ui/`, 씬 넷 `index.ts` | 시계·상태·조작 단위 테스트(DOM 없이), 씬 넷의 이동·시점·멈춤 손 확인 |
 | 3. 그래픽 모듈 | 툰 그리기 목록을 선택 모듈로 내린다 (초원만 씀). 구체 들판·홀로그램·Sponza는 빈 목록 대신 모듈을 쓰지 않는다 | `engine/render/`, 씬 넷 `index.ts` | 씬마다 바꾸기 전과 같은 장면, `gl.getError()` 0 |
 | 4. 공용 콘텐츠를 모듈로 | `content/common/`(나는 카메라, 캐릭터, 텔레비전)을 `lib/` 모듈로 올린다 | `content/common/`, 쓰는 씬 | 이동·캐릭터 테스트 |
 | 5. 주소·폴더·이름 | `engine/` → `runtime/`. 주소 `?content=<id>` 하나 (옛 `?scene=`은 바꿔 씀), `contents.json`의 `open`은 `{ "content": "<id>" }`. 등록부 id 겹침 테스트. 주소를 읽는 곳을 모두 고친다 | `main.ts`, `lib/contentFrame`, `home/contentFrame.ts`, `home/comicContents.ts`, `editor/state.ts`, `tools/dev/edit.mjs`, `contents.json`, `layers.test.ts` | 전체 `npm test`, 빌드, 모든 콘텐츠를 새·옛 주소로 열기 |
@@ -137,6 +137,22 @@ interface ContentInstance {
 | 7. 문서 | 분석 문서를 새 구조로 고치고 이 계획서를 지운다 (결정은 분석 문서 "결정"으로). `removedContents.md`의 되살리기 절차도 새 구조에 맞춘다 (지운 게임은 `ContentDefinition`으로 옮겨야 붙는다) | `analysis/architecture.md`, `rules/world.md` "구조", `analysis/home.md`, `analysis/removedContents.md`, README 두 개, `PROJECT_OVERVIEW.md` | `repo` 테스트(문서 링크) |
 
 새 놀이(누르기·칸 꺾기 같은 게임)는 이 단계 뒤에 콘텐츠 하나로 더하고, 필요한 조작 모듈을 그때 만든다.
+
+### 단계 2에서 한 것 (2026-12-10)
+
+- **시계:** `FixedStepper`에 `setStep`, 기본 간격 `DEFAULT_FIXED_STEP_SECONDS`(1/120초)·상한 `MAX_FRAME_SECONDS`(0.1초)를 내보냄. 콘텐츠는 `ctx.clock.setFixedStep`으로 정한다. 박자 `physics/ticker.ts`의 `Ticker`(고정 걸음을 세어 찬 박자 수, `progress`). 부동소수 오차로 박자가 한 걸음 늦지 않게 아주 작은 여유를 둔다.
+- **놀이 상태:** `engine/session.ts`의 `PlaySession` (`ready → playing ⇄ paused`, `playing → over → ready`, `play()`). 탭 가림 멈춤은 실행 틀이 맡는다.
+- **입력:** `engine/input.ts`는 원시 입력(키·포인터 이동·터치를 `listen`으로 나눔, DOM 이음은 `createDomInput`)만. 걷기·나는 조작은 `engine/controls/walkFly.ts`(읽기, DOM 없음)와 `walkFlyControls.ts`(포인터 잠금·조이스틱 그리기).
+- **화면 (R4):** `engine/ui/overlay.ts`를 실패 안내(`ui/notice.ts`, 실행 틀)와 시작·멈춤 화면 모듈(`ui/playScreen.ts`)로 나눔. 두 쪽이 같은 카드(`ui/screenCard.ts`)를 쓴다.
+- **약속:** `engine/scene.ts` → `engine/content.ts`(`ContentDefinition`·`ContentInstance`·`RuntimeContext`·`Clock`), 등록부 `SCENES`·`findScene` → `CONTENTS`·`findContent`, 개발 창구 `__game` → `__content`. 프레임 진행은 DOM 없이 테스트하려고 `engine/loop.ts`(`ContentLoop`)로 뗐다.
+- **초안과 다르게 한 것:** (1) `ContentInstance`에 `beforeStep?(seconds)`를 더했다. 조작을 고정 걸음 전에 읽어야 옮기기 전과 같은 걸음이 나온다 (`update`에서 읽으면 한 프레임 늦다). (2) 조작·화면 모듈은 아직 `engine/` 안에 둔다. 계층 규칙상 `lib/`은 `engine/`을 가져올 수 없어서, `lib/`으로 올리는 것은 규칙을 고치는 단계 4·5와 함께 한다. (3) `RuntimeContext`의 `root`는 `canvas`로, `navigation`은 단계 6에서 더한다. (4) `render?`는 아직 `FrameData`를 돌려준다 (단계 3에서 툰 그리기 목록 모듈로).
+
+### 단계 3 전에 다시 볼 것
+
+- `render?(alpha)`가 `FrameData`를 돌려주는데 그 안의 카메라·빛(`camera`, `environment`, `occluder`)은 씬 넷이 모두 쓴다. 툰 그리기 목록(`items`, `billboards`)만 모듈로 내리고, 카메라·빛을 어디서 받을지(실행 틀의 그래픽 공간인지, 콘텐츠의 `render`인지) 먼저 정한다. 구체 들판·홀로그램·Sponza는 `items: []`, `billboards: []`만 지우면 되고, 초원은 `world.buildDrawList()`를 모듈에 넘긴다.
+- 렌더러가 콘텐츠 없이 그릴 것이 없을 때(`render`가 없는 콘텐츠)의 화면 지우기를 정한다. 지금은 그리지 않아 마지막 그림이 남는다.
+- 씬 넷의 `create`에 `PlayScreen`·`WalkFlyControls` 만들기와 `dispose`가 똑같이 네 번 있다. 모듈이 늘면 `ctx`에 정리 목록(`own(disposable)`)을 두는 것을 생각한다.
+- 브라우저 확인은 클라우드 헤드리스(SwiftShader)에서 했다. Sponza 모델은 클라우드 네트워크가 R2를 막아 보지 못했다. 실제 기기 조작감(포인터 잠금, 휴대폰 조이스틱)은 로컬에서 한 번 본다.
 
 ## 6. 위험과 대응
 

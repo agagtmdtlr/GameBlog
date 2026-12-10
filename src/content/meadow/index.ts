@@ -1,6 +1,8 @@
 import { add, length, scale, type Vec3 } from '../../engine/math';
-import type { Controls, SceneDefinition, SceneInstance } from '../../engine/scene';
-import type { Graphics } from '../../engine/render/graphics';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../engine/content';
+import { WalkFlyControls } from '../../engine/controls/walkFlyControls';
+import type { PlaySession } from '../../engine/session';
+import { PlayScreen } from '../../engine/ui/playScreen';
 import { PLAYER_RADIUS } from '../common/character/player';
 import { FirstPersonCamera } from './firstPersonCamera';
 import { CamcorderLayer } from './graphics/camcorderLayer';
@@ -19,14 +21,14 @@ import { MEADOW_GROUND_COLOR, MeadowWorld } from './world';
  * 하늘에는 플레이어 둘레에 절차적으로 스폰되는 검은 텔레비전들이 떠 있고, 바람에 비스듬히 비가 내리며, 하늘 곳곳에 번개가 쳐 초원을 번쩍 비춘다. 원경의 안개 속에는 거인들이 희미하게 서 있거나 걸어 다닌다.
  * 사람 눈높이의 1인칭 시점으로 걸어 다니고, 발치의 잔디가 갈라진다. 화면은 녹화 중인 옛날 캠코더처럼 보인다. 게임 규칙은 `MeadowWorld`가, 그래픽 등록은 `graphics/`가 맡는다.
  */
-export const meadowScene: SceneDefinition = {
+export const meadowContent: ContentDefinition = {
   id: 'meadow',
-  create(graphics) {
-    return new MeadowScene(graphics);
+  create(ctx) {
+    return new MeadowContent(ctx);
   },
 };
 
-class MeadowScene implements SceneInstance {
+class MeadowContent implements ContentInstance {
   private readonly world = new MeadowWorld();
   private readonly camera = new FirstPersonCamera(this.world.player.position, MEADOW_CENTER, PLAYER_RADIUS);
   private readonly ground = new GroundLayer(MEADOW_GROUND_COLOR);
@@ -38,10 +40,18 @@ class MeadowScene implements SceneInstance {
   private readonly camcorder = new CamcorderLayer();
   private readonly screen = new MeadowScreenPasses();
   private direction: Vec3 = [0, 0, 0];
+  private readonly session: PlaySession;
+  private readonly playScreen: PlayScreen;
+  private readonly controls: WalkFlyControls;
 
   readonly debug = { world: this.world, camera: this.camera };
 
-  constructor(graphics: Graphics) {
+  constructor(ctx: RuntimeContext) {
+    const graphics = ctx.graphics;
+    this.session = ctx.session;
+    // 시작·멈춤 화면과 걷기 조작 (1인칭: 앞뒤·옆·시점만 쓴다)
+    this.playScreen = new PlayScreen(ctx.session);
+    this.controls = new WalkFlyControls(ctx);
     graphics.setSkybox(null);
     graphics.addLayer(this.ground);
     graphics.addLayer(this.giants);
@@ -60,9 +70,12 @@ class MeadowScene implements SceneInstance {
 
   dispose(): void {
     this.screen.dispose();
+    this.controls.dispose();
+    this.playScreen.dispose();
   }
 
-  applyControls({ forward, strafe, lookX, lookY }: Controls): void {
+  beforeStep(): void {
+    const { forward, strafe, lookX, lookY } = this.controls.read();
     this.camera.applyLook(lookX, lookY);
     const direction = add(scale(this.camera.forward, forward), scale(this.camera.right, strafe));
     const magnitude = length(direction);
@@ -73,11 +86,11 @@ class MeadowScene implements SceneInstance {
     this.world.fixedStep(dt, { direction: this.direction });
   }
 
-  update(frameSeconds: number, alpha: number, playing: boolean): void {
-    if (playing) this.camera.follow(this.world.interpolatedPlayerPosition(alpha), frameSeconds);
+  update(seconds: number, alpha: number): void {
+    if (this.session.playing) this.camera.follow(this.world.interpolatedPlayerPosition(alpha), seconds);
   }
 
-  frame(alpha: number) {
+  render(alpha: number) {
     const world = this.world;
     const wind = world.windFrame(alpha);
     this.ground.set(world.time);

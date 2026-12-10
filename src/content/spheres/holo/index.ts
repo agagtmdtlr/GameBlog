@@ -1,6 +1,7 @@
 import type { Environment } from '../../../engine/frame';
-import type { Graphics } from '../../../engine/render/graphics';
-import type { Controls, SceneDefinition, SceneInstance } from '../../../engine/scene';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../../engine/content';
+import { WalkFlyControls } from '../../../engine/controls/walkFlyControls';
+import { PlayScreen } from '../../../engine/ui/playScreen';
 import { ScreenPassList, standalonePassFactories } from '../../../lib/shading/post';
 import { FlyCamera } from '../../common/flyCamera';
 import { ShapeLayer } from '../graphics/shapeLayer';
@@ -15,10 +16,10 @@ import { TUNED as FIELD_TUNED } from '../tuning';
  * 홀로그램 들판 (docs/analysis/spheres.md "홀로그램 들판"): 구체 들판의 배치(수십만 개 구·도형, 컬링)를 그대로 쓰고,
  * 모든 개체를 녹은 호일 같은 무지개빛 크롬으로 바꾼 씬. 검은 우주에 떠 있고, 반짝이는 점마다 렌즈 플레어(스크린 패스)가 붙는다.
  */
-export const holoScene: SceneDefinition = {
+export const holoContent: ContentDefinition = {
   id: 'holo',
-  create(graphics) {
-    return new HoloScene(graphics);
+  create(ctx) {
+    return new HoloContent(ctx);
   },
 };
 
@@ -38,7 +39,9 @@ export function holoEnvironment(): Environment {
   };
 }
 
-class HoloScene implements SceneInstance {
+class HoloContent implements ContentInstance {
+  private readonly playScreen: PlayScreen;
+  private readonly controls: WalkFlyControls;
   private readonly camera = new FlyCamera([0, 0, FIELD_TUNED.field.halfSize + 40]);
   private readonly look = new HoloLook();
   private readonly spheres: SphereLayer;
@@ -48,7 +51,11 @@ class HoloScene implements SceneInstance {
   private time = 0;
   readonly debug: Readonly<Record<string, unknown>>;
 
-  constructor(graphics: Graphics) {
+  constructor(ctx: RuntimeContext) {
+    const graphics = ctx.graphics;
+    // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
+    this.playScreen = new PlayScreen(ctx.session);
+    this.controls = new WalkFlyControls(ctx);
     graphics.setSkybox(null);
     const { spheres, shapes } = splitField(buildSphereField(fieldSpec()));
     this.spheres = new SphereLayer(spheres, graphics.canvas, this.look);
@@ -69,9 +76,12 @@ class HoloScene implements SceneInstance {
   dispose(): void {
     this.stopWatching();
     this.passes.dispose();
+    this.controls.dispose();
+    this.playScreen.dispose();
   }
 
-  applyControls({ forward, strafe, rise, fast, lookX, lookY }: Controls): void {
+  beforeStep(): void {
+    const { forward, strafe, rise, fast, lookX, lookY } = this.controls.read();
     this.camera.applyLook(lookX, lookY);
     this.camera.steer(forward, strafe, rise, fast);
   }
@@ -86,7 +96,7 @@ class HoloScene implements SceneInstance {
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: this.time });
   }
 
-  frame(alpha: number) {
+  render(alpha: number) {
     const e = TUNED.environment;
     const view = this.camera.view(alpha, e.fovDegrees, e.far);
     this.shapes.set(this.time);

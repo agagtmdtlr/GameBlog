@@ -32,7 +32,7 @@
 | `shaders/sphere.vert`, `sphere.frag` | 임포스터 구: 카메라를 보는 사각형 하나에 픽셀마다 광선-구 교차로 둥근 면·법선·깊이(`gl_FragDepth`)를 만든다. 재질 조각(`spheres/material`), 배경색 거리 안개. 구는 돌지 않으므로 무늬 좌표는 맞은 점 − 가운데다 |
 | `tuning.ts`, `tuning.json` | `environment`(빛, 안개, 시야 끝·시야각), `sphere`(구·도형이 함께 쓰는 툰 단계, 가장자리 빛, 무늬 크기 `patternScale`), `materials`(재질 비중. 바꾸면 다시 뿌린다), `field`(개체 수, 씨앗, 공간 크기, 무리, 반지름, 도형 몫, 색, 컬링 칸 크기. 바꾸면 다시 뿌린다. 가장 빠른 회전 `spinMax`는 다시 뿌리지 않고 바로 보인다) |
 
-개발 콘솔: `__game.spheres.stats`, `__game.shapes.stats`(전체·보이는 수, 칸 안·걸침·밖, 구간 수, 걸린 ms), `.culling = false`(컬링 끄고 비교), `__game.camera`.
+개발 콘솔: `__content.spheres.stats`, `__content.shapes.stats`(전체·보이는 수, 칸 안·걸침·밖, 구간 수, 걸린 ms), `.culling = false`(컬링 끄고 비교), `__content.camera`.
 
 ## 함정
 

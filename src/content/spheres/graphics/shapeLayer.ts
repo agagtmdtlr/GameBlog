@@ -57,7 +57,7 @@ interface ShapeBatch {
 export class ShapeLayer implements RenderLayer {
   readonly object = new Group();
   readonly stats: CullStats = emptyStats();
-  /** `false`면 컬링 없이 모든 모양을 그린다 (비교용, 개발 콘솔 `__game.shapes.culling = false`) */
+  /** `false`면 컬링 없이 모든 모양을 그린다 (비교용, 개발 콘솔 `__content.shapes.culling = false`) */
   culling = true;
 
   private readonly material: RawShaderMaterial;

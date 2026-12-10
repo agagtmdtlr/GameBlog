@@ -57,7 +57,7 @@
 | `added` | 더한 날 `YYYY-MM-DD` |
 | `updated` | 마지막으로 최신화한 때 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서를 정한다**: 최근 것이 맨 앞(첫 컷, 게임기 첫 화면), 같으면 `added`가 늦은 것, 그것도 같으면 목록 뒤의 것. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 |
 | `preview` | 하나만: `image`(리소스 `preview/<콘텐츠>`), `video`(리소스, 소리 없이 반복), `youtube`(영상 id → 썸네일). 리소스는 R2에 있다 ([assets.md](assets.md)) |
-| `open` | 하나만: `scene`(`SCENES`의 id), `youtube`, `url`(`https://`). 미니 게임의 `game`은 계층을 걷으며 뺐다 (2026-12-10, [architecture.md](architecture.md)) |
+| `open` | 하나만: `scene`(`CONTENTS`의 id), `youtube`, `url`(`https://`). 미니 게임의 `game`은 계층을 걷으며 뺐다 (2026-12-10, [architecture.md](architecture.md)) |
 | `hidden` | 선택. `true`면 어느 보기에도 놓지 않는다 (주소로는 열린다). 지금 숨긴 콘텐츠는 없다 (숨겨 두었던 여섯 콘텐츠는 2026-12-09 사용자 요청으로 코드째 지웠다, [removedContents.md](removedContents.md)) |
 
 테스트가 `scene` id, 미리 보기 리소스가 목록에 알맞은 종류로 있는지, 순서를 검사한다.

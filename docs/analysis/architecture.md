@@ -4,11 +4,11 @@
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조", [rules/threejs.md](../rules/threejs.md)의 "범위"
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** `feature/engine-content-layers` (2026-11-24, 커밋 `02fadc5` 위에서 계층을 나눔)
+- **분석 기준:** `feature/engine-content-layers` (2026-11-24, 커밋 `02fadc5` 위에서 계층을 나눔). 실행 틀과 콘텐츠 약속은 실행 틀 일반화(2026-12-10, `bad8369` 위, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 2) 기준
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
-git log --oneline 02fadc5..HEAD -- src/engine/scene.ts src/engine/app.ts src/engine/render/graphics.ts src/engine/render/renderer.ts src/content/index.ts src/layers.test.ts
+git log --oneline bad8369..HEAD -- src/engine/content.ts src/engine/app.ts src/engine/loop.ts src/engine/session.ts src/engine/controls src/engine/ui src/engine/render/graphics.ts src/engine/render/renderer.ts src/content/index.ts src/layers.test.ts
 ```
 
 엔진을 쓰지 않던 미니 게임 계층(`src/games/`, `?game=`)은 2026-12-10에 걷었다. 아래 "걷은 미니 게임 계층"을 본다. 씬·메인 페이지를 실행 틀 하나와 모듈 조합으로 합치는 일은 [plans/contentRuntime.md](../plans/contentRuntime.md)에서 진행 중이다.
@@ -20,30 +20,53 @@ git log --oneline 02fadc5..HEAD -- src/engine/scene.ts src/engine/app.ts src/eng
 ## 계층
 
 ```
-main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDefinition)
-   │                                           │
-   └── engine/app.ts ── engine/render/renderer.ts (Graphics 구현)
+main.ts ── content/index.ts (CONTENTS) ── content/<씬>/index.ts (ContentDefinition)
+   │                                             │ 고른 모듈: engine/controls/ (걷기·나는 조작), engine/ui/playScreen.ts (시작·멈춤 화면)
+   └── engine/app.ts (실행 틀) ── engine/loop.ts (프레임 진행), engine/session.ts (놀이 상태),
+                                  engine/input.ts (원시 입력), engine/render/renderer.ts (Graphics 구현)
 ```
 
 | 계층 | 폴더 | 담는 것 | 모르는 것 |
 |---|---|---|---|
-| 코어 엔진 | `src/engine/` | 게임 루프와 시작·일시 정지(`app.ts`), 엔진·콘텐츠 약속(`scene.ts`), 렌더러와 툰·빌보드 셰이더(`render/`), 입력(`input.ts`), 수학·난수(`math.ts`, `random.ts`), 충돌과 고정 시간 간격(`physics/`), CPU 스키닝(`skinning.ts`), 메시 데이터 타입(`meshData.ts`), 화면 안내(`ui/overlay.ts`) | 어떤 씬이 있는지, 어떤 메시·그림·셰이더가 있는지 |
+| 코어 엔진 (실행 틀) | `src/engine/` | 실행 틀(`app.ts`)과 프레임 진행(`loop.ts`), 놀이 상태(`session.ts`), 실행 틀·콘텐츠 약속(`content.ts`), 렌더러와 툰·빌보드 셰이더(`render/`), 원시 입력(`input.ts`), 수학·난수(`math.ts`, `random.ts`), 충돌과 고정 간격·박자(`physics/`), CPU 스키닝(`skinning.ts`), 메시 데이터 타입(`meshData.ts`), 실패 안내(`ui/notice.ts`). 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) | 어떤 씬이 있는지, 어떤 메시·그림·셰이더가 있는지, 어떤 조작을 쓰는지 |
 | 공용 콘텐츠 | `src/content/common/` | 여러 씬이 쓰는 월드 오브젝트: 캐릭터 몸체·걸음·애니메이션·NPC·말풍선(`character/`), 중력 없이 나는 카메라(`flyCamera.ts`), 캐릭터 메시 등록(`character/characterGraphics.ts`) | 특정 씬 |
 | 씬 | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층·빌보드 그림 등록(`graphics/`), GLSL(`shaders/`), 배치 파일(`layout.json`, `lib/sceneObjects`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
 
 `src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 씬 ↔ 씬 금지, 공용 → 씬 금지)과 three.js를 가져오는 곳을 검사한다.
 
-## 엔진과 콘텐츠의 약속
+## 실행 틀과 콘텐츠의 약속
 
-### 씬 (`engine/scene.ts`)
+`engine/content.ts`. 2026-12-10에 `engine/scene.ts`의 `SceneDefinition`·`SceneInstance`(`applyControls(Controls)`, `frame()`)를 바꿨다 ([plans/contentRuntime.md](../plans/contentRuntime.md) 단계 2). 조작 방식이 실행 틀에서 빠지고, 콘텐츠가 모듈을 골라 쓴다.
 
-- `SceneDefinition { id, create(graphics, onError) }`: 콘텐츠가 씬마다 하나 내놓는다. `create`에서 `Graphics`로 그래픽을 등록하고 `SceneInstance`를 돌려준다.
-- `SceneInstance`: 게임 상태는 모두 씬이 가진다. 엔진이 프레임마다 부르는 순서는 다음과 같다.
-  1. 플레이 중이면 `applyControls(controls)`: `Controls`는 키보드와 조이스틱을 합친 `forward`, `strafe`와 시점 회전 `lookX`, `lookY`다.
-  2. 플레이 중이면 `FixedStepper`가 `fixedStep(dt)`를 120Hz로 부른다.
-  3. `update(frameSeconds, alpha, playing)`: 일시 정지 중에도 부른다. 카메라 따라가기, 영상 소리 같은 프레임 단위 일.
-  4. `frame(alpha)`가 돌려준 `FrameData`를 렌더러가 그린다.
-- `debug`: 개발 서버에서 `window.__game`에 더해진다. 씬이 제 상태(초원은 `world` 같은)를 넣는다. 엔진은 `scene`(씬 id), `app`, `input`, `gl`, `getState`를 넣는다.
+- `ContentDefinition { id, create(ctx) }`: 콘텐츠가 하나씩 내놓는다. `id`는 지금 주소의 `?scene=` 값이다 (`?content=`는 단계 5).
+- `RuntimeContext`: `canvas`, `graphics`(아래 `Graphics`), `input`(원시 입력), `clock`(고정 간격), `session`(놀이 상태), `onError`(비동기 불러오기 실패: 실행 틀이 안내를 띄우고 멈춘다). 길잡이(`navigation`)는 단계 6에서 더한다.
+- `ContentInstance`: 놀이 상태 말고는 콘텐츠가 모두 가진다. 실행 틀이 프레임마다 부르는 순서(`engine/loop.ts`의 `ContentLoop.advance`)는 다음과 같다.
+  1. 플레이 중이면 `beforeStep?(seconds)`: 고정 걸음 전에 한 번. 조작 모듈을 읽어 시점을 돌리고 이동 방향을 정한다. 옮기기 전 `applyControls`와 같은 자리라서 조작이 한 프레임 늦지 않는다 (계획서의 약속 초안에 없던 것을 더함).
+  2. 플레이 중이면 `fixedStep?(dt)`를 `clock` 간격으로 여러 번.
+  3. `update(seconds, alpha)`: 멈춘 동안에도. 카메라 따라가기, 영상 소리 같은 프레임 단위 일. 플레이 중인지는 `ctx.session.playing`으로 본다.
+  4. `render?(alpha)`가 돌려준 `FrameData`(카메라·빛·툰 그리기 목록)를 렌더러가 그린다. 없으면 그리지 않는다. 툰 그리기 목록은 초원만 채우고, 선택 그래픽 모듈로 내리는 것은 단계 3이다.
+  - `dispose()`: 떠날 때. 만든 모듈(조작·화면)을 끊는다. `graphics`에 등록한 것은 실행 틀이 지운다.
+- `debug`: 개발 서버에서 `window.__content`에 더해진다 (2026-12-10까지 `__game`). 콘텐츠가 제 상태(초원은 `world`, `camera`)를 넣고, 실행 틀은 `id`, `app`, `input`, `session`, `gl`, `getState`(놀이 상태)를 넣는다.
+
+### 실행 틀 (`engine/app.ts`)
+
+- 렌더러와 원시 입력을 한 번 만들고, WebGL2가 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄운다.
+- **시계:** 고정 간격 `FixedStepper`(기본 `DEFAULT_FIXED_STEP_SECONDS` = 1/120초, 프레임 상한 `MAX_FRAME_SECONDS` = 0.1초). 콘텐츠가 `ctx.clock.setFixedStep(초)`로 간격을 바꾸고, 콘텐츠를 바꿀 때 기본값으로 돌린다. 느린 박자(칸 이동 같은)는 간격을 늦추지 말고 `physics/ticker.ts`의 `Ticker`로 고정 걸음을 센다 (`advance(dt)`가 찬 박자 수, `progress`가 다음 박자까지 비율).
+- **놀이 상태:** 콘텐츠마다 같은 `PlaySession` 하나 (아래 "놀이 상태"). 실행 틀은 `playing`·`paused`로 갈 때 원시 입력을 비우고(`input.clear()`), `playing`이면 캔버스에 포커스를 준다. 탭이 가려지면(`visibilitychange`) 멈춘다. 콘텐츠 틀에 덮일 때 멈춤은 메인 페이지를 콘텐츠로 옮길 때(단계 6) 더한다. 지금 씬은 덮는 틀 안에서 돌고, 덮이는 쪽은 메인 페이지다.
+- 조작 방식(키 배치, 포인터 잠금, 조이스틱)과 시작·멈춤 화면은 모른다 (결정 R4).
+
+### 놀이 상태 (`engine/session.ts`)
+
+`ready → playing ⇄ paused`, `playing → over → ready`. `start`·`pause`·`resume`·`finish`·`reset`은 정해진 상태에서만 바꾸고 `true`를 돌려준다. `play()`는 지금 상태에서 플레이로 간다 (시작 화면 단추). `subscribe`는 바뀔 때마다 등록한 차례로 부르고, 실행 틀이 먼저 등록하므로 모듈보다 앞서 돈다. DOM 없이 테스트한다 (`session.test.ts`). 씬 넷은 `over`로 가지 않는다.
+
+### 콘텐츠가 고르는 모듈
+
+| 모듈 | 파일 | 하는 일 |
+|---|---|---|
+| 걷기·나는 조작 | `controls/walkFly.ts`(읽기, DOM 없음), `controls/walkFlyControls.ts` | 원시 입력을 `Controls`(앞뒤·옆·위아래·빠르게·시점)로. 포인터 잠금(시작하면 잠그고 풀리면 멈춤, 편집기가 열린 동안 풀기), 터치 조이스틱 그리기. [input.md](input.md) |
+| 시작·멈춤 화면 | `ui/playScreen.ts` | 놀이 상태마다 `#screen` 카드 글(`WALK_SCREEN_TEXT`)과 단추, 일시 정지 버튼, Esc 멈춤. "메인으로"(`#screen-home`)도 이 카드에 있다 |
+
+씬 넷은 둘 다 쓴다 (`create`에서 `new PlayScreen(ctx.session)`, `new WalkFlyControls(ctx)`, `beforeStep`에서 `controls.read()`, `dispose`에서 끊기). 지금 모듈은 `engine/` 안에 둔다: 계층 규칙상 `lib/`은 `engine/`을 가져올 수 없어서, `lib/`으로 올리는 것은 계층 규칙을 고치는 단계(4·5)와 함께 한다.
 
 ### 그래픽 등록 (`engine/render/graphics.ts`의 `Graphics`)
 
@@ -63,7 +86,7 @@ main.ts ── content/index.ts (SCENES) ── content/<씬>/index.ts (SceneDef
 
 엔진 기본 메시는 `sphere`, `box`, `cylinder`뿐이다 (`frame.ts`의 `ENGINE_MESHES`). 등록되지 않은 이름을 그리면 콘솔에 한 번 알리고 빈 지오메트리로 그린다. 지오메트리 도우미(`arrayGeometry`, `triangleGeometry`, `latheGeometry`, `displacedSphereGeometry`, `mergeParts`)는 `engine/render/geometry.ts`에 있다.
 
-`App.load(definition)`은 지금 씬의 `dispose`를 부르고 `Renderer.resetContent()`로 등록된 메시·스킨·셰이더·그림·배경·층·영상 화면을 모두 지운 뒤 새 씬을 만든다. 상태는 시작 화면으로 돌아간다.
+`App.load(definition)`은 지금 콘텐츠의 `dispose`를 부르고 `Renderer.resetContent()`로 등록된 메시·스킨·셰이더·그림·배경·층·영상 화면을 모두 지운 뒤 고정 간격을 기본값으로 돌리고 새 콘텐츠를 만든다. 플레이 중이었으면 멈춘다 (놀이 상태는 처음 연 뒤로 `ready`로 돌아가지 않는다).
 
 ### 정점 속성과 셰이더 (`engine/vertex.ts`, `engine/shader.ts`)
 
@@ -109,13 +132,18 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 
 ## 새 씬 추가 절차
 
-1. `src/content/<씬>/index.ts`에 `SceneDefinition`을 만든다. `id`는 주소의 `?scene=` 값이 된다. 주소에 `?scene=`이 없으면 씬 대신 메인 페이지가 뜬다 ([home.md](home.md)).
-2. `create`에서 필요한 그래픽을 등록한다. 캐릭터를 쓰면 `defineCharacterMeshes(graphics)`를 부른다. 엔진 기본 메시만 쓰면 등록할 것이 없다.
-3. 게임 상태는 GPU 없이 테스트할 수 있게 `world.ts`와 `objects/`에 두고, `frame()`에서 `FrameData`로 바꾼다.
+1. `src/content/<씬>/index.ts`에 `ContentDefinition`을 만든다. `id`는 주소의 `?scene=` 값이 된다. 주소에 `?scene=`이 없으면 씬 대신 메인 페이지가 뜬다 ([home.md](home.md)).
+2. `create(ctx)`에서 쓸 모듈(시작·멈춤 화면 `PlayScreen`, 조작 `WalkFlyControls`)을 만들고 `ctx.graphics`로 필요한 그래픽을 등록한다. 캐릭터를 쓰면 `defineCharacterMeshes(graphics)`를 부른다. 엔진 기본 메시만 쓰면 등록할 것이 없다.
+3. 게임 상태는 GPU 없이 테스트할 수 있게 `world.ts`와 `objects/`에 두고, `render()`에서 `FrameData`로 바꾼다. 고정 간격이 120Hz가 아니어야 하면 `ctx.clock.setFixedStep`, 느린 박자는 `Ticker`.
 4. 새 셰이더를 쓰기 전에 공용 셰이더 엔진(`lib/shading/`, [shading.md](shading.md))의 스타일·조각으로 되는지 본다. 씬에만 맞는 셰이더는 `content/<씬>/shaders/`에 둔다. 메시에 입히는 셰이더는 `graphics.defineShader`로 등록하고 `DrawItem.material`에 `{ shader, uniforms }`를 넣는다. 셰이더가 새 정점 속성을 읽으면 그 속성을 가진 `GeometryData`를 `defineMesh`로 등록한다. 메시 단위로 나눌 수 없는 그리기(한 번에 많은 객체, 따로 정렬하는 투명 객체)는 `graphics/`의 `RenderLayer`로 그린다.
-5. `src/content/index.ts`의 `SCENES`에 더한다. 첫째는 `?scene=`의 id를 찾지 못했을 때 쓰는 씬이다.
+5. `src/content/index.ts`의 `CONTENTS`에 더한다. 첫째는 `?scene=`의 id를 찾지 못했을 때 쓰는 씬이다.
 6. 메인 페이지에서 들어가게 하려면 `src/home/contents.json`의 빈 컷에 `"open": { "scene": "<id>" }`와 미리 보기를 넣는다.
 7. 다른 씬과 함께 쓸 것이 생기면 `content/common/`으로 옮긴다.
+
+## 실행 틀 일반화 확인 (2026-12-10)
+
+- 단위 테스트(DOM 없음): `walkFly.test.ts`가 옮기기 전 `Input`·`App.readControls`를 옮겨 적은 것과 새 원시 입력 + 걷기·나는 조작 모듈에 같은 난수 입력(키·마우스·잠금·터치·지우기, 씨앗 다섯 × 400프레임)을 넣어 `Controls`와 조이스틱이 같은지 견준다. `loop.test.ts`는 옮기기 전 `App.frame`과 고정 걸음 수·보간 비율, 부르는 차례를 견준다. `session.test.ts`, `physics/clock.test.ts`(간격 바꾸기, `Ticker`).
+- 브라우저(클라우드 세션, 헤드리스 Chromium·SwiftShader): 씬 넷에서 시작 화면 → 시작하기(포인터 잠금) → WASD·방향키·Q/E·Shift 이동, 끌기 시점, Esc 멈춤(멈춘 동안 안 움직임)·계속하기, 휴대폰 크기 터치 조이스틱·오른쪽 끌기 시점·일시 정지 버튼, 메인 페이지에서 콘텐츠 틀로 열고 "메인으로" 돌아오기. 콘솔 오류 없음, `gl.getError()` 0. Sponza는 클라우드 네트워크가 R2를 막아 모델 요청을 멈춰 두고 조작만 봤다 (모델과 그림은 보지 못함).
 
 ## 브라우저 확인 (2026-11-24, 개발 서버)
 

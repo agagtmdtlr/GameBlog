@@ -30,7 +30,7 @@ import { FIELD_MATERIAL_LOOK, type FieldLook } from './fieldMaterial';
 export class SphereLayer implements RenderLayer {
   readonly object: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
   readonly stats: CullStats = emptyStats();
-  /** `false`면 컬링 없이 모든 구를 그린다 (비교용, 개발 콘솔 `__game.spheres.culling = false`) */
+  /** `false`면 컬링 없이 모든 구를 그린다 (비교용, 개발 콘솔 `__content.spheres.culling = false`) */
   culling = true;
 
   private grid!: ChunkGrid;

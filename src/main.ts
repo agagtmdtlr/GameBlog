@@ -30,11 +30,11 @@ async function main(): Promise<void> {
     installEditor('home');
     return;
   }
-  const [{ findScene }, { App }] = await Promise.all([import('./content'), import('./engine/app')]);
+  const [{ findContent }, { App }] = await Promise.all([import('./content'), import('./engine/app')]);
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const app = App.create(canvas);
   if (!app) return;
-  app.load(findScene(sceneId));
+  app.load(findContent(sceneId));
   app.start();
   installEditor();
 }

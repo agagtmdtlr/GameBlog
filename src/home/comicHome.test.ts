@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCENES } from '../content';
+import { CONTENTS } from '../content';
 import { loadContents, loadCutContents, loadPageTitle, placeContents, targetLink, titleLineOptions, type CutContent } from './comicContents';
 import { COMIC_LAYOUT, insetPolygon, isConvex, MIN_PAGE_ASPECT, naturalAspect, placeCuts, signedArea, type Point } from './comicLayout';
 import contentsData from './contents.json';
@@ -119,7 +119,7 @@ describe('컷 콘텐츠 (contents.json)', () => {
 
   it('씬으로 들어가는 컷은 있는 씬을 가리키고, 미리 보기는 리소스 목록에 있는 알맞은 종류다', () => {
     for (const [id, content] of contents) {
-      if (content.open.kind === 'scene') expect(SCENES.map((s) => s.id), id).toContain(content.open.sceneId);
+      if (content.open.kind === 'scene') expect(CONTENTS.map((s) => s.id), id).toContain(content.open.sceneId);
       if (content.preview.kind !== 'youtube') {
         const entry = assetEntryOf(content.preview.asset);
         expect(entry, `${id}: ${content.preview.asset}`).toBeDefined();
