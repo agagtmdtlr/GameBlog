@@ -20,7 +20,7 @@
 - 층은 `update()`에서 튜닝 값을 uniform으로 매 프레임 옮긴다. 정점 속성이나 지오메트리에 구운 값은 값이 바뀌었을 때만 다시 만들고, 그럴 수 없는 값은 `apply: 'reload'`로 밝힌다.
 - 튜닝으로 옮겨도 기본값이 옛 상수와 같으면 화면은 그대로다. 이때는 `updated`와 미리 보기를 고치지 않는다.
 - 오브젝트의 재질을 편집기에서 바꾸게 하려면 재질을 새로 만들지 말고 공용 PBR 재질 슬롯(`pbrLookSlot`)과 튜닝 `material` 값(공용 프리셋 목록 `materialPresets.ts`, 기본 `original`)을 쓴다 (2026-12-03, [analysis/tuningEditor.md](../analysis/tuningEditor.md) 결정 C6). 같은 스타일 안에서만 바꾼다.
-- 엔진 툰 셰이더의 값은 엔진이 아니라 씬의 튜닝이 `Environment`와 재질(`Material`)로 넘긴다. 엔진은 튜닝을 모른다.
+- 빛·하늘·안개 값은 엔진이 아니라 씬의 튜닝이 `Environment`로 넘긴다. 엔진은 튜닝을 모른다.
 - 공용 스타일(`toon`, `outline`)의 옵션에는 튜닝 값을 공유 uniform으로 넘긴다 (`{ value: 튜닝 배열 }`, `Tuning.uniform(페이지, 키)`). 배열을 그대로 넘기면 복사되어 편집기에서 바꿔도 따라가지 않는다.
 - 튜닝으로 옮긴 콘텐츠: 초원(`content/meadow/`), 구체 들판·홀로그램(`content/spheres/`), Sponza(`content/sponza/`), 메인 페이지의 스크린 패스(`home/handheld/`, 2026-12-02). 지운 콘텐츠(행성, 미니 게임)는 [analysis/removedContents.md](../analysis/removedContents.md)에 있다.
 
@@ -43,7 +43,7 @@
 
 ## 공용에 두지 않은 것
 
-- 엔진 툰 셰이더(`engine/render/shaders/toon.frag`)는 엔진 씬 렌더러의 조명 모델(그림자 맵, 하프톤 점, 달빛, 안개, 행성 땅 무늬)과 묶여 있어 엔진에 둔다. 톤 매핑·sRGB 변환은 공용 조각을 쓴다.
+- 엔진 툰 셰이더(`engine/render/shaders/toon.frag`)는 엔진 그리기 경로와 묶여 있어 공용으로 옮기지 않았고, 2026-12-10에 그 경로와 함께 지웠다 ([analysis/architecture.md](../analysis/architecture.md) "지운 엔진 그리기 경로").
 - 체스는 three.js 그림자 맵(`castShadow`, `receiveShadow`)을 받으려고 내장 `MeshToonMaterial`을 쓴다. 공용 툰 스타일은 three.js 그림자를 받지 않는다.
 
 ## 완료 조건

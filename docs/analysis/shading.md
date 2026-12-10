@@ -98,14 +98,13 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 ```
 
 - `RawShaderMaterial` 조각 셰이더는 `precision` 선언 뒤에 `#include`를 둔다 (정밀도 없이 함수를 정의하면 컴파일이 실패한다).
-- 엔진 렌더러는 `Graphics.defineShader`로 받은 `ShaderSpec`의 원문을 재질을 만들 때 스스로 푼다 (`engine/render/renderer.ts`). 그래서 씬 셰이더도 `#include <shading/...>`만 쓰면 된다. `RenderLayer`로 직접 재질을 만드는 곳은 `resolveShading`을 부른다.
-- 엔진 툰 셰이더 원문 `TOON_FRAGMENT_SHADER`(`engine/render/toonShader.ts`)는 이미 풀려 있다.
+- `RenderLayer`로 재질을 만드는 곳이 `resolveShading`을 불러 원문을 푼다. 엔진 렌더러가 `ShaderSpec` 원문을 풀던 길(`Graphics.defineShader`)과 엔진 툰 셰이더는 2026-12-10에 지웠다 ([architecture.md](architecture.md) "지운 엔진 그리기 경로").
 
 ## 쓰는 곳 (2026-11-29)
 
 | 곳 | 쓰는 것 |
 |---|---|
-| 엔진 툰·빌보드 (`engine/render/`) | `color` 조각 |
+| 엔진 툰·빌보드 (`engine/render/`, 2026-12-10 지움) | `color` 조각 |
 | 초원 잔디·땅·텔레비전·거인 (`content/meadow/`) | `color` 조각 |
 | 행성 비눗방울 (`content/planet/`) | `color` 조각 |
 | `pbr` 스타일 (glTF 그림·그림자·하늘 가림) | Sponza 씬 (`content/sponza/graphics/sponzaLayer.ts`, 2026-12-05) |
@@ -137,5 +136,5 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 
 ## 남은 일
 
-- 엔진 툰 셰이더의 조명 계산(4단계 툰, 하프톤)도 조각으로 나누면 게임 툰과 하나로 합칠 수 있다. 그림자 맵과 `FRAME_UNIFORMS` 규약이 엮여 있어 이번에는 톤 매핑만 공용으로 옮겼다.
+- 지운 엔진 툰 셰이더의 조명 계산(4단계 툰, 하프톤)을 다시 쓰게 되면 공용 툰 스타일의 조각으로 옮긴다 ([threejs.md](threejs.md) "툰 셰이더 (지움)").
 - 공용 툰이 three.js 그림자 맵을 받게 하면 체스도 공용 스타일로 옮길 수 있다.

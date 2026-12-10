@@ -102,11 +102,8 @@ class MeadowContent implements ContentInstance {
     this.camcorder.set(world.time, world.lightningFlash());
     this.screen.set(world.time);
     return {
-      items: world.buildDrawList(),
-      billboards: [],
       camera: this.camera.view,
       environment: world.environment(alpha),
-      occluder: world.occluder(alpha),
     };
   }
 }

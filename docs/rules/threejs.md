@@ -15,8 +15,7 @@
 ## 셰이더
 
 - 셰이더 파일에 `#version`을 쓰지 않는다.
-- 정점 속성은 엔진에 고정하지 않는다 (2026-11-24 사용자 결정, 콘텐츠와 셰이더마다 속성이 다를 수 있어서). 셰이더는 `ShaderSpec.layout`에 읽는 속성의 이름과 성분 수를 밝히고, 메시는 `GeometryData`나 `BufferGeometry`로 그 속성을 갖춰 등록한다. 렌더러에 특정 속성 이름을 새로 박아 넣지 않는다.
-- 엔진이 아는 속성 이름은 위치 `position`(3)과 법선 `normal`(3)뿐이다. 툰 셰이더, 그림자 패스(`position`), CPU 스키닝(`position`, `normal`)이 이 이름을 쓴다.
+- 정점 속성은 엔진에 고정하지 않는다 (2026-11-24 사용자 결정, 콘텐츠와 셰이더마다 속성이 다를 수 있어서). 지오메트리와 셰이더는 콘텐츠 층(`RenderLayer`)이 갖고, 렌더러에 특정 속성 이름을 박아 넣지 않는다. 엔진이 메시를 그리던 경로(툰 셰이더, 그림자 패스, CPU 스키닝)는 2026-12-10에 지웠다 ([analysis/architecture.md](../analysis/architecture.md) "지운 엔진 그리기 경로").
 - 톤 매핑과 sRGB 변환은 셰이더 안에서 공용 조각(`#include <shading/color>`)으로 한다. `renderer.toneMapping`을 켜지 않는다.
 
 ## 완료 조건

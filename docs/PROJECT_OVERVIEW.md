@@ -49,7 +49,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | 자리 | 내용 |
 |---|---|
 | `src/main.ts` | 진입점: `?scene=`이면 엔진과 씬, 없으면 메인 페이지. 편집기를 붙인다 |
-| `src/engine/` | 코어 엔진: 게임 루프, 입력, 물리, three.js 렌더러, 빌보드([analysis/billboard.md](analysis/billboard.md)). 어떤 씬이 있는지 모른다 |
+| `src/engine/` | 코어 엔진(실행 틀): 프레임 고리, 놀이 상태, 입력, 물리, three.js 렌더러(배경·층·후처리). 어떤 씬이 있는지 모른다 |
 | `src/content/` | 씬: `meadow/`, `spheres/`, `sponza/`, 여러 씬이 쓰는 `common/`(캐릭터 [analysis/character.md](analysis/character.md), 카메라, 텔레비전 모양) |
 | `src/home/` | 메인 페이지 ([analysis/home.md](analysis/home.md)) |
 | `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)) |
@@ -82,7 +82,6 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | 항목 | 내용 |
 |---|---|
 | 빌드 크기 | 씬을 열 때 받는 JS가 커서 Vite가 500KB 청크 경고를 낸다 |
-| 그림자 | 그림자 패스를 매 프레임 전부 다시 그리고, 렌더 타깃에 쓰지 않는 색 첨부가 함께 잡힌다. 부담은 재지 않았다 |
-| 모바일 | 그림자 해상도와 픽셀 비율이 PC와 같다. 실제 기기 성능, 내장 그래픽 60fps는 재지 않았다 |
+| 모바일 | Sponza 그림자 해상도와 픽셀 비율이 PC와 같다. 실제 기기 성능, 내장 그래픽 60fps는 재지 않았다 |
 | 리소스 주소 | R2의 r2.dev 개발 주소라 요청 수 제한이 있고 CDN 캐시를 거치지 않는다 ([analysis/r2.md](analysis/r2.md)) |
 | 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, 실제 터치 기기의 조작감, WebGL2 미지원 안내 화면 |

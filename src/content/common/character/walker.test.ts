@@ -13,7 +13,6 @@ import {
   sub,
   type Vec3,
 } from '../../../engine/math';
-import { skinVertices } from '../../../engine/skinning';
 import blenderScript from '../../../../tools/blender/build_character.py?raw';
 import type { Sphere } from '../../../engine/physics/collision';
 import { Player, PLAYER_RADIUS, type MoveCommand } from './player';
@@ -272,21 +271,5 @@ describe('다리 스킨 메시의 기본 자세', () => {
     const up = normalize(sub(player.position, PLANET.center));
     const hipToKnee = sub(bones[4].origin, bones[3].origin);
     expect(Math.abs(dot(hipToKnee, up) - LEG_REST.knee[1] * CHARACTER_SCALE)).toBeLessThan(0.08);
-  });
-
-  it('CPU 스키닝은 가중치대로 뼈 행렬을 섞는다', () => {
-    const shift = mat4FromBasis([0, 2, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
-    const identity = mat4FromBasis([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
-    const source = {
-      positions: new Float32Array([1, 0, 0]),
-      normals: new Float32Array([0, 0, 1]),
-      boneIndices: new Uint8Array([0, 1, 0, 0]),
-      boneWeights: new Float32Array([0.25, 0.75, 0, 0]),
-    };
-    const outPositions = new Float32Array(3);
-    const outNormals = new Float32Array(3);
-    skinVertices(source, [identity, shift], outPositions, outNormals);
-    expect([...outPositions]).toEqual([1, 1.5, 0]);
-    expect([...outNormals]).toEqual([0, 0, 1]);
   });
 });

@@ -25,11 +25,11 @@
 
 코드는 코어 엔진 계층(`src/engine/`)과 콘텐츠 계층(`src/content/`)으로 나눈다 (2026-11-24 사용자 결정, 여러 씬을 더하기 위해). 구조와 새 씬 추가 절차는 [analysis/architecture.md](../analysis/architecture.md)에 있다.
 
-- `engine/`은 `content/`를 가져오지 않는다. 특정 씬의 메시, 그림, 셰이더, 정점 속성, 수치를 엔진에 넣지 않고, 콘텐츠가 `Graphics`(`engine/render/graphics.ts`)로 등록한다.
+- `engine/`은 `content/`를 가져오지 않는다. 특정 씬의 메시, 그림, 셰이더, 정점 속성, 수치를 엔진에 넣지 않고, 콘텐츠가 `Graphics`(`engine/render/graphics.ts`)로 층·배경·후처리를 등록한다.
 - `engine/`에 게임 규칙을 넣지 않는다. 엔진(실행 틀)과 콘텐츠는 `engine/content.ts`의 `ContentDefinition`·`ContentInstance`·`RuntimeContext`로만 만난다. 실행 틀은 고리·시계·놀이 상태·원시 입력·렌더러만 갖고, 조작 방식과 시작·멈춤 화면은 콘텐츠가 고르는 모듈(`engine/controls/`, `engine/ui/playScreen.ts`)로 둔다 (2026-12-10 결정 R4, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 2).
 - 씬은 `content/<씬>/`에 둔다. 씬끼리는 서로 가져오지 않고, 여러 씬이 함께 쓰는 월드 오브젝트(캐릭터, 카메라)는 `content/common/`에 둔다. `content/common/`은 씬을 가져오지 않는다.
 - 씬 안에서 three.js와 GLSL은 `graphics/`(와 `shaders/`)에만 둔다. `World`와 상태(`objects/`)·모양(`shapes/`) 코드는 GPU와 DOM에 의존하지 않는다.
-- `Renderer`에 게임 상태를 두지 않는다. 값은 `FrameData`(`engine/frame.ts`)로 받는다.
+- `Renderer`에 게임 상태를 두지 않는다. 프레임마다 카메라·빛(`FrameView`, `engine/frame.ts`)만 받고, 나머지는 층이 제 상태로 그린다.
 - 메인 페이지(`src/home/`)는 `engine/`과 `content/`를 가져오지 않고 씬을 id로만 가리킨다. 씬은 주소 `?scene=<id>`로 연다.
 - 메인 페이지에서 연 씬은 메인 페이지를 메모리에 둔 채 위에 덮는 틀에서 열고, 돌아오면 로딩 없이 짧은 노이즈 전환만 보인다 (2026-12-08 사용자 요청, [analysis/home.md](../analysis/home.md)의 "콘텐츠 틀").
 - 엔진을 거치지 않는 실행 틀을 따로 두지 않는다. 콘텐츠는 플레이 방식과 상관없이 실행 틀 하나 위에 그래픽 공간·조작·상호작용·시뮬레이션 모듈을 조합해 만든다 (2026-12-10 사용자 결정, 미니 게임 계층 `src/games/`·`?game=`·`lib/gameShell/`을 대체). 옮겨 가는 단계와 결정은 [plans/contentRuntime.md](../plans/contentRuntime.md)에 있다. 그때까지 새 콘텐츠는 씬(`content/<씬>/`)으로 더한다.

@@ -23,7 +23,7 @@ function tracePolygon(ctx: Context2D, points: readonly Point[]): void {
 
 /**
  * 배치한 오림 글자를 `ctx`의 지금 좌표계 (0,0)~(layout.width, layout.height)에 그린다.
- * DOM 캔버스, 빌보드 그림(`BillboardImageDef.draw`), 텍스처용 캔버스 어디에나 쓸 수 있다.
+ * DOM 캔버스, 텍스처용 캔버스 어디에나 쓸 수 있다.
  */
 export function drawRansomLayout(ctx: Context2D, layout: RansomLayout): void {
   for (const piece of layout.pieces) {
