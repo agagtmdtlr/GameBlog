@@ -2,9 +2,9 @@
   "version": 1,
   "camera": {
     "fovY": 26,
-    "shift": [0, 0],
-    "distance": 1,
-    "pitch": 0,
+    "shift": [0, -0.9],
+    "distance": 1.55,
+    "pitch": -30,
     "portraitFill": 0.94
   },
   "objects": [
@@ -54,7 +54,7 @@
       "id": "monitor",
       "kind": "monitor",
       "space": "desk",
-      "transform": [0, 3.2, 0, 1]
+      "transform": [0, 2, 0, 1]
     }
   ]
 }

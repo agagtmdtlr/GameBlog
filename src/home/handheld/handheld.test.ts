@@ -194,7 +194,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
       earphones: [-1.15, -0.95, 0.5, 1],
       clock: [-1.02, -0.84, 0.32, 0.9],
       glass: [-1.6307, -0.1416, 0.32, 0.9],
-      monitor: [0, 3.2, 0, 1],
+      monitor: [0, 2, 0, 1],
     });
   });
 
@@ -235,21 +235,27 @@ describe('메인 카메라 구도 (layout.json camera)', () => {
   const outline = [-0.5, -1, 0.1, 0.5, -1, 0.1, 0.5, 1, 0.1, -0.5, 1, 0.1];
   const body = { radius: 0.5, aim: [0, -0.06] as const, outline, outlineCenter: [0.02, 0.03] as const };
 
-  it('기본값은 옮기기 전 상수(시야각 26°, 세로 화면 채우기 0.94, 겨누기 (0, -0.06))와 같은 구도다', () => {
-    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [0, 0], distance: 1, pitch: 0, portraitFill: 0.94 });
-    const wide = frameCamera(CAMERA_RULE, 16 / 9, body);
+  /** 규칙 값을 얹지 않은 구도 (옮기기 0, 거리 배수 1, 숙임 0) */
+  const PLAIN = { fovY: 26, shift: [0, 0] as const, distance: 1, pitch: 0, portraitFill: 0.94 };
+
+  it('배치 파일 값은 CRT 모니터 구도다 (2026-12-10: 모니터를 조금 내려다보고 앞 책상의 게임기까지 들어오게)', () => {
+    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [0, -0.9], distance: 1.55, pitch: -30, portraitFill: 0.94 });
+  });
+
+  it('규칙 값을 얹지 않으면 가로 화면은 공, 세로 화면은 윤곽에 맞춘다', () => {
+    const wide = frameCamera(PLAIN, 16 / 9, body);
     expect(wide.target).toEqual([0, -0.06, 0]);
     expect(wide.position).toEqual([0, -0.06, fitDistance(0.5, 26 * DEG, 16 / 9)]);
-    const tall = frameCamera(CAMERA_RULE, 0.5, body);
+    const tall = frameCamera(PLAIN, 0.5, body);
     expect(tall.target).toEqual([0.02, 0.03, 0]);
     const portrait = Math.min(fitDistance(0.5, 26 * DEG, 0.5), fitPointsDistance(outline, 0.02, 0.03, 26 * DEG, 0.5, 0.94));
     expect(tall.position).toEqual([0.02, 0.03, portrait]);
   });
 
   it('옮기기·거리 배수·숙임은 모든 화면 비율에서 같은 규칙으로 얹힌다', () => {
-    const rule = { ...CAMERA_RULE, shift: [0.1, 0.2] as const, distance: 2, pitch: 30 };
+    const rule = { ...PLAIN, shift: [0.1, 0.2] as const, distance: 2, pitch: 30 };
     for (const aspect of [16 / 9, 1, 0.5]) {
-      const base = frameCamera(CAMERA_RULE, aspect, body);
+      const base = frameCamera(PLAIN, aspect, body);
       const moved = frameCamera(rule, aspect, body);
       const d = base.position[2] * 2;
       expect(moved.target).toEqual([base.target[0] + 0.1, base.target[1] + 0.2, 0]);

@@ -288,6 +288,16 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
     if (!frame) frame = requestAnimationFrame(tick);
   };
 
+  /** CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 컬러 그대로 띄운다 (아직 안 왔으면 온 뒤에) */
+  const showOnMonitor = () => {
+    const shown = index;
+    const loading = sources.get(shown);
+    if (!loading) return view?.showOnMonitor(null);
+    void loading.then((source) => {
+      if (!disposed && shown === index) view?.showOnMonitor(source);
+    });
+  };
+
   /** 지금 화면이 영상이면 일정한 간격으로 장면을 다시 읽어 그린다. */
   const playVideo = () => {
     window.clearInterval(videoTimer);
@@ -298,6 +308,7 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
       void source.play().catch(() => {});
       videoTimer = window.setInterval(() => {
         masks.set(shown, sourceToMask(source, scratch));
+        view?.monitorFrameChanged();
         redraw();
       }, VIDEO_FRAME_MS);
     });
@@ -411,6 +422,7 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
     prepare(index + 1);
     prepare(index - 1);
     playVideo();
+    showOnMonitor();
     redraw();
   };
   const open = () => {
@@ -510,6 +522,7 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
         onSwipe: (direction) => goTo(index - direction),
       });
       view.lcdChanged();
+      showOnMonitor();
       // 덮개가 다 가린 동안은 첫 장면 한 장만 그리고 멈춘다 (신호가 잡힐 때 다시 그린다).
       view.setPaused(booting || suspended);
       viewSettled = true;

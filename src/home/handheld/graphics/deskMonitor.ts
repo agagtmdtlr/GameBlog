@@ -1,14 +1,17 @@
 import {
   CanvasTexture,
   Group,
+  type Intersection,
   LinearFilter,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
+  ShaderMaterial,
   SRGBColorSpace,
-  type Texture,
+  Vector3,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
@@ -16,20 +19,24 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { writeSrgbToTarget } from '../../../lib/shading/post';
 import { assetUrl } from '../../../lib/assets/assetUrl';
+import type { HandheldControl } from './handheldModel';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
- * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/analysis/home/crtMonitor.md). 모델은 Blender 스크립트로 만든 리소스 `handheld/crt-monitor`다
- * (메시 `crt_case` 케이스·받침·버튼, `crt_screen` 볼록한 화면 유리. 원본 .blend는 비공개 버킷).
+ * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/analysis/home/crtMonitor.md). 메인 페이지의 주인공 장치다:
+ * 카메라 구도·초점이 모니터를 따라가고, 화면에 지금 콘텐츠의 미리 보기가 나온다.
+ * 모델은 Blender 스크립트(`tools/blender/crtMonitor.py`)로 만든 리소스 `handheld/crt-monitor`다
+ * (메시 `crt_case` 케이스·받침·버튼, `crt_screen` 볼록한 화면 유리).
  *
  * 화면(`crt_screen`)은 렌더 타깃(`screen.target`)을 그대로 입힌다. 모델의 UV는 보이는 화면 네 모서리에 0~1로 깔려 있고
  * 곡면을 따라 고르게 퍼진다. glTF는 v가 위에서 아래로 가므로 불러올 때 `v → 1 - v`로 뒤집어 렌더 타깃(아래가 v = 0)과 맞춘다.
  * 그래서 `screen.scene`을 `screen.camera`로 그리면 화면 위아래·좌우가 그대로 모니터에 나온다.
  *
  * 모델은 미터 단위, glTF y 위·앞이 +z다. 월드 1 = 9cm로 키우고 눕힌 책상 판(z 위)에 세운다. 원점은 받침 바닥 가운데.
+ * 세운 뒤 그룹 좌표는 Blender 좌표와 같다 (x 오른쪽, −y 앞, z 위) — 아래 `SHAPE`의 값이 그 좌표다.
  */
 export const MONITOR = {
   /** 모델 단위(미터) → 월드 */
@@ -37,10 +44,31 @@ export const MONITOR = {
   /** 렌더 타깃 크기 (보이는 화면 4:3) */
   targetSize: [640, 480] as const,
   /** 케이스 색 (밝은 회백색 플라스틱) */
-  caseColor: [0.74, 0.72, 0.66] as const,
+  caseColor: [0.86, 0.82, 0.72] as const,
   roughness: 0.45,
   /** 빛줄기 밖에서 묻히지 않게 방 빛에 곱하는 몫 (이어폰의 `roomBoost`와 같은 꾀) */
-  roomBoost: 1.4,
+  roomBoost: 2.4,
+} as const;
+
+/** 모델 모양 (미터, 그룹 좌표 = Blender 좌표). `tools/blender/crtMonitor.py`의 치수와 맞춘다 */
+const SHAPE = {
+  /** 보이는 화면 가운데 (유리 곡면의 가운데 쯤) */
+  screenCenter: [0, -0.03, 0.289],
+  /** 구도 윤곽용 꼭짓점: 앞 베젤 네 귀, 뒤 몸통 네 귀, 받침 네 귀 */
+  outline: [
+    ...[-1, 1].flatMap((sx) => [0.075, 0.445].map((z) => [sx * 0.2025, -0.0325, z])),
+    ...[-1, 1].flatMap((sx) => [0.12, 0.34].map((z) => [sx * 0.125, 0.4, z])),
+    ...[-1, 1].flatMap((sx) => [-0.035, 0.215].map((y) => [sx * 0.15, y, 0])),
+  ],
+  /** 화면을 감싼 공 반지름: 베젤(받침 포함)의 반 대각선 */
+  radius: Math.hypot(0.405, 0.445) / 2,
+  /** 아래 띠의 버튼 자리 (x 범위, z 범위) → 게임기와 같은 동작 */
+  buttons: [
+    { control: 'left', x: [0.01, 0.065], z: [0.097, 0.123] },
+    { control: 'right', x: [0.065, 0.12], z: [0.097, 0.123] },
+    { control: 'start', x: [0.142, 0.168], z: [0.099, 0.121] },
+    { control: 'select', x: [-0.139, -0.078], z: [0.106, 0.114] },
+  ] as { control: HandheldControl; x: [number, number]; z: [number, number] }[],
 } as const;
 
 /** 모니터 화면에 그릴 것: 이 장면을 이 카메라로 `target`에 그린다 (`render`) */
@@ -49,16 +77,31 @@ export interface MonitorScreen {
   /** 화면 내용 장면. 카메라는 x −0.5~0.5, y −0.375~0.375(4:3)를 본다 */
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
-  /** 화면 가득 까는 판에 입힐 그림 (없으면 UV 확인용 격자) */
-  setSource(texture: Texture | null): void;
 }
+
+/** 화면에 띄울 미리 보기 (그림이나 영상). 없으면 빈 화면 */
+export type MonitorSource = HTMLImageElement | HTMLVideoElement | null;
 
 export interface DeskMonitor {
   readonly group: Group;
   readonly loaded: Promise<void>;
   readonly screen: MonitorScreen;
-  /** 화면 내용을 렌더 타깃에 다시 그린다 (바뀐 것이 있을 때 부른다). 메인 장면을 그리기 전에 부른다 */
-  render(renderer: WebGLRenderer): void;
+  /** 누를 수 있는 메시 (모델을 불러온 뒤 채워진다) */
+  readonly pickables: Mesh[];
+  /** 그룹 좌표의 구도 윤곽 꼭짓점 (월드 단위, x y z를 이어 놓은 배열) */
+  readonly outline: readonly number[];
+  /** 그룹 좌표의 화면 가운데 (월드 단위) */
+  readonly screenCenter: Vector3;
+  /** 화면을 감싼 공 반지름 (월드 단위) */
+  readonly radius: number;
+  /** 누른 곳이 화면이나 버튼이면 그 동작 */
+  controlAt(hit: Intersection): HandheldControl | null;
+  /** 화면에 띄울 미리 보기를 바꾼다. 바꿀 때 잠깐 화면이 번쩍인다 */
+  show(source: MonitorSource): void;
+  /** 영상 미리 보기의 새 장면을 읽어 다시 그린다 */
+  frameChanged(): void;
+  /** 화면 내용을 렌더 타깃에 다시 그린다. 메인 장면을 그리기 전에 부른다. 바꾸는 중이라 다음 프레임도 그려야 하면 true */
+  render(renderer: WebGLRenderer, seconds: number): boolean;
 }
 
 const roomLight = {
@@ -69,6 +112,9 @@ const roomLight = {
     // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
   },
 };
+
+/** 미리 보기를 바꿀 때 번쩍이며 넘어가는 시간 (초) */
+const SWITCH_SECONDS = 0.35;
 
 /** 모니터 소품. 모델은 따로 불러와 다 오면 `loaded`가 풀린다 */
 export function createDeskMonitor(): DeskMonitor {
@@ -95,6 +141,8 @@ export function createDeskMonitor(): DeskMonitor {
     shadow: SUN_SHADOW,
   });
 
+  const pickables: Mesh[] = [];
+  let screenMesh: Mesh | null = null;
   const loaded = new GLTFLoader()
     .loadAsync(assetUrl('handheld/crt-monitor'))
     .then((gltf) => {
@@ -107,34 +155,59 @@ export function createDeskMonitor(): DeskMonitor {
         if (child.name === 'crt_screen') {
           flipV(child);
           child.material = glass;
+          screenMesh = child;
         } else {
           child.material = caseMaterial;
           child.castShadow = true;
         }
+        pickables.push(child);
       });
       group.add(model);
     })
     .catch((error: unknown) => console.warn('CRT 모니터 모델을 못 불러왔다', error));
 
+  const toGroup = new Matrix4();
+  const local = new Vector3();
   let dirty = true;
-  const setSource = screen.setSource;
+  let switchStart = -1;
   return {
     group,
     loaded,
-    screen: {
-      ...screen,
-      setSource(texture) {
-        setSource(texture);
-        dirty = true;
-      },
+    screen,
+    pickables,
+    outline: SHAPE.outline.flat().map((v) => v * MONITOR.scale),
+    screenCenter: new Vector3(...SHAPE.screenCenter).multiplyScalar(MONITOR.scale),
+    radius: SHAPE.radius * MONITOR.scale,
+    controlAt(hit) {
+      if (hit.object === screenMesh) return 'screen';
+      group.updateWorldMatrix(true, false);
+      local.copy(hit.point).applyMatrix4(toGroup.copy(group.matrixWorld).invert()).divideScalar(MONITOR.scale);
+      if (local.y > -0.02) return null;
+      const button = SHAPE.buttons.find(({ x, z }) => local.x >= x[0] && local.x <= x[1] && local.z >= z[0] && local.z <= z[1]);
+      return button?.control ?? null;
     },
-    render(renderer) {
-      if (!dirty) return;
-      dirty = false;
+    show(source) {
+      screen.draw(source);
+      dirty = true;
+      // 번쩍임은 다음 `render`에서 그 시각부터 잰다
+      switchStart = Number.NaN;
+    },
+    frameChanged() {
+      screen.redraw();
+      dirty = true;
+    },
+    render(renderer, seconds) {
+      if (Number.isNaN(switchStart)) switchStart = seconds;
+      const switching = switchStart >= 0 && seconds - switchStart < SWITCH_SECONDS;
+      screen.setSwitch(switching ? (seconds - switchStart) / SWITCH_SECONDS : 1);
+      if (!dirty && !switching) return false;
+      dirty = switching;
+      screen.setTime(seconds);
       const previous = renderer.getRenderTarget();
       renderer.setRenderTarget(screen.target);
       renderer.render(screen.scene, screen.camera);
       renderer.setRenderTarget(previous);
+      return switching;
     },
   };
 }
@@ -147,54 +220,120 @@ function flipV(mesh: Mesh): void {
   uv.needsUpdate = true;
 }
 
-function createScreen(): MonitorScreen {
+/**
+ * CRT 느낌 (2026-12-10 사용자 결정: 컬러 + CRT 느낌): 미리 보기를 컬러 그대로 깔고, 가로 주사선, 세로 RGB 무늬,
+ * 가장자리 어둡게, 밝은 곳이 살짝 번지는 빛을 얹는다. 바꿀 때(`uSwitch` 0 → 1)는 화면이 가운데 가로줄로 접혔다가 번쩍이며 펴진다.
+ * 렌더 타깃에는 선형 값을 쓴다 (화면 유리 재질이 sRGB로 바꿔 낸다).
+ */
+const CRT_SHADER = {
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D uMap;
+    uniform vec2 uSize;
+    uniform float uTime;
+    uniform float uSwitch;
+    varying vec2 vUv;
+    void main() {
+      vec2 uv = vUv;
+      // 바꾸는 중: 위아래로 접혔다 펴진다
+      float open = smoothstep(0.0, 0.6, uSwitch);
+      float halfHeight = mix(0.004, 0.5, open);
+      if (abs(uv.y - 0.5) > halfHeight) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      uv.y = 0.5 + (uv.y - 0.5) * 0.5 / halfHeight;
+      vec2 texel = 1.0 / uSize;
+      vec3 color = texture2D(uMap, uv).rgb;
+      // 번지는 빛: 둘레 네 점의 밝은 부분만 조금 더한다
+      vec3 glow = texture2D(uMap, uv + vec2(texel.x * 2.0, 0.0)).rgb + texture2D(uMap, uv - vec2(texel.x * 2.0, 0.0)).rgb
+                + texture2D(uMap, uv + vec2(0.0, texel.y * 2.0)).rgb + texture2D(uMap, uv - vec2(0.0, texel.y * 2.0)).rgb;
+      color += max(glow * 0.25 - 0.55, 0.0) * 0.6;
+      // 주사선 (240줄)과 세로 RGB 무늬
+      float line = 0.78 + 0.22 * sin(uv.y * 240.0 * 6.2831853);
+      float column = mod(floor(gl_FragCoord.x), 3.0);
+      vec3 mask = vec3(column == 0.0 ? 1.0 : 0.82, column == 1.0 ? 1.0 : 0.82, column == 2.0 ? 1.0 : 0.82);
+      color *= line * mask * 1.15;
+      // 가장자리 어둡게
+      vec2 edge = vUv * (1.0 - vUv);
+      color *= pow(clamp(edge.x * edge.y * 18.0, 0.0, 1.0), 0.3);
+      // 아주 옅은 깜빡임
+      color *= 0.985 + 0.015 * sin(uTime * 60.0);
+      // 펴질 때 번쩍임
+      color += vec3(0.6, 0.65, 0.7) * (1.0 - smoothstep(0.4, 1.0, uSwitch)) * step(0.001, uSwitch);
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `,
+};
+
+interface Screen extends MonitorScreen {
+  draw(source: MonitorSource): void;
+  redraw(): void;
+  setSwitch(t: number): void;
+  setTime(seconds: number): void;
+}
+
+function createScreen(): Screen {
   const [width, height] = MONITOR.targetSize;
   const target = new WebGLRenderTarget(width, height, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const scene = new Scene();
   const aspect = height / width;
   const camera = new OrthographicCamera(-0.5, 0.5, aspect / 2, -aspect / 2, -1, 1);
-  const grid = uvGridTexture(width, height);
-  const quad = new Mesh(new PlaneGeometry(1, aspect), new MeshBasicMaterial({ map: grid, toneMapped: false }));
-  scene.add(quad);
+
+  // 미리 보기를 4:3로 가운데를 잘라 그리는 캔버스
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  let current: MonitorSource = null;
+  const paint = () => {
+    if (!context) return;
+    context.fillStyle = '#050607';
+    context.fillRect(0, 0, width, height);
+    const source = current;
+    if (source) {
+      const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth || source.width;
+      const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight || source.height;
+      if (sw && sh) {
+        const scale = Math.max(width / sw, height / sh);
+        const w = sw * scale;
+        const h = sh * scale;
+        context.drawImage(source, (width - w) / 2, (height - h) / 2, w, h);
+      }
+    }
+    texture.needsUpdate = true;
+  };
+  paint();
+
+  const material = new ShaderMaterial({
+    ...CRT_SHADER,
+    uniforms: {
+      uMap: { value: texture },
+      uSize: { value: [width, height] },
+      uTime: { value: 0 },
+      uSwitch: { value: 1 },
+    },
+  });
+  scene.add(new Mesh(new PlaneGeometry(1, aspect), material));
   return {
     target,
     scene,
     camera,
-    setSource(texture) {
-      quad.material.map = texture ?? grid;
-      quad.material.needsUpdate = true;
+    draw(source) {
+      current = source;
+      paint();
+    },
+    redraw: paint,
+    setSwitch(t) {
+      material.uniforms.uSwitch.value = t;
+    },
+    setTime(seconds) {
+      material.uniforms.uTime.value = seconds % 1000;
     },
   };
-}
-
-/** UV 확인용 격자: 칸마다 이름(A1이 왼쪽 아래), 가장자리 테두리, 가운데 원 (원이 둥글면 4:3이 맞다) */
-function uvGridTexture(width: number, height: number): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const g = canvas.getContext('2d')!;
-  const cols = 8;
-  const rows = 6;
-  const cw = width / cols;
-  const ch = height / rows;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      g.fillStyle = `hsl(${(c / cols) * 300}, 60%, ${30 + (r / rows) * 35}%)`;
-      g.fillRect(c * cw, height - (r + 1) * ch, cw, ch);
-      g.fillStyle = '#fff';
-      g.font = `bold ${Math.round(ch * 0.38)}px sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(`${String.fromCharCode(65 + r)}${c + 1}`, (c + 0.5) * cw, height - (r + 0.5) * ch);
-    }
-  }
-  g.strokeStyle = '#fff';
-  g.lineWidth = 6;
-  g.strokeRect(3, 3, width - 6, height - 6);
-  g.beginPath();
-  g.arc(width / 2, height / 2, height * 0.3, 0, Math.PI * 2);
-  g.stroke();
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
 }

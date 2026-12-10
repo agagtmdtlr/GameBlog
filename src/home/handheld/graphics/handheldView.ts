@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { CAMERA_RULE, frameCamera, type CameraRule } from '../cameraLayout';
 import type { HandheldControl } from './handheldModel';
+import type { MonitorSource } from './deskMonitor';
 import { createSceneEnvironment } from '../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
 import { createDeskScene } from './deskScene';
@@ -31,6 +32,10 @@ export interface HandheldViewOptions {
 
 export interface HandheldView {
   lcdChanged(): void;
+  /** CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 띄운다 (`deskMonitor.ts`) */
+  showOnMonitor(source: MonitorSource): void;
+  /** 모니터에 띄운 영상의 새 장면을 다시 그린다 */
+  monitorFrameChanged(): void;
   /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
   flash(control: HandheldControl): void;
   /**
@@ -43,8 +48,8 @@ export interface HandheldView {
 
 /** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
 const SWIPE_THRESHOLD = 24;
-/** 카메라가 볼 수 있는 가장 먼 거리. 지금 구도는 책상 둘레만 본다 */
-const FAR = 20;
+/** 카메라가 볼 수 있는 가장 먼 거리. 지금 구도는 모니터 둘레 책상만 본다 (모니터가 커서 카메라가 멀다) */
+const FAR = 60;
 /** 편집기 자유 카메라의 가장 먼 거리: 책상에서 멀리 날아가도 장면이 잘리지 않게 늘린다 */
 const EDITOR_FAR = 200;
 /** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
@@ -65,7 +70,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
 
   // 책상 장면 (게임기·나무 책상·소품·시계, `deskScene.ts`). 배치 앱도 같은 장면을 만든다.
   const deskScene = createDeskScene(options);
-  const { root: table, model, floorZ, clock, cameraBody } = deskScene;
+  const { root: table, model, floorZ, clock, cameraBody, screenCenter } = deskScene;
   scene.add(table);
   const magazineProp = deskScene.prop('magazine');
   const keyboard = deskScene.prop('keyboard');
@@ -81,10 +86,11 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 둘레 반사광: 해 질 녘 방(노을 창, 벽의 햇빛 자국, 작은 전등) 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
   // 화면 가운데에서 카메라 시선이 반사되는 방향을 구해, 그 방향을 사선으로 지나는 반사띠 판을 방에 더한다.
   scene.updateMatrixWorld(true);
+  // 반사띠는 게임기 액정에서 본 방향으로 구한다 (게임기는 책상 소품으로 남아 있다).
   const display = model.root.getObjectByName('display');
-  const screenCenter = display ? display.getWorldPosition(new Vector3()) : new Vector3();
+  const lcdCenter = display ? display.getWorldPosition(new Vector3()) : new Vector3();
   const screenNormal = display ? new Vector3(0, 0, 1).transformDirection(display.matrixWorld) : new Vector3(0, 0, 1);
-  const toEye = new Vector3(0, -0.06, NOMINAL_CAMERA_DISTANCE).sub(screenCenter).normalize();
+  const toEye = new Vector3(0, -0.06, NOMINAL_CAMERA_DISTANCE).sub(lcdCenter).normalize();
   const reflected = screenNormal.clone().multiplyScalar(2 * screenNormal.dot(toEye)).sub(toEye);
   const room = createDuskRoom([createReflectionStrip({ direction: reflected, ...REFLECTION_STRIP })]);
   const environment = createSceneEnvironment(renderer, room);
@@ -107,13 +113,13 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
     if (editorPose) applyEditorPose(editorPose);
     else if (!reduceMotion) holdCamera(now / 1000, dt);
-    // 먼지: 초점은 액정 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
+    // 먼지: 초점은 모니터 화면 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
     const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
     dust.update(reduceMotion ? 0 : now / 1000, focus);
     if (!reduceMotion) moving = true;
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     // CRT 모니터 화면: 내용이 바뀌었을 때만 렌더 타깃에 다시 그린다 (`deskMonitor.ts`).
-    monitor.render(renderer);
+    if (monitor.render(renderer, now / 1000)) moving = true;
     drawSunShadow(renderer, scene);
     screenPasses.render(renderer, scene, camera, 1);
     frame = moving && !paused ? requestAnimationFrame(tick) : 0;
@@ -279,9 +285,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
     // 구도 규칙이 바뀌면 지금 화면 비율로 다시 맞춘다 (햇빛 그림자 범위·먼지 크기도 함께).
-    // 게임기를 옮기면 `follow`가 먼저 구도용 윤곽을 고쳤으니 초점(액정 가운데)을 옮기고 다시 맞춘다.
-    if (change.page === 'objects' && change.key === 'handheld' && display) display.getWorldPosition(screenCenter);
-    if (change.page === 'camera' || (change.page === 'objects' && change.key === 'handheld')) resize();
+    // 모니터를 옮기면 `follow`가 먼저 구도용 윤곽·초점(화면 가운데)을 고쳤으니 다시 맞춘다.
+    if (change.page === 'camera' || (change.page === 'objects' && change.key === 'monitor')) resize();
     if (change.page === 'materials') {
       const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);
@@ -307,9 +312,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   // 누르기: 버튼은 누르는 순간 움직이고 동작한다. 화면은 뗄 때 밀었는지 눌렀는지 가린다.
   const raycaster = new Raycaster();
   const pointer = new Vector2();
-  /** 누른 곳: 게임기 버튼·화면, 또는 책상 위 키보드의 키캡 */
-  type Target = { kind: 'handheld'; control: HandheldControl } | { kind: 'key'; mesh: Mesh };
-  const pickables = [...model.pickables, ...keyboard.keys];
+  /** 누른 곳: 게임기 버튼·화면, 모니터 화면·버튼, 또는 책상 위 키보드의 키캡 */
+  type Target = { kind: 'handheld'; control: HandheldControl } | { kind: 'monitor'; control: HandheldControl } | { kind: 'key'; mesh: Mesh };
+  const pickables: object[] = [...model.pickables, ...keyboard.keys];
+  const monitorMeshes = new Set<object>();
+  void monitor.loaded.then(() => {
+    pickables.push(...monitor.pickables);
+    for (const mesh of monitor.pickables) monitorMeshes.add(mesh);
+  });
   const keyMeshes = new Set<object>(keyboard.keys);
   const pick = (event: PointerEvent): Target | null => {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -318,6 +328,10 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     const hit = raycaster.intersectObjects(pickables as never[], false)[0];
     if (!hit) return null;
     if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
+    if (monitorMeshes.has(hit.object)) {
+      const pressed = monitor.controlAt(hit);
+      return pressed ? { kind: 'monitor', control: pressed } : null;
+    }
     const control = model.controlAt(hit);
     return control ? { kind: 'handheld', control } : null;
   };
@@ -341,7 +355,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       // 붙잡지 못해도 누르기는 된다.
     }
     if (target.kind === 'key') keyboard.hold(target.mesh, true);
-    else if (target.control !== 'screen') {
+    else if (target.kind === 'monitor') {
+      if (target.control !== 'screen') options.onPress(target.control);
+    } else if (target.control !== 'screen') {
       model.hold(target.control, true);
       options.onPress(target.control);
     }
@@ -351,12 +367,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     if (!down || event.pointerId !== down.id) return;
     const { target, x, y } = down;
     release();
-    if (target.kind !== 'handheld' || target.control !== 'screen') return;
+    if (target.kind === 'key' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
     else {
       const again = pick(event);
-      if (again?.kind === 'handheld' && again.control === 'screen') options.onPress('screen');
+      if (again && again.kind === target.kind && again.control === 'screen') options.onPress('screen');
     }
   };
   const onPointerMove = (event: PointerEvent) => {
@@ -378,6 +394,14 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     },
     lcdChanged() {
       model.lcdChanged();
+      invalidate();
+    },
+    showOnMonitor(source) {
+      monitor.show(source);
+      invalidate();
+    },
+    monitorFrameChanged() {
+      monitor.frameChanged();
       invalidate();
     },
     flash(control) {

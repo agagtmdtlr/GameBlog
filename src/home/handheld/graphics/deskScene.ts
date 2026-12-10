@@ -32,9 +32,11 @@ export interface DeskScene {
   readonly kinds: Kinds;
   /** 종류 이름 → 소품 */
   prop<K extends DeskObject['kind']>(kind: K): DeskProps[K];
+  /** 모니터 화면 가운데 (월드). 초점·먼지가 쓴다. 모니터를 옮기면 값이 바뀐다 (`follow`) */
+  readonly screenCenter: Vector3;
   /** 편집기에서 고를 수 있는 것 (게임기·소품·시계·물컵은 옮기고, 책상은 고르기만) */
   readonly editables: readonly EditableObject[];
-  /** 카메라 구도를 맞출 게임기 (`cameraLayout.ts`의 `frameCamera`). 게임기를 옮기면 같은 객체의 값이 바뀐다 (`follow`) */
+  /** 카메라 구도를 맞출 장치(CRT 모니터, `cameraLayout.ts`의 `frameCamera`). 모니터를 옮기면 같은 객체의 값이 바뀐다 (`follow`) */
   readonly cameraBody: {
     readonly radius: number;
     readonly aim: readonly [number, number];
@@ -44,7 +46,7 @@ export interface DeskScene {
   /** 오브젝트의 고르기 상자 (제 방향 좌표, 크기는 뺀 월드 단위) */
   boundsOf(object: Object3D): () => Bounds | null;
   /**
-   * 튜닝 `objects`가 바뀌면 소품을 옮긴다 (잡지·게임기가 움직이면 디스크 무더기도 다시 쌓고, 게임기가 움직이면 `cameraBody`를 고친다).
+   * 튜닝 `objects`가 바뀌면 소품을 옮긴다 (잡지·게임기가 움직이면 디스크 무더기도 다시 쌓고, 모니터가 움직이면 `cameraBody`·`screenCenter`를 고친다).
    * 이 리스너가 먼저 돌도록 보기의 튜닝 리스너보다 먼저 부른다. 떼는 함수를 돌려준다
    */
   follow(): () => void;
@@ -73,7 +75,8 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   root.add(desk);
 
   // 책상 소품: 배치 파일 `layout.json`의 차례대로 만든다 (`lib/sceneObjects`, 종류는 `deskObjects.ts`). 자리는 튜닝 `objects` 값이다.
-  // - 게임기 (2026-12-10 사용자 요청으로 옮길 수 있게): 카메라 구도·초점·무더기 받침이 게임기를 따라간다.
+  // - 게임기 (2026-12-10 사용자 요청으로 옮길 수 있게): 디스크 무더기 받침이 게임기를 따라간다.
+  // - CRT 모니터 (2026-12-10 사용자 요청, 주인공 장치): 카메라 구도·초점이 모니터를 따라간다. 화면에 지금 콘텐츠 미리 보기가 나온다.
   // - 잡지: 게임기 옆 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
   // - 옛 키보드 (2026-12-01 사용자 요청): 이것도 가장자리에 걸친다. 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
   // - 게임 디스크 무더기 (2026-12-01 사용자 요청): 떨어뜨린 듯 어지럽게 쌓이고 잡지 아래쪽에 걸친다.
@@ -97,38 +100,26 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   const prop = <K extends DeskObject['kind']>(kind: K) => deskProp(deskObjects, kind);
   const clock = prop('clock');
 
-  // 세로 화면 맞추기용: 게임기 모든 꼭짓점의 월드 자리 (누르는 버튼이 들어가도 윤곽은 같다).
-  // 꼭짓점은 게임기 그룹 좌표로 한 번 모아 두고, 게임기가 옮겨지면 월드 자리만 다시 구한다.
-  root.updateMatrixWorld(true);
-  const local: number[] = [];
-  const vertex = new Vector3();
-  const toTurn = new Matrix4().copy(turn.matrixWorld).invert();
-  const meshToTurn = new Matrix4();
-  model.root.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    meshToTurn.multiplyMatrices(toTurn, object.matrixWorld);
-    const position = object.geometry.getAttribute('position');
-    for (let i = 0; i < position.count; i++) {
-      vertex.fromBufferAttribute(position, i).applyMatrix4(meshToTurn);
-      local.push(vertex.x, vertex.y, vertex.z);
-    }
-  });
+  // 구도를 맞출 장치는 CRT 모니터다 (2026-12-10 사용자 요청: 모니터가 주인공, 게임기는 책상 소품).
+  // 세로 화면 맞추기·초점 구간용 윤곽은 모니터 모양의 꼭짓점(`deskMonitor.ts`의 `outline`, 모델을 기다리지 않는다)을 월드로 옮긴 것이다.
+  const monitor = prop('monitor');
+  const local = monitor.outline;
   const outline = new Array<number>(local.length);
-  // 구도를 맞출 게임기: 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다. 가로 화면은 몸체 가운데 조금 아래를 겨눈다.
-  const AIM = [0, -0.06] as const;
+  const vertex = new Vector3();
   const cameraBody = {
-    radius: (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08,
+    radius: monitor.radius,
     aim: [0, 0] as [number, number],
     outline,
     outlineCenter: [0, 0] as [number, number],
   };
-  const center = new Vector3();
-  /** 게임기 지금 자리로 윤곽·겨누는 곳을 다시 구한다 (처음 자리면 게임기가 원점이라 겨누는 곳은 `AIM` 그대로) */
+  const screenCenter = new Vector3();
+  /** 모니터 지금 자리로 윤곽·겨누는 곳(화면 가운데)을 다시 구한다 */
   const refreshBody = () => {
-    turn.updateWorldMatrix(true, false);
+    root.updateMatrixWorld(true);
+    const frame = monitor.group.matrixWorld;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (let i = 0; i < local.length; i += 3) {
-      vertex.set(local[i], local[i + 1], local[i + 2]).applyMatrix4(turn.matrixWorld);
+      vertex.set(local[i], local[i + 1], local[i + 2]).applyMatrix4(frame);
       outline[i] = vertex.x;
       outline[i + 1] = vertex.y;
       outline[i + 2] = vertex.z;
@@ -139,9 +130,9 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     }
     cameraBody.outlineCenter[0] = (minX + maxX) / 2;
     cameraBody.outlineCenter[1] = (minY + maxY) / 2;
-    turn.getWorldPosition(center);
-    cameraBody.aim[0] = center.x + AIM[0];
-    cameraBody.aim[1] = center.y + AIM[1];
+    screenCenter.copy(monitor.screenCenter).applyMatrix4(frame);
+    cameraBody.aim[0] = screenCenter.x;
+    cameraBody.aim[1] = screenCenter.y;
   };
   refreshBody();
 
@@ -170,10 +161,11 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     prop,
     editables,
     cameraBody,
+    screenCenter,
     boundsOf,
     follow: () =>
       followTuning(HOME_TUNING, 'objects', deskObjects, kinds, ({ id }) => {
-        if (id === 'handheld') refreshBody();
+        if (id === 'monitor') refreshBody();
         if (id === 'magazine' || id === 'handheld') prop('discs').place(spotOf('discs'), spotOf('magazine'), spotOf('handheld'));
       }),
   };
