@@ -185,16 +185,16 @@ describe('메인 페이지 튜닝', () => {
 });
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
-  it('CRT 모니터 구도의 자리다 (2026-12-10: 모니터는 오른쪽에 비스듬히, 소품은 왼쪽 앞에 흩어 놓음)', () => {
+  it('CRT 모니터 구도의 자리다 (2026-12-10: 4:3 틀에 모니터는 오른쪽에 비스듬히, 소품은 왼쪽 앞에 흩어 놓음)', () => {
     expect(Object.fromEntries(DESK_LAYOUT.objects.map((o) => [o.id, o.spot]))).toEqual({
-      handheld: [-0.7, -0.3, 0.62, 1],
-      magazine: [-1.3, 0.3, 0.3, 1],
-      keyboard: [-3.6, 2.2, 0.28, 1],
-      discs: [-3, -0.2, 0, 1],
-      earphones: [0.6, -0.2, -0.6, 1],
-      clock: [-1.3, 1.5, 0.45, 0.9],
-      glass: [-2.8, 0.8, 0.32, 0.9],
-      monitor: [2.1, 1.3, -0.42, 1],
+      handheld: [-0.5, -0.2, 0.62, 1],
+      magazine: [-1.2, 0.6, 0.3, 1],
+      keyboard: [-3, 2.4, 0.28, 1],
+      discs: [-2.6, 0, 0, 1],
+      earphones: [0.5, -0.1, -0.6, 1],
+      clock: [-1, 1.8, 0.45, 0.9],
+      glass: [-0.2, 1.1, 0.32, 0.9],
+      monitor: [1.9, 1.4, -0.42, 1],
     });
   });
 
@@ -232,7 +232,7 @@ describe('메인 카메라 구도 (layout.json camera)', () => {
   const PLAIN = { fovY: 26, shift: [0, 0] as const, distance: 1, pitch: 0, portraitFill: 0.94 };
 
   it('배치 파일 값은 CRT 모니터 구도다 (2026-12-10: 모니터를 조금 내려다보고 화면 오른쪽에 두어 왼쪽 앞 소품까지 들어오게)', () => {
-    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [-1.3, 0], distance: 1.1, pitch: -24, portraitFill: 0.94 });
+    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [-1, 0.3], distance: 1.28, pitch: -24, portraitFill: 0.94 });
   });
 
   it('규칙 값을 얹지 않으면 가로 화면은 공, 세로 화면은 윤곽에 맞춘다', () => {

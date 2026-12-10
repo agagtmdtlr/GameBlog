@@ -153,7 +153,7 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
   a11y.append(heading, screenLink, controls.prev, controls.next, controls.first);
   stage.append(a11y);
 
-  // 가로 화면 전용 (2026-12-10 사용자 요청): 장면은 늘 16:9 틀(`.handheld-frame`)에 그리고, 비율이 다른 가로 화면은 둘레를 어둡게 둔다.
+  // 가로 화면 전용 (2026-12-10 사용자 요청): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 가로 화면은 둘레를 어둡게 둔다.
   // 세로 화면에서는 장면 대신 휴대폰을 가로로 돌리라는 그림(`.handheld-rotate`, 글 없음)만 보인다 (틀이 숨어 3D는 그리지 않는다).
   const frameBox = document.createElement('div');
   frameBox.className = 'handheld-frame';

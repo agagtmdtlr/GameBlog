@@ -526,7 +526,7 @@ a.comic-cut.is-youtube::after {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  /* 가로 화면 전용 (2026-12-10): 16:9 틀 밖은 어둡게 */
+  /* 가로 화면 전용 (2026-12-10): 4:3 틀 밖은 어둡게 */
   background: #0c0a0e;
   container-type: size;
   user-select: none;
@@ -534,13 +534,13 @@ a.comic-cut.is-youtube::after {
   -webkit-touch-callout: none;
 }
 
-/* 장면을 그리는 16:9 틀: 화면 안에 들어가는 가장 큰 크기로 가운데에 둔다 */
+/* 장면을 그리는 4:3 틀 (옛 CRT 비율, 2026-12-10): 화면 안에 들어가는 가장 큰 크기로 가운데에 둔다 */
 .handheld-frame {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: min(100cqw, 100cqh * 16 / 9);
-  height: min(100cqh, 100cqw * 9 / 16);
+  width: min(100cqw, 100cqh * 4 / 3);
+  height: min(100cqh, 100cqw * 3 / 4);
   overflow: hidden;
   /* 해 질 녘 실내: 왼쪽 창에서 든 노을빛이 책상에 번지고, 오른쪽 안쪽은 어둑하다 (3D 조명은 graphics/duskRoom.ts) */
   background:
