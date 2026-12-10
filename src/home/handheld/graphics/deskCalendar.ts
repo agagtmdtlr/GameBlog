@@ -9,7 +9,7 @@ import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 책상 위 스탠드 종이 달력 (2026-12-11 사용자 요청). 판지 두 장을 ㅅ자로 세운 탁상 달력이고, 앞쪽 판에 스프링으로 묶은 종이 묶음이
- * 걸려 있다. 맨 앞 장은 보는 사람의 기기 날짜로 이번 달을 그리고 오늘에 빨간 동그라미를 친다 (`calendarPage.ts`, 날이 바뀌면 다시 그림).
+ * 걸려 있다. 맨 앞 장은 보는 사람의 기기 날짜로 이번 달을 그리고 오늘에 빨간 체크 표시를 긋는다 (`calendarPage.ts`, 날이 바뀌면 다시 그림).
  * 특정 회사의 상표·로고는 넣지 않는다.
  *
  * 단위: 월드 1 = 9cm. 자리: 그룹 원점은 달력 바닥 가운데, x는 오른쪽, y는 뒤, z는 위다. 앞면은 −y(보는 쪽)를 본다.
@@ -79,7 +79,7 @@ function material(options: { color?: number; gain?: number; map?: CanvasTexture;
 
 const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
-/** 달력 한 장 그림: 위에 스프링 구멍 줄, 큰 달 숫자와 달 이름·해, 요일 줄, 날짜 칸. 일요일은 빨강, 토요일은 파랑, 오늘은 빨간 동그라미 */
+/** 달력 한 장 그림: 위에 스프링 구멍 줄, 큰 달 숫자와 달 이름·해, 요일 줄, 날짜 칸. 일요일은 빨강, 토요일은 파랑, 오늘은 빨간 체크 표시 */
 export function drawCalendarSheet(canvas: HTMLCanvasElement, sheet: CalendarSheet): void {
   const { width: W, height: H } = canvas;
   const g = canvas.getContext('2d');
@@ -146,13 +146,19 @@ export function drawCalendarSheet(canvas: HTMLCanvasElement, sheet: CalendarShee
       g.fillStyle = colors[i];
       g.fillText(String(day), x, y);
       if (day !== sheet.today) return;
-      // 오늘: 펜으로 두 번 둘러 그린 빨간 동그라미
+      // 오늘: 빨간 마커로 그은 체크 표시. 숫자가 비쳐 보이게 조금 투명하게 긋는다 (2026-12-11 사용자 요청, 전에는 동그라미)
+      g.save();
+      g.globalAlpha = 0.85;
       g.strokeStyle = ink.accent;
-      g.lineWidth = H * 0.008;
+      g.lineWidth = H * 0.018;
       g.lineCap = 'round';
+      g.lineJoin = 'round';
       g.beginPath();
-      g.ellipse(x, y, column * 0.36, row * 0.44, -0.12, 0.3, Math.PI * 2 + 0.75);
+      g.moveTo(x - column * 0.34, y - row * 0.02);
+      g.lineTo(x - column * 0.1, y + row * 0.34);
+      g.quadraticCurveTo(x + column * 0.12, y - row * 0.12, x + column * 0.42, y - row * 0.5);
       g.stroke();
+      g.restore();
     });
   });
 }

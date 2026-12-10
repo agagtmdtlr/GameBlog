@@ -67,7 +67,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   calendar: deskKind({
     label: '스탠드 달력',
-    help: 'ㅅ자로 세운 탁상 종이 달력. 보는 사람의 기기 날짜로 이번 달을 보이고 오늘에 동그라미를 친다',
+    help: 'ㅅ자로 세운 탁상 종이 달력. 보는 사람의 기기 날짜로 이번 달을 보이고 오늘에 체크 표시를 긋는다',
     materials: [{ key: 'calendarPaper', label: '달력 종이' }],
   }),
   monitor: deskKind({
