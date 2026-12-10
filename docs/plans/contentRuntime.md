@@ -111,7 +111,7 @@ interface ContentInstance {
 | 3. 렌더러 하나 | 렌더러 만들기·WebGL2 검사·크기 따라가기·실패 안내를 틀이 맡는다. `createGameRenderer`와 엔진 렌더러 초기화를 합친다. 툰 그리기 목록은 그래픽 모듈로 내린다 (구체 들판·Sponza는 빈 목록 대신 모듈을 안 씀) | `engine/render/`, `lib/gameShell/graphics/`, 씬 4개 `index.ts` | 씬마다 바꾸기 전과 같은 장면, `gl.getError()` 0 |
 | 4. 입력과 조작 모듈 | `Input`을 원시 입력으로, `Controls`를 걷기 조작 모듈로 나눈다. 칸 꺾기·누르기 조작 모듈을 만들고 게임이 쓴다. 색칠 놀이의 `walk()`는 걷기 조작 모듈로 | `engine/input.ts`, `games/*/index.ts` | 조작 모듈 단위 테스트, 키·끌기·터치 손 확인 |
 | 5. 카메라·캐릭터 모듈 | `content/common/`을 `lib/` 모듈로 올리고, `freeCamera.ts`와 `flyCamera.ts`의 겹침을 합친다 (벽 충돌은 선택) | `content/common/`, `games/coloring/` | 이동·충돌 테스트, 씬·색칠 놀이 이동 손 확인 |
-| 6. 폴더와 이름 | `engine/` → `runtime/`, `games/<id>` → `content/<id>`, 등록부 하나. `?scene=`·`?game=`은 그대로 받는다. 새 계층 규칙으로 `layers.test.ts`를 고친다 | 폴더 이동, `layers.test.ts`, `tools/test/`, `vite.config.ts` 테스트 프로젝트, 튜닝 저장 경로(`tools/tuning/`) | 전체 `npm test`, 빌드, 모든 콘텐츠 열기 |
+| 6. 폴더와 이름 | `engine/` → `runtime/`, `games/<id>` → `content/<id>`, 등록부 하나. 주소는 `?content=<id>` 하나로 합치고, 옛 `?scene=`·`?game=`은 열 때 새 주소로 바꿔 쓴다(`history.replaceState`). `contents.json`의 `open`은 `{ "content": "<id>" }`로 옮긴다. 등록부에서 id가 겹치지 않는지 테스트한다. 새 계층 규칙으로 `layers.test.ts`를 고친다 | 폴더 이동, `layers.test.ts`, `tools/test/`, `vite.config.ts` 테스트 프로젝트, 튜닝 저장 경로(`tools/tuning/`), 주소를 읽는 곳(`main.ts`, `lib/contentFrame`, `home/contentFrame.ts`, `home/comicContents.ts`, `editor/state.ts`, `tools/dev/edit.mjs`), `contents.json` | 전체 `npm test`, 빌드, 모든 콘텐츠 열기 |
 | 7. 문서 | 분석 문서를 새 구조로 고치고 이 계획서를 지운다 (결정은 분석 문서 "결정"으로) | `analysis/architecture.md`, `rules/world.md` "구조", README 두 개, `PROJECT_OVERVIEW.md`, 콘텐츠 분석 문서의 경로 | `repo` 테스트(문서 링크) |
 
 메인 페이지 휴대용 게임기를 실행 틀로 옮기는 일은 R5에 따른다.
@@ -128,7 +128,7 @@ interface ContentInstance {
 | 번호 | 물음 | 추천 |
 |---|---|---|
 | R1 | 폴더를 `content/<id>` 하나로 합칠까, `content/`·`games/` 두 폴더에 같은 약속만 둘까 | 합친다 (단계 6). 폴더 이름이 다시 "두 종류"를 말하지 않게 |
-| R2 | 주소 `?scene=`·`?game=`을 어떻게 할까 | 둘 다 그대로 받는다. `contents.json`의 `open`도 그대로 |
+| R2 | 주소 `?scene=`·`?game=`을 어떻게 할까 | `?content=<id>` 하나로 합친다 (2026-12-10 사용자 의견). 배치 앱의 `layout.html?content=`과 같은 이름이고, 튜닝·편집기는 이미 id 하나로 찾는다. 옛 주소는 받아서 새 주소로 바꾼다 (밖에 걸린 링크 보호). id는 지금 열 개 모두 겹치지 않는다 |
 | R3 | 툰 그리기 목록(`FrameData`·`DrawItem`)을 어떻게 할까 | 선택 그래픽 모듈로 남긴다 (행성·초원만 쓴다). 없애는 것은 따로 판단 |
 | R4 | 시작·멈춤 화면 | 실행 틀은 상태만 갖고, 화면은 콘텐츠가 고르는 모듈 (씬은 지금 화면, 게임은 지금 상단 막대) |
 | R5 | 메인 페이지 휴대용 게임기도 실행 틀로 옮길까 | 이번 범위에서 뺀다. 단계 6 뒤 따로 |
