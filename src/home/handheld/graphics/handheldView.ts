@@ -28,12 +28,16 @@ export interface HandheldViewOptions {
   onPress(control: HandheldControl): void;
   /** 화면을 좌우로 밀었을 때. 오른쪽으로 밀면 +1 */
   onSwipe(direction: number): void;
+  /** 옆 모니터(`monitor2`) 화면을 눌렀을 때. 옆 모니터는 다음 콘텐츠를 미리 보여 준다 */
+  onSideScreen(): void;
 }
 
 export interface HandheldView {
   lcdChanged(): void;
   /** CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 띄운다 (`deskMonitor.ts`) */
   showOnMonitor(source: MonitorSource): void;
+  /** 옆 모니터 화면에 다음 콘텐츠의 미리 보기를 띄운다 (없으면 `null`: 꺼진 화면) */
+  showOnSideMonitor(source: MonitorSource): void;
   /** 모니터에 띄운 영상의 새 장면을 다시 그린다 */
   monitorFrameChanged(): void;
   /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
@@ -79,6 +83,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const keyboard = deskScene.prop('keyboard');
   const earphones = deskScene.prop('earphones');
   const monitor = deskScene.prop('monitor');
+  // 옆 모니터 (2026-12-11 사용자 요청: 왼쪽 옆에 하나 더). 배치 파일의 `monitor2`이고, 없으면 한 대만 그린다.
+  const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
+  const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
+  const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
 
   // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
   // 움직임 줄이기를 켰으면 멈춘 채로 둔다.
@@ -128,7 +136,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!reduceMotion) moving = true;
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     // CRT 모니터 화면: 내용이 바뀌었을 때만 렌더 타깃에 다시 그린다 (`deskMonitor.ts`).
-    if (monitor.render(renderer, now / 1000)) moving = true;
+    for (const each of monitors) if (each.render(renderer, now / 1000)) moving = true;
     drawSunShadow(renderer, scene);
     screenPasses.render(renderer, scene, camera, 1);
     active = moving && !paused;
@@ -315,7 +323,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   void deskScene.prop('discs').loaded.then(invalidate);
   void magazineProp.loaded.then(invalidate);
   void deskMat.loaded.then(invalidate);
-  void monitor.loaded.then(invalidate);
+  for (const each of monitors) void each.loaded.then(invalidate);
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();
@@ -324,13 +332,18 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const raycaster = new Raycaster();
   const pointer = new Vector2();
   /** 누른 곳: 게임기 버튼·화면, 모니터 화면·버튼, 또는 책상 위 키보드의 키캡 */
-  type Target = { kind: 'handheld'; control: HandheldControl } | { kind: 'monitor'; control: HandheldControl } | { kind: 'key'; mesh: Mesh };
+  type Target =
+    | { kind: 'handheld'; control: HandheldControl }
+    | { kind: 'monitor'; control: HandheldControl; side: boolean }
+    | { kind: 'key'; mesh: Mesh };
   const pickables: object[] = [...model.pickables, ...keyboard.keys];
-  const monitorMeshes = new Set<object>();
-  void monitor.loaded.then(() => {
-    pickables.push(...monitor.pickables);
-    for (const mesh of monitor.pickables) monitorMeshes.add(mesh);
-  });
+  /** 모니터 메시 → 그 모니터 */
+  const monitorMeshes = new Map<object, typeof monitor>();
+  for (const each of monitors)
+    void each.loaded.then(() => {
+      pickables.push(...each.pickables);
+      for (const mesh of each.pickables) monitorMeshes.set(mesh, each);
+    });
   const keyMeshes = new Set<object>(keyboard.keys);
   const pick = (event: PointerEvent): Target | null => {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -339,9 +352,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     const hit = raycaster.intersectObjects(pickables as never[], false)[0];
     if (!hit) return null;
     if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
-    if (monitorMeshes.has(hit.object)) {
-      const pressed = monitor.controlAt(hit);
-      return pressed ? { kind: 'monitor', control: pressed } : null;
+    const hitMonitor = monitorMeshes.get(hit.object);
+    if (hitMonitor) {
+      const pressed = hitMonitor.controlAt(hit);
+      return pressed ? { kind: 'monitor', control: pressed, side: hitMonitor === sideMonitor } : null;
     }
     const control = model.controlAt(hit);
     return control ? { kind: 'handheld', control } : null;
@@ -383,7 +397,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
     else {
       const again = pick(event);
-      if (again && again.kind === target.kind && again.control === 'screen') options.onPress('screen');
+      if (!again || again.kind !== target.kind || again.control !== 'screen') return;
+      if (target.kind === 'monitor' && target.side) {
+        if (again.kind === 'monitor' && again.side) options.onSideScreen();
+      } else if (!(again.kind === 'monitor' && again.side)) options.onPress('screen');
     }
   };
   const onPointerMove = (event: PointerEvent) => {
@@ -412,6 +429,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     },
     showOnMonitor(source) {
       monitor.show(source);
+      invalidate();
+    },
+    showOnSideMonitor(source) {
+      sideMonitor?.show(source);
       invalidate();
     },
     monitorFrameChanged() {
