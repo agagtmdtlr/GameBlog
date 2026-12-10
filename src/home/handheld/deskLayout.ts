@@ -11,7 +11,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -73,6 +73,11 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   monitor: deskKind({
     label: 'CRT 모니터',
     help: '주인공 장치인 17인치급 CRT 모니터. 옮기면 카메라 구도·초점이 따라간다. 화면은 렌더 타깃을 그대로 입힌다 (크기는 바꾸지 않는다)',
+    axes: ['x', 'y', 'turn'],
+  }),
+  speaker: deskKind({
+    label: '컴퓨터 스피커',
+    help: '모니터 곁에 세운 회백색 컴퓨터 스피커 (왼쪽·오른쪽 두 개가 같은 종류). 앞면이 보는 쪽을 조금 향하게 돌려 둔다',
     axes: ['x', 'y', 'turn'],
   }),
 };

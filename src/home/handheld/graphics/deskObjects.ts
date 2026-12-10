@@ -13,6 +13,7 @@ import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
 import { createDeskMat, DESK_MAT, type DeskMat } from './deskMat';
 import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
 import { placeOnDesk } from './deskPlacement';
+import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 
 /** 책상 소품 하나 (종류가 만드는 것) */
 /** 그룹 하나뿐인 소품 (게임기를 돌리는 그룹, 물컵) */
@@ -30,7 +31,8 @@ export type DeskObject =
   | { readonly kind: 'glass'; readonly prop: DeskGroupProp }
   | { readonly kind: 'monitor'; readonly prop: DeskMonitor }
   | { readonly kind: 'deskMat'; readonly prop: DeskMat }
-  | { readonly kind: 'calendar'; readonly prop: DeskCalendar };
+  | { readonly kind: 'calendar'; readonly prop: DeskCalendar }
+  | { readonly kind: 'speaker'; readonly prop: DeskSpeaker };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -44,6 +46,7 @@ export interface DeskProps {
   monitor: DeskMonitor;
   deskMat: DeskMat;
   calendar: DeskCalendar;
+  speaker: DeskSpeaker;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -117,6 +120,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     monitor: kind('monitor', () => ({ kind: 'monitor', prop: createDeskMonitor() })),
     deskMat: kind('deskMat', () => ({ kind: 'deskMat', prop: createDeskMat() })),
     calendar: kind('calendar', () => ({ kind: 'calendar', prop: createDeskCalendar() })),
+    speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
   };
 }
 
