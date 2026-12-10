@@ -26,7 +26,7 @@ export interface CameraRule {
 /** 튜닝 페이지 (값 범위). 기본값은 옮기기 전 상수 그대로다 */
 const PARAMS = {
   fovY: { type: 'number', default: 26, min: 10, max: 60, step: 0.5, label: '세로 시야각 (°)', help: '작을수록 망원처럼 납작하게 보인다. 거리는 게임기가 들어오게 다시 맞춘다' },
-  shift: { type: 'vec2', default: [0, 0], min: -1, max: 1, step: 0.01, label: '겨누는 곳 옮기기', help: '월드 x·y (게임기 높이가 약 0.75). 모든 화면 비율에서 같은 만큼 옮긴다' },
+  shift: { type: 'vec2', default: [0, 0], min: -4, max: 4, step: 0.01, label: '겨누는 곳 옮기기', help: '월드 x·y (게임기 높이가 약 0.75). 모든 화면 비율에서 같은 만큼 옮긴다' },
   distance: { type: 'number', default: 1, min: 0.6, max: 2.5, step: 0.01, label: '거리 배수', help: '1이면 게임기가 화면에 꼭 맞는 거리. 1보다 작으면 가장자리가 잘린다' },
   pitch: { type: 'number', default: 0, min: -35, max: 35, step: 0.5, label: '숙임 각 (°)', help: '+면 카메라가 위로 올라가 내려다본다' },
   portraitFill: { type: 'number', default: 0.94, min: 0.5, max: 1, step: 0.01, label: '세로 화면 채우기', help: '세로로 긴 화면(휴대폰)에서 게임기 윤곽이 화면 가로를 채우는 몫' },

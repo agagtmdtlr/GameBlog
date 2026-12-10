@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, POSE, SCREEN, dpadDirection, fitDistance, fitPointsDistance, toModel } from './layout';
+import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, fitDistance, fitPointsDistance, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING } from './tuning';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
@@ -185,24 +185,17 @@ describe('메인 페이지 튜닝', () => {
 });
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
-  it('배치 파일로 옮기기 전(튜닝 objects 기본값)과 같은 자리다', () => {
+  it('CRT 모니터 구도의 자리다 (2026-12-10: 모니터는 오른쪽에 비스듬히, 소품은 왼쪽 앞에 흩어 놓음)', () => {
     expect(Object.fromEntries(DESK_LAYOUT.objects.map((o) => [o.id, o.spot]))).toEqual({
-      handheld: [0, 0, POSE.turnZ, 1],
-      magazine: [2.02, 0.5, -0.42, 1],
-      keyboard: [-3.25, 0.97, -0.4, 1],
-      discs: [1.75, -0.3, 0, 1],
-      earphones: [-1.15, -0.95, 0.5, 1],
-      clock: [-1.02, -0.84, 0.32, 0.9],
-      glass: [-1.6307, -0.1416, 0.32, 0.9],
-      monitor: [0, 2, 0, 1],
+      handheld: [-0.5, -0.6, 0.62, 1],
+      magazine: [-1.3, 0.3, 0.3, 1],
+      keyboard: [-3.6, 2.2, 0.28, 1],
+      discs: [-3, -0.6, 0, 1],
+      earphones: [0.7, -0.5, -0.6, 1],
+      clock: [-1.9, 1.2, 0.45, 0.9],
+      glass: [-2.8, 0.8, 0.32, 0.9],
+      monitor: [2.1, 1.3, -0.42, 1],
     });
-  });
-
-  it('물컵은 시계 그룹 안에 고정이던 때(시계 좌표 -0.4, 0.95)와 같은 자리다', () => {
-    const [x, y, turn, scale] = DESK_LAYOUT.objects.find((o) => o.id === 'clock')!.spot;
-    const [gx, gy] = DESK_LAYOUT.objects.find((o) => o.id === 'glass')!.spot;
-    expect(gx).toBeCloseTo(x + scale * (Math.cos(turn) * -0.4 - Math.sin(turn) * 0.95), 3);
-    expect(gy).toBeCloseTo(y + scale * (Math.sin(turn) * -0.4 + Math.cos(turn) * 0.95), 3);
   });
 
   it('게임기는 크기를 바꾸지 않는다', () => {
@@ -238,8 +231,8 @@ describe('메인 카메라 구도 (layout.json camera)', () => {
   /** 규칙 값을 얹지 않은 구도 (옮기기 0, 거리 배수 1, 숙임 0) */
   const PLAIN = { fovY: 26, shift: [0, 0] as const, distance: 1, pitch: 0, portraitFill: 0.94 };
 
-  it('배치 파일 값은 CRT 모니터 구도다 (2026-12-10: 모니터를 조금 내려다보고 앞 책상의 게임기까지 들어오게)', () => {
-    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [0, -0.9], distance: 1.55, pitch: -30, portraitFill: 0.94 });
+  it('배치 파일 값은 CRT 모니터 구도다 (2026-12-10: 모니터를 조금 내려다보고 화면 오른쪽에 두어 왼쪽 앞 소품까지 들어오게)', () => {
+    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [-1.3, 0], distance: 1.1, pitch: -24, portraitFill: 0.94 });
   });
 
   it('규칙 값을 얹지 않으면 가로 화면은 공, 세로 화면은 윤곽에 맞춘다', () => {
