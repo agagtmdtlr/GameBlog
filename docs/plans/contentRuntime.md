@@ -4,7 +4,7 @@
 
 씬(`content/`), 미니 게임(`games/`), 메인 페이지(`home/`)를 서로 다른 실행 틀로 나눈 지금 구조를, **하나의 실시간 실행 틀 위에 그래픽 공간·조작·상호작용·시뮬레이션·길잡이 모듈을 조합해 콘텐츠를 만드는 구조**로 바꾸는 계획이다.
 
-- **상태:** 진행 중. 결정 R1~R7을 모두 정했다 (2026-12-10 사용자). 단계 1(미니 게임 계층 걷기)과 단계 2(실행 틀 일반화)를 했다. 단계 2의 결과는 아래 "단계 2에서 한 것"과 [analysis/architecture.md](../analysis/architecture.md) "실행 틀과 콘텐츠의 약속"에 있다.
+- **상태:** 진행 중. 결정 R1~R7을 모두 정했다 (2026-12-10 사용자, R3은 같은 날 "지운다"로 바꿈). 단계 1(미니 게임 계층 걷기)과 단계 2(실행 틀 일반화)를 했다. 단계 2의 결과는 아래 "단계 2에서 한 것"과 [analysis/architecture.md](../analysis/architecture.md) "실행 틀과 콘텐츠의 약속"에 있다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조" (이 계획이 확정되면 그 절을 고친다), [rules/threejs.md](../rules/threejs.md)
 - **지금 구조:** [analysis/architecture.md](../analysis/architecture.md), 메인 페이지 [analysis/home.md](../analysis/home.md), 지운 게임 [analysis/removedContents.md](../analysis/removedContents.md)
 
@@ -48,7 +48,7 @@
 ### 근거 2: 지금 코드
 
 - **조작이 실행 틀에 박혀 있다:** `App.readControls`가 WASD·방향키·Q/E·Shift·조이스틱을 `Controls` 하나로 정하고, 포인터 잠금과 "눌러서 시작" 화면도 `App`이 정한다. 다른 조작(누르기, 칸 꺾기)을 쓰는 콘텐츠는 엔진에 들어갈 자리가 없다.
-- **엔진의 그리기 목록은 하나만 쓴다:** `FrameData` 그리기 목록(툰 재질 `DrawItem`)을 채우는 콘텐츠는 초원뿐이다. 구체 들판·홀로그램·Sponza는 `items: []`를 돌려주고 모두 `RenderLayer`(three.js 직접)로 그린다. 그리기의 실제 공통 바탕은 "three.js 장면 + 층 + 후처리(`lib/shading/post`)"다.
+- **엔진의 그리기 목록은 아무도 쓰지 않는다** (2026-12-10 단계 2 뒤 확인, 처음 평가의 "초원만 쓴다"를 고침): `FrameData` 그리기 목록(툰 재질 `DrawItem`)을 씬 넷 모두 비워 둔다. 초원의 `buildDrawList()`도 `[]`다 (1인칭이라 캐릭터를 그리지 않고, 땅은 층이 그린다: 2026-11-29 사용자 요청). 씬 넷은 모두 `RenderLayer`(three.js 직접)로 그린다. 그리기의 실제 공통 바탕은 "three.js 장면 + 층 + 후처리(`lib/shading/post`)"다.
 - **메인 페이지가 세 번째 실행 틀이다:** 휴대용 게임기는 3D 장면·고리·입력·멈춤을 따로 가진다. 배치 앱(`layout.html?content=home`)과 튜닝 경로(`src/home/<이름>/tuning.json`)는 이미 메인 페이지를 콘텐츠 하나로 다룬다.
 - **길잡이가 흩어져 있다:** 콘텐츠 열기는 `home/contentFrame.ts`(주소 가로채기 + iframe 틀), 돌아가기는 엔진 `#screen-home`과 `lib/contentFrame`의 `routeHomeLinksToParent`, 주소 읽기는 `main.ts`·`lib/contentFrame`·`home/contentFrame.ts`·`home/comicContents.ts`·`editor/state.ts`·`tools/dev/edit.mjs`에 따로 있다.
 
@@ -64,7 +64,7 @@
 ```
 main.ts ── 콘텐츠 등록부 (CONTENTS) ── content/<id>/index.ts (ContentDefinition)
    │        ?content=<id>, 없으면 home       │ 고른 모듈을 조합
-   └── runtime/ (실행 틀 하나)               ├── 그래픽 공간: 장면·카메라·층·후처리, 선택: 툰 그리기 목록
+   └── runtime/ (실행 틀 하나)               ├── 그래픽 공간: 장면·카메라·층·후처리
          고리·시계·놀이 상태·원시 입력·       ├── 조작: 걷기·나는 시점 / 누르기·끌기 / (칸 꺾기)
          렌더러·콘텐츠 틀                    ├── 상호작용: 고르기(레이캐스트)·충돌
                                             ├── 시뮬레이션: 고정 간격, 박자(Ticker), 물리, 캐릭터, 기록
@@ -88,7 +88,7 @@ interface ContentDefinition {
 interface ContentInstance {
   fixedStep?(dt: number): void;
   update(seconds: number, alpha: number): void;
-  render?(alpha: number): void;                   // 툰 그리기 목록 모듈을 쓰면 그 모듈이 채운다
+  render?(alpha: number): void;                   // 단계 3 뒤: 카메라·빛만 (툰 그리기 목록은 R3대로 지운다)
   dispose(): void;
   readonly debug?: Readonly<Record<string, unknown>>;  // 모두 window.__content로
 }
@@ -109,7 +109,7 @@ interface ContentInstance {
 | 시뮬레이션 | 고정 간격, 박자(`Ticker`), 충돌 | `engine/physics/` (`Ticker`는 단계 2) |
 | 시뮬레이션 | 캐릭터 몸·걸음·NPC | `content/common/character/` (초원) |
 | 그래픽 | 텔레비전 모양·그리기 | `content/common/tv/` (초원) |
-| 그래픽 | 툰 그리기 목록(`FrameData`·`Graphics`) | `engine/render/` (초원만 채움) |
+| 그래픽 | 툰 그리기 목록(`FrameData`·`Graphics`) | `engine/render/`. 쓰는 콘텐츠가 없어 모듈로 만들지 않고 단계 3에서 지운다 (R3) |
 | 그래픽 | 층·후처리·공용 셰이더 | `lib/shading/` (그대로) |
 | 기록 | 기록장 | `lib/save/` (그대로) |
 | 길잡이 | 링크 지도 | `home/comicContents.ts`의 목록 읽기·정렬, `home/handheldPage.ts`의 고르기 |
@@ -130,7 +130,7 @@ interface ContentInstance {
 |---|---|---|---|
 | 1. 미니 게임 계층 걷기 (2026-12-10 함) | 빈 계층을 지우고 엔진 하나로 모은다: `games/`(`GameDefinition`, 빈 `GAMES`), `main.ts`의 `?game=` 갈래, `lib/gameShell/`(`showStartError`는 엔진 안내로), `layers.test.ts`의 게임 규칙, 튜닝 저장 경로의 `src/games/`. 옛 `?game=` 주소는 메인 페이지로 | `src/games/`, `main.ts`, `lib/gameShell/`, `layers.test.ts`, `tools/tuning/save.mjs`, `tools/test/projects.mjs`, `vite.config.ts`, 문서 | `npm test`, 빌드, 씬 넷 열기 |
 | 2. 실행 틀 일반화 (2026-12-10 함) | `App`에서 조작을 뗀다: 시계(`FixedStepper` 간격 설정, `Ticker`), 놀이 상태 기계(`over` 포함), 원시 입력과 걷기·나는 조작 모듈, 시작·멈춤 화면 모듈. 콘텐츠 약속을 `ContentDefinition`·`ContentInstance`로 바꾸고 씬 넷을 옮긴다 | `engine/app.ts`, `engine/scene.ts`, `engine/input.ts`, `engine/ui/`, 씬 넷 `index.ts` | 시계·상태·조작 단위 테스트(DOM 없이), 씬 넷의 이동·시점·멈춤 손 확인 |
-| 3. 그래픽 모듈 | 툰 그리기 목록을 선택 모듈로 내린다 (초원만 씀). 구체 들판·홀로그램·Sponza는 빈 목록 대신 모듈을 쓰지 않는다 | `engine/render/`, 씬 넷 `index.ts` | 씬마다 바꾸기 전과 같은 장면, `gl.getError()` 0 |
+| 3. 쓰지 않는 그리기 경로 걷기 (R3) | 아무도 쓰지 않는 엔진 그리기 경로를 지운다: 툰 그리기 목록(`FrameData.items`·`DrawItem`·메시 풀·툰 셰이더), 엔진 그림자 패스, 빌보드, CPU 스키닝, 영상 화면, 캐릭터 오클루전, 이것만 쓰는 `Graphics` 함수(`defineMesh`·`defineSkinnedMesh`·`defineShader`·빌보드 두 함수·영상 두 함수)와 정점 속성 추상화. 남는 것: 층·후처리·하늘 상자·`canvas`·`viewProjection`, 콘텐츠의 `render`는 카메라·빛만. 지운 커밋과 되살리는 길을 분석 문서에 남긴다. 아래 "단계 3 전에 정할 것"을 먼저 정한다 | `engine/render/`, 씬 넷 `index.ts` | 씬마다 바꾸기 전과 같은 장면, `gl.getError()` 0 |
 | 4. 공용 콘텐츠를 모듈로 | `content/common/`(나는 카메라, 캐릭터, 텔레비전)을 `lib/` 모듈로 올린다 | `content/common/`, 쓰는 씬 | 이동·캐릭터 테스트 |
 | 5. 주소·폴더·이름 | `engine/` → `runtime/`. 주소 `?content=<id>` 하나 (옛 `?scene=`은 바꿔 씀), `contents.json`의 `open`은 `{ "content": "<id>" }`. 등록부 id 겹침 테스트. 주소를 읽는 곳을 모두 고친다 | `main.ts`, `lib/contentFrame`, `home/contentFrame.ts`, `home/comicContents.ts`, `editor/state.ts`, `tools/dev/edit.mjs`, `contents.json`, `layers.test.ts` | 전체 `npm test`, 빌드, 모든 콘텐츠를 새·옛 주소로 열기 |
 | 6. 메인 페이지를 콘텐츠로 | `home/`을 콘텐츠 `home`으로: 휴대용 게임기 고리·입력·멈춤을 실행 틀로, 링크 지도·돌아가기·콘텐츠 틀을 길잡이 모듈로. 숨긴 보기는 R7대로 | `home/`, `lib/contentFrame/`, `engine/ui/overlay.ts`의 `#screen-home` | 메인에서 콘텐츠 열고 돌아오기(노이즈 전환), 액정 고르기·버튼·밀기, 덮인 동안 멈춤 |
@@ -145,12 +145,19 @@ interface ContentInstance {
 - **입력:** `engine/input.ts`는 원시 입력(키·포인터 이동·터치를 `listen`으로 나눔, DOM 이음은 `createDomInput`)만. 걷기·나는 조작은 `engine/controls/walkFly.ts`(읽기, DOM 없음)와 `walkFlyControls.ts`(포인터 잠금·조이스틱 그리기).
 - **화면 (R4):** `engine/ui/overlay.ts`를 실패 안내(`ui/notice.ts`, 실행 틀)와 시작·멈춤 화면 모듈(`ui/playScreen.ts`)로 나눔. 두 쪽이 같은 카드(`ui/screenCard.ts`)를 쓴다.
 - **약속:** `engine/scene.ts` → `engine/content.ts`(`ContentDefinition`·`ContentInstance`·`RuntimeContext`·`Clock`), 등록부 `SCENES`·`findScene` → `CONTENTS`·`findContent`, 개발 창구 `__game` → `__content`. 프레임 진행은 DOM 없이 테스트하려고 `engine/loop.ts`(`ContentLoop`)로 뗐다.
-- **초안과 다르게 한 것:** (1) `ContentInstance`에 `beforeStep?(seconds)`를 더했다. 조작을 고정 걸음 전에 읽어야 옮기기 전과 같은 걸음이 나온다 (`update`에서 읽으면 한 프레임 늦다). (2) 조작·화면 모듈은 아직 `engine/` 안에 둔다. 계층 규칙상 `lib/`은 `engine/`을 가져올 수 없어서, `lib/`으로 올리는 것은 규칙을 고치는 단계 4·5와 함께 한다. (3) `RuntimeContext`의 `root`는 `canvas`로, `navigation`은 단계 6에서 더한다. (4) `render?`는 아직 `FrameData`를 돌려준다 (단계 3에서 툰 그리기 목록 모듈로).
+- **초안과 다르게 한 것:** (1) `ContentInstance`에 `beforeStep?(seconds)`를 더했다. 조작을 고정 걸음 전에 읽어야 옮기기 전과 같은 걸음이 나온다 (`update`에서 읽으면 한 프레임 늦다). (2) 조작·화면 모듈은 아직 `engine/` 안에 둔다. 계층 규칙상 `lib/`은 `engine/`을 가져올 수 없어서, `lib/`으로 올리는 것은 규칙을 고치는 단계 4·5와 함께 한다. (3) `RuntimeContext`의 `root`는 `canvas`로, `navigation`은 단계 6에서 더한다. (4) `render?`는 아직 `FrameData`를 돌려준다 (단계 3에서 카메라·빛만 남긴다).
 
-### 단계 3 전에 다시 볼 것
+### 단계 3 전에 정할 것
 
-- `render?(alpha)`가 `FrameData`를 돌려주는데 그 안의 카메라·빛(`camera`, `environment`, `occluder`)은 씬 넷이 모두 쓴다. 툰 그리기 목록(`items`, `billboards`)만 모듈로 내리고, 카메라·빛을 어디서 받을지(실행 틀의 그래픽 공간인지, 콘텐츠의 `render`인지) 먼저 정한다. 구체 들판·홀로그램·Sponza는 `items: []`, `billboards: []`만 지우면 되고, 초원은 `world.buildDrawList()`를 모듈에 넘긴다.
-- 렌더러가 콘텐츠 없이 그릴 것이 없을 때(`render`가 없는 콘텐츠)의 화면 지우기를 정한다. 지금은 그리지 않아 마지막 그림이 남는다.
+R3을 "지운다"로 바꿨다 (2026-12-10 사용자). 남은 것:
+
+1. **공용 콘텐츠의 그리기 코드:** `content/common/`의 `characterDrawItems`·`defineCharacterMeshes`(캐릭터), `defineTvMeshes`(텔레비전), 말풍선(`speechBubble.ts`, 빌보드 칸)은 지울 그리기 경로에 기대고 지금 부르는 곳이 없다. 단계 3에서 함께 지울지, 단계 4(공용 콘텐츠를 모듈로)에서 정할지. 초원이 쓰는 캐릭터 몸·걸음(`player`, `Walker`)과 텔레비전 모양(`createTvPartGeometries`)은 남는다.
+2. **카메라·빛을 받는 곳:** 층(`RenderLayer.update`)이 `{ camera, environment }`를 받으므로 남긴다. 추천: 콘텐츠의 `render(alpha)`가 `{ camera, environment }`만 돌려준다. `Environment` 가운데 툰 셰이더만 읽던 값(`moonColor`, `nightAmbient`, `worldCenter`, `shadowRadius`, `shadowCenter` 같은)을 층이 쓰는지 보고 줄인다.
+3. **`render`가 없는 콘텐츠의 화면:** 지금은 그리지 않아 마지막 그림이 남는다. 배경색으로 지울지 정한다 (단계 6 메인 페이지와 이어진다).
+4. **확인 자리:** 그리기를 바꾸므로 씬마다 바꾸기 전과 같은 장면, `gl.getError()` 0을 본다. 로컬 세션에서 하거나, 클라우드에서 하려면 환경에 R2 호스트를 허용한다 (클라우드에서는 Sponza 모델과 그림을 못 본다).
+
+### 단계 2 뒤에 남은 것
+
 - 씬 넷의 `create`에 `PlayScreen`·`WalkFlyControls` 만들기와 `dispose`가 똑같이 네 번 있다. 모듈이 늘면 `ctx`에 정리 목록(`own(disposable)`)을 두는 것을 생각한다.
 - 브라우저 확인은 클라우드 헤드리스(SwiftShader)에서 했다. Sponza 모델은 클라우드 네트워크가 R2를 막아 보지 못했다. 실제 기기 조작감(포인터 잠금, 휴대폰 조이스틱)은 로컬에서 한 번 본다.
 
@@ -167,7 +174,7 @@ interface ContentInstance {
 |---|---|---|
 | R1 | 폴더 | **정함:** `content/<id>` 하나 (게임 폴더가 비어 있어 옮길 것이 없다) |
 | R2 | 주소 | **정함 (2026-12-10 사용자):** `?content=<id>` 하나. 배치 앱의 `layout.html?content=`과 같은 이름이고, 튜닝·편집기는 이미 id 하나로 찾는다. 옛 `?scene=`·`?game=`은 받아서 새 주소로 바꾼다 (밖에 걸린 링크 보호) |
-| R3 | 툰 그리기 목록(`FrameData`·`DrawItem`, 지금 초원만 씀) | **정함:** 선택 그래픽 모듈로 남긴다. 초원을 층으로 옮기고 없애는 것은 따로 판단 |
+| R3 | 툰 그리기 목록(`FrameData`·`DrawItem`)과 그것만 쓰는 엔진 그리기 경로 | **바꿈 (2026-12-10 사용자, 추천대로):** 지운다. 처음에는 "선택 그래픽 모듈로 남긴다"(초원이 쓴다는 전제)로 정했으나, 단계 2 뒤 확인하니 초원도 목록을 비워 두어 쓰는 콘텐츠가 없다. 모듈은 처음 필요한 콘텐츠가 만든다는 원칙대로 지우고, 지운 커밋을 기록해 다시 필요하면 그때 모듈로 만든다 (단계 3) |
 | R4 | 시작·멈춤 화면 | **정함:** 실행 틀은 상태만 갖고, 화면은 콘텐츠가 고르는 모듈 (씬 넷은 지금 화면, 메인 페이지는 화면 없음) |
 | R5 | 메인 페이지 | **정함 (2026-12-10 사용자):** 진입 콘텐츠로 옮긴다 (단계 6) |
 | R6 | 순서 | **정함:** 1 → 7. 1은 지금 바로 해도 화면이 바뀌지 않고, 2 뒤 다시 평가해도 된다 |
