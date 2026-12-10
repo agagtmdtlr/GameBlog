@@ -40,11 +40,8 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
   return url.toString();
 }
 
-/** 주소에서 콘텐츠 id: 씬의 `?scene=` */
-export function contentIdOf(search: string): string | null {
-  const params = new URLSearchParams(search);
-  return params.get('scene');
-}
+/** 주소에서 콘텐츠 id: `?content=` (옛 `?scene=`도 읽는다, `lib/contentFrame`) */
+export { contentIdOf } from '../lib/contentFrame';
 
 /** 페이지 넘기기. 끝에서 처음으로 돈다. 목록이 비면 null */
 export function stepPage(ids: readonly string[], current: string | null, step: number): string | null {

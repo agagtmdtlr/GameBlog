@@ -12,8 +12,8 @@ import {
 } from 'three';
 import sphereVert from '../shaders/sphere.vert?raw';
 import sphereFrag from '../shaders/sphere.frag?raw';
-import type { CameraView, Environment } from '../../../engine/frame';
-import type { RenderLayer } from '../../../engine/render/graphics';
+import type { CameraView, Environment } from '../../../runtime/frame';
+import type { RenderLayer } from '../../../runtime/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import type { SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';

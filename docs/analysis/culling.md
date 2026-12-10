@@ -26,7 +26,7 @@ git log --oneline 67cbc4e..HEAD -- src/lib/culling
 
 ## 규약
 
-- **행렬:** 열 우선 16개(`engine/math`의 `Mat4`, three.js `Matrix4.elements`와 같다), WebGL 클립 공간(z가 -w~w). 면 법선은 안쪽을 향하고 정규화돼 있다.
+- **행렬:** 열 우선 16개(`lib/math`의 `Mat4`, three.js `Matrix4.elements`와 같다), WebGL 클립 공간(z가 -w~w). 면 법선은 안쪽을 향하고 정규화돼 있다.
 - **구 배열:** 구마다 `(x, y, z, 반지름)` 4개의 `Float32Array`.
 - **정렬:** `ChunkGrid`는 만들 때 구를 칸 순서로 다시 늘어놓는다(세는 정렬). 정렬한 배열은 `spheres`, 정렬한 자리 → 원래 번호는 `order`다. 구에 딸린 다른 값(색 같은)은 쓰는 쪽이 `order`로 같은 순서로 늘어놓는다.
 - **칸:** 칸 한 변은 만들 때 정하고, 빈 칸은 버린다. 칸의 경계 상자는 그 칸 구들의 반지름까지 감싼다(구 가운데는 칸 안이지만 몸은 칸 밖으로 나올 수 있어서).

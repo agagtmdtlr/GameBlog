@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dot, length, normalize, sub, type Vec3 } from '../../engine/math';
-import { groundNormal, groundRadius } from '../../engine/physics/collision';
-import { PLAYER_RADIUS } from '../common/character/player';
+import { dot, length, normalize, sub, type Vec3 } from '../../lib/math/math';
+import { groundNormal, groundRadius } from '../../lib/physics/collision';
+import { PLAYER_RADIUS } from '../../lib/character/player';
 import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
 import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn } from './objects/camcorder';
 import { filmLookUnit } from '../../lib/shading/post/passes/filmLook/params';
 import { createPassRandom } from '../../lib/shading/post/passes/random';
-import { createRandom } from '../../engine/random';
+import { createRandom } from '../../lib/math/random';
 import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
@@ -78,12 +78,9 @@ describe('초원 월드', () => {
     expect(Math.hypot(world.player.position[0], world.player.position[2])).toBeLessThanOrEqual(MEADOW.bound + 1e-6);
   });
 
-  it('그림자가 캐릭터를 따라가고 밤은 땅 중심으로 정한다', () => {
+  it('해는 땅 위에 떠 있다 (낮)', () => {
     const world = new MeadowWorld();
     const env = world.environment(1);
-    expect(env.shadowCenter).toEqual(world.interpolatedPlayerPosition(1));
-    expect(env.worldCenter).toEqual(MEADOW_CENTER);
-    // 해는 땅 위에 떠 있다 (낮).
     expect(env.lightDirection[1]).toBeGreaterThan(0.5);
   });
 });
@@ -342,11 +339,10 @@ describe('1인칭 카메라', () => {
   /** 몸이 서 있는 땅(몸 중심에서 충돌 구 반지름만큼 아래)에서 눈까지의 높이 */
   const eyeAboveGround = (eye: Vec3, body: Vec3) => length(sub(eye, MEADOW_CENTER)) - (length(sub(body, MEADOW_CENTER)) - PLAYER_RADIUS);
 
-  it('눈이 땅에서 사람 눈 높이에 있고, 캐릭터 모델을 그리지 않는다', () => {
+  it('눈이 땅에서 사람 눈 높이에 있다', () => {
     const world = new MeadowWorld();
     const camera = new FirstPersonCamera(world.player.position, MEADOW_CENTER, PLAYER_RADIUS);
     expect(eyeAboveGround(camera.position, world.player.position)).toBeCloseTo(FIRST_PERSON.eyeHeight, 1);
-    expect(world.buildDrawList()).toHaveLength(0);
     expect(camera.view.fovY).toBeCloseTo((FIRST_PERSON.fovDegrees * Math.PI) / 180, 6);
   });
 

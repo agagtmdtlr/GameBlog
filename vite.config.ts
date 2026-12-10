@@ -19,7 +19,7 @@ export default defineConfig({
   build: { target: 'es2022' },
   test: {
     // 테스트 프로젝트 (docs/PROJECT_OVERVIEW.md의 "테스트"): 콘텐츠 폴더마다 하나,
-    // 함께 쓰는 코드(`shared`: engine, lib, home, content/common, tools), 병합 대기열 도구(`gitflow`: tools/git), 계층 규칙(`layers`), 저장소 전체 검사(`repo`: git에 리소스 파일 없음, 남은 초안 없음, 문서 색인).
+    // 함께 쓰는 코드(`shared`: runtime, lib, home, tools), 병합 대기열 도구(`gitflow`: tools/git), 계층 규칙(`layers`), 저장소 전체 검사(`repo`: git에 리소스 파일 없음, 남은 초안 없음, 문서 색인).
     // `npm test`는 전부, `npm run test:only <이름>`은 그 프로젝트와 `layers`, `repo`만 돌린다.
     projects: [
       ...contentDirs.map((dir) => ({

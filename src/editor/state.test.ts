@@ -17,19 +17,19 @@ import {
 
 describe('편집기 주소 상태', () => {
   it('&edit는 값이 없어도 켜짐이고, &shader로 페이지를 기억한다', () => {
-    expect(readEditorState('?scene=meadow&edit')).toEqual({ open: true, shader: null });
-    expect(readEditorState('?scene=meadow&edit&shader=grass')).toEqual({ open: true, shader: 'grass' });
-    expect(readEditorState('?scene=meadow&edit=0')).toEqual({ open: false, shader: null });
-    expect(readEditorState('?scene=meadow')).toEqual({ open: false, shader: null });
+    expect(readEditorState('?content=meadow&edit')).toEqual({ open: true, shader: null });
+    expect(readEditorState('?content=meadow&edit&shader=grass')).toEqual({ open: true, shader: 'grass' });
+    expect(readEditorState('?content=meadow&edit=0')).toEqual({ open: false, shader: null });
+    expect(readEditorState('?content=meadow')).toEqual({ open: false, shader: null });
   });
 
   it('주소에 쓰고 지우며 다른 값은 그대로 둔다', () => {
-    const base = 'http://localhost:5173/?scene=meadow#x';
+    const base = 'http://localhost:5173/?content=meadow#x';
     const opened = writeEditorState(base, { open: true, shader: 'grass' });
-    expect(opened).toBe('http://localhost:5173/?scene=meadow&edit&shader=grass#x');
+    expect(opened).toBe('http://localhost:5173/?content=meadow&edit&shader=grass#x');
     expect(readEditorState(new URL(opened).search)).toEqual({ open: true, shader: 'grass' });
     expect(writeEditorState(opened, { open: false, shader: 'grass' })).toBe(base);
-    expect(writeEditorState(base, { open: true, shader: null })).toBe('http://localhost:5173/?scene=meadow&edit#x');
+    expect(writeEditorState(base, { open: true, shader: null })).toBe('http://localhost:5173/?content=meadow&edit#x');
   });
 
   it('오브젝트 모드와 고른 오브젝트를 주소에 남긴다', () => {
@@ -42,8 +42,9 @@ describe('편집기 주소 상태', () => {
     expect(writeEditorState(url, { open: false, shader: null })).toBe(base);
   });
 
-  it('콘텐츠 id는 ?scene=이다 (걷은 미니 게임의 옛 ?game=은 보지 않는다)', () => {
+  it('콘텐츠 id는 ?content=이다 (옛 ?scene=도 읽고, 걷은 미니 게임의 옛 ?game=은 보지 않는다)', () => {
     expect(contentIdOf('?game=snake&edit')).toBeNull();
+    expect(contentIdOf('?content=meadow&edit')).toBe('meadow');
     expect(contentIdOf('?scene=meadow')).toBe('meadow');
     expect(contentIdOf('')).toBeNull();
   });

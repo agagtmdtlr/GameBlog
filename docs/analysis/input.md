@@ -4,17 +4,17 @@
 
 - **규칙:** 없음
 - **색인:** [docs/README.md](../README.md)
-- **분석 기준:** 커밋 `cc0d160` (2026-11-21, 전체 문서 재검토). 원시 입력과 조작 모듈 나누기는 2026-12-10 (`bad8369` 위, [plans/contentRuntime.md](../plans/contentRuntime.md) 단계 2)
+- **분석 기준:** 커밋 `cc0d160` (2026-11-21, 전체 문서 재검토). 원시 입력과 조작 모듈 나누기는 2026-12-10 (`bad8369` 위, [contentRuntime.md](contentRuntime.md) 단계 2)
 
 ## 구조
 
 | 파일 | 역할 |
 |---|---|
-| [`src/engine/input.ts`](../../src/engine/input.ts) | 원시 입력 `Input`: 누른 키(`isDown`), 포인터 이동·터치를 받는 모듈에 나눠 주기(`listen`), 지우기(`clear`). 조작 방식은 모른다. DOM 없이 만들 수 있고, 브라우저 이벤트는 `createDomInput(canvas)`가 잇는다 (방향키 스크롤 막기, 창 포커스를 잃으면 지우기, 터치 `preventDefault`) |
-| [`src/engine/controls/walkFly.ts`](../../src/engine/controls/walkFly.ts) | 걷기·나는 조작의 읽기(`WalkFlyReader`, DOM 없음): 키·조이스틱·시점을 `Controls`로. 조이스틱 상수 |
-| [`src/engine/controls/walkFlyControls.ts`](../../src/engine/controls/walkFlyControls.ts) | 걷기·나는 조작 모듈(`WalkFlyControls`): 읽기 + 포인터 잠금 + 조이스틱 그리기(`#joystick`). 콘텐츠가 `create`에서 만든다 |
-| [`src/engine/ui/playScreen.ts`](../../src/engine/ui/playScreen.ts) | 시작·멈춤 화면 모듈(`PlayScreen`): 카드 글과 단추, 일시 정지 버튼, Esc |
-| [`src/engine/app.ts`](../../src/engine/app.ts), [`src/engine/session.ts`](../../src/engine/session.ts) | 실행 틀: 놀이 상태(`ready`·`playing`·`paused`·`over`), 시작·멈춤 때 입력 지우기, 탭이 가려지면 멈춤 |
+| [`src/runtime/input.ts`](../../src/runtime/input.ts) | 원시 입력 `Input`: 누른 키(`isDown`), 포인터 이동·터치를 받는 모듈에 나눠 주기(`listen`), 지우기(`clear`). 조작 방식은 모른다. DOM 없이 만들 수 있고, 브라우저 이벤트는 `createDomInput(canvas)`가 잇는다 (방향키 스크롤 막기, 창 포커스를 잃으면 지우기, 터치 `preventDefault`) |
+| [`src/runtime/controls/walkFly.ts`](../../src/runtime/controls/walkFly.ts) | 걷기·나는 조작의 읽기(`WalkFlyReader`, DOM 없음): 키·조이스틱·시점을 `Controls`로. 조이스틱 상수 |
+| [`src/runtime/controls/walkFlyControls.ts`](../../src/runtime/controls/walkFlyControls.ts) | 걷기·나는 조작 모듈(`WalkFlyControls`): 읽기 + 포인터 잠금 + 조이스틱 그리기(`#joystick`). 콘텐츠가 `create`에서 만든다 |
+| [`src/runtime/ui/playScreen.ts`](../../src/runtime/ui/playScreen.ts) | 시작·멈춤 화면 모듈(`PlayScreen`): 카드 글과 단추, 일시 정지 버튼, Esc |
+| [`src/runtime/app.ts`](../../src/runtime/app.ts), [`src/runtime/session.ts`](../../src/runtime/session.ts) | 실행 틀: 놀이 상태(`ready`·`playing`·`paused`·`over`), 시작·멈춤 때 입력 지우기, 탭이 가려지면 멈춤 |
 | [`src/content/meadow/index.ts`](../../src/content/meadow/index.ts) (씬마다) | `beforeStep`에서 `controls.read()`로 시점을 돌리고 카메라 기준 이동 방향을 정한다 |
 | [`index.html`](../../index.html), [`src/style.css`](../../src/style.css) | 조작 안내, 버튼과 조이스틱 요소, 터치 관련 CSS |
 
@@ -23,7 +23,7 @@
 | 입력 | 처리 |
 |---|---|
 | WASD, 방향키 | `Input.isDown`. 앞뒤와 좌우가 각각 -1~1. 방향키는 페이지 스크롤을 막으려고 기본 동작을 취소한다 |
-| E·Q, Shift | `Controls.rise`(E +1, Q -1)와 `Controls.fast`(Shift). 나는 카메라(`content/common/flyCamera.ts`, 구체 들판·Sponza)만 쓰고 다른 씬은 무시한다 (2026-12-05). 터치에는 아직 없다 |
+| E·Q, Shift | `Controls.rise`(E +1, Q -1)와 `Controls.fast`(Shift). 나는 카메라(`lib/camera/flyCamera.ts`, 구체 들판·Sponza)만 쓰고 다른 씬은 무시한다 (2026-12-05). 터치에는 아직 없다 |
 | 마우스 | 포인터 잠금 중이거나 왼쪽 버튼을 누른 채 움직이면 `lookX/Y`에 쌓는다 |
 | 터치, 캔버스 왼쪽 절반 (개발 편집기를 열면 캔버스가 화면 왼쪽 칸만 차지하므로 화면이 아니라 캔버스 기준, 2026-11-29) | 누른 자리가 원점인 가상 조이스틱. 반지름 `JOYSTICK_RADIUS`(56px), 데드존 12%. `moveAxis`가 길이 1 이하의 아날로그 값을 준다 |
 | 터치, 화면 오른쪽 절반 | 드래그 이동량에 `TOUCH_LOOK_SCALE`(2)를 곱해 `lookX/Y`에 쌓는다 |
@@ -47,7 +47,7 @@
 
 ## 확인 방법
 
-- 단위 테스트(DOM 없음): `src/engine/controls/walkFly.test.ts`. 옮기기 전 `Input`·`App.readControls`를 옮겨 적은 것과 새 모듈에 같은 난수 입력을 넣어 `Controls`·조이스틱이 같은지 견주고, 왼쪽·오른쪽 터치와 지우기를 본다.
+- 단위 테스트(DOM 없음): `src/runtime/controls/walkFly.test.ts`. 옮기기 전 `Input`·`App.readControls`를 옮겨 적은 것과 새 모듈에 같은 난수 입력을 넣어 `Controls`·조이스틱이 같은지 견주고, 왼쪽·오른쪽 터치와 지우기를 본다.
 - 브라우저: 개발 서버에서 모바일 뷰포트로 열고 터치를 보낸다 (Playwright는 CDP `Input.dispatchTouchEvent`, 손으로는 캔버스에 `new Touch(...)`로 만든 `TouchEvent`). `window.__content.camera`·`world.player.position` 변화와 `#joystick`의 `transform`을 본다. 브라우저 창이 가려져 있으면 프레임이 돌지 않고, 창이 다시 보일 때 일시 정지된다.
 
 ## 확인하지 않은 것

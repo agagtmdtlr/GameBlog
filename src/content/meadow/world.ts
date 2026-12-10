@@ -1,9 +1,9 @@
-import { add, dot, lerp, normalize, scale, sub, type Vec3 } from '../../engine/math';
-import type { DrawItem, Environment, Material } from '../../engine/frame';
-import { PLAYER_RADIUS, Player, type MoveCommand } from '../common/character/player';
+import { add, dot, lerp, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
+import type { Environment } from '../../runtime/frame';
+import { PLAYER_RADIUS, Player, type MoveCommand } from '../../lib/character/player';
 import { Giants, type GiantSegment } from './objects/giants';
 import { Lightning, LIGHTNING } from './objects/lightning';
-import { keepInside, MEADOW_CENTER, MeadowGround, meadowPoint } from './objects/meadowTerrain';
+import { keepInside, MeadowGround, meadowPoint } from './objects/meadowTerrain';
 import { SkyTvField, type SkyTv } from './objects/skyTvs';
 import { Wind, type WindFrame } from './objects/wind';
 import { TUNED } from './tuning';
@@ -38,14 +38,10 @@ export const MEADOW_ENVIRONMENT: Environment = {
   get groundColor() {
     return env.groundColor as Vec3;
   },
-  moonColor: [0.34, 0.46, 0.8],
-  nightAmbient: [0.1, 0.14, 0.26],
   // 화면 출력값(sRGB) 비 오는 어두운 회색 하늘
   get background() {
     return env.background as Vec3;
   },
-  shadowRadius: 24,
-  worldCenter: MEADOW_CENTER,
   // 빗속이라 가까이서부터 뿌옇고, 먼 언덕은 회색 하늘빛 안개로 사라진다. 땅 메시 끝(260)보다 훨씬 앞에서 다 덮는다.
   get fog() {
     return { near: env.fogNear, far: env.fogFar };
@@ -122,26 +118,18 @@ export class MeadowWorld {
     return { center: this.interpolatedPlayerPosition(alpha), radius: PLAYER_RADIUS };
   }
 
-  /**
-   * 엔진 메시로 그릴 것. 1인칭이라 캐릭터 모델을 그리지 않고 (2026-11-29 사용자 요청),
-   * 땅은 너울과 함께 움직이므로 엔진 메시가 아니라 땅 층(`graphics/groundLayer.ts`)이 그린다.
-   */
-  buildDrawList(): DrawItem<Material>[] {
-    return [];
-  }
-
   /** 지금 번개의 밝기 (0이면 번개가 없다) */
   lightningFlash(): number {
     return this.lightning.flash(this.time);
   }
 
   /**
-   * 그림자 맵이 플레이어를 따라간다. 번개가 치면 번개 쪽에서 센 푸른 흰빛이 비치고(빛 방향이 번개 쪽으로 기운다),
+   * 번개가 치면 번개 쪽에서 센 푸른 흰빛이 비치고(빛 방향이 번개 쪽으로 기운다),
    * 앰비언트와 하늘·안개 색도 밝아진다.
    */
   environment(alpha: number): Environment {
     const center = this.interpolatedPlayerPosition(alpha);
-    const base: Environment = { ...MEADOW_ENVIRONMENT, shadowCenter: center };
+    const base: Environment = { ...MEADOW_ENVIRONMENT };
     const flash = this.lightningFlash();
     const toward = this.lightning.direction(center);
     if (flash <= 0 || !toward) return base;
@@ -156,10 +144,5 @@ export class MeadowWorld {
       groundColor: add(base.groundColor, scale(color, ambientBoost * 0.4 * flash)),
       background: [Math.min(1, sky[0]), Math.min(1, sky[1]), Math.min(1, sky[2])],
     };
-  }
-
-  /** 앰비언트 오클루전을 만드는 몸이 없다 (반지름 0). */
-  occluder(alpha: number): { center: Vec3; radius: number } {
-    return { center: this.interpolatedPlayerPosition(alpha), radius: 0 };
   }
 }

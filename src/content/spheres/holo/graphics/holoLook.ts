@@ -1,7 +1,7 @@
 import { type IUniform, Vector3 } from 'three';
 import holoGlsl from '../shaders/holo.glsl?raw';
-import type { Environment } from '../../../../engine/frame';
-import { normalize } from '../../../../engine/math';
+import type { Environment } from '../../../../runtime/frame';
+import { normalize } from '../../../../lib/math/math';
 import { resolveShading } from '../../../../lib/shading';
 import type { FieldLook } from '../../graphics/fieldMaterial';
 import { TUNED } from '../tuning';

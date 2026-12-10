@@ -1,8 +1,8 @@
-import type { Environment } from '../../engine/frame';
-import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../engine/content';
-import { WalkFlyControls } from '../../engine/controls/walkFlyControls';
-import { PlayScreen } from '../../engine/ui/playScreen';
-import { FlyCamera } from '../common/flyCamera';
+import type { Environment } from '../../runtime/frame';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
+import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
+import { PlayScreen } from '../../runtime/ui/playScreen';
+import { FlyCamera } from '../../lib/camera/flyCamera';
 import { skyFaces } from './graphics/skyFaces';
 import { SponzaLayer } from './graphics/sponzaLayer';
 import { SPONZA_TUNING, TUNED } from './tuning';
@@ -33,10 +33,7 @@ export function sponzaEnvironment(): Environment {
     lightColor: e.sunColor,
     skyColor: e.skyColor,
     groundColor: e.groundColor,
-    moonColor: [0, 0, 0],
-    nightAmbient: e.skyColor,
     background: e.skyZenith,
-    shadowRadius: 1,
   };
 }
 
@@ -86,11 +83,8 @@ class SponzaContent implements ContentInstance {
   render(alpha: number) {
     const view = this.camera.view(alpha, TUNED.environment.fovDegrees, FAR);
     return {
-      items: [],
-      billboards: [],
       camera: view,
       environment: sponzaEnvironment(),
-      occluder: { center: view.position, radius: 0 },
     };
   }
 }

@@ -1,9 +1,9 @@
-import { add, length, scale, type Vec3 } from '../../engine/math';
-import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../engine/content';
-import { WalkFlyControls } from '../../engine/controls/walkFlyControls';
-import type { PlaySession } from '../../engine/session';
-import { PlayScreen } from '../../engine/ui/playScreen';
-import { PLAYER_RADIUS } from '../common/character/player';
+import { add, length, scale, type Vec3 } from '../../lib/math/math';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
+import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
+import type { PlaySession } from '../../runtime/session';
+import { PlayScreen } from '../../runtime/ui/playScreen';
+import { PLAYER_RADIUS } from '../../lib/character/player';
 import { FirstPersonCamera } from './firstPersonCamera';
 import { CamcorderLayer } from './graphics/camcorderLayer';
 import { GiantLayer } from './graphics/giantLayer';
@@ -102,11 +102,8 @@ class MeadowContent implements ContentInstance {
     this.camcorder.set(world.time, world.lightningFlash());
     this.screen.set(world.time);
     return {
-      items: world.buildDrawList(),
-      billboards: [],
       camera: this.camera.view,
       environment: world.environment(alpha),
-      occluder: world.occluder(alpha),
     };
   }
 }

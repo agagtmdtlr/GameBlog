@@ -1,6 +1,6 @@
 # 오림 글자 (ransomText) 분석
 
-종이를 찢어 오린 글자를 이어 붙인 꼴의 제목 기능이다. 메인 페이지 제목에 처음 쓰고, 콘텐츠 안(빌보드 그림, 텍스처)이나 다른 화면에서도 쓰도록 공용 기능으로 만들었다 (2026-11-24 사용자 요청).
+종이를 찢어 오린 글자를 이어 붙인 꼴의 제목 기능이다. 메인 페이지 제목에 처음 쓰고, 콘텐츠 안(텍스처)이나 다른 화면에서도 쓰도록 공용 기능으로 만들었다 (2026-11-24 사용자 요청).
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "구조"(`lib/`), "메인 페이지"
 - **색인:** [docs/README.md](../README.md)
@@ -26,7 +26,7 @@ git log --oneline 23059fe..HEAD -- src/lib/ransomText
 | `src/lib/ransomText/index.ts` | 밖에서 쓰는 것 모음 |
 | `src/lib/ransomText/ransomText.test.ts` | 배치 검사 |
 
-`src/lib/`은 여러 곳(메인 페이지, 씬, 엔진)이 함께 쓰는 기능을 두는 곳이다. `lib/`은 `engine/`, `content/`, `home/`을 가져오지 않는다 (`src/layers.test.ts`).
+`src/lib/`은 여러 곳(메인 페이지, 씬, 엔진)이 함께 쓰는 기능을 두는 곳이다. `lib/`은 `runtime/`, `content/`, `home/`을 가져오지 않는다 (`src/layers.test.ts`).
 
 ## 조각 하나
 
@@ -53,7 +53,7 @@ const title = createRansomCanvas('Game Blog', { letterSize: 72 }); // role="img"
 element.append(title); // CSS 크기는 자유롭게 (class "ransom-text", aspect-ratio가 걸려 있다)
 ```
 
-캔버스에 그리기 (빌보드 그림 `BillboardImageDef.draw`, 텍스처 캔버스 등):
+캔버스에 그리기 (텍스처 캔버스 등):
 
 ```ts
 import { canvasMeasure, drawRansomLayout, layoutRansomText } from '../../lib/ransomText';
@@ -74,4 +74,4 @@ ctx.restore();
 | `Hello World 2026!`, `Ransom Note`(`mixCase`) | 조각마다 글꼴·색·기울기가 다르고, 흰 찢긴 가장자리와 신문지 무늬가 보임 |
 | 콘솔 오류 | 없음 |
 
-확인하지 않은 것: macOS·모바일의 시스템 글꼴로 본 모양, 3D 씬 안(빌보드·텍스처)에서 쓰기 (아직 쓰는 곳 없음).
+확인하지 않은 것: macOS·모바일의 시스템 글꼴로 본 모양, 3D 씬 안(텍스처)에서 쓰기 (아직 쓰는 곳 없음).

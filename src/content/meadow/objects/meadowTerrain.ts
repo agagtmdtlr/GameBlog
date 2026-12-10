@@ -1,5 +1,5 @@
-import type { Vec3 } from '../../../engine/math';
-import type { Ground } from '../../../engine/physics/collision';
+import type { Vec3 } from '../../../lib/math/math';
+import type { Ground } from '../../../lib/physics/collision';
 import { TUNED } from '../tuning';
 
 /**

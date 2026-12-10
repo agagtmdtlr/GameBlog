@@ -12,7 +12,7 @@ export function areaOf(file, { contents }) {
   if (TEST_CONFIG.some((pattern) => pattern.test(file))) return 'config';
   if (file.startsWith('tools/git/')) return 'gitflow';
   const content = /^src\/content\/([^/]+)\//.exec(file);
-  if (content && content[1] !== 'common' && contents.includes(content[1])) return `content:${content[1]}`;
+  if (content && contents.includes(content[1])) return `content:${content[1]}`;
   return 'shared';
 }
 
@@ -44,7 +44,7 @@ export function contentsToRefresh(files, folders, { before, after, idOf }) {
     const [type, folder] = area.split(':');
     if (type !== 'content') return [];
     const id = idOf(type, folder);
-    const now = updatedOf(after, 'scene', id);
-    return now !== undefined && now === updatedOf(before, 'scene', id) ? [{ folder, id }] : [];
+    const now = updatedOf(after, 'content', id);
+    return now !== undefined && now === updatedOf(before, 'content', id) ? [{ folder, id }] : [];
   });
 }

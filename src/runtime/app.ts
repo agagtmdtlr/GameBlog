@@ -1,0 +1,151 @@
+import WebGL from 'three/addons/capabilities/WebGL.js';
+import type { Clock, ContentDefinition, ContentInstance, RuntimeContext } from './content';
+import { createDomInput, type Input } from './input';
+import { ContentLoop } from './loop';
+import { DEFAULT_FIXED_STEP_SECONDS, FixedStepper, MAX_FRAME_SECONDS } from './physics/fixedStepper';
+import type { Graphics } from './render/graphics';
+import { NoGraphics } from './render/noGraphics';
+import { Renderer } from './render/renderer';
+import { PlaySession } from './session';
+import { showNotice } from './ui/notice';
+
+/**
+ * 실행 틀 (docs/analysis/architecture.md "실행 틀"). 렌더러·원시 입력을 한 번 만들고, 콘텐츠를 받아 프레임 고리를 돌린다.
+ * 시계(고정 간격, 콘텐츠가 정함)와 놀이 상태(`PlaySession`), 탭이 가려질 때 멈춤, 실패 안내를 맡는다.
+ * 조작 방식과 시작·멈춤 화면은 모른다: 콘텐츠가 모듈(`controls/`, `ui/playScreen.ts`)을 골라 만든다.
+ */
+export class App {
+  private running = true;
+  private readonly canvas: HTMLCanvasElement;
+  /** 렌더러. 그래픽 없이 연 콘텐츠(`GraphicsOptions.optional`)에서 만들지 못했으면 `NoGraphics` */
+  private readonly renderer: Renderer | NoGraphics;
+  private readonly input: Input;
+  private readonly session = new PlaySession();
+  private readonly loop = new ContentLoop(this.session, new FixedStepper(DEFAULT_FIXED_STEP_SECONDS, MAX_FRAME_SECONDS));
+  private content: ContentInstance | null = null;
+  private lastTime = performance.now();
+
+  /**
+   * 실행 틀을 만들고 첫 콘텐츠를 연다. 렌더러는 콘텐츠가 바라는 대로(`definition.graphics`) 한 번 만든다.
+   * WebGL2를 쓸 수 없거나 렌더러를 만들지 못하면 안내를 띄우고 `null`을 돌려준다.
+   * 콘텐츠가 그래픽 없이도 열린다고 했으면(`optional`) 안내 없이 `NoGraphics`로 연다.
+   */
+  static create(canvas: HTMLCanvasElement, definition: ContentDefinition): App | null {
+    const options = definition.graphics ?? {};
+    let renderer: Renderer | NoGraphics | null = null;
+    let app: App | null = null;
+    const onShaderError = () => app?.showGraphicsFailure();
+    if (WebGL.isWebGL2Available()) {
+      try {
+        renderer = new Renderer(canvas, onShaderError, options);
+      } catch (error) {
+        console.error(error);
+        if (!options.optional) {
+          showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
+          return null;
+        }
+      }
+    } else if (!options.optional) {
+      showNotice('WebGL2를 사용할 수 없습니다', '최신 브라우저에서 하드웨어 가속을 켠 뒤 다시 접속해 주세요.');
+      return null;
+    }
+    app = new App(canvas, renderer ?? new NoGraphics(canvas));
+    app.load(definition);
+    return app;
+  }
+
+  private constructor(canvas: HTMLCanvasElement, renderer: Renderer | NoGraphics) {
+    this.canvas = canvas;
+    // 컨텍스트 손실과 복구는 three.js의 WebGLRenderer가 처리하므로 한 번만 만든다.
+    this.renderer = renderer;
+    this.input = createDomInput(canvas);
+
+    // 시작·멈춤 때 쌓인 입력을 버린다. 실행 틀의 구독이 먼저라 모듈(화면·조작)보다 앞서 돈다.
+    this.session.subscribe((phase) => {
+      if (phase !== 'playing' && phase !== 'paused') return;
+      this.input.clear();
+      if (phase === 'playing') this.canvas.focus({ preventScroll: true });
+    });
+    // 떠나면 멈춘다 (탭 가림). 메인 페이지가 콘텐츠 틀에 덮일 때는 메인 페이지가 멈춘다 (`home/index.ts`).
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.session.pause();
+    });
+  }
+
+  /**
+   * 콘텐츠를 바꾼다. 지금 콘텐츠와 렌더러에 등록된 것을 지우고, 플레이 중이었으면 멈춘 뒤 새 콘텐츠를 만든다.
+   * 렌더러는 그대로 쓴다 (`definition.graphics`는 처음 연 콘텐츠의 것만 읽는다).
+   */
+  load(definition: ContentDefinition): void {
+    this.content?.dispose();
+    if (this.renderer instanceof Renderer) this.renderer.resetContent();
+    this.session.pause();
+    const stepper = this.loop.stepper;
+    stepper.setStep(DEFAULT_FIXED_STEP_SECONDS);
+    const clock: Clock = {
+      get fixedStepSeconds() {
+        return stepper.stepSeconds;
+      },
+      setFixedStep: (seconds) => stepper.setStep(seconds),
+    };
+    const graphics: Graphics = this.renderer;
+    const ctx: RuntimeContext = {
+      canvas: this.canvas,
+      graphics,
+      input: this.input,
+      clock,
+      session: this.session,
+      onError: (error) => {
+        console.error(error);
+        this.showGraphicsFailure();
+      },
+    };
+    this.content = definition.create(ctx);
+    this.loop.content = this.content;
+    this.loop.alpha = 1;
+
+    if (import.meta.env.DEV) {
+      Object.assign(window, {
+        __content: {
+          ...this.content.debug,
+          id: definition.id,
+          // 개발 중 콘텐츠 바꾸기 확인용: `__content.app.load(definition)`
+          app: this,
+          input: this.input,
+          session: this.session,
+          gl: this.renderer instanceof Renderer ? this.renderer.context : null,
+          getState: () => this.session.phase,
+        },
+      });
+    }
+  }
+
+  /** 프레임 고리를 돌린다. 시작 화면은 콘텐츠의 화면 모듈이 띄운다. */
+  start(): void {
+    requestAnimationFrame((now) => this.frame(now));
+  }
+
+  private showGraphicsFailure(): void {
+    this.running = false;
+    showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
+  }
+
+  private frame(now: number): void {
+    if (!this.running) return;
+    requestAnimationFrame((t) => this.frame(t));
+    const elapsed = (now - this.lastTime) / 1000;
+    this.lastTime = now;
+    const content = this.content;
+    if (!content) return;
+
+    this.loop.advance(elapsed);
+    if (!content.render) {
+      content.draw?.();
+      return;
+    }
+    const renderer = this.renderer;
+    if (!(renderer instanceof Renderer)) return;
+    const aspect = renderer.resizeToDisplay();
+    renderer.render(content.render(this.loop.alpha), aspect);
+  }
+}

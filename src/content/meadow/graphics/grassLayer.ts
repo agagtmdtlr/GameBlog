@@ -13,9 +13,9 @@ import {
 import grassVert from '../shaders/grass.vert?raw';
 import grassFrag from '../shaders/grass.frag?raw';
 import { resolveShading } from '../../../lib/shading';
-import type { Vec3 } from '../../../engine/math';
-import type { CameraView, Environment } from '../../../engine/frame';
-import type { RenderLayer } from '../../../engine/render/graphics';
+import type { Vec3 } from '../../../lib/math/math';
+import type { CameraView, Environment } from '../../../runtime/frame';
+import type { RenderLayer } from '../../../runtime/render/graphics';
 import type { WindFrame } from '../objects/wind';
 import { TUNED } from '../tuning';
 import { meadowTerrainGlsl } from './terrainGlsl';

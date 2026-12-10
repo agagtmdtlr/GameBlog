@@ -24,39 +24,37 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 ## 콘텐츠 구조
 
-지금 콘텐츠는 모두 엔진(`engine/`) 위에서 돌아가는 **씬**(3D 공간)입니다. 엔진이 실시간 루프, 입력, 렌더러를 맡고, 씬은 자기 월드와 그래픽을 등록합니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
+지금 콘텐츠는 모두 엔진(`runtime/`) 위에서 돌아가는 **씬**(3D 공간)입니다. 엔진이 실시간 루프, 입력, 렌더러를 맡고, 씬은 자기 월드와 그래픽을 등록합니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
 
-엔진(실행 틀)은 고리·시계·놀이 상태·원시 입력만 갖고, 걷기·나는 조작과 시작·멈춤 화면은 콘텐츠가 고르는 모듈입니다. 플레이 방식과 상관없이 모든 콘텐츠(메인 페이지 포함)를 실행 틀 하나 위에 조작·상호작용·시뮬레이션 모듈을 조합해 만드는 구조로 옮기는 중입니다 ([docs/plans/contentRuntime.md](docs/plans/contentRuntime.md)). 엔진을 쓰지 않던 미니 게임 계층(`?game=`)은 걷었습니다.
+엔진(실행 틀)은 고리·시계·놀이 상태·원시 입력만 갖고, 걷기·나는 조작과 시작·멈춤 화면은 콘텐츠가 고르는 모듈입니다. 플레이 방식과 상관없이 모든 콘텐츠(메인 페이지 포함)는 실행 틀 하나 위에 조작·상호작용·시뮬레이션·길잡이 모듈을 조합해 만듭니다 (2026-12-10에 옮김, 결정과 남은 일은 [docs/analysis/contentRuntime.md](docs/analysis/contentRuntime.md)). 엔진을 쓰지 않던 미니 게임 계층(`?game=`)은 걷었습니다.
 
 ```mermaid
 flowchart LR
     list["src/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>휴대용 게임기"]
     home -- "콘텐츠 고르기" --> main["main.ts<br/>주소 읽기"]
-    main -- "?scene=id" --> scenes["content/index.ts<br/>CONTENTS"]
+    main -- "?content=id" --> scenes["content/index.ts<br/>CONTENT_LOADERS"]
     scenes --> scene["content/&lt;씬&gt;/<br/>ContentDefinition"]
-    scene -- "메시·그림·셰이더<br/>등록" --> engine["engine/<br/>씬 실행 틀 + 렌더러"]
-    common["content/common/<br/>캐릭터, 카메라"] -.-> scene
-    lib["lib/<br/>공용 셰이더, 기록 저장,<br/>튜닝"] -.-> scene
+    scene -- "층·후처리<br/>등록" --> engine["runtime/<br/>씬 실행 틀 + 렌더러"]
+    lib["lib/<br/>모듈: 카메라, 캐릭터, 충돌,<br/>공용 셰이더, 기록 저장, 튜닝"] -.-> scene
     lib -.-> engine
 ```
 
-- **필요할 때만 불러오기:** 메인 페이지는 처음에 엔진이나 씬 코드를 받지 않고, 콘텐츠를 고를 때 그 코드만 불러옵니다.
-- **엔진은 콘텐츠를 모릅니다:** 콘텐츠의 `create(ctx)`가 `ctx.graphics`로 메시, 그림, 셰이더 층을 등록하고, 엔진은 루프를 돌며 받은 것을 그릴 뿐입니다.
-- **폴더끼리 독립:** 씬끼리 서로 가져다 쓰지 않습니다. 엔진은 콘텐츠를, 메인 페이지는 엔진과 콘텐츠를 가져오지 않습니다. 여러 곳이 함께 쓸 것은 `lib/`에 두고, `lib/`은 엔진·콘텐츠·메인 페이지를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
-- **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `engine/render/`, `engine/app.ts`, `lib/shading/`, 그리고 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 씁니다.
+- **필요할 때만 불러오기:** 등록부는 연 콘텐츠의 코드만 불러옵니다. 메인 페이지도 실행 틀에서 도는 진입 콘텐츠(`home`)이고 씬 코드는 받지 않습니다. 로딩 노이즈는 실행 틀을 받기 전에 먼저 뜹니다.
+- **엔진은 콘텐츠를 모릅니다:** 콘텐츠의 `create(ctx)`가 `ctx.graphics`로 셰이더 층과 후처리를 등록하고, 엔진은 루프를 돌며 콘텐츠가 넘긴 카메라·빛으로 그릴 뿐입니다.
+- **폴더끼리 독립:** 콘텐츠끼리 서로 가져다 쓰지 않습니다. 엔진은 콘텐츠를 가져오지 않고, 메인 페이지도 콘텐츠 하나로 쳐서 다른 콘텐츠를 가져오지 않습니다. 여러 곳이 함께 쓸 것은 `lib/`에 모듈로 두고, `lib/`은 엔진(약속 타입 말고)·콘텐츠·메인 페이지를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
+- **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, 그리고 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 씁니다.
 
 | 폴더 | 담는 것 |
 |---|---|
-| `src/home/` | 메인 페이지: 휴대용 게임기 화면, 콘텐츠 목록(`contents.json`) |
-| `src/engine/` | 실행 틀: 고리·시계·놀이 상태, 렌더러, 원시 입력, 수학, 물리. 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) |
+| `src/home/` | 메인 페이지(진입 콘텐츠 `home`): 휴대용 게임기 화면, 콘텐츠 목록(`contents.json`) |
+| `src/runtime/` | 실행 틀: 고리·시계·놀이 상태, 렌더러, 원시 입력. 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) |
 | `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
-| `src/content/common/` | 여러 씬이 함께 쓰는 캐릭터, NPC, 카메라 |
-| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
+| `src/lib/` | 여러 콘텐츠가 골라 쓰는 모듈: 나는 카메라(`camera/`), 캐릭터 몸·걸음(`character/`), 텔레비전 모양(`tv/`), 수학(`math/`), 충돌(`physics/`), 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
 | `src/editor/` | 개발 전용 셰이더 편집기 (`npm run edit`, 배포본에 없음) |
 | `src/layout/` | 개발 전용 배치 조정 앱 (`npm run layout`, 배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 분석 |
 
-**씬 더하기:** `src/content/<씬>/index.ts`에 `ContentDefinition`을 만들고, `src/content/index.ts`의 `CONTENTS`에 더한 뒤, `src/home/contents.json`에 콘텐츠 항목(`"open": { "scene": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
+**씬 더하기:** `src/content/<씬>/index.ts`에 `ContentDefinition`을 만들고, `src/content/index.ts`의 `CONTENT_LOADERS`에 더한 뒤, `src/home/contents.json`에 콘텐츠 항목(`"open": { "content": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
 
 **셰이더 더하기:** 콘텐츠마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
 
@@ -148,7 +146,7 @@ Node.js 24(배포 워크플로와 같은 버전)에서 확인했습니다.
 | `npm test` | 단위 테스트 전부 (Vitest) |
 | `npm run build` | 타입 검사 후 `dist/`에 빌드 |
 
-주소에 아무것도 붙이지 않으면 메인 페이지가 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
+주소에 아무것도 붙이지 않으면 메인 페이지가 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?content=<id>`를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
 
 ## 문서
 

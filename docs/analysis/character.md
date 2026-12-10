@@ -8,21 +8,23 @@
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
-git log --oneline cc0d160..HEAD -- tools/blender assets/manifest.json src/content/common/character/characterGraphics.ts src/content/common/character/walker.ts src/content/common/character/characterClips.ts src/content/common/character/keyframes.ts src/content/common/character/player.ts src/content/planet/world.ts src/engine/render/renderer.ts src/engine/skinning.ts
+git log --oneline cc0d160..HEAD -- tools/blender assets/manifest.json src/lib/character/walker.ts src/lib/character/characterClips.ts src/lib/character/keyframes.ts src/lib/character/player.ts src/content/planet/world.ts src/runtime/render/renderer.ts src/runtime/skinning.ts
 ```
+
+**옮김 (2026-12-10):** 상태 코드는 `content/common/character/`에서 모듈 `lib/character/`로 옮겼다. **그리기는 지웠다 (2026-12-10):** 캐릭터를 그리던 코드(아래 표의 그리기 항목·스키닝·모델 불러오기·렌더러 행, `bodyShape.ts`의 몸 모양)는 엔진 그리기 경로와 함께 지웠다 ([architecture.md](architecture.md) "지운 엔진 그리기 경로", 지우기 직전 커밋 `7cad6c5`). 지금 캐릭터를 그리는 콘텐츠는 없고(초원은 1인칭), 물리·클립·걸음과 그 테스트가 남는다. 그리기 쪽 설명은 되살릴 때 참고할 기록이다. 다시 그리면 `RenderLayer`로 그린다.
 
 ## 흐름
 
 | 단계 | 파일 | 하는 일 |
 |---|---|---|
 | 모델링 | `tools/blender/build_character.py` | Blender 스크립트로 다리 스킨 메시 `Leg`와 뼈 `Thigh`, `Shin`, `Foot`을 만들어 glb로 내보낸다. `npm run assets:build -- character`가 결과를 로컬 시험 자리(`.assets/local/character.glb`)에 넣어 개발 서버가 바로 쓰고, `npm run assets:promote -- character`로 R2에 확정한다. `characterGraphics.ts`가 `assetUrl('character')`로 불러온다 |
-| 물리 | `content/common/character/player.ts` | 반지름 0.88 × `CHARACTER_SCALE`(1.32)의 보이지 않는 충돌 구. 중심이 몸의 중심이고, 반지름이 다리가 몸을 받치는 높이다. 굴러가는 회전은 계산하지 않는다. 행성 말고도 `obstacles`로 받은 상자(지금은 텔레비전과 로켓 자리)와 충돌한다 |
-| 클립 | `content/common/character/characterClips.ts`, `content/common/character/keyframes.ts` | 서기·걷기·내딛기 키프레임 클립과 트랙 샘플링 |
-| 걸음 | `content/common/character/walker.ts` | 물리 결과(위치, 속도, 접지)를 보고 클립을 재생해 몸의 위치·엉덩이 기울기와 두 발의 위치를 정한다. 그릴 때 두 마디 IK로 무릎을 풀어 다리마다 뼈 3개의 위치와 축을 낸다 |
-| 그리기 항목 | `content/common/character/characterDraw.ts` | `characterDrawItems(walker, alpha, color, shape)`가 몸(`sphere`)과 다리마다 `leg` 항목 하나를 만든다. 다리 항목의 `skin`은 뼈마다 `지금 뼈 × 기본 자세 뼈의 역행렬`이다. 지금 캐릭터를 그리는 씬은 없다 (그리던 행성 씬은 2026-12-09에 지움, [지운 콘텐츠 기록](removedContents.md)). 초원은 몸(`Player`)만 쓰고 1인칭이라 그리지 않는다 |
-| 스키닝 | `engine/skinning.ts` | 정점마다 뼈 행렬을 가중치로 섞는 선형 블렌드 스키닝 (CPU) |
-| 모델 불러오기 | `content/common/character/characterGraphics.ts` | `defineCharacterMeshes`가 glb를 `GLTFLoader`로 불러와 기본 자세 정점과 뼈 번호·가중치를 꺼내 `graphics.defineSkinnedMesh('leg', …)`로 등록한다. NPC의 `pyramid` 메시도 여기서 등록한다 |
-| 렌더러 | `engine/render/renderer.ts` | 풀의 메시마다 스킨 메시 지오메트리 복사본을 두고 매 프레임 스키닝 결과를 쓴다. 뼈로 옮기는 속성은 `position`, `normal`뿐이고 나머지 속성은 원본 배열을 함께 쓴다. 스킨이 등록되기 전에는 그리지 않으므로 몸만 보인다 |
+| 물리 | `lib/character/player.ts` | 반지름 0.88 × `CHARACTER_SCALE`(1.32)의 보이지 않는 충돌 구. 중심이 몸의 중심이고, 반지름이 다리가 몸을 받치는 높이다. 굴러가는 회전은 계산하지 않는다. 행성 말고도 `obstacles`로 받은 상자(지금은 텔레비전과 로켓 자리)와 충돌한다 |
+| 클립 | `lib/character/characterClips.ts`, `lib/character/keyframes.ts` | 서기·걷기·내딛기 키프레임 클립과 트랙 샘플링 |
+| 걸음 | `lib/character/walker.ts` | 물리 결과(위치, 속도, 접지)를 보고 클립을 재생해 몸의 위치·엉덩이 기울기와 두 발의 위치를 정한다. 그릴 때 두 마디 IK로 무릎을 풀어 다리마다 뼈 3개의 위치와 축을 낸다 |
+| 그리기 항목 (지움) | `content/common/character/characterDraw.ts` | `characterDrawItems(walker, alpha, color, shape)`가 몸(`sphere`)과 다리마다 `leg` 항목 하나를 만든다. 다리 항목의 `skin`은 뼈마다 `지금 뼈 × 기본 자세 뼈의 역행렬`이다. 지금 캐릭터를 그리는 씬은 없다 (그리던 행성 씬은 2026-12-09에 지움, [지운 콘텐츠 기록](removedContents.md)). 초원은 몸(`Player`)만 쓰고 1인칭이라 그리지 않는다 |
+| 스키닝 (지움) | `engine/skinning.ts` | 정점마다 뼈 행렬을 가중치로 섞는 선형 블렌드 스키닝 (CPU) |
+| 모델 불러오기 (지움) | `content/common/character/characterGraphics.ts` | `defineCharacterMeshes`가 glb를 `GLTFLoader`로 불러와 기본 자세 정점과 뼈 번호·가중치를 꺼내 `graphics.defineSkinnedMesh('leg', …)`로 등록한다. NPC의 `pyramid` 메시도 여기서 등록한다 |
+| 렌더러 (지움) | `engine/render/renderer.ts` | 풀의 메시마다 스킨 메시 지오메트리 복사본을 두고 매 프레임 스키닝 결과를 쓴다. 뼈로 옮기는 속성은 `position`, `normal`뿐이고 나머지 속성은 원본 배열을 함께 쓴다. 스킨이 등록되기 전에는 그리지 않으므로 몸만 보인다 |
 
 ## Blender 다리 메시 규약
 
@@ -104,7 +106,7 @@ npm run assets:promote -- character  # 마음에 들면 확정 (작업 브랜치
 
 ## 테스트
 
-`content/common/character/walker.test.ts`: 키프레임 트랙이 키를 지나고 반복 이음매에서 끊기지 않는지, 서 있으면 숨쉬기로 몸만 움직이고 발은 그대로인지, 걸으면 걷기 클립으로 바뀌고 딛는 발이 미끄러지지 않는지 확인한다. 그리고 IK가 마디 길이를 지키고 pole 쪽으로 굽는지, 서 있을 때 발이 양옆 땅에 있는지, 걸을 때 발을 번갈아 내딛고 발목이 발바닥 위에 붙어 있는지, 진행 방향으로 도는지, 멈추면 발을 모으는지, 공중과 착지를 확인한다. 기본 자세가 Blender 스크립트와 같은지, 숨쉬기 한 바퀴 뒤 서 있는 자세의 무릎 높이가 기본 자세와 같은지, 이웃한 뼈의 스키닝 행렬이 관절을 같은 곳으로 옮기는지, CPU 스키닝이 가중치대로 섞는지도 확인한다.
+`lib/character/walker.test.ts`: 키프레임 트랙이 키를 지나고 반복 이음매에서 끊기지 않는지, 서 있으면 숨쉬기로 몸만 움직이고 발은 그대로인지, 걸으면 걷기 클립으로 바뀌고 딛는 발이 미끄러지지 않는지 확인한다. 그리고 IK가 마디 길이를 지키고 pole 쪽으로 굽는지, 서 있을 때 발이 양옆 땅에 있는지, 걸을 때 발을 번갈아 내딛고 발목이 발바닥 위에 붙어 있는지, 진행 방향으로 도는지, 멈추면 발을 모으는지, 공중과 착지를 확인한다. 기본 자세가 Blender 스크립트와 같은지, 숨쉬기 한 바퀴 뒤 서 있는 자세의 무릎 높이가 기본 자세와 같은지, 이웃한 뼈의 스키닝 행렬이 관절을 같은 곳으로 옮기는지도 확인한다.
 
 ## 브라우저 확인 (2026-11-21)
 

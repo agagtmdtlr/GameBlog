@@ -2,9 +2,9 @@ import { BufferAttribute, BufferGeometry, GLSL3, Mesh, RawShaderMaterial, Sphere
 import groundVert from '../shaders/ground.vert?raw';
 import groundFrag from '../shaders/ground.frag?raw';
 import { resolveShading } from '../../../lib/shading';
-import type { Vec3 } from '../../../engine/math';
-import type { CameraView, Environment } from '../../../engine/frame';
-import type { RenderLayer } from '../../../engine/render/graphics';
+import type { Vec3 } from '../../../lib/math/math';
+import type { CameraView, Environment } from '../../../runtime/frame';
+import type { RenderLayer } from '../../../runtime/render/graphics';
 import { GRASS_BLADE } from './grassLayer';
 import { meadowTerrainGlsl } from './terrainGlsl';
 

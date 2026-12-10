@@ -6,15 +6,14 @@
 
 | 기능 | 키워드 | 규칙 | 분석 |
 |---|---|---|---|
-| 엔진·콘텐츠 계층과 씬 | `engine/`·`content/` 나누기, `ContentDefinition`·`Graphics`, 놀이 상태, 새 씬, 걷은 미니 게임 계층, 가져오기 규칙 | [rules/world.md](rules/world.md) | [analysis/architecture.md](analysis/architecture.md) |
-| three.js 렌더러 | 렌더러, 그림자 패스, 툰 셰이더, 셰이더 규약, three.js 버전, 브라우저 확인 | [rules/threejs.md](rules/threejs.md) | [analysis/threejs.md](analysis/threejs.md) |
+| 엔진·콘텐츠 계층과 씬 | `runtime/`·`content/` 나누기, `ContentDefinition`·`Graphics`, 놀이 상태, 새 씬, 지운 엔진 그리기 경로(빌보드 등), 가져오기 규칙, 실행 구조 결정 R1~R7 | [rules/world.md](rules/world.md) | [analysis/architecture.md](analysis/architecture.md), [analysis/contentRuntime.md](analysis/contentRuntime.md) |
+| three.js 렌더러 | 렌더러, 층·하늘 상자, 지운 툰 셰이더, 셰이더 규약, three.js 버전, 브라우저 확인 | [rules/threejs.md](rules/threejs.md) | [analysis/threejs.md](analysis/threejs.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, 공용 GLSL `#include`, 재질 프리셋·`pbrLookSlot`, 새 스타일 | [rules/shading.md](rules/shading.md) | [analysis/shading.md](analysis/shading.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain` 순서, SSAO·DOF·빛줄기·렌즈·블룸, 새 모듈 | [rules/shading.md](rules/shading.md) | [analysis/screenPass.md](analysis/screenPass.md) |
 | 셰이더 편집기와 튜닝 | `src/editor/`·`lib/tuning/`·`lib/editable/`, `tuning.json`, `&edit`, 오브젝트 고르기·옮기기, 편집 카메라 | [rules/shading.md](rules/shading.md), [rules/world.md](rules/world.md) | [analysis/tuningEditor.md](analysis/tuningEditor.md) |
 | 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳 등록, `layoutPage`·`spawnLayout`, 새 콘텐츠 붙이기 | [rules/world.md](rules/world.md) | [analysis/sceneObjects.md](analysis/sceneObjects.md) |
 | 배치 조정 앱 | `npm run layout`, `layout.html`·`src/layout/`, 앱 창, 자동 저장, 콘텐츠 등록부 `objects.ts` | [rules/world.md](rules/world.md) | [analysis/layoutApp.md](analysis/layoutApp.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid`, 보이는 구간 모으기 | 없음 | [analysis/culling.md](analysis/culling.md) |
-| 빌보드 일괄 렌더링 | 카메라를 보는 빌보드(별·햇살) 한 번에 그리기, 텍스처 아틀라스 | 없음 | [analysis/billboard.md](analysis/billboard.md) |
 | 프레임 측정 | `lib/frameMeter/`, 왼쪽 위 FPS 표시, `latestFrameStats` | [rules/world.md](rules/world.md) | [analysis/frameMeter.md](analysis/frameMeter.md) |
 | 입력과 조작 | 키보드·마우스·터치, 가상 조이스틱, 일시 정지 | 없음 | [analysis/input.md](analysis/input.md) |
 | 플레이어 캐릭터 | 구체 몸·다리, Blender 모델, 걷기 애니메이션, 물리 몸체 | [rules/character.md](rules/character.md) | [analysis/character.md](analysis/character.md) |
@@ -29,10 +28,10 @@
 
 | 기능 | 키워드 | 규칙 | 분석 |
 |---|---|---|---|
-| 메인 페이지 | `src/home/`, `contents.json`, 휴대용 게임기 3D와 책상 소품, 로딩 노이즈, 콘텐츠 틀(iframe), 미리 보기 그림 | [rules/world.md](rules/world.md) | [analysis/home.md](analysis/home.md) |
-| 구체 들판 | `content/spheres/`, `?scene=spheres`·`?scene=holo`, 인스턴싱 도형, 임포스터 구, 디버그 패널 | [rules/world.md](rules/world.md) | [analysis/spheres.md](analysis/spheres.md) |
-| 바람 부는 초원 | `content/meadow/`, `?scene=meadow`, 잔디·바람, 비·번개, 텔레비전·거인, 캠코더 화면 | [rules/world.md](rules/world.md) | [analysis/meadow.md](analysis/meadow.md) |
-| Sponza | `content/sponza/`, `?scene=sponza`, 빌더 `tools/sponza/`, 하늘 가림, 공용 자유 카메라 | [rules/world.md](rules/world.md), [rules/assets.md](rules/assets.md) | [analysis/sponza.md](analysis/sponza.md) |
+| 메인 페이지 | `src/home/`, 진입 콘텐츠 `home`, `contents.json`, 링크 지도(`lib/linkMap`), 휴대용 게임기 3D와 책상 소품, 로딩 노이즈, 콘텐츠 틀(iframe), 미리 보기 그림 | [rules/world.md](rules/world.md) | [analysis/home.md](analysis/home.md) |
+| 구체 들판 | `content/spheres/`, `?content=spheres`·`?content=holo`, 인스턴싱 도형, 임포스터 구, 디버그 패널 | [rules/world.md](rules/world.md) | [analysis/spheres.md](analysis/spheres.md) |
+| 바람 부는 초원 | `content/meadow/`, `?content=meadow`, 잔디·바람, 비·번개, 텔레비전·거인, 캠코더 화면 | [rules/world.md](rules/world.md) | [analysis/meadow.md](analysis/meadow.md) |
+| Sponza | `content/sponza/`, `?content=sponza`, 빌더 `tools/sponza/`, 하늘 가림, 공용 자유 카메라 | [rules/world.md](rules/world.md), [rules/assets.md](rules/assets.md) | [analysis/sponza.md](analysis/sponza.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 지운 커밋, 되살리기 | [rules/world.md](rules/world.md) | [analysis/removedContents.md](analysis/removedContents.md) |
 
 ## 프로젝트 전체
@@ -40,9 +39,8 @@
 - [../README.md](../README.md) (한국어, 기본), [../README.en.md](../README.en.md) (영문): 저장소 소개, 조작, 시작 방법. 한쪽을 고치면 다른 쪽도 같이 고친다
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트
 - [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기 계획 (2026-12-01, 결정 G1~G5 대기)
-- [plans/contentRuntime.md](plans/contentRuntime.md): 씬·미니 게임·메인 페이지를 실행 틀 하나와 모듈 조합으로 합치는 계획 (2026-12-10, 진행 중: 단계 1·2 함)
 
-코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md).
+코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md), R(콘텐츠 실행 구조) [analysis/contentRuntime.md](analysis/contentRuntime.md).
 
 ## 문서 구분
 

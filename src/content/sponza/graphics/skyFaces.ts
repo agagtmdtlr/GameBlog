@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../../engine/math';
+import type { Vec3 } from '../../../lib/math/math';
 
 const FACE_SIZE = 64;
 

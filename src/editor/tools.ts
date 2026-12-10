@@ -126,12 +126,12 @@ export function shotName(contentId: string, previewAsset: string | null): string
 
 interface ContentEntry {
   preview?: { image?: string };
-  open?: { scene?: string; game?: string };
+  open?: { content?: string };
 }
 
 /** contents.json에서 콘텐츠의 미리 보기 그림 리소스 이름 (`preview/<이름>`) */
 export function previewImageOf(contents: { contents: readonly ContentEntry[] }, contentId: string): string | null {
-  const entry = contents.contents.find((c) => c.open?.scene === contentId || c.open?.game === contentId);
+  const entry = contents.contents.find((c) => c.open?.content === contentId);
   return entry?.preview?.image ?? null;
 }
 

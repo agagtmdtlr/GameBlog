@@ -1,8 +1,8 @@
-import type { Environment } from '../../engine/frame';
-import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../engine/content';
-import { WalkFlyControls } from '../../engine/controls/walkFlyControls';
-import { PlayScreen } from '../../engine/ui/playScreen';
-import { FlyCamera } from '../common/flyCamera';
+import type { Environment } from '../../runtime/frame';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
+import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
+import { PlayScreen } from '../../runtime/ui/playScreen';
+import { FlyCamera } from '../../lib/camera/flyCamera';
 import { DebugPanel } from './graphics/debugPanel';
 import { ShapeLayer } from './graphics/shapeLayer';
 import { SphereLayer } from './graphics/sphereLayer';
@@ -30,10 +30,7 @@ export function spheresEnvironment(): Environment {
     lightColor: e.lightColor,
     skyColor: e.skyColor,
     groundColor: e.groundColor,
-    moonColor: [0, 0, 0],
-    nightAmbient: e.skyColor,
     background: e.background,
-    shadowRadius: 1,
     fog: { near: e.fogNear, far: e.fogFar },
   };
 }
@@ -114,11 +111,8 @@ class SpheresContent implements ContentInstance {
     const view = this.camera.view(alpha, e.fovDegrees, e.far);
     this.shapes.set(this.time);
     return {
-      items: [],
-      billboards: [],
       camera: view,
       environment: spheresEnvironment(),
-      occluder: { center: view.position, radius: 0 },
     };
   }
 }

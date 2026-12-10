@@ -40,21 +40,9 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* 바탕색은 html에만 둔다. body에 칠하면 그 배경이 z-index가 음수인 영상 층을 덮는다. */
+/* 바탕색은 html에만 둔다. */
 body {
   background: transparent;
-}
-
-/* 텔레비전 화면의 영상. 캔버스 뒤에 깔고, 캔버스에 뚫린 화면 자리로만 보인다. */
-#video-layer {
-  position: fixed !important;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-
-#video-layer iframe {
-  pointer-events: none;
 }
 
 [hidden] {
@@ -248,7 +236,7 @@ kbd {
   border-color: var(--text-muted);
 }
 
-/* 메인 페이지: 코믹 프레임의 컷마다 콘텐츠 미리 보기 (src/home/) */
+/* 메인 페이지 (진입 콘텐츠 home, src/home/) */
 .is-home #game,
 .is-home #screen,
 .is-home #pause-button {
@@ -257,8 +245,7 @@ kbd {
 
 .is-home {
   --paper: #fbf6ec;
-  --ink: #5b443c;
-  /* 화면 전체를 종이색으로 칠해 종이 가장자리와 화면 여백이 하나로 이어지게 한다. */
+  /* 화면 전체를 종이색으로 칠한다 (게임기 캔버스는 바탕이 투명해 이 색이 비친다). */
   background: var(--paper);
 }
 
@@ -267,258 +254,7 @@ kbd {
   inset: 0;
   display: grid;
   place-items: center;
-  /* 종이와 바탕이 같은 색이라 바깥 여백은 종이 안의 여백(COMIC_LAYOUT.margin)으로 충분하다. */
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
-
-/* 크기는 comicPage.ts가 화면에 맞춰 px로 정한다. */
-.comic-page {
-  position: relative;
-  background: var(--paper);
-}
-
-.comic-cut {
-  position: absolute;
-  display: block;
-  overflow: hidden;
-  background: #ece4d6;
-  outline: none;
-}
-
-.comic-cut img,
-.comic-cut video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.35s ease, filter 0.35s ease;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-
-a.comic-cut:hover img,
-a.comic-cut:hover video,
-a.comic-cut:focus-visible img,
-a.comic-cut:focus-visible video {
-  transform: scale(1.06);
-  filter: saturate(1.15) brightness(1.05);
-}
-
-/* YouTube로 가는 컷에는 가운데에 재생 표시를 얹는다. */
-a.comic-cut.is-youtube::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
-  border-style: solid;
-  border-width: 14px 0 14px 24px;
-  border-color: transparent transparent transparent rgb(255 255 255 / 0.92);
-  transform: translate(-35%, -50%);
-  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.5));
-  pointer-events: none;
-}
-
-/* 아직 콘텐츠가 없는 컷은 망점 무늬로 채운다. */
-.comic-cut.is-empty {
-  background-color: #f3ecdf;
-  background-image: radial-gradient(circle, rgb(91 68 60 / 0.16) 22%, transparent 24%);
-  background-size: 10px 10px;
-}
-
-.comic-frame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.comic-frame polygon {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 3px;
-  stroke-linejoin: miter;
-  vector-effect: non-scaling-stroke;
-  transition: stroke 0.2s ease, stroke-width 0.2s ease;
-}
-
-.comic-frame polygon.is-active {
-  stroke: #e2552f;
-  stroke-width: 5px;
-}
-
-/* 코믹 프레임 위의 오림 글자 제목 (src/lib/ransomText/) */
-.comic-title {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-}
-
-.comic-title .ransom-text {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: 100%;
-  object-fit: contain;
-}
-
-/* 메인 페이지 카드 목록 보기: 호를 따라 늘어선 타로 카드 꼴 (src/home/cardListPage.ts) */
-.card-list {
-  --card-cream: #f7efdc;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  /* iOS에서 카드를 길게 눌러도 링크 미리 보기 메뉴가 뜨지 않게 한다. */
-  -webkit-touch-callout: none;
-  cursor: grab;
-}
-
-.card-list.is-dragging {
-  cursor: grabbing;
-}
-
-.card-list-title {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: env(safe-area-inset-top);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  margin: 0;
-  pointer-events: none;
-}
-
-.card-list-title .ransom-text {
-  display: block;
-  max-width: 90%;
-  max-height: 100%;
-  width: auto;
-  height: 100%;
-  object-fit: contain;
-}
-
-/* 자리·기울기·크기는 cardListPage.ts가 transform으로 정한다. --dim은 포커스에서 먼 정도다. */
-.arc-card {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: block;
-  padding: calc(var(--card-w) * 0.055);
-  background: var(--card-cream);
-  border: 3px solid var(--ink);
-  border-radius: calc(var(--card-w) * 0.075);
-  box-shadow: 0 6px 16px rgb(60 40 30 / 0.14);
-  transform-origin: 50% 50%;
-  will-change: transform;
-  outline: none;
-  -webkit-user-drag: none;
-  transition: box-shadow 0.3s ease, border-color 0.2s ease;
-}
-
-.arc-card.is-focused {
-  box-shadow: 0 18px 36px rgb(60 40 30 / 0.28);
-}
-
-.arc-card:focus-visible {
-  border-color: #e2552f;
-}
-
-/* 포커스가 아닌 카드를 어둡게 덮는다. */
-.arc-card::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-  background: #2a1d18;
-  opacity: var(--dim, 0);
-  pointer-events: none;
-}
-
-.arc-card-art {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: #ece4d6;
-  border: 3px solid var(--ink);
-  border-radius: calc(var(--card-w) * 0.04);
-}
-
-.arc-card-art img,
-.arc-card-art video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.35s ease, filter 0.35s ease;
-  user-select: none;
-  -webkit-user-drag: none;
-  pointer-events: none;
-}
-
-.arc-card.is-focused:hover .arc-card-art img,
-.arc-card.is-focused:hover .arc-card-art video,
-.arc-card:focus-visible .arc-card-art img,
-.arc-card:focus-visible .arc-card-art video {
-  transform: scale(1.05);
-  filter: saturate(1.15) brightness(1.05);
-}
-
-/* 그림 모서리를 파고드는 종이색 홈과 가는 곳 표시 (타로 카드의 무늬 자리) */
-.arc-card-mark {
-  position: absolute;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 17%;
-  aspect-ratio: 1;
-  background: var(--card-cream);
-}
-
-.arc-card-mark.is-top {
-  left: -3px;
-  top: -3px;
-  border-right: 3px solid var(--ink);
-  border-bottom: 3px solid var(--ink);
-  border-bottom-right-radius: 45%;
-}
-
-.arc-card-mark.is-bottom {
-  right: -3px;
-  bottom: -3px;
-  border-left: 3px solid var(--ink);
-  border-top: 3px solid var(--ink);
-  border-top-left-radius: 45%;
-}
-
-.arc-card-mark svg {
-  width: 64%;
-  height: 64%;
-  fill: #f2a65a;
-  stroke: var(--ink);
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.arc-card-mark.is-bottom svg {
-  transform: rotate(180deg);
-}
-
-.arc-card.is-scene .arc-card-mark svg,
-.arc-card.is-url .arc-card-mark svg {
-  fill: none;
 }
 
 /* 휴대용 게임기 보기 (src/home/handheldPage.ts). 게임기는 three.js 3D 모델(src/home/handheld/graphics/)로 그린다. */
@@ -607,7 +343,7 @@ a.comic-cut.is-youtube::after {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 콘텐츠 틀 (home/contentFrame.ts): 메인 페이지 위에 씬·미니 게임을 화면 가득 띄운다. 메인 페이지는 그대로 두고 가리기만 한다.
+/* 콘텐츠 틀 (lib/contentFrame/overlay.ts): 메인 페이지 위에 씬·미니 게임을 화면 가득 띄운다. 메인 페이지는 그대로 두고 가리기만 한다.
    틀 안 문서에도 왼쪽 위 프레임 표시가 있으므로 바깥 것은 숨긴다. */
 .content-frame {
   position: fixed;
@@ -624,7 +360,7 @@ a.comic-cut.is-youtube::after {
   visibility: hidden;
 }
 
-/* 로딩 화면 (handheldPage.ts, staticScreen.ts): 신호 없는 TV처럼 페이지 전체를 덮는 화이트 노이즈.
+/* 로딩 화면 (bootCover.ts, staticScreen.ts): 신호 없는 TV처럼 페이지 전체를 덮는 화이트 노이즈.
    알갱이가 STATIC_GRAIN 픽셀로 보이게 줄인 캔버스를 화면 크기로 키운다. 신호가 잡히면 opacity를 줄이다 걷는다. */
 .handheld-static {
   position: fixed;
@@ -660,44 +396,7 @@ a.comic-cut.is-youtube::after {
   white-space: nowrap;
 }
 
-/* 보기 바꾸기 버튼 (src/home/homePage.ts) */
-.home-view-toggle {
-  position: fixed;
-  right: calc(14px + env(safe-area-inset-right));
-  bottom: calc(14px + env(safe-area-inset-bottom));
-  z-index: 2000;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  color: var(--ink);
-  background: #f7efdc;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  box-shadow: 0 4px 12px rgb(60 40 30 / 0.2);
-  cursor: pointer;
-  transition: transform 0.2s ease, border-color 0.2s ease;
-}
-
-.home-view-toggle:hover,
-.home-view-toggle:focus-visible {
-  transform: scale(1.08);
-  border-color: #e2552f;
-  outline: none;
-}
-
-.home-view-toggle svg {
-  width: 26px;
-  height: 26px;
-  fill: #f2a65a;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-/* 저작권 표시 (src/home/credits.ts): 오른쪽 아래 작은 버튼과 그 위에 뜨는 패널. 보기 바꾸기 버튼이 있으면 그 왼쪽에 선다. */
+/* 저작권 표시 (src/home/credits.ts): 오른쪽 아래 작은 버튼과 그 위에 뜨는 패널. */
 .home-credits-button {
   --credits-right: calc(14px + env(safe-area-inset-right));
   position: fixed;
@@ -765,11 +464,6 @@ a.comic-cut.is-youtube::after {
 
 .home-credits a {
   color: #f2a65a;
-}
-
-#home:has(.home-view-toggle) .home-credits-button,
-#home:has(.home-view-toggle) .home-credits {
-  --credits-right: calc(70px + env(safe-area-inset-right));
 }
 
 /* 공용 프레임 표시 (lib/frameMeter): 모든 화면 왼쪽 위 구석. 누르기를 막지 않고 로딩 화면·편집기보다 위에 뜬다. */

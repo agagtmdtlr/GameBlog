@@ -112,8 +112,8 @@ describe('화면 찍기', () => {
   it('파일 이름은 미리 보기 리소스 이름의 끝 + .jpg, 없으면 콘텐츠 id', () => {
     const contents = {
       contents: [
-        { preview: { image: 'preview/planet' }, open: { scene: 'planet' } },
-        { preview: { image: 'preview/2048' }, open: { game: '2048' } },
+        { preview: { image: 'preview/planet' }, open: { content: 'planet' } },
+        { preview: { image: 'preview/2048' }, open: { content: '2048' } },
       ],
     };
     expect(previewImageOf(contents, 'planet')).toBe('preview/planet');

@@ -1,9 +1,9 @@
-import type { Environment } from '../../../engine/frame';
-import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../../engine/content';
-import { WalkFlyControls } from '../../../engine/controls/walkFlyControls';
-import { PlayScreen } from '../../../engine/ui/playScreen';
+import type { Environment } from '../../../runtime/frame';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../../runtime/content';
+import { WalkFlyControls } from '../../../runtime/controls/walkFlyControls';
+import { PlayScreen } from '../../../runtime/ui/playScreen';
 import { ScreenPassList, standalonePassFactories } from '../../../lib/shading/post';
-import { FlyCamera } from '../../common/flyCamera';
+import { FlyCamera } from '../../../lib/camera/flyCamera';
 import { ShapeLayer } from '../graphics/shapeLayer';
 import { SphereLayer } from '../graphics/sphereLayer';
 import { fieldSpec, splitField } from '../field';
@@ -31,10 +31,7 @@ export function holoEnvironment(): Environment {
     lightColor: e.lightColor,
     skyColor: [0, 0, 0],
     groundColor: [0, 0, 0],
-    moonColor: [0, 0, 0],
-    nightAmbient: [0, 0, 0],
     background: e.background,
-    shadowRadius: 1,
     fog: { near: e.fogNear, far: e.fogFar },
   };
 }
@@ -102,11 +99,8 @@ class HoloContent implements ContentInstance {
     this.shapes.set(this.time);
     this.look.time = this.time;
     return {
-      items: [],
-      billboards: [],
       camera: view,
       environment: holoEnvironment(),
-      occluder: { center: view.position, radius: 0 },
     };
   }
 }

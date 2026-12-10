@@ -10,11 +10,11 @@ import { createInterface } from 'node:readline/promises';
 const HOME = 'home';
 const HOME_LABEL = '메인 페이지';
 
-/** 편집기로 열 수 있는 콘텐츠: 메인 페이지 + contents.json의 씬·미니 게임 (보이는 차례) */
+/** 편집기로 열 수 있는 콘텐츠: 메인 페이지 + contents.json의 이 사이트 콘텐츠 (보이는 차례) */
 export function editChoices(contents) {
   const items = contents
-    .filter((content) => content.open?.scene || content.open?.game)
-    .map((content) => ({ id: content.open.scene ?? content.open.game, label: content.title }));
+    .filter((content) => content.open?.content)
+    .map((content) => ({ id: content.open.content, label: content.title }));
   return [{ id: HOME, label: HOME_LABEL }, ...items];
 }
 

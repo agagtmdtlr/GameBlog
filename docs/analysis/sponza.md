@@ -1,6 +1,6 @@
 # Sponza 씬 분석
 
-그래픽스 데모로 널리 쓰이는 Crytek Sponza 아트리움을 PBR로 그리고 자유 카메라로 둘러보는 씬(`src/content/sponza/`, `?scene=sponza`)이다 (2026-12-04 사용자 요청).
+그래픽스 데모로 널리 쓰이는 Crytek Sponza 아트리움을 PBR로 그리고 자유 카메라로 둘러보는 씬(`src/content/sponza/`, `?content=sponza`)이다 (2026-12-04 사용자 요청).
 
 - **규칙:** [rules/world.md](../rules/world.md), [rules/shading.md](../rules/shading.md), [rules/assets.md](../rules/assets.md)
 - **색인:** [docs/README.md](../README.md)
@@ -8,7 +8,7 @@
 
 ## 놀이
 
-- 중력·충돌 없이 난다: 마우스로 보고 W·S로 바라보는 쪽(위아래 포함) 앞뒤, A·D로 옆, E·Q로 곧장 위·아래로 난다. Shift를 누르면 세 배(`FLY.boost`) 빠르다 (공용 `content/common/flyCamera.ts`, 구체 들판과 같음, 2026-12-05). 빠르기 4m/초.
+- 중력·충돌 없이 난다: 마우스로 보고 W·S로 바라보는 쪽(위아래 포함) 앞뒤, A·D로 옆, E·Q로 곧장 위·아래로 난다. Shift를 누르면 세 배(`FLY.boost`) 빠르다 (모듈 `lib/camera/flyCamera.ts`, 구체 들판과 같음, 2026-12-05). 빠르기 4m/초.
 - 아트리움 한쪽 끝 아치 아래, 사람 눈높이에서 긴 쪽(+X)을 보고 시작한다 (`SPONZA_START`).
 
 ## 모델 (리소스)

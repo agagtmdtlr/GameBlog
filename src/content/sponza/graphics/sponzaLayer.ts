@@ -21,7 +21,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { RenderLayer } from '../../../engine/render/graphics';
+import type { RenderLayer } from '../../../runtime/render/graphics';
 import { assetUrl } from '../../../lib/assets/assetUrl';
 import { createPbrMaterial, PBR_OCCLUSION_VIEWS } from '../../../lib/shading';
 import { SPONZA_TUNING, TUNED } from '../tuning';
