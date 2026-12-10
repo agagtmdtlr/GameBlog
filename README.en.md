@@ -24,7 +24,7 @@ The only runtime dependency is `three`.
 
 ## Content structure
 
-All content today is a **scene** (a 3D space) running on the engine (`engine/`). The engine owns the real-time loop, input and renderer; a scene registers its own world and graphics. Each piece of content lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
+All content today is a **scene** (a 3D space) running on the engine (`runtime/`). The engine owns the real-time loop, input and renderer; a scene registers its own world and graphics. Each piece of content lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
 
 The engine (runtime) now holds only the loop, clock, play state and raw input; walk/fly controls and the start/pause screen are modules each piece of content picks. We are moving to a structure where every piece of content, the main page included, is built on one runtime by combining control, interaction and simulation modules, whatever its play style ([docs/plans/contentRuntime.md](docs/plans/contentRuntime.md), in Korean). The separate mini game layer that bypassed the engine (`?game=`) has been removed.
 
@@ -32,9 +32,9 @@ The engine (runtime) now holds only the loop, clock, play state and raw input; w
 flowchart LR
     list["src/home/contents.json<br/>content list"] --> home["Main page<br/>handheld console"]
     home -- "pick content" --> main["main.ts<br/>reads the address"]
-    main -- "?scene=id" --> scenes["content/index.ts<br/>CONTENTS"]
+    main -- "?content=id" --> scenes["content/index.ts<br/>CONTENTS"]
     scenes --> scene["content/&lt;scene&gt;/<br/>ContentDefinition"]
-    scene -- "registers layers,<br/>post-processing" --> engine["engine/<br/>scene runtime + renderer"]
+    scene -- "registers layers,<br/>post-processing" --> engine["runtime/<br/>scene runtime + renderer"]
     lib["lib/<br/>modules: camera, character, collision,<br/>shared shading, saves, tuning"] -.-> scene
     lib -.-> engine
 ```
@@ -42,19 +42,19 @@ flowchart LR
 - **Loaded on demand:** the main page loads no engine or scene code up front; the code of a piece of content is fetched only when you pick it.
 - **The engine knows no content:** a content's `create(ctx)` registers its shader layers and post-processing through `ctx.graphics`, and the engine just runs the loop and draws them with the camera and light the content hands back.
 - **Isolated folders:** pieces of content don't import each other. The engine never imports content, and the main page imports neither the engine nor content. Anything shared goes in `lib/` as a module, and `lib/` imports none of the engine (except its contract types), content or main page. `src/layers.test.ts` checks these rules.
-- **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `engine/render/`, `engine/app.ts`, `lib/shading/`, and in `graphics/` folders and `*Graphics.ts` files.
+- **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `runtime/render/`, `runtime/app.ts`, `lib/shading/`, and in `graphics/` folders and `*Graphics.ts` files.
 
 | Folder | Contents |
 |---|---|
 | `src/home/` | Main page: handheld console view, content list (`contents.json`) |
-| `src/engine/` | Runtime: loop, clock and play state, renderer, raw input. Modules content picks: walk/fly controls (`controls/`), start/pause screen (`ui/playScreen.ts`) |
+| `src/runtime/` | Runtime: loop, clock and play state, renderer, raw input. Modules content picks: walk/fly controls (`controls/`), start/pause screen (`ui/playScreen.ts`) |
 | `src/content/<scene>/` | One scene: world and rules, objects, graphics registration, GLSL |
 | `src/lib/` | Modules content picks from: fly camera (`camera/`), character body and gait (`character/`), TV shape (`tv/`), math (`math/`), collision (`physics/`), shared shading engine and post-processing (`shading/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
 | `src/editor/` | Dev-only shader editor (`npm run edit`, not in the deployed build) |
 | `src/layout/` | Dev-only layout app (`npm run layout`, not in the deployed build) |
 | `docs/` | Rules and architecture analysis per feature |
 
-**Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENTS` in `src/content/index.ts`, then add a content entry (`"open": { "scene": "<id>" }`) and its preview image to `src/home/contents.json`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
+**Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENTS` in `src/content/index.ts`, then add a content entry (`"open": { "content": "<id>" }`) and its preview image to `src/home/contents.json`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
 
 **Adding a shader:** don't write a new one per piece of content: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
 
@@ -146,7 +146,7 @@ Tested with Node.js 24 (the same version as the deploy workflow).
 | `npm test` | All unit tests (Vitest) |
 | `npm run build` | Type-check, then build into `dist/` |
 
-With nothing appended to the address, the main page opens. To open a piece of content directly, append `?scene=<id>`. Other commands (per-folder tests, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
+With nothing appended to the address, the main page opens. To open a piece of content directly, append `?content=<id>`. Other commands (per-folder tests, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
 
 ## Documents
 

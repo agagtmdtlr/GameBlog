@@ -14,7 +14,7 @@ describe('바뀐 파일의 테스트 범위', () => {
     expect(areaOf('src/games/snake/index.ts', folders)).toBe('shared');
     expect(areaOf('src/content/meadow/scene.ts', folders)).toBe('content:meadow');
     expect(areaOf('src/lib/character/walker.ts', folders)).toBe('shared');
-    expect(areaOf('src/engine/loop.ts', folders)).toBe('shared');
+    expect(areaOf('src/runtime/loop.ts', folders)).toBe('shared');
     expect(areaOf('CLAUDE.md', folders)).toBe('shared');
     expect(areaOf('tools/git/task.mjs', folders)).toBe('gitflow');
   });
@@ -31,7 +31,7 @@ describe('바뀐 파일의 테스트 범위', () => {
   });
 
   it('updated를 고치지 않은 콘텐츠', () => {
-    const list = (snake, meadow) => ({ contents: [{ open: { scene: 'snake' }, updated: snake }, { open: { scene: 'meadow' }, updated: meadow }] });
+    const list = (snake, meadow) => ({ contents: [{ open: { content: 'snake' }, updated: snake }, { open: { content: 'meadow' }, updated: meadow }] });
     const idOf = (type, folder) => folder;
     const files = ['src/content/snake/index.ts', 'src/content/meadow/scene.ts', 'src/content/game2048/board.test.ts', 'docs/a.md'];
     expect(contentsToRefresh(files, folders, { before: list('a', 'b'), after: list('a', 'c'), idOf })).toEqual([{ folder: 'snake', id: 'snake' }]);

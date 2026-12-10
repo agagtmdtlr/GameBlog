@@ -8,7 +8,7 @@
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
-git log --oneline cc0d160..HEAD -- tools/blender assets/manifest.json src/lib/character/walker.ts src/lib/character/characterClips.ts src/lib/character/keyframes.ts src/lib/character/player.ts src/content/planet/world.ts src/engine/render/renderer.ts src/engine/skinning.ts
+git log --oneline cc0d160..HEAD -- tools/blender assets/manifest.json src/lib/character/walker.ts src/lib/character/characterClips.ts src/lib/character/keyframes.ts src/lib/character/player.ts src/content/planet/world.ts src/runtime/render/renderer.ts src/runtime/skinning.ts
 ```
 
 **옮김 (2026-12-10):** 상태 코드는 `content/common/character/`에서 모듈 `lib/character/`로 옮겼다. **그리기는 지웠다 (2026-12-10):** 캐릭터를 그리던 코드(아래 표의 그리기 항목·스키닝·모델 불러오기·렌더러 행, `bodyShape.ts`의 몸 모양)는 엔진 그리기 경로와 함께 지웠다 ([architecture.md](architecture.md) "지운 엔진 그리기 경로", 지우기 직전 커밋 `7cad6c5`). 지금 캐릭터를 그리는 콘텐츠는 없고(초원은 1인칭), 물리·클립·걸음과 그 테스트가 남는다. 그리기 쪽 설명은 되살릴 때 참고할 기록이다. 다시 그리면 `RenderLayer`로 그린다.

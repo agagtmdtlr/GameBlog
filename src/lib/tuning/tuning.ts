@@ -44,7 +44,7 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
   private readonly inactive = new Set<string>();
 
   constructor(
-    /** 콘텐츠 id (씬은 `?scene=` 값, 메인 페이지는 `home`). 편집기가 주소로 찾는다. */
+    /** 콘텐츠 id (`?content=` 값, 메인 페이지는 `home`). 편집기가 주소로 찾는다. */
     readonly content: string,
     /** 저장 파일의 저장소 기준 경로 (예: `src/content/meadow/tuning.json`) */
     readonly file: string,

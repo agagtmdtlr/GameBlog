@@ -12,7 +12,7 @@
 git log --oneline cc0d160..HEAD -- src/engine src/content/*/graphics src/content/*/shaders src/main.ts package.json
 ```
 
-"포팅 방침", "바뀐 파일", "대응표", "포팅 중 확인한 점", "결과", 2026-11-15 브라우저 확인은 포팅 당시의 기록이다. 물이 든 구, 발판, 자체 엔진 파일처럼 지금은 없는 것이 나오고, 파일 경로도 2026-11-24 엔진·콘텐츠 계층 분리 전의 것이다(`engine/renderer.ts`는 지금 `engine/render/renderer.ts`, `shaders/`는 `engine/render/shaders/`와 `content/planet/shaders/`). 현재 구조는 "렌더러 구조"와 [architecture.md](architecture.md)를 본다.
+"포팅 방침", "바뀐 파일", "대응표", "포팅 중 확인한 점", "결과", 2026-11-15 브라우저 확인은 포팅 당시의 기록이다. 물이 든 구, 발판, 자체 엔진 파일처럼 지금은 없는 것이 나오고, 파일 경로도 2026-11-24 엔진·콘텐츠 계층 분리 전의 것이다(`engine/renderer.ts`는 지금 `runtime/render/renderer.ts`, 셰이더는 각 콘텐츠의 `shaders/`). 현재 구조는 "렌더러 구조"와 [architecture.md](architecture.md)를 본다.
 
 ## 나눈 문서
 
@@ -30,7 +30,7 @@ git log --oneline cc0d160..HEAD -- src/engine src/content/*/graphics src/content
 
 ## 렌더러 구조
 
-`Renderer`(`engine/render/renderer.ts`)는 하늘 상자 장면, 콘텐츠 층마다의 장면, 카메라 하나를 가진다. 콘텐츠를 모르고, 씬이 `Graphics`로 등록한 배경·셰이더 층·후처리를 매 프레임 받는 카메라와 빛(`FrameView`)으로 그린다 ([architecture.md](architecture.md)). 2026-12-10에 아무 콘텐츠도 쓰지 않던 툰 그리기 목록, 엔진 그림자 패스, 빌보드, CPU 스키닝, 영상 화면을 지웠다 ([architecture.md](architecture.md) "지운 엔진 그리기 경로"). 2026-11-22까지 있던 `engine/contentRenderers/`(참고 구현 `ad4cee7`)도 지운 것이다.
+`Renderer`(`runtime/render/renderer.ts`)는 하늘 상자 장면, 콘텐츠 층마다의 장면, 카메라 하나를 가진다. 콘텐츠를 모르고, 씬이 `Graphics`로 등록한 배경·셰이더 층·후처리를 매 프레임 받는 카메라와 빛(`FrameView`)으로 그린다 ([architecture.md](architecture.md)). 2026-12-10에 아무 콘텐츠도 쓰지 않던 툰 그리기 목록, 엔진 그림자 패스, 빌보드, CPU 스키닝, 영상 화면을 지웠다 ([architecture.md](architecture.md) "지운 엔진 그리기 경로"). 2026-11-22까지 있던 `engine/contentRenderers/`(참고 구현 `ad4cee7`)도 지운 것이다.
 
 - `camera`: 콘텐츠가 돌려준 `CameraView`로 매 프레임 갱신하는 `PerspectiveCamera`. 위쪽이 위치마다 다를 수 있으므로 `lookAt` 전에 `camera.up`도 갱신한다.
 - `skyScene`: 씬이 `setSkybox`로 넘긴 큐브맵을 `background`로만 가진 장면. 없으면 그리지 않는다. 메인 패스에서 가장 먼저 그린다 (Sponza 하늘).

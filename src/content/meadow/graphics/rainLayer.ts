@@ -12,8 +12,8 @@ import {
 } from 'three';
 import rainVert from '../shaders/rain.vert?raw';
 import rainFrag from '../shaders/rain.frag?raw';
-import type { CameraView, Environment } from '../../../engine/frame';
-import type { RenderLayer } from '../../../engine/render/graphics';
+import type { CameraView, Environment } from '../../../runtime/frame';
+import type { RenderLayer } from '../../../runtime/render/graphics';
 import { RAIN, rainVelocity } from '../objects/rain';
 import type { WindFrame } from '../objects/wind';
 

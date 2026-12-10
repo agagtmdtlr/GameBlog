@@ -44,7 +44,7 @@ export function contentsToRefresh(files, folders, { before, after, idOf }) {
     const [type, folder] = area.split(':');
     if (type !== 'content') return [];
     const id = idOf(type, folder);
-    const now = updatedOf(after, 'scene', id);
-    return now !== undefined && now === updatedOf(before, 'scene', id) ? [{ folder, id }] : [];
+    const now = updatedOf(after, 'content', id);
+    return now !== undefined && now === updatedOf(before, 'content', id) ? [{ folder, id }] : [];
   });
 }

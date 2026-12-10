@@ -6,28 +6,28 @@
       "added": "2026-11-25",
       "updated": "2026-12-02T19:15",
       "preview": { "image": "preview/meadow" },
-      "open": { "scene": "meadow" }
+      "open": { "content": "meadow" }
     },
     {
       "title": "구체 들판",
       "added": "2026-12-04",
       "updated": "2026-12-05T09:45",
       "preview": { "image": "preview/spheres" },
-      "open": { "scene": "spheres" }
+      "open": { "content": "spheres" }
     },
     {
       "title": "Sponza",
       "added": "2026-12-05",
       "updated": "2026-12-05T09:17",
       "preview": { "image": "preview/sponza" },
-      "open": { "scene": "sponza" }
+      "open": { "content": "sponza" }
     },
     {
       "title": "홀로그램 들판",
       "added": "2026-12-05",
       "updated": "2026-12-05T10:46",
       "preview": { "image": "preview/holo" },
-      "open": { "scene": "holo" }
+      "open": { "content": "holo" }
     }
   ]
 }

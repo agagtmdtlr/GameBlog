@@ -1,6 +1,6 @@
 # Sponza 씬 분석
 
-그래픽스 데모로 널리 쓰이는 Crytek Sponza 아트리움을 PBR로 그리고 자유 카메라로 둘러보는 씬(`src/content/sponza/`, `?scene=sponza`)이다 (2026-12-04 사용자 요청).
+그래픽스 데모로 널리 쓰이는 Crytek Sponza 아트리움을 PBR로 그리고 자유 카메라로 둘러보는 씬(`src/content/sponza/`, `?content=sponza`)이다 (2026-12-04 사용자 요청).
 
 - **규칙:** [rules/world.md](../rules/world.md), [rules/shading.md](../rules/shading.md), [rules/assets.md](../rules/assets.md)
 - **색인:** [docs/README.md](../README.md)

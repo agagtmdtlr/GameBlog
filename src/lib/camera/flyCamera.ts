@@ -1,4 +1,4 @@
-import type { CameraView } from '../../engine/frame';
+import type { CameraView } from '../../runtime/frame';
 import { add, clamp, cross, lerp, normalize, scale, type Vec3 } from '../math/math';
 
 /** 날아다니는 카메라 값. 씬마다 `FlyCamera`의 두 번째 인자로 바꿀 수 있다. */

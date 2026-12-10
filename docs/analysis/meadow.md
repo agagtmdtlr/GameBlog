@@ -1,6 +1,6 @@
 # 바람 부는 초원 씬 분석
 
-언덕진 넓은 분지를 빽빽한 잔디가 덮고, 바람 물결이 잔디를 눕히며, 땅이 바다처럼 너울지는 비 오는 흐린 날의 지형 씬(`src/content/meadow/`, `?scene=meadow`)이다. 1인칭 캠코더 화면으로 본다. 콘텐츠 하나에 딸린 문서라 짧게 둔다: 값은 대부분 튜닝(편집기)에 있고, 바꿔 온 과정과 브라우저 확인 기록은 git 기록에 있다.
+언덕진 넓은 분지를 빽빽한 잔디가 덮고, 바람 물결이 잔디를 눕히며, 땅이 바다처럼 너울지는 비 오는 흐린 날의 지형 씬(`src/content/meadow/`, `?content=meadow`)이다. 1인칭 캠코더 화면으로 본다. 콘텐츠 하나에 딸린 문서라 짧게 둔다: 값은 대부분 튜닝(편집기)에 있고, 바꿔 온 과정과 브라우저 확인 기록은 git 기록에 있다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "컨셉", "구조", [rules/threejs.md](../rules/threejs.md)
 - **함께 쓰는 계층:** 씬 정의 [architecture.md](architecture.md), 스크린 패스 [screenPass.md](screenPass.md), 편집기 [tuningEditor.md](tuningEditor.md)
@@ -8,7 +8,7 @@
 
 ## 고칠 곳
 
-보이는 값(색, 세기, 거리, 크기)은 거의 모두 튜닝이다: 개발 서버 `?scene=meadow&edit`에서 바꿔 저장하면 `tuning.json`에 들어가고, 페이지(셰이더 11장)·범위는 `tuning.ts`에 있다. 튜닝이 아닌 모양·배치 상수는 아래 파일이다 (경로는 `src/content/meadow/` 기준).
+보이는 값(색, 세기, 거리, 크기)은 거의 모두 튜닝이다: 개발 서버 `?content=meadow&edit`에서 바꿔 저장하면 `tuning.json`에 들어가고, 페이지(셰이더 11장)·범위는 `tuning.ts`에 있다. 튜닝이 아닌 모양·배치 상수는 아래 파일이다 (경로는 `src/content/meadow/` 기준).
 
 | 하고 싶은 것 | 파일·상수 |
 |---|---|

@@ -11,7 +11,7 @@
 그래픽스 작업을 글이 아니라 직접 플레이하는 공간으로 보여 주는 개인 사이트다. 내용은 그래픽과 플레이로만 전달한다 ([rules/world.md](rules/world.md)).
 
 - **메인 페이지:** 책상 위 휴대용 게임기 3D 모델의 액정에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([analysis/home.md](analysis/home.md)).
-- **3D 씬 (`?scene=`):** 잔디가 바람에 눕는 초원 씬([analysis/meadow.md](analysis/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판 씬([analysis/spheres.md](analysis/spheres.md)), Crytek Sponza 아트리움을 PBR로 둘러보는 Sponza 씬([analysis/sponza.md](analysis/sponza.md)).
+- **3D 씬 (`?content=`):** 잔디가 바람에 눕는 초원 씬([analysis/meadow.md](analysis/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판 씬([analysis/spheres.md](analysis/spheres.md)), Crytek Sponza 아트리움을 PBR로 둘러보는 Sponza 씬([analysis/sponza.md](analysis/sponza.md)).
 - **미니 게임:** 지금은 없다. 숨겨 두었던 행성 씬과 미니 게임 다섯은 2026-12-09에 지웠고 ([analysis/removedContents.md](analysis/removedContents.md)), 빈 미니 게임 계층(`?game=`)은 2026-12-10에 걷었다. 콘텐츠를 실행 틀 하나와 모듈 조합으로 합치는 계획은 [plans/contentRuntime.md](plans/contentRuntime.md)에 있다.
 - **지원 환경:** PC 브라우저 우선, 모바일은 터치로 플레이 ([analysis/input.md](analysis/input.md)). WebGL2가 없으면 안내 화면.
 
@@ -48,8 +48,8 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 
 | 자리 | 내용 |
 |---|---|
-| `src/main.ts` | 진입점: `?scene=`이면 엔진과 씬, 없으면 메인 페이지. 편집기를 붙인다 |
-| `src/engine/` | 코어 엔진(실행 틀): 프레임 고리, 놀이 상태, 입력, 물리, three.js 렌더러(배경·층·후처리). 어떤 씬이 있는지 모른다 |
+| `src/main.ts` | 진입점: `?content=`이면 엔진과 씬, 없으면 메인 페이지. 편집기를 붙인다 |
+| `src/runtime/` | 코어 엔진(실행 틀): 프레임 고리, 놀이 상태, 입력, 물리, three.js 렌더러(배경·층·후처리). 어떤 씬이 있는지 모른다 |
 | `src/content/` | 씬: `meadow/`, `spheres/`, `sponza/`, 여러 씬이 쓰는 `common/`(캐릭터 [analysis/character.md](analysis/character.md), 카메라, 텔레비전 모양) |
 | `src/home/` | 메인 페이지 ([analysis/home.md](analysis/home.md)) |
 | `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)) |
@@ -67,13 +67,13 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
 | 콘텐츠 폴더 이름 (`meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
-| `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `engine/`, `lib/`, `home/`, `editor/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
+| `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `runtime/`, `lib/`, `home/`, `editor/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
 | `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs` (문서 색인 길이, 문서 크기, 링크) | `test:only`가 늘 함께 돌린다 |
 
 - 프로젝트 목록은 `tools/test/projects.mjs`가 `src/content/`의 폴더(`common` 빼고)에서 만든다. 콘텐츠 폴더를 더하면 프로젝트도 저절로 생긴다.
 - `npm run test:only`는 이름을 여러 개 받고, 모르는 이름이면 목록을 보여 주고 실패한다 (Vitest만으로는 오타가 `layers`만 돌고 통과해 버린다).
-- 렌더러, 입력, UI, `engine/app.ts`, 씬 정의와 그래픽 등록(`graphics/`)은 단위 테스트가 없다. 렌더링이 바뀌면 브라우저로 본다 ([rules/world.md](rules/world.md)의 "완료 조건").
+- 렌더러, 입력, UI, `runtime/app.ts`, 씬 정의와 그래픽 등록(`graphics/`)은 단위 테스트가 없다. 렌더링이 바뀌면 브라우저로 본다 ([rules/world.md](rules/world.md)의 "완료 조건").
 
 ## 공용 한계
 

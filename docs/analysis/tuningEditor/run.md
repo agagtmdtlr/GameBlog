@@ -19,7 +19,7 @@ npm run edit -- meadow --topic meadow-grass  # 원래 폴더: feature/meadow-gra
 npm run edit -- snake                        # 작업 워크트리: 미리 보기 자리(25180)를 받아 그 워크트리 서버로
 ```
 
-- 콘텐츠 이름은 `src/home/contents.json`의 `open.scene`이다. 안 주면 터미널에서는 번호 메뉴로 고르고 (`tools/dev/menu.mjs`), 터미널이 아니면 메인 페이지(`?edit`)다. 원래 폴더에서 `--topic`·`--view` 없이 터미널이 아니면 보기만이다. 틀리면 고를 수 있는 이름을 보이고 멈춘다.
+- 콘텐츠 이름은 `src/home/contents.json`의 `open.content`이다. 안 주면 터미널에서는 번호 메뉴로 고르고 (`tools/dev/menu.mjs`), 터미널이 아니면 메인 페이지(`?edit`)다. 원래 폴더에서 `--topic`·`--view` 없이 터미널이 아니면 보기만이다. 틀리면 고를 수 있는 이름을 보이고 멈춘다.
 - 서버가 이미 떠 있으면 새로 띄우지 않고 주소만 연다. `--no-open`이면 브라우저를 열지 않고 주소만 찍는다 (앱 세션은 이것 뒤 브라우저 창에서 연다).
 - 미리 보기 자리를 다른 브랜치가 쓰면 기다리는 번호를 보이고 멈춘다 (조금 뒤 다시).
 - 작업 워크트리 서버를 띄우기 전에 최신 main을 받는다. 편집기 저장 파일만 바뀌었으면 그 경로를 커밋하고 받고, 다른 변경·충돌·이미 뜬 서버면 받지 않고 알린다 ([environments.md](../environments.md) "이어서 열 때 최신 main 받기").
@@ -46,13 +46,13 @@ npm run task:preview                         # 미리 보기 자리 (포트 2518
 
 | 콘텐츠 | 주소 |
 |---|---|
-| 바람 부는 초원 | `http://localhost:25173/?scene=meadow&edit` |
-| 구체 들판 | `http://localhost:25173/?scene=spheres&edit` |
-| 홀로그램 들판 | `http://localhost:25173/?scene=holo&edit` |
-| Sponza | `http://localhost:25173/?scene=sponza&edit` |
+| 바람 부는 초원 | `http://localhost:25173/?content=meadow&edit` |
+| 구체 들판 | `http://localhost:25173/?content=spheres&edit` |
+| 홀로그램 들판 | `http://localhost:25173/?content=holo&edit` |
+| Sponza | `http://localhost:25173/?content=sponza&edit` |
 | 메인 페이지 (게임기 보기의 후처리 순서·피사계 심도·빛줄기) | `http://localhost:25173/?edit` |
 
-- 특정 셰이더 페이지부터 열려면 `&shader=<페이지 id>`를 더한다 (예: `?scene=meadow&edit&shader=grass`). 넘기다 보면 주소에 저절로 붙으므로, 다시 불러와도 보던 페이지가 뜬다.
+- 특정 셰이더 페이지부터 열려면 `&shader=<페이지 id>`를 더한다 (예: `?content=meadow&edit&shader=grass`). 넘기다 보면 주소에 저절로 붙으므로, 다시 불러와도 보던 페이지가 뜬다.
 - 오브젝트 모드로 열려면 `&mode=objects`, 고른 것까지는 `&object=<id>`를 더한다 (예: `?edit&mode=objects&object=magazine`). 이것도 주소에 저절로 붙는다.
 - 메인 화면(주소에 아무것도 없음)에는 편집기가 붙지 않는다 (`main.ts`가 씬·미니 게임을 연 뒤에만 불러온다). 2048은 셰이더가 없어 설정 버튼이 숨고, `&edit`로 열면 "페이지 없음"만 보인다.
 
@@ -66,7 +66,7 @@ npm run task:preview                         # 미리 보기 자리 (포트 2518
 
 | 증상 | 까닭과 할 일 |
 |---|---|
-| `&edit`를 붙여도 패널이 안 뜬다 | 주소에 `?scene=`이 있는지 본다. 메인 페이지는 `?edit`이고, 페이지는 게임기 보기에만 있다 (카드 목록·코믹 프레임에서는 ⚙가 숨고 패널은 "페이지가 아직 없다"고 한다) |
+| `&edit`를 붙여도 패널이 안 뜬다 | 주소에 `?content=`이 있는지 본다. 메인 페이지는 `?edit`이고, 페이지는 게임기 보기에만 있다 (카드 목록·코믹 프레임에서는 ⚙가 숨고 패널은 "페이지가 아직 없다"고 한다) |
 | ⚙가 없고 `&edit`도 안 먹는다 | 배포 사이트나 `npm run preview`(배포 빌드)로 열었다. 편집기는 개발 서버 전용이다. `npm run dev`(또는 미리 보기 자리)로 띄운 주소로 연다 |
 | `` ` `` 키가 안 먹는다 | 글 입력칸에 포커스가 있다. 화면을 한 번 누르고 다시 누르거나 `&edit`로 연다 |
 | "페이지 없음" | 튜닝이 없는 콘텐츠(2048)이거나 주소의 id가 틀렸다. id는 위 표대로 쓴다 (타워 뱀은 `tower-snake`) |

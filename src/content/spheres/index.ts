@@ -1,7 +1,7 @@
-import type { Environment } from '../../engine/frame';
-import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../engine/content';
-import { WalkFlyControls } from '../../engine/controls/walkFlyControls';
-import { PlayScreen } from '../../engine/ui/playScreen';
+import type { Environment } from '../../runtime/frame';
+import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
+import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
+import { PlayScreen } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import { DebugPanel } from './graphics/debugPanel';
 import { ShapeLayer } from './graphics/shapeLayer';

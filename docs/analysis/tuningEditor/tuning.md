@@ -14,9 +14,9 @@
 - **적용 방식 `apply`:** `live`(기본, 값만 바꾸면 다음 프레임에 보임), `rebuild`(손을 뗄 때 넣음, 콘텐츠가 바뀜 알림으로 다시 만든다), `reload`(지오메트리·상태에 구워 넣어 다시 불러와야 보이는 값).
 - **값 객체:** `TUNING.values.<페이지>.<키>`. 배열 값은 늘 같은 배열 객체를 고쳐 쓰므로, uniform이나 재질이 그 배열을 쥐고 있으면 따로 옮기지 않아도 바뀐다. 숫자 값은 `TUNING.uniform(페이지, 키)`가 돌려주는 `{ value }`를 uniform으로 넘기면 따라간다.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 문제가 있으면 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 비어 있기를 기대한다.
-- **등록부:** `defineTuning(content, file, pages, saved)`의 `content`는 주소의 `?scene=` 값과 같아야 편집기가 찾는다 (예: 홀로그램 들판은 `holo`). 메인 페이지는 `main.ts`가 `installEditor('home')`으로 id를 넘기고, 게임기 보기를 그릴 때(`home/handheld/tuning.ts`) 등록된다 (2026-12-02 사용자 결정. 배포 메인 페이지에도 ⚙가 생긴다). 같은 id로 다시 만들면(모듈 다시 불러오기) 바꾼다. `content/index.ts`가 모든 씬을 불러오므로 열지 않은 씬의 튜닝도 등록부에 있을 수 있다.
+- **등록부:** `defineTuning(content, file, pages, saved)`의 `content`는 주소의 `?content=` 값과 같아야 편집기가 찾는다 (예: 홀로그램 들판은 `holo`). 메인 페이지는 `main.ts`가 `installEditor('home')`으로 id를 넘기고, 게임기 보기를 그릴 때(`home/handheld/tuning.ts`) 등록된다 (2026-12-02 사용자 결정. 배포 메인 페이지에도 ⚙가 생긴다). 같은 id로 다시 만들면(모듈 다시 불러오기) 바꾼다. `content/index.ts`가 모든 씬을 불러오므로 열지 않은 씬의 튜닝도 등록부에 있을 수 있다.
 - **쓰이는 셰이더 표시:** `setActive(페이지, false)`면 편집기가 그 페이지를 흐리게(`(꺼짐)`) 보인다 (비가 그친 동안의 비 따위).
-- `lib/`이므로 `engine/`, `content/`, `home/`을 가져오지 않는다.
+- `lib/`이므로 `runtime/`, `content/`, `home/`을 가져오지 않는다.
 
 ## 콘텐츠가 값을 읽는 방식
 

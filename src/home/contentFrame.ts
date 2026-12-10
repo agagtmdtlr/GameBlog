@@ -1,4 +1,4 @@
-import { CONTENT_FRAME_CLASS, HOME_MESSAGE, isContentUrl, isSamePage, plainLinkClick } from '../lib/contentFrame';
+import { CONTENT_FRAME_CLASS, HOME_MESSAGE, homeHrefOf, isContentUrl, isSamePage, plainLinkClick } from '../lib/contentFrame';
 
 /** 콘텐츠 틀이 열리고 닫힐 때 메인 페이지 보기에 알리는 곳 */
 export interface ContentFrameHost {
@@ -8,12 +8,9 @@ export interface ContentFrameHost {
   resume(): void;
 }
 
-/** 주소에서 콘텐츠 쿼리(`scene`, 걷은 미니 게임의 옛 `game`)를 뺀 메인 페이지 주소 */
+/** 주소에서 콘텐츠 쿼리(`content`, 옛 `scene`·`game`)를 뺀 메인 페이지 주소 */
 function homeHref(): string {
-  const url = new URL(location.href);
-  url.searchParams.delete('scene');
-  url.searchParams.delete('game');
-  return url.pathname + url.search + url.hash;
+  return homeHrefOf(location.href);
 }
 
 /**

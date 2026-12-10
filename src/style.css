@@ -504,7 +504,7 @@ a.comic-cut.is-youtube::after {
   transform: rotate(180deg);
 }
 
-.arc-card.is-scene .arc-card-mark svg,
+.arc-card.is-content .arc-card-mark svg,
 .arc-card.is-url .arc-card-mark svg {
   fill: none;
 }

@@ -12,8 +12,8 @@ import {
 import giantVert from '../shaders/giant.vert?raw';
 import giantFrag from '../shaders/giant.frag?raw';
 import { resolveShading } from '../../../lib/shading';
-import type { CameraView, Environment } from '../../../engine/frame';
-import type { RenderLayer } from '../../../engine/render/graphics';
+import type { CameraView, Environment } from '../../../runtime/frame';
+import type { RenderLayer } from '../../../runtime/render/graphics';
 import type { GiantSegment } from '../objects/giants';
 import { TUNED } from '../tuning';
 
