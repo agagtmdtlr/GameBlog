@@ -22,7 +22,7 @@ import { windowLightMask } from './windowLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
- * 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 게임기 왼쪽 아래 한 자리(`CLOCK.spot`)에 두고,
+ * 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 자리는 배치 파일 `layout.json`의 `clock`이고(편집기에서 옮긴다),
  * 보는 사람의 기기 시각을 보인다. 숫자 창은 피사계 심도가 선명하게 둔다 (`screenPasses.ts`의 `keepSharp`).
  * 80년대 LED 탁상 시계 꼴이다: 앞면이 뒤로 비스듬히 누운 짙은 쐐기꼴 몸체, 앞면 검은 광택 판 위 연기빛 아크릴 창 안에
  * 빨간 7세그먼트 숫자 넷(24시간 `HH:MM`)과 1초마다 깜빡이는 콜론, 위에 알람 끄는 막대 버튼. 숫자 빛이 앞 책상에 붉게 번진다.
@@ -32,13 +32,6 @@ import { SUN_SHADOW } from './sunShadow';
  * 자리: 그룹 원점은 시계 바닥 앞 가장자리 가운데, x는 오른쪽, y는 뒤(사용자에게서 멀어지는 쪽), z는 위다.
  */
 export const CLOCK = {
-  /**
-   * 놓는 자리 (2026-12-06 사용자 요청으로 하나로 고정): 게임기 가운데 기준 책상(바닥) 위 눕힌 판의 x·y, 돌린 각(시계 반대, 앞면이 화면 가운데 쪽을 보게), 크기 배율,
-   * 곁에 둔 물컵(`deskGlass.ts`, 2026-12-03 사용자 요청)의 자리 `glass`(시계 좌표, 배율 전. 시계와 함께 돌고 커진다).
-   * 게임기 왼쪽 아래(컵은 시계 뒤 조금 왼쪽)이고, 화면 크기·방향이 바뀌어도 옮기지 않는다. 좁거나 세로인 화면에서는 가장자리에 걸치거나 안 보여도 된다.
-   * 전에는 화면 크기마다 후보 여럿 가운데 시계·컵이 보이는 자리를 골랐는데, 휴대폰을 돌리면 시계·컵이 다른 자리로 뛰어 뺐다.
-   */
-  spot: { x: -1.02, y: -0.84, turn: 0.32, scale: 0.9, glass: { x: -0.4, y: 0.95 } },
   /** 몸체 크기: 너비 8cm, 깊이 5cm, 높이 3.4cm */
   width: 0.89,
   depth: 0.56,
@@ -260,11 +253,8 @@ export interface DeskClock {
   update(time: Date, blink: boolean): boolean;
 }
 
-/**
- * 책상 위 디지털 탁상 시계. 바닥 판 위(눕힌 판 좌표, z 위)에 놓는다.
- * `cup`(곁에 둔 물컵, 원점이 바닥 가운데)을 주면 시계 그룹에 넣어 `CLOCK.spot.glass`에 세운다.
- */
-export function createDeskClock(floorZ: number, cup?: { readonly object: Object3D }): DeskClock {
+/** 책상 위 디지털 탁상 시계. 바닥 판 위(눕힌 판 좌표, z 위)에 놓고, 자리는 부르는 쪽이 정한다 (`placeOnDesk`). */
+export function createDeskClock(floorZ: number): DeskClock {
   const { width, depth, height, lean, colors } = CLOCK;
   const group = new Group();
   group.name = 'clock';
@@ -344,16 +334,6 @@ export function createDeskClock(floorZ: number, cup?: { readonly object: Object3
     return true;
   };
   update(new Date(), true);
-
-  // 물컵은 시계 그룹에 들어가 시계와 함께 한 자리에 선다.
-  if (cup) group.add(cup.object);
-
-  const { spot } = CLOCK;
-  group.position.x = spot.x;
-  group.position.y = spot.y;
-  group.rotation.z = spot.turn;
-  group.scale.setScalar(spot.scale);
-  cup?.object.position.set(spot.glass.x, spot.glass.y, 0);
 
   return { group, display, update };
 }

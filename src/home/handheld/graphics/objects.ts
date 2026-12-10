@@ -89,7 +89,6 @@ export function createLayoutScene(): LayoutSceneView {
   };
   const paintAll = () => {
     paint(desk.model.root, REFERENCE_COLOR);
-    paint(desk.clock.group, REFERENCE_COLOR);
     paint(desk.desk, DESK_COLOR);
     for (const { kind, instance } of desk.deskObjects) paint(deskGroup(instance), PROP_COLORS[kind] ?? REFERENCE_COLOR);
   };
@@ -120,7 +119,7 @@ export function createLayoutScene(): LayoutSceneView {
     follow(redraw, reframe) {
       const stopObjects = desk.follow();
       const stopTuning = HOME_TUNING.onChange((change) => {
-        if (change.page === 'camera') reframe();
+        if (change.page === 'camera' || (change.page === 'objects' && change.key === 'handheld')) reframe();
         // 디스크 무더기는 다시 쌓으면 새 메시가 생긴다
         paintAll();
         redraw();
