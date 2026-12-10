@@ -7,6 +7,16 @@
       "bytes": 43480,
       "kind": "model"
     },
+    "handheld/disc-galaxy2": {
+      "file": "b5cd9569450dd821bb9766518a747a6899a5af98bc4d940edc490000f606deb1.jpg",
+      "bytes": 83886,
+      "kind": "texture"
+    },
+    "handheld/disc-paper": {
+      "file": "1b197865eb4f7c76f527b32dda931e4637ab6364dbcea79b06930e6e22db40d2.jpg",
+      "bytes": 62795,
+      "kind": "texture"
+    },
     "handheld/earphones": {
       "file": "5abf36fc7503e82b1c558a501a30812e1ff0e11fd46726dc4eb392c52b98780d.glb",
       "bytes": 960728,

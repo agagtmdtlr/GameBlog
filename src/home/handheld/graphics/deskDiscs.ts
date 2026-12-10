@@ -12,6 +12,7 @@ import {
   Vector3,
   type ShaderMaterial,
 } from 'three';
+import { assetUrl } from '../../../lib/assets/assetUrl';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { MAGAZINE } from './deskMagazine';
@@ -28,6 +29,8 @@ import { SUN_SHADOW } from './sunShadow';
  * 쌓인 자리는 `dropPile`이 차례로 떨어뜨려 구한다 (아래 물건에 일부만 걸치면 기울어 기댄다). 잡지와 게임기 몸체도 받침으로 친다.
  * 케이스는 CD 주얼 케이스(검은 받침, 표지 인쇄지, 왼쪽 경첩), 디스크는 가운데 구멍이 뚫린 원판(인쇄 라벨 면 또는 은빛 기록 면)이다.
  * 표지·라벨은 캔버스로 그린 이 블로그만의 그림이다. 실제 게임·회사의 이름·로고·캐릭터는 쓰지 않고, 글자는 읽히지 않는 막대로 그린다.
+ * 다만 라벨이 위로 보이는 디스크 몇 장은 실제 게임 디스크 라벨 사진(`photo`, 리소스)을 입힌다 (2026-12-10 사용자 요청).
+ * 사진은 남의 저작물이라 `src/home/credits.ts`에 저작권 표시를 함께 둔다. 사진을 불러오기 전과 못 불러왔을 때는 그린 라벨이 보인다.
  *
  * 단위: 월드 1 = 9cm (게임기 몸체 너비). 자리는 게임기 가운데 기준 눕힌 판의 x·y다.
  */
@@ -53,7 +56,12 @@ export const DISCS = {
 /** 디스크 그림 종류: 표지 무늬 */
 type Art = 'space' | 'racer' | 'castle' | 'blocks' | 'meadow';
 
-type PieceKind = { readonly kind: 'case'; readonly art: Art } | { readonly kind: 'disc'; readonly art: Art; readonly face: 'label' | 'data' };
+type PieceKind =
+  | { readonly kind: 'case'; readonly art: Art }
+  | { readonly kind: 'disc'; readonly art: Art; readonly face: 'label' | 'data'; readonly photo?: DiscPhoto };
+
+/** 라벨 면에 입히는 실제 디스크 라벨 사진 (리소스 이름). 정사각 그림의 내접원이 디스크 면이다 */
+type DiscPhoto = 'handheld/disc-galaxy2' | 'handheld/disc-paper';
 
 /**
  * 떨어뜨린 차례대로 (먼저 놓인 것이 아래). 자리는 무더기 가운데 기준 x·y, 돌린 각.
@@ -65,8 +73,8 @@ const PIECES: readonly (PieceKind & { readonly x: number; readonly y: number; re
   { kind: 'case', art: 'meadow', x: 0.45, y: -1.25, turn: -0.9 },
   { kind: 'disc', art: 'castle', face: 'data', x: -0.3, y: -0.3, turn: 0 },
   { kind: 'case', art: 'space', x: 0.6, y: -0.05, turn: 1.1 },
-  { kind: 'disc', art: 'space', face: 'label', x: -0.35, y: 0.45, turn: 2.1 },
-  { kind: 'disc', art: 'racer', face: 'label', x: 0.45, y: 0.9, turn: 0.9 },
+  { kind: 'disc', art: 'space', face: 'label', photo: 'handheld/disc-galaxy2', x: -0.35, y: 0.45, turn: 2.1 },
+  { kind: 'disc', art: 'racer', face: 'label', photo: 'handheld/disc-paper', x: 0.45, y: 0.9, turn: 0.9 },
 ];
 
 function shapeOf(piece: PieceKind): PileShape {
@@ -357,6 +365,28 @@ function drawDataSide(size: number): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * 라벨 캔버스를 사진으로 다시 칠한다 (텍스처는 그대로 두고 `needsUpdate`만 켠다). 못 불러오면 그린 라벨을 둔다.
+ * R2는 다른 출처라 픽셀을 캔버스에 그리려면 `crossOrigin`이 있어야 한다 (rules/assets.md).
+ */
+function paintPhoto(texture: CanvasTexture, photo: DiscPhoto): Promise<void> {
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.src = assetUrl(photo);
+  return image
+    .decode()
+    .then(() => {
+      const canvas = texture.image as HTMLCanvasElement;
+      const g = canvas.getContext('2d')!;
+      const size = canvas.width;
+      g.drawImage(image, 0, 0, size, size);
+      texture.needsUpdate = true;
+    })
+    .catch((error: unknown) => {
+      console.warn('디스크 라벨 사진을 불러오지 못했다', photo, error);
+    });
+}
+
 // ---------------------------------------------------------------- 모양
 
 function pbr(options: {
@@ -417,8 +447,8 @@ function createCase(art: Art): Group {
   return group;
 }
 
-/** 알맹이 디스크 하나 (바닥 가운데가 원점, 위 +z). `face`는 위로 보이는 면 */
-function createDisc(art: Art, face: 'label' | 'data'): Group {
+/** 알맹이 디스크 하나 (바닥 가운데가 원점, 위 +z). `face`는 위로 보이는 면. 사진을 다 칠하면 `loaded`가 풀린다 */
+function createDisc(art: Art, face: 'label' | 'data', photo?: DiscPhoto): { group: Group; loaded: Promise<void> } {
   const { discRadius: r, discThickness: t, holeRadius: hole, hubRadius: hub } = DISCS;
   const group = new Group();
   const segments = 96;
@@ -433,10 +463,9 @@ function createDisc(art: Art, face: 'label' | 'data'): Group {
   // 위·아래 면: 구멍 뚫린 고리. 투명 허브는 옅은 회색 플라스틱
   const silver = pbr({ map: texture(drawDataSide(DISCS.pixels)), metallic: 0.35, roughness: 0.2 });
   const hubMaterial = pbr({ color: 0x9aa0a6, roughness: 0.2, opacity: 0.55 });
-  const top = new Mesh(
-    new RingGeometry(hub, r, segments, 1),
-    face === 'label' ? pbr({ map: texture(drawLabel(art, DISCS.pixels)), roughness: 0.45 }) : silver,
-  );
+  const label = face === 'label' ? texture(drawLabel(art, DISCS.pixels)) : undefined;
+  const loaded = label && photo ? paintPhoto(label, photo) : Promise.resolve();
+  const top = new Mesh(new RingGeometry(hub, r, segments, 1), label ? pbr({ map: label, roughness: 0.45 }) : silver);
   top.position.z = t;
   top.castShadow = true;
   group.add(top);
@@ -446,12 +475,14 @@ function createDisc(art: Art, face: 'label' | 'data'): Group {
   const bottom = new Mesh(new RingGeometry(hole, r, segments, 1), silver);
   bottom.rotation.x = Math.PI;
   group.add(bottom);
-  return group;
+  return { group, loaded };
 }
 
 /** 디스크 무더기 (책상 판 위 `floorZ`에 놓는다) */
 export interface DeskDiscs {
   readonly group: Group;
+  /** 라벨 사진을 다 칠했을 때 (못 불러와도 풀린다). 부르는 쪽이 다시 그린다 */
+  readonly loaded: Promise<void>;
   /** 무더기 가운데와 잡지·게임기 자리로 다시 떨어뜨려 쌓는다 (편집기에서 옮길 때). 메시는 그대로 두고 자리만 바꾼다 */
   place(center: DeskPlacement, magazine: DeskPlacement, handheld?: DeskPlacement): void;
 }
@@ -460,8 +491,15 @@ export function createDeskDiscs(floorZ: number): DeskDiscs {
   const root = new Group();
   root.name = 'discs';
   root.position.z = floorZ;
+  const loads: Promise<void>[] = [];
   const meshes = PIECES.map((piece) => {
-    const mesh = piece.kind === 'case' ? createCase(piece.art) : createDisc(piece.art, piece.face);
+    let mesh: Group;
+    if (piece.kind === 'case') mesh = createCase(piece.art);
+    else {
+      const disc = createDisc(piece.art, piece.face, piece.photo);
+      loads.push(disc.loaded);
+      mesh = disc.group;
+    }
     root.add(mesh);
     return mesh;
   });
@@ -480,5 +518,5 @@ export function createDeskDiscs(floorZ: number): DeskDiscs {
       mesh.position.set(pose.x, pose.y, pose.z);
     });
   };
-  return { group: root, place };
+  return { group: root, loaded: Promise.all(loads).then(() => undefined), place };
 }
