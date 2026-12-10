@@ -47,6 +47,14 @@ export const CREDITS: readonly Credit[] = [
     rights: '© 2007 Nintendo / Intelligent Systems',
     usedAs: 'handheld/disc-paper',
   },
+  // 책상 잡지 표지 사진 (2026-12-10 사용자 요청, `handheld/graphics/deskMagazine.ts`)
+  {
+    title: 'RETRO Videogame Magazine, Issue #3 cover (Hyper Light Drifter)',
+    url: 'https://i.pinimg.com/736x/62/07/b4/6207b432f97f6c432e0498b281388d04.jpg',
+    author: 'RETRO Magazine',
+    rights: '© RETRO Magazine (readretro.com); Hyper Light Drifter © Heart Machine',
+    usedAs: 'handheld/magazine-cover',
+  },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {

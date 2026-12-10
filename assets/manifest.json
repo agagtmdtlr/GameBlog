@@ -22,6 +22,11 @@
       "bytes": 960728,
       "kind": "model"
     },
+    "handheld/magazine-cover": {
+      "file": "35554dca36ad1b12d7d2b52b9c75686a3fa81177a1f73c6619e4d89263893d35.jpg",
+      "bytes": 175113,
+      "kind": "texture"
+    },
     "preview/holo": {
       "file": "85f5cc443e8e1e6aa7c1176bfba07d79a47f33fc800218b2177bd33fe0fa3da6.jpg",
       "bytes": 176185,
