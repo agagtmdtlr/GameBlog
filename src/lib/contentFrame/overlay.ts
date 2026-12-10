@@ -1,6 +1,6 @@
-import { CONTENT_FRAME_CLASS, HOME_MESSAGE, homeHrefOf, isContentUrl, isSamePage, plainLinkClick } from '../lib/contentFrame';
+import { CONTENT_FRAME_CLASS, HOME_MESSAGE, homeHrefOf, isContentUrl, isSamePage, plainLinkClick } from '.';
 
-/** 콘텐츠 틀이 열리고 닫힐 때 메인 페이지 보기에 알리는 곳 */
+/** 콘텐츠 틀이 열리고 닫힐 때 틀을 연 콘텐츠(메인 페이지)에 알리는 곳 */
 export interface ContentFrameHost {
   /** 틀이 화면을 덮었다: 그리기·영상·입력을 멈춘다 (리소스는 그대로 둔다). */
   suspend(): void;
@@ -19,7 +19,7 @@ function homeHref(): string {
  * 로딩 없이 바로 보인다. 콘텐츠의 메모리는 틀을 지울 때 브라우저가 문서째 비운다.
  * 주소창에는 콘텐츠 주소를 `pushState`로 남겨 뒤로 가기·앞으로 가기·주소 공유가 그대로 된다.
  */
-export function installContentFrame(host: ContentFrameHost): void {
+export function installContentFrame(host: ContentFrameHost): () => void {
   let frame: HTMLIFrameElement | null = null;
 
   const open = (href: string) => {
@@ -46,8 +46,8 @@ export function installContentFrame(host: ContentFrameHost): void {
     if (resume) host.resume();
   }
 
-  // 메인 페이지의 콘텐츠 링크 (게임기 화면·A 버튼, 숨긴 보기의 컷·카드)
-  document.addEventListener('click', (event) => {
+  // 메인 페이지의 콘텐츠 링크 (게임기 화면·A 버튼, 스크린 리더용 링크)
+  const onClick = (event: MouseEvent) => {
     const link = plainLinkClick(event);
     if (!link) return;
     const url = new URL(link.href);
@@ -55,10 +55,10 @@ export function installContentFrame(host: ContentFrameHost): void {
     event.preventDefault();
     history.pushState({ contentFrame: true }, '', url.href);
     open(url.href);
-  });
+  };
 
   // 틀 안의 "메인으로"
-  window.addEventListener('message', (event) => {
+  const onMessage = (event: MessageEvent) => {
     if (event.origin !== location.origin || !frame || event.source !== frame.contentWindow) return;
     if ((event.data as { type?: unknown } | null)?.type !== HOME_MESSAGE) return;
     if ((history.state as { contentFrame?: boolean } | null)?.contentFrame) {
@@ -67,11 +67,22 @@ export function installContentFrame(host: ContentFrameHost): void {
       history.replaceState(null, '', homeHref());
       close();
     }
-  });
+  };
 
   // 뒤로 가기·앞으로 가기
-  window.addEventListener('popstate', () => {
+  const onPopState = () => {
     if (isContentUrl(new URL(location.href))) open(location.href);
     else close();
-  });
+  };
+
+  document.addEventListener('click', onClick);
+  window.addEventListener('message', onMessage);
+  window.addEventListener('popstate', onPopState);
+  /** 틀을 닫고 이어 둔 것을 끊는다 (틀을 연 콘텐츠를 지울 때) */
+  return () => {
+    document.removeEventListener('click', onClick);
+    window.removeEventListener('message', onMessage);
+    window.removeEventListener('popstate', onPopState);
+    close(false);
+  };
 }

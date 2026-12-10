@@ -1,4 +1,4 @@
-import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { CAMERA_RULE, frameCamera, type CameraRule } from '../cameraLayout';
 import type { HandheldControl } from './handheldModel';
 import { createSceneEnvironment } from '../../../lib/shading';
@@ -38,6 +38,9 @@ export interface HandheldView {
    * 프레임이 넘어가지 않아 로딩 연출이 멈춘다). 멈춰도 이미 잡힌 한 장은 그린다.
    */
   setPaused(paused: boolean): void;
+  /** 프레임마다 실행 틀이 부른다 (`now`: ms). 움직일 것이 있을 때만 그린다 */
+  draw(now: number): void;
+  /** 입력·타이머를 끊고 장면을 지운다. 렌더러는 실행 틀의 것이라 그대로 둔다 (캔버스만 뗀다) */
   dispose(): void;
 }
 
@@ -53,9 +56,9 @@ const NOMINAL_CAMERA_DISTANCE = 4.6;
 /**
  * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
  * 움직일 것이 있을 때만 그린다 (떠다니는 먼지가 있어 움직임 줄이기를 켜지 않았으면 늘 그린다). 버튼·화면 누르기는 레이캐스트로 고른다.
+ * 렌더러는 실행 틀이 만든 것을 받는다 (`antialias: false`, `alpha: true`, 메인 페이지 콘텐츠의 `graphics`). 프레임은 실행 틀의 고리가 `draw`로 넘긴다.
  */
-export function createHandheldView(container: HTMLElement, options: HandheldViewOptions): HandheldView {
-  const renderer = new WebGLRenderer({ antialias: false, alpha: true });
+export function createHandheldView(container: HTMLElement, renderer: WebGLRenderer, options: HandheldViewOptions): HandheldView {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.domElement.className = 'handheld-canvas';
   container.append(renderer.domElement);
@@ -92,8 +95,8 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   ENVIRONMENT.maxLod.value = environment.maxLod;
   ENVIRONMENT.intensity.value = ENVIRONMENT_INTENSITY;
 
-  // 움직일 것이 있을 때만 그린다.
-  let frame = 0;
+  // 움직일 것이 있을 때만 그린다. `active`면 다음 `draw`에 한 장 그리고, 그때 아직 움직이면 다음 프레임도 그린다.
+  let active = false;
   let paused = false;
   let lastTime = 0;
   const focusOffset = new Vector3();
@@ -113,12 +116,12 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     drawSunShadow(renderer, scene);
     screenPasses.render(renderer, scene, camera, 1);
-    frame = moving && !paused ? requestAnimationFrame(tick) : 0;
+    active = moving && !paused;
   };
   const invalidate = () => {
-    if (frame || paused) return;
+    if (active || paused) return;
     lastTime = performance.now();
-    frame = requestAnimationFrame(tick);
+    active = true;
   };
 
   const outline = cameraBody.outline;
@@ -368,6 +371,9 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const flashTimers = new Set<number>();
 
   return {
+    draw(now) {
+      if (active) tick(now);
+    },
     setPaused(value) {
       paused = value;
       if (!paused) invalidate();
@@ -398,7 +404,7 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       stopTuning();
       stopEditing();
       window.clearTimeout(clockTimer);
-      cancelAnimationFrame(frame);
+      active = false;
       for (const timer of flashTimers) window.clearTimeout(timer);
       scene.traverse((object) => {
         if (object instanceof Mesh) {
@@ -418,7 +424,6 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
       environment.dispose();
       ENVIRONMENT.map.value = null;
       ENVIRONMENT.intensity.value = 0;
-      renderer.dispose();
       canvas.remove();
     },
   };

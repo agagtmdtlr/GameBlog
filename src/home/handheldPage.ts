@@ -1,14 +1,14 @@
+import { type LinkedContent, type LinkPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from '../lib/linkMap';
 import { createRansomCanvas } from '../lib/ransomText';
 import { storageKey } from '../lib/storage/namespace';
-import { clampIndex } from './cardArc';
-import { type CutContent, type CutPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from './comicContents';
+import { BootCover, NOISE_FRAME_MS, bootTarget, easeProgress, takeBootCover } from './bootCover';
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
-import type { HomeViewHandle } from './homePage';
 import { previewFileUrl } from './previewMedia';
-import { STATIC_GRAIN, dissolveStatic, drawLoading, drawStatic, signalCoverage } from './staticScreen';
+import type { Graphics } from '../runtime/render/graphics';
+import { signalCoverage } from './staticScreen';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
 const POSITION_KEY = storageKey('gameblog.handheldIndex');
@@ -19,22 +19,18 @@ const SLIDE_MS = 220;
 /** 영상 미리 보기를 다시 그리는 간격(ms). 옛 액정처럼 뚝뚝 끊겨 보인다. */
 const VIDEO_FRAME_MS = 110;
 
-/** 로딩 화면을 적어도 이만큼(ms) 보여 준다 (빨리 끝나도 글자와 막대가 한 번은 읽히게) */
-const BOOT_MIN_MS = 1200;
-/** 로딩 중 노이즈를 새로 뿌리는 간격(ms) */
-const NOISE_FRAME_MS = 50;
 /** 신호가 잡혀 그림이 자리 잡기까지(ms) */
 const SIGNAL_MS = 950;
 /** 진행 막대가 다 찬 뒤 신호가 잡히기 전까지 머무는 시간(ms) */
 const FULL_HOLD_MS = 180;
 
-/** 로딩 진행 몫: 3D 모델 0.5, 지금 콘텐츠 그림 0.4, 최소 시간 0.1 */
-function bootTarget(viewReady: boolean, pictureReady: boolean, elapsed: number): number {
-  return (viewReady ? 0.5 : 0) + (pictureReady ? 0.4 : 0) + 0.1 * Math.min(1, elapsed / BOOT_MIN_MS);
-}
-
 /** 화면 양옆에 그리는 넘기기 화살표 (오른쪽 화살표 모양. 왼쪽은 뒤집는다) */
 const ARROW_ROWS = ['#', '##', '###', '####', '#####', '####', '###', '##', '#'];
+
+/** 콘텐츠 번호를 목록 안으로 자른다. */
+function clampIndex(value: number, count: number): number {
+  return Math.min(Math.max(value, 0), Math.max(count - 1, 0));
+}
 
 function savedPosition(count: number): number {
   try {
@@ -54,7 +50,7 @@ function savePosition(index: number): void {
 }
 
 /** 미리 보기 원본(그림·영상)을 불러온다. 픽셀을 읽으므로 모두 CORS로 받는다 (리소스는 R2, 썸네일은 YouTube에 있다). */
-function loadSource(preview: CutPreview): Promise<HTMLImageElement | HTMLVideoElement> {
+function loadSource(preview: LinkPreview): Promise<HTMLImageElement | HTMLVideoElement> {
   return new Promise((resolve, reject) => {
     if (preview.kind === 'video') {
       const video = document.createElement('video');
@@ -121,14 +117,28 @@ function hiddenButton(label: string): HTMLButtonElement {
   return button;
 }
 
+/** 게임기 보기를 다루는 손잡이. 실행 틀의 프레임 고리가 `update`·`draw`를 부른다 (`home/index.ts`) */
+export interface HandheldHandle {
+  /** 프레임마다: 액정 넘기기와 신호가 잡히는 연출을 한 걸음 */
+  update(now: number): void;
+  /** 프레임마다: 움직인 것이 있으면 3D 장면을 그린다 */
+  draw(now: number): void;
+  /** 콘텐츠 틀이 덮었다: 그리기·영상·입력을 멈춘다 (리소스는 그대로 둔다) */
+  suspend(): void;
+  /** 콘텐츠 틀이 닫혔다: 다시 그린다 */
+  resume(): void;
+  dispose(): void;
+}
+
 /**
  * 메인 페이지의 휴대용 게임기 보기: three.js로 만든 게임기 3D 모델(`handheld/graphics/`)을 책상 위에 비스듬히 눕혀 두고,
  * 그 액정에 콘텐츠 미리 보기를 띄운다. 미리 보기는 액정 해상도(160 × 144)로 줄여 어두운 픽셀과 빈 픽셀로만 그린다.
  * 십자 버튼·B·화면 밀기·휠·화살표 키로 콘텐츠를 넘기고, 화면·A·START·Enter로 그 콘텐츠로 간다.
- * 3D 모델 코드는 이 보기를 열 때 따로 내려받는다. 돌려주는 함수를 부르면 입력·영상 갱신·렌더러를 멈춘다.
+ * 3D 모델 코드는 이 보기를 열 때 따로 내려받고, 실행 틀이 만든 렌더러(`webgl`)로 그린다.
+ * `webgl`이 없으면(WebGL2를 못 씀) 액정 그림만 평면으로 보여 준다.
  */
-export function showHandheld(root: HTMLElement): HomeViewHandle {
-  const contents: CutContent[] = newestFirst(loadContents(contentsData));
+export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): HandheldHandle {
+  const contents: LinkedContent[] = newestFirst(loadContents(contentsData));
   const count = contents.length;
 
   const stage = document.createElement('nav');
@@ -173,7 +183,8 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
   let view: HandheldView | null = null;
   let index = count > 0 ? savedPosition(count) : 0;
   let slide: { from: number; direction: number; startTime: number } | null = null;
-  let frame = 0;
+  /** 액정을 다시 칠할 것이 있다 (다음 프레임에 칠한다) */
+  let lcdDirty = false;
   let videoTimer = 0;
   let disposed = false;
   /** 콘텐츠 틀이 화면을 덮은 동안 (`suspend`~`resume`): 그리기·영상·입력을 멈춘다. */
@@ -182,48 +193,19 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
   // 화이트 노이즈로 덮고 가운데에 LOADING과 진행 막대를 띄운다. 다 되면 신호가 잡히며 노이즈가 걷히고 밑의 3D 장면이 나온다
   // (`staticScreen.ts`). 카메라는 처음부터 지금 구도에 있다.
   let booting = true;
-  const bootStart = performance.now();
+  // 노이즈 덮개: `main.ts`가 실행 틀을 받기 전에 먼저 띄운 것을 이어받는다 (`bootCover.ts`).
+  const cover = takeBootCover() ?? new BootCover();
+  const staticCanvas = cover.canvas;
+  const bootStart = cover.start;
   let bootTimer = 0;
-  /** 막대에 보이는 진행 몫 (목표를 천천히 따라간다) */
-  let bootShown = 0;
   /** 막대가 다 찬 때 */
   let bootFullAt = 0;
   /** 신호가 잡히기 시작한 때 (0이면 아직 로딩 중) */
   let signalStart = 0;
+  let signalTimer = 0;
   let viewSettled = false;
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // 노이즈 덮개: 알갱이 하나를 `STATIC_GRAIN` CSS 픽셀로 키워 보이게 줄인 캔버스
-  const staticCanvas = document.createElement('canvas');
-  staticCanvas.className = 'handheld-static';
-  staticCanvas.setAttribute('aria-hidden', 'true');
-  const staticContext = staticCanvas.getContext('2d');
-  let staticPixels: ImageData | null = null;
-  let staticFrame = 0;
-  let staticTimer = 0;
-  /**
-   * 노이즈 한 장을 그린다. 로딩 중(`coverage` 없음)이면 글자와 막대를 노이즈 속에 비치고,
-   * 신호가 잡히는 중이면 `coverage` 몫만 남기고 걷는다.
-   */
-  const paintStatic = (now: number, coverage?: number) => {
-    if (!staticContext) return;
-    const width = Math.max(1, Math.ceil(window.innerWidth / STATIC_GRAIN));
-    const height = Math.max(1, Math.ceil(window.innerHeight / STATIC_GRAIN));
-    if (!staticPixels || staticPixels.width !== width || staticPixels.height !== height) {
-      staticCanvas.width = width;
-      staticCanvas.height = height;
-      staticPixels = staticContext.createImageData(width, height);
-    }
-    const band = (now - bootStart) * 0.04;
-    drawStatic(staticPixels.data, width, height, Math.random, band);
-    if (coverage === undefined) {
-      // 글자 세기는 프레임마다 흔들고, 가끔은 거의 꺼져 신호가 잠깐 끊긴 듯 보인다.
-      const strength = Math.random() < 0.08 ? 0.15 : 0.45 + Math.random() * 0.4;
-      drawLoading(staticPixels.data, width, height, bootShown, Math.random, strength);
-    } else {
-      dissolveStatic(staticPixels.data, width, height, coverage, Math.random, band * 3);
-    }
-    staticContext.putImageData(staticPixels, 0, 0);
-  };
+  const paintStatic = (now: number, coverage?: number) => cover.paint(now, coverage);
 
   const setPixel = (mask: Uint8Array, x: number, y: number, dark: boolean) => {
     if (x >= 0 && x < LCD_WIDTH && y >= 0 && y < LCD_HEIGHT) mask[y * LCD_WIDTH + x] = dark ? 1 : 0;
@@ -280,12 +262,8 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
     view?.lcdChanged();
   };
 
-  const tick = (now: number) => {
-    paint(now);
-    frame = slide ? requestAnimationFrame(tick) : 0;
-  };
   const redraw = () => {
-    if (!frame) frame = requestAnimationFrame(tick);
+    lcdDirty = true;
   };
 
   /** 지금 화면이 영상이면 일정한 간격으로 장면을 다시 읽어 그린다. */
@@ -353,9 +331,9 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
     const now = performance.now();
     const pictureReady = count === 0 || masks.has(index);
     const target = bootTarget(viewSettled, pictureReady, now - bootStart);
-    bootShown = Math.min(target, bootShown + Math.max(0.004, (target - bootShown) * 0.18));
-    if (target >= 1 && bootShown >= 0.999) {
-      bootShown = 1;
+    cover.shown = easeProgress(cover.shown, target);
+    if (target >= 1 && cover.shown >= 0.999) {
+      cover.shown = 1;
       bootFullAt ||= now;
       if (now - bootFullAt >= FULL_HOLD_MS) {
         startSignal(now);
@@ -374,20 +352,20 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
       return;
     }
     signalStart = now;
-    const step = (time: number) => {
-      if (disposed) return;
-      const t = (time - signalStart) / SIGNAL_MS;
-      if (t >= 1) {
-        endSignal();
-        return;
-      }
-      paintStatic(time, signalCoverage(t));
-      staticFrame = requestAnimationFrame(step);
-    };
     staticCanvas.style.background = 'transparent';
-    staticFrame = requestAnimationFrame(step);
     // 프레임이 넘어가지 않는 기기에서도 덮개는 반드시 걷는다.
-    staticTimer = window.setTimeout(endSignal, SIGNAL_MS + 400);
+    signalTimer = window.setTimeout(endSignal, SIGNAL_MS + 400);
+  }
+
+  /** 신호가 잡히는 중이면 한 프레임: 노이즈를 걷는다 */
+  function stepSignal(time: number): void {
+    if (disposed || !signalStart) return;
+    const t = (time - signalStart) / SIGNAL_MS;
+    if (t >= 1) {
+      endSignal();
+      return;
+    }
+    paintStatic(time, signalCoverage(t));
   }
 
   /** 장면이 자리 잡았다: 덮개를 걷고 입력을 받는다. */
@@ -395,8 +373,7 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
     if (!booting) return;
     signalStart = 0;
     booting = false;
-    cancelAnimationFrame(staticFrame);
-    window.clearTimeout(staticTimer);
+    window.clearTimeout(signalTimer);
     staticCanvas.remove();
   }
 
@@ -502,7 +479,8 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
   void import('./handheld/graphics/handheldView')
     .then(({ createHandheldView }) => {
       if (disposed) return;
-      view = createHandheldView(stage, {
+      if (!webgl) throw new Error('WebGL2를 쓸 수 없습니다');
+      view = createHandheldView(stage, webgl, {
         lcdCanvas: lcd,
         titleCanvas,
         title: titleText,
@@ -555,7 +533,7 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
       return;
     }
     booting = true;
-    bootShown = 1;
+    cover.shown = 1;
     const now = performance.now();
     root.append(staticCanvas);
     paintStatic(now, signalCoverage(0));
@@ -567,14 +545,20 @@ export function showHandheld(root: HTMLElement): HomeViewHandle {
     window.removeEventListener('keydown', onKeyDown);
     window.clearInterval(videoTimer);
     window.clearInterval(bootTimer);
-    cancelAnimationFrame(staticFrame);
-    window.clearTimeout(staticTimer);
-    cancelAnimationFrame(frame);
-    frame = 0;
+    window.clearTimeout(signalTimer);
+    lcdDirty = false;
     view?.dispose();
     view = null;
     pauseVideos();
   };
 
-  return { dispose, suspend, resume };
+  const update = (now: number) => {
+    stepSignal(now);
+    if (!lcdDirty) return;
+    paint(now);
+    lcdDirty = slide !== null;
+  };
+  const draw = (now: number) => view?.draw(now);
+
+  return { update, draw, dispose, suspend, resume };
 }

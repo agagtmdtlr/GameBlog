@@ -1,6 +1,6 @@
 import type { FrameView } from './frame';
 import type { Input } from './input';
-import type { Graphics } from './render/graphics';
+import type { Graphics, GraphicsOptions } from './render/graphics';
 import type { PlaySession } from './session';
 
 /**
@@ -45,9 +45,14 @@ export interface ContentInstance {
   update(seconds: number, alpha: number): void;
   /**
    * 4. 이번 프레임을 그릴 카메라와 빛. 실행 틀이 등록된 층(`RenderLayer.update`)에 넘기고 그린다.
-   * 없으면 실행 틀이 그리지 않는다 (마지막 그림이 남는다).
+   * 없으면 실행 틀은 층을 그리지 않고 `draw`를 부른다.
    */
   render?(alpha: number): FrameView;
+  /**
+   * 4. `render`가 없는 콘텐츠: 프레임마다 부른다 (멈춘 동안에도). 콘텐츠가 제 장면을 `graphics.webgl`로 직접 그린다 (메인 페이지).
+   * 움직인 것이 없으면 그리지 않아도 된다: 캔버스에는 마지막 그림이 남는다 (계획서 "단계 3 전에 정한 것" 3번, 단계 6에서 정함).
+   */
+  draw?(): void;
   /** 콘텐츠를 떠날 때 부른다. 만든 모듈을 끊는다. `graphics`에 등록한 것은 실행 틀이 지운다 */
   dispose(): void;
   /** 개발 서버에서 `window.__content`에 더해 둘 값 */
@@ -58,5 +63,7 @@ export interface ContentInstance {
 export interface ContentDefinition {
   /** 콘텐츠 이름. 주소의 `?content=` 값이고, 등록부(`content/index.ts`)에서 겹치지 않는다 (테스트) */
   readonly id: string;
+  /** 바라는 렌더러 (없으면 기본값). 실행 틀이 처음 콘텐츠를 열 때 렌더러를 만들며 읽는다 */
+  readonly graphics?: GraphicsOptions;
   create(ctx: RuntimeContext): ContentInstance;
 }

@@ -1,16 +1,28 @@
 import type { ContentDefinition } from '../runtime/content';
-import { meadowContent } from './meadow';
-import { holoContent } from './spheres/holo';
-import { spheresContent } from './spheres';
-import { sponzaContent } from './sponza';
+
+type ContentLoader = () => Promise<ContentDefinition>;
 
 /**
- * 콘텐츠 층이 내놓는 콘텐츠 목록 (등록부). 새 콘텐츠는 `content/<id>/index.ts`에 `ContentDefinition`을 만들고 여기에 더한다.
- * 주소에 `?content=<id>`가 있으면 그 콘텐츠로 시작한다 (없으면 메인 페이지, `src/home/`). 첫째는 id를 찾지 못했을 때 쓴다.
+ * 콘텐츠 등록부: id마다 그 콘텐츠를 내려받는 함수. 연 콘텐츠의 코드만 내려받는다 (메인 페이지는 씬 코드를 받지 않는다).
+ * 새 콘텐츠는 `content/<id>/index.ts`에 `ContentDefinition`을 만들고 여기에 더한다. 키는 정의의 `id`와 같다 (테스트).
+ * 주소에 `?content=<id>`가 없으면 메인 페이지(`home`, 진입 콘텐츠, 폴더는 아직 `src/home/`)를 연다.
+ * 모르는 id는 `FALLBACK_CONTENT`로 연다.
  */
-export const CONTENTS: readonly ContentDefinition[] = [meadowContent, spheresContent, sponzaContent, holoContent];
+export const CONTENT_LOADERS: Readonly<Record<string, ContentLoader>> = {
+  home: () => import('../home').then((m) => m.homeContent),
+  meadow: () => import('./meadow').then((m) => m.meadowContent),
+  spheres: () => import('./spheres').then((m) => m.spheresContent),
+  sponza: () => import('./sponza').then((m) => m.sponzaContent),
+  holo: () => import('./spheres/holo').then((m) => m.holoContent),
+};
 
-/** `id`의 콘텐츠. 없으면 기본 콘텐츠 */
-export function findContent(id: string | null): ContentDefinition {
-  return CONTENTS.find((content) => content.id === id) ?? CONTENTS[0];
+/** 등록된 콘텐츠 id */
+export const CONTENT_IDS: readonly string[] = Object.keys(CONTENT_LOADERS);
+
+/** 모르는 id를 받았을 때 여는 콘텐츠 */
+export const FALLBACK_CONTENT = 'meadow';
+
+/** `id`의 콘텐츠를 내려받는다. 없으면 `FALLBACK_CONTENT` */
+export function loadContent(id: string): Promise<ContentDefinition> {
+  return (Object.hasOwn(CONTENT_LOADERS, id) ? CONTENT_LOADERS[id] : CONTENT_LOADERS[FALLBACK_CONTENT])();
 }

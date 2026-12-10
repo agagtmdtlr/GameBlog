@@ -48,7 +48,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 
 | 자리 | 내용 |
 |---|---|
-| `src/main.ts` | 진입점: `?content=`이면 엔진과 씬, 없으면 메인 페이지. 편집기를 붙인다 |
+| `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다 (없으면 진입 콘텐츠인 메인 페이지). 편집기를 붙인다 |
 | `src/runtime/` | 코어 엔진(실행 틀): 프레임 고리, 놀이 상태, 입력, 물리, three.js 렌더러(배경·층·후처리). 어떤 씬이 있는지 모른다 |
 | `src/content/` | 씬: `meadow/`, `spheres/`, `sponza/`, 여러 씬이 쓰는 `common/`(캐릭터 [analysis/character.md](analysis/character.md), 카메라, 텔레비전 모양) |
 | `src/home/` | 메인 페이지 ([analysis/home.md](analysis/home.md)) |
