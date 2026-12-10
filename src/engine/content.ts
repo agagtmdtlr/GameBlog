@@ -1,4 +1,4 @@
-import type { FrameData } from './frame';
+import type { FrameView } from './frame';
 import type { Input } from './input';
 import type { Graphics } from './render/graphics';
 import type { PlaySession } from './session';
@@ -21,7 +21,7 @@ export interface Clock {
 export interface RuntimeContext {
   /** 그리는 캔버스. 포인터 잠금, 터치를 받는 곳이다 */
   readonly canvas: HTMLCanvasElement;
-  /** 메시·빌보드 그림·배경·셰이더 층·후처리를 등록한다. 등록한 것은 콘텐츠를 바꿀 때 실행 틀이 지운다 */
+  /** 배경·셰이더 층·후처리를 등록한다. 등록한 것은 콘텐츠를 바꿀 때 실행 틀이 지운다 */
   readonly graphics: Graphics;
   /** 원시 입력 (키·포인터·터치). 조작 모듈이 읽는다 */
   readonly input: Input;
@@ -44,10 +44,10 @@ export interface ContentInstance {
    */
   update(seconds: number, alpha: number): void;
   /**
-   * 4. 이번 프레임에 그릴 카메라·빛과 툰 그리기 목록. 없으면 실행 틀이 그리지 않는다.
-   * 툰 그리기 목록(`FrameData.items`)은 지금 아무 콘텐츠도 채우지 않는다. 계획서 단계 3에서 그 경로를 지운다 (결정 R3).
+   * 4. 이번 프레임을 그릴 카메라와 빛. 실행 틀이 등록된 층(`RenderLayer.update`)에 넘기고 그린다.
+   * 없으면 실행 틀이 그리지 않는다 (마지막 그림이 남는다).
    */
-  render?(alpha: number): FrameData;
+  render?(alpha: number): FrameView;
   /** 콘텐츠를 떠날 때 부른다. 만든 모듈을 끊는다. `graphics`에 등록한 것은 실행 틀이 지운다 */
   dispose(): void;
   /** 개발 서버에서 `window.__content`에 더해 둘 값 */

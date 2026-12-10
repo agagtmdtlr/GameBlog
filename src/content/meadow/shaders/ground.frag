@@ -1,7 +1,7 @@
 precision highp float;
 
 // 초원 땅. 흐린 날 빛을 받는 툰 음영이고, 잔디와 같은 채도·안개를 써서 먼 잎이 땅으로 녹아드는 색과 맞는다.
-// 엔진 툰 셰이더 대신 이 셰이더로 그리므로 그림자 맵은 받지 않는다.
+// 그림자 맵은 받지 않는다.
 
 uniform vec3 uCameraPos;
 uniform vec3 uLightDir;

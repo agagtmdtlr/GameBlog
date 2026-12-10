@@ -86,7 +86,7 @@ export function createPassMaterial(
     blending,
     blendSrc: OneFactor,
     blendDst: OneMinusSrcAlphaFactor,
-    // 캔버스 알파(영상 화면 구멍)는 그대로 둔다.
+    // 캔버스 알파는 그대로 둔다.
     blendSrcAlpha: ZeroFactor,
     blendDstAlpha: OneFactor,
     depthTest: false,

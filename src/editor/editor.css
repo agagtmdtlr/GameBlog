@@ -15,7 +15,6 @@
 }
 
 .is-editing #game,
-.is-editing #video-layer,
 .is-editing #screen,
 .is-editing #home {
   right: var(--te-width) !important;
@@ -338,7 +337,6 @@
   }
 
   .is-editing #game,
-  .is-editing #video-layer,
   .is-editing #screen,
   .is-editing #home {
     right: 0 !important;

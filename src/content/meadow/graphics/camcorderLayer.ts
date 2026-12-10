@@ -94,7 +94,7 @@ export class CamcorderLayer implements RenderLayer {
         transparent: true,
         depthTest: false,
         depthWrite: false,
-        // 미리 곱한 색으로 덮는다: 결과 = 층 색 + 장면 × (1 - 층 알파). 캔버스 알파(영상 화면 구멍)는 그대로 둔다.
+        // 미리 곱한 색으로 덮는다: 결과 = 층 색 + 장면 × (1 - 층 알파). 캔버스 알파는 그대로 둔다.
         blending: CustomBlending,
         blendSrc: OneFactor,
         blendDst: OneMinusSrcAlphaFactor,

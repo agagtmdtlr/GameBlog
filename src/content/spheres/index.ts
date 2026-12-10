@@ -30,10 +30,7 @@ export function spheresEnvironment(): Environment {
     lightColor: e.lightColor,
     skyColor: e.skyColor,
     groundColor: e.groundColor,
-    moonColor: [0, 0, 0],
-    nightAmbient: e.skyColor,
     background: e.background,
-    shadowRadius: 1,
     fog: { near: e.fogNear, far: e.fogFar },
   };
 }
@@ -114,11 +111,8 @@ class SpheresContent implements ContentInstance {
     const view = this.camera.view(alpha, e.fovDegrees, e.far);
     this.shapes.set(this.time);
     return {
-      items: [],
-      billboards: [],
       camera: view,
       environment: spheresEnvironment(),
-      occluder: { center: view.position, radius: 0 },
     };
   }
 }

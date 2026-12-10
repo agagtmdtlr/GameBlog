@@ -12,7 +12,7 @@ uniform vec3 uGroundColor;
 uniform vec3 uFadeColor;
 // 카메라 수평 거리: 이 사이에서 잎 색이 땅 색으로 녹아든다.
 uniform vec2 uColorFade;
-// 거리 안개 (툰 셰이더와 같은 식): 색은 sRGB 배경색, 범위는 시작·끝 거리
+// 거리 안개 (다른 층과 같은 식): 색은 sRGB 배경색, 범위는 시작·끝 거리
 uniform vec3 uFogColor;
 uniform vec2 uFogRange;
 // 잎 색의 채도 (1이면 그대로). 흐린 날의 회색 빛에 맞춰 낮춘다.

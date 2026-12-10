@@ -1,7 +1,22 @@
 import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Matrix4, Shape, ShapeGeometry, Vector2, type BufferGeometry } from 'three';
-import type { Graphics } from '../../../engine/render/graphics';
-import { mergeParts } from '../../../engine/render/geometry';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundedRect, tvDarkBoxes, tvKnobs, tvLegs, tvScreenDepths, tvWoodBoxes, TV_SHAPE, type TvBox } from './tvShape';
+
+/** 부품 지오메트리를 놓고 합친다. 합치려고 uv를 지우고 색인 없는 지오메트리로 바꾼다. */
+function mergeParts(parts: readonly [BufferGeometry, Matrix4?][]): BufferGeometry {
+  const prepared = parts.map(([geometry, matrix]) => {
+    if (matrix) geometry.applyMatrix4(matrix);
+    geometry.deleteAttribute('uv');
+    if (!geometry.index) return geometry;
+    const flat = geometry.toNonIndexed();
+    geometry.dispose();
+    return flat;
+  });
+  const merged = mergeGeometries(prepared);
+  for (const part of prepared) part.dispose();
+  merged.computeBoundingSphere();
+  return merged;
+}
 
 const tvBoxPart = ({ center, size }: TvBox): [BufferGeometry, Matrix4] => [
   new BoxGeometry(...size),
@@ -66,13 +81,4 @@ export interface TvPartGeometries {
  */
 export function createTvPartGeometries({ legs = true }: { legs?: boolean } = {}): TvPartGeometries {
   return { wood: createTvGeometry(legs), trim: createTvTrimGeometry(), dark: createTvDarkGeometry(), screen: createTvScreenGeometry() };
-}
-
-/** 텔레비전 메시 `tv`, `tvTrim`, `tvDark`, `tvScreen`을 등록한다. */
-export function defineTvMeshes(graphics: Graphics): void {
-  const parts = createTvPartGeometries();
-  graphics.defineMesh('tv', parts.wood);
-  graphics.defineMesh('tvTrim', parts.trim);
-  graphics.defineMesh('tvDark', parts.dark);
-  graphics.defineMesh('tvScreen', parts.screen);
 }

@@ -33,10 +33,7 @@ export function sponzaEnvironment(): Environment {
     lightColor: e.sunColor,
     skyColor: e.skyColor,
     groundColor: e.groundColor,
-    moonColor: [0, 0, 0],
-    nightAmbient: e.skyColor,
     background: e.skyZenith,
-    shadowRadius: 1,
   };
 }
 
@@ -86,11 +83,8 @@ class SponzaContent implements ContentInstance {
   render(alpha: number) {
     const view = this.camera.view(alpha, TUNED.environment.fovDegrees, FAR);
     return {
-      items: [],
-      billboards: [],
       camera: view,
       environment: sponzaEnvironment(),
-      occluder: { center: view.position, radius: 0 },
     };
   }
 }

@@ -16,6 +16,8 @@ git checkout 492373c -- src/games/chess          # 코드 되살리기
 
 미니 게임 다섯이 쓰던 계층(`src/games/game.ts`·`index.ts`, `lib/gameShell/`, `main.ts`의 `?game=` 갈래, `index.html`의 `#play`, `style.css`의 `is-game` 절)은 2026-12-10에 걷었다 ([architecture.md](architecture.md)의 "걷은 미니 게임 계층"). 게임을 되살리려면 그 계층을 `748ba60`에서 함께 꺼내거나, 실행 틀 하나로 합친 뒤라면 그 콘텐츠 약속으로 옮긴다 ([plans/contentRuntime.md](../plans/contentRuntime.md)).
 
+행성 산책이 쓰던 엔진 그리기 경로(툰 셰이더·그림자 패스·빌보드·CPU 스키닝·영상 화면)는 2026-12-10에 엔진에서 지웠다 ([architecture.md](architecture.md)의 "지운 엔진 그리기 경로"). 행성을 되살리려면 그 경로를 `7cad6c5`에서 꺼내 그래픽 모듈(`RenderLayer`)로 만들어야 한다.
+
 되살린 뒤에는 목록(`src/content/index.ts`의 `CONTENTS`, 게임이면 `GAMES`), `src/home/contents.json`의 항목, `src/style.css`의 게임 절, `assets/manifest.json`의 미리 보기 그림을 함께 되돌린다. 미리 보기 그림 파일은 R2에서 30일 뒤 `assets:gc`가 지울 수 있으므로, 그 뒤라면 다시 찍는다 ([rules/assets.md](../rules/assets.md)).
 
 ## 한눈에
