@@ -85,13 +85,15 @@ def apply_all(o):
         bpy.ops.object.modifier_apply(modifier=md.name)
 
 
-# ---- front bezel with sloped screen opening ----
-bezel = box('bezel', (BEZ_W, BEZ_D, BEZ_H), (0, 0, BEZ_CZ))
+# ---- front bezel with a wide sloped screen opening ----
+# The front bezel is a separate shell (front face at FRONT_Y); a slightly smaller collar behind it leaves a seam groove.
+FRONT_D = 0.05
+bezel = box('bezel', (BEZ_W, FRONT_D, BEZ_H), (0, FRONT_Y + FRONT_D / 2, BEZ_CZ))
 bv = bezel.modifiers.new('bevel', 'BEVEL'); bv.width = 0.012; bv.segments = 4; bv.limit_method = 'ANGLE'
 apply_all(bezel)
-LIP = 0.012
+LIP = 0.022                                  # wide slope around the glass, like the photo
 cutter = frustum('cut', (SCR_W + 2 * LIP, SCR_H + 2 * LIP), (SCR_W + 0.004, SCR_H + 0.004),
-                 FRONT_Y - 0.01, FRONT_Y + 0.022, SCR_CZ, SCR_CZ)
+                 FRONT_Y - 0.01, FRONT_Y + 0.024, SCR_CZ, SCR_CZ)
 # extend cutter straight through the rest of the bezel
 cutter2 = box('cut2', (SCR_W + 0.004, BEZ_D, SCR_H + 0.004), (0, FRONT_Y + 0.022 + BEZ_D / 2 - 0.001, SCR_CZ))
 for c in (cutter, cutter2):
@@ -99,10 +101,33 @@ for c in (cutter, cutter2):
     apply_all(bezel)
     bpy.data.objects.remove(c)
 
-# ---- tube housing (tapered back) ----
-back = frustum('back', (BEZ_W - 0.02, BEZ_H - 0.03), (0.25, 0.22), BEZ_D / 2 - 0.002, 0.40, BEZ_CZ + 0.005, BEZ_CZ + 0.03)
+# ---- seam collar, stepped back housing with vents ----
+BEZ_BACK = FRONT_Y + FRONT_D
+collar = box('collar', (BEZ_W - 0.01, 0.009, BEZ_H - 0.01), (0, BEZ_BACK + 0.0035, BEZ_CZ), bevel=0.008)
+apply_all(collar)
+SHOULDER_Y = 0.12
+shoulder = frustum('shoulder', (BEZ_W - 0.014, BEZ_H - 0.02), (BEZ_W - 0.05, BEZ_H - 0.06),
+                   BEZ_BACK + 0.007, SHOULDER_Y, BEZ_CZ, BEZ_CZ + 0.01)
+md = shoulder.modifiers.new('bevel', 'BEVEL'); md.width = 0.016; md.segments = 4; md.limit_method = 'ANGLE'
+apply_all(shoulder)
+TUBE_FRONT = (0.30, 0.27)
+TUBE_BACK = (0.25, 0.22)
+TUBE_CZ = (BEZ_CZ + 0.015, BEZ_CZ + 0.03)
+back = frustum('back', TUBE_FRONT, TUBE_BACK, SHOULDER_Y - 0.004, 0.40, TUBE_CZ[0], TUBE_CZ[1])
 md = back.modifiers.new('bevel', 'BEVEL'); md.width = 0.02; md.segments = 4; md.limit_method = 'ANGLE'
 apply_all(back)
+# vent slots across the top of the tube
+def tube_top(y):
+    t = (y - SHOULDER_Y) / (0.40 - SHOULDER_Y)
+    h = TUBE_FRONT[1] + (TUBE_BACK[1] - TUBE_FRONT[1]) * t
+    cz = TUBE_CZ[0] + (TUBE_CZ[1] - TUBE_CZ[0]) * t
+    return cz + h / 2
+for i in range(7):
+    y = 0.18 + i * 0.022
+    slot = box('vent', (0.17, 0.007, 0.012), (0, y, tube_top(y)))
+    md = back.modifiers.new('vent', 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.object = slot; md.solver = 'EXACT'
+    apply_all(back)
+    bpy.data.objects.remove(slot)
 # inner dark cavity behind the screen so the gap around glass is not see-through
 cavity = box('cavity', (SCR_W + 0.006, 0.02, SCR_H + 0.006), (0, FRONT_Y + 0.045, SCR_CZ))
 
@@ -135,7 +160,7 @@ parts.append(box('power', (0.026, 0.006, 0.022), (0.155, FRONT_Y - 0.001, band_z
 for p in parts: apply_all(p)
 
 # ---- join case ----
-case_objs = [bezel, back, base, neck, cavity] + parts
+case_objs = [bezel, collar, shoulder, back, base, neck, cavity] + parts
 bpy.ops.object.select_all(action='DESELECT')
 for o in case_objs:
     o.data.materials.clear(); o.data.materials.append(CASE); o.select_set(True)
