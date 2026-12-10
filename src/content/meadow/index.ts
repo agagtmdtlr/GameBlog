@@ -41,7 +41,6 @@ class MeadowContent implements ContentInstance {
   private readonly screen = new MeadowScreenPasses();
   private direction: Vec3 = [0, 0, 0];
   private readonly session: PlaySession;
-  private readonly playScreen: PlayScreen;
   private readonly controls: WalkFlyControls;
 
   readonly debug = { world: this.world, camera: this.camera };
@@ -50,8 +49,9 @@ class MeadowContent implements ContentInstance {
     const graphics = ctx.graphics;
     this.session = ctx.session;
     // 시작·멈춤 화면과 걷기 조작 (1인칭: 앞뒤·옆·시점만 쓴다)
-    this.playScreen = new PlayScreen(ctx.session);
-    this.controls = new WalkFlyControls(ctx);
+    ctx.own(new PlayScreen(ctx.session));
+    this.controls = ctx.own(new WalkFlyControls(ctx));
+    ctx.own(this.screen);
     graphics.setSkybox(null);
     graphics.addLayer(this.ground);
     graphics.addLayer(this.giants);
@@ -66,12 +66,6 @@ class MeadowContent implements ContentInstance {
     // 순서는 튜닝 `post.chain`이고, 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다).
     graphics.setScreenPasses(this.screen.passes());
     this.screen.watch((passes) => graphics.setScreenPasses(passes));
-  }
-
-  dispose(): void {
-    this.screen.dispose();
-    this.controls.dispose();
-    this.playScreen.dispose();
   }
 
   beforeStep(): void {
