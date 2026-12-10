@@ -232,7 +232,7 @@ describe('메인 카메라 구도 (layout.json camera)', () => {
   const PLAIN = { fovY: 26, shift: [0, 0] as const, distance: 1, pitch: 0, portraitFill: 0.94 };
 
   it('배치 파일 값은 CRT 모니터 구도다 (2026-12-10: 모니터를 조금 내려다보고 화면 오른쪽에 두어 왼쪽 앞 소품까지 들어오게)', () => {
-    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [-1, 0.3], distance: 1.28, pitch: -24, portraitFill: 0.94 });
+    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [-0.55, 0.5], distance: 1.06, pitch: -33, portraitFill: 0.94 });
   });
 
   it('규칙 값을 얹지 않으면 가로 화면은 공, 세로 화면은 윤곽에 맞춘다', () => {

@@ -2,9 +2,9 @@
   "version": 1,
   "camera": {
     "fovY": 26,
-    "shift": [-1, 0.3],
-    "distance": 1.28,
-    "pitch": -24,
+    "shift": [-0.55, 0.5],
+    "distance": 1.06,
+    "pitch": -33,
     "portraitFill": 0.94
   },
   "objects": [
