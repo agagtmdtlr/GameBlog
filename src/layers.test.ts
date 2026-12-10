@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * 계층 규칙 (`docs/rules/world.md`의 "구조"):
  * - `engine/`은 `content/`를 가져오지 않는다.
+ * - 실행 틀의 상태 코드(놀이 상태, 프레임 진행, 조작 읽기, 물리·박자)는 DOM과 three.js를 쓰지 않는다 (테스트에서 그대로 돈다).
  * - three.js는 `engine/render/`, `engine/app.ts`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠의 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 가져온다.
  * - 콘텐츠의 씬끼리는 서로 가져오지 않고, 함께 쓰는 것은 `content/common/`에 둔다.
  * - 메인 페이지(`home/`)는 엔진과 콘텐츠를 가져오지 않는다. 씬은 id로만 가리킨다.
@@ -45,6 +46,18 @@ describe('계층 규칙', () => {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/content\//);
       }
+    }
+  });
+
+  it('실행 틀의 상태 코드는 DOM과 three.js를 쓰지 않는다', () => {
+    const stateFiles = files.filter(
+      ([f]) => ['./engine/session.ts', './engine/loop.ts', './engine/controls/walkFly.ts'].includes(f) || f.startsWith('./engine/physics/'),
+    );
+    expect(stateFiles.length).toBeGreaterThanOrEqual(5);
+    for (const [file, source] of stateFiles) {
+      const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      expect(/\b(document|window|navigator|HTMLElement|requestAnimationFrame)\b/.test(code), `${file}: DOM`).toBe(false);
+      expect(imports(source).some((s) => s === 'three' || s.startsWith('three/')), `${file}: three.js`).toBe(false);
     }
   });
 
