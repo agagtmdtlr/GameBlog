@@ -4,7 +4,7 @@
 
 씬(`content/`), 미니 게임(`games/`), 메인 페이지(`home/`)를 서로 다른 실행 틀로 나눈 지금 구조를, **하나의 실시간 실행 틀 위에 그래픽 공간·조작·상호작용·시뮬레이션·길잡이 모듈을 조합해 콘텐츠를 만드는 구조**로 바꾸는 계획이다.
 
-- **상태:** 계획. 결정 R2·R5는 정했고, R1·R3·R4·R6·R7을 기다린다.
+- **상태:** 진행 중. 결정 R1~R7을 모두 정했다 (2026-12-10 사용자). 단계 1(미니 게임 계층 걷기)을 했다.
 - **지킬 규칙:** [rules/world.md](../rules/world.md)의 "구조" (이 계획이 확정되면 그 절을 고친다), [rules/threejs.md](../rules/threejs.md)
 - **지금 구조:** [analysis/architecture.md](../analysis/architecture.md), 메인 페이지 [analysis/home.md](../analysis/home.md), 지운 게임 [analysis/removedContents.md](../analysis/removedContents.md)
 
@@ -128,7 +128,7 @@ interface ContentInstance {
 
 | 단계 | 할 일 | 바뀌는 곳 | 확인 |
 |---|---|---|---|
-| 1. 미니 게임 계층 걷기 | 빈 계층을 지우고 엔진 하나로 모은다: `games/`(`GameDefinition`, 빈 `GAMES`), `main.ts`의 `?game=` 갈래, `lib/gameShell/`(`showStartError`는 엔진 안내로), `layers.test.ts`의 게임 규칙, 튜닝 저장 경로의 `src/games/`. 옛 `?game=` 주소는 메인 페이지로 | `src/games/`, `main.ts`, `lib/gameShell/`, `layers.test.ts`, `tools/tuning/save.mjs`, `tools/test/projects.mjs`, `vite.config.ts`, 문서 | `npm test`, 빌드, 씬 넷 열기 |
+| 1. 미니 게임 계층 걷기 (2026-12-10 함) | 빈 계층을 지우고 엔진 하나로 모은다: `games/`(`GameDefinition`, 빈 `GAMES`), `main.ts`의 `?game=` 갈래, `lib/gameShell/`(`showStartError`는 엔진 안내로), `layers.test.ts`의 게임 규칙, 튜닝 저장 경로의 `src/games/`. 옛 `?game=` 주소는 메인 페이지로 | `src/games/`, `main.ts`, `lib/gameShell/`, `layers.test.ts`, `tools/tuning/save.mjs`, `tools/test/projects.mjs`, `vite.config.ts`, 문서 | `npm test`, 빌드, 씬 넷 열기 |
 | 2. 실행 틀 일반화 | `App`에서 조작을 뗀다: 시계(`FixedStepper` 간격 설정, `Ticker`), 놀이 상태 기계(`over` 포함), 원시 입력과 걷기·나는 조작 모듈, 시작·멈춤 화면 모듈. 콘텐츠 약속을 `ContentDefinition`·`ContentInstance`로 바꾸고 씬 넷을 옮긴다 | `engine/app.ts`, `engine/scene.ts`, `engine/input.ts`, `engine/ui/`, 씬 넷 `index.ts` | 시계·상태·조작 단위 테스트(DOM 없이), 씬 넷의 이동·시점·멈춤 손 확인 |
 | 3. 그래픽 모듈 | 툰 그리기 목록을 선택 모듈로 내린다 (초원만 씀). 구체 들판·홀로그램·Sponza는 빈 목록 대신 모듈을 쓰지 않는다 | `engine/render/`, 씬 넷 `index.ts` | 씬마다 바꾸기 전과 같은 장면, `gl.getError()` 0 |
 | 4. 공용 콘텐츠를 모듈로 | `content/common/`(나는 카메라, 캐릭터, 텔레비전)을 `lib/` 모듈로 올린다 | `content/common/`, 쓰는 씬 | 이동·캐릭터 테스트 |
@@ -147,12 +147,12 @@ interface ContentInstance {
 
 ## 7. 결정
 
-| 번호 | 물음 | 추천 / 정한 것 |
+| 번호 | 물음 | 정한 것 (2026-12-10 사용자, 추천대로) |
 |---|---|---|
-| R1 | 폴더 | `content/<id>` 하나 (게임 폴더가 비어 있어 옮길 것이 없다) |
+| R1 | 폴더 | **정함:** `content/<id>` 하나 (게임 폴더가 비어 있어 옮길 것이 없다) |
 | R2 | 주소 | **정함 (2026-12-10 사용자):** `?content=<id>` 하나. 배치 앱의 `layout.html?content=`과 같은 이름이고, 튜닝·편집기는 이미 id 하나로 찾는다. 옛 `?scene=`·`?game=`은 받아서 새 주소로 바꾼다 (밖에 걸린 링크 보호) |
-| R3 | 툰 그리기 목록(`FrameData`·`DrawItem`, 지금 초원만 씀) | 선택 그래픽 모듈로 남긴다. 초원을 층으로 옮기고 없애는 것은 따로 판단 |
-| R4 | 시작·멈춤 화면 | 실행 틀은 상태만 갖고, 화면은 콘텐츠가 고르는 모듈 (씬 넷은 지금 화면, 메인 페이지는 화면 없음) |
+| R3 | 툰 그리기 목록(`FrameData`·`DrawItem`, 지금 초원만 씀) | **정함:** 선택 그래픽 모듈로 남긴다. 초원을 층으로 옮기고 없애는 것은 따로 판단 |
+| R4 | 시작·멈춤 화면 | **정함:** 실행 틀은 상태만 갖고, 화면은 콘텐츠가 고르는 모듈 (씬 넷은 지금 화면, 메인 페이지는 화면 없음) |
 | R5 | 메인 페이지 | **정함 (2026-12-10 사용자):** 진입 콘텐츠로 옮긴다 (단계 6) |
-| R6 | 순서 | 1 → 7. 1은 지금 바로 해도 화면이 바뀌지 않고, 2 뒤 다시 평가해도 된다 |
-| R7 | 숨긴 보기(코믹 프레임·카드 목록, 2026-12-02부터 숨김, 코드는 남음) | 옮기지 않고 지운다 (기록은 `removedContents.md`에). 다시 쓰려면 링크 지도 모듈 위에 새로 |
+| R6 | 순서 | **정함:** 1 → 7. 1은 지금 바로 해도 화면이 바뀌지 않고, 2 뒤 다시 평가해도 된다 |
+| R7 | 숨긴 보기(코믹 프레임·카드 목록, 2026-12-02부터 숨김, 코드는 남음) | **정함:** 옮기지 않고 지운다 (기록은 `removedContents.md`에). 다시 쓰려면 링크 지도 모듈 위에 새로 |

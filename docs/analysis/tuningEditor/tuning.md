@@ -14,9 +14,9 @@
 - **적용 방식 `apply`:** `live`(기본, 값만 바꾸면 다음 프레임에 보임), `rebuild`(손을 뗄 때 넣음, 콘텐츠가 바뀜 알림으로 다시 만든다), `reload`(지오메트리·상태에 구워 넣어 다시 불러와야 보이는 값).
 - **값 객체:** `TUNING.values.<페이지>.<키>`. 배열 값은 늘 같은 배열 객체를 고쳐 쓰므로, uniform이나 재질이 그 배열을 쥐고 있으면 따로 옮기지 않아도 바뀐다. 숫자 값은 `TUNING.uniform(페이지, 키)`가 돌려주는 `{ value }`를 uniform으로 넘기면 따라간다.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 문제가 있으면 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 비어 있기를 기대한다.
-- **등록부:** `defineTuning(content, file, pages, saved)`의 `content`는 주소의 `?scene=`·`?game=` 값과 같아야 편집기가 찾는다 (예: 타워 뱀은 `tower-snake`). 메인 페이지는 `main.ts`가 `installEditor('home')`으로 id를 넘기고, 게임기 보기를 그릴 때(`home/handheld/tuning.ts`) 등록된다 (2026-12-02 사용자 결정. 배포 메인 페이지에도 ⚙가 생긴다). 같은 id로 다시 만들면(모듈 다시 불러오기) 바꾼다. `content/index.ts`가 모든 씬을 불러오므로 열지 않은 씬의 튜닝도 등록부에 있을 수 있다.
+- **등록부:** `defineTuning(content, file, pages, saved)`의 `content`는 주소의 `?scene=` 값과 같아야 편집기가 찾는다 (예: 홀로그램 들판은 `holo`). 메인 페이지는 `main.ts`가 `installEditor('home')`으로 id를 넘기고, 게임기 보기를 그릴 때(`home/handheld/tuning.ts`) 등록된다 (2026-12-02 사용자 결정. 배포 메인 페이지에도 ⚙가 생긴다). 같은 id로 다시 만들면(모듈 다시 불러오기) 바꾼다. `content/index.ts`가 모든 씬을 불러오므로 열지 않은 씬의 튜닝도 등록부에 있을 수 있다.
 - **쓰이는 셰이더 표시:** `setActive(페이지, false)`면 편집기가 그 페이지를 흐리게(`(꺼짐)`) 보인다 (비가 그친 동안의 비 따위).
-- `lib/`이므로 `engine/`, `content/`, `games/`, `home/`을 가져오지 않는다.
+- `lib/`이므로 `engine/`, `content/`, `home/`을 가져오지 않는다.
 
 ## 콘텐츠가 값을 읽는 방식
 
@@ -44,13 +44,13 @@ GLSL `const`로 있던 값은 uniform으로 바꿨다. 편집기를 쓰지 않�
 
 ## 저장 경로 (`tools/tuning/`)
 
-- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`, `src/home/<이름>/tuning.json` 꼴과, 이미 있는 배치 파일 `src/<content|games|home>/<이름>/layout.json`(2026-12-09, 결정 C8을 바꿈. `formatLayout`: 들여쓰기 2칸, 수 배열과 작은 객체는 한 줄, 꼴 검사는 콘텐츠가 보내기 전에 `writeLayout`이 한다, [sceneObjects.md](../sceneObjects.md))만 받는다 (메인 페이지 `src/home/handheld/tuning.json`은 2026-12-03까지 빠져 있어 저장이 400으로 실패했다) (그 밖, `..`, 절대 경로는 400). JSON만, 1MB까지. 다른 출처(로컬 호스트 밖 `Origin`)는 403.
+- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/home/<이름>/tuning.json` 꼴과, 이미 있는 배치 파일 `src/<content|home>/<이름>/layout.json`(미니 게임 계층의 `src/games/`는 2026-12-10에 뺐다)(2026-12-09, 결정 C8을 바꿈. `formatLayout`: 들여쓰기 2칸, 수 배열과 작은 객체는 한 줄, 꼴 검사는 콘텐츠가 보내기 전에 `writeLayout`이 한다, [sceneObjects.md](../sceneObjects.md))만 받는다 (메인 페이지 `src/home/handheld/tuning.json`은 2026-12-03까지 빠져 있어 저장이 400으로 실패했다) (그 밖, `..`, 절대 경로는 400). JSON만, 1MB까지. 다른 출처(로컬 호스트 밖 `Origin`)는 403.
 - `GET /__tuning/info`: 저장 폴더(개발 서버 작업 폴더).
 - 편집기가 쓴 지 2초 안의 `tuning.json`·배치 파일 변경은 HMR을 건너뛰어 페이지가 다시 불러와지지 않는다. 손으로 `tuning.json`을 고치면 Vite가 평소처럼 다시 불러온다.
 
 ## 새 값·새 콘텐츠를 튜닝으로 옮기는 절차
 
-1. 콘텐츠 폴더에 `tuning.ts`를 만들고 `defineTuning('<주소 id>', 'src/<content|games>/<이름>/tuning.json', { … }, saved)`로 페이지를 늘어놓는다. 맨 앞은 환경 페이지, 다음은 셰이더마다 한 페이지(공용 스타일은 쓰임별 `group`). 이름·설명은 옛 상수 주석에서 `label`, `help`로 옮긴다.
+1. 콘텐츠 폴더에 `tuning.ts`를 만들고 `defineTuning('<주소 id>', 'src/content/<이름>/tuning.json', { … }, saved)`로 페이지를 늘어놓는다. 맨 앞은 환경 페이지, 다음은 셰이더마다 한 페이지(공용 스타일은 쓰임별 `group`). 이름·설명은 옛 상수 주석에서 `label`, `help`로 옮긴다.
 2. 기본값은 옛 상수 그대로 둔다. 색은 원래 쓰던 색공간(`space`)을 밝힌다.
 3. 읽는 곳을 위 "콘텐츠가 값을 읽는 방식" 중 하나로 바꾼다. GLSL `const`는 uniform으로 바꾼다. 구워 넣는 값은 `reload`로 둔다.
 4. `tuning.json`을 만든다: 빈 객체(`{}`)로 두고 `formatTuning(TUNING.toJSON())`(`tools/tuning/save.mjs`)의 결과로 채우거나, 편집기를 열어 저장한다.

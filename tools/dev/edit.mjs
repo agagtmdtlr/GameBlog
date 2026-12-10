@@ -44,13 +44,13 @@ export function parseArgs(argv) {
 /** contents.json의 `open`에서 편집기 주소의 쿼리를 만든다. id가 없으면 고를 수 있는 이름과 함께 멈춘다 */
 export function editQuery(contents, id) {
   if (id === HOME_ID) return '?edit';
-  const entries = contents.map((content) => content.open).filter((open) => open?.scene || open?.game);
-  const found = entries.find((open) => open.scene === id || open.game === id);
+  const entries = contents.map((content) => content.open).filter((open) => open?.scene);
+  const found = entries.find((open) => open.scene === id);
   if (!found) {
-    const ids = [HOME_ID, ...entries.map((open) => open.scene ?? open.game)];
+    const ids = [HOME_ID, ...entries.map((open) => open.scene)];
     fail(`모르는 콘텐츠: ${id}. 고를 수 있는 이름: ${ids.join(', ')}`);
   }
-  return found.scene ? `?scene=${found.scene}&edit` : `?game=${found.game}&edit`;
+  return `?scene=${found.scene}&edit`;
 }
 
 export const editUrl = (port, query) => `http://localhost:${port}/${query}`;

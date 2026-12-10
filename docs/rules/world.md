@@ -19,7 +19,7 @@
 
 - 다시 와도 기록이 남고 판마다 쌓인다. 단순 수치와 복합 데이터를 함께 남긴다 (2026-11-25 사용자 요청).
 - 기록은 이 기기의 브라우저(IndexedDB)에만 둔다. Firebase 같은 서버 연동은 보류했다 (2026-11-25 사용자 결정). 서버, 키, 외부 저장소를 더하지 않는다.
-- 미니 게임은 공용 기록장(`lib/save/`)으로 저장한다. 구조와 붙이는 방법은 [analysis/saveRecords.md](../analysis/saveRecords.md)에 있다.
+- 놀이 기록을 남기는 콘텐츠는 공용 기록장(`lib/save/`)으로 저장한다. 구조와 붙이는 방법은 [analysis/saveRecords.md](../analysis/saveRecords.md)에 있다.
 
 ## 구조
 
@@ -31,10 +31,10 @@
 - 씬 안에서 three.js와 GLSL은 `graphics/`(와 `shaders/`)에만 둔다. `World`와 상태(`objects/`)·모양(`shapes/`) 코드는 GPU와 DOM에 의존하지 않는다.
 - `Renderer`에 게임 상태를 두지 않는다. 값은 `FrameData`(`engine/frame.ts`)로 받는다.
 - 메인 페이지(`src/home/`)는 `engine/`과 `content/`를 가져오지 않고 씬을 id로만 가리킨다. 씬은 주소 `?scene=<id>`로 연다.
-- 메인 페이지에서 연 씬·미니 게임은 메인 페이지를 메모리에 둔 채 위에 덮는 틀에서 열고, 돌아오면 로딩 없이 짧은 노이즈 전환만 보인다 (2026-12-08 사용자 요청, [analysis/home.md](../analysis/home.md)의 "콘텐츠 틀").
-- 엔진의 틀(캐릭터 이동, 시작·일시 정지 화면)에 맞지 않는 놀이는 엔진을 거치지 않는 미니 게임(`src/games/<게임>/`)으로 둔다. 주소 `?game=<id>`로 열고, `main.ts`만 게임을 가져온다. 게임은 `engine/`, `content/`, `home/`, 다른 게임을 가져오지 않고, three.js는 게임의 `graphics/`에서만 쓴다. 게임이 함께 쓸 화면 뼈대(렌더러·WebGL2 검사·프레임 고리·크기 따라가기)는 `lib/gameShell/`에 있고, 3D 게임은 렌더러를 그것으로 만든다 ([analysis/architecture.md](../analysis/architecture.md)의 "미니 게임 계층").
+- 메인 페이지에서 연 씬은 메인 페이지를 메모리에 둔 채 위에 덮는 틀에서 열고, 돌아오면 로딩 없이 짧은 노이즈 전환만 보인다 (2026-12-08 사용자 요청, [analysis/home.md](../analysis/home.md)의 "콘텐츠 틀").
+- 엔진을 거치지 않는 실행 틀을 따로 두지 않는다. 콘텐츠는 플레이 방식과 상관없이 실행 틀 하나 위에 그래픽 공간·조작·상호작용·시뮬레이션 모듈을 조합해 만든다 (2026-12-10 사용자 결정, 미니 게임 계층 `src/games/`·`?game=`·`lib/gameShell/`을 대체). 옮겨 가는 단계와 결정은 [plans/contentRuntime.md](../plans/contentRuntime.md)에 있다. 그때까지 새 콘텐츠는 씬(`content/<씬>/`)으로 더한다.
 - 여러 곳이 함께 쓰는 기능은 `src/lib/<기능>/`에 둔다. 셰이더는 공용 셰이더 엔진(`lib/shading/`)을 먼저 쓴다 ([shading.md](shading.md)). `lib/`은 `engine/`, `content/`, `home/`을 가져오지 않고, 누구나 `lib/`을 가져올 수 있다. 오림 글자(`lib/ransomText/`)는 영어만 지원한다 (2026-11-24 사용자 결정).
-- 콘텐츠의 보이는 모습을 정하는 값(셰이더 값과 그 값을 만드는 색·크기·개수·시야, 게임 규칙 수치는 빼고)은 튜닝(`lib/tuning/`)으로 옮겨 간다: 종류·범위는 콘텐츠의 `tuning.ts`에 셰이더 페이지별로, 값은 콘텐츠 폴더의 `tuning.json`에 둔다. 편집 환경(편집기·편집·저장)은 개발 서버 전용이고 값은 `tuning.json` 파일에 남긴다. 배포 빌드에는 편집기가 들지 않는다 (2026-12-04 사용자 결정, 2026-11-30의 "배포 사이트에서도 브라우저에 기억"을 되돌림, [analysis/tuningEditor.md](../analysis/tuningEditor.md)). 튜닝 저장 경로(`tools/tuning/`)는 `src/content/<이름>/tuning.json`, `src/games/<이름>/tuning.json`, `src/home/<이름>/tuning.json`과 이미 있는 배치 파일 `src/<content|games|home>/<이름>/layout.json`만 고쳐 쓴다. 정적인 오브젝트의 기준 자리·회전·크기와 재질도 튜닝의 `objects` 페이지(배치 파일이 있으면 자리는 그 파일, 2026-12-09부터 새 배치는 배치 파일과 공용 구조 `lib/sceneObjects/`로, [analysis/sceneObjects.md](../analysis/sceneObjects.md))에 두고 편집기 오브젝트 모드에서 바꾼다. 시뮬레이션이 정하는 자리와 게임 규칙 배치는 넣지 않는다 (2026-12-02 결정 C2·C3·C8, [analysis/tuningEditor/objects.md](../analysis/tuningEditor/objects.md)의 "콘텐츠 오브젝트를 편집기에 붙이는 절차"). 편집기(`src/editor/`)는 `lib/`만 가져오고(three.js 패키지에서는 패널 UI `lil-gui`만), `main.ts`와 배치 앱(`layout/main.ts`)만 개발 서버에서 편집기를 불러온다. 배치 앱(`src/layout/`, `layout.html`, 개발 전용)은 `lib/`, 편집기, 콘텐츠 등록부(`…/objects.ts`)만 가져오고 아무도 배치 앱을 가져오지 않는다 ([analysis/layoutApp.md](../analysis/layoutApp.md)). 편집기 패널(lil-gui 포함)은 처음 열 때 내려받는다. lil-gui는 three.js 패키지에 들어 있어 새 런타임 라이브러리가 아니다.
+- 콘텐츠의 보이는 모습을 정하는 값(셰이더 값과 그 값을 만드는 색·크기·개수·시야, 게임 규칙 수치는 빼고)은 튜닝(`lib/tuning/`)으로 옮겨 간다: 종류·범위는 콘텐츠의 `tuning.ts`에 셰이더 페이지별로, 값은 콘텐츠 폴더의 `tuning.json`에 둔다. 편집 환경(편집기·편집·저장)은 개발 서버 전용이고 값은 `tuning.json` 파일에 남긴다. 배포 빌드에는 편집기가 들지 않는다 (2026-12-04 사용자 결정, 2026-11-30의 "배포 사이트에서도 브라우저에 기억"을 되돌림, [analysis/tuningEditor.md](../analysis/tuningEditor.md)). 튜닝 저장 경로(`tools/tuning/`)는 `src/content/<이름>/tuning.json`, `src/home/<이름>/tuning.json`과 이미 있는 배치 파일 `src/<content|home>/<이름>/layout.json`만 고쳐 쓴다. 정적인 오브젝트의 기준 자리·회전·크기와 재질도 튜닝의 `objects` 페이지(배치 파일이 있으면 자리는 그 파일, 2026-12-09부터 새 배치는 배치 파일과 공용 구조 `lib/sceneObjects/`로, [analysis/sceneObjects.md](../analysis/sceneObjects.md))에 두고 편집기 오브젝트 모드에서 바꾼다. 시뮬레이션이 정하는 자리와 게임 규칙 배치는 넣지 않는다 (2026-12-02 결정 C2·C3·C8, [analysis/tuningEditor/objects.md](../analysis/tuningEditor/objects.md)의 "콘텐츠 오브젝트를 편집기에 붙이는 절차"). 편집기(`src/editor/`)는 `lib/`만 가져오고(three.js 패키지에서는 패널 UI `lil-gui`만), `main.ts`와 배치 앱(`layout/main.ts`)만 개발 서버에서 편집기를 불러온다. 배치 앱(`src/layout/`, `layout.html`, 개발 전용)은 `lib/`, 편집기, 콘텐츠 등록부(`…/objects.ts`)만 가져오고 아무도 배치 앱을 가져오지 않는다 ([analysis/layoutApp.md](../analysis/layoutApp.md)). 편집기 패널(lil-gui 포함)은 처음 열 때 내려받는다. lil-gui는 three.js 패키지에 들어 있어 새 런타임 라이브러리가 아니다.
 - 위 가져오기 규칙은 `src/layers.test.ts`가 검사한다.
 
 ## 완료 조건
@@ -42,4 +42,4 @@
 - 바꾼 곳의 테스트(`npm run test:only <이름>`, 여러 곳이면 `npm test`)와 `npm run build`가 통과한다.
 - 렌더링이 바뀌면 브라우저에서 바뀐 장면을 보고, WebGL과 콘솔 오류가 없는지 본다. 방법은 [analysis/threejs.md](../analysis/threejs.md)의 "브라우저 확인 방법"에 있다.
 - 동작이나 구조가 바뀌면 같은 변경에서 해당 분석 문서를 고친다. 폴더 지도·명령어·테스트 프로젝트가 바뀌면 [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md)도 고친다.
-- 콘텐츠(씬·미니 게임)의 보이는 모습이나 놀이가 바뀌면 같은 변경에서 `contents.json`의 `updated`를 고친다. 보이는 모습이 바뀌면 메인 페이지 미리 보기 그림도 최신 화면으로 다시 찍는다 (2026-11-29 사용자 요청). 메인 페이지(코믹 컷, 카드 목록)가 늘 지금 콘텐츠의 모습을 보여 주게 하기 위해서다. 절차는 [analysis/home.md](../analysis/home.md)의 "미리 보기 최신화"에 있다.
+- 콘텐츠(씬)의 보이는 모습이나 놀이가 바뀌면 같은 변경에서 `contents.json`의 `updated`를 고친다. 보이는 모습이 바뀌면 메인 페이지 미리 보기 그림도 최신 화면으로 다시 찍는다 (2026-11-29 사용자 요청). 메인 페이지(코믹 컷, 카드 목록)가 늘 지금 콘텐츠의 모습을 보여 주게 하기 위해서다. 절차는 [analysis/home.md](../analysis/home.md)의 "미리 보기 최신화"에 있다.

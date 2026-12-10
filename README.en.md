@@ -2,13 +2,13 @@
 
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene or mini game on the main page loads only that content's code and runs it in the browser.
+A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
 
 **Deployed at:** <https://agagtmdtlr.github.io/GameBlog/>
 
 - The main page is a 3D handheld game console on a desk; you pick content on its screen. The content list is `src/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
 - Input: keyboard, mouse and touch.
-- Mini game scores and progress are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
+- Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
 - Requires a browser with WebGL2 support.
 
 ## Tech stack
@@ -22,50 +22,43 @@ A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene
 
 The only runtime dependency is `three`.
 
-## Content structure: scenes and mini games
+## Content structure
 
-There are two kinds of content.
+All content today is a **scene** (a 3D space) running on the engine (`engine/`). The engine owns the real-time loop, input and renderer; a scene registers its own world and graphics. Each piece of content lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
 
-- **Scene:** a 3D space you walk around in. It runs on the engine (`engine/`). The engine is not a general-purpose game engine but a scene runtime that assumes movement, camera control, start and pause.
-- **Mini game:** a game played on a grid, in turns or by clicking. It does not use the engine and draws directly with the shared library (`lib/`).
-
-Each piece of content lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
+The engine still assumes movement, camera control, start and pause. We are moving to a structure where every piece of content, the main page included, is built on one runtime by combining control, interaction and simulation modules, whatever its play style ([docs/plans/contentRuntime.md](docs/plans/contentRuntime.md), in Korean). The separate mini game layer that bypassed the engine (`?game=`) has been removed.
 
 ```mermaid
 flowchart LR
     list["src/home/contents.json<br/>content list"] --> home["Main page<br/>handheld console"]
     home -- "pick content" --> main["main.ts<br/>reads the address"]
     main -- "?scene=id" --> scenes["content/index.ts<br/>SCENES"]
-    main -- "?game=id" --> games["games/index.ts<br/>GAMES"]
     scenes --> scene["content/&lt;scene&gt;/<br/>SceneDefinition"]
     scene -- "registers meshes,<br/>images, shaders" --> engine["engine/<br/>scene runtime + renderer"]
-    games --> game["games/&lt;game&gt;/<br/>GameDefinition"]
     common["content/common/<br/>character, camera"] -.-> scene
-    lib["lib/<br/>shared shading, saves,<br/>game shell"] -.-> scene
-    lib -.-> game
+    lib["lib/<br/>shared shading, saves,<br/>tuning"] -.-> scene
     lib -.-> engine
 ```
 
-- **Loaded on demand:** the main page loads no engine or game code up front; the code of a piece of content is fetched only when you pick it.
+- **Loaded on demand:** the main page loads no engine or scene code up front; the code of a piece of content is fetched only when you pick it.
 - **The engine knows no content:** a scene's `create(graphics)` registers its meshes, images and shader layers through `Graphics`, and the engine just runs the loop and draws what it is given.
-- **Isolated folders:** scenes don't import each other, nor do games. The engine never imports content, and the main page imports neither the engine nor content. Games don't import the engine either. Anything scenes and games share goes in `lib/`, not the engine, and `lib/` imports none of the engine, content or main page. `src/layers.test.ts` checks these rules.
+- **Isolated folders:** scenes don't import each other. The engine never imports content, and the main page imports neither the engine nor content. Anything shared goes in `lib/`, and `lib/` imports none of the engine, content or main page. `src/layers.test.ts` checks these rules.
 - **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `engine/render/`, `engine/app.ts`, `lib/shading/`, and in `graphics/` folders and `*Graphics.ts` files.
 
 | Folder | Contents |
 |---|---|
 | `src/home/` | Main page: handheld console view, content list (`contents.json`) |
-| `src/engine/` | Scene runtime: loop, renderer, input, math, physics (scenes only; mini games don't use it) |
+| `src/engine/` | Scene runtime: loop, renderer, input, math, physics |
 | `src/content/<scene>/` | One scene: world and rules, objects, graphics registration, GLSL |
 | `src/content/common/` | Character, NPCs and camera shared by scenes |
-| `src/games/<game>/` | One mini game: rules, screens, drawing |
-| `src/lib/` | Code shared by many pieces of content: shared shading engine and post-processing (`shading/`), play record storage (`save/`), mini game shell (`gameShell/`: renderer, WebGL2 check, frame loop, resize tracking), asset URLs (`assets/`), tuning values (`tuning/`), and more |
+| `src/lib/` | Code shared by many pieces of content: shared shading engine and post-processing (`shading/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
 | `src/editor/` | Dev-only shader editor (`npm run edit`, not in the deployed build) |
 | `src/layout/` | Dev-only layout app (`npm run layout`, not in the deployed build) |
 | `docs/` | Rules and architecture analysis per feature |
 
-**Adding a scene:** create a `SceneDefinition` in `src/content/<scene>/index.ts`, add it to `SCENES` in `src/content/index.ts`, then add a content entry (`"open": { "scene": "<id>" }`) and its preview image to `src/home/contents.json`. Mini games work the same way with `GameDefinition` and `GAMES`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
+**Adding a scene:** create a `SceneDefinition` in `src/content/<scene>/index.ts`, add it to `SCENES` in `src/content/index.ts`, then add a content entry (`"open": { "scene": "<id>" }`) and its preview image to `src/home/contents.json`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
 
-**Adding a shader:** don't write a new one per game or scene: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
+**Adding a shader:** don't write a new one per piece of content: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
 
 ## Assets on Cloudflare R2
 
@@ -155,7 +148,7 @@ Tested with Node.js 24 (the same version as the deploy workflow).
 | `npm test` | All unit tests (Vitest) |
 | `npm run build` | Type-check, then build into `dist/` |
 
-With nothing appended to the address, the main page opens. To open a piece of content directly, append `?scene=<id>` (3D space) or `?game=<id>` (mini game). Other commands (per-folder tests, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
+With nothing appended to the address, the main page opens. To open a piece of content directly, append `?scene=<id>`. Other commands (per-folder tests, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
 
 ## Documents
 

@@ -1,7 +1,7 @@
 /*
  * 셰이더 편집기 (src/editor/, 개발 서버 전용). 화면을 왼쪽 콘텐츠, 오른쪽 패널로 나눈다.
- * 콘텐츠 영역(엔진 캔버스·영상 층·시작 화면, 미니 게임 #play)의 오른쪽 끝을 패널 폭만큼 당긴다.
- * 엔진은 프레임마다 캔버스 크기를 읽고, 미니 게임은 ResizeObserver로 셸 크기를 따른다.
+ * 콘텐츠 영역(엔진 캔버스·영상 층·시작 화면, 메인 페이지 #home)의 오른쪽 끝을 패널 폭만큼 당긴다.
+ * 엔진은 프레임마다 캔버스 크기를 읽는다.
  */
 .is-editing {
   --te-width: 360px;
@@ -17,7 +17,6 @@
 .is-editing #game,
 .is-editing #video-layer,
 .is-editing #screen,
-.is-editing #play,
 .is-editing #home {
   right: var(--te-width) !important;
   /* 캔버스는 width: auto면 그리기 버퍼 크기로 늘어나므로 폭을 직접 준다. */
@@ -328,23 +327,8 @@
   transform: rotate(45deg);
 }
 
-.is-editing:not(.is-game) .te-launch {
+.is-editing .te-launch {
   left: calc((100% - var(--te-width)) / 2 - 22px);
-}
-
-.is-game .te-launch {
-  top: calc(64px + env(safe-area-inset-top));
-  left: calc(12px + env(safe-area-inset-left));
-  border: 3px solid #2a221e;
-  border-radius: 14px;
-  background: #fff;
-  color: #2a221e;
-  box-shadow: 0 3px 0 #2a221e;
-  backdrop-filter: none;
-}
-
-.is-game .te-launch[aria-pressed='true'] {
-  background: #ffd84d;
 }
 
 /* 좁은 화면(휴대폰)에서는 패널을 아래쪽 판으로 둔다. 콘텐츠는 위쪽 칸에 그대로 돈다. */
@@ -356,7 +340,6 @@
   .is-editing #game,
   .is-editing #video-layer,
   .is-editing #screen,
-  .is-editing #play,
   .is-editing #home {
     right: 0 !important;
     bottom: var(--te-sheet) !important;
@@ -399,7 +382,7 @@
     display: none;
   }
 
-  .is-editing:not(.is-game) .te-launch {
+  .is-editing .te-launch {
     left: calc(50% - 22px);
   }
 }

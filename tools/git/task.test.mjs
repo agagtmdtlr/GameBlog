@@ -13,7 +13,7 @@ import { TaskError, checkTask, deployLine, dropTask, previewTask, startTask, swe
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'task-')));
 const remote = join(base, 'remote.git');
 const mainRoot = join(base, 'GameBlog');
-const folders = { games: ['snake'], contents: ['meadow', 'garden', 'pond'] };
+const folders = { contents: ['snake', 'meadow', 'garden', 'pond'] };
 const quiet = () => {};
 const git = (args, cwd = mainRoot) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const write = (root, file, text) => {
@@ -47,7 +47,7 @@ beforeAll(() => {
   git(['init', '-q', '-b', 'main', mainRoot], base);
   git(['config', 'user.name', 'test']);
   git(['config', 'user.email', 'test@example.invalid']);
-  for (const file of ['src/games/snake/a.ts', 'src/content/meadow/a.ts', 'src/content/garden/a.ts', 'src/content/pond/a.ts', 'src/lib/x.ts', 'docs/a.md']) write(mainRoot, file, 'one\n');
+  for (const file of ['src/content/snake/a.ts', 'src/content/meadow/a.ts', 'src/content/garden/a.ts', 'src/content/pond/a.ts', 'src/lib/x.ts', 'docs/a.md']) write(mainRoot, file, 'one\n');
   git(['add', '--', 'src', 'docs']);
   git(['commit', '-q', '-m', 'init']);
   git(['remote', 'add', 'origin', remote]);
@@ -77,11 +77,11 @@ describe('병합 대기열', { timeout: 60_000 }, () => {
   it('check는 바뀐 곳만 테스트하고 기록을 남긴다. 변경이 없으면 거절', () => {
     const path = join(`${mainRoot}-wt`, 'start-only');
     expect(() => check(path)).toThrow(/다른 변경이 없습니다/);
-    commit(path, 'src/games/snake/a.ts', 'two\n');
+    commit(path, 'src/content/snake/a.ts', 'two\n');
     runs.length = 0;
     const record = check(path);
     expect(runs.map((item) => item.args)).toEqual([['run', 'test:only', 'snake'], ['run', 'build']]);
-    expect(record).toMatchObject({ branch: 'feature/start-only', files: ['src/games/snake/a.ts'], plan: { kind: 'only', names: ['snake'] } });
+    expect(record).toMatchObject({ branch: 'feature/start-only', files: ['src/content/snake/a.ts'], plan: { kind: 'only', names: ['snake'] } });
     expect(readCheck(stateDir(mainRoot), 'feature/start-only').head).toBe(git(['rev-parse', 'HEAD'], path));
   });
 

@@ -42,8 +42,8 @@ describe('편집기 주소 상태', () => {
     expect(writeEditorState(url, { open: false, shader: null })).toBe(base);
   });
 
-  it('콘텐츠 id는 ?game=이나 ?scene=이다', () => {
-    expect(contentIdOf('?game=snake&edit')).toBe('snake');
+  it('콘텐츠 id는 ?scene=이다 (걷은 미니 게임의 옛 ?game=은 보지 않는다)', () => {
+    expect(contentIdOf('?game=snake&edit')).toBeNull();
     expect(contentIdOf('?scene=meadow')).toBe('meadow');
     expect(contentIdOf('')).toBeNull();
   });

@@ -1,5 +1,5 @@
 /**
- * 튜닝: 콘텐츠(씬·미니 게임)의 셰이더 값을 셰이더 페이지별로 모은 공용 모듈 (docs/analysis/tuningEditor.md).
+ * 튜닝: 콘텐츠(씬·메인 페이지)의 셰이더 값을 셰이더 페이지별로 모은 공용 모듈 (docs/analysis/tuningEditor.md).
  * 값은 콘텐츠 폴더의 `tuning.json`에, 종류·범위는 콘텐츠의 `tuning.ts` 스키마에 둔다.
  * 배포 빌드에서는 그냥 JSON을 읽은 값이고, 개발 서버의 편집기(`src/editor/`)가 등록부로 찾아 값을 바꾸고 저장한다.
  * 보는 사람이 바꾼 값은 없다 (2026-12-04 사용자 결정: 편집 환경은 개발 서버 전용).
@@ -37,7 +37,7 @@ export function defineTuning<const P extends ShaderPages>(content: string, file:
   return tuning;
 }
 
-/** 콘텐츠 id(`?scene=`, `?game=` 값)로 튜닝을 찾는다. */
+/** 콘텐츠 id(`?scene=` 값, 메인 페이지는 `home`)로 튜닝을 찾는다. */
 export const findTuning = (content: string): Tuning | undefined => registry.get(content);
 
 /** 등록된 튜닝 전부 (등록한 순서) */

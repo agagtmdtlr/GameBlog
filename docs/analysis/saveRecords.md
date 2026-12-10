@@ -1,6 +1,6 @@
 # 플레이 기록 저장 분석
 
-미니 게임의 플레이 기록을 이 기기의 브라우저에 오래 남기는 공용 기능(`src/lib/save/`)의 구조와 새 게임에 붙이는 방법을 정리한 문서다.
+콘텐츠의 플레이 기록을 이 기기의 브라우저에 오래 남기는 공용 기능(`src/lib/save/`)의 구조와 새 콘텐츠에 붙이는 방법을 정리한 문서다. 지금 기록장을 쓰는 콘텐츠는 없다 (쓰던 미니 게임은 2026-12-09에 지웠다, [removedContents.md](removedContents.md)).
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "플레이 기록"
 - **색인:** [docs/README.md](../README.md)
@@ -8,7 +8,7 @@
 - **최신 여부 확인:** 아래 명령에 결과가 있으면 그 변경분만 확인해 이 문서를 고친다.
 
 ```bash
-git log --oneline cd13d4c..HEAD -- src/lib/save src/games/*/records.ts
+git log --oneline cd13d4c..HEAD -- src/lib/save src/content/*/records.ts
 ```
 
 ## 결정 (2026-11-25 사용자)
@@ -20,7 +20,7 @@ git log --oneline cd13d4c..HEAD -- src/lib/save src/games/*/records.ts
 ## 구조
 
 ```
-게임(index.ts) ── openRecordBook(spec) ── RecordBook ── SaveBackend
+콘텐츠(index.ts) ── openRecordBook(spec) ── RecordBook ── SaveBackend
                                                          ├─ IndexedDB 'gameblog' (오래 남음)
                                                          └─ 메모리 (IndexedDB를 쓸 수 없을 때, 이번 방문만)
 ```
@@ -56,7 +56,7 @@ git log --oneline cd13d4c..HEAD -- src/lib/save src/games/*/records.ts
 
 ## 게임에 붙이기
 
-1. `src/games/<게임>/records.ts`에 누적 수치(`Stats`)·판 기록(`Play`)·하다 만 판(`Progress`) 모양과 `RecordSpec`(`game`, `version`, `emptyStats`, `accumulate`, `migrate`)을 만든다. DOM 없이 두고 테스트한다.
+1. `src/content/<콘텐츠>/records.ts`에 누적 수치(`Stats`)·판 기록(`Play`)·하다 만 판(`Progress`) 모양과 `RecordSpec`(`game`, `version`, `emptyStats`, `accumulate`, `migrate`)을 만든다. DOM 없이 두고 테스트한다.
 2. `index.ts`에서 `openRecordBook<Stats, Play, Progress>(spec)`를 열고, 끝난 판은 `record(play, { startedAt, endedAt })`, 하다 만 판은 `saveProgress`·`progress`·`clearProgress`로 다룬다.
 3. 저장이 실패해도 놀이는 계속한다 (`catch`에서 `console.warn`만 한다).
 

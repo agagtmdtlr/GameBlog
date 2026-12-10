@@ -56,7 +56,7 @@ export const placementSpace = (placement: EditablePlacement): PlacementSpace =>
 
 /** 콘텐츠 하나의 편집 장면 */
 export interface EditScene {
-  /** 콘텐츠 id (튜닝과 같은 `?scene=`, `?game=` 값, 메인 페이지는 `home`) */
+  /** 콘텐츠 id (튜닝과 같은 `?scene=` 값, 메인 페이지는 `home`) */
   readonly content: string;
   /** 고르기를 받고 표시를 겹쳐 그릴 캔버스. 지금 안 보이면 `null` */
   canvas(): HTMLCanvasElement | null;

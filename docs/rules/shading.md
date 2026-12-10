@@ -22,7 +22,7 @@
 - 오브젝트의 재질을 편집기에서 바꾸게 하려면 재질을 새로 만들지 말고 공용 PBR 재질 슬롯(`pbrLookSlot`)과 튜닝 `material` 값(공용 프리셋 목록 `materialPresets.ts`, 기본 `original`)을 쓴다 (2026-12-03, [analysis/tuningEditor.md](../analysis/tuningEditor.md) 결정 C6). 같은 스타일 안에서만 바꾼다.
 - 엔진 툰 셰이더의 값은 엔진이 아니라 씬의 튜닝이 `Environment`와 재질(`Material`)로 넘긴다. 엔진은 튜닝을 모른다.
 - 공용 스타일(`toon`, `outline`)의 옵션에는 튜닝 값을 공유 uniform으로 넘긴다 (`{ value: 튜닝 배열 }`, `Tuning.uniform(페이지, 키)`). 배열을 그대로 넘기면 복사되어 편집기에서 바꿔도 따라가지 않는다.
-- 튜닝으로 옮긴 콘텐츠: 초원(`content/meadow/`), 행성(`content/planet/`), 뱀·타워 뱀·색칠 놀이·체스(`games/`), 메인 페이지의 스크린 패스(`home/handheld/`, 2026-12-02). 2048은 셰이더가 없다(DOM).
+- 튜닝으로 옮긴 콘텐츠: 초원(`content/meadow/`), 구체 들판·홀로그램(`content/spheres/`), Sponza(`content/sponza/`), 메인 페이지의 스크린 패스(`home/handheld/`, 2026-12-02). 지운 콘텐츠(행성, 미니 게임)는 [analysis/removedContents.md](../analysis/removedContents.md)에 있다.
 
 ## 후처리는 체인 모듈로
 
@@ -35,7 +35,7 @@
 
 ## 공용 셰이더 엔진 안
 
-- `lib/shading/`은 `engine/`, `content/`, `games/`, `home/`을 가져오지 않는다. 누구나 가져올 수 있고, three.js를 가져와도 된다 (`src/layers.test.ts`).
+- `lib/shading/`은 `engine/`, `content/`, `home/`을 가져오지 않는다. 누구나 가져올 수 있고, three.js를 가져와도 된다 (`src/layers.test.ts`).
 - 조각(`chunks/`)은 함수만 담는다. uniform·속성·출력을 선언하지 않아서 `ShaderMaterial`과 `RawShaderMaterial` 어디에나 넣을 수 있다. `instancing` 조각만 three.js `ShaderMaterial`이 선언하는 `modelMatrix`, `instanceMatrix`, `instanceColor`를 읽는다.
 - 스타일 재질의 uniform은 셰이더가 선언한 uniform과 같아야 한다. 테스트가 검사한다.
 - 스타일마다 색공간을 밝힌다. 툰·외곽선은 sRGB 값을 그대로 받아 그대로 내고(게임 방식), PBR은 선형 RGB로 받아 ACES 톤 매핑과 sRGB 변환을 해서 낸다(엔진 방식).

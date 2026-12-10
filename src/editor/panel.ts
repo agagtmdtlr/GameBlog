@@ -994,12 +994,10 @@ export class EditorPanel {
   }
 }
 
-/** 왼쪽에 보이는 콘텐츠 캔버스: 미니 게임이면 `#play` 안의 캔버스, 메인 페이지면 게임기 캔버스(`#home canvas`), 씬이면 엔진 캔버스(`#game`) */
+/** 왼쪽에 보이는 콘텐츠 캔버스: 메인 페이지면 게임기 캔버스(`#home canvas`), 씬이면 엔진 캔버스(`#game`) */
 function contentCanvas(): HTMLCanvasElement | null {
-  for (const selector of ['#play canvas', '#home .handheld-canvas']) {
-    const canvas = document.querySelector<HTMLCanvasElement>(selector);
-    if (canvas && canvas.width > 0 && canvas.offsetParent !== null) return canvas;
-  }
+  const home = document.querySelector<HTMLCanvasElement>('#home .handheld-canvas');
+  if (home && home.width > 0 && home.offsetParent !== null) return home;
   const game = document.getElementById('game');
   return game instanceof HTMLCanvasElement && game.width > 0 ? game : null;
 }

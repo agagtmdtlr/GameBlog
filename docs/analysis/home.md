@@ -8,15 +8,15 @@
 ## 흐름
 
 ```
-/ (?scene=·?game= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다 (엔진·씬 코드는 받지 않는다)
+/ (?scene= 없음) ── main.ts ── home/homePage.ts: 고른 보기를 그린다 (엔진·씬 코드는 받지 않는다)
    │   ├─ handheldPage.ts 휴대용 게임기 (지금 하나뿐인 보기, three.js는 따로 받는다)
    │   ├─ comicPage.ts    코믹 프레임 (숨김, 2026-12-02)
    │   └─ cardListPage.ts 아치형 카드 목록 (숨김, 2026-12-02)
-   ├─ open.scene  → ?scene=<id>  ┐ contentFrame.ts: 페이지를 옮기지 않고 위에 덮는 iframe(콘텐츠 틀)에서 연다.
-   ├─ open.game   → ?game=<id>   ┘ 틀 안에서 main.ts가 engine/·content/ 또는 games/를 불러온다
+   ├─ open.scene  → ?scene=<id>  contentFrame.ts: 페이지를 옮기지 않고 위에 덮는 iframe(콘텐츠 틀)에서 연다.
+   │                             틀 안에서 main.ts가 engine/·content/를 불러온다
    ├─ open.youtube / open.url → 새 탭
 틀 안 "메인으로" 링크 ── 부모에 알림 → 틀을 닫고 메모리에 남은 메인 페이지를 다시 보인다
-주소로 바로 연 ?scene=·?game= ── 틀 없이 단독으로 열리고 "메인으로"는 ./로 새로 연다
+주소로 바로 연 ?scene= ── 틀 없이 단독으로 열리고 "메인으로"는 ./로 새로 연다
 ```
 
 - 메인 페이지와 씬은 주소로만 이어진다. `src/layers.test.ts`가 `home/`이 `engine/`, `content/`를 가져오지 않는지 검사한다.
@@ -29,7 +29,7 @@
 | `contents.json`, `comicContents.ts` | 콘텐츠 목록과 읽기·검사(`loadCutContents`), 놓는 순서(`newestFirst`), 갈 주소(`targetLink`) |
 | `previewMedia.ts` | 미리 보기 그림·영상·YouTube 썸네일 요소와 리소스 주소 (모든 보기가 함께 씀) |
 | `homePage.ts` | 보기 고르기·바꾸기 버튼, 보기 손잡이(`HomeViewHandle`: `dispose`·`suspend`·`resume`) |
-| `contentFrame.ts`, `lib/contentFrame/` | 콘텐츠 틀: 씬·미니 게임을 메인 페이지 위 iframe에 띄우고 돌아오기 (아래 "콘텐츠 틀") |
+| `contentFrame.ts`, `lib/contentFrame/` | 콘텐츠 틀: 씬을 메인 페이지 위 iframe에 띄우고 돌아오기 (아래 "콘텐츠 틀") |
 | `credits.ts` | 외부 저작물 목록 `CREDITS`, 오른쪽 아래 © 버튼과 `Credits` 패널. 외부 리소스를 더하거나 빼면 고친다 |
 | `handheldPage.ts`, `lcdDither.ts` | 게임기 보기: 콘텐츠 순서, 미리 보기를 액정용으로 바꾸기, 로딩 화면, 입력, 접근성 링크 |
 | `handheld/layout.ts`, `lcdPaint.ts`, `clockFace.ts` | 파츠 자리·눕힌 각·카메라 거리 계산, 액정 텍스처, 시계 표시 (three.js·DOM 없음) |
@@ -57,10 +57,10 @@
 | `added` | 더한 날 `YYYY-MM-DD` |
 | `updated` | 마지막으로 최신화한 때 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서를 정한다**: 최근 것이 맨 앞(첫 컷, 게임기 첫 화면), 같으면 `added`가 늦은 것, 그것도 같으면 목록 뒤의 것. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 |
 | `preview` | 하나만: `image`(리소스 `preview/<콘텐츠>`), `video`(리소스, 소리 없이 반복), `youtube`(영상 id → 썸네일). 리소스는 R2에 있다 ([assets.md](assets.md)) |
-| `open` | 하나만: `scene`(`SCENES`의 id), `game`(`GAMES`의 id), `youtube`, `url`(`https://`) |
+| `open` | 하나만: `scene`(`SCENES`의 id), `youtube`, `url`(`https://`). 미니 게임의 `game`은 계층을 걷으며 뺐다 (2026-12-10, [architecture.md](architecture.md)) |
 | `hidden` | 선택. `true`면 어느 보기에도 놓지 않는다 (주소로는 열린다). 지금 숨긴 콘텐츠는 없다 (숨겨 두었던 여섯 콘텐츠는 2026-12-09 사용자 요청으로 코드째 지웠다, [removedContents.md](removedContents.md)) |
 
-테스트가 `scene`·`game` id, 미리 보기 리소스가 목록에 알맞은 종류로 있는지, 순서를 검사한다.
+테스트가 `scene` id, 미리 보기 리소스가 목록에 알맞은 종류로 있는지, 순서를 검사한다.
 
 ### 콘텐츠를 넣는 절차
 
@@ -72,7 +72,7 @@
 
 ### 미리 보기 최신화
 
-콘텐츠(씬·미니 게임)의 보이는 모습(장면, 색, 모양, 화면 구성, 카메라)이 바뀌면 같은 작업에서 그 콘텐츠의 미리 보기를 다시 찍는다 (2026-11-29 사용자 요청, [rules/world.md](../rules/world.md)의 "완료 조건"). 수치·내부 구조만 바뀌어 화면이 그대로면 찍지 않는다.
+콘텐츠(씬)의 보이는 모습(장면, 색, 모양, 화면 구성, 카메라)이 바뀌면 같은 작업에서 그 콘텐츠의 미리 보기를 다시 찍는다 (2026-11-29 사용자 요청, [rules/world.md](../rules/world.md)의 "완료 조건"). 수치·내부 구조만 바뀌어 화면이 그대로면 찍지 않는다.
 
 1. 작업 워크트리의 개발 서버(미리 보기 자리)에서 그 콘텐츠를 열고 특징이 잘 보이는 장면을 만든다. HUD는 숨기거나 잘라 낸다. 판을 놓는 개발용 함수가 있는 콘텐츠는 그 분석 문서에 적는다.
 2. 튜닝 편집기의 **"미리 보기 자리에"** 버튼으로 지금 화면을 찍어 `preview/<콘텐츠>` 로컬 시험 자리에 넣는다 ([tuningEditor.md](tuningEditor.md)). 손으로 찍을 때는 three.js 캔버스를 그린 직후(`render` 바로 뒤)에 `toDataURL('image/jpeg', 0.85)`로 읽는다.
@@ -115,10 +115,10 @@
 
 ### 콘텐츠 틀 (메인 페이지 메모리에 두기)
 
-메인 페이지에서 씬·미니 게임을 열면 페이지를 옮기지 않고 화면 전체를 덮는 iframe(`.content-frame`)에 띄운다 (2026-12-08 사용자 요청: 콘텐츠를 하고 돌아와도 로딩 없이 바로 메인 페이지). 메인 페이지의 3D 모델·텍스처·WebGL·미리 보기는 그대로 메모리에 두고 그리기·영상만 멈춘다(`suspend`, `#home`은 `visibility: hidden`).
+메인 페이지에서 씬을 열면 페이지를 옮기지 않고 화면 전체를 덮는 iframe(`.content-frame`)에 띄운다 (2026-12-08 사용자 요청: 콘텐츠를 하고 돌아와도 로딩 없이 바로 메인 페이지). 메인 페이지의 3D 모델·텍스처·WebGL·미리 보기는 그대로 메모리에 두고 그리기·영상만 멈춘다(`suspend`, `#home`은 `visibility: hidden`).
 
-- **열기:** `installContentFrame`이 문서의 링크 누르기를 받아, 같은 경로의 `?scene=`·`?game=` 주소면 기본 이동을 막고 `history.pushState`로 주소를 바꾼 뒤 틀을 연다. 새 탭·수정 키 누르기는 그대로 둔다. 보기 코드는 링크만 두면 되고 틀을 몰라도 된다.
-- **돌아오기:** 틀 안 문서는 `main.ts`가 `isInContentFrame()`을 보고 `routeHomeLinksToParent()`를 건다. 같은 경로의 콘텐츠 아닌 링크(`./`, 엔진의 `#screen-home`, 게임들의 집 버튼)를 누르면 이동을 막고 부모에 `gameblog:home` 메시지를 보낸다. 부모는 `history.back()`(틀을 연 기록이 있을 때)으로 돌아가고, `popstate`에서 틀을 지운다. 뒤로 가기·앞으로 가기도 같은 `popstate`로 닫고 연다.
+- **열기:** `installContentFrame`이 문서의 링크 누르기를 받아, 같은 경로의 `?scene=` 주소면 기본 이동을 막고 `history.pushState`로 주소를 바꾼 뒤 틀을 연다. 새 탭·수정 키 누르기는 그대로 둔다. 보기 코드는 링크만 두면 되고 틀을 몰라도 된다.
+- **돌아오기:** 틀 안 문서는 `main.ts`가 `isInContentFrame()`을 보고 `routeHomeLinksToParent()`를 건다. 같은 경로의 콘텐츠 아닌 링크(`./`, 엔진의 `#screen-home`)를 누르면 이동을 막고 부모에 `gameblog:home` 메시지를 보낸다. 부모는 `history.back()`(틀을 연 기록이 있을 때)으로 돌아가고, `popstate`에서 틀을 지운다. 뒤로 가기·앞으로 가기도 같은 `popstate`로 닫고 연다.
 - **돌아올 때 화면:** 게임기 보기의 `resume`이 로딩 끝의 "신호가 잡히는" 연출(0.95초 노이즈 걷힘)만 다시 보여 준다 (2026-12-08 사용자 결정: 짧은 노이즈 전환). 막대와 LOADING은 없다. 움직임 줄이기면 바로 보인다. 첫 로딩 중에 틀이 열렸다 닫히면 그 로딩을 잇는다.
 - **콘텐츠 메모리:** 틀을 지우면 브라우저가 그 문서를 통째로 비운다. 그래서 엔진·게임에 따로 정리 코드가 없어도 여러 번 오가며 WebGL 컨텍스트나 메모리가 쌓이지 않는다. 콘텐츠의 코드·리소스 파일은 HTTP 캐시에서 다시 읽는다.
 - **프레임 표시:** 틀 안 문서가 자기 프레임 표시를 띄우므로 틀이 열린 동안 바깥 것은 숨긴다.

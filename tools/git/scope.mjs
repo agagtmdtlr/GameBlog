@@ -1,18 +1,16 @@
 // 바뀐 파일로 테스트 범위를 정한다 (docs/analysis/gitFlow.md "check").
-// 게임·콘텐츠 폴더 하나만 → test:only <이름>, 함께 쓰는 코드·폴더 밖 파일 → test:only shared,
+// 콘텐츠 폴더 하나만 → test:only <이름>, 함께 쓰는 코드·폴더 밖 파일 → test:only shared,
 // 여러 곳·테스트 설정 → npm test. 문서만 바꿨으면 폴더 밖 파일이라 shared다.
 // 병합 대기열 도구(tools/git/)는 느린 자기 프로젝트(gitflow)가 있어, 바꾸면 gitflow와 shared를 돌린다.
 
 /** 테스트 설정으로 보는 파일: 바뀌면 전부 돌린다 */
 const TEST_CONFIG = [/^vite\.config\.ts$/, /^tools\/test\//, /^package(-lock)?\.json$/, /^tsconfig[^/]*\.json$/];
 
-/** 파일 하나의 자리: 'docs' | 'config' | 'gitflow' | 'shared' | 'game:<이름>' | 'content:<이름>' */
-export function areaOf(file, { games, contents }) {
+/** 파일 하나의 자리: 'docs' | 'config' | 'gitflow' | 'shared' | 'content:<이름>' */
+export function areaOf(file, { contents }) {
   if (file.startsWith('docs/')) return 'docs';
   if (TEST_CONFIG.some((pattern) => pattern.test(file))) return 'config';
   if (file.startsWith('tools/git/')) return 'gitflow';
-  const game = /^src\/games\/([^/]+)\//.exec(file);
-  if (game && games.includes(game[1])) return `game:${game[1]}`;
   const content = /^src\/content\/([^/]+)\//.exec(file);
   if (content && content[1] !== 'common' && contents.includes(content[1])) return `content:${content[1]}`;
   return 'shared';
@@ -44,10 +42,9 @@ export function contentsToRefresh(files, folders, { before, after, idOf }) {
   const updatedOf = (list, kind, id) => list?.contents?.find((item) => item.open?.[kind] === id)?.updated;
   return [...areas].flatMap((area) => {
     const [type, folder] = area.split(':');
-    if (type !== 'game' && type !== 'content') return [];
-    const kind = type === 'game' ? 'game' : 'scene';
+    if (type !== 'content') return [];
     const id = idOf(type, folder);
-    const now = updatedOf(after, kind, id);
-    return now !== undefined && now === updatedOf(before, kind, id) ? [{ folder, id }] : [];
+    const now = updatedOf(after, 'scene', id);
+    return now !== undefined && now === updatedOf(before, 'scene', id) ? [{ folder, id }] : [];
   });
 }

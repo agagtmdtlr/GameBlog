@@ -2,13 +2,13 @@
 
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이지에서 3D 씬과 미니 게임을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
+three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
 
 **배포 주소:** <https://agagtmdtlr.github.io/GameBlog/>
 
 - 메인 페이지는 책상 위 휴대용 게임기를 3D로 그린 화면이고, 게임기 액정에서 콘텐츠를 고릅니다. 콘텐츠 목록은 `src/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - 입력은 키보드, 마우스, 터치를 받습니다.
-- 미니 게임의 점수와 진행 상태는 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
+- 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
 - WebGL2를 지원하는 브라우저가 필요합니다.
 
 ## 기술 구성
@@ -22,50 +22,43 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 런타임 의존성은 `three` 하나뿐입니다.
 
-## 콘텐츠 구조: 씬과 미니 게임
+## 콘텐츠 구조
 
-콘텐츠는 두 종류입니다.
+지금 콘텐츠는 모두 엔진(`engine/`) 위에서 돌아가는 **씬**(3D 공간)입니다. 엔진이 실시간 루프, 입력, 렌더러를 맡고, 씬은 자기 월드와 그래픽을 등록합니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
 
-- **씬:** 걸어 다니는 3D 공간입니다. 엔진(`engine/`) 위에서 돌아갑니다. 엔진은 범용 게임 엔진이 아니라 이동·시점 조작과 시작·일시 정지를 전제로 한 씬 실행 틀입니다.
-- **미니 게임:** 칸·차례·클릭으로 노는 게임입니다. 엔진을 쓰지 않고 공용 라이브러리(`lib/`)로 직접 그립니다.
-
-콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
+엔진은 아직 이동·시점 조작과 시작·일시 정지를 전제로 합니다. 플레이 방식과 상관없이 모든 콘텐츠(메인 페이지 포함)를 실행 틀 하나 위에 조작·상호작용·시뮬레이션 모듈을 조합해 만드는 구조로 옮기는 중입니다 ([docs/plans/contentRuntime.md](docs/plans/contentRuntime.md)). 엔진을 쓰지 않던 미니 게임 계층(`?game=`)은 걷었습니다.
 
 ```mermaid
 flowchart LR
     list["src/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>휴대용 게임기"]
     home -- "콘텐츠 고르기" --> main["main.ts<br/>주소 읽기"]
     main -- "?scene=id" --> scenes["content/index.ts<br/>SCENES"]
-    main -- "?game=id" --> games["games/index.ts<br/>GAMES"]
     scenes --> scene["content/&lt;씬&gt;/<br/>SceneDefinition"]
     scene -- "메시·그림·셰이더<br/>등록" --> engine["engine/<br/>씬 실행 틀 + 렌더러"]
-    games --> game["games/&lt;게임&gt;/<br/>GameDefinition"]
     common["content/common/<br/>캐릭터, 카메라"] -.-> scene
-    lib["lib/<br/>공용 셰이더, 기록 저장,<br/>게임 화면 뼈대"] -.-> scene
-    lib -.-> game
+    lib["lib/<br/>공용 셰이더, 기록 저장,<br/>튜닝"] -.-> scene
     lib -.-> engine
 ```
 
-- **필요할 때만 불러오기:** 메인 페이지는 처음에 엔진이나 게임 코드를 받지 않고, 콘텐츠를 고를 때 그 코드만 불러옵니다.
+- **필요할 때만 불러오기:** 메인 페이지는 처음에 엔진이나 씬 코드를 받지 않고, 콘텐츠를 고를 때 그 코드만 불러옵니다.
 - **엔진은 콘텐츠를 모릅니다:** 씬의 `create(graphics)`가 `Graphics`로 메시, 그림, 셰이더 층을 등록하고, 엔진은 루프를 돌며 받은 것을 그릴 뿐입니다.
-- **폴더끼리 독립:** 씬끼리, 게임끼리 서로 가져다 쓰지 않습니다. 엔진은 콘텐츠를, 메인 페이지는 엔진과 콘텐츠를 가져오지 않습니다. 게임은 엔진도 가져오지 않습니다. 씬과 게임이 함께 쓸 것은 엔진이 아니라 `lib/`에 두고, `lib/`은 엔진·콘텐츠·메인 페이지를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
+- **폴더끼리 독립:** 씬끼리 서로 가져다 쓰지 않습니다. 엔진은 콘텐츠를, 메인 페이지는 엔진과 콘텐츠를 가져오지 않습니다. 여러 곳이 함께 쓸 것은 `lib/`에 두고, `lib/`은 엔진·콘텐츠·메인 페이지를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
 - **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `engine/render/`, `engine/app.ts`, `lib/shading/`, 그리고 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 씁니다.
 
 | 폴더 | 담는 것 |
 |---|---|
 | `src/home/` | 메인 페이지: 휴대용 게임기 화면, 콘텐츠 목록(`contents.json`) |
-| `src/engine/` | 씬 실행 틀: 루프, 렌더러, 입력, 수학, 물리 (씬 전용, 미니 게임은 쓰지 않음) |
+| `src/engine/` | 씬 실행 틀: 루프, 렌더러, 입력, 수학, 물리 |
 | `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
 | `src/content/common/` | 여러 씬이 함께 쓰는 캐릭터, NPC, 카메라 |
-| `src/games/<게임>/` | 미니 게임 하나: 규칙, 화면, 그리기 |
-| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 미니 게임 화면 뼈대(`gameShell/`: 렌더러·WebGL2 검사·프레임 고리·크기 따라가기), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
+| `src/lib/` | 여러 콘텐츠가 함께 쓰는 코드: 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
 | `src/editor/` | 개발 전용 셰이더 편집기 (`npm run edit`, 배포본에 없음) |
 | `src/layout/` | 개발 전용 배치 조정 앱 (`npm run layout`, 배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 분석 |
 
-**씬 더하기:** `src/content/<씬>/index.ts`에 `SceneDefinition`을 만들고, `src/content/index.ts`의 `SCENES`에 더한 뒤, `src/home/contents.json`에 콘텐츠 항목(`"open": { "scene": "<id>" }`)과 미리 보기 그림을 넣습니다. 미니 게임은 `GameDefinition`과 `GAMES`로 같은 방식입니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
+**씬 더하기:** `src/content/<씬>/index.ts`에 `SceneDefinition`을 만들고, `src/content/index.ts`의 `SCENES`에 더한 뒤, `src/home/contents.json`에 콘텐츠 항목(`"open": { "scene": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
 
-**셰이더 더하기:** 게임·씬마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
+**셰이더 더하기:** 콘텐츠마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
 
 ## 리소스: Cloudflare R2
 
@@ -155,7 +148,7 @@ Node.js 24(배포 워크플로와 같은 버전)에서 확인했습니다.
 | `npm test` | 단위 테스트 전부 (Vitest) |
 | `npm run build` | 타입 검사 후 `dist/`에 빌드 |
 
-주소에 아무것도 붙이지 않으면 메인 페이지가 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`(3D 공간)나 `?game=<id>`(미니 게임)를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
+주소에 아무것도 붙이지 않으면 메인 페이지가 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?scene=<id>`를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
 
 ## 문서
 

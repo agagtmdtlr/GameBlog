@@ -9,7 +9,7 @@ export function latestFrameStats(): FrameStats | null {
 }
 
 /**
- * 화면 왼쪽 위에 지금 프레임 수를 띄운다 (docs/analysis/frameMeter.md). 메인 페이지·씬·미니 게임 모두 `main.ts`가 한 번 부른다.
+ * 화면 왼쪽 위에 지금 프레임 수를 띄운다 (docs/analysis/frameMeter.md). 메인 페이지·씬 모두 `main.ts`가 한 번 부른다.
  * 콘텐츠의 그리기 고리와 따로 requestAnimationFrame을 돌려 브라우저가 실제로 화면을 그리는 빠르기를 잰다.
  * 누르기를 막지 않고(`pointer-events: none`), 캔버스 그림(`toDataURL` 미리 보기)에는 들지 않는다.
  */
