@@ -125,7 +125,7 @@ function linkModules(mainRoot, worktree) {
 const lockBlob = (ref, cwd) => tryGit(['rev-parse', `${ref}:package-lock.json`], cwd);
 
 /** 브랜치의 package-lock.json이 main과 다르면 정션을 떼고, 같아졌으면 다시 건다 */
-function syncModules(ctx, log) {
+export function syncModules(ctx, log) {
   const link = join(ctx.top, 'node_modules');
   const same = lockBlob('HEAD', ctx.top) === lockBlob('main', ctx.mainRoot);
   if (!same && isLink(link)) {
