@@ -3,6 +3,7 @@ import type { Bounds } from '../../../lib/editable';
 import type { KindDef, Spot } from '../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
+import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskClock, type DeskClock } from './deskClock';
 import { createDeskDiscs, type DeskDiscs } from './deskDiscs';
 import { createDeskEarphones, type DeskEarphones } from './deskEarphones';
@@ -30,6 +31,7 @@ export type DeskObject =
   | { readonly kind: 'glass'; readonly prop: DeskGroupProp }
   | { readonly kind: 'monitor'; readonly prop: DeskMonitor }
   | { readonly kind: 'deskMat'; readonly prop: DeskMat }
+  | { readonly kind: 'calendar'; readonly prop: DeskCalendar }
   | { readonly kind: 'speaker'; readonly prop: DeskSpeaker };
 
 /** 종류 이름 → 소품 */
@@ -43,6 +45,7 @@ export interface DeskProps {
   glass: DeskGroupProp;
   monitor: DeskMonitor;
   deskMat: DeskMat;
+  calendar: DeskCalendar;
   speaker: DeskSpeaker;
 }
 
@@ -116,6 +119,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     glass: kind('glass', () => ({ kind: 'glass', prop: { group: createDeskGlass() } })),
     monitor: kind('monitor', () => ({ kind: 'monitor', prop: createDeskMonitor() })),
     deskMat: kind('deskMat', () => ({ kind: 'deskMat', prop: createDeskMat() })),
+    calendar: kind('calendar', () => ({ kind: 'calendar', prop: createDeskCalendar() })),
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
   };
 }

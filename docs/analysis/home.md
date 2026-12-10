@@ -33,17 +33,17 @@
 | `credits.ts` | 외부 저작물 목록 `CREDITS`, 오른쪽 아래 © 버튼과 `Credits` 패널. 외부 리소스를 더하거나 빼면 고친다 |
 | `bootCover.ts`, `staticScreen.ts` | 로딩 덮개 (아래 "로딩 화면") |
 | `handheldPage.ts`, `lcdDither.ts` | 게임기 보기: 콘텐츠 순서, 미리 보기를 액정용으로 바꾸기, 로딩 진행, 입력, 접근성 링크 |
-| `handheld/layout.ts`, `lcdPaint.ts`, `clockFace.ts` | 파츠 자리·눕힌 각·카메라 거리 계산, 액정 텍스처, 시계 표시 (three.js·DOM 없음) |
+| `handheld/layout.ts`, `lcdPaint.ts`, `clockFace.ts`, `calendarPage.ts` | 파츠 자리·눕힌 각·카메라 거리 계산, 액정 텍스처, 시계 표시, 달력 한 장 (three.js·DOM 없음) |
 | `handheld/graphics/parts/` | 게임기 파츠 하나에 파일 하나 (케이스, 테두리, 액정, 표시등, 제목, 십자, A·B, SELECT·START, 스피커, 렌즈) |
 | `handheld/graphics/handheldModel.ts`, `handheldView.ts` | 파츠 합치기·누른 곳 찾기 / 카메라·빛·책상·소품·스크린 패스·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면 만들기(게임기 보기와 배치 앱이 함께 씀) / 배치 앱 등록부 (단색 툰, [layoutApp.md](layoutApp.md)) |
 | `handheld/graphics/deskMonitor.ts` | CRT 모니터 ([home/crtMonitor.md](home/crtMonitor.md)) |
-| `handheld/graphics/desk*.ts`, `woodDesk.ts`, `discPile.ts` | 책상 소품(잡지, 키보드, 장패드, 디스크 무더기, 탁상 시계, 물컵, 이어폰, 스피커)과 나무 책상 ([home/desk.md](home/desk.md)) |
+| `handheld/graphics/desk*.ts`, `woodDesk.ts`, `discPile.ts` | 책상 소품(잡지, 키보드, 장패드, 디스크 무더기, 탁상 시계, 스탠드 달력, 물컵, 이어폰, 스피커)과 나무 책상 ([home/desk.md](home/desk.md)) |
 | `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 해 질 녘 조명·환경 맵, 창 틈새 빛 무늬, 햇빛 그림자 깊이 그림, 먼지, 스크린 패스 체인 |
 | `handheld/cameraLayout.ts` | 카메라 구도 규칙 값 읽기·튜닝 페이지·화면 비율 맞춤 (`layout.json`의 `camera`, GPU 없음) |
 | `handheld/layout.json`, `handheld/deskLayout.ts`, `handheld/graphics/deskObjects.ts` | 책상 소품 배치 파일과 종류 명세·놓이는 곳(GPU 없음), 종류 만들기·옮기기 (공용 구조 [sceneObjects.md](sceneObjects.md)) |
 | `handheld/graphics/deskPlacement.ts`, `deskMaterials.ts`, `handheld/tuning.ts` | 소품을 책상 판에 놓기·재질 슬롯과 메인 페이지 튜닝(콘텐츠 id `home`) |
-| `*.test.ts` | `contents.json`·액정 처리·파츠 배치·시계·무더기 검사 (`shared` 프로젝트) |
+| `*.test.ts` | `contents.json`·액정 처리·파츠 배치·시계·달력·무더기 검사 (`shared` 프로젝트) |
 
 ## 콘텐츠 목록 (`contents.json`)
 
@@ -133,4 +133,4 @@
 | 문서 | 내용 |
 |---|---|
 | [home/crtMonitor.md](home/crtMonitor.md) | CRT 모니터 모델·화면 렌더 타깃 |
-| [home/desk.md](home/desk.md) | 책상 소품 종류·사진 리소스, 장패드, 게임기·시계·물컵 자리 |
+| [home/desk.md](home/desk.md) | 책상 소품 종류·사진 리소스, 장패드, 스탠드 달력, 게임기·시계·물컵 자리 |

@@ -57,6 +57,12 @@
       "transform": [-0.87, 0.14, -0.18, 1]
     },
     {
+      "id": "calendar",
+      "kind": "calendar",
+      "space": "desk",
+      "transform": [-2.4, 1.6, 0.35, 1]
+    },
+    {
       "id": "monitor",
       "kind": "monitor",
       "space": "desk",
@@ -72,7 +78,7 @@
       "id": "speakerLeft",
       "kind": "speaker",
       "space": "desk",
-      "transform": [-1.5, 1.5, 0.15, 1]
+      "transform": [-1.2, 2.5, 0.15, 1]
     },
     {
       "id": "speakerRight",
