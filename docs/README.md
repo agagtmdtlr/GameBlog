@@ -30,15 +30,10 @@
 | 기능 | 키워드 | 규칙 | 분석 |
 |---|---|---|---|
 | 메인 페이지 | `src/home/`, `contents.json`, 휴대용 게임기 3D와 책상 소품, 로딩 노이즈, 콘텐츠 틀(iframe), 미리 보기 그림 | [rules/world.md](rules/world.md) | [analysis/home.md](analysis/home.md) |
-| 행성 씬 | `content/planet/`, `?scene=planet`, 지형, 표면 객체, NPC, 기차, 해·위성, 별 | [rules/world.md](rules/world.md) | [analysis/planet.md](analysis/planet.md) |
 | 구체 들판 | `content/spheres/`, `?scene=spheres`·`?scene=holo`, 인스턴싱 도형, 임포스터 구, 디버그 패널 | [rules/world.md](rules/world.md) | [analysis/spheres.md](analysis/spheres.md) |
 | 바람 부는 초원 | `content/meadow/`, `?scene=meadow`, 잔디·바람, 비·번개, 텔레비전·거인, 캠코더 화면 | [rules/world.md](rules/world.md) | [analysis/meadow.md](analysis/meadow.md) |
 | Sponza | `content/sponza/`, `?scene=sponza`, 빌더 `tools/sponza/`, 하늘 가림, 공용 자유 카메라 | [rules/world.md](rules/world.md), [rules/assets.md](rules/assets.md) | [analysis/sponza.md](analysis/sponza.md) |
-| 색칠 놀이 | `games/coloring/`, 집·방 칠하기, 문 열기, 살아나는 물체, 가구 배치 | [rules/world.md](rules/world.md) | [analysis/coloring.md](analysis/coloring.md) |
-| 2048 | `games/game2048/`, 밀기·합치기, 점수 | [rules/world.md](rules/world.md) | [analysis/game2048.md](analysis/game2048.md) |
-| 뱀 | `games/snake/`, `lib/gridSnake/`, 칸 움직임, 끌기 입력 | [rules/world.md](rules/world.md) | [analysis/snake.md](analysis/snake.md) |
-| 타워 뱀 | `games/towerSnake/`, `?game=tower-snake`, 타워·적·자동 공격, 미니맵, 난이도 | [rules/world.md](rules/world.md) | [analysis/towerSnake.md](analysis/towerSnake.md) |
-| 룰렛 체스 | `games/chess/`, 룰렛 차례, 규칙 엔진, 컴퓨터 상대 | [rules/world.md](rules/world.md) | [analysis/chess.md](analysis/chess.md) |
+| 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 지운 커밋, 되살리기 | [rules/world.md](rules/world.md) | [analysis/removedContents.md](analysis/removedContents.md) |
 
 ## 프로젝트 전체
 
@@ -47,7 +42,7 @@
 - [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기 계획 (2026-12-01, 결정 G1~G5 대기)
 - [plans/contentRuntime.md](plans/contentRuntime.md): 씬·미니 게임을 실행 틀 하나와 모듈 조합으로 합치는 계획 (2026-12-10, 결정 R1~R6 대기)
 
-코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md), 타워 뱀 D [analysis/towerSnake.md](analysis/towerSnake.md).
+코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md).
 
 ## 문서 구분
 

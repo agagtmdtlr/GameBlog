@@ -22,7 +22,7 @@ export class Overlay {
   }
 
   showStart(): void {
-    this.show('행성을 걸어 보세요', '행성을 자유롭게 탐험해 보세요.', '시작하기');
+    this.show('걸어 보세요', '자유롭게 둘러보세요.', '시작하기');
   }
 
   showPaused(): void {
