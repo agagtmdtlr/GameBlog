@@ -47,7 +47,7 @@ const stop = defineEditScene({
 
 메인 페이지 책상 소품, 행성 표면 객체, 색칠 놀이 방 안 가구가 이 순서로 붙었다. 새 콘텐츠도 같다.
 
-1. **고를 것 정하기:** 정적인 오브젝트만 넣는다 (결정 C2). 걸어 다니거나 절차로 생기는 것, 게임 판·칸처럼 규칙이 정하는 배치는 뺀다. 구도·빛의 기준이라 옮기면 안 되는 것은 고르기만 되게 `placement` 없이 둔다 (메인 페이지 게임기·책상).
+1. **고를 것 정하기:** 정적인 오브젝트만 넣는다 (결정 C2). 걸어 다니거나 절차로 생기는 것, 게임 판·칸처럼 규칙이 정하는 배치는 뺀다. 구도·빛의 기준이라 옮기면 안 되는 것은 고르기만 되게 `placement` 없이 둔다 (메인 페이지 나무 책상). 구도의 기준이어도 옮길 수 있게 하려면 구도가 따라가게 한다 (메인 페이지 게임기, 2026-12-10 사용자 요청, [home.md](../home.md)).
 2. **`objects` 페이지:** `tuning.ts`에 `kind: 'objects'` 페이지를 두고, 키를 편집 대상 id로 `transform` 값을 늘어놓는다. 놓이는 곳이 판이면 `space: 'plane'`(+ `extent`), 구 표면이면 `space: 'sphere'`다. 바꾸면 안 되는 축은 `axes`에서 뺀다 (모양 값이 크기를 정하면 `scale`을 뺀다). 재질을 바꿀 면이 있으면 같은 페이지에 `material` 값(`style: 'pbr'`, 기본 `original`)을 둔다. 기본값은 옮기기 전 상수 그대로다.
 3. **배치 파일로 두기 (2026-12-09부터 새 콘텐츠는 이 길):** 자리 값을 배치 파일 `layout.json`에 두고 `lib/sceneObjects`의 `layoutPage`로 `objects` 페이지를 만든다. 4~5단계(편집 대상·바뀜 받기)도 `editableObjects`·`followTuning`이 한다. 절차는 [sceneObjects.md](../sceneObjects.md)의 "새 콘텐츠를 붙이는 절차" (행성 표면 객체).
 4. **편집 장면 올리기:** 보기를 만드는 `graphics/` 쪽(엔진 씬은 씬 `index.ts`)에서 `defineEditScene({ content, canvas, viewProjection, objects, camera })`를 부르고, 치울 때 돌려받은 함수를 부른다. 편집 대상마다 `bounds()`(제 좌표 상자 + 행렬), `placement`(`{ page, key, frame() }` 또는 `{ page, key, sphere() }`), 재질이 있으면 `materials`를 준다. 엔진 씬은 `Graphics.canvas`·`viewProjection()`을 넘긴다. 자유 카메라를 받으려면 `camera`(`current`·`override`·`fovY`)를 주고 그리기 카메라가 `override`한 자리를 쓰게 한다 (위 "카메라 창구").

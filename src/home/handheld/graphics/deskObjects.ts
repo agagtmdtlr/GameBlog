@@ -1,26 +1,40 @@
-import type { Object3D } from 'three';
+import type { Group, Object3D } from 'three';
 import type { Bounds } from '../../../lib/editable';
 import type { KindDef, Spot } from '../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
+import { BODY, MODEL_SCALE } from '../layout';
+import { createDeskClock, type DeskClock } from './deskClock';
 import { createDeskDiscs, type DeskDiscs } from './deskDiscs';
 import { createDeskEarphones, type DeskEarphones } from './deskEarphones';
+import { createDeskGlass } from './deskGlass';
 import { createDeskKeyboard, type DeskKeyboard } from './deskKeyboard';
 import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
 import { placeOnDesk } from './deskPlacement';
 
 /** 책상 소품 하나 (종류가 만드는 것) */
+/** 그룹 하나뿐인 소품 (게임기를 돌리는 그룹, 물컵) */
+export interface DeskGroupProp {
+  readonly group: Group;
+}
+
 export type DeskObject =
+  | { readonly kind: 'handheld'; readonly prop: DeskGroupProp }
   | { readonly kind: 'magazine'; readonly prop: DeskMagazine }
   | { readonly kind: 'keyboard'; readonly prop: DeskKeyboard }
   | { readonly kind: 'discs'; readonly prop: DeskDiscs }
-  | { readonly kind: 'earphones'; readonly prop: DeskEarphones };
+  | { readonly kind: 'earphones'; readonly prop: DeskEarphones }
+  | { readonly kind: 'clock'; readonly prop: DeskClock }
+  | { readonly kind: 'glass'; readonly prop: DeskGroupProp };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
+  handheld: DeskGroupProp;
   magazine: DeskMagazine;
   keyboard: DeskKeyboard;
   discs: DeskDiscs;
   earphones: DeskEarphones;
+  clock: DeskClock;
+  glass: DeskGroupProp;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -38,6 +52,10 @@ export interface DeskKindsOptions {
   readonly title: string;
   /** 책상 윗면 높이 (눕힌 판 좌표 z) */
   readonly floorZ: number;
+  /** 게임기 모델을 담은 그룹. 게임기 종류가 이 그룹을 책상 판 위에서 옮기고 돌린다 */
+  readonly handheld: Group;
+  /** 지금 게임기 자리. 디스크 무더기는 게임기 위로도 떨어뜨려 쌓는다 */
+  handheldSpot(): Spot;
   /** 지금 잡지 자리. 디스크 무더기는 잡지 위로도 떨어뜨려 쌓는다 */
   magazineSpot(): Spot;
   /** 소품 그룹의 편집기 고르기 상자 */
@@ -46,9 +64,10 @@ export interface DeskKindsOptions {
 
 /**
  * 책상 소품의 종류 (종류 명세 `deskLayout.ts`에 만들기·옮기기·고르기 상자를 붙인 것, `lib/sceneObjects`).
- * 배치 파일의 자리로 만들고 `placeOnDesk`로 책상 판 위에 놓는다. 디스크 무더기는 자리가 바뀌면 잡지와 함께 다시 떨어뜨려 쌓는다.
+ * 배치 파일의 자리로 만들고 `placeOnDesk`로 책상 판 위에 놓는다. 디스크 무더기는 자리가 바뀌면 잡지·게임기와 함께 다시 떨어뜨려 쌓는다.
+ * 게임기는 뒷면이 책상에 닿게(원점이 판 좌표 z = 0) 놓는다.
  */
-export function deskKinds({ title, floorZ, magazineSpot, bounds }: DeskKindsOptions): Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskObject>>> {
+export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot, bounds }: DeskKindsOptions): Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskObject>>> {
   const placeGroup = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ);
   const kind = (name: DeskKind, create: () => DeskObject, place: (object: DeskObject, spot: Spot) => void = placeGroup) => ({
     ...DESK_KIND_SPECS[name],
@@ -61,12 +80,20 @@ export function deskKinds({ title, floorZ, magazineSpot, bounds }: DeskKindsOpti
     bounds: (object: DeskObject) => bounds(deskGroup(object)),
   });
   const placeDiscs = (object: DeskObject, spot: Spot) => {
-    if (object.kind === 'discs') object.prop.place(spot, magazineSpot());
+    if (object.kind === 'discs') object.prop.place(spot, magazineSpot(), handheldSpot());
+  };
+  // 게임기 모델 원점은 몸체 앞면 쪽이라 뒷면이 책상 윗면(`floorZ`)에 닿는 높이는 크기 1에서 0이다.
+  const placeHandheld = (object: DeskObject, [x, y, turn, scale]: Spot) => {
+    placeOnDesk(deskGroup(object), [x, y, turn, scale], floorZ);
+    deskGroup(object).position.z = -BODY.depth * MODEL_SCALE * (1 - scale);
   };
   return {
+    handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } }), placeHandheld),
     magazine: kind('magazine', () => ({ kind: 'magazine', prop: createDeskMagazine(title) })),
     keyboard: kind('keyboard', () => ({ kind: 'keyboard', prop: createDeskKeyboard() })),
     discs: kind('discs', () => ({ kind: 'discs', prop: createDeskDiscs(floorZ) }), placeDiscs),
     earphones: kind('earphones', () => ({ kind: 'earphones', prop: createDeskEarphones() })),
+    clock: kind('clock', () => ({ kind: 'clock', prop: createDeskClock(floorZ) })),
+    glass: kind('glass', () => ({ kind: 'glass', prop: { group: createDeskGlass() } })),
   };
 }

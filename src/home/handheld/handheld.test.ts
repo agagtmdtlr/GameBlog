@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, fitDistance, fitPointsDistance, toModel } from './layout';
+import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, POSE, SCREEN, dpadDirection, fitDistance, fitPointsDistance, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING } from './tuning';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
@@ -187,11 +187,25 @@ describe('메인 페이지 튜닝', () => {
 describe('책상 소품 배치 파일 (layout.json)', () => {
   it('배치 파일로 옮기기 전(튜닝 objects 기본값)과 같은 자리다', () => {
     expect(Object.fromEntries(DESK_LAYOUT.objects.map((o) => [o.id, o.spot]))).toEqual({
+      handheld: [0, 0, POSE.turnZ, 1],
       magazine: [2.02, 0.5, -0.42, 1],
       keyboard: [-3.25, 0.97, -0.4, 1],
       discs: [1.75, -0.3, 0, 1],
       earphones: [-1.15, -0.95, 0.5, 1],
+      clock: [-1.02, -0.84, 0.32, 0.9],
+      glass: [-1.6307, -0.1416, 0.32, 0.9],
     });
+  });
+
+  it('물컵은 시계 그룹 안에 고정이던 때(시계 좌표 -0.4, 0.95)와 같은 자리다', () => {
+    const [x, y, turn, scale] = DESK_LAYOUT.objects.find((o) => o.id === 'clock')!.spot;
+    const [gx, gy] = DESK_LAYOUT.objects.find((o) => o.id === 'glass')!.spot;
+    expect(gx).toBeCloseTo(x + scale * (Math.cos(turn) * -0.4 - Math.sin(turn) * 0.95), 3);
+    expect(gy).toBeCloseTo(y + scale * (Math.sin(turn) * -0.4 + Math.cos(turn) * 0.95), 3);
+  });
+
+  it('게임기는 크기를 바꾸지 않는다', () => {
+    expect(HOME_TUNING.page('objects').params.handheld).toMatchObject({ axes: ['x', 'y', 'turn'], label: '게임기' });
   });
 
   it('오브젝트 배치 페이지는 배치 파일에 저장하고, 무더기는 크기를 바꾸지 않는다', () => {
@@ -265,7 +279,7 @@ describe('메인 카메라 구도 (layout.json camera)', () => {
       expect(both).toHaveLength(1);
       const data = both[0].values as typeof LAYOUT_DATA;
       expect(data.camera.fovY).toBe(30);
-      expect(data.objects[0].transform).toEqual([2, 0.5, -0.42, 1]);
+      expect(data.objects.find((o) => o.id === 'magazine')?.transform).toEqual([2, 0.5, -0.42, 1]);
     } finally {
       HOME_TUNING.resetToSaved('camera', 'fovY');
       HOME_TUNING.resetToSaved('objects', 'magazine');

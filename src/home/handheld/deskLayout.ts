@@ -6,11 +6,12 @@ import LAYOUT_DATA from './layout.json';
  * 튜닝(`tuning.ts`)이 이것으로 오브젝트 배치 페이지를 만들고, 보기(`graphics/deskObjects.ts`)가 만들기·옮기기를 붙여 소품을 만든다.
  * 그래서 튜닝·three.js를 가져오지 않는다. GPU·DOM 없음.
  *
- * 게임기·책상은 화면 구도와 빛의 기준이라, 탁상 시계는 화면 크기마다 자리를 고르므로 배치 파일에 넣지 않는다 (편집기에서 고르기만 된다).
+ * 게임기·탁상 시계·물컵도 배치 파일에 있어 편집기에서 옮긴다 (2026-12-10 사용자 요청). 게임기를 옮기면 카메라 구도·초점이 게임기를 따라간다.
+ * 나무 책상은 소품이 놓이는 판이라 넣지 않는다 (편집기에서 고르기만 된다).
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'magazine' | 'keyboard' | 'discs' | 'earphones';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'discs' | 'earphones' | 'clock' | 'glass';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -19,6 +20,11 @@ function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSp
 
 /** 책상 소품의 종류 명세. 재질 슬롯 키는 튜닝 `materials` 페이지의 키다 */
 export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, never>>>> = {
+  handheld: deskKind({
+    label: '게임기',
+    help: '책상 가운데의 휴대용 게임기. 옮기면 카메라 구도·초점이 따라가고 디스크 무더기를 다시 쌓는다 (크기는 바꾸지 않는다)',
+    axes: ['x', 'y', 'turn'],
+  }),
   magazine: deskKind({
     label: '잡지',
     help: '게임기 오른쪽 위에 놓인 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다',
@@ -44,6 +50,14 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '유선 이어폰',
     help: '게임기 곁 책상에 풀어 놓은 유선 이어폰 (외부 모델, 저작권 표시는 src/home/credits.ts)',
     materials: [{ key: 'earphonesBody', label: '몸체·줄' }],
+  }),
+  clock: deskKind({
+    label: '탁상 시계',
+    help: '게임기 왼쪽 아래 디지털 탁상 시계. 화면 크기·방향이 바뀌어도 이 자리에 있다 (가장자리에 걸치거나 안 보여도 된다)',
+  }),
+  glass: deskKind({
+    label: '물컵',
+    help: '시계 곁에 놓인 투명한 물컵',
   }),
 };
 

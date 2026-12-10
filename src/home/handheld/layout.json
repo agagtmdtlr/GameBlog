@@ -9,6 +9,12 @@
   },
   "objects": [
     {
+      "id": "handheld",
+      "kind": "handheld",
+      "space": "desk",
+      "transform": [0, 0, 0.24434609527920614, 1]
+    },
+    {
       "id": "magazine",
       "kind": "magazine",
       "space": "desk",
@@ -31,6 +37,18 @@
       "kind": "earphones",
       "space": "desk",
       "transform": [-1.15, -0.95, 0.5, 1]
+    },
+    {
+      "id": "clock",
+      "kind": "clock",
+      "space": "desk",
+      "transform": [-1.02, -0.84, 0.32, 0.9]
+    },
+    {
+      "id": "glass",
+      "kind": "glass",
+      "space": "desk",
+      "transform": [-1.6307, -0.1416, 0.32, 0.9]
     }
   ]
 }

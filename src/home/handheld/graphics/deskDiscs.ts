@@ -89,12 +89,19 @@ export function discPileItems(center: DeskPlacement = deskPlacement('discs')): P
   }));
 }
 
-/** 받침으로 치는 잡지 윗면과 게임기 몸체 윗면 (무더기가 이것들을 뚫지 않고 걸친다). 잡지는 기준 자리 `magazine`에 있다 */
-export function pileSupports(magazine: DeskPlacement = deskPlacement('magazine')): PileSupport[] {
+/** 게임기의 처음 자리 (책상 가운데, `POSE.turnZ`만큼 돌림) */
+const HANDHELD_HOME: DeskPlacement = [0, 0, POSE.turnZ, 1];
+
+/**
+ * 받침으로 치는 잡지 윗면과 게임기 몸체 윗면 (무더기가 이것들을 뚫지 않고 걸친다). 잡지는 기준 자리 `magazine`에,
+ * 게임기는 기준 자리 `handheld`(크기는 바꾸지 않는다)에 있다.
+ */
+export function pileSupports(magazine: DeskPlacement = deskPlacement('magazine'), handheld: DeskPlacement = HANDHELD_HOME): PileSupport[] {
   const [x, y, turn, scale] = magazine;
+  const [hx, hy, hturn] = handheld;
   return [
     { x, y, turn, width: MAGAZINE.width * scale, depth: MAGAZINE.height * scale, top: MAGAZINE.thickness * scale },
-    { x: 0, y: 0, turn: POSE.turnZ, width: BODY.width * MODEL_SCALE, depth: BODY.height * MODEL_SCALE, top: BODY.depth * MODEL_SCALE },
+    { x: hx, y: hy, turn: hturn, width: BODY.width * MODEL_SCALE, depth: BODY.height * MODEL_SCALE, top: BODY.depth * MODEL_SCALE },
   ];
 }
 
@@ -445,8 +452,8 @@ function createDisc(art: Art, face: 'label' | 'data'): Group {
 /** 디스크 무더기 (책상 판 위 `floorZ`에 놓는다) */
 export interface DeskDiscs {
   readonly group: Group;
-  /** 무더기 가운데와 잡지 자리로 다시 떨어뜨려 쌓는다 (편집기에서 옮길 때). 메시는 그대로 두고 자리만 바꾼다 */
-  place(center: DeskPlacement, magazine: DeskPlacement): void;
+  /** 무더기 가운데와 잡지·게임기 자리로 다시 떨어뜨려 쌓는다 (편집기에서 옮길 때). 메시는 그대로 두고 자리만 바꾼다 */
+  place(center: DeskPlacement, magazine: DeskPlacement, handheld?: DeskPlacement): void;
 }
 
 export function createDeskDiscs(floorZ: number): DeskDiscs {
@@ -462,8 +469,8 @@ export function createDeskDiscs(floorZ: number): DeskDiscs {
   const normal = new Vector3();
   const tilt = new Quaternion();
   const turn = new Quaternion();
-  const place = (center: DeskPlacement, magazine: DeskPlacement) => {
-    dropPile(discPileItems(center), pileSupports(magazine)).forEach((pose, i) => {
+  const place = (center: DeskPlacement, magazine: DeskPlacement, handheld?: DeskPlacement) => {
+    dropPile(discPileItems(center), pileSupports(magazine, handheld)).forEach((pose, i) => {
       const mesh = meshes[i];
       // 바닥 평면 z = c + slopeU·u + slopeV·v 의 법선으로 눕힌 뒤 돌린다
       normal.set(-pose.slopeU, -pose.slopeV, 1).normalize();

@@ -273,8 +273,10 @@ export function createHandheldView(container: HTMLElement, options: HandheldView
   const stopFollowing = deskScene.follow();
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
-    // 구도 규칙이 바뀌면 지금 화면 비율로 다시 맞춘다 (햇빛 그림자 범위·먼지 크기도 함께)
-    if (change.page === 'camera') resize();
+    // 구도 규칙이 바뀌면 지금 화면 비율로 다시 맞춘다 (햇빛 그림자 범위·먼지 크기도 함께).
+    // 게임기를 옮기면 `follow`가 먼저 구도용 윤곽을 고쳤으니 초점(액정 가운데)을 옮기고 다시 맞춘다.
+    if (change.page === 'objects' && change.key === 'handheld' && display) display.getWorldPosition(screenCenter);
+    if (change.page === 'camera' || (change.page === 'objects' && change.key === 'handheld')) resize();
     if (change.page === 'materials') {
       const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);

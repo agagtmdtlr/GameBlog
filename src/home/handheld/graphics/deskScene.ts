@@ -4,8 +4,7 @@ import { editableObjects, followTuning, spawnLayout, type Kinds, type SpawnedObj
 import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { DESK_LAYOUT, deskSpace } from '../deskLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
-import { createDeskClock, type DeskClock } from './deskClock';
-import { createDeskGlass } from './deskGlass';
+import type { DeskClock } from './deskClock';
 import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from './deskObjects';
 import { createHandheldModel, type HandheldModel } from './handheldModel';
 import { createWoodDesk } from './woodDesk';
@@ -33,9 +32,9 @@ export interface DeskScene {
   readonly kinds: Kinds;
   /** 종류 이름 → 소품 */
   prop<K extends DeskObject['kind']>(kind: K): DeskProps[K];
-  /** 편집기에서 고를 수 있는 것 (게임기, 소품, 시계, 책상) */
+  /** 편집기에서 고를 수 있는 것 (게임기·소품·시계·물컵은 옮기고, 책상은 고르기만) */
   readonly editables: readonly EditableObject[];
-  /** 카메라 구도를 맞출 게임기 (`cameraLayout.ts`의 `frameCamera`) */
+  /** 카메라 구도를 맞출 게임기 (`cameraLayout.ts`의 `frameCamera`). 게임기를 옮기면 같은 객체의 값이 바뀐다 (`follow`) */
   readonly cameraBody: {
     readonly radius: number;
     readonly aim: readonly [number, number];
@@ -44,7 +43,10 @@ export interface DeskScene {
   };
   /** 오브젝트의 고르기 상자 (제 방향 좌표, 크기는 뺀 월드 단위) */
   boundsOf(object: Object3D): () => Bounds | null;
-  /** 튜닝 `objects`가 바뀌면 소품을 옮긴다 (잡지가 움직이면 디스크 무더기도 다시 쌓는다). 떼는 함수를 돌려준다 */
+  /**
+   * 튜닝 `objects`가 바뀌면 소품을 옮긴다 (잡지·게임기가 움직이면 디스크 무더기도 다시 쌓고, 게임기가 움직이면 `cameraBody`를 고친다).
+   * 이 리스너가 먼저 돌도록 보기의 튜닝 리스너보다 먼저 부른다. 떼는 함수를 돌려준다
+   */
   follow(): () => void;
 }
 
@@ -53,12 +55,11 @@ export interface DeskScene {
  * 같은 장면을 쓴다. 빛·그림자·후처리·먼지·누르기는 보기 쪽 몫이다.
  */
 export function createDeskScene(options: DeskSceneOptions): DeskScene {
-  // 책상 위에 눕힌다: 정면에서 돌린 뒤(turnZ) 위쪽이 멀어지게 눕힌다(tiltX).
+  // 책상 위에 눕힌다: 위쪽이 멀어지게 눕힌 판(tiltX) 위에서 게임기를 돌린다(처음 자리는 `POSE.turnZ`, 배치 파일 `handheld`).
   const root = new Group();
   root.rotation.x = -POSE.tiltX;
   const turn = new Group();
-  turn.rotation.z = POSE.turnZ;
-  root.add(turn);
+  turn.name = 'handheld';
 
   const model = createHandheldModel(options.lcdCanvas, options.titleCanvas);
   turn.add(model.root);
@@ -72,49 +73,77 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   root.add(desk);
 
   // 책상 소품: 배치 파일 `layout.json`의 차례대로 만든다 (`lib/sceneObjects`, 종류는 `deskObjects.ts`). 자리는 튜닝 `objects` 값이다.
+  // - 게임기 (2026-12-10 사용자 요청으로 옮길 수 있게): 카메라 구도·초점·무더기 받침이 게임기를 따라간다.
   // - 잡지: 게임기 옆 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
   // - 옛 키보드 (2026-12-01 사용자 요청): 이것도 가장자리에 걸친다. 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
   // - 게임 디스크 무더기 (2026-12-01 사용자 요청): 떨어뜨린 듯 어지럽게 쌓이고 잡지 아래쪽에 걸친다.
   // - 유선 이어폰 (2026-12-04 사용자 요청, 외부 모델. 저작권 표시는 `src/home/credits.ts`): 모델은 따로 불러온다.
+  // - 디지털 탁상 시계 (2026-12-02 사용자 요청): 보는 사람의 기기 시각을 보인다. 화면 크기·방향과 상관없이 배치 파일 자리에 둔다
+  //   (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
+  // - 투명한 물컵 (2026-12-03 사용자 요청): 시계 곁. 전에는 시계 그룹 안에 고정이었고 2026-12-10부터 따로 옮긴다.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
   const boundsOf = createBounds();
-  const kinds = deskKinds({ title: options.title, floorZ, magazineSpot: () => spotOf('magazine'), bounds: (object) => boundsOf(object)() });
+  const kinds = deskKinds({
+    title: options.title,
+    floorZ,
+    handheld: turn,
+    handheldSpot: () => spotOf('handheld'),
+    magazineSpot: () => spotOf('magazine'),
+    bounds: (object) => boundsOf(object)(),
+  });
   deskObjects.push(...spawnLayout<DeskObject>(DESK_LAYOUT, kinds, TUNED.objects));
   for (const { instance } of deskObjects) root.add(deskGroup(instance));
   const prop = <K extends DeskObject['kind']>(kind: K) => deskProp(deskObjects, kind);
+  const clock = prop('clock');
 
-  // 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 보는 사람의 기기 시각을 보이고, 화면 크기·방향과 상관없이 한 자리에 둔다 (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
-  // 시계 곁에는 투명한 물컵을 둔다 (2026-12-03 사용자 요청). 시계 그룹에 들어가 시계 곁 한 자리에 선다.
-  const clock = createDeskClock(floorZ, { object: createDeskGlass() });
-  root.add(clock.group);
-
-  // 세로 화면 맞추기용: 게임기 모든 꼭짓점의 월드 자리 (누르는 버튼이 들어가도 윤곽은 같다). 뿌리는 장면 바로 아래라 제 행렬이 월드다.
+  // 세로 화면 맞추기용: 게임기 모든 꼭짓점의 월드 자리 (누르는 버튼이 들어가도 윤곽은 같다).
+  // 꼭짓점은 게임기 그룹 좌표로 한 번 모아 두고, 게임기가 옮겨지면 월드 자리만 다시 구한다.
   root.updateMatrixWorld(true);
-  const outline: number[] = [];
+  const local: number[] = [];
   const vertex = new Vector3();
+  const toTurn = new Matrix4().copy(turn.matrixWorld).invert();
+  const meshToTurn = new Matrix4();
   model.root.traverse((object) => {
     if (!(object instanceof Mesh)) return;
+    meshToTurn.multiplyMatrices(toTurn, object.matrixWorld);
     const position = object.geometry.getAttribute('position');
     for (let i = 0; i < position.count; i++) {
-      vertex.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
-      outline.push(vertex.x, vertex.y, vertex.z);
+      vertex.fromBufferAttribute(position, i).applyMatrix4(meshToTurn);
+      local.push(vertex.x, vertex.y, vertex.z);
     }
   });
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (let i = 0; i < outline.length; i += 3) {
-    minX = Math.min(minX, outline[i]);
-    maxX = Math.max(maxX, outline[i]);
-    minY = Math.min(minY, outline[i + 1]);
-    maxY = Math.max(maxY, outline[i + 1]);
-  }
+  const outline = new Array<number>(local.length);
   // 구도를 맞출 게임기: 눕힌 게임기는 세운 것보다 화면에서 짧아 보여 공 반지름을 조금 줄여 맞춘다. 가로 화면은 몸체 가운데 조금 아래를 겨눈다.
+  const AIM = [0, -0.06] as const;
   const cameraBody = {
     radius: (Math.hypot(BODY.width, BODY.height) / 2) * MODEL_SCALE * 1.08,
-    aim: [0, -0.06] as const,
+    aim: [0, 0] as [number, number],
     outline,
-    outlineCenter: [(minX + maxX) / 2, (minY + maxY) / 2] as const,
+    outlineCenter: [0, 0] as [number, number],
   };
+  const center = new Vector3();
+  /** 게임기 지금 자리로 윤곽·겨누는 곳을 다시 구한다 (처음 자리면 게임기가 원점이라 겨누는 곳은 `AIM` 그대로) */
+  const refreshBody = () => {
+    turn.updateWorldMatrix(true, false);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < local.length; i += 3) {
+      vertex.set(local[i], local[i + 1], local[i + 2]).applyMatrix4(turn.matrixWorld);
+      outline[i] = vertex.x;
+      outline[i + 1] = vertex.y;
+      outline[i + 2] = vertex.z;
+      minX = Math.min(minX, vertex.x);
+      maxX = Math.max(maxX, vertex.x);
+      minY = Math.min(minY, vertex.y);
+      maxY = Math.max(maxY, vertex.y);
+    }
+    cameraBody.outlineCenter[0] = (minX + maxX) / 2;
+    cameraBody.outlineCenter[1] = (minY + maxY) / 2;
+    turn.getWorldPosition(center);
+    cameraBody.aim[0] = center.x + AIM[0];
+    cameraBody.aim[1] = center.y + AIM[1];
+  };
+  refreshBody();
 
   // 책상 소품의 기준 자리는 튜닝 `objects`(배치 파일)에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
   const deskFrame = new Matrix4();
@@ -126,9 +155,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     }),
   };
   const editables: EditableObject[] = [
-    { id: 'handheld', label: '게임기', bounds: boundsOf(model.root) },
     ...editableObjects(deskObjects, { kinds, spaces: deskSpaces, page: 'objects', group: '책상 소품', materialsPage: 'materials' }),
-    { id: 'clock', label: '탁상 시계', group: '책상 소품', bounds: boundsOf(clock.group) },
     { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
   ];
 
@@ -146,7 +173,8 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     boundsOf,
     follow: () =>
       followTuning(HOME_TUNING, 'objects', deskObjects, kinds, ({ id }) => {
-        if (id === 'magazine') prop('discs').place(spotOf('discs'), spotOf('magazine'));
+        if (id === 'handheld') refreshBody();
+        if (id === 'magazine' || id === 'handheld') prop('discs').place(spotOf('discs'), spotOf('magazine'), spotOf('handheld'));
       }),
   };
 }
