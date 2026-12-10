@@ -1,5 +1,5 @@
 import { CanvasTexture, LinearFilter, Matrix4, Vector3 } from 'three';
-import type { LightMask } from '../../../lib/shading';
+import type { LightMask } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 
 /**

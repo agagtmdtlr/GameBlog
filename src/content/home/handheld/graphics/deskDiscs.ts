@@ -12,8 +12,8 @@ import {
   Vector3,
   type ShaderMaterial,
 } from 'three';
-import { assetUrl } from '../../../lib/assets/assetUrl';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
+import { assetUrl } from '../../../../lib/assets/assetUrl';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { MAGAZINE } from './deskMagazine';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -30,7 +30,7 @@ import { SUN_SHADOW } from './sunShadow';
  * 케이스는 CD 주얼 케이스(검은 받침, 표지 인쇄지, 왼쪽 경첩), 디스크는 가운데 구멍이 뚫린 원판(인쇄 라벨 면 또는 은빛 기록 면)이다.
  * 표지·라벨은 캔버스로 그린 이 블로그만의 그림이다. 실제 게임·회사의 이름·로고·캐릭터는 쓰지 않고, 글자는 읽히지 않는 막대로 그린다.
  * 다만 라벨이 위로 보이는 디스크 두 장과 케이스 네 개는 실제 Wii 게임 디스크 라벨·표지 사진(`photo`, 리소스)을 입힌다 (2026-12-10 사용자 요청).
- * 사진은 남의 저작물이라 `src/home/credits.ts`에 저작권 표시를 함께 둔다. 사진을 불러오기 전과 못 불러왔을 때는 그린 그림이 보인다.
+ * 사진은 남의 저작물이라 `src/content/home/credits.ts`에 저작권 표시를 함께 둔다. 사진을 불러오기 전과 못 불러왔을 때는 그린 그림이 보인다.
  *
  * 단위: 월드 1 = 9cm (게임기 몸체 너비). 자리는 게임기 가운데 기준 눕힌 판의 x·y다.
  */

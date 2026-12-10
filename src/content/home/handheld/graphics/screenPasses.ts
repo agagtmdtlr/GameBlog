@@ -7,7 +7,7 @@ import {
   standalonePassFactories,
   writeSrgbToTargets,
   type DepthOfFieldPass,
-} from '../../../lib/shading/post';
+} from '../../../../lib/shading/post';
 import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED } from '../tuning';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';

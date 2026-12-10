@@ -1,6 +1,6 @@
 import { Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, type ShaderMaterial, Vector2, Vector3 } from 'three';
-import type { EditableObject } from '../../../lib/editable';
-import { createOutlineMaterial } from '../../../lib/shading';
+import type { EditableObject } from '../../../../lib/editable';
+import { createOutlineMaterial } from '../../../../lib/shading';
 import { frameCamera, type CameraRule } from '../cameraLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { deskGroup } from './deskObjects';

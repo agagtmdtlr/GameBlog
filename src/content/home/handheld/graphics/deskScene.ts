@@ -1,6 +1,6 @@
 import { Box3, Group, Matrix4, Mesh, type Object3D, Quaternion, Vector3 } from 'three';
-import type { Bounds, EditableObject } from '../../../lib/editable';
-import { editableObjects, followTuning, spawnLayout, type Kinds, type SpawnedObject, type Spot } from '../../../lib/sceneObjects';
+import type { Bounds, EditableObject } from '../../../../lib/editable';
+import { editableObjects, followTuning, spawnLayout, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { DESK_LAYOUT, deskSpace } from '../deskLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
@@ -79,9 +79,9 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - CRT 모니터 (2026-12-10 사용자 요청, 주인공 장치): 카메라 구도·초점이 모니터를 따라간다. 화면에 지금 콘텐츠 미리 보기가 나온다.
   // - 잡지: 게임기 옆 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
   // - 옛 키보드 (2026-12-01 사용자 요청): 모니터 앞 장패드 위 (2026-12-11). 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
-  // - 장패드 (2026-12-11 사용자 요청): 키보드 밑에 깐 긴 천 장패드. 그림 저작권 표시는 `src/home/credits.ts`.
+  // - 장패드 (2026-12-11 사용자 요청): 키보드 밑에 깐 긴 천 장패드. 그림 저작권 표시는 `src/content/home/credits.ts`.
   // - 게임 디스크 무더기 (2026-12-01 사용자 요청): 떨어뜨린 듯 어지럽게 쌓이고 잡지 아래쪽에 걸친다.
-  // - 유선 이어폰 (2026-12-04 사용자 요청, 외부 모델. 저작권 표시는 `src/home/credits.ts`): 모델은 따로 불러온다.
+  // - 유선 이어폰 (2026-12-04 사용자 요청, 외부 모델. 저작권 표시는 `src/content/home/credits.ts`): 모델은 따로 불러온다.
   // - 디지털 탁상 시계 (2026-12-02 사용자 요청): 보는 사람의 기기 시각을 보인다. 화면 크기·방향과 상관없이 배치 파일 자리에 둔다
   //   (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
   // - 투명한 물컵 (2026-12-03 사용자 요청): 시계 곁. 전에는 시계 그룹 안에 고정이었고 2026-12-10부터 따로 옮긴다.

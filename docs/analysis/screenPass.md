@@ -120,7 +120,7 @@ chain.end(renderer, camera);
 | 콘텐츠 | 체인 | 자리 |
 |---|---|---|
 | 초원 | 튜닝 `post.chain` (처음 `[lensDistortion, wetLens, filmLook]`) | `content/meadow/graphics/screenPasses.ts`(`MeadowScreenPasses.passes`·`watch`), 엔진 `setScreenPasses` ([meadow.md](meadow.md)) |
-| 메인 페이지 | 튜닝 `post.chain` (처음 `[ssao, depthOfField, lightShafts]`) | `home/handheld/graphics/screenPasses.ts`, 체인 직접 `setPasses` ([home.md](home.md)) |
+| 메인 페이지 | 튜닝 `post.chain` (처음 `[ssao, depthOfField, lightShafts]`) | `content/home/handheld/graphics/screenPasses.ts`, 체인 직접 `setPasses` ([home.md](home.md)) |
 | 홀로그램 들판 | 튜닝 `post.chain` (처음 `[lensFlare, bloom]`) | `content/spheres/holo/index.ts`, 엔진 `setScreenPasses` ([spheres.md](spheres.md)) |
 
 ## 새 모듈 추가

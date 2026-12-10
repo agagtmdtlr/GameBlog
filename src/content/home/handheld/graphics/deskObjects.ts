@@ -1,6 +1,6 @@
 import type { Group, Object3D } from 'three';
-import type { Bounds } from '../../../lib/editable';
-import type { KindDef, Spot } from '../../../lib/sceneObjects';
+import type { Bounds } from '../../../../lib/editable';
+import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskClock, type DeskClock } from './deskClock';

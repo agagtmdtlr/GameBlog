@@ -1,5 +1,5 @@
 import { CanvasTexture, Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace } from 'three';
-import { createPbrMaterial } from '../../../lib/shading';
+import { createPbrMaterial } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';

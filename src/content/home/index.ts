@@ -1,6 +1,6 @@
-import { HOME_CONTENT_ID } from '../lib/contentFrame';
-import { installContentFrame } from '../lib/contentFrame/overlay';
-import type { ContentDefinition } from '../runtime/content';
+import { HOME_CONTENT_ID } from '../../lib/contentFrame';
+import { installContentFrame } from '../../lib/contentFrame/overlay';
+import type { ContentDefinition } from '../../runtime/content';
 import { createCredits } from './credits';
 import { showHandheld } from './handheldPage';
 

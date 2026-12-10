@@ -2,7 +2,7 @@ import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, 
 import { CAMERA_RULE, frameCamera, type CameraRule } from '../cameraLayout';
 import type { HandheldControl } from './handheldModel';
 import type { MonitorSource } from './deskMonitor';
-import { createSceneEnvironment } from '../../../lib/shading';
+import { createSceneEnvironment } from '../../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
 import { createDeskScene } from './deskScene';
 import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
@@ -12,7 +12,7 @@ import { createDustMotes } from './dustMotes';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
-import { defineEditScene, type CameraPose } from '../../../lib/editable';
+import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';

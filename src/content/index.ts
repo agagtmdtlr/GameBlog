@@ -5,11 +5,11 @@ type ContentLoader = () => Promise<ContentDefinition>;
 /**
  * 콘텐츠 등록부: id마다 그 콘텐츠를 내려받는 함수. 연 콘텐츠의 코드만 내려받는다 (메인 페이지는 씬 코드를 받지 않는다).
  * 새 콘텐츠는 `content/<id>/index.ts`에 `ContentDefinition`을 만들고 여기에 더한다. 키는 정의의 `id`와 같다 (테스트).
- * 주소에 `?content=<id>`가 없으면 메인 페이지(`home`, 진입 콘텐츠, 폴더는 아직 `src/home/`)를 연다.
+ * 주소에 `?content=<id>`가 없으면 메인 페이지(`home`, 진입 콘텐츠, `content/home/`)를 연다.
  * 모르는 id는 `FALLBACK_CONTENT`로 연다.
  */
 export const CONTENT_LOADERS: Readonly<Record<string, ContentLoader>> = {
-  home: () => import('../home').then((m) => m.homeContent),
+  home: () => import('./home').then((m) => m.homeContent),
   meadow: () => import('./meadow').then((m) => m.meadowContent),
   spheres: () => import('./spheres').then((m) => m.spheresContent),
   sponza: () => import('./sponza').then((m) => m.sponzaContent),

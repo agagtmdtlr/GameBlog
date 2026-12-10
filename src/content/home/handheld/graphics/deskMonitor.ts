@@ -18,9 +18,9 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
-import { writeSrgbToTarget } from '../../../lib/shading/post';
-import { assetUrl } from '../../../lib/assets/assetUrl';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { writeSrgbToTarget } from '../../../../lib/shading/post';
+import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';

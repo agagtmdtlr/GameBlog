@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  *   DOM과 three.js를 쓰지 않는다 (테스트에서 그대로 돈다).
  * - three.js는 `runtime/render/`, `runtime/app.ts`, 공용 셰이더 엔진(`lib/shading/`), 콘텐츠의 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 가져온다.
  * - 콘텐츠끼리는 서로 가져오지 않는다. 함께 쓰는 것은 모듈(`lib/`)로 올린다 (`content/common/`은 2026-12-10에 없앴다).
- *   메인 페이지(`home/`, 진입 콘텐츠 `home`)도 콘텐츠 하나로 센다: 다른 콘텐츠는 id로만 가리킨다. 등록부(`content/index.ts`)만 모두를 가져온다.
+ *   메인 페이지(`content/home/`, 진입 콘텐츠 `home`)도 콘텐츠 하나다: 다른 콘텐츠는 id로만 가리킨다. 등록부(`content/index.ts`)만 모두를 가져온다.
  * - 여러 곳이 함께 쓰는 기능과 모듈(`lib/`)은 실행 틀, 콘텐츠, 메인 페이지를 가져오지 않는다. 실행 틀에서는 실행 틀과의 약속 타입
  *   (`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
  * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
@@ -41,8 +41,8 @@ const CONTRACT_TYPES = ['./runtime/frame', './runtime/content'];
 const typeImports = (source: string): string[] =>
   [...source.matchAll(/import\s+type\s+[^;]*?from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
 
-/** 파일이 속한 콘텐츠 (메인 페이지 `home/`도 콘텐츠 하나). 등록부 `content/index.ts`는 어느 콘텐츠에도 속하지 않는다 */
-const sceneOf = (file: string) => (file.startsWith('./home/') ? 'home' : /^\.\/content\/([^/]+)\//.exec(file)?.[1]);
+/** 파일이 속한 콘텐츠 (메인 페이지 `content/home/`도 콘텐츠 하나). 등록부 `content/index.ts`는 어느 콘텐츠에도 속하지 않는다 */
+const sceneOf = (file: string) => /^\.\/content\/([^/]+)\//.exec(file)?.[1];
 
 describe('계층 규칙', () => {
   const files = Object.entries(SOURCES).filter(([file]) => !file.endsWith('.test.ts'));
@@ -54,7 +54,7 @@ describe('계층 규칙', () => {
   it('실행 틀은 콘텐츠를 가져오지 않는다', () => {
     for (const [file, source] of files.filter(([f]) => f.startsWith('./runtime/'))) {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
-        expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/(content|home)(\/|$)/);
+        expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/content(\/|$)/);
       }
     }
   });
@@ -95,11 +95,11 @@ describe('계층 규칙', () => {
   });
 
   it('등록부만 메인 페이지를 가져온다', () => {
-    for (const [file, source] of files.filter(([f]) => !f.startsWith('./home/') && f !== './content/index.ts')) {
+    for (const [file, source] of files.filter(([f]) => !f.startsWith('./content/home/') && f !== './content/index.ts')) {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         // 배치 앱은 콘텐츠 등록부 파일(objects.ts)을 가져온다 (아래 규칙)
         if (file.startsWith('./layout/') || file === './main.ts') continue;
-        expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/home(\/|$)/);
+        expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/content\/home(\/|$)/);
       }
     }
   });
@@ -110,7 +110,7 @@ describe('계층 규칙', () => {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         const target = resolve(file, spec);
         if (CONTRACT_TYPES.includes(target) && types.includes(spec)) continue;
-        expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content|home)\//);
+        expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content)\//);
       }
     }
   });
@@ -119,7 +119,7 @@ describe('계층 규칙', () => {
     const tests = Object.entries(SOURCES).filter(([f]) => f.startsWith('./lib/') && f.endsWith('.test.ts'));
     for (const [file, source] of tests) {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
-        expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content|home)\//);
+        expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content)\//);
       }
     }
   });
@@ -129,7 +129,7 @@ describe('계층 규칙', () => {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         const target = resolve(file, spec);
         if (file.startsWith('./editor/')) {
-          expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content|home)(\/|$)/);
+          expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content)(\/|$)/);
         } else if (file !== './main.ts' && file !== './layout/main.ts') {
           expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/editor(\/|$)/);
         }
@@ -142,7 +142,7 @@ describe('계층 규칙', () => {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         const target = resolve(file, spec);
         if (file.startsWith('./layout/')) {
-          const ok = /^\.\/(lib|editor|layout)(\/|$)/.test(target) || /^\.\/(home|content)\/.+\/objects$/.test(target);
+          const ok = /^\.\/(lib|editor|layout)(\/|$)/.test(target) || /^\.\/content\/.+\/objects$/.test(target);
           expect(ok, `${file} → ${spec}`).toBe(true);
         } else {
           expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/layout(\/|$)/);

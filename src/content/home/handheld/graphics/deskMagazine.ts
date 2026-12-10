@@ -1,6 +1,6 @@
 import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, BoxGeometry, type ShaderMaterial } from 'three';
-import { assetUrl } from '../../../lib/assets/assetUrl';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
+import { assetUrl } from '../../../../lib/assets/assetUrl';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -12,7 +12,7 @@ import { SUN_SHADOW } from './sunShadow';
  * 표지는 캔버스로 그린 이 블로그만의 그림이다: 블로그 제목 마스트헤드, 무지개 띠, 블로그 콘텐츠(행성·뱀·체스·집·텔레비전)를 닮은 픽셀 그림,
  * 노란 별 딱지, 아래 기사 띠. 기사 글은 읽히지 않는 막대로 그린다.
  * 그 위에 실제 잡지 표지 사진(리소스 `handheld/magazine-cover`, RETRO 3호)을 덧칠한다 (2026-12-10 사용자 요청).
- * 사진은 남의 저작물이라 `src/home/credits.ts`에 저작권 표시를 둔다. 불러오기 전과 못 불러왔을 때는 그린 표지가 보인다.
+ * 사진은 남의 저작물이라 `src/content/home/credits.ts`에 저작권 표시를 둔다. 불러오기 전과 못 불러왔을 때는 그린 표지가 보인다.
  * 표지와 종이 묶음은 공용 PBR 재질이다 (2026-11-30 사용자 요청): 표지는 표지 그림을 바탕 그림(`map`)으로 입힌 광택 코팅지(거칠기 `coverRoughness`)라
  * 창빛과 노을 방이 비치고, 옆면은 종이 무늬(`SURFACE_KINDS.paper`)다. 게임기 그림자는 위에 깐 그림자 판이 받는다.
  */

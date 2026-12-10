@@ -16,7 +16,7 @@ import {
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import type { PbrShadow } from '../../../lib/shading';
+import type { PbrShadow } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 
 /** 햇빛 깊이 그림의 한 변 (픽셀) */

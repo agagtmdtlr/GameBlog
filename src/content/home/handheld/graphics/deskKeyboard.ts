@@ -17,7 +17,7 @@ import {
   type ShaderMaterial,
   type Texture,
 } from 'three';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';

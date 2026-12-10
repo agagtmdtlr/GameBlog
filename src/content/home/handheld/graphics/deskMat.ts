@@ -1,6 +1,6 @@
 import { CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry, SRGBColorSpace, type ShaderMaterial } from 'three';
-import { assetUrl } from '../../../lib/assets/assetUrl';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
+import { assetUrl } from '../../../../lib/assets/assetUrl';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -9,7 +9,7 @@ import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 키보드 밑에 깐 긴 천 장패드 (2026-12-11 사용자 요청). 윗면에 일러스트 사진(리소스 `handheld/desk-mat`)을 인쇄한 모습이고,
- * 사진은 남의 저작물이라 `src/home/credits.ts`에 저작권 표시를 둔다. 원본 아래 띠의 상표 글자는 지운 그림을 쓴다.
+ * 사진은 남의 저작물이라 `src/content/home/credits.ts`에 저작권 표시를 둔다. 원본 아래 띠의 상표 글자는 지운 그림을 쓴다.
  * 둥근 모서리 판(옆면은 짙은 고무)에 인쇄면을 얹고, 가장자리는 짙은 박음질 띠로 두른다. 불러오기 전과 못 불러왔을 때는 짙은 빨강 천이다.
  *
  * 자리: 그룹 원점은 장패드 가운데 바닥, x는 오른쪽, y는 뒤, z는 위다. 키보드가 장패드 위에 있으면 두께만큼 들려 놓인다 (`deskObjects.ts`).

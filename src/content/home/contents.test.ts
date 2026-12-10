@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT_IDS } from '../content';
-import { assetEntryOf } from '../lib/assets/assetUrl';
-import { loadContents, loadPageTitle } from '../lib/linkMap';
+import { CONTENT_IDS } from '..';
+import { assetEntryOf } from '../../lib/assets/assetUrl';
+import { loadContents, loadPageTitle } from '../../lib/linkMap';
 import contentsData from './contents.json';
 
 describe('메인 페이지의 링크 지도 (contents.json)', () => {

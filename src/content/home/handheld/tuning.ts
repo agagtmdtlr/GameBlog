@@ -1,16 +1,16 @@
-import { layoutPage } from '../../lib/sceneObjects';
-import { defineTuning, type MaterialParam } from '../../lib/tuning';
+import { layoutPage } from '../../../lib/sceneObjects';
+import { defineTuning, type MaterialParam } from '../../../lib/tuning';
 import { cameraPage } from './cameraLayout';
 import { DESK_LAYOUT, DESK_LAYOUT_FILE, DESK_REGISTRY } from './deskLayout';
-import { materialOptions, ORIGINAL_MATERIAL } from '../../lib/shading/materialPresets';
+import { materialOptions, ORIGINAL_MATERIAL } from '../../../lib/shading/materialPresets';
 import saved from './tuning.json';
-import { DEPTH_OF_FIELD_PARAMS } from '../../lib/shading/post/passes/depthOfField/params';
-import { LIGHT_SHAFTS_PARAMS } from '../../lib/shading/post/passes/lightShafts/params';
-import { LENS_DISTORTION_PARAMS } from '../../lib/shading/post/passes/lensDistortion/params';
-import { WET_LENS_PARAMS } from '../../lib/shading/post/passes/wetLens/params';
-import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
-import { SSAO_PARAMS } from '../../lib/shading/post/passes/ssao/params';
-import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
+import { DEPTH_OF_FIELD_PARAMS } from '../../../lib/shading/post/passes/depthOfField/params';
+import { LIGHT_SHAFTS_PARAMS } from '../../../lib/shading/post/passes/lightShafts/params';
+import { LENS_DISTORTION_PARAMS } from '../../../lib/shading/post/passes/lensDistortion/params';
+import { WET_LENS_PARAMS } from '../../../lib/shading/post/passes/wetLens/params';
+import { FILM_LOOK_PARAMS } from '../../../lib/shading/post/passes/filmLook/params';
+import { SSAO_PARAMS } from '../../../lib/shading/post/passes/ssao/params';
+import { passChainParam, type PassModuleName } from '../../../lib/shading/post/passes/modules';
 
 /**
  * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/analysis/tuningEditor.md). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
@@ -36,7 +36,7 @@ const pbrSlot = (label: string, help: string): MaterialParam => ({
  */
 export const HOME_TUNING = defineTuning(
   'home',
-  'src/home/handheld/tuning.json',
+  'src/content/home/handheld/tuning.json',
   {
     // 편집기의 오브젝트 모드에서 바꾼다 (docs/analysis/tuningEditor.md). 책상 소품의 기준 자리이고, 값은 배치 파일 `layout.json`에 둔다
     // (`lib/sceneObjects`, 종류·놓이는 곳은 `deskLayout.ts`). 키는 배치 파일의 id = 편집 대상 id다.

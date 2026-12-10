@@ -108,7 +108,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | 초원 잔디·땅·텔레비전·거인 (`content/meadow/`) | `color` 조각 |
 | 행성 비눗방울 (`content/planet/`) | `color` 조각 |
 | `pbr` 스타일 (glTF 그림·그림자·하늘 가림) | Sponza 씬 (`content/sponza/graphics/sponzaLayer.ts`, 2026-12-05) |
-| `pbr` 스타일 | 메인 페이지 게임기 (`home/handheld/graphics/materials.ts`): 케이스·테두리 `plastic`, 버튼 `glossyPlastic`, 화면 렌즈 `glass` + `opacity` 0.16, 모두 해 질 녘 방 환경 맵(`envIntensity` 0.8, `createSceneEnvironment`)과 창 틈새 빛 가림 그림(`lightMask`, `windowLight.ts`, 책상·잡지도 같음). 나무 책상(`woodDesk.ts`)은 캔버스 결 그림 `map` + `mapBump`, 잡지(`deskMagazine.ts`) 표지는 표지 그림 `map`(광택 코팅, 거칠기 0.3), 옆면은 `paper` 무늬 (2026-11-30) |
+| `pbr` 스타일 | 메인 페이지 게임기 (`content/home/handheld/graphics/materials.ts`): 케이스·테두리 `plastic`, 버튼 `glossyPlastic`, 화면 렌즈 `glass` + `opacity` 0.16, 모두 해 질 녘 방 환경 맵(`envIntensity` 0.8, `createSceneEnvironment`)과 창 틈새 빛 가림 그림(`lightMask`, `windowLight.ts`, 책상·잡지도 같음). 나무 책상(`woodDesk.ts`)은 캔버스 결 그림 `map` + `mapBump`, 잡지(`deskMagazine.ts`) 표지는 표지 그림 `map`(광택 코팅, 거칠기 0.3), 옆면은 `paper` 무늬 (2026-11-30) |
 
 체스는 three.js 그림자 맵을 받으려고 내장 `MeshToonMaterial`을 쓴다 ([rules/shading.md](../rules/shading.md)의 "공용에 두지 않은 것").
 

@@ -1,13 +1,13 @@
-import { type LinkedContent, type LinkPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from '../lib/linkMap';
-import { createRansomCanvas } from '../lib/ransomText';
-import { storageKey } from '../lib/storage/namespace';
+import { type LinkedContent, type LinkPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from '../../lib/linkMap';
+import { createRansomCanvas } from '../../lib/ransomText';
+import { storageKey } from '../../lib/storage/namespace';
 import { BootCover, NOISE_FRAME_MS, bootTarget, easeProgress, takeBootCover } from './bootCover';
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
-import type { Graphics } from '../runtime/render/graphics';
+import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */

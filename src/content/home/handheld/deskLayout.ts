@@ -1,4 +1,4 @@
-import { noParams, planeSpace, readLayout, type KindSpec, type SpaceDef } from '../../lib/sceneObjects';
+import { noParams, planeSpace, readLayout, type KindSpec, type SpaceDef } from '../../../lib/sceneObjects';
 import LAYOUT_DATA from './layout.json';
 
 /**
@@ -48,7 +48,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   earphones: deskKind({
     label: '유선 이어폰',
-    help: '게임기 곁 책상에 풀어 놓은 유선 이어폰 (외부 모델, 저작권 표시는 src/home/credits.ts)',
+    help: '게임기 곁 책상에 풀어 놓은 유선 이어폰 (외부 모델, 저작권 표시는 src/content/home/credits.ts)',
     materials: [{ key: 'earphonesBody', label: '몸체·줄' }],
   }),
   clock: deskKind({
@@ -61,7 +61,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   deskMat: deskKind({
     label: '장패드',
-    help: '키보드 밑에 깐 긴 천 장패드 (그림 저작권 표시는 src/home/credits.ts). 키보드가 위에 있으면 두께만큼 들려 놓인다',
+    help: '키보드 밑에 깐 긴 천 장패드 (그림 저작권 표시는 src/content/home/credits.ts). 키보드가 위에 있으면 두께만큼 들려 놓인다',
     axes: ['x', 'y', 'turn'],
     materials: [{ key: 'deskMatPrint', label: '인쇄면' }],
   }),
@@ -87,7 +87,7 @@ export const DESK_SPACES = { desk: deskSpace() };
 export const DESK_REGISTRY = { kinds: DESK_KIND_SPECS, spaces: DESK_SPACES };
 
 /** 배치 파일 */
-export const DESK_LAYOUT_FILE = 'src/home/handheld/layout.json';
+export const DESK_LAYOUT_FILE = 'src/content/home/handheld/layout.json';
 
 /** 읽은 배치 파일 (자리는 파일 값. 지금 자리는 튜닝 `objects` 값) */
 export const DESK_LAYOUT = readLayout(LAYOUT_DATA, DESK_REGISTRY);

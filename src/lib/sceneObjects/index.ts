@@ -9,7 +9,7 @@
  *
  * ```ts
  * const LAYOUT = readLayout(layoutData, { kinds: KINDS, spaces: SPACES });
- * const page = layoutPage({ file: 'src/home/handheld/layout.json', data: layoutData, layout: LAYOUT, spaces: SPACES, label: '책상 소품 배치' });
+ * const page = layoutPage({ file: 'src/content/home/handheld/layout.json', data: layoutData, layout: LAYOUT, spaces: SPACES, label: '책상 소품 배치' });
  * const objects = spawnLayout(LAYOUT, KINDS, TUNING.values.objects);
  * followTuning(TUNING, 'objects', objects, (o) => …);
  * ```
@@ -199,7 +199,7 @@ export function layoutPage({
   label,
   help,
 }: {
-  /** 저장소 기준 배치 파일 경로 (예: `src/home/handheld/layout.json`) */
+  /** 저장소 기준 배치 파일 경로 (예: `src/content/home/handheld/layout.json`) */
   file: string;
   layout: Layout;
   kinds: KindSpecs;

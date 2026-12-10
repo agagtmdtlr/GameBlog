@@ -5,7 +5,7 @@ import { HOME_TUNING } from './tuning';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
 import { CAMERA_RULE, cameraPage, frameCamera, readCameraRule } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
-import { readLayout } from '../../lib/sceneObjects';
+import { readLayout } from '../../../lib/sceneObjects';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
 
 describe('게임기 파츠 배치', () => {
@@ -207,7 +207,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('오브젝트 배치 페이지는 배치 파일에 저장하고, 무더기는 크기를 바꾸지 않는다', () => {
     const page = HOME_TUNING.page('objects');
     expect(page.kind).toBe('objects');
-    expect(page.store?.file).toBe('src/home/handheld/layout.json');
+    expect(page.store?.file).toBe('src/content/home/handheld/layout.json');
     expect(page.params.discs).toMatchObject({ space: 'plane', extent: 7, scale: [0.5, 2], axes: ['x', 'y', 'turn'], label: '게임 디스크 무더기' });
     expect(page.params.magazine).toMatchObject({ label: '잡지' });
     expect(page.store?.write(page.store.saved as never)).toEqual(LAYOUT_DATA);
@@ -269,15 +269,15 @@ describe('메인 카메라 구도 (layout.json camera)', () => {
   });
 
   it('카메라 페이지와 소품 배치 페이지는 같은 배치 파일에 한 내용으로 저장한다', () => {
-    expect(HOME_TUNING.page('camera').store?.file).toBe('src/home/handheld/layout.json');
+    expect(HOME_TUNING.page('camera').store?.file).toBe('src/content/home/handheld/layout.json');
     expect(HOME_TUNING.values.camera).toEqual(CAMERA_RULE);
     HOME_TUNING.set('camera', 'fovY', 30);
     try {
-      const files = HOME_TUNING.saveFiles().filter((f) => f.file === 'src/home/handheld/layout.json');
+      const files = HOME_TUNING.saveFiles().filter((f) => f.file === 'src/content/home/handheld/layout.json');
       expect(files).toHaveLength(1);
       expect(files[0].values).toEqual({ ...LAYOUT_DATA, camera: { ...LAYOUT_DATA.camera, fovY: 30 } });
       HOME_TUNING.set('objects', 'magazine', [2, 0.5, -0.42, 1]);
-      const both = HOME_TUNING.saveFiles().filter((f) => f.file === 'src/home/handheld/layout.json');
+      const both = HOME_TUNING.saveFiles().filter((f) => f.file === 'src/content/home/handheld/layout.json');
       expect(both).toHaveLength(1);
       const data = both[0].values as typeof LAYOUT_DATA;
       expect(data.camera.fovY).toBe(30);

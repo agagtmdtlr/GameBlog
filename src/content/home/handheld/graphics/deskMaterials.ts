@@ -1,5 +1,5 @@
 import type { ShaderMaterial } from 'three';
-import { pbrLookSlot, presetLook, type PbrLookSlot } from '../../../lib/shading';
+import { pbrLookSlot, presetLook, type PbrLookSlot } from '../../../../lib/shading';
 import { TUNED } from '../tuning';
 
 /**

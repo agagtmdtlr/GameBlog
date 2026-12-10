@@ -1,5 +1,5 @@
 import { Color, type ShaderMaterial, type Texture } from 'three';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
 import { SUN_SHADOW } from './sunShadow';

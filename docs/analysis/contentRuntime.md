@@ -31,7 +31,7 @@
 
 | 번호 | 물음 | 정한 것 (2026-12-10 사용자) |
 |---|---|---|
-| R1 | 폴더 | 콘텐츠는 `content/<id>` 하나. 메인 페이지는 아직 `src/home/` (아래 "남은 일") |
+| R1 | 폴더 | 콘텐츠는 `content/<id>` 하나. 메인 페이지도 `src/content/home/` (2026-12-10, 단계 뒤 따로 옮겼다) |
 | R2 | 주소 | `?content=<id>` 하나 (배치 앱 `layout.html?content=`과 같은 이름). 옛 `?scene=`·`?game=`은 받아서 새 주소로 바꾼다 (밖에 걸린 링크 보호) |
 | R3 | 툰 그리기 목록과 그것만 쓰는 엔진 그리기 경로 | 지운다. 처음엔 "선택 모듈로 남긴다"였으나 단계 2 뒤 쓰는 콘텐츠가 없음을 확인하고 바꿨다. 모듈은 처음 필요한 콘텐츠가 만든다 |
 | R4 | 시작·멈춤 화면 | 실행 틀은 상태만 갖고, 화면은 콘텐츠가 고르는 모듈 (씬 넷은 `ui/playScreen.ts`, 메인 페이지는 화면 없음) |
@@ -52,12 +52,11 @@
 - `RuntimeContext`에 `root`·`navigation`을 두지 않았다. 그리는 곳은 `canvas`, 길잡이는 콘텐츠가 고르는 모듈(`lib/linkMap`, `lib/contentFrame`)이다.
 - 조작·화면 모듈(`runtime/controls/`, `runtime/ui/playScreen.ts`)은 `lib/`로 올리지 않고 `runtime/` 안에 뒀다. 원시 입력·놀이 상태·화면 카드에 기대기 때문이다.
 - `mergeParts`는 텔레비전 부품만 써서 텔레비전 그래픽 파일로 옮겼다. 캔버스 `alpha: true`는 층의 섞임이 달라지지 않게 그대로 둔다.
-- 메인 페이지의 로딩 노이즈는 실행 틀·three.js를 받기 전에 `main.ts`가 먼저 띄운다 (`home/bootCover.ts`). 첫 화면이 늦어지지 않게 하려고.
+- 메인 페이지의 로딩 노이즈는 실행 틀·three.js를 받기 전에 `main.ts`가 먼저 띄운다 (`content/home/bootCover.ts`). 첫 화면이 늦어지지 않게 하려고.
 - 콘텐츠가 렌더러를 고른다 (`ContentDefinition.graphics`: `antialias`, `powerPreference`, `optional`). 메인 페이지는 MSAA를 끄고 WebGL2가 없어도 열린다.
 
 ## 남은 일
 
 - **로컬 화면 확인:** 단계 3(씬 넷 전후, Sponza 모델 포함)과 단계 6(메인 페이지, 실제 GPU). 클라우드는 헤드리스 SwiftShader로만 봤고 R2(Sponza 모델·미리 보기 그림)를 받지 못했다. 실제 기기 조작감(포인터 잠금, 휴대폰 조이스틱)도 한 번 본다.
-- **메인 페이지 폴더:** `src/home/`을 `content/home/`으로 옮기면 R1과 맞는다. 튜닝 저장 경로, 배치 앱, 도구(`tools/`), 문서의 경로가 많아 따로 한다.
 - **정리 목록:** 씬 넷의 `create`에 `PlayScreen`·`WalkFlyControls` 만들기와 `dispose`가 똑같이 있다. 모듈이 늘면 `ctx`에 정리 목록(`own(disposable)`)을 두는 것을 생각한다.
 - **새 놀이:** 누르기·칸 꺾기 같은 게임은 콘텐츠 하나로 더하고, 필요한 조작 모듈(칸 꺾기는 `492373c`의 뱀·2048 참고)을 그때 만든다.

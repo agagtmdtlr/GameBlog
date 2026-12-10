@@ -1,7 +1,7 @@
 import { Group, Mesh, type MeshStandardMaterial, type ShaderMaterial, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
-import { assetUrl } from '../../../lib/assets/assetUrl';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -11,7 +11,7 @@ import { SUN_SHADOW } from './sunShadow';
 /**
  * 게임기 곁 책상에 풀어 놓은 유선 이어폰 (2026-12-04 사용자 요청). 사용자가 받아 둔 외부 모델(리소스 `handheld/earphones`)을 쓴다.
  * 저작권: "Wired Earphones - Handsfree - Low Poly 3D" (https://skfb.ly/oZwIZ) by Ethereal Grace, CC BY 4.0.
- * 화면에 보이는 저작권 표시는 `src/home/credits.ts`에 있다. 모델을 바꾸거나 빼면 그 목록도 고친다.
+ * 화면에 보이는 저작권 표시는 `src/content/home/credits.ts`에 있다. 모델을 바꾸거나 빼면 그 목록도 고친다.
  *
  * 모델은 미터 단위(가로 14cm), y 위로 책상에 판판하게 놓인 꼴이다. 월드 1 = 9cm(게임기 몸체 너비)로 키우고 z 위로 세운다.
  * 모델에 든 재질(바탕 그림 하나)은 그림만 받아 공용 PBR 재질로 바꾼다 (다른 소품과 같은 해 질 녘 빛·창 틈새 빛줄기를 받게).

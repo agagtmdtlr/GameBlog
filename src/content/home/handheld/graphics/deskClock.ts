@@ -14,7 +14,7 @@ import {
   type ShaderMaterial,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../lib/shading';
+import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { type ClockReading, SEGMENTS, type Segment, clockReading, digitSegments, sameReading } from '../clockFace';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';

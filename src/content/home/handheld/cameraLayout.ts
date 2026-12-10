@@ -1,5 +1,5 @@
-import type { LayoutData } from '../../lib/sceneObjects';
-import type { ShaderPage } from '../../lib/tuning';
+import type { LayoutData } from '../../../lib/sceneObjects';
+import type { ShaderPage } from '../../../lib/tuning';
 import { fitDistance, fitPointsDistance } from './layout';
 import LAYOUT_DATA from './layout.json';
 import { DESK_LAYOUT_FILE } from './deskLayout';
