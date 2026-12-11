@@ -33,6 +33,7 @@
 npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
 npm run edit                    # 번호 메뉴로 콘텐츠·작업 자리를 골라 서버(25173)와 편집기를 한 번에
 npm run layout                  # 배치 조정 앱 창 (자리·카메라 구도, 자동 저장)
+npm run launch                  # 편집기·배치 앱 중 골라 열기 (launch:shortcut은 바탕화면·시작 메뉴 바로가기를 만든다)
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
 npm run build                   # 타입 검사 뒤 dist/ 생성
