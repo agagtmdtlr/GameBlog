@@ -1,41 +1,38 @@
 import type { LayoutData } from '../../../lib/sceneObjects';
 import type { ShaderPage } from '../../../lib/tuning';
-import { fitDistance, fitPointsDistance } from './layout';
 import LAYOUT_DATA from './layout.json';
 import { DESK_LAYOUT_FILE } from './deskLayout';
 
 /**
- * 메인 페이지 카메라 구도 규칙 (결정 L5 docs/tools/layoutApp.md, docs/content/home.md).
- * 값은 배치 파일 `layout.json`의 `camera`에 두고 튜닝 `camera` 페이지로 바꾼다. 자리는 값이 아니라 규칙이다:
- * 화면 비율마다 게임기가 잘리지 않는 거리(`fitDistance`·`fitPointsDistance`)를 구한 뒤 이 값으로 옮기고 키운다.
- * 손떨림·포인터 고개(튜닝 `handheldCamera`)는 이 구도 위에 얹힌다. GPU·DOM 없음.
+ * 메인 페이지 카메라 (결정 L5 docs/tools/layoutApp.md, docs/content/home.md).
+ * 카메라는 소품과 따로 서 있는 자리다 (2026-12-11 사용자 결정: 모니터를 따라가던 구도 규칙을 버림). 소품을 옮겨도 움직이지 않는다.
+ * 값은 배치 파일 `layout.json`의 `camera`에 두고 튜닝 `camera` 페이지로 바꾼다. 배치 앱의 자유 카메라 시점을 그대로 넣을 수도 있다 (`viewTarget`).
+ * 화면 위쪽은 책상 면 법선에 맞춘다 (편집기 자유 카메라와 같은 기준이라 넣은 시점이 그대로 보인다).
+ * 손떨림·포인터 고개(튜닝 `handheldCamera`)는 이 자리 위에 얹힌다. GPU·DOM 없음.
  */
-export interface CameraRule {
-  /** 세로 시야각 (도) */
+export interface MainCamera {
+  /** 세로 시야각 (도). 메인 페이지는 늘 4:3 틀이라 가로 시야도 이것으로 정해진다 */
   readonly fovY: number;
-  /** 겨누는 곳을 옮기는 값 (월드 x·y). 가로 화면은 몸체 가운데 조금 아래, 세로 화면은 윤곽 가운데에서 이만큼 옮긴다 */
-  readonly shift: readonly [number, number];
-  /** 맞춘 거리의 배수. 1보다 크면 멀어져 둘레가 더 보인다 */
-  readonly distance: number;
-  /** 숙임 각 (도). 겨누는 곳 둘레로 카메라를 위(+)·아래(-)로 돌린다. 0이면 정면 */
-  readonly pitch: number;
-  /** 세로로 긴 화면에서 게임기 윤곽이 화면 가로를 채우는 몫 */
-  readonly portraitFill: number;
+  /** 카메라 자리 (월드) */
+  readonly position: readonly [number, number, number];
+  /** 겨누는 곳 (월드). 카메라는 `position`에서 이곳을 본다 */
+  readonly target: readonly [number, number, number];
 }
 
-/** 튜닝 페이지 (값 범위). 기본값은 옮기기 전 상수 그대로다 */
+type Vec3 = readonly [number, number, number];
+
+/** 튜닝 페이지 (값 범위). 기본값은 2026-12-11 구도 규칙이 4:3에서 만든 자리 그대로다 */
 const PARAMS = {
-  fovY: { type: 'number', default: 26, min: 10, max: 60, step: 0.5, label: '세로 시야각 (°)', help: '작을수록 망원처럼 납작하게 보인다. 거리는 게임기가 들어오게 다시 맞춘다' },
-  shift: { type: 'vec2', default: [0, 0], min: -4, max: 4, step: 0.01, label: '겨누는 곳 옮기기', help: '월드 x·y (게임기 높이가 약 0.75). 모든 화면 비율에서 같은 만큼 옮긴다' },
-  distance: { type: 'number', default: 1, min: 0.6, max: 2.5, step: 0.01, label: '거리 배수', help: '1이면 게임기가 화면에 꼭 맞는 거리. 1보다 작으면 가장자리가 잘린다' },
-  pitch: { type: 'number', default: 0, min: -35, max: 35, step: 0.5, label: '숙임 각 (°)', help: '+면 카메라가 위로 올라가 내려다본다' },
-  portraitFill: { type: 'number', default: 0.94, min: 0.5, max: 1, step: 0.01, label: '세로 화면 채우기', help: '세로로 긴 화면(휴대폰)에서 게임기 윤곽이 화면 가로를 채우는 몫' },
+  fovY: { type: 'number', default: 26, min: 10, max: 60, step: 0.5, label: '세로 시야각 (°)', help: '작을수록 망원처럼 납작하게 보인다. 자리는 그대로다' },
+  position: { type: 'vec3', default: [0.54, -8.106, 16.202], min: -50, max: 50, step: 0.001, label: '카메라 자리', help: '월드 x·y·z. 배치 앱의 자유 카메라로 보기 좋은 자리를 잡고 "지금 시점을 카메라로"를 누르면 들어간다' },
+  target: { type: 'vec3', default: [0.54, 1.575, 1.295], min: -50, max: 50, step: 0.001, label: '겨누는 곳', help: '월드 x·y·z. 카메라가 이곳을 본다' },
 } as const;
 
-const KEYS = Object.keys(PARAMS) as (keyof CameraRule)[];
+const KEYS = Object.keys(PARAMS) as (keyof MainCamera)[];
+const SIZE = { number: 1, vec3: 3 } as const;
 
 /** 배치 파일의 `camera`를 읽어 검사한다. 잘못되면 어느 값인지 적어 예외 */
-export function readCameraRule(data: unknown): CameraRule {
+export function readMainCamera(data: unknown): MainCamera {
   const camera = (data as { camera?: unknown })?.camera;
   if (typeof camera !== 'object' || camera === null || Array.isArray(camera)) throw new Error('배치 파일 camera: 객체여야 한다');
   const raw = camera as Record<string, unknown>;
@@ -45,32 +42,36 @@ export function readCameraRule(data: unknown): CameraRule {
   for (const key of KEYS) {
     const param = PARAMS[key];
     const value = raw[key];
-    const numbers = param.type === 'vec2' ? value : [value];
+    const size = SIZE[param.type];
+    const numbers = size === 1 ? [value] : value;
     const ok =
       Array.isArray(numbers) &&
-      numbers.length === (param.type === 'vec2' ? 2 : 1) &&
+      numbers.length === size &&
       numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= param.min && n <= param.max);
-    if (!ok) throw new Error(`배치 파일 camera.${key}: ${param.min}~${param.max}의 ${param.type === 'vec2' ? '수 두 개' : '수'}여야 한다`);
+    if (!ok) throw new Error(`배치 파일 camera.${key}: ${param.min}~${param.max}의 ${size === 1 ? '수' : `수 ${size}개`}여야 한다`);
     out[key] = value;
   }
-  return out as unknown as CameraRule;
+  const [px, py, pz] = out.position as Vec3;
+  const [tx, ty, tz] = out.target as Vec3;
+  if (px === tx && py === ty && pz === tz) throw new Error('배치 파일 camera: position과 target이 같은 점이다');
+  return out as unknown as MainCamera;
 }
 
-/** 배치 파일에 적힌 카메라 구도 */
-export const CAMERA_RULE = readCameraRule(LAYOUT_DATA);
+/** 배치 파일에 적힌 메인 카메라 */
+export const MAIN_CAMERA = readMainCamera(LAYOUT_DATA);
 
 /** 튜닝 `camera` 페이지: 값은 배치 파일 `camera`에 저장한다 (같은 파일을 쓰는 `objects` 페이지와 한 내용으로) */
 export function cameraPage(): ShaderPage {
   return {
-    label: '카메라 구도',
+    label: '메인 카메라',
     placement: true,
     store: {
       file: DESK_LAYOUT_FILE,
-      saved: { ...CAMERA_RULE },
+      saved: { ...MAIN_CAMERA },
       write: (values, base) => {
         const data = (base as LayoutData | undefined) ?? (LAYOUT_DATA as unknown as LayoutData);
         const out = { ...data, camera: Object.fromEntries(KEYS.map((key) => [key, values[key]])) };
-        readCameraRule(out);
+        readMainCamera(out);
         return out;
       },
     },
@@ -78,31 +79,21 @@ export function cameraPage(): ShaderPage {
   };
 }
 
-/** 지금 구도의 카메라 자리 (월드). 카메라는 `position`에서 `target`을 본다 */
-export interface CameraFrame {
-  readonly position: [number, number, number];
-  readonly target: [number, number, number];
-}
+/** 겨누는 곳을 카메라에서 이보다 가깝게 두지 않는다 (초점 점이 카메라 뒤에 있을 때) */
+const MIN_TARGET_DISTANCE = 1;
 
 /**
- * 화면 비율에 맞춘 구도. 가로 화면은 몸체를 감싼 공(`radius`)이 들어오게, 세로로 긴 화면은 윤곽(`outline`, 월드 xyz 배열)이
- * 화면 가로를 `portraitFill`만큼 채우게(공보다 멀어지지 않게) 거리를 맞추고, 규칙 값으로 옮기고 키우고 숙인다.
+ * 시점(자리와 보는 방향, 단위 벡터가 아니어도 된다)을 카메라 값으로 바꿀 겨누는 곳.
+ * 시선 위에서 `focus`(모니터 화면 가운데)에 가장 가까운 점으로 둬서, 값만 봐도 무엇을 보는지 읽히게 한다. 0.001 칸으로 줄인다.
  */
-export function frameCamera(
-  rule: CameraRule,
-  aspect: number,
-  body: { readonly radius: number; readonly aim: readonly [number, number]; readonly outline: ArrayLike<number>; readonly outlineCenter: readonly [number, number] },
-): CameraFrame {
-  const fovY = (rule.fovY * Math.PI) / 180;
-  let distance = fitDistance(body.radius, fovY, aspect);
-  let [x, y] = body.aim;
-  if (aspect < 1) {
-    [x, y] = body.outlineCenter;
-    distance = Math.min(distance, fitPointsDistance(body.outline, x, y, fovY, aspect, rule.portraitFill));
-  }
-  x += rule.shift[0];
-  y += rule.shift[1];
-  distance *= rule.distance;
-  const pitch = (rule.pitch * Math.PI) / 180;
-  return { position: [x, y + Math.sin(pitch) * distance, Math.cos(pitch) * distance], target: [x, y, 0] };
+export function viewTarget(position: Vec3, forward: Vec3, focus: Vec3): [number, number, number] {
+  const length = Math.hypot(...forward);
+  const unit = forward.map((v) => v / length);
+  const along = Math.max(MIN_TARGET_DISTANCE, unit.reduce((sum, v, i) => sum + (focus[i] - position[i]) * v, 0));
+  return unit.map((v, i) => roundTo(position[i] + v * along)) as [number, number, number];
+}
+
+/** 배치 파일에 넣을 자리 값 (0.001 칸) */
+export function roundTo(value: number): number {
+  return Math.round(value * 1000) / 1000;
 }

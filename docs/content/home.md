@@ -34,7 +34,7 @@
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
 | `bootCover.ts`, `staticScreen.ts` | 로딩 덮개 |
 | `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세 ([sceneObjects.md](../lib/sceneObjects.md)) |
-| `handheld/cameraLayout.ts`, `cameraShake.ts` | 카메라 구도 규칙, 손에 든 카메라 |
+| `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `post`와 패스 값 |
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
@@ -90,7 +90,7 @@
 
 ## 카메라
 
-- **구도 규칙 (결정 L5, [layoutApp.md](../tools/layoutApp.md)):** 값은 `layout.json`의 `camera`(`fovY`, `shift`, `distance`, `pitch`, `portraitFill`)이고 튜닝 `camera`(편집기 "카메라 구도")에서 바꾼다. `frameCamera`가 화면 비율에 맞춘 거리를 구한 뒤 값을 얹는다. 기준은 오른쪽 모니터(`deskScene.ts`의 `cameraBody`)라 모니터를 옮기면 따라간다.
+- **메인 카메라 (결정 L5, [layoutApp.md](../tools/layoutApp.md)):** 소품과 따로 선 자리다. 값은 `layout.json`의 `camera`(`fovY`, `position`, `target`, 월드)이고 튜닝 `camera`(배치 앱 "메인 카메라")에서 바꾸거나 배치 앱 자유 카메라로 잡고 **지금 시점을 카메라로**를 누른다. 화면 위쪽은 책상 면 법선이라 자유 카메라에서 본 그대로 들어간다. 모니터를 옮겨도 카메라는 그대로이고, 피사계 심도·먼지 초점(`screenCenter`)만 모니터를 따라간다.
 - **손에 든 카메라 (`cameraShake.ts`):** 노이즈 손떨림·기울기·숨·흘렀다 돌아오기와 포인터 쪽 고개(`followTarget`). 흔들려도 가장자리가 비지 않게 `zoom`을 `1 + overscan`으로 키우고 그림자는 넓은 시야(`shadowView`)로 맞춘다. 세기는 튜닝 `handheldCamera`, 모양·각 한계는 상수. 움직임 줄이기나 편집기 자유 카메라에서는 모두 없다.
 
 ## 로딩 화면
@@ -119,7 +119,6 @@
 
 - 렌더 타깃에서 내장 재질이 sRGB를 쓰게 고치는 `writeSrgbToTargets`는 그 순간 장면에 있는 재질에만 걸린다. 새 내장 재질은 `createHandheldScreenPasses`보다 먼저 넣거나 만들 때 `writeSrgbToTarget`을 건다.
 - 새 PBR 재질에는 `shadow: SUN_SHADOW`, 그림자를 드리울 메시는 `castShadow = true`. 빛줄기 밖에서 묻히는 소품은 `roomBoost`나 바탕색 배수로 밝힌다.
-- `portraitFill`은 세로 화면을 그리지 않게 된 뒤로 쓰이지 않는다.
 
 ## 남은 일
 

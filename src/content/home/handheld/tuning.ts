@@ -29,7 +29,7 @@ const pbrSlot = (label: string, help: string): MaterialParam => ({
 });
 
 /**
- * 메인 페이지(게임기)의 튜닝 값 (docs/tools/editor.md). 책상 소품의 기준 자리, 카메라 구도, 스크린 패스의 순서와 모듈 값을 둔다.
+ * 메인 페이지(게임기)의 튜닝 값 (docs/tools/editor.md). 책상 소품의 기준 자리, 메인 카메라, 스크린 패스의 순서와 모듈 값을 둔다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값(옮기기 전의 상수)을 둔다.
  *
  * GPU와 DOM에 의존하지 않는다.
@@ -58,7 +58,7 @@ export const HOME_TUNING = defineTuning(
       },
     },
     // 손에 든 카메라 (2026-12-06 사용자 요청, `cameraShake.ts`). 움직임 줄이기를 켜면 모두 꺼진다.
-    // 메인 카메라 구도 규칙 (결정 L5): 값은 배치 파일 `layout.json`의 `camera` (`cameraLayout.ts`). 화면 비율 맞춤 위에 얹는다.
+    // 메인 카메라 (결정 L5): 소품과 따로 선 자리. 값은 배치 파일 `layout.json`의 `camera` (`cameraLayout.ts`).
     camera: cameraPage(),
     handheldCamera: {
       label: '손에 든 카메라',

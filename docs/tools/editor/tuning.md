@@ -46,7 +46,7 @@ TUNING.values.grass.saturation; // 0.7
 | 항목 | 뜻 |
 |---|---|
 | `kind: 'objects'` | 오브젝트 배치 페이지 (키 = 편집 대상 id). 셰이더 넘기기·바로 가기에 들지 않는다 |
-| `placement: true` | 배치 값(자리·카메라 구도). 배치 앱에 올라간 콘텐츠면 실제 화면 편집기가 이 페이지를 뺀다 (L8) |
+| `placement: true` | 배치 값(자리·메인 카메라). 배치 앱에 올라간 콘텐츠면 실제 화면 편집기가 이 페이지를 뺀다 (L8) |
 | `store: { file, saved, write(values, base?) }` | 값을 `tuning.json` 대신 다른 파일에 둔다 (C8). 콘텐츠가 그 파일을 읽어 `saved`로 넘기고, 저장 때 `write`가 만든 파일 전체 내용을 쓴다. `tuning.json`에 그 페이지가 있으면 `problems` |
 
 **값 객체 `Tuning`**
@@ -79,7 +79,7 @@ GLSL `const`였던 값은 uniform으로 바꾼다. 비용은 상수와 같다.
 | 구체 들판 (`spheres`) | `src/content/spheres/tuning.json` | 환경 (공용), 구체·도형, 구체 배치, 재질 비중 | [spheres.md](../../content/spheres.md) |
 | 홀로그램 들판 (`holo`) | `src/content/spheres/holo/tuning.json` | 환경, 홀로그램 재질, 후처리 순서, 렌즈 플레어, 블룸, 렌즈 왜곡, 필름 룩 | [spheres.md](../../content/spheres.md) |
 | Sponza (`sponza`) | `src/content/sponza/tuning.json` | 환경, PBR 재질 | [sponza.md](../../content/sponza.md) |
-| 메인 페이지 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 카메라 구도(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩 | [home.md](../../content/home.md) |
+| 메인 페이지 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩 | [home.md](../../content/home.md) |
 
 메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `objects`·`camera`는 배치 앱에서 바꾼다 (L8). 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
 

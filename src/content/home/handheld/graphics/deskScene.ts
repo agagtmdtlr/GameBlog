@@ -36,17 +36,12 @@ export interface DeskScene {
   readonly screenCenter: Vector3;
   /** 편집기에서 고를 수 있는 것 (게임기·소품·시계·물컵은 옮기고, 책상은 고르기만) */
   readonly editables: readonly EditableObject[];
-  /** 카메라 구도를 맞출 장치(CRT 모니터, `cameraLayout.ts`의 `frameCamera`). 모니터를 옮기면 같은 객체의 값이 바뀐다 (`follow`) */
-  readonly cameraBody: {
-    readonly radius: number;
-    readonly aim: readonly [number, number];
-    readonly outline: readonly number[];
-    readonly outlineCenter: readonly [number, number];
-  };
+  /** 피사계 심도 초점 구간을 잴 모니터 윤곽 (월드 xyz를 이어 붙인 배열). 모니터를 옮기면 같은 배열의 값이 바뀐다 (`follow`) */
+  readonly focusOutline: readonly number[];
   /** 오브젝트의 고르기 상자 (제 방향 좌표, 크기는 뺀 월드 단위) */
   boundsOf(object: Object3D): () => Bounds | null;
   /**
-   * 튜닝 `objects`가 바뀌면 소품을 옮긴다 (잡지·게임기가 움직이면 디스크 무더기도 다시 쌓고, 모니터가 움직이면 `cameraBody`·`screenCenter`를 고친다).
+   * 튜닝 `objects`가 바뀌면 소품을 옮긴다 (잡지·게임기가 움직이면 디스크 무더기도 다시 쌓고, 모니터가 움직이면 `focusOutline`·`screenCenter`를 고친다).
    * 이 리스너가 먼저 돌도록 보기의 튜닝 리스너보다 먼저 부른다. 떼는 함수를 돌려준다
    */
   follow(): () => void;
@@ -76,7 +71,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
 
   // 책상 소품: 배치 파일 `layout.json`의 차례대로 만든다 (`lib/sceneObjects`, 종류는 `deskObjects.ts`). 자리는 튜닝 `objects` 값이다.
   // - 게임기 (2026-12-10 사용자 요청으로 옮길 수 있게): 디스크 무더기 받침이 게임기를 따라간다.
-  // - CRT 모니터 (2026-12-10 사용자 요청, 주인공 장치): 카메라 구도·초점이 모니터를 따라간다. 화면에 지금 콘텐츠 미리 보기가 나온다.
+  // - CRT 모니터 (2026-12-10 사용자 요청, 메인 장치): 피사계 심도·먼지 초점이 모니터를 따라간다 (카메라는 그대로, 2026-12-11). 화면에 지금 콘텐츠 미리 보기가 나온다.
   // - 잡지: 게임기 옆 옛 게임 잡지. 화면 가장자리에 걸쳐 일부만 보인다.
   // - 옛 키보드 (2026-12-01 사용자 요청): 모니터 앞 장패드 위 (2026-12-11). 키캡은 누르면 눌린다 (2026-12-03 사용자 요청).
   // - 장패드 (2026-12-11 사용자 요청): 키보드 밑에 깐 긴 천 장패드. 그림 저작권 표시는 `src/content/home/credits.ts`.
@@ -104,39 +99,24 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   const prop = <K extends DeskObject['kind']>(kind: K) => deskProp(deskObjects, kind);
   const clock = prop('clock');
 
-  // 구도를 맞출 장치는 CRT 모니터다 (2026-12-10 사용자 요청: 모니터가 주인공, 게임기는 책상 소품).
-  // 세로 화면 맞추기·초점 구간용 윤곽은 모니터 모양의 꼭짓점(`deskMonitor.ts`의 `outline`, 모델을 기다리지 않는다)을 월드로 옮긴 것이다.
+  // 초점은 CRT 모니터다 (2026-12-10 사용자 요청: 모니터가 메인 장치, 게임기는 책상 소품). 카메라는 모니터를 따라가지 않는다 (2026-12-11).
+  // 초점 구간용 윤곽은 모니터 모양의 꼭짓점(`deskMonitor.ts`의 `outline`, 모델을 기다리지 않는다)을 월드로 옮긴 것이다.
   const monitor = prop('monitor');
   const local = monitor.outline;
   const outline = new Array<number>(local.length);
   const vertex = new Vector3();
-  const cameraBody = {
-    radius: monitor.radius,
-    aim: [0, 0] as [number, number],
-    outline,
-    outlineCenter: [0, 0] as [number, number],
-  };
   const screenCenter = new Vector3();
-  /** 모니터 지금 자리로 윤곽·겨누는 곳(화면 가운데)을 다시 구한다 */
+  /** 모니터 지금 자리로 윤곽·화면 가운데를 다시 구한다 */
   const refreshBody = () => {
     root.updateMatrixWorld(true);
     const frame = monitor.group.matrixWorld;
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (let i = 0; i < local.length; i += 3) {
       vertex.set(local[i], local[i + 1], local[i + 2]).applyMatrix4(frame);
       outline[i] = vertex.x;
       outline[i + 1] = vertex.y;
       outline[i + 2] = vertex.z;
-      minX = Math.min(minX, vertex.x);
-      maxX = Math.max(maxX, vertex.x);
-      minY = Math.min(minY, vertex.y);
-      maxY = Math.max(maxY, vertex.y);
     }
-    cameraBody.outlineCenter[0] = (minX + maxX) / 2;
-    cameraBody.outlineCenter[1] = (minY + maxY) / 2;
     screenCenter.copy(monitor.screenCenter).applyMatrix4(frame);
-    cameraBody.aim[0] = screenCenter.x;
-    cameraBody.aim[1] = screenCenter.y;
   };
   refreshBody();
 
@@ -164,7 +144,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     kinds,
     prop,
     editables,
-    cameraBody,
+    focusOutline: outline,
     screenCenter,
     boundsOf,
     follow: () =>

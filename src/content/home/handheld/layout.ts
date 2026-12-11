@@ -115,35 +115,3 @@ export function dpadDirection(dx: number, dy: number): DpadDirection {
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'right' : 'left';
   return dy >= 0 ? 'up' : 'down';
 }
-
-/**
- * 반지름 `radius`인 공이 세로 시야각 `fovY`(라디안), 화면 비율 `aspect`인 카메라에 들어가는 거리.
- * 좁은 화면에서는 가로 시야각이 더 좁아 그쪽에 맞춘다.
- */
-export function fitDistance(radius: number, fovY: number, aspect: number): number {
-  const fovX = 2 * Math.atan(Math.tan(fovY / 2) * aspect);
-  return radius / Math.sin(Math.min(fovY, fovX) / 2);
-}
-
-/**
- * 점들(월드 xyz를 이어 붙인 배열)이 화면에 `fill` 몫만큼 차게 들어가는 카메라 거리.
- * 카메라는 (cx, cy, 거리)에서 -z를 본다. 세로 시야각 `fovY`(라디안), 화면 비율 `aspect`.
- * 몸체를 감싼 공(`fitDistance`)보다 실제 윤곽에 붙여 맞추므로 세로로 긴 화면에서 게임기가 더 크게 보인다.
- */
-export function fitPointsDistance(
-  points: ArrayLike<number>,
-  cx: number,
-  cy: number,
-  fovY: number,
-  aspect: number,
-  fill: number,
-): number {
-  const tanY = Math.tan(fovY / 2) * fill;
-  const tanX = Math.tan(fovY / 2) * aspect * fill;
-  let distance = 0;
-  for (let i = 0; i + 2 < points.length; i += 3) {
-    const z = points[i + 2];
-    distance = Math.max(distance, z + Math.abs(points[i] - cx) / tanX, z + Math.abs(points[i + 1] - cy) / tanY);
-  }
-  return distance;
-}
