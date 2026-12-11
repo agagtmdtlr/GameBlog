@@ -7,7 +7,7 @@ import { createTuningMiddleware, formatLayout, formatTuning, isLocalRequest, tun
 
 const root = mkdtempSync(join(tmpdir(), 'tuning-'));
 mkdirSync(join(root, 'src/content/meadow'), { recursive: true });
-mkdirSync(join(root, 'src/home/handheld'), { recursive: true });
+mkdirSync(join(root, 'src/content/home/handheld'), { recursive: true });
 mkdirSync(join(root, 'src/content/planet'), { recursive: true });
 writeFileSync(join(root, 'src/content/planet/layout.json'), '{ "version": 1, "objects": [] }\n');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -15,8 +15,8 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 describe('튜닝 저장 경로', () => {
   it('콘텐츠·메인 페이지 폴더의 tuning.json만 받는다', () => {
     expect(tuningTarget(root, 'src/content/meadow/tuning.json')).toBe(join(root, 'src/content/meadow/tuning.json'));
-    // 메인 페이지의 게임기 보기 (src/home/handheld/tuning.json)
-    expect(tuningTarget(root, 'src/home/handheld/tuning.json')).toBe(join(root, 'src/home/handheld/tuning.json'));
+    // 메인 페이지의 게임기 보기 (src/content/home/handheld/tuning.json)
+    expect(tuningTarget(root, 'src/content/home/handheld/tuning.json')).toBe(join(root, 'src/content/home/handheld/tuning.json'));
     for (const bad of [
       'src/content/meadow/other.json',
       'src/content/../../x/tuning.json',
@@ -32,7 +32,7 @@ describe('튜닝 저장 경로', () => {
     expect(() => tuningTarget(root, 'src/content/nope/tuning.json')).toThrow(/폴더가 없다/);
   });
 
-  it('배치 파일은 이미 있는 src/<content|home>/<이름>/layout.json만 받는다', () => {
+  it('배치 파일은 이미 있는 src/content/(home/)<이름>/layout.json만 받는다', () => {
     expect(tuningTarget(root, 'src/content/planet/layout.json')).toBe(join(root, 'src/content/planet/layout.json'));
     expect(() => tuningTarget(root, 'src/content/meadow/layout.json')).toThrow(/배치 파일이 없다|콘텐츠 폴더가 없다/);
     for (const bad of ['src/content/planet/scenes/surface.json', 'src/content/planet/a/layout.json', 'src/content/planet/../layout.json', 'src/lib/x/layout.json']) {

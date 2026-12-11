@@ -3,7 +3,7 @@
  * 등록부는 `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`, `createLayoutScene()`을 낸다.
  */
 import type { LayoutAppContent } from '../lib/sceneObjects';
-import type { LayoutSceneView } from '../home/handheld/graphics/objects';
+import type { LayoutSceneView } from '../content/home/handheld/graphics/objects';
 
 export type { LayoutSceneView };
 
@@ -18,7 +18,7 @@ export interface LayoutModule {
  * `lib/sceneObjects`의 `LAYOUT_APP_CONTENTS`와 같은 목록이어야 한다 (타입이 강제한다).
  */
 export const LAYOUT_CONTENTS: Readonly<Record<LayoutAppContent, () => Promise<LayoutModule>>> = {
-  home: () => import('../home/handheld/graphics/objects'),
+  home: () => import('../content/home/handheld/graphics/objects'),
 };
 
 /** 주소의 `?content=` (없으면 메인 페이지) */

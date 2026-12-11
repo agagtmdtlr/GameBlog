@@ -18,7 +18,7 @@
 | 원본 `sponza-source` | [Khronos glTF-Sample-Assets의 Sponza](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza) glTF 폴더(그림 69장, 약 53MB)를 zip으로 묶은 것. 비공개 원본 버킷 |
 | `sponza/model` | `npm run assets:build -- sponza/model`(`tools/sponza/pack_sponza.py`)이 만드는 GLB 하나(약 21MB): 그림을 긴 변 1024(금속성·거칠기 512)로 줄이고, 알파 쓰는 바탕 그림은 PNG, 나머지는 JPEG로. 접선 속성은 버린다 |
 
-- 라이선스: Crytek(Frank Meinl) 제작, CRYENGINE Limited License Agreement 표기. 메인 페이지 Credits(`src/home/credits.ts`)에 있다.
+- 라이선스: Crytek(Frank Meinl) 제작, CRYENGINE Limited License Agreement 표기. 메인 페이지 Credits(`src/content/home/credits.ts`)에 있다.
 - 모델 단위는 미터(노드 배율 0.008). 둘레 구 반지름 약 18.5, 가운데 (-0.5, 5.2, -0.3).
 
 ## 그리기

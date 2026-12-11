@@ -12,7 +12,7 @@
 
 | 조각 | 하는 일 | 파일 |
 |---|---|---|
-| 배치 파일 | 콘텐츠의 정적인 오브젝트: `id`·`kind`·`space`·`transform`·`params` | `src/<content\|games\|home>/<이름>/layout.json` (지금은 메인 페이지 책상 소품 `src/home/handheld/` 하나) |
+| 배치 파일 | 콘텐츠의 정적인 오브젝트: `id`·`kind`·`space`·`transform`·`params` | `src/content/<이름>/layout.json`, 메인 페이지는 `src/content/home/<이름>/layout.json` (지금은 메인 페이지 책상 소품 `src/content/home/handheld/` 하나) |
 | 종류 명세 (`KindSpec`) | 이름·도움말·축·재질 슬롯, 모양 값 검사. GPU 없이 돈다 (튜닝이 가져온다) | 콘텐츠 쪽 (메인 페이지 `handheld/deskLayout.ts`의 `DESK_KIND_SPECS`) |
 | 종류 (`KindDef`) | 명세 + 만들기, 옮기기, 고르기 상자. 콘텐츠가 등록한다 | 콘텐츠 쪽 (메인 페이지 `handheld/graphics/deskObjects.ts`의 `deskKinds`) |
 | 놓이는 곳 (`SpaceDef`) | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. 판(`planeSpace`)·구 표면(`sphereSpace`) | `lib/sceneObjects` + 콘텐츠가 이름 붙여 등록 (구 표면은 지운 행성 씬이 썼고 지금 쓰는 곳이 없다) |

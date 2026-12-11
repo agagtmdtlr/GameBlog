@@ -18,7 +18,7 @@ git checkout 492373c -- src/games/chess          # 코드 되살리기
 
 행성 산책이 쓰던 엔진 그리기 경로(툰 셰이더·그림자 패스·빌보드·CPU 스키닝·영상 화면)는 2026-12-10에 엔진에서 지웠다 ([architecture.md](architecture.md)의 "지운 엔진 그리기 경로"). 행성을 되살리려면 그 경로를 `7cad6c5`에서 꺼내 그래픽 모듈(`RenderLayer`)로 만들어야 한다.
 
-되살린 뒤에는 등록부(`src/content/index.ts`의 `CONTENT_LOADERS`, 게임도 `ContentDefinition`으로 옮겨 여기에), `src/home/contents.json`의 항목, `src/style.css`의 게임 절, `assets/manifest.json`의 미리 보기 그림을 함께 되돌린다. 미리 보기 그림 파일은 R2에서 30일 뒤 `assets:gc`가 지울 수 있으므로, 그 뒤라면 다시 찍는다 ([rules/assets.md](../rules/assets.md)).
+되살린 뒤에는 등록부(`src/content/index.ts`의 `CONTENT_LOADERS`, 게임도 `ContentDefinition`으로 옮겨 여기에), `src/content/home/contents.json`의 항목, `src/style.css`의 게임 절, `assets/manifest.json`의 미리 보기 그림을 함께 되돌린다. 미리 보기 그림 파일은 R2에서 30일 뒤 `assets:gc`가 지울 수 있으므로, 그 뒤라면 다시 찍는다 ([rules/assets.md](../rules/assets.md)).
 
 ## 한눈에
 
@@ -89,4 +89,4 @@ git checkout 492373c -- src/games/chess          # 코드 되살리기
 - **기준 커밋:** `4212ab2` (지우기 직전 main). 설명은 그 커밋의 `docs/analysis/home.md` "숨긴 보기".
 - **코믹 프레임:** 100 × 150 좌표의 볼록 다각형 컷 여덟에 최근 콘텐츠부터 채우고, 위에 오림 글자 제목 띠를 둔다.
 - **카드 목록:** 원 위 호에 타로 카드 꼴로 늘어놓고 가운데가 포커스, 휠·끌기·키로 넘긴다.
-- **되살리기:** 옛 코드를 그대로 붙이지 말고 길잡이 모듈 "링크 지도"(`lib/linkMap`) 위에 새 보기로 만든다. 메인 페이지 콘텐츠(`src/home/index.ts`)가 보기를 골라 띄운다.
+- **되살리기:** 옛 코드를 그대로 붙이지 말고 길잡이 모듈 "링크 지도"(`lib/linkMap`) 위에 새 보기로 만든다. 메인 페이지 콘텐츠(`src/content/home/index.ts`)가 보기를 골라 띄운다.

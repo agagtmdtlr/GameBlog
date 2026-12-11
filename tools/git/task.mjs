@@ -262,7 +262,7 @@ export function contentIdOf(type, folder, top) {
 function contentsLists(base, top) {
   const read = (ref) => {
     try {
-      return JSON.parse(tryGit(['show', `${ref}:src/home/contents.json`], top) ?? 'null');
+      return JSON.parse(tryGit(['show', `${ref}:src/content/home/contents.json`], top) ?? 'null');
     } catch {
       return null;
     }
@@ -314,7 +314,7 @@ export function checkTask({
     if (runner(['run', 'build'], ctx.top) !== 0) fail('빌드가 실패했습니다');
   }
   for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) {
-    log(`알림: ${folder}(${id})를 바꿨는데 src/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/analysis/home.md "미리 보기 최신화")`);
+    log(`알림: ${folder}(${id})를 바꿨는데 src/content/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/analysis/home.md "미리 보기 최신화")`);
   }
   const record = { branch: ctx.branch, head, main: base, files, plan, at: now };
   writeCheck(ctx.dir, ctx.branch, record);

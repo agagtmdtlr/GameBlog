@@ -1,0 +1,150 @@
+import { Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, type ShaderMaterial, Vector2, Vector3 } from 'three';
+import type { EditableObject } from '../../../../lib/editable';
+import { createOutlineMaterial } from '../../../../lib/shading';
+import { frameCamera, type CameraRule } from '../cameraLayout';
+import { HOME_TUNING, TUNED } from '../tuning';
+import { deskGroup } from './deskObjects';
+import { createDeskScene, type DeskScene } from './deskScene';
+
+/**
+ * 배치 앱(`src/layout/`, docs/analysis/layoutApp.md)이 가져오는 메인 페이지 등록부. 앱은 콘텐츠 중 이 파일만 가져온다 (결정 L7).
+ *
+ * 게임기 보기와 같은 책상 장면(`deskScene.ts`)을 만들되 가볍게 그린다: 빛·그림자·후처리·텍스처 없이 단색 툰과 외곽선이고,
+ * 소품마다 색을 달리해 겹침을 읽기 쉽게 한다 (게임기·책상·시계는 옅은 회색 기준 모양). 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다.
+ */
+
+/** 소품 색 (sRGB). 서로 잘 갈리게 고른다 */
+const PROP_COLORS: Readonly<Record<string, number>> = {
+  magazine: 0xf2a65a,
+  keyboard: 0x5b8def,
+  mouse: 0xe0607e,
+  discs: 0x5fbf77,
+  earphones: 0xb07fe0,
+  deskMat: 0xe0607a,
+  calendar: 0x4fc3c9,
+  speaker: 0xe0b050,
+};
+const REFERENCE_COLOR = 0xc9c9c9;
+const DESK_COLOR = 0xe9e4da;
+const INK = [0.16, 0.15, 0.17] as const;
+
+/** 배치 앱이 그릴 장면 하나 */
+export interface LayoutSceneView {
+  /** 장면에 넣을 뿌리 */
+  readonly root: Object3D;
+  /** 편집기에서 고를 수 있는 것 */
+  readonly editables: readonly EditableObject[];
+  /** 화면 비율에 맞춘 콘텐츠 카메라 (세로 시야각은 도) */
+  frame(aspect: number): { position: readonly [number, number, number]; target: readonly [number, number, number]; fovY: number };
+  /** 구도 안내선의 가운데 표시를 둘 곳 (월드, 메인 페이지는 게임기 액정 가운데) */
+  focus(): readonly [number, number, number];
+  /** 평면도: 놓이는 판 가운데·판 법선·화면 위쪽 방향(월드)과 보일 반지름 */
+  plan(): { center: readonly [number, number, number]; normal: readonly [number, number, number]; up: readonly [number, number, number]; radius: number };
+  /** 그리기 버퍼 크기가 바뀌면 (외곽선 두께가 픽셀 단위라) */
+  resize(width: number, height: number): void;
+  /** 튜닝 값이 바뀌면 오브젝트를 옮기고 `redraw`를 부른다 (카메라 구도가 바뀌면 `reframe`도). 떼는 함수를 돌려준다 */
+  follow(redraw: () => void, reframe: () => void): () => void;
+  dispose(): void;
+}
+
+/** 배치 앱에 보일 이름 */
+export const LAYOUT_LABEL = '메인 페이지';
+/** 콘텐츠 id (튜닝·편집 장면) */
+export const LAYOUT_CONTENT = 'home';
+
+/** 배치 앱의 메인 페이지 장면 */
+export function createLayoutScene(): LayoutSceneView {
+  const blank = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 4;
+    return canvas;
+  };
+  const desk: DeskScene = createDeskScene({ lcdCanvas: blank(), titleCanvas: blank(), title: '' });
+  const resolution = new Vector2(1, 1);
+  const outlineMaterial = createOutlineMaterial({ thickness: { value: 1.5 }, resolution, ink: { value: [...INK] } });
+  const materials = new Map<number, MeshToonMaterial>();
+  const toon = (color: number) => {
+    let material = materials.get(color);
+    if (!material) materials.set(color, (material = new MeshToonMaterial({ color: new Color(color) })));
+    return material;
+  };
+  const replaced: { dispose(): void }[] = [];
+
+  /** 그룹 안의 메시를 단색 툰으로 바꾸고 외곽선 껍데기를 붙인다 (이미 바꾼 것은 건너뛴다) */
+  const paint = (group: Object3D, color: number) => {
+    const meshes: Mesh[] = [];
+    group.traverse((object) => {
+      if (object instanceof Mesh && !object.userData.layoutPainted) meshes.push(object);
+    });
+    for (const mesh of meshes) {
+      mesh.userData.layoutPainted = true;
+      const old = mesh.material as { dispose(): void } | { dispose(): void }[];
+      for (const material of Array.isArray(old) ? old : [old]) replaced.push(material);
+      // 투명한 물컵·유리도 단색으로 (배치에서는 자리만 본다)
+      mesh.material = toon(color);
+      mesh.castShadow = mesh.receiveShadow = false;
+      if (!mesh.geometry.getAttribute('normal')) continue;
+      const shell = mesh instanceof InstancedMesh ? new InstancedMesh(mesh.geometry, outlineMaterial, mesh.count) : new Mesh(mesh.geometry, outlineMaterial);
+      if (shell instanceof InstancedMesh) shell.instanceMatrix = (mesh as InstancedMesh).instanceMatrix;
+      shell.userData.layoutPainted = true;
+      shell.raycast = () => {};
+      mesh.add(shell);
+    }
+  };
+  const paintAll = () => {
+    paint(desk.model.root, REFERENCE_COLOR);
+    paint(desk.desk, DESK_COLOR);
+    for (const { kind, instance } of desk.deskObjects) paint(deskGroup(instance), PROP_COLORS[kind] ?? REFERENCE_COLOR);
+  };
+  paintAll();
+
+  return {
+    root: desk.root,
+    editables: desk.editables,
+    frame(aspect) {
+      const rule = TUNED.camera as unknown as CameraRule;
+      return { ...frameCamera(rule, aspect, desk.cameraBody), fovY: rule.fovY };
+    },
+    focus() {
+      const display = desk.model.root.getObjectByName('display');
+      return (display ? display.getWorldPosition(new Vector3()) : new Vector3()).toArray();
+    },
+    plan() {
+      desk.root.updateWorldMatrix(true, false);
+      const center = desk.root.localToWorld(new Vector3(0, 0.6, desk.floorZ));
+      const normal = new Vector3(0, 0, 1).transformDirection(desk.root.matrixWorld);
+      const up = new Vector3(0, 1, 0).transformDirection(desk.root.matrixWorld);
+      // 책상 판(±7) 중 소품이 놓이는 가운데 둘레
+      return { center: center.toArray(), normal: normal.toArray(), up: up.toArray(), radius: 4.5 };
+    },
+    resize(width, height) {
+      resolution.set(width, height);
+    },
+    follow(redraw, reframe) {
+      const stopObjects = desk.follow();
+      const stopTuning = HOME_TUNING.onChange((change) => {
+        if (change.page === 'camera' || (change.page === 'objects' && change.key === 'handheld')) reframe();
+        // 디스크 무더기는 다시 쌓으면 새 메시가 생긴다
+        paintAll();
+        redraw();
+      });
+      // 이어폰 모델은 따로 불러온다: 다 오면 칠하고 다시 그린다
+      void desk.prop('earphones').loaded.then(() => {
+        paintAll();
+        redraw();
+      });
+      return () => {
+        stopObjects();
+        stopTuning();
+      };
+    },
+    dispose() {
+      desk.root.traverse((object) => {
+        if (object instanceof Mesh && !(object.material as ShaderMaterial | undefined)?.uniforms?.uThickness) object.geometry.dispose();
+      });
+      for (const material of replaced) material.dispose();
+      for (const material of materials.values()) material.dispose();
+      outlineMaterial.dispose();
+    },
+  };
+}

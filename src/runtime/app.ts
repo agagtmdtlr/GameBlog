@@ -69,7 +69,7 @@ export class App {
       this.input.clear();
       if (phase === 'playing') this.canvas.focus({ preventScroll: true });
     });
-    // 떠나면 멈춘다 (탭 가림). 메인 페이지가 콘텐츠 틀에 덮일 때는 메인 페이지가 멈춘다 (`home/index.ts`).
+    // 떠나면 멈춘다 (탭 가림). 메인 페이지가 콘텐츠 틀에 덮일 때는 메인 페이지가 멈춘다 (`content/home/index.ts`).
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.session.pause();
     });

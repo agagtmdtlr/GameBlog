@@ -26,7 +26,7 @@ git log --oneline 23059fe..HEAD -- src/lib/ransomText
 | `src/lib/ransomText/index.ts` | 밖에서 쓰는 것 모음 |
 | `src/lib/ransomText/ransomText.test.ts` | 배치 검사 |
 
-`src/lib/`은 여러 곳(메인 페이지, 씬, 엔진)이 함께 쓰는 기능을 두는 곳이다. `lib/`은 `runtime/`, `content/`, `home/`을 가져오지 않는다 (`src/layers.test.ts`).
+`src/lib/`은 여러 곳(메인 페이지, 씬, 엔진)이 함께 쓰는 기능을 두는 곳이다. `lib/`은 `runtime/`, `content/`를 가져오지 않는다 (`src/layers.test.ts`).
 
 ## 조각 하나
 

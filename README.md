@@ -6,7 +6,7 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 **배포 주소:** <https://agagtmdtlr.github.io/GameBlog/>
 
-- 메인 페이지는 책상 위 휴대용 게임기를 3D로 그린 화면이고, 게임기 액정에서 콘텐츠를 고릅니다. 콘텐츠 목록은 `src/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
+- 메인 페이지는 책상 위 휴대용 게임기를 3D로 그린 화면이고, 게임기 액정에서 콘텐츠를 고릅니다. 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - 입력은 키보드, 마우스, 터치를 받습니다.
 - 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
 - WebGL2를 지원하는 브라우저가 필요합니다.
@@ -30,7 +30,7 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 ```mermaid
 flowchart LR
-    list["src/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>휴대용 게임기"]
+    list["src/content/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>휴대용 게임기"]
     home -- "콘텐츠 고르기" --> main["main.ts<br/>주소 읽기"]
     main -- "?content=id" --> scenes["content/index.ts<br/>CONTENT_LOADERS"]
     scenes --> scene["content/&lt;씬&gt;/<br/>ContentDefinition"]
@@ -46,7 +46,7 @@ flowchart LR
 
 | 폴더 | 담는 것 |
 |---|---|
-| `src/home/` | 메인 페이지(진입 콘텐츠 `home`): 휴대용 게임기 화면, 콘텐츠 목록(`contents.json`) |
+| `src/content/home/` | 메인 페이지(진입 콘텐츠 `home`): 휴대용 게임기 화면, 콘텐츠 목록(`contents.json`) |
 | `src/runtime/` | 실행 틀: 고리·시계·놀이 상태, 렌더러, 원시 입력. 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) |
 | `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
 | `src/lib/` | 여러 콘텐츠가 골라 쓰는 모듈: 나는 카메라(`camera/`), 캐릭터 몸·걸음(`character/`), 텔레비전 모양(`tv/`), 수학(`math/`), 충돌(`physics/`), 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
@@ -54,7 +54,7 @@ flowchart LR
 | `src/layout/` | 개발 전용 배치 조정 앱 (`npm run layout`, 배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 분석 |
 
-**씬 더하기:** `src/content/<씬>/index.ts`에 `ContentDefinition`을 만들고, `src/content/index.ts`의 `CONTENT_LOADERS`에 더한 뒤, `src/home/contents.json`에 콘텐츠 항목(`"open": { "content": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
+**씬 더하기:** `src/content/<씬>/index.ts`에 `ContentDefinition`을 만들고, `src/content/index.ts`의 `CONTENT_LOADERS`에 더한 뒤, `src/content/home/contents.json`에 콘텐츠 항목(`"open": { "content": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
 
 **셰이더 더하기:** 콘텐츠마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
 

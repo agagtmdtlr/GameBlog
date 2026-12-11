@@ -26,7 +26,7 @@
   right: calc(16px + var(--te-width) + env(safe-area-inset-right)) !important;
 }
 
-/* 저작권 버튼·패널도 편집기 패널 옆으로 옮긴다 (src/home/credits.ts) */
+/* 저작권 버튼·패널도 편집기 패널 옆으로 옮긴다 (src/content/home/credits.ts) */
 .is-editing .home-credits-button,
 .is-editing .home-credits {
   --credits-right: calc(14px + var(--te-width) + env(safe-area-inset-right));

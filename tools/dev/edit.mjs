@@ -56,7 +56,7 @@ export function editQuery(contents, id) {
 export const editUrl = (port, query) => `http://localhost:${port}/${query}`;
 
 function readContents(root) {
-  return JSON.parse(readFileSync(join(root, 'src/home/contents.json'), 'utf8')).contents;
+  return JSON.parse(readFileSync(join(root, 'src/content/home/contents.json'), 'utf8')).contents;
 }
 
 /** 브라우저로 주소 열기. 셸을 거치지 않아 주소의 &가 깨지지 않는다 */

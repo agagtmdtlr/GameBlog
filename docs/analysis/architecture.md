@@ -20,7 +20,7 @@ git log --oneline bad8369..HEAD -- src/lib/camera src/lib/character src/lib/tv s
 ## 계층
 
 ```
-main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts, home/index.ts (ContentDefinition, 연 것만 받음)
+main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts, content/home/index.ts (ContentDefinition, 연 것만 받음)
    │                                             │ 고른 모듈: runtime/controls/ (걷기·나는 조작), runtime/ui/playScreen.ts (시작·멈춤 화면),
    │                                             │            lib/camera/, lib/character/, lib/tv/, lib/physics/, lib/math/ …
    └── runtime/app.ts (실행 틀) ── runtime/loop.ts (프레임 진행), runtime/session.ts (놀이 상태),
@@ -31,7 +31,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts,
 |---|---|---|---|
 | 코어 엔진 (실행 틀) | `src/runtime/` | 실행 틀(`app.ts`)과 프레임 진행(`loop.ts`), 놀이 상태(`session.ts`), 실행 틀·콘텐츠 약속(`content.ts`), 카메라·빛 타입(`frame.ts`), 렌더러(`render/`: 배경·층·후처리), 원시 입력(`input.ts`), 고정 간격·박자(`physics/`), 실패 안내(`ui/notice.ts`). 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) | 어떤 씬이 있는지, 무엇을 어떻게 그리는지, 어떤 조작을 쓰는지 |
 | 모듈 | `src/lib/` | 콘텐츠가 골라 쓰는 것: 나는 카메라(`camera/`), 캐릭터 몸체·걸음·애니메이션·NPC(`character/`), 텔레비전 모양과 부품 지오메트리(`tv/`), 벡터·행렬·난수(`math/`), 충돌(`physics/`), 그 밖의 공용 기능(셰이더, 튜닝, 기록 …) | 실행 틀 안(약속 타입만 `import type`), 콘텐츠, 메인 페이지 |
-| 씬 (메인 페이지는 `src/home/`, [home.md](home.md)) | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층(`graphics/`), GLSL(`shaders/`), 배치 파일(`layout.json`, `lib/sceneObjects`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
+| 씬 (메인 페이지 `home`도 여기, [home.md](home.md)) | `src/content/<씬>/` | 월드 조립과 게임 규칙(`world.ts`), 월드 오브젝트 상태(`objects/`), 모양 데이터(`shapes/`), three.js 지오메트리·셰이더 층(`graphics/`), GLSL(`shaders/`), 배치 파일(`layout.json`, `lib/sceneObjects`), 그림(`assets/`), 씬 정의(`index.ts`) | 다른 씬 |
 
 `src/layers.test.ts`가 가져오기 방향(엔진 → 콘텐츠 금지, 콘텐츠 ↔ 콘텐츠 금지(메인 페이지도 콘텐츠 하나, 등록부만 모두를 가져옴), `lib/` → 엔진은 약속 타입 `runtime/frame`·`runtime/content`의 `import type`만)과 three.js를 가져오는 곳, 상태 코드와 시뮬레이션 모듈에 DOM·three.js가 없는지를 검사한다.
 
@@ -56,7 +56,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts,
   2. 플레이 중이면 `fixedStep?(dt)`를 `clock` 간격으로 여러 번.
   3. `update(seconds, alpha)`: 멈춘 동안에도. 카메라 따라가기, 영상 소리 같은 프레임 단위 일. 플레이 중인지는 `ctx.session.playing`으로 본다.
   4. `render?(alpha)`가 돌려준 `FrameView { camera, environment }`(`frame.ts`)를 렌더러가 층마다 `RenderLayer.update`로 넘기고 그린다. `render`가 없으면 층을 그리지 않고 `draw?()`를 부른다: 콘텐츠가 제 장면을 `graphics.webgl`(실행 틀이 만든 three.js 렌더러)로 직접 그린다 (메인 페이지). 그릴 것이 없으면 그리지 않아도 되고, 캔버스에는 마지막 그림이 남는다 ("단계 3 전에 정한 것" 3번, 2026-12-10 사용자 결정으로 단계 6에서 정함).
-  - `dispose()` (없어도 된다): 떠날 때. `ctx.own`에 맡기지 않은 것만 끊는다. 맡긴 것은 그다음 실행 틀이 넣은 반대 차례로 끊고(하나가 던져도 나머지를 끊은 뒤 첫 오류를 던진다), `graphics`에 등록한 것도 실행 틀이 지운다. 씬 셋(초원·구·Sponza)은 모두 `own`으로 맡겨 `dispose`가 없다. 메인 페이지(`src/home/index.ts`)는 아직 `dispose`에서 직접 끊는다.
+  - `dispose()` (없어도 된다): 떠날 때. `ctx.own`에 맡기지 않은 것만 끊는다. 맡긴 것은 그다음 실행 틀이 넣은 반대 차례로 끊고(하나가 던져도 나머지를 끊은 뒤 첫 오류를 던진다), `graphics`에 등록한 것도 실행 틀이 지운다. 씬 셋(초원·구·Sponza)은 모두 `own`으로 맡겨 `dispose`가 없다. 메인 페이지(`src/content/home/index.ts`)는 아직 `dispose`에서 직접 끊는다.
 - `debug`: 개발 서버에서 `window.__content`에 더해진다 (2026-12-10까지 `__game`). 콘텐츠가 제 상태(초원은 `world`, `camera`)를 넣고, 실행 틀은 `id`, `app`, `input`, `session`, `gl`, `getState`(놀이 상태)를 넣는다.
 
 ### 실행 틀 (`runtime/app.ts`)
@@ -142,7 +142,7 @@ Khronos glTF Sponza 아트리움을 공용 PBR로 그리는 씬. 구체 들판�
 3. 게임 상태는 GPU 없이 테스트할 수 있게 `world.ts`와 `objects/`에 두고, `render()`에서 층에 상태를 넘기고 카메라·빛(`FrameView`)을 돌려준다. 고정 간격이 120Hz가 아니어야 하면 `ctx.clock.setFixedStep`, 느린 박자는 `Ticker`.
 4. 새 셰이더를 쓰기 전에 공용 셰이더 엔진(`lib/shading/`, [shading.md](shading.md))의 스타일·조각으로 되는지 본다. 씬에만 맞는 셰이더는 `content/<씬>/shaders/`에 두고 `graphics/`의 `RenderLayer`에서 쓴다.
 5. `src/content/index.ts`의 `CONTENT_LOADERS`에 id와 내려받는 함수를 더한다.
-6. 메인 페이지에서 들어가게 하려면 `src/home/contents.json`에 `"open": { "content": "<id>" }`와 미리 보기를 넣는다.
+6. 메인 페이지에서 들어가게 하려면 `src/content/home/contents.json`에 `"open": { "content": "<id>" }`와 미리 보기를 넣는다.
 7. 다른 콘텐츠와 함께 쓸 것이 생기면 `lib/`의 모듈로 올린다. 모듈은 DOM·three.js 없는 상태 코드와 `*Graphics.ts`·`graphics/`의 그리기를 나눈다.
 
 ## 실행 틀 일반화 확인 (2026-12-10)

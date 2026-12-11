@@ -1,6 +1,6 @@
 # 메인 페이지 분석
 
-사이트 첫 화면(`src/home/`)의 구조다. 메인 페이지는 실행 틀에서 도는 진입 콘텐츠 `home`이고(2026-12-10, [contentRuntime.md](contentRuntime.md) 단계 6), 보기는 책상 위 3D 장면 하나다(2026-12-10부터 주인공은 CRT 모니터 [home/crtMonitor.md](home/crtMonitor.md), 게임기는 소품). 콘텐츠 목록(`contents.json`)과 미리 보기 절차는 모든 콘텐츠 작업이 함께 쓴다. 세부 수치는 코드 상수와 튜닝이 기준이고, 바꿔 온 과정은 git 기록에 있다.
+사이트 첫 화면(`src/content/home/`)의 구조다. 메인 페이지는 실행 틀에서 도는 진입 콘텐츠 `home`이고(2026-12-10, [contentRuntime.md](contentRuntime.md) 단계 6), 보기는 책상 위 3D 장면 하나다(2026-12-10부터 주인공은 CRT 모니터 [home/crtMonitor.md](home/crtMonitor.md), 게임기는 소품). 콘텐츠 목록(`contents.json`)과 미리 보기 절차는 모든 콘텐츠 작업이 함께 쓴다. 세부 수치는 코드 상수와 튜닝이 기준이고, 바꿔 온 과정은 git 기록에 있다.
 
 - **규칙:** [rules/world.md](../rules/world.md)의 "컨셉"(첫 화면·게임기)과 "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
 - **분석 기준:** `feature/comic-home` (2026-11-24, 커밋 `e03a7f7` 위)부터 `feature/handheld-*`(2026-11-29~12-04)까지, 2026-12-04 줄임. 옛 CSS 게임기는 커밋 `5ed2b05`, 손 그림 카드 목록은 `1c79c48`에 있다
@@ -9,7 +9,7 @@
 
 ```
 / (?content= 없음) ── main.ts: 노이즈 덮개를 먼저 띄운다 (bootCover.ts)
-   └─ 실행 틀(runtime/app.ts)이 등록부에서 콘텐츠 home(home/index.ts)만 받아 연다 (씬 코드는 받지 않는다)
+   └─ 실행 틀(runtime/app.ts)이 등록부에서 콘텐츠 home(content/home/index.ts)만 받아 연다 (씬 코드는 받지 않는다)
         └─ handheldPage.ts 휴대용 게임기 (3D 모델 코드는 따로 받고, 실행 틀의 렌더러로 그린다)
    ├─ open.content  → ?content=<id>  lib/contentFrame/overlay.ts: 페이지를 옮기지 않고 위에 덮는 iframe(콘텐츠 틀)에서 연다.
    │                             틀 안에서 main.ts가 그 콘텐츠를 불러온다
@@ -19,7 +19,7 @@
 ```
 
 - 메인 페이지와 다른 콘텐츠는 주소로만 이어진다. `src/layers.test.ts`가 메인 페이지도 콘텐츠 하나로 보고 다른 콘텐츠를 가져오지 않는지, 등록부 말고는 메인 페이지를 가져오지 않는지 검사한다.
-- **실행 틀에서 (`home/index.ts`):** 층 대신 `draw`로 게임기 장면을 실행 틀이 만든 렌더러(`graphics.webgl`, `antialias: false`)에 직접 그린다. 움직인 것이 없으면 그리지 않는다(마지막 그림이 남는다). 놀이 상태는 시작 화면 없이 바로 `playing`, 콘텐츠 틀이 덮은 동안 `paused`. WebGL2가 없어도 열고(`graphics.optional`) 액정 그림만 평면으로 보인다.
+- **실행 틀에서 (`content/home/index.ts`):** 층 대신 `draw`로 게임기 장면을 실행 틀이 만든 렌더러(`graphics.webgl`, `antialias: false`)에 직접 그린다. 움직인 것이 없으면 그리지 않는다(마지막 그림이 남는다). 놀이 상태는 시작 화면 없이 바로 `playing`, 콘텐츠 틀이 덮은 동안 `paused`. WebGL2가 없어도 열고(`graphics.optional`) 액정 그림만 평면으로 보인다.
 - 코믹 프레임·카드 목록 보기는 2026-12-10에 지웠다 (결정 R7, [removedContents.md](removedContents.md) "지운 메인 페이지 보기").
 
 ## 파일

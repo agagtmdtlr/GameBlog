@@ -114,7 +114,7 @@ export async function askChoice(title, choices, { input = process.stdin, output 
 
 /** 콘텐츠 목록 (편집기 또는 배치 앱) */
 export function contentChoices(root, kind) {
-  const contents = JSON.parse(readFileSync(join(root, 'src/home/contents.json'), 'utf8')).contents;
+  const contents = JSON.parse(readFileSync(join(root, 'src/content/home/contents.json'), 'utf8')).contents;
   if (kind === 'edit') return editChoices(contents);
   return layoutChoices(contents, layoutAppContents(readFileSync(join(root, 'src/lib/sceneObjects/index.ts'), 'utf8')));
 }
