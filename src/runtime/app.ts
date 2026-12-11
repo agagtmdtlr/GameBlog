@@ -1,4 +1,5 @@
 import WebGL from 'three/addons/capabilities/WebGL.js';
+import { profiler } from '../lib/profiler';
 import type { Clock, ContentDefinition, ContentInstance, RuntimeContext } from './content';
 import { createDomInput, type Input } from './input';
 import { ContentLoop } from './loop';
@@ -61,6 +62,8 @@ export class App {
     this.canvas = canvas;
     // 컨텍스트 손실과 복구는 three.js의 WebGLRenderer가 처리하므로 한 번만 만든다.
     this.renderer = renderer;
+    // 공용 프로파일러가 그리기 호출 수와 GPU 시간을 이 렌더러에서 읽는다 (docs/analysis/profiler.md).
+    profiler.attach(renderer instanceof Renderer ? renderer.webgl : null);
     this.input = createDomInput(canvas);
 
     // 시작·멈춤 때 쌓인 입력을 버린다. 실행 틀의 구독이 먼저라 모듈(화면·조작)보다 앞서 돈다.
@@ -143,14 +146,31 @@ export class App {
     const content = this.content;
     if (!content) return;
 
-    this.loop.advance(elapsed);
-    if (!content.render) {
-      content.draw?.();
-      return;
+    // 공용 프로파일러: 이 프레임의 메인 스레드 시간(갱신 + 그리기 명령)과 GPU 시간(그리기 명령만)을 잰다.
+    profiler.beginFrame();
+    try {
+      this.loop.advance(elapsed);
+      if (!content.render) {
+        profiler.beginGpu();
+        try {
+          content.draw?.();
+        } finally {
+          profiler.endGpu();
+        }
+        return;
+      }
+      const renderer = this.renderer;
+      if (!(renderer instanceof Renderer)) return;
+      const aspect = renderer.resizeToDisplay();
+      const view = content.render(this.loop.alpha);
+      profiler.beginGpu();
+      try {
+        renderer.render(view, aspect);
+      } finally {
+        profiler.endGpu();
+      }
+    } finally {
+      profiler.endFrame();
     }
-    const renderer = this.renderer;
-    if (!(renderer instanceof Renderer)) return;
-    const aspect = renderer.resizeToDisplay();
-    renderer.render(content.render(this.loop.alpha), aspect);
   }
 }

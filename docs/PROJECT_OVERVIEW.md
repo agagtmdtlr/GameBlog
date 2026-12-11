@@ -51,7 +51,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 | `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다 (없으면 진입 콘텐츠인 메인 페이지). 편집기를 붙인다 |
 | `src/runtime/` | 코어 엔진(실행 틀): 프레임 고리, 놀이 상태, 입력, 물리, three.js 렌더러(배경·층·후처리). 어떤 씬이 있는지 모른다 |
 | `src/content/` | 콘텐츠: 씬 `meadow/`, `spheres/`, `sponza/`와 메인 페이지 `home/` ([analysis/home.md](analysis/home.md)). 등록부 `index.ts` |
-| `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)) |
+| `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)), `profiler/`(FPS·CPU·GPU·메모리 측정 [analysis/profiler.md](analysis/profiler.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기 ([analysis/tuningEditor.md](analysis/tuningEditor.md)) |
 | `src/layout/`, `layout.html` | 배치 조정 앱, 개발 전용 ([analysis/layoutApp.md](analysis/layoutApp.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 |

@@ -466,7 +466,7 @@ kbd {
   color: #f2a65a;
 }
 
-/* 공용 프레임 표시 (lib/frameMeter): 모든 화면 왼쪽 위 구석. 누르기를 막지 않고 로딩 화면·편집기보다 위에 뜬다. */
+/* 공용 프레임 표시 (lib/profiler): 모든 화면 왼쪽 위 구석. 누르기를 막지 않고 로딩 화면·편집기보다 위에 뜬다. */
 .frame-counter {
   position: fixed;
   left: env(safe-area-inset-left);
@@ -476,7 +476,7 @@ kbd {
   border-bottom-right-radius: 4px;
   background: rgba(10, 10, 20, 0.6);
   color: #e6e6f0;
-  /* 높이 12px: 콘텐츠의 왼쪽 위 버튼(top 12px)에 닿지 않는다. */
+  /* 한 줄 높이 12px: 콘텐츠의 왼쪽 위 버튼(top 12px)에 닿지 않는다. `?profile`이면 줄 넷이 더 붙는다 (docs/analysis/profiler.md). */
   font: 10px/12px ui-monospace, Consolas, monospace;
   white-space: pre;
   pointer-events: none;

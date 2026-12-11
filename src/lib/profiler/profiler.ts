@@ -1,0 +1,208 @@
+import { GpuTimer, type GpuTimerState, type TimerQueryContext } from './gpuTimer';
+import type { FrameStats } from './meter';
+import { readJsHeap, type JsHeapStats } from './memory';
+import { watchCpuPressure, type CpuPressure } from './pressure';
+import { WorkWindow, type WorkStats } from './workWindow';
+
+/**
+ * 프로파일러가 읽는 렌더러의 모습. three.js `WebGLRenderer`가 그대로 맞는다
+ * (`lib/`은 three.js를 가져오지 않으므로 필요한 것만 적었다).
+ */
+export interface ProfiledRenderer {
+  getContext(): WebGLRenderingContext | WebGL2RenderingContext;
+  readonly info: {
+    autoReset: boolean;
+    reset(): void;
+    readonly memory: { readonly geometries: number; readonly textures: number };
+    readonly render: { readonly calls: number; readonly triangles: number };
+  };
+}
+
+/** 렌더러가 센 것. 그리기 호출·삼각형은 한 프레임 평균, 지오메트리·텍스처는 지금 GPU에 올라 있는 수 */
+export interface RendererStats {
+  readonly drawCalls: number;
+  readonly triangles: number;
+  readonly geometries: number;
+  readonly textures: number;
+}
+
+/**
+ * GPU 시간 측정 상태. `off`: 자세히 재기를 켜지 않음, `none`: 렌더러 없이 연 콘텐츠,
+ * `unsupported`: 브라우저가 측정 확장을 주지 않음, `lost`: 컨텍스트를 잃음, `measuring`: 재는 중
+ */
+export type GpuState = GpuTimerState | 'off' | 'none';
+
+/** 한 간격(`FRAME_WINDOW_SECONDS`)의 측정 결과. 잴 수 없는 값은 `null`이다. */
+export interface ProfileStats {
+  /** 화면 갱신 빠르기 (공용 rAF 고리) */
+  readonly frame: FrameStats;
+  /** 실행 틀 한 프레임(콘텐츠 갱신 + 그리기 명령 보내기)이 메인 스레드에서 걸린 시간 */
+  readonly cpu: WorkStats | null;
+  /** 간격 동안 실행 틀 프레임 일이 메인 스레드를 차지한 몫 (0~1) */
+  readonly cpuBusy: number | null;
+  /** 기기 전체의 CPU 부담 단계 (Chromium만) */
+  readonly cpuPressure: CpuPressure | null;
+  /** 한 프레임의 그리기 명령을 GPU가 처리한 시간 */
+  readonly gpu: WorkStats | null;
+  readonly gpuState: GpuState;
+  /** 자바스크립트 힙 (Chromium만, 거친 값) */
+  readonly jsHeap: JsHeapStats | null;
+  /** three.js 렌더러가 센 그리기 호출·삼각형·지오메트리·텍스처 */
+  readonly renderer: RendererStats | null;
+}
+
+/**
+ * 공용 프로파일러 (docs/analysis/profiler.md). 실행 틀(`runtime/app.ts`)이 프레임마다 `beginFrame`·`beginGpu`·`endGpu`·`endFrame`을 부르고,
+ * 프레임 표시(`frameCounter.ts`)가 간격마다 `collect`로 모은 값을 꺼낸다. 다른 곳은 `latestProfile()`로 읽는다.
+ * CPU 시간은 늘 잰다(`performance.now` 두 번). GPU 시간·그리기 호출·CPU 부담은 `enable()`을 불러야 잰다 (배포 사이트 기본은 끔).
+ */
+export class Profiler {
+  private renderer: ProfiledRenderer | null = null;
+  private gpuTimer: GpuTimer | null = null;
+  private detailed = false;
+  private readonly cpu = new WorkWindow();
+  private readonly gpu = new WorkWindow();
+  private frameStart: number | null = null;
+  private windowStart: number | null = null;
+  private drawCalls = 0;
+  private triangles = 0;
+  private renderedFrames = 0;
+  private pressure: CpuPressure | null = null;
+  private stopPressure: (() => void) | null = null;
+
+  constructor(
+    private readonly clock: () => number = () => performance.now(),
+    private readonly watchPressure: typeof watchCpuPressure = watchCpuPressure,
+    private readonly readHeap: () => JsHeapStats | null = () => readJsHeap(),
+  ) {}
+
+  /** 실행 틀이 렌더러를 만든 뒤 한 번 부른다. 렌더러 없이 연 콘텐츠는 `null`. */
+  attach(renderer: ProfiledRenderer | null): void {
+    this.gpuTimer?.dispose();
+    this.gpuTimer = null;
+    this.renderer = renderer;
+    if (this.detailed) this.prepareRenderer();
+  }
+
+  /** GPU 시간, 그리기 호출 수, CPU 부담 단계까지 잰다. 한 번 켜면 끄지 않는다. */
+  enable(): void {
+    if (this.detailed) return;
+    this.detailed = true;
+    this.prepareRenderer();
+    this.stopPressure = this.watchPressure((state) => {
+      this.pressure = state;
+    });
+  }
+
+  get enabled(): boolean {
+    return this.detailed;
+  }
+
+  private prepareRenderer(): void {
+    const renderer = this.renderer;
+    if (!renderer) return;
+    // 한 프레임에 여러 번 그려도(후처리, 그림자) 프레임 전체를 세게, 세기를 지우는 때를 프레임 처음으로 옮긴다.
+    renderer.info.autoReset = false;
+    const gl = renderer.getContext() as Partial<TimerQueryContext>;
+    if (typeof gl.createQuery === 'function') {
+      this.gpuTimer = new GpuTimer(gl as TimerQueryContext, (ms) => this.gpu.add(ms));
+    }
+  }
+
+  /** 실행 틀 프레임의 처음 (콘텐츠 갱신 전) */
+  beginFrame(): void {
+    const now = this.clock();
+    this.frameStart = now;
+    this.windowStart ??= now;
+    if (this.detailed) this.renderer?.info.reset();
+  }
+
+  /** 그리기 명령을 보내기 직전 */
+  beginGpu(): void {
+    this.gpuTimer?.begin();
+  }
+
+  /** 그리기 명령을 다 보낸 뒤 */
+  endGpu(): void {
+    this.gpuTimer?.end();
+  }
+
+  /** 실행 틀 프레임의 끝 */
+  endFrame(): void {
+    if (this.frameStart === null) return;
+    this.cpu.add(this.clock() - this.frameStart);
+    this.frameStart = null;
+    const renderer = this.renderer;
+    if (this.detailed && renderer) {
+      this.drawCalls += renderer.info.render.calls;
+      this.triangles += renderer.info.render.triangles;
+      this.renderedFrames++;
+    }
+  }
+
+  /** 지난 간격의 값을 모아 꺼내고 새 간격을 시작한다. `frame`은 화면 갱신 측정기(`FrameMeter`)가 낸 값이다. */
+  collect(frame: FrameStats): ProfileStats {
+    const now = this.clock();
+    const elapsed = this.windowStart === null ? 0 : now - this.windowStart;
+    this.windowStart = now;
+    const cpu = this.cpu.take();
+    const gpu = this.gpu.take();
+    const renderer = this.renderer;
+    let rendererStats: RendererStats | null = null;
+    if (this.detailed && renderer && this.renderedFrames > 0) {
+      rendererStats = {
+        drawCalls: this.drawCalls / this.renderedFrames,
+        triangles: this.triangles / this.renderedFrames,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+      };
+    }
+    this.drawCalls = 0;
+    this.triangles = 0;
+    this.renderedFrames = 0;
+    return {
+      frame,
+      cpu,
+      cpuBusy: cpu && elapsed > 0 ? Math.min(1, cpu.totalMs / elapsed) : null,
+      cpuPressure: this.detailed ? this.pressure : null,
+      gpu: this.detailed ? gpu : null,
+      gpuState: this.gpuState(),
+      jsHeap: this.detailed ? this.readHeap() : null,
+      renderer: rendererStats,
+    };
+  }
+
+  private gpuState(): GpuState {
+    if (!this.detailed) return 'off';
+    if (!this.renderer) return 'none';
+    return this.gpuTimer?.state ?? 'unsupported';
+  }
+
+  dispose(): void {
+    this.gpuTimer?.dispose();
+    this.gpuTimer = null;
+    this.stopPressure?.();
+    this.stopPressure = null;
+  }
+}
+
+const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(0)}k` : `${Math.round(n)}`);
+
+/**
+ * 자세한 표시 줄 (프레임 수 줄 밑). 잴 수 없는 값은 `n/a`, 아직 결과가 없으면 `--`로 적는다.
+ * 예: `CPU  3.2 ms (max 6.1)  19%  fair` / `GPU  5.1 ms (max 7.0)` / `MEM  JS 48 / 4096 MB` / `GL   draw 85  tri 1.2M  geo 120  tex 34`
+ */
+export function formatProfileLines(stats: ProfileStats): string[] {
+  const work = (w: WorkStats) => `${w.averageMs.toFixed(1)} ms (max ${w.worstMs.toFixed(1)})`;
+  const cpuParts = [stats.cpu ? work(stats.cpu) : '--'];
+  if (stats.cpuBusy !== null) cpuParts.push(`${Math.round(stats.cpuBusy * 100)}%`);
+  if (stats.cpuPressure) cpuParts.push(stats.cpuPressure);
+  const gpu =
+    stats.gpuState === 'measuring' ? (stats.gpu ? work(stats.gpu) : '--')
+    : stats.gpuState === 'lost' ? 'lost'
+    : 'n/a';
+  const heap = stats.jsHeap ? `JS ${Math.round(stats.jsHeap.usedMB)} / ${Math.round(stats.jsHeap.limitMB)} MB` : 'JS n/a';
+  const r = stats.renderer;
+  const gl = r ? `draw ${count(r.drawCalls)}  tri ${count(r.triangles)}  geo ${r.geometries}  tex ${r.textures}` : stats.gpuState === 'none' ? 'n/a' : '--';
+  return [`CPU  ${cpuParts.join('  ')}`, `GPU  ${gpu}`, `MEM  ${heap}`, `GL   ${gl}`];
+}
