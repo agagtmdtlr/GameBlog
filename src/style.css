@@ -476,7 +476,7 @@ kbd {
   border-bottom-right-radius: 4px;
   background: rgba(10, 10, 20, 0.6);
   color: #e6e6f0;
-  /* 한 줄 높이 12px: 콘텐츠의 왼쪽 위 버튼(top 12px)에 닿지 않는다. `?profile`이면 줄 넷이 더 붙는다 (docs/analysis/profiler.md). */
+  /* 한 줄 높이 12px: 콘텐츠의 왼쪽 위 버튼(top 12px)에 닿지 않는다. `?profile`이면 줄 다섯이 더 붙는다 (docs/analysis/profiler.md). */
   font: 10px/12px ui-monospace, Consolas, monospace;
   white-space: pre;
   pointer-events: none;

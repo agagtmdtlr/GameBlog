@@ -8,6 +8,7 @@ export {
   type ProfiledRenderer,
   type RendererStats,
 } from './profiler';
+export { DrawCounter, primitivesOf, type DrawTotals } from './drawCounter';
 export { GpuTimer, type GpuTimerState } from './gpuTimer';
 export { readJsHeap, type JsHeapStats } from './memory';
 export { watchCpuPressure, type CpuPressure } from './pressure';

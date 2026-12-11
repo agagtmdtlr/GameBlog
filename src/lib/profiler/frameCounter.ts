@@ -54,7 +54,7 @@ function readDetailFlag(): boolean {
 /**
  * 화면 왼쪽 위에 지금 프레임 수를 띄운다 (docs/analysis/profiler.md). 메인 페이지·씬 모두 `main.ts`가 한 번 부른다.
  * 콘텐츠의 그리기 고리와 따로 requestAnimationFrame을 돌려 브라우저가 실제로 화면을 그리는 빠르기를 재고,
- * 간격마다 공용 프로파일러의 CPU·GPU·메모리 값을 함께 모은다. 자세한 표시(`?profile`)를 켜면 그 값을 줄 넷으로 더 보인다.
+ * 간격마다 공용 프로파일러의 CPU·GPU·메모리 값을 함께 모은다. 자세한 표시(`?profile`)를 켜면 그 값을 줄 다섯으로 더 보인다.
  * 누르기를 막지 않고(`pointer-events: none`), 캔버스 그림(`toDataURL` 미리 보기)에는 들지 않는다.
  */
 export function showFrameCounter(host: HTMLElement = document.body): void {
