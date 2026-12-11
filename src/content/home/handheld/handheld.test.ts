@@ -108,6 +108,37 @@ describe('책상 위 옛 키보드', () => {
   });
 });
 
+describe('책상 위 볼 마우스', () => {
+  it('버튼 판은 몸체 윤곽 안, 곡면 위에 있고 옆면이 파인 버튼 자리 밑까지 내려온다', async () => {
+    const { MOUSE, buttonGeometry, outlineRadius, surfaceHeight } = await import('./graphics/deskMouse');
+    const { rim, lift, skirt, recess } = MOUSE.buttons;
+    expect(skirt).toBeGreaterThan(lift);
+    for (const side of [-1, 1] as const) {
+      const position = buttonGeometry(side).getAttribute('position');
+      for (let i = 0; i < position.count; i++) {
+        const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+        expect(outlineRadius(x, y)).toBeLessThanOrEqual(rim + 1e-6);
+        expect(Math.sign(x)).toBe(side);
+        // 윗면은 파지 않은 곡면 위, 옆면 밑은 판 아래로
+        expect(z).toBeGreaterThan(surfaceHeight(x, y) - skirt - 1e-6);
+        expect(z).toBeLessThanOrEqual(surfaceHeight(x, y) + lift + 1e-6);
+        expect(z).toBeGreaterThan(surfaceHeight(x, y) - recess - skirt);
+      }
+    }
+  });
+
+  it('끝까지 누른 버튼 앞 끝도 파인 버튼 자리 바닥 위에 있다', async () => {
+    const { MOUSE, surfaceHeight } = await import('./graphics/deskMouse');
+    const { lift, recess, start, rim } = MOUSE.buttons;
+    // 경첩이라 앞 끝(윤곽 몫 rim 위)에서 가장 많이 (travel) 내려간다
+    for (const x of [0.02, 0.1, 0.2]) {
+      const y = MOUSE.halfLength * (rim ** MOUSE.outline - (x / MOUSE.halfWidth) ** MOUSE.outline) ** (1 / MOUSE.outline);
+      expect(surfaceHeight(x, y) + lift - MOUSE.press.travel).toBeGreaterThan(surfaceHeight(x, y, true));
+    }
+    expect(surfaceHeight(0.1, start + 0.2, true)).toBeCloseTo(surfaceHeight(0.1, start + 0.2) - recess, 3);
+  });
+});
+
 describe('버튼·스피커 구멍', () => {
   const inside = (p: Point, poly: readonly Point[]) => {
     let hit = false;
@@ -190,6 +221,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
       handheld: [0.5, -1.7, 0.35, 1],
       magazine: [-2.2, -1.6, 0.4, 1],
       keyboard: [0.8, -0.7, -0.18, 1],
+      mouse: [4.4, -0.25, -0.18, 1],
       discs: [-4.3, -0.9, 0, 1],
       earphones: [1.4, -0.9, -0.5, 1],
       clock: [3.5, -1.9, -0.35, 0.9],
