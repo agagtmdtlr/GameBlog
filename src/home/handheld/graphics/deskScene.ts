@@ -82,9 +82,10 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 장패드 (2026-12-11 사용자 요청): 키보드 밑에 깐 긴 천 장패드. 그림 저작권 표시는 `src/home/credits.ts`.
   // - 게임 디스크 무더기 (2026-12-01 사용자 요청): 떨어뜨린 듯 어지럽게 쌓이고 잡지 아래쪽에 걸친다.
   // - 유선 이어폰 (2026-12-04 사용자 요청, 외부 모델. 저작권 표시는 `src/home/credits.ts`): 모델은 따로 불러온다.
+  // - 컴퓨터 스피커 한 쌍 (2026-12-11 사용자 요청): 주인공 모니터 양옆에 세운 회백색 스피커 (`speakerLeft`·`speakerRight`).
   // - 디지털 탁상 시계 (2026-12-02 사용자 요청): 보는 사람의 기기 시각을 보인다. 화면 크기·방향과 상관없이 배치 파일 자리에 둔다
   //   (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
-  // - 스탠드 종이 달력 (2026-12-11 사용자 요청): 두 모니터 사이. 기기 날짜로 이번 달을 보이고 오늘에 동그라미를 친다.
+  // - 스탠드 종이 달력 (2026-12-11 사용자 요청): 두 모니터 사이. 기기 날짜로 이번 달을 보이고 오늘에 체크 표시를 긋는다.
   // - 투명한 물컵 (2026-12-03 사용자 요청): 시계 곁. 전에는 시계 그룹 안에 고정이었고 2026-12-10부터 따로 옮긴다.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);

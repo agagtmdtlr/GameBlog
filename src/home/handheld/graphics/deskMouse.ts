@@ -274,17 +274,19 @@ export function createDeskMouse(): DeskMouse {
     return button;
   });
 
-  // 선: 버튼 쪽 끝 가운데에서 나와 책상에 내려앉고, 꼬불꼬불 책상 뒤(모니터 쪽)로 간다
+  // 선: 버튼 쪽 끝 가운데에서 나와 책상에 내려앉고, 곧 오른쪽(+x)으로 꺾여 꼬불꼬불 책상 뒤로 간다.
+  // 메인 페이지에서는 마우스 바로 뒤에 오른쪽 스피커가 서 있어(`layout.json`의 `speakerRight`) 그 앞을 지나 오른쪽으로 돌아간다
   const tip = MOUSE.halfLength;
   const points = [
     new Vector3(0, tip - 0.02, 0.075),
-    new Vector3(0, tip + 0.1, 0.045),
-    new Vector3(0.04, tip + 0.3, 0.02),
-    new Vector3(0.22, tip + 0.6, 0.02),
-    new Vector3(0.05, tip + 0.95, 0.02),
-    new Vector3(-0.25, tip + 1.3, 0.02),
-    new Vector3(-0.15, tip + 1.85, 0.02),
-    new Vector3(0.2, tip + 2.6, 0.02),
+    new Vector3(0.02, tip + 0.06, 0.04),
+    new Vector3(0.2, tip + 0.08, 0.02),
+    new Vector3(0.55, tip + 0.05, 0.02),
+    new Vector3(0.9, tip + 0.14, 0.02),
+    new Vector3(1.05, tip + 0.6, 0.02),
+    new Vector3(1.0, tip + 1.2, 0.02),
+    new Vector3(1.2, tip + 1.9, 0.02),
+    new Vector3(1.05, tip + 2.6, 0.02),
   ];
   const cable = new Mesh(new TubeGeometry(new CatmullRomCurve3(points), 80, 0.018, 10), material(colors.cable, 0.6));
   cable.castShadow = true;
