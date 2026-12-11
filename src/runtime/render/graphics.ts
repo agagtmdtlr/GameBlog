@@ -37,7 +37,7 @@ export interface Graphics {
    */
   setScreenPasses(passes: readonly ScreenPass[]): void;
   /**
-   * 편집기 창구 (docs/analysis/tuningEditor.md): 엔진이 그리는 캔버스. 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때
+   * 편집기 창구 (docs/tools/editor.md): 엔진이 그리는 캔버스. 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때
    * 고르기를 받고 덧그릴 캔버스로 넘긴다.
    */
   readonly canvas: HTMLCanvasElement;

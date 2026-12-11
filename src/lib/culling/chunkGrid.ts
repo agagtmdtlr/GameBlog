@@ -1,7 +1,7 @@
 import { Containment, type Frustum } from './frustum';
 
 /**
- * 많은 구를 격자 칸(chunk)으로 묶어 칸 단위로 시야 절두체 컬링을 한다 (docs/analysis/culling.md).
+ * 많은 구를 격자 칸(chunk)으로 묶어 칸 단위로 시야 절두체 컬링을 한다 (docs/lib/culling.md).
  *
  * - 만들 때 구를 칸 순서로 다시 늘어놓는다. 같은 칸의 구는 배열에서 이어져 있다 (`order`가 원래 번호).
  * - 컬링은 비어 있지 않은 칸의 경계 상자만 먼저 본다. 칸이 통째로 안이면 그 칸의 구간을 그대로,

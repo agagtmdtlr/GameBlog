@@ -2,7 +2,7 @@ import { defineTuning } from '../../lib/tuning';
 import saved from './tuning.json';
 
 /**
- * 구체 들판의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
+ * 구체 들판의 튜닝 값 (docs/tools/editor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값을 둔다. GPU와 DOM에 의존하지 않는다.
  */
 export const SPHERES_TUNING = defineTuning(

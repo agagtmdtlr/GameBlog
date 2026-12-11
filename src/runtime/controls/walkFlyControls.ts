@@ -26,7 +26,7 @@ class JoystickView {
 }
 
 /**
- * 걷기·나는 조작 모듈 (docs/analysis/input.md). 콘텐츠가 `create`에서 만들고 `beforeStep`에서 `read()`로 읽는다.
+ * 걷기·나는 조작 모듈 (docs/engine/input.md). 콘텐츠가 `create`에서 만들고 `beforeStep`에서 `read()`로 읽는다.
  * 읽기(`WalkFlyReader`)에 더해 포인터 잠금(플레이를 시작하면 잠그고, 잠금이 풀리면 멈춤)과 터치 조이스틱 그리기를 맡는다.
  * 편집기가 열린 동안은 잠그지 않는다 (패널·화면을 눌러 고칠 수 있게). 닫으면 플레이 중일 때 다시 잠근다.
  */

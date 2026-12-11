@@ -1,0 +1,94 @@
+# 작업 흐름: 파일·상태·훅·테스트
+
+병합 대기열 도구를 고칠 때 보는 파일, git 밖 상태 폴더, 세션별 로컬 기록, 세션별·공용 자료, 훅, 테스트.
+
+- **기준:** main `e391414` (2026-12-11)
+
+[workflow.md](../workflow.md)의 한 부분이다. 결정 번호는 그 문서에 있다.
+
+## 파일
+
+`tools/git/`: `task.mjs`(명령, `mergeAndPush`, 정리·치우기, 최근 배포, 클라우드에서 멈추기), `agent.mjs`(랜딩 에이전트), `state.mjs`(경로·잠금·번호표·작업 목록·기록·자리), `scope.mjs`(테스트 범위, `updated` 알림), `overlay.mjs`(세션별 로컬 기록), `mergeLaunch.mjs`(`launch.json` 병합 드라이버, M10), `cleanup.mjs`(떨어진 정리), `guardTool.mjs`·`guardPreview.mjs`(가드), `setup.mjs`(git 설정). 그 밖: `.githooks/`, `.claude/settings.json`(가드 걸기), `.claude/launch.json`(고정 항목 `gameblog`·`gameblog-dev-alt`·`gameblog-production`·`preview`), `tools/dev/`(자리 실행기 `slot.mjs`, 이름 공간 `namespace.mjs`, 편집기 실행기들).
+
+## 상태 폴더
+
+상태는 git 밖, 모든 워크트리가 함께 보는 `<git 공용 폴더>/gameblog/`(원래 폴더의 `.git/gameblog/`)에 둔다. `<브랜치>`가 파일·폴더 이름일 때는 `/`를 `--`로 바꾼다 (`feature/desk-clock` → `feature--desk-clock`).
+
+| 자리 | 담는 것 |
+|---|---|
+| `lock` | 랜딩 잠금 `{ pid, branch, at }`. 에이전트가 단계마다 고친다. 죽은 pid나 30분 안 움직인 잠금은 치운다 |
+| `land-queue.json` | 랜딩 대기열 `[{ branch, path, wait, since, seen }]`. 시간이 지나도 버리지 않는다 |
+| `results/<브랜치>.json` | 랜딩 결과 `{ branch, status, message, merge, resolved, at }` |
+| `tasks.json` | 진행 중인 작업 `{ <브랜치>: { path, startedAt } }` |
+| `checks/<브랜치>.json` | check 통과 기록 `{ head, main, files, plan, at }` |
+| `preview/owner.json`, `preview-queue.json` | 미리 보기 자리 주인 `{ branch, worktree, at, seen }`, 순번 (15분 안 본 것은 버림) |
+| `overlay/<브랜치>/<대상>.json` | 세션별 로컬 기록 |
+| `conflicts.log` | `sync`에서 부딪힌 파일 (M6) |
+| `cleanup.log` | 떨어진 정리와 치우기의 결과 |
+
+옛 도구가 남긴 `landing/`(배포 사이트 스크린샷)과 `site.json`은 지금 코드가 쓰지 않아 지워도 된다. `queue.json`은 정리(`cleanupTask`)가 아직 고쳐 쓰지만 읽는 곳이 없다 ([../workflow.md](../workflow.md) "남은 일").
+
+## 세션별 로컬 기록
+
+원래 폴더에서 읽히는 버전 파일(지금은 `.claude/launch.json`, 앱의 `preview_start`가 읽는다)은 세션이 직접 고치지 않는다 (M7). **git 밖 브랜치 자리에 기록 → 실행기가 겹쳐 쓰기 → 버전에 남길 것만 병합 전에 반영** (M11).
+
+| 꼴 | 뜻 | 명령 | 병합 때 |
+|---|---|---|---|
+| `run` | 이 세션 실행에만 쓰는 인자·환경 변수 | `task:overlay -- launch --arg <값> --env <이름=값> [--clear]` (빈 값이면 그 이름을 뺀다) | 정리 때 버린다 |
+| `promote` | 모두가 쓸 `launch.json` 항목 (`{ name, … }` 더하기·바꾸기, `{ name, remove: true }` 빼기) | `task:overlay -- launch --promote '<JSON>'` → `task:overlay -- promote`가 **워크트리의** 파일에 반영 → 경로 골라 커밋 | 남으면 `check` 실패 |
+
+- `task:overlay`만 치면 기록을 보여 준다. 실행 때 값의 차례는 **명령 인자 > 환경 변수 > 브랜치 기록 > 버전 파일**. 포트는 고정이라 `--port`·`--strictPort`는 받지 않는다.
+- 같은 꼴의 파일이 더 생기면 `overlay.mjs`의 `TARGETS`에 더하고, 그 파일을 읽는 실행기가 `effectiveRun`을 따르게 한다.
+- 리소스 흐름과 같은 꼴이다: 시험 자리 ↔ 브랜치 기록, `assets:promote` ↔ `task:overlay -- promote`, 목록 병합 드라이버 ↔ `launch.json` 병합 드라이버.
+
+## 세션별 자료와 공용 자료
+
+| 자료 | 자리 | 나누는 법 |
+|---|---|---|
+| 코드·문서·`tuning.json`·`layout.json`·`contents.json`·`manifest.json`, `dist/` | 워크트리 | 브랜치 |
+| 리소스 캐시 `.assets/<해시>`, `.assets/sources/`, 키 경로, git 설정 | 원래 폴더 하나 | 공용 (내용이 같으면 이름이 같다) |
+| 리소스 시험 파일, 스크립트 리소스 중간 결과 (M12) | 원래 폴더 `.assets/local/@<브랜치>/`, `.assets/build/@<브랜치>/` | 브랜치 자리 ([../../tools/assets.md](../../tools/assets.md)) |
+| 브라우저 저장소 (M13) | 출처(`localhost:<포트>`)마다 | 작업 브랜치 개발 서버에서만 열쇠에 브랜치 이름 공간 |
+| `node_modules`, vite 캐시 (M14) | 원래 폴더 하나에 정션, 캐시는 각 뿌리 `.vite/` | 정션은 `package-lock.json`이 main과 같을 때만 |
+
+**브라우저 저장소 이름 공간 (M13).** `tools/dev/namespace.mjs`가 개발 서버(테스트 아님)에서 `VITE_GAMEBLOG_NAMESPACE`를 브랜치 이름(`GAMEBLOG_BRANCH`, 없으면 서버 뿌리의 브랜치, main이면 빈 문자열)으로 정한다. `src/lib/storage/namespace.ts`가 `storageKey('gameblog.<열쇠>')` → `gameblog.@<브랜치>.<열쇠>`, `databaseName('gameblog')` → `gameblog@<브랜치>`로 바꾼다. 브라우저 저장소에 새 열쇠를 둘 때는 이 둘을 거친다. 배포본과 원래 폴더 서버는 열쇠가 그대로다.
+
+**의존성 (M14).** `start`가 정션을 걸고, `sync`는 브랜치의 `package-lock.json`이 main과 달라지면 정션을 떼고 "이 워크트리에서 `npm ci`"를 알린다 (같아지면 다시 건다). 의존성을 더하려면 먼저 정션을 떼고(`cmd /c rmdir node_modules`) 설치한다.
+
+## 훅
+
+git 훅(`.githooks/`, sh, 줄 끝 LF)이 **실제로 강제하는 장치**다. 에이전트는 두 변수를 함께 붙인다 (`LAND_ENV`). `core.hooksPath`가 상대 경로라 워크트리마다 자기 브랜치의 `.githooks/`를 쓴다.
+
+| 훅 | 막는 것 |
+|---|---|
+| `reference-transaction` | `GAMEBLOG_LAND=1` 없이 `refs/heads/main`을 바꾸는 것 (커밋·병합·리셋·pull·`branch -f`). fetch와 작업 브랜치는 둔다 |
+| `pre-push` | `LANDING_AGENT=1` 없이 원격 `refs/heads/main`으로 가는 push (`x:main`, `--all`, 지우기). 로컬 main을 거치지 않는 `git push origin HEAD:main`을 여기서 막는다 |
+
+**Claude Code 가드** (`guardTool.mjs`, 막을 때 종료 코드 2와 이유):
+
+| 도구 | 막는 것 |
+|---|---|
+| Bash·PowerShell | `git add -A`·`--all`·`.`·`:/`·`-u` |
+| Bash·PowerShell | 원래 폴더에서 `git checkout`·`switch`·`restore`·`merge`·`rebase`·`reset`·`commit`·`pull`·`push`·`stash`(`list`·`show`는 둠)·`cherry-pick`·`revert` |
+| Bash·PowerShell | `GAMEBLOG_LAND=`, `$env:GAMEBLOG_LAND`, `LANDING_AGENT=`, `$env:LANDING_AGENT` |
+| Bash·PowerShell | 어디서든 원격 main으로 가는 `git push` (`HEAD:main`, `x:refs/heads/main`, `+main`, `:main`, `--all`, `--mirror`). 세션 환경에 `LANDING_AGENT=1`이 있을 때만 둔다 |
+| Bash·PowerShell | 정션이 걸린 워크트리에서 `npm`·`pnpm`·`yarn`의 `install`·`i`·`add`·`ci`·`uninstall`·`remove`·`update` 등 |
+| Bash·PowerShell | 정션이 걸린 워크트리의 `git worktree remove` (원래 폴더 `node_modules`가 지워진다. `task:drop`을 쓴다) |
+| Edit·Write·MultiEdit·NotebookEdit | 원래 폴더 안의 파일 (`.assets/local/@<브랜치>/`만 예외) |
+| Edit·Write·MultiEdit·NotebookEdit | 어느 워크트리에서든 `.claude/launch.json` (`task:overlay`를 쓴다) |
+| `preview_start` (`name: "preview"`) | 이 세션이 받은 자리가 아닐 때 ([preview.md](preview.md)) |
+| `preview_stop` 뒤 | 막지 않고, 이 세션이 받은 자리면 돌려준다 |
+
+- 명령을 `&&`·`||`·`;`·`|`·줄바꿈으로 나누고 `cd`·`Set-Location`·`pushd`·`git -C`로 폴더를 따라가는 문자열 검사라 빠져나갈 수 있다. 실수를 일찍 알리는 장치이고 보장은 git 훅이 한다.
+- 클라우드 세션에서는 원래 폴더·`launch.json`·미리 보기 자리 규칙을 두지 않는다 ([../cloud.md](../cloud.md)).
+- 가드는 원래 폴더의 `tools/git/guardTool.mjs`를 부른다 (`$CLAUDE_PROJECT_DIR`). 가드 변경은 main에 반영된 뒤부터 걸린다.
+
+## 켜기
+
+- 원래 폴더에서 `node tools/git/setup.mjs`(또는 `npm install`·`npm ci`의 `prepare`)를 돌리면 병합 드라이버와 `core.hooksPath`가 들어간다. 설정은 `.git/config`라 워크트리도 함께 쓴다. 여러 번 돌려도 같다.
+- `.gitattributes`가 `assets/manifest.json`·`.claude/launch.json`에 드라이버를 걸고, `.githooks/*`를 LF로 둔다 (CRLF면 sh가 읽지 못한다).
+- 작업 목록(`tasks.json`)에 없는 워크트리도 `enqueue`·`drop`은 돈다 (`../GameBlog-wt/<주제>`로 찾는다).
+
+## 테스트
+
+`gitflow` 프로젝트(`tools/git/**/*.test.mjs`, 시간 한도 60초)가 모듈마다 있다. `task`·`agent`·`hooks`는 임시 저장소와 맨 원격으로 실제 git을 돌린다 (start, check, sync 충돌, 자리, drop, 치우기, 문서 충돌 자동 풀기, 코드 충돌 되돌리기, check 재사용, 잠금 넘기기). `guardTool` 테스트는 막을 것·둘 것 사례 표와 클라우드 세션을 본다. `shared`에 드는 것: `tools/dev/*.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`(main 거절).

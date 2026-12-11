@@ -15,7 +15,7 @@ interface ChromiumMemory {
 const MB = 1024 * 1024;
 
 /**
- * 자바스크립트 힙을 읽는다 (docs/analysis/profiler.md "무엇을 재나, 얼마나 믿을 수 있나"). Chromium의 `performance.memory`만 쓴다.
+ * 자바스크립트 힙을 읽는다 (docs/lib/profiler.md "무엇을 재나, 얼마나 믿을 수 있나"). Chromium의 `performance.memory`만 쓴다.
  * 이 값은 보안 때문에 거칠게 묶어(양자화) 주고 늦게 바뀌므로 추정치다. 정밀한 측정 API
  * (`performance.measureUserAgentSpecificMemory`)는 교차 출처 격리(COOP·COEP 헤더)가 필요한데 GitHub Pages는 그 헤더를 붙일 수 없다.
  */

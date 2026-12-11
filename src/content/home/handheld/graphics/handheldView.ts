@@ -166,7 +166,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 카메라 자리: 처음부터 지금 구도(rest)에 둔다. 로딩 화면은 페이지 전체를 덮는 노이즈라 카메라는 움직이지 않는다 (2026-12-06 사용자 요청).
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rest = { position: new Vector3(), quaternion: new Quaternion() };
-  /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
+  /** 편집기 자유 카메라 자리 (docs/tools/editor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
   let editorPose: CameraPose | null = null;
   /** 화면 확대를 바꾼다 (바뀔 때만 투영을 다시 만든다) */
   const setZoom = (zoom: number) => {
@@ -264,7 +264,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     dust.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     invalidate();
   };
-  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/analysis/tuningEditor.md).
+  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/tools/editor.md).
   // 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
   // 크기를 빼므로 상자 크기는 월드 단위다.
   // 재질 슬롯 (튜닝 `materials`의 `material` 값). 바뀌면 그 재질의 uniform을 바꾼다.

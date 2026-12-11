@@ -1,5 +1,5 @@
 #!/bin/sh
-# 원격 main은 랜딩 에이전트(npm run task:enqueue)만 바꾼다 (docs/analysis/gitFlow.md "훅").
+# 원격 main은 랜딩 에이전트(npm run task:enqueue)만 바꾼다 (docs/dev/workflow.md "훅").
 # 에이전트는 잠금을 쥔 채 LANDING_AGENT=1로 git push를 부른다. 그 밖에서 원격 refs/heads/main을 바꾸는 push(x:main, --all, 지우기)는 거절한다.
 # reference-transaction은 로컬 main만 지키므로, 작업 워크트리에서 `git push origin HEAD:main`처럼 로컬 main을 건드리지 않는 길을 여기서 막는다.
 [ "$LANDING_AGENT" = 1 ] && { cat >/dev/null; exit 0; }

@@ -21,7 +21,7 @@ import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
 import { FIELD_MATERIAL_LOOK, type FieldLook } from './fieldMaterial';
 
 /**
- * 수십만 개의 구를 그리는 층 (docs/analysis/spheres.md).
+ * 수십만 개의 구를 그리는 층 (docs/content/spheres.md).
  *
  * 구는 격자 칸(`ChunkGrid`)으로 묶여 있다. 프레임마다 카메라 절두체로 칸을 걸러 보이는 구만 인스턴스 버퍼 앞쪽에 모으고,
  * 모은 수만큼만 한 번의 인스턴스 그리기로 그린다. 카메라가 그대로면 컬링도 업로드도 하지 않는다.

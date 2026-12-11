@@ -12,7 +12,7 @@ import { PlaySession } from './session';
 import { showNotice } from './ui/notice';
 
 /**
- * 실행 틀 (docs/analysis/architecture.md "실행 틀"). 렌더러·원시 입력을 한 번 만들고, 콘텐츠를 받아 프레임 고리를 돌린다.
+ * 실행 틀 (docs/engine/architecture.md "실행 틀"). 렌더러·원시 입력을 한 번 만들고, 콘텐츠를 받아 프레임 고리를 돌린다.
  * 시계(고정 간격, 콘텐츠가 정함)와 놀이 상태(`PlaySession`), 탭이 가려질 때 멈춤, 실패 안내를 맡는다.
  * 조작 방식과 시작·멈춤 화면은 모른다: 콘텐츠가 모듈(`controls/`, `ui/playScreen.ts`)을 골라 만든다.
  */
@@ -62,7 +62,7 @@ export class App {
     this.canvas = canvas;
     // 컨텍스트 손실과 복구는 three.js의 WebGLRenderer가 처리하므로 한 번만 만든다.
     this.renderer = renderer;
-    // 공용 프로파일러가 그리기 호출 수와 GPU 시간을 이 렌더러에서 읽는다 (docs/analysis/profiler.md).
+    // 공용 프로파일러가 그리기 호출 수와 GPU 시간을 이 렌더러에서 읽는다 (docs/lib/profiler.md).
     profiler.attach(renderer instanceof Renderer ? renderer.webgl : null);
     this.input = createDomInput(canvas);
 

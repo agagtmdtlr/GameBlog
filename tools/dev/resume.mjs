@@ -1,4 +1,4 @@
-// 이어서 열 때 최신 main 받기 (docs/analysis/environments.md "이어서 열 때 최신 main 받기").
+// 이어서 열 때 최신 main 받기 (docs/dev/environments.md "이어서 열 때 최신 main 받기").
 // `npm run edit`·`layout`이 작업 워크트리의 서버를 띄우기 전에 부른다. 다른 곳에서 반영된 변경 위에서 고치게 하려는 것이다.
 //   - 랜딩 대기열에 있는 브랜치는 건드리지 않는다: 에이전트가 같은 워크트리에서 rebase한다.
 //   - 이 워크트리 서버가 이미 떠 있으면 받지 않는다: 열린 편집기가 옛 값을 다시 저장해 받은 값을 덮을 수 있다 (edit.mjs가 판단).

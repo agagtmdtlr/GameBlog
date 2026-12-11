@@ -72,7 +72,7 @@ function drawRim(g: CanvasRenderingContext2D): void {
   g.strokeRect(0, 0, CANVAS.width, CANVAS.height);
 }
 
-/** 사진을 인쇄면에 꽉 채워 칠한다. R2는 다른 출처라 `crossOrigin`이 있어야 캔버스에 그릴 수 있다 (rules/assets.md) */
+/** 사진을 인쇄면에 꽉 채워 칠한다. R2는 다른 출처라 `crossOrigin`이 있어야 캔버스에 그릴 수 있다 (docs/rules.md "리소스") */
 function paintPrint(texture: CanvasTexture): Promise<void> {
   const image = new Image();
   image.crossOrigin = 'anonymous';

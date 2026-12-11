@@ -78,7 +78,7 @@ const button = (className: string, text: string, title: string, onClick: () => v
   return node;
 };
 
-/** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/analysis/tuningEditor.md) */
+/** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/tools/editor.md) */
 export type EditorMode = 'shader' | 'objects';
 
 const copyValue = (value: Value): Value => (Array.isArray(value) ? ([...value] as Value) : value);
@@ -94,7 +94,7 @@ interface Row {
 }
 
 /**
- * 오른쪽 패널. 한 번에 셰이더 페이지 하나를 보여 주고 넘긴다 (docs/analysis/tuningEditor.md "편집기 쓰는 법").
+ * 오른쪽 패널. 한 번에 셰이더 페이지 하나를 보여 주고 넘긴다 (docs/tools/editor.md "편집기 쓰는 법").
  * 머리줄(넘기기·번호·바로 가기), 원문 파일, 공용 값 링크, 값 칸(lil-gui), 저장 줄로 되어 있다.
  */
 export class EditorPanel {
@@ -121,7 +121,7 @@ export class EditorPanel {
   private reloadPending = false;
   private timer = 0;
 
-  // 단계 6 편의 기능 (docs/analysis/tuningEditor.md "편의 기능")
+  // 단계 6 편의 기능 (docs/tools/editor.md "편의 기능")
   private readonly flashButton: HTMLButtonElement;
   private readonly compareButton: HTMLButtonElement;
   private readonly presetSelect = el('select', 'te-preset-list');
@@ -140,7 +140,7 @@ export class EditorPanel {
   /** 리소스 칸 (개발 서버에서만) */
   private readonly assets: AssetSection | null;
 
-  // 모드, 오브젝트 고르기, 실행 취소 (docs/analysis/tuningEditor.md)
+  // 모드, 오브젝트 고르기, 실행 취소 (docs/tools/editor.md)
   private readonly modes = el('nav', 'te-modes');
   private readonly shaderTab: HTMLButtonElement;
   private readonly objectTab: HTMLButtonElement;
@@ -168,7 +168,7 @@ export class EditorPanel {
   constructor(
     private readonly contentId: string | null,
     private readonly onPageChange: (pageId: string | null) => void,
-    /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱, docs/analysis/layoutApp.md). 없으면 저장 단추로만 */
+    /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱, docs/tools/layoutApp.md). 없으면 저장 단추로만 */
     private readonly autoSave: number | null = null,
     /** 파일에 저장한 뒤 (배치 앱이 실제 보기 창을 다시 불러온다) */
     private readonly onSaved: (() => void) | null = null,
@@ -587,7 +587,7 @@ export class EditorPanel {
   }
 
   /**
-   * 목록 값 하나 (스크린 패스 체인 순서, docs/analysis/tuningEditor.md). 항목은 같은 이름의 튜닝 페이지(모듈)이고,
+   * 목록 값 하나 (스크린 패스 체인 순서, docs/tools/editor.md). 항목은 같은 이름의 튜닝 페이지(모듈)이고,
    * 끌어 놓기나 ▲▼로 순서를 바꾸고, ✕로 빼고, 아래 고르기로 더한다. 규칙(`check`)에 맞지 않는 순서는 넣지 않고 까닭을 보인다.
    * 모듈 이름을 누르면 그 페이지로 가고, 칸은 그 모듈의 `enabled` 값이다.
    */
@@ -892,7 +892,7 @@ export class EditorPanel {
 
   /**
    * 왼쪽 화면을 찍어 JPEG(품질 0.85)로 만든다. 크기와 이름은 메인 페이지의 지금 미리 보기를 따르고,
-   * 비율이 다르면 가운데를 자른다 (docs/analysis/home.md "미리 보기 최신화"). 파일을 `src/`에 바로 쓰지 않는다 (D6).
+   * 비율이 다르면 가운데를 자른다 (docs/content/home.md "미리 보기 최신화"). 파일을 `src/`에 바로 쓰지 않는다 (D6).
    * `download`는 내려받고, `local`은 미리 보기 리소스로 로컬 시험 자리(`.assets/local/preview/<콘텐츠>.jpg`)에 넣는다.
    */
   private async capture(mode: 'download' | 'local'): Promise<void> {

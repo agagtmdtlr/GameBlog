@@ -1,4 +1,4 @@
-// 바뀐 파일로 테스트 범위를 정한다 (docs/analysis/gitFlow.md "check").
+// 바뀐 파일로 테스트 범위를 정한다 (docs/dev/workflow.md "check").
 // 콘텐츠 폴더 하나만 → test:only <이름>, 함께 쓰는 코드·폴더 밖 파일 → test:only shared,
 // 여러 곳·테스트 설정 → npm test. 문서만 바꿨으면 폴더 밖 파일이라 shared다.
 // 병합 대기열 도구(tools/git/)는 느린 자기 프로젝트(gitflow)가 있어, 바꾸면 gitflow와 shared를 돌린다.

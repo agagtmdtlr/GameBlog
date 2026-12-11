@@ -1,0 +1,56 @@
+# 구체 들판과 홀로그램 들판
+
+수십만 개의 구와 도형 사이를 날아다니는 씬 `spheres`(`src/content/spheres/`, `?content=spheres`)와, 같은 배치를 무지개빛 크롬으로 그리는 파생 씬 `holo`(`spheres/holo/`, `?content=holo`)를 다룬다.
+
+- **기준:** main `e391414` (2026-12-11)
+- **규칙:** [rules.md](../rules.md)의 "컨셉"(디버그 패널 예외), "three.js", "공용 셰이더"
+
+## 놀이
+
+- 개체 30만 개가 한 변 1400 정육면체에 놓인다. 75%는 성운처럼 뭉친 무리 90개(무리마다 팔레트 색 하나), 나머지는 흩어진 흰 것. 작은 것이 더 많다.
+- 절반은 도형(정육면체, 토러스, 원뿔, 원기둥, 팔면체, 토러스 매듭)이고 제 축으로 천천히 돈다. 개체마다 재질이 하나 붙는다: 툰, 유광·무광 플라스틱, 솔질한 금속, 크롬, 금, 나무, 돌, 도자기 흙.
+- 중력·충돌 없이 난다: 마우스 보기, W·S 바라보는 쪽 앞뒤, A·D 옆, E·Q 곧장 위·아래, Shift 빠르게 (공용 `lib/camera/flyCamera.ts`의 `FLY`). 공간 바깥 +Z에서 가운데를 보고 시작한다.
+- 시야 밖 개체는 격자 칸 단위로 걸러 그리지 않는다 ([culling.md](../lib/culling.md)).
+- 디버그 패널(왼쪽 위 프레임 표시 밑): FPS·프레임 시간([profiler.md](../lib/profiler.md)의 `latestFrameStats`), 그린 수, 칸 안·걸침·밖, 컬링 시간. `C` 컬링 켜고 끄기, `F3` 숨기기. 배포 사이트에도 띄운다.
+
+## 고칠 곳
+
+| 자리 | 하는 일 |
+|---|---|
+| `tuning.ts`, `tuning.json` | `environment`(빛, 안개, 시야 끝·시야각), `sphere`(툰 단계, 가장자리 빛, 무늬 크기), `materials`(재질 비중), `field`(수, 씨앗, 공간, 무리, 반지름, 도형 몫, 색, 컬링 칸). `materials`·`field`는 바꾸면 다시 뿌린다(`spinMax`만 바로 보인다) |
+| `index.ts`, `field.ts` | 씬 정의·조명 / 튜닝 → 배치 값(`fieldSpec`), 구·도형 나누기(`splitField`). 홀로그램 들판과 함께 쓴다 |
+| `objects/sphereField.ts` | 모양 목록 `SHAPE_KINDS`(0이 구), 뿌리기 `buildSphereField`(같은 값이면 같은 배치) |
+| `objects/materials.ts` | `FIELD_MATERIALS`(공용 프리셋, 무리 색 몫 `tint`, 바래 보이는 프리셋의 `base`). 배치와 다른 난수 줄이라 비중을 바꿔도 자리·모양은 그대로다 |
+| `shaders/material.glsl`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 음영(툰 또는 공용 PBR + 절차 무늬). 층은 음영 갈래 `FieldLook`을 받는다 |
+| `graphics/sphereLayer.ts`, `shaders/sphere.*` | 임포스터 구: 카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이(`gl_FragDepth`) |
+| `graphics/shapeLayer.ts`, `shaders/shape.*` | 도형: `BASE_GEOMETRY`(감싸는 구 반지름 1)를 모양마다 인스턴싱. 한 격자로 컬링하고 모양별 버퍼에 나눠 모은다 |
+| `graphics/cullView.ts`, `debugPanel.ts` | 두 층이 함께 쓰는 컬링 행렬·통계 / 디버그 패널 |
+
+개발 콘솔: `__content.spheres.stats`, `__content.shapes.stats`, `.culling = false`, `__content.camera`.
+
+## 함정
+
+- 구는 사각형이라 정점 셰이더가 원근 윤곽 크기(`r·d/√(d²−r²)`)로 키운다. 카메라가 구 안에 들면 그 구는 그리지 않는다.
+- `gl_FragDepth` 때문에 이른 깊이 검사가 꺼진다. 가까운 큰 구가 화면을 덮으면 뒤 구들의 조각 셰이더도 돈다.
+- 컬링 행렬은 카메라 값과 캔버스 크기(`graphics.canvas`)로 만든다. 렌더러의 비율(`clientWidth / clientHeight`)과 같아야 가장자리 구가 빠지지 않는다.
+- 도는 것은 정점 셰이더만 안다. 감싸는 구는 자세와 무관해 컬링은 맞다. 새 모양은 `SHAPE_KINDS`와 `BASE_GEOMETRY`에 함께 넣는다(`position`, `normal` 필요).
+- 도형은 보이는 개체마다 모양별 버퍼로 옮기므로 보이는 수가 수만이면 1ms 안팎 든다.
+- 시야 끝(`far`)이 컬링 거리다. 안개 끝(`fogFar`)을 그보다 가깝게 둔다.
+- `material.glsl`의 `FIELD_MATERIAL_COUNT`는 `FIELD_MATERIALS` 수와 같아야 한다 (층을 만들 때와 테스트가 본다).
+- 무늬 요철(`surfaceBump`)은 화면 미분을 쓴다. 재질 번호는 `flat`이라 한 개체 안에서 갈래가 갈리지 않는다.
+- **미리 보기:** 가장 빽빽한 무리를 약 85 떨어져 가운데에 두고 찍었다. 무리 하나가 가운데를 채워야 액정 디더링에서 남는다.
+
+## 홀로그램 들판
+
+구체 들판의 배치(튜닝 `field`를 읽는다)·카메라·컬링을 그대로 쓰고, 모든 개체를 녹은 호일 같은 무지개빛 크롬으로 그려 검은 우주에 띄운다. 반짝이는 점마다 `lensFlare`가 별빛 여섯 갈래와 반대쪽 고스트·고리를 붙이고 `bloom`이 번지게 한다 ([screenPass.md](../lib/screenPass.md)). 디버그 패널은 없다. 씬끼리 가져오지 못하는 규칙 때문에 구체 들판 폴더 안에 둔다.
+
+| 자리 | 하는 일 |
+|---|---|
+| `holo/index.ts` | 씬 정의, 빛·검은 안개(`holoEnvironment`), 스크린 패스 |
+| `holo/graphics/holoLook.ts` | 음영 갈래 `HoloLook`. 물결 시각은 씬 시간 |
+| `holo/shaders/holo.glsl` | 비틀린 사인 물결 → 구김, 보는 각·물결 높이로 도는 파스텔 색(`holoHue`), 절차 스튜디오 반사(`holoStudio`), 반짝임 |
+| `holo/tuning.ts`, `tuning.json` | `environment`, `holo`, `post`(처음 `[lensFlare, bloom]`, 더할 수 있는 것 `lensDistortion`·`filmLook`), 패스 값 |
+
+- 플레어는 8비트 메인 패스에서 문턱으로 밝은 점을 고른다. 반짝임(`specIntensity`)이 흰색으로 포화해야 고른다. `lensFlare.threshold`를 낮추면 반사 띠에도 붙어 화면이 별로 덮이고, `bloom.threshold`를 낮추면 검은 바탕이 뿌옇게 뜬다.
+- 멀거나 작은 개체는 물결이 픽셀보다 잘아 깜빡이므로 `fwidth`로 구김과 색을 뺀다. 그래서 먼 개체는 은빛이다.
+- **미리 보기:** 가장 빽빽한 무리 가운데 `(-420, -620, -420)`에서 +Z로 60 떨어져 찍었다.

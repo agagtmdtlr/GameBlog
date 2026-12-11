@@ -1,4 +1,4 @@
-// assets/manifest.json 병합 드라이버 (docs/analysis/assets.md E7).
+// assets/manifest.json 병합 드라이버 (docs/tools/assets.md E7).
 // 여러 세션이 각자 새 리소스를 더하면 이름 순으로 붙은 줄끼리 git의 줄 병합이 충돌한다.
 // 리소스 이름별로 3방향 병합해, 같은 이름을 서로 다르게 바꾼 경우만 충돌로 남긴다.
 // 등록: .gitattributes의 `assets/manifest.json merge=asset-manifest`와 tools/git/setup.mjs(npm의 prepare)가 넣는 git 설정.

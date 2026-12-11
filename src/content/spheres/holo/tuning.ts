@@ -10,7 +10,7 @@ import saved from './tuning.json';
 export const HOLO_PASS_OPTIONS: readonly PassModuleName[] = ['lensFlare', 'bloom', 'lensDistortion', 'filmLook'];
 
 /**
- * 홀로그램 들판의 튜닝 값 (docs/analysis/spheres.md "홀로그램 들판"). 배치(개체 수·무리·모양)는 구체 들판의 `field` 값을 그대로 쓴다.
+ * 홀로그램 들판의 튜닝 값 (docs/content/spheres.md "홀로그램 들판"). 배치(개체 수·무리·모양)는 구체 들판의 `field` 값을 그대로 쓴다.
  * GPU와 DOM에 의존하지 않는다.
  */
 export const HOLO_TUNING = defineTuning(

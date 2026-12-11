@@ -3,7 +3,7 @@ import type { Vec3 } from '../lib/math/math';
 /**
  * 한 프레임을 그리는 데 필요한 값의 모양: 카메라와 빛. 콘텐츠의 `render`가 돌려주고, 실행 틀이 층(`RenderLayer.update`)에 넘긴다.
  * three.js에 의존하지 않으므로 월드 상태와 테스트가 GPU 없이 쓸 수 있다.
- * 엔진 툰 그리기 목록(`FrameData.items`·`DrawItem`)과 빌보드·오클루전은 단계 3에서 지웠다 (docs/analysis/architecture.md "지운 엔진 그리기 경로").
+ * 엔진 툰 그리기 목록(`FrameData.items`·`DrawItem`)과 빌보드·오클루전은 단계 3에서 지웠다 (docs/engine/architecture.md "지운 엔진 그리기 경로").
  */
 
 export interface Environment {

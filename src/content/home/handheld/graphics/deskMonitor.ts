@@ -28,7 +28,7 @@ import { windowLightMask } from './windowLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
- * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/analysis/home/crtMonitor.md). 메인 페이지의 주인공 장치다:
+ * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/content/home/crtMonitor.md). 메인 페이지의 주인공 장치다:
  * 카메라 구도·초점이 모니터를 따라가고, 화면에 지금 콘텐츠의 미리 보기가 나온다.
  * 모델은 Blender 스크립트(`tools/blender/crtMonitor.py`)로 만든 리소스 `handheld/crt-monitor`다
  * (메시 `crt_case` 케이스·받침·버튼, `crt_screen` 볼록한 화면 유리).

@@ -11,7 +11,7 @@ type PressureObserverConstructor = new (callback: (records: readonly { state: st
 const STATES: readonly string[] = ['nominal', 'fair', 'serious', 'critical'];
 
 /**
- * 기기 전체의 CPU 부담 단계를 지켜본다 (docs/analysis/profiler.md "무엇을 재나, 얼마나 믿을 수 있나"). 이 페이지만이 아니라 기기 전체의 상태이고,
+ * 기기 전체의 CPU 부담 단계를 지켜본다 (docs/lib/profiler.md "무엇을 재나, 얼마나 믿을 수 있나"). 이 페이지만이 아니라 기기 전체의 상태이고,
  * 퍼센트가 아니라 네 단계만 준다. Chromium 데스크톱(125 이후)만 지원해 다른 곳에서는 `null`을 돌려준다.
  * 돌려준 함수를 부르면 그만 본다.
  */

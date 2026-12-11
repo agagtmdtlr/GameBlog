@@ -1,4 +1,4 @@
-// land·drop 뒤 워크트리와 브랜치를 지우는 떨어진 프로세스 (docs/analysis/gitFlow.md "정리").
+// land·drop 뒤 워크트리와 브랜치를 지우는 떨어진 프로세스 (docs/dev/workflow.md "정리").
 // 명령(npm과 node)이 워크트리 안에서 돌면 Windows는 그 폴더를 지우지 못한다. 그 명령이 끝나기를 기다리며 다시 해 본다.
 //   node tools/git/cleanup.mjs <원래 폴더> <워크트리> <브랜치> '<옵션 JSON>'
 import { join } from 'node:path';

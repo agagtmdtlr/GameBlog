@@ -21,7 +21,7 @@ const FLY_KEYS: Readonly<Record<string, readonly [number, number, number]>> = {
 };
 
 /**
- * 편집기 자유 카메라 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 콘텐츠가 편집 장면에 `camera`(`EditCamera`)를 주면
+ * 편집기 자유 카메라 (docs/tools/editor.md "카메라 바꾸기"). 콘텐츠가 편집 장면에 `camera`(`EditCamera`)를 주면
  * 콘텐츠 카메라와 자유 카메라를 오간다. 자유 카메라는 오른쪽 버튼 끌기로 둘러보고, 오른쪽 버튼을 누른 채 W·A·S·D·Q·E로 난다
  * (누르지 않은 W·E·R은 끌기 도구 그대로). 가운데 버튼 끌기는 화면 평면으로 밀기, 휠은 앞뒤로 다가가기다.
  * 콘텐츠 카메라 상태는 건드리지 않으므로 콘텐츠 카메라로 돌아가면 원래 구도 그대로다.

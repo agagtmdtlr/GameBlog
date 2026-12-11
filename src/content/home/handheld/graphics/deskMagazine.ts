@@ -301,7 +301,7 @@ export function drawMagazineCover(title: string): HTMLCanvasElement {
 
 /**
  * 표지 캔버스를 사진으로 다시 칠한다 (텍스처는 그대로 두고 `needsUpdate`만 켠다). 비율이 다르면 가운데를 기준으로 꽉 채워 자른다.
- * R2는 다른 출처라 `crossOrigin`이 있어야 캔버스에 그릴 수 있다 (rules/assets.md).
+ * R2는 다른 출처라 `crossOrigin`이 있어야 캔버스에 그릴 수 있다 (docs/rules.md "리소스").
  */
 function paintCoverPhoto(texture: CanvasTexture): Promise<void> {
   const image = new Image();

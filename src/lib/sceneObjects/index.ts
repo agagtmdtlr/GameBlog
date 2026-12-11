@@ -1,5 +1,5 @@
 /**
- * 오브젝트 배치 데이터와 스폰 구조 (docs/analysis/sceneObjects.md, 결정 docs/analysis/layoutApp.md).
+ * 오브젝트 배치 데이터와 스폰 구조 (docs/lib/sceneObjects.md, 결정 docs/tools/layoutApp.md).
  *
  * 콘텐츠마다 배치 파일(`layout.json`) 하나에 정적인 오브젝트의 종류(`kind`)·놓이는 곳(`space`)·자리(`transform`)·모양 값(`params`)을 두고,
  * 콘텐츠가 종류와 놓이는 곳을 등록하면 이 모듈이 파일을 읽어 검사하고, 오브젝트를 만들고(종류의 `build`), 자리를 바꾸면 옮기고(`place`),
@@ -179,7 +179,7 @@ export function writeLayout(
 
 /**
  * 배치 앱(`npm run layout`, `src/layout/contents.ts`)에 올라간 콘텐츠 id. 이 콘텐츠들의 배치는 앱에서만 고치고,
- * 실제 화면 편집기(`?edit`)는 재질만 바꾼다 (결정 L8, docs/analysis/layoutApp.md). 앱에 콘텐츠를 올리면 여기에도 더한다.
+ * 실제 화면 편집기(`?edit`)는 재질만 바꾼다 (결정 L8, docs/tools/layoutApp.md). 앱에 콘텐츠를 올리면 여기에도 더한다.
  */
 export const LAYOUT_APP_CONTENTS = ['home'] as const;
 export type LayoutAppContent = (typeof LAYOUT_APP_CONTENTS)[number];

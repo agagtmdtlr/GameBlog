@@ -1,4 +1,4 @@
-// Claude Code PreToolUse 가드 (docs/analysis/gitFlow.md "훅"). .claude/settings.json이 도구를 쓰기 전에 부른다.
+// Claude Code PreToolUse 가드 (docs/dev/workflow.md "훅"). .claude/settings.json이 도구를 쓰기 전에 부른다.
 // 입력(stdin): {tool_name, tool_input, cwd}. 막을 때는 이유를 stderr에 쓰고 2로 끝난다 (Claude가 이유를 읽는다).
 // 막는 것:
 // - `git add -A` / `--all` / `.` (다른 세션의 파일까지 담긴다)
@@ -10,7 +10,7 @@
 // - 원래 폴더 안 파일의 Edit·Write (`.assets/local/@<브랜치>/`는 제외)
 // - 어느 워크트리에서든 `.claude/launch.json`의 Edit·Write (세션별 설정은 npm run task:overlay)
 // - 미리 보기 자리: preview_start 앞 확인, preview_stop 뒤 돌려주기 (guardPreview.mjs, PostToolUse로도 부른다)
-// 클라우드 세션(CLAUDE_CODE_REMOTE=true)은 받은 저장소 하나에서 혼자 일하고 PR로 반영한다 (docs/analysis/gitFlow/cloud.md).
+// 클라우드 세션(CLAUDE_CODE_REMOTE=true)은 받은 저장소 하나에서 혼자 일하고 PR로 반영한다 (docs/dev/cloud.md).
 // 거기서는 원래 폴더·워크트리·미리 보기 자리 규칙을 두지 않고, 열쇠 변수·`git add -A`·main을 향한 push만 막는다.
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
@@ -19,9 +19,9 @@ import { pathToFileURL } from 'node:url';
 
 const MAIN_GIT = new Set(['checkout', 'switch', 'restore', 'merge', 'rebase', 'reset', 'commit', 'pull', 'push', 'stash', 'cherry-pick', 'revert']);
 const NPM_CHANGE = new Set(['install', 'i', 'add', 'ci', 'uninstall', 'remove', 'rm', 'un', 'update', 'up', 'upgrade']);
-const START = '작업은 작업 브랜치 워크트리에서 합니다: npm run task:start <feature|fix|docs/주제> (docs/analysis/gitFlow.md)';
-const ENQUEUE = 'main 반영은 랜딩 에이전트가 합니다: 작업 워크트리에서 npm run task:enqueue (docs/analysis/gitFlow.md "랜딩 에이전트")';
-const CLOUD_PR = '클라우드 세션은 main에 push하지 않고 작업 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합합니다 (docs/analysis/gitFlow/cloud.md)';
+const START = '작업은 작업 브랜치 워크트리에서 합니다: npm run task:start <feature|fix|docs/주제> (docs/dev/workflow.md)';
+const ENQUEUE = 'main 반영은 랜딩 에이전트가 합니다: 작업 워크트리에서 npm run task:enqueue (docs/dev/workflow.md "랜딩 에이전트")';
+const CLOUD_PR = '클라우드 세션은 main에 push하지 않고 작업 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합합니다 (docs/dev/cloud.md)';
 
 /** 클라우드 세션(Claude Code on the web)인지 */
 export const isCloud = (env = process.env) => env.CLAUDE_CODE_REMOTE === 'true';
@@ -120,7 +120,7 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
     if (!file || !mainRoot) return null;
     const path = toPath(file, cwd);
     if (/[\\/]\.claude[\\/]launch\.json$/i.test(path)) {
-      return `.claude/launch.json은 손으로 고치지 않습니다. 이 세션만의 실행 설정은 npm run task:overlay -- launch --arg <값> --env <이름=값>, 모두가 쓸 항목은 --promote '<JSON>' 뒤 task:overlay -- promote (docs/analysis/gitFlow.md "세션별 로컬 기록")`;
+      return `.claude/launch.json은 손으로 고치지 않습니다. 이 세션만의 실행 설정은 npm run task:overlay -- launch --arg <값> --env <이름=값>, 모두가 쓸 항목은 --promote '<JSON>' 뒤 task:overlay -- promote (docs/dev/workflow.md "세션별 로컬 기록")`;
     }
     if (!inMain(path)) return null;
     const rel = relative(mainRoot, path).split('\\').join('/');
@@ -164,7 +164,7 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
     if (name === 'npm' || name === 'pnpm' || name === 'yarn') {
       const sub = words.slice(1).find((word) => !word.startsWith('-'));
       if (sub && NPM_CHANGE.has(sub) && !inMain(here) && isJunction(join(here, 'node_modules'))) {
-        return `이 워크트리의 node_modules는 원래 폴더의 연결이라 npm ${sub}가 원래 폴더의 패키지를 바꿉니다. cmd /c rmdir node_modules로 연결을 끊고 다시 합니다 (docs/analysis/gitFlow.md M14)`;
+        return `이 워크트리의 node_modules는 원래 폴더의 연결이라 npm ${sub}가 원래 폴더의 패키지를 바꿉니다. cmd /c rmdir node_modules로 연결을 끊고 다시 합니다 (docs/dev/workflow.md M14)`;
       }
     }
   }
