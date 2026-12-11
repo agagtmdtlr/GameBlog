@@ -13,7 +13,7 @@ import { SSAO_PARAMS } from '../../../lib/shading/post/passes/ssao/params';
 import { passChainParam, type PassModuleName } from '../../../lib/shading/post/passes/modules';
 
 /**
- * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/analysis/tuningEditor.md). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
+ * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/tools/editor.md). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
  * SSAO·렌즈 왜곡·젖은 렌즈·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
  */
 export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['ssao', 'depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'];
@@ -29,7 +29,7 @@ const pbrSlot = (label: string, help: string): MaterialParam => ({
 });
 
 /**
- * 메인 페이지(게임기)의 튜닝 값 (docs/analysis/tuningEditor.md). 책상 소품의 기준 자리, 카메라 구도, 스크린 패스의 순서와 모듈 값을 둔다.
+ * 메인 페이지(게임기)의 튜닝 값 (docs/tools/editor.md). 책상 소품의 기준 자리, 카메라 구도, 스크린 패스의 순서와 모듈 값을 둔다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값(옮기기 전의 상수)을 둔다.
  *
  * GPU와 DOM에 의존하지 않는다.
@@ -38,7 +38,7 @@ export const HOME_TUNING = defineTuning(
   'home',
   'src/content/home/handheld/tuning.json',
   {
-    // 편집기의 오브젝트 모드에서 바꾼다 (docs/analysis/tuningEditor.md). 책상 소품의 기준 자리이고, 값은 배치 파일 `layout.json`에 둔다
+    // 편집기의 오브젝트 모드에서 바꾼다 (docs/tools/editor.md). 책상 소품의 기준 자리이고, 값은 배치 파일 `layout.json`에 둔다
     // (`lib/sceneObjects`, 종류·놓이는 곳은 `deskLayout.ts`). 키는 배치 파일의 id = 편집 대상 id다.
     objects: layoutPage({ file: DESK_LAYOUT_FILE, layout: DESK_LAYOUT, ...DESK_REGISTRY, label: '오브젝트 배치' }),
     // 책상 소품의 재질 슬롯 (단계 4, 셰이딩이라 배치 파일이 아니라 tuning.json에 둔다, 결정 L4). 오브젝트 모드에서 바꾼다.

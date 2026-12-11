@@ -1,4 +1,4 @@
-// 작업 브랜치 개발 서버의 브라우저 저장소 이름 공간 (docs/analysis/gitFlow.md M13).
+// 작업 브랜치 개발 서버의 브라우저 저장소 이름 공간 (docs/dev/workflow.md M13).
 // 개발 서버를 띄울 때 브랜치를 정하고, 페이지에는 `import.meta.env.VITE_GAMEBLOG_NAMESPACE`로 내려 준다
 // (`src/lib/storage/namespace.ts`가 읽는다). main 서버·빌드·테스트는 비워 둔다: 열쇠가 그대로다.
 import { assetBranch } from '../assets/paths.mjs';

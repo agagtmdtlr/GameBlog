@@ -1,0 +1,127 @@
+# 메인 페이지
+
+사이트 첫 화면인 진입 콘텐츠 `home`(`src/content/home/`)과, 모든 콘텐츠 작업이 함께 쓰는 콘텐츠 목록·미리 보기 절차를 다룬다.
+
+- **기준:** main `e391414` (2026-12-11)
+- **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
+
+보기는 저녁 방 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md))이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 수치는 코드 상수와 튜닝이 기준이다.
+
+## 흐름
+
+```
+/ (?content= 없음)
+ └ main.ts: 노이즈 덮개를 먼저 띄운다 (bootCover.ts)
+ └ 실행 틀이 등록부에서 콘텐츠 home만 받아 연다 (씬 코드는 받지 않는다)
+    └ handheldPage.ts: 목록·액정·입력. 3D 장면(handheld/graphics/)은 따로 받아 실행 틀의 렌더러로 그린다
+ ├ open.content → ?content=<id>: 콘텐츠 틀(iframe)에 띄운다
+ └ open.youtube / open.url → 새 탭
+틀 안 "메인으로" → 부모에 알림 → 틀을 닫고 메모리에 남은 메인 페이지를 다시 보인다
+```
+
+- 메인 페이지도 콘텐츠 하나다 (결정 R5, [architecture.md](../engine/architecture.md)). 다른 콘텐츠와는 주소로만 이어지고, `src/layers.test.ts`가 서로 가져오지 않는지 본다.
+- `index.ts`: 층 대신 `draw`로 실행 틀의 렌더러(`antialias: false`)에 직접 그리고, 움직인 것이 없으면 그리지 않는다. 놀이 상태는 바로 `playing`, 틀이 덮은 동안 `paused`. WebGL2가 없어도 열고(`graphics.optional`) 액정 그림만 평면으로 보인다.
+- 오른쪽 아래 ©가 외부 저작물 목록(`credits.ts`의 `CREDITS`)을 연다. 외부 리소스를 더하거나 빼면 고친다.
+
+## 파일
+
+경로는 `src/content/home/` 기준이다. 테스트 프로젝트는 `home`.
+
+| 자리 | 하는 일 |
+|---|---|
+| `index.ts`, `handheldPage.ts` | 콘텐츠 정의 / 목록 순서, 미리 보기 불러오기, 액정, 로딩 진행, 입력, 접근성 링크, 4:3 틀 |
+| `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
+| `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
+| `bootCover.ts`, `staticScreen.ts` | 로딩 덮개 |
+| `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세 ([sceneObjects.md](../lib/sceneObjects.md)) |
+| `handheld/cameraLayout.ts`, `cameraShake.ts` | 카메라 구도 규칙, 손에 든 카메라 |
+| `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `post`와 패스 값 |
+| `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
+| `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
+| `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 저녁 방 조명·환경 맵, 창 틈새 빛 무늬, 그림자 깊이 그림, 먼지, 스크린 패스 |
+| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md)) |
+
+## 콘텐츠 목록 (`contents.json`)
+
+```json
+{ "title": "바람 부는 초원", "added": "2026-11-25", "updated": "2026-12-02T19:15",
+  "preview": { "image": "preview/meadow" }, "open": { "content": "meadow" } }
+```
+
+| 키 | 값 |
+|---|---|
+| `title` | 스크린 리더 이름. 화면에 쓰지 않고 툴팁도 없다 |
+| `added` | 더한 날 `YYYY-MM-DD` |
+| `updated` | 마지막 최신화 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서**: 최근 것이 맨 앞, 같으면 `added`가 늦은 것, 그다음 목록 뒤의 것 |
+| `preview` | 하나만: `image`·`video`(리소스 `preview/<콘텐츠>`), `youtube`(영상 id → 썸네일) |
+| `open` | 하나만: `content`(등록부 id), `youtube`, `url`(`https://`) |
+| `hidden` | 선택. `true`면 놓지 않는다 (주소로는 열린다) |
+
+맨 위 `title`은 게임기 상표 자리와 잡지 마스트헤드의 오림 글자라 영어만 쓴다 ([ransomText.md](../lib/ransomText.md)). 테스트가 모양, id, 미리 보기 리소스의 종류, 순서를 본다.
+
+**최신화**는 보이는 모습이나 놀이가 바뀐 것이다. 그러면 같은 작업에서 그 항목의 `updated`만 지금 시각으로 고친다. 화면이 그대로인 내부 정리는 넣지 않는다. `task:check`는 콘텐츠 폴더를 바꿨는데 `updated`가 그대로면 알린다.
+
+### 콘텐츠를 넣는 절차
+
+등록은 [architecture.md](../engine/architecture.md)의 새 콘텐츠 추가를 따른다. 메인 페이지에 놓으려면:
+
+1. 미리 보기를 찍어 넣는다 (아래). 파일로 넣을 때는 `npm run assets:draft -- preview/<콘텐츠> <파일>`.
+2. `contents` 끝에 오늘 날짜(`added`)와 지금 시각(`updated`)으로 항목을 더한다.
+3. `npm run test:only home`, 병합 전에 `npm run assets:promote -- preview/<콘텐츠>` ([assets.md](../tools/assets.md)).
+
+## 미리 보기 최신화
+
+콘텐츠의 보이는 모습(장면, 색, 모양, 화면 구성, 카메라)이 바뀌면 같은 작업에서 미리 보기를 다시 찍는다. 화면이 그대로면 찍지 않는다.
+
+1. 미리 보기 자리에서 콘텐츠를 열고 특징이 잘 보이는 장면을 만든다. HUD는 숨기거나 잘라 낸다.
+2. 편집기의 **"미리 보기 자리에"** 버튼으로 찍는다 ([editor.md](../tools/editor.md)): 지금 미리 보기 크기(없으면 900 × 600)로 가운데를 잘라 JPEG(0.85)로 `preview/<콘텐츠>` 로컬 시험 자리에 넣는다. 손으로 찍으면 `render` 바로 뒤에 `toDataURL('image/jpeg', 0.85)`.
+3. 그림은 모니터에 4:3, 게임기 액정에 10:9 디더링으로 가운데가 잘린다. 주인공을 가운데에 두고 빈 공간이 많은 구도는 피한다.
+4. 메인 페이지에서 보고 `npm run assets:promote -- preview/<콘텐츠>`(편집기 "확정")로 확정한다. `assets/manifest.json`을 커밋하고 `updated`를 고친다.
+5. 다시 쓸 구도는 그 콘텐츠 문서에 한 줄로 적는다.
+
+## 게임기와 책상 보기
+
+- **목록:** 오른쪽 모니터에 지금, 왼쪽 모니터에 다음 콘텐츠, 게임기 액정에 지금 콘텐츠. 보던 번호는 `sessionStorage`의 `gameblog.handheldIndex`.
+- **입력:** 3D를 레이캐스트로 누른다. 십자 ←↑·B 이전, →↓ 다음, SELECT 처음, A·START·화면 열기(모니터 버튼도 같다). 화면 좌우 밀기, 화살표·Home·End·Enter, 휠. 보이지 않는 링크·버튼(`.handheld-a11y`)이 스크린 리더와 Tab을 받는다.
+- **4:3 틀:** 늘 4:3 틀(`.handheld-frame`)에 그리고, 다른 비율은 양옆이 어두운 띠다. 세로 화면은 휴대폰을 돌리라는 그림(`.handheld-rotate`, 글 없음)만 띄우고 3D를 그리지 않는다. 배치는 1024 × 768 같은 4:3에서 본다.
+- **빛:** 창 틈새로 옅은 저녁빛이 줄무늬로 들고(`DUSK`, `windowLight.ts`) 방은 남색 환경 맵이다. 재질은 공용 PBR([shading.md](../lib/shading.md)). `sunShadow.ts`가 `castShadow` 메시를 깊이 그림(2048²)에 그릴 때마다 다시 그리고, PBR 재질이 `shadow: SUN_SHADOW`로 읽는다. 범위는 `fitSunShadow`가 보이는 책상 면에 맞춘다.
+- **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, depthOfField, lightShafts]`, [screenPass.md](../lib/screenPass.md)). 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 둔다. 시계 숫자 창은 늘 선명하다(`keepSharp`).
+- **먼지:** 900알이 빛줄기 안에서만 반짝인다. 움직임 줄이기가 아니면 늘 다시 그린다.
+
+## 카메라
+
+- **구도 규칙 (결정 L5, [layoutApp.md](../tools/layoutApp.md)):** 값은 `layout.json`의 `camera`(`fovY`, `shift`, `distance`, `pitch`, `portraitFill`)이고 튜닝 `camera`(편집기 "카메라 구도")에서 바꾼다. `frameCamera`가 화면 비율에 맞춘 거리를 구한 뒤 값을 얹는다. 기준은 오른쪽 모니터(`deskScene.ts`의 `cameraBody`)라 모니터를 옮기면 따라간다.
+- **손에 든 카메라 (`cameraShake.ts`):** 노이즈 손떨림·기울기·숨·흘렀다 돌아오기와 포인터 쪽 고개(`followTarget`). 흔들려도 가장자리가 비지 않게 `zoom`을 `1 + overscan`으로 키우고 그림자는 넓은 시야(`shadowView`)로 맞춘다. 세기는 튜닝 `handheldCamera`, 모양·각 한계는 상수. 움직임 줄이기나 편집기 자유 카메라에서는 모두 없다.
+
+## 로딩 화면
+
+열 때마다 신호 없는 TV처럼 페이지 전체를 흑백 노이즈로 덮고, 가운데에 `LOADING`과 진행 막대가 알갱이째 비친다 (`staticScreen.ts`).
+
+- 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다.
+- 진행은 3D 0.5, 지금 그림 0.4, 최소 시간(1.2초) 0.1 몫(`bootTarget`). 다 차면 0.95초 동안 노이즈가 성글어지며 장면이 드러난다. 움직임 줄이기면 바로 걷는다. 끝날 때까지 입력을 받지 않는다.
+- **함정:** 덮개가 가린 동안 3D는 첫 장면 한 장만 그리고 멈춘다(`setPaused`). GPU 없는 브라우저(랜딩 스크린샷의 swiftshader)는 가려진 장면을 계속 그리면 프레임이 넘어가지 않아 덮개가 남는다.
+
+## 콘텐츠 틀
+
+메인 페이지에서 콘텐츠를 열면 페이지를 옮기지 않고 화면을 덮는 iframe(`.content-frame`)에 띄운다. 메인 페이지의 모델·텍스처·WebGL은 메모리에 두고 그리기·영상·입력만 멈춘다. 코드는 `lib/contentFrame/`(주소, 틀 안 쪽)와 `overlay.ts`(여는 쪽).
+
+- **열기:** `installContentFrame`이 같은 경로의 콘텐츠 링크 누르기를 받아 `history.pushState` 뒤 틀을 연다. 새 탭·수정 키는 그대로 둔다. 보기 코드는 링크만 두면 된다.
+- **돌아오기:** 틀 안에서 `main.ts`가 `routeHomeLinksToParent()`를 건다. 콘텐츠 아닌 같은 경로 링크(`./`)를 누르면 부모에 `gameblog:home`을 보내고, 부모는 `history.back()` 뒤 `popstate`에서 틀을 지운다. 뒤로·앞으로 가기도 같다. 돌아오면 신호가 잡히는 연출(0.95초)만 다시 보인다.
+- **메모리:** 틀을 지우면 브라우저가 문서를 통째로 비워 콘텐츠에 정리 코드가 없어도 WebGL 컨텍스트가 쌓이지 않는다.
+- **주소:** 옛 `?scene=`은 `?content=`로 바꾸고 `?game=`은 지운다(`modernizeContentUrl`, 결정 R2, [architecture.md](../engine/architecture.md)).
+- **주의:** 주소로 바로 연 콘텐츠(새로 고침 포함)는 틀 없이 열리고 "메인으로"는 `./`로 새로 연다. 콘텐츠 안의 다른 콘텐츠 링크는 틀 안에서 이동한다.
+
+## 링크 지도
+
+`lib/linkMap`은 다른 콘텐츠를 가져오지 않고 id와 주소로만 가리키는 길잡이 모듈이다 (DOM 없음): `loadContents`(검사, `hidden` 빼기), `newestFirst`, `loadPageTitle`, `targetLink`(주소·새 탭 여부), `youtubeThumbnails`(`maxresdefault`, 없으면 `mqdefault`). 새 보기도 이 위에 만든다 ([removed.md](removed.md)).
+
+## 함정·한계
+
+- 렌더 타깃에서 내장 재질이 sRGB를 쓰게 고치는 `writeSrgbToTargets`는 그 순간 장면에 있는 재질에만 걸린다. 새 내장 재질은 `createHandheldScreenPasses`보다 먼저 넣거나 만들 때 `writeSrgbToTarget`을 건다.
+- 새 PBR 재질에는 `shadow: SUN_SHADOW`, 그림자를 드리울 메시는 `castShadow = true`. 빛줄기 밖에서 묻히는 소품은 `roomBoost`나 바탕색 배수로 밝힌다.
+- `portraitFill`은 세로 화면을 그리지 않게 된 뒤로 쓰이지 않는다.
+
+## 남은 일
+
+- 창 틈새 빛줄기 상자(`LIGHT_SHAFT_BOX`)와 둘레 반사띠 방향은 아직 게임기 둘레 기준이다.
+- `screenPasses.ts`·`handheldView.ts`의 피사계 심도 주석은 아직 "액정·게임기 몸체"라고 적혀 있다 (실제 초점은 모니터).

@@ -1,4 +1,4 @@
-// 미리 보기 자리 실행기 (docs/analysis/gitFlow.md "미리 보기 자리").
+// 미리 보기 자리 실행기 (docs/dev/workflow.md "미리 보기 자리").
 // .claude/launch.json의 `preview`가 원래 폴더에서 `node tools/dev/slot.mjs`로 부른다.
 // 자리 주인 워크트리(`npm run task:preview`로 받는다)에서 그 워크트리의 vite를 자리 포트(PREVIEW_PORT)로 띄운다.
 // 브랜치마다 다른 실행 설정은 파일이 아니라 실행할 때 정한다: 오버레이 기록(`npm run task:overlay`)의 인자·환경 변수를 붙이고,

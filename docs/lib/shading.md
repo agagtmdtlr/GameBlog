@@ -1,0 +1,116 @@
+# 공용 셰이더 (lib/shading)
+
+게임·씬이 함께 쓰는 셰이더 스타일(툰, 외곽선, PBR), GLSL 조각, 재질 프리셋, 환경 맵을 모은 `src/lib/shading/`의 구조와 쓰는 법을 다룬다.
+
+- **기준:** main `e391414` (2026-12-11)
+- **규칙:** [rules.md](../rules.md)의 "공용 셰이더"
+- **관련:** 화면 후처리 체인은 [screenPass.md](screenPass.md), 렌더러·셰이더 규약·색공간은 [engine/rendering.md](../engine/rendering.md), 재질 바꾸기·튜닝은 [tools/editor.md](../tools/editor.md)
+
+## 한눈에
+
+- **스타일:** `createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`. 모두 three.js `ShaderMaterial`(`glslVersion: GLSL3`)이다. 목록은 `SHADING_STYLES`(설명과 조각을 푼 원문).
+- **조각:** 콘텐츠 셰이더에 `#include <shading/<이름>>` 줄을 쓰고 원문을 `resolveShading`으로 푼다. 같은 조각은 한 번만 들어가고, 모르는 이름이면 예외다. three.js 내장 `#include <common>` 같은 줄은 건드리지 않는다.
+- **값 넘기기:** 옵션은 배열(재질마다 복사), `Vector2`·`Vector3`(그 객체를 참조), `{ value }` 공유 uniform(그대로 참조)을 받는다. 튜닝 값은 `{ value: 튜닝 배열 }`이나 `Tuning.uniform(페이지, 키)`로 넘겨야 편집기에서 바꾼 값이 바로 보인다.
+- `lib/shading/`은 `runtime/`, `content/`를 가져오지 않는다. `lib/` 안에서 three.js를 가져올 수 있는 곳은 여기뿐이다 (`src/layers.test.ts`).
+
+```ts
+import { resolveShading } from '../../../lib/shading';
+import paintFrag from '../shaders/paint.frag?raw';
+
+const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
+```
+
+## 파일
+
+| 자리 | 하는 일 |
+|---|---|
+| `index.ts`, `chunks.ts` | 공개 창구, 조각 목록 `SHADING_CHUNKS`와 `resolveShading` |
+| `chunks/color.glsl` | `acesFilm`, `linearToSrgb`, `srgbToLinear` |
+| `chunks/toon.glsl` | `toonShade`(N·L을 경계 둘에서 끊은 세 단계), `toonRim`(빛 쪽 가장자리 띠) |
+| `chunks/pbr.glsl` | `pbrF0`, `pbrDirect`(직사광), `pbrAmbientLit`(주어진 둘레 빛으로 비추기), `pbrAmbient`(하늘·땅 반구와 지평선 띠). 선형 RGB |
+| `chunks/surface.glsl` | 절차 재질 `surfacePattern`(밝기·요철·거칠기·금속성), `surfaceBump`(화면 미분 범프), `surfaceNoise`, `surfaceFbm`, `surfacePlane` |
+| `chunks/instancing.glsl` | `shadingModelMatrix`, `shadingInstanceColor`. `ShaderMaterial` 정점 셰이더 전용 |
+| `chunks/screenPass.glsl` | 스크린 패스 입출력 ([screenPass.md](screenPass.md)) |
+| `uniforms.ts` | 옵션 값 타입 `Vec3Input`, `Vec2Input`, `FloatInput`, `SharedUniform` |
+| `surfaceKinds.ts`, `materialPresets.ts` | 표면 무늬 번호 `SURFACE_KINDS`, 재질 프리셋. three.js 없이 읽는다 (튜닝 스키마·편집기) |
+| `environment.ts` | 환경 큐브 맵 (아래) |
+| `styles/<이름>/` | 스타일 하나: `<이름>.vert`, `<이름>.frag`, `<이름>Material.ts` |
+| `post/` | 스크린 패스 체인과 모듈 ([screenPass.md](screenPass.md)) |
+| `shading.test.ts` | 조각 풀기, 저장소 GLSL 검사(공용 함수 다시 정의 금지, 쓰는 조각이 있음), 재질 uniform = 셰이더 선언, 공유 uniform 참조, 프리셋과 슬롯 |
+
+`SURFACE_KINDS`: `plain` 0, `wood` 1, `planks` 2, `paper` 3, `metal` 4, `plaster` 5, `fabric` 6, `stone` 7, `foliage` 8, `grass` 9, `glass` 10, `clay` 11, `bark` 12, `plastic` 13(결 있는 무광), `glossyPlastic` 14.
+
+## 스타일
+
+| 스타일 | 모습 | 색공간 | 옵션 (기본값) |
+|---|---|---|---|
+| `toon` | N·L 세 단계 음영, 빛 쪽 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir`(필수), `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
+| `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수) |
+| `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬), 직사광 하나 + 반구 앰비언트 또는 환경 맵 | 선형 입력, ACES·sRGB 출력 | 아래 표 |
+
+- 인스턴싱(`InstancedMesh`)이면 조각마다의 행렬과 `instanceColor`를 쓴다.
+- 외곽선은 같은 지오메트리를 툰 메시와 함께 한 번 더 그린다. 뒷면만 그려(`BackSide`) 앞 메시가 가운데를 덮는다. 지오메트리는 꼭짓점을 합친 부드러운 법선(`mergeVertices` 뒤 `computeVertexNormals`)이어야 모서리에서 끊기지 않는다. 해상도는 `Vector2` 하나를 넘기고 화면 크기가 바뀌면 그 객체를 고친다.
+
+### PBR 옵션
+
+| 묶음 | 옵션 (기본값) | 하는 일 |
+|---|---|---|
+| 기본 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5, 0.04 아래는 0.04), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side` | 직사광과 반구 앰비언트 |
+| 표면 무늬 | `surface`(-1 없음), `metersPerUnit`(1) | 무늬 번호를 주면 무늬가 밝기·요철·거칠기·금속성을 정하고 바탕색이 곱해진다. 무늬 자리는 물체 좌표 × 모델 배율 × `metersPerUnit`(미터) |
+| 반투명 | `opacity`(1) | 1보다 작으면 미리 곱한 알파로 그린다. 몸체 색만 알파를 곱하고 반사는 그대로 더해, 비스듬히 볼수록 불투명하다. 투명한 판은 바탕색을 어둡게 두어야 뿌옇지 않다 |
+| 환경 맵 | `envMap`(공유 uniform 가능), `envIntensity`(0), `envMaxLod`(8) | `envIntensity` > 0이면 반구 앰비언트 대신 큐브 맵을 읽는다. 반사는 반사 방향을 `sqrt(거칠기) × envMaxLod` 밉에서, 퍼지는 빛은 법선 방향을 `envMaxLod - 2` 밉에서 |
+| 바탕 그림 | `map`, `mapBump`(0, 미터) | sRGB 그림을 메시 `uv`로 읽어 바탕색에 곱한다. 텍스처 `repeat`·`offset`은 쓰지 않으니 uv를 직접 늘린다. `mapBump` > 0이면 그림 밝기로 요철을 건다 |
+| 빛 가림 그림 | `lightMask: { texture, matrix }` | 월드 자리를 `matrix`로 옮긴 xy(0~1)에서 빨강 값을 직사광에 곱한다(라이트 쿠키). 그림 밖은 가린다. 물체가 스스로 가리는 그림자는 아니다 |
+| glTF 그림 | `normalMap`, `normalScale`(1), `metalRoughMap`, `alphaTest`(0) | 노멀 맵은 접선 속성 없이 위치·uv의 화면 미분으로 틀을 만들고 glTF 방향(초록 뒤집기)으로 읽는다. 금속성·거칠기 그림은 초록 거칠기·파랑 금속성을 곱한다. `alphaTest`는 alphaMode MASK |
+| 그림자 | `shadow: { texture, matrix, bias?, normalBias?, texel }` | 비교 함수 단 `DepthTexture`를 3 × 3 하드웨어 비교로 읽어 직사광을 가린다. 그림 밖은 가리지 않는다. 깊이 그림은 쓰는 쪽이 그린다 |
+| 하늘 가림 | `occlusion: { texture, matrices, directions, views, bias?, strength? }` | 하늘 여러 방향(최대 `PBR_OCCLUSION_VIEWS` 16)의 깊이 그림을 한 텍스처에 모아, 방향마다 보이는지를 N·방향 무게로 평균한 몫을 둘레 빛에 곱한다 (반구 앰비언트는 하늘에 그 몫, 땅에 그 반) |
+
+배열 uniform 길이는 재질 `defines`의 `PBR_OCCLUSION_VIEWS`로 넣는다. 받은 배열 길이가 16이면 그 배열을 참조하고, 아니면 채운 새 배열을 쓴다.
+
+**환경 맵:** `createRoomEnvironment(renderer, { size, rotation, extras })`는 three.js `RoomEnvironment`(스튜디오 방, `rotation`으로 조명 자리, `extras`로 더 놓을 물체)를, `createSceneEnvironment(renderer, scene, size)`는 직접 꾸민 장면(빛나는 판은 1을 넘는 밝기, `toneMapped: false`)을 원점에서 한 번 그린다. 256 큐브, 반정밀 실수, 상자 필터 밉맵이고 돌려주는 `maxLod`를 `envMaxLod`로 넘긴다.
+
+## 재질 프리셋
+
+편집기의 재질 슬롯이 고르는 공용 목록이다 (결정 C6, [tools/editor.md](../tools/editor.md)).
+
+- **프리셋:** 스타일 + 이름표 + 표면 무늬(또는 `null`) + 바탕색(선형) + 거칠기 + 금속성. **목록 (PBR 13):** `paper.matte`, `paper.glossy`, `plastic.matte`, `plastic.glossy`, `plastic.black`, `metal.brushed`, `metal.chrome`, `metal.gold`, `wood.light`, `wood.dark`, `fabric`, `stone`, `clay`.
+- **처음 재질 `original`:** 콘텐츠가 만든 그대로다. 슬롯 기본값으로 두면 화면이 바뀌지 않는다.
+- **함수:** `materialOptions(style)`(`original` + 그 스타일 이름), `materialLabel(id)`, `presetLook(id)`(`PbrLook`, `original`·모르는 이름이면 `null`).
+- **슬롯 `pbrLookSlot(...materials)`:** 재질마다 `uBaseColor`·`uRoughness`·`uMetallic`·`uSurface` uniform 객체를 기억한다. `apply(look)`은 그 넷을 새 uniform으로 바꿔 끼우고, `apply(null)`은 기억한 객체로 되돌린다(튜닝 연결이 다시 산다). 셰이더는 다시 짓지 않는다. `map`은 그대로라 그림 위에 바탕색이 곱해진다.
+- 슬롯은 자기 스타일 프리셋만 받는다 (스타일마다 정점 속성과 빛 환경이 달라서). 지금은 PBR 프리셋뿐이다.
+- 새 프리셋은 목록에 한 줄 더하면 편집기에 바로 나온다. 이름은 저장 값이라 바꾸지 않는다.
+
+## 쓰는 곳
+
+| 곳 | 쓰는 것 |
+|---|---|
+| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createSceneEnvironment`), 창 틈새 빛 가림 그림(`windowLight.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림. 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
+| 배치 앱의 메인 페이지 장면 (`content/home/handheld/graphics/objects.ts`) | `outline` 스타일 (몸은 내장 `MeshToonMaterial`) |
+| Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
+| 구체 들판·홀로그램 들판 (`content/spheres/shaders/sphere.frag`, `shape.frag`) | `color`·`toon`·`pbr`·`surface` 조각. 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
+| 초원 잔디·땅·하늘 텔레비전·거인 (`content/meadow/shaders/`) | `color` 조각 |
+
+`toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체 들판이 쓴다).
+
+## 새 스타일·조각 더하기
+
+1. `styles/<이름>/`에 `<이름>.vert`, `<이름>.frag`를 둔다. `ShaderMaterial` 규약(`#version` 없음, `out vec4 fragColor` 직접 선언)을 따르고 공용 조각은 `#include <shading/...>`로 쓴다. 인스턴싱을 받으려면 `instancing` 조각을 쓴다.
+2. 같은 폴더 `<이름>Material.ts`에 푼 원문과 `create<이름>Material(options)`를 둔다. 옵션은 `Vec3Input`, `FloatInput` 등으로 받아 공유 uniform을 쓸 수 있게 한다. 색공간을 주석에 밝힌다.
+3. `index.ts`의 `SHADING_STYLES`에 올리고 만드는 함수를 내보낸다.
+4. `shading.test.ts`의 `materials`에 기본 옵션 재질을 더한다 (uniform = 셰이더 선언 검사).
+5. 브라우저에서 `getError()`와 콘솔을 보고, 이 문서의 "스타일"과 "쓰는 곳"을 고친다.
+
+여러 스타일이 함께 쓸 계산은 `chunks/<이름>.glsl`에 함수로만 두고 `SHADING_CHUNKS`에 올린다. 조각은 uniform·속성·출력을 선언하지 않는다 (`instancing`만 three.js가 선언한 `modelMatrix`, `instanceMatrix`, `instanceColor`를 읽는다).
+
+## 함정·한계
+
+- `RawShaderMaterial` 조각 셰이더는 `precision` 선언 뒤에 `#include`를 둔다. 정밀도 없이 함수를 정의하면 컴파일이 실패한다.
+- 저장소의 모든 GLSL은 공용 조각에 있는 함수 이름을 다시 정의하면 테스트가 실패한다.
+- 환경 맵 밉맵이 상자 필터라 아주 거친 면의 반사는 실제 사전 필터보다 덜 고르다.
+- 공용 툰은 three.js 그림자 맵을 받지 않는다. 그림자가 필요한 툰은 내장 `MeshToonMaterial`을 쓴다.
+- 재질 `dispose`는 `map` 등 텍스처를 버리지 않는다. 넘긴 쪽이 버린다 (메인 페이지 `handheldView`의 정리는 `uniforms.uMap`도 버린다).
+
+## 남은 일
+
+- 지운 엔진 툰 셰이더의 조명(4단계 툰, 하프톤)을 다시 쓰게 되면 공용 툰 스타일의 조각으로 옮긴다 ([engine/rendering.md](../engine/rendering.md)).
+- 공용 툰이 three.js 그림자 맵을 받게 하면 내장 `MeshToonMaterial`을 쓰는 곳도 공용으로 옮길 수 있다.

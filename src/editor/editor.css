@@ -410,7 +410,7 @@
   margin-top: 4px;
 }
 
-/* 목록 값: 스크린 패스 체인 순서 (docs/analysis/tuningEditor.md) */
+/* 목록 값: 스크린 패스 체인 순서 (docs/tools/editor.md) */
 .te-chain {
   padding: 8px 10px;
 }
@@ -485,7 +485,7 @@
   height: 30px;
 }
 
-/* 모드 (docs/analysis/tuningEditor.md): 셰이더 | 오브젝트 */
+/* 모드 (docs/tools/editor.md): 셰이더 | 오브젝트 */
 .te-modes {
   display: flex;
   gap: 4px;

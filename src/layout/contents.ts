@@ -1,5 +1,5 @@
 /**
- * 배치 앱이 여는 콘텐츠 (docs/analysis/layoutApp.md). 콘텐츠마다 등록부 파일 `objects.ts` 하나만 가져온다 (결정 L7, `src/layers.test.ts`).
+ * 배치 앱이 여는 콘텐츠 (docs/tools/layoutApp.md). 콘텐츠마다 등록부 파일 `objects.ts` 하나만 가져온다 (결정 L7, `src/layers.test.ts`).
  * 등록부는 `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`, `createLayoutScene()`을 낸다.
  */
 import type { LayoutAppContent } from '../lib/sceneObjects';

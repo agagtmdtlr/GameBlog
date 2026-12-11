@@ -1,7 +1,7 @@
 // 이 저장소의 git 설정 (npm install·npm ci의 prepare가 돌린다. 여러 번 돌려도 같다).
-// - assets/manifest.json 병합 드라이버 (.gitattributes, tools/assets/mergeManifest.mjs, docs/analysis/assets.md E7)
-// - .claude/launch.json 병합 드라이버 (설정 이름별, tools/git/mergeLaunch.mjs, docs/analysis/gitFlow.md M10)
-// - git 훅 폴더 .githooks (main은 병합 대기열만 바꾼다, docs/analysis/gitFlow.md "훅"). 상대 경로라 워크트리마다 자기 .githooks를 쓴다
+// - assets/manifest.json 병합 드라이버 (.gitattributes, tools/assets/mergeManifest.mjs, docs/tools/assets.md E7)
+// - .claude/launch.json 병합 드라이버 (설정 이름별, tools/git/mergeLaunch.mjs, docs/dev/workflow.md M10)
+// - git 훅 폴더 .githooks (main은 병합 대기열만 바꾼다, docs/dev/workflow.md "훅"). 상대 경로라 워크트리마다 자기 .githooks를 쓴다
 // 설정은 .git/config에 들어가 워크트리들도 함께 쓴다. git이 없거나 저장소가 아니면 조용히 넘어간다.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';

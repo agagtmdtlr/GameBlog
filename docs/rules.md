@@ -1,0 +1,103 @@
+# 규칙
+
+사용자가 정했거나 확인한 규칙과, 코드·테스트가 강제하는 규칙을 한 장에 모은다. 구조와 절차 같은 사실은 [README.md](README.md) 색인의 기능 문서에 있다.
+
+- **기준:** main `e391414` (2026-12-11)
+- **관리:** 사용자가 새 규칙을 정하면 맞는 절에 날짜와 함께 한 줄로 더한다. 규칙을 바꾸면 옛 문장을 지우고 지금 내용만 둔다.
+
+## 컨셉
+
+- 그래픽스 작업을 글이 아니라 직접 플레이하는 공간으로 보여 준다. 글 게시물, 읽기 오버레이, 글 목록을 만들지 않는다.
+- 화면의 글자는 시작·일시 정지 안내 정도로 둔다. 예외는 셋이다.
+  - **설정 버튼과 편집기:** 셰이더 페이지가 있는 콘텐츠 위쪽의 톱니 버튼과 그 패널. 개발 서버에서만 보이고 배포 빌드에는 편집기가 들지 않는다 (2026-12-04 사용자 결정, [tools/editor.md](tools/editor.md)).
+  - **프레임 표시:** 메인 페이지와 모든 콘텐츠의 왼쪽 위 구석에 FPS·평균 프레임 시간을 작게 띄운다. 배포 사이트에도 뜬다. CPU·GPU 시간, 메모리, 그리기 호출에 실제로 보낸 정점·폴리곤 수(인스턴싱은 인스턴스 수를 곱해서) 줄은 주소에 `?profile`을 붙인 사람에게만 보인다. 모두 공용 측정 모듈 `lib/profiler/` 하나로 잰다 (2026-12-06, 2026-12-11 사용자 요청, [lib/profiler.md](lib/profiler.md)).
+  - **구체 들판 디버그 패널:** 그린 인스턴스 수 / 전체 수를 배포 사이트에서도 보인다. 렌더링 최적화를 보여 주는 씬이라서다 (2026-12-05 사용자 결정, [content/spheres.md](content/spheres.md)).
+- 특정 회사의 이름·상표·로고는 넣지 않는다. 상표 자리에는 이 블로그의 오림 글자 제목을 둔다.
+- 첫 화면은 메인 페이지 하나다. 책상 위 휴대용 게임기(three.js 3D 모델, 파츠를 따로 모델링해 합침)와 CRT 모니터에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다. 미리 보기는 후처리로 액정 해상도에 맞춰 어두운 픽셀과 빈 픽셀로만 그린다 (2026-11-29~12-10 사용자 요청). 책상 소품(탁상 시계, 물컵, 볼 마우스 등)은 화면 크기·방향과 상관없이 한 자리에 고정하며, 가장자리에 걸리거나 안 보여도 된다 (2026-12-06). 세부는 [content/home.md](content/home.md)와 [content/home/desk.md](content/home/desk.md).
+- 메인 페이지의 콘텐츠 순서는 최신화한 때(`contents.json`의 `updated`) 순이다. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 (2026-11-29 사용자 요청).
+- 미리 보기와 카드에는 제목 글을 쓰지 않고 그림으로만 보여 준다. 오림 글자(`lib/ransomText/`)는 영어만 지원한다 (2026-11-24 사용자 결정).
+- 지금 콘텐츠는 바람 부는 초원, 구체 들판, 홀로그램 들판, Sponza다. 각 콘텐츠의 놀이와 사용자가 정한 모습은 그 콘텐츠 문서에 있다. 숨겨 두었던 행성 산책과 미니 게임 다섯은 2026-12-09에 코드째 지웠다 (사용자 요청, [content/removed.md](content/removed.md)).
+- 렌더링은 three.js로 한다. 그 밖의 런타임 라이브러리는 더하지 않는다 (lil-gui는 three.js 패키지에 들어 있다).
+
+## 구조
+
+코드는 실행 틀(코어 엔진) `src/runtime/`, 콘텐츠 `src/content/`, 공용 모듈 `src/lib/`, 개발 전용 `src/editor/`·`src/layout/`으로 나눈다 (2026-11-24 사용자 결정, 2026-12-10 실행 구조 개편). 구조는 [engine/architecture.md](engine/architecture.md)에 있다. 아래 가져오기 규칙은 `src/layers.test.ts`가 검사한다.
+
+- `runtime/`은 `content/`를 가져오지 않는다. 특정 콘텐츠의 메시, 그림, 셰이더, 정점 속성, 수치, 게임 규칙을 실행 틀에 넣지 않는다.
+- 실행 틀과 콘텐츠는 `runtime/content.ts`의 `ContentDefinition`·`ContentInstance`·`RuntimeContext`로만 만난다. 실행 틀은 고리·시계·놀이 상태·원시 입력·렌더러만 갖고, 조작 방식과 시작·멈춤 화면은 콘텐츠가 고르는 모듈(`runtime/controls/`, `runtime/ui/`)로 둔다 (2026-12-10 결정 R4).
+- 실행 틀을 거치지 않는 실행 길을 따로 두지 않는다. 씬이든 게임이든 콘텐츠는 실행 틀 하나 위에서 모듈을 조합해 `content/<id>/`의 `ContentDefinition`으로 만들고 등록부 `content/index.ts`에 더한다 (2026-12-10 사용자 결정).
+- 메인 페이지(`content/home/`)는 주소에 `?content=`가 없을 때 여는 진입 콘텐츠 `home`이다. 다른 콘텐츠를 가져오지 않고 id로만 가리킨다 (결정 R5). 메인 페이지에서 연 콘텐츠는 메인 페이지를 메모리에 둔 채 덮는 틀에서 열고, 돌아오면 짧은 노이즈 전환만 보인다 (2026-12-08 사용자 요청, [content/home.md](content/home.md)의 "콘텐츠 틀").
+- 콘텐츠끼리는 서로 가져오지 않는다. 여러 콘텐츠가 함께 쓰는 것은 `lib/<기능>/`으로 올린다. 등록부 `content/index.ts`만 모든 콘텐츠를 가져온다.
+- `lib/`은 `runtime/`과 `content/`를 가져오지 않는다. 실행 틀의 약속 타입(`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
+- 실행 틀의 상태 코드(놀이 상태, 프레임 고리, 조작 읽기, 고정 간격)와 시뮬레이션 모듈(`lib/math`, `lib/physics`, `lib/character`, `lib/camera`, `lib/tv/tvShape.ts`)은 DOM과 three.js를 쓰지 않는다.
+- three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, `graphics/` 폴더, `*Graphics.ts` 파일에서만 가져온다. 콘텐츠 안에서 상태(`objects/`)·모양(`shapes/`) 코드는 GPU와 DOM에 의존하지 않는다.
+- 렌더러에 게임 상태를 두지 않는다. 프레임마다 카메라·빛(`FrameView`)만 받고, 나머지는 콘텐츠 층(`RenderLayer`)이 제 상태로 그린다.
+- 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고(three.js 패키지에서는 `lil-gui`만), `main.ts`와 배치 앱만 편집기를 가져온다. 배치 앱(`layout/`, 개발 전용)은 `lib/`, 편집기, 콘텐츠의 등록부 파일(`…/objects.ts`)만 가져오고 아무도 배치 앱을 가져오지 않는다 (결정 L7, [tools/layoutApp.md](tools/layoutApp.md)).
+- 콘텐츠의 보이는 모습을 정하는 값(셰이더 값과 그것을 만드는 색·크기·개수·시야. 게임 규칙 수치는 빼고)은 튜닝(`lib/tuning/`)에 둔다. 종류·범위는 콘텐츠의 `tuning.ts`에 셰이더 페이지별로, 값은 콘텐츠 폴더의 `tuning.json`에 둔다 (2026-12-04 사용자 결정, [tools/editor.md](tools/editor.md)).
+- 정적인 오브젝트의 기준 자리·회전·크기는 배치 파일(`layout.json`, `lib/sceneObjects/`)에, 재질 슬롯은 튜닝에 두고 편집기 오브젝트 모드나 배치 앱에서 바꾼다. 시뮬레이션이 정하는 자리와 게임 규칙 배치는 넣지 않는다 (결정 C2·C3·C8, [lib/sceneObjects.md](lib/sceneObjects.md)).
+
+## 플레이 기록
+
+- 다시 와도 기록이 남고 판마다 쌓인다. 단순 수치와 복합 데이터를 함께 남긴다 (2026-11-25 사용자 요청).
+- 기록은 이 기기의 브라우저(IndexedDB)에만 둔다. 서버, 키, 외부 저장소를 더하지 않는다 (2026-11-25 사용자 결정, Firebase 같은 연동은 보류).
+- 기록을 남기는 콘텐츠는 공용 기록장 `lib/save/`로 저장한다 ([lib/save.md](lib/save.md)).
+
+## three.js
+
+- 렌더링은 three.js로 한다 (2026-11-15 사용자 결정). 구조는 [engine/rendering.md](engine/rendering.md).
+- 엔진에 셰이더나 메시 그리기 경로를 두지 않는다. 콘텐츠는 지오메트리와 셰이더를 가진 층(`RenderLayer`)을 그 콘텐츠의 `graphics/`에서 `Graphics`로 등록한다. 정점 속성 이름을 렌더러에 박아 넣지 않는다 (2026-11-24 사용자 결정. 엔진 툰 셰이더·그림자 패스·CPU 스키닝은 2026-12-10에 지웠다, [engine/architecture.md](engine/architecture.md)의 "지운 엔진 그리기 경로").
+- WebGL 함수를 직접 부르지 않는다. `renderer.context`는 개발용 오류 확인에만 쓴다.
+- 셰이더 파일에 `#version`을 쓰지 않는다.
+- 색은 선형 RGB로 다룬다. 톤 매핑과 sRGB 변환은 셰이더 안에서 공용 조각(`#include <shading/color>`)으로 하고, `renderer.toneMapping`을 켜지 않는다.
+- three.js 버전을 올리면 [engine/rendering.md](engine/rendering.md)의 "함정·한계"를 다시 확인한다.
+
+## 공용 셰이더
+
+구조는 [lib/shading.md](lib/shading.md), 후처리는 [lib/screenPass.md](lib/screenPass.md)에 있다.
+
+- 툰, 외곽선, PBR처럼 여러 곳에 쓸 수 있는 셰이더는 콘텐츠마다 만들지 않고 공용 셰이더 엔진 `lib/shading/`에 두고 먼저 쓴다. 공용에 없는 새 스타일이 필요할 때만 `lib/shading/styles/<이름>/`에 더한다 (2026-11-29 사용자 요청). uniform 옵션으로 맞출 수 있으면 셰이더를 새로 쓰지 않는다.
+- 한 곳에만 맞는 효과(잔디, 비 같은)는 그 콘텐츠의 `shaders/`에 둔다. 이때도 공용 조각에 있는 계산(색 변환, 툰 단계, 인스턴싱 행렬)은 `#include <shading/<조각>>`으로 가져다 쓰고 다시 정의하지 않는다. 공용 셰이더를 다른 폴더로 복사하지 않는다. `src/lib/shading/shading.test.ts`가 저장소의 모든 GLSL을 검사한다.
+- 조각(`chunks/`)은 함수만 담는다. 스타일 재질의 uniform은 셰이더가 선언한 uniform과 같아야 한다 (테스트). 스타일마다 색공간을 밝힌다: 툰·외곽선은 sRGB를 그대로, PBR은 선형 RGB를 받아 ACES와 sRGB 변환을 한다.
+- 콘텐츠 셰이더의 보이는 값(색, 세기, 거리, 크기)은 GLSL `const`나 층의 상수로 두지 않고 튜닝 페이지로 밝혀 uniform으로 넘긴다. 층은 `update()`에서 매 프레임 옮기고, 지오메트리에 구운 값은 바뀔 때만 다시 만들며, 그럴 수 없으면 `apply: 'reload'`로 밝힌다. 공용 스타일 옵션에는 튜닝 배열을 공유 uniform(`Tuning.uniform(페이지, 키)`)으로 넘긴다.
+- 튜닝으로 옮겨도 기본값이 옛 상수와 같으면 화면은 그대로이므로 `updated`와 미리 보기를 고치지 않는다.
+- 편집기에서 재질을 바꾸게 하려면 공용 PBR 재질 슬롯(`pbrLookSlot`)과 튜닝 `material` 값(프리셋 목록 `materialPresets.ts`, 기본 `original`)을 쓴다. 같은 스타일 안에서만 바꾼다 (결정 C6).
+- 빛·하늘·안개 값은 콘텐츠의 튜닝이 넘긴다. 실행 틀은 튜닝을 모른다.
+- 화면 전체 후처리는 스크린 패스 모듈(`lib/shading/post/passes/<이름>/`)로 만들어 `ScreenPassChain`에 늘어놓는다 (2026-12-02 사용자 요청). 체인 순서와 들어가는 모듈은 콘텐츠 튜닝의 `post.chain`에 두고 편집기에서 바꾼다 (결정 C3).
+- 모듈은 성질(`needsDepth`, `warps`, `needsMipmaps`, `needsHdr`)을 정직하게 밝히고, 모듈 목록 `passes/modules.ts`에도 같게 적는다 (테스트). linear 모듈은 선형 RGB로 계산하고 입출력은 `screenRead`·`screenWrite`로만 한다. 알파는 가운데 픽셀 것을 그대로 낸다.
+- 모듈의 보이는 값은 모듈 폴더의 `params.ts`에 두고 쓰는 콘텐츠의 튜닝에 페이지로 넣는다.
+- 체인 본체(`chain.ts`, `screenPass.ts`, `fullscreen.ts`, `screenPass` 조각)를 고치면 `npm test` 전부를 돌리고, 체인을 쓰는 콘텐츠(초원, 메인 페이지, 홀로그램 들판)를 브라우저에서 본다. 공용 스타일을 바꾸면 그 스타일을 쓰는 곳을 모두 본다.
+- 공용 툰 스타일은 three.js 그림자 맵을 받지 않는다. 그림자가 필요한 곳은 내장 재질을 쓴다.
+
+## 캐릭터
+
+구조는 [lib/character.md](lib/character.md)에 있다.
+
+- 캐릭터는 구체 몸과 두 다리다. 다리는 몸 구의 위쪽에 붙고, 무릎은 몸 꼭대기 높이까지 솟으며, 발은 몸 양옆 바깥에 놓인다. 색은 노랑(sRGB #FCC812)이다 (2026-11-21 사용자 컨셉).
+- 다리는 엉덩이에서 발끝까지 하나로 이어진 스킨 메시이고, 관절에서 끊기거나 겹쳐 보이지 않는다. Blender 스크립트 `tools/blender/build_character.py`로 만들고 결과 리소스 `character`는 스크립트로 다시 만든다. glb만 손으로 고치지 않는다.
+- 기본 자세와 치수는 스크립트와 `lib/character/walker.ts`의 `LEG_REST`, `LEG`가 같아야 한다. 크기는 `CHARACTER_SCALE` 하나로 바꾸고, 새 거리 값에도 이 배율을 곱한다.
+- 움직임은 키프레임(`characterClips.ts`)으로 서기와 걷기를 나누고, 다리 관절은 IK가 풀어 발이 땅에 붙는다. 딛고 있는 발은 미끄러지지 않는다 (`walker.test.ts`).
+- 캐릭터 상태 코드는 뼈의 위치와 축만 계산하고 three.js를 쓰지 않는다.
+
+## 리소스
+
+구조는 [tools/assets.md](tools/assets.md), Cloudflare 쪽은 [tools/r2.md](tools/r2.md), 명령은 [assets/README.md](../assets/README.md)에 있다.
+
+- 로직(코드, 셰이더)은 git에, 리소스(그림, 모델, 영상, 소리, 원본)는 Cloudflare R2에 둔다 (2026-11-29 사용자 요청). 리소스 파일을 git에 넣지 않고, 바뀐 `assets/manifest.json`만 커밋한다. `tools/assets/repo.test.mjs`가 막는다.
+- 코드는 리소스를 `assetUrl('<이름>')`(글로 받은 이름은 `findAssetUrl`)로 부른다. `?url` 가져오기나 `new URL(…, import.meta.url)`로 번들에 넣지 않는다. 픽셀을 읽는 곳은 `crossOrigin = 'anonymous'`로 불러온다.
+- 공개 버킷 `gameblog-assets`에는 공개해도 되는 결과물만, `.blend`·원본 사진 같은 원본은 `--source`로 비공개 버킷 `gameblog-sources`에 올린다.
+- **고치는 동안에는 올리지 않는다** (2026-12-01 사용자 결정). 원래 저장소 폴더의 로컬 시험 자리 `.assets/local/<이름>.<확장자>`(사용자 PC에서는 `D:\AgentD\GameBlog\.assets\local\`)에 두거나 편집기 리소스 칸에서 바꿔 보고, 마음에 들면 `npm run assets:promote -- <이름>`으로 확정한다.
+- 작업 브랜치의 세션·서버가 쓰는 파일은 브랜치 자리 `.assets/local/@<브랜치>/`에 둔다 (결정 M12). 워크트리에 `.assets`를 링크로 걸지 않는다.
+- 확정·초안·`assets:add`는 작업 브랜치에서만 한다 (도구가 `main`에서 거절한다). 새 리소스는 `assets:draft`로 초안을 만들고 병합 전에 확정한다. 남은 초안은 테스트와 CI의 `assets:check`가 막는다.
+- 병합 전에 브랜치 자리에 확정 안 한 파일이 남아 `task:check`가 멈추면 사용자에게 확정할지 묻는다.
+- 버킷의 파일은 `npm run assets:gc`로만 지운다. 어느 커밋도 가리키지 않고 30일 지난 파일만, 목록을 먼저 보여 준 뒤 `--yes`로 지운다 (2026-12-01 사용자 결정, 결정 S5·E5). 이름은 바꾸지 않는다.
+- 리소스는 도구(`assets:add`, `assets:promote`)로만 올린다. 대시보드에서 올리면 `Cache-Control`이 붙지 않고 목록과 어긋난다.
+- 자주 바꾸는 값(색·밝기·크기)은 텍스처에 굽지 않고 튜닝이나 셰이더 값으로 둔다. 스크립트로 만드는 리소스는 `tools/assets/builders.mjs`에 등록한다.
+- **업로드 키는 저장소 밖에만 둔다** (2026-12-01 사용자 결정). 저장소에는 키 파일 경로를 적은 `r2-keys-path.local`만 두고, 키를 채팅·문서·코드에 쓰지 않으며 이름에 `VITE_`를 붙이지 않는다 (`tools/assets/secrets.test.mjs`). 클라우드 세션에는 키가 없어 리소스 확정은 로컬 세션에서 한다.
+- 공개 주소는 r2.dev 개발 주소다 (결정 S1). 도메인으로 옮기면 `baseUrl`과 `index.html`의 `preconnect`를 함께 바꾼다. 버킷 설정(CORS, 공개 주소, 토큰 범위)을 바꾸면 [tools/r2.md](tools/r2.md)의 "Cloudflare 설정"을 고친다.
+
+## 완료 조건
+
+- 바꾼 곳의 테스트(`npm run test:only <이름>`, 여러 곳이면 `npm test`)와 `npm run build`가 통과한다.
+- 렌더링이 바뀌면 브라우저에서 바뀐 장면을 보고, `window.__content.gl.getError()`가 0이며 콘솔 오류가 없는지 본다 ([engine/rendering.md](engine/rendering.md)의 "브라우저로 확인하는 방법"). 클라우드 세션은 화면을 볼 수 없으니 PR과 보고에 "로컬에서 화면 확인 필요"라고 적는다.
+- 동작이나 구조가 바뀌면 같은 변경에서 해당 문서를 고친다. 폴더 지도·명령·테스트 프로젝트가 바뀌면 [overview.md](overview.md)도 고친다.
+- 콘텐츠의 보이는 모습이나 놀이가 바뀌면 같은 변경에서 `contents.json`의 `updated`를 고친다. 보이는 모습이 바뀌면 메인 페이지 미리 보기 그림도 다시 찍어 확정한다 (2026-11-29 사용자 요청, [content/home.md](content/home.md)의 "미리 보기 최신화").

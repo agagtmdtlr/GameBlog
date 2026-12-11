@@ -1,5 +1,5 @@
 /**
- * 배치 조정 앱 (docs/analysis/layoutApp.md). 개발 서버 전용 두 번째 입구 `layout.html`.
+ * 배치 조정 앱 (docs/tools/layoutApp.md). 개발 서버 전용 두 번째 입구 `layout.html`.
  * `npm run layout -- <콘텐츠>`가 서버를 띄우고 주소창 없는 앱 창으로 연다.
  *
  * 왼쪽은 콘텐츠 등록부(`objects.ts`)가 만든 가벼운 장면, 오른쪽은 셰이더 편집기의 오브젝트 모드 패널(목록, W·E·R 손잡이, 자유 카메라, 실행 취소)이다.

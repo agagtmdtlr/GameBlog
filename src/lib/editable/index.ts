@@ -1,5 +1,5 @@
 /**
- * 편집 대상 등록부 (docs/analysis/tuningEditor.md). 콘텐츠가 화면에서 고를 수 있는 오브젝트를 밝히면,
+ * 편집 대상 등록부 (docs/tools/editor.md). 콘텐츠가 화면에서 고를 수 있는 오브젝트를 밝히면,
  * 편집기(`src/editor/`)가 콘텐츠를 모른 채 고르기·표시·목록을 한다. three.js·DOM에 의존하지 않는다 (캔버스는 타입만).
  *
  * ```ts

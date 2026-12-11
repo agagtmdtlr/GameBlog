@@ -1,0 +1,83 @@
+# 배치 조정 앱
+
+정적인 오브젝트의 배치(자리·돌림·크기)와 메인 카메라 구도를 콘텐츠 화면과 따로 된 앱 창에서 바꾸고, 콘텐츠의 배치 파일(`layout.json`)에 저절로 저장하는 개발 도구를 다룬다.
+
+- **기준:** main `e391414` (2026-12-11)
+- **규칙:** [rules.md](../rules.md)의 "구조"(가져오기 규칙)
+
+배치 파일과 스폰 구조는 [sceneObjects.md](../lib/sceneObjects.md), 패널(오브젝트 모드)은 [editor/objects.md](editor/objects.md), 메인 페이지 카메라 구도는 [home.md](../content/home.md)에 있다.
+
+## 쓰는 법
+
+```powershell
+npm run layout                         # 원래 폴더: 번호 메뉴로 새 작업·이어서·보기만 / 작업 워크트리 안: 미리 보기 자리(25180)로
+npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트리를 만들거나 찾아 그 서버로 (저장됨)
+npm run layout -- home --view          # 원래 폴더 서버(25173)로 보기 전용
+```
+
+- 콘텐츠 이름은 지금 `home`뿐이다. 안 주면 메뉴로 고른다 ([environments.md](../dev/environments.md) "고르기 메뉴"). `--no-open`은 주소만 알린다.
+- 서버는 `npm run edit`과 같은 실행기(`tools/dev/edit.mjs`의 `editTask`)가 띄우고 Ctrl+C로 끈다 ([editor.md](editor.md) "실행하기"). 이미 떠 있으면 그대로 쓰고, 띄우기 전에 최신 main을 받는다.
+- 주소는 `layout.html?content=<이름>`. 주소창 없는 앱 창(Edge, 없으면 Chrome의 `--app`)으로 열고, 둘 다 없으면 기본 브라우저다. 앱 창은 저장소 밖 `~/.gameblog/layout-app` 프로필이라 평소 탭·확장과 섞이지 않고 창 크기를 기억한다.
+
+**화면**
+
+- **작업 화면 (왼쪽 위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 구도 차례다.
+- **비율 띠 (왼쪽 아래, 높이 30%, 최소 150px):** 16:9 가로·폰 9:19.5·태블릿 4:3의 콘텐츠 카메라 구도를 같은 높이로 나란히 그린다 (`frames.ts`의 `RATIOS`·`stripCells`). 같은 구도 규칙을 비율마다 맞추므로 구도 값을 바꾸면 셋이 함께 바뀐다. 손에 든 카메라의 흔들림·확대는 넣지 않는다.
+- **패널 (오른쪽):** 편집기 오브젝트 모드 그대로다 (목록, 화면에서 고르기, `W`·`E`·`R`, `Shift` 맞춤, 자유 카메라, `F`, 실행 취소). 셰이더 탭의 "카메라 구도" 페이지로 메인 카메라 값도 바꾼다. 편집기 ⚙는 숨긴다.
+- **단추 (작업 화면 왼쪽 위):** **평면도**(놓이는 판을 법선 쪽에서 내려다봄, 등록부의 `plan()`), **안내선**(삼분할 점선·짧은 변 5% 안전 여백·가운데 ✕, 작업 화면은 콘텐츠 구도일 때만), **실제 보기**(콘텐츠 화면을 옆 창으로 열고 저장할 때마다 다시 불러옴, 편집기 `onSaved`).
+- **자동 저장:** 값이 바뀌고 0.5초 더 바뀌지 않으면 저장한다 (`installEditor(id, { autoSave: 500, placement: true })`). A/B 비교 중에는 하지 않는다.
+- **보기 전용:** 원래 폴더(main) 서버면 `/__tuning/info`의 `readOnly`가 참이고 화면 위에 붉은 표시를 띄운다 (저장은 서버가 거절, [workflow.md](../dev/workflow.md) M9).
+
+## 구조·파일
+
+| 자리 | 하는 일 |
+|---|---|
+| `layout.html` | 개발 서버 전용 두 번째 입구. 빌드 입구는 `index.html`뿐이라 배포에 들지 않는다 |
+| `src/layout/main.ts` | 등록부를 불러 장면을 만들고, 주소에 `edit`·`mode=objects`를 넣어 편집기를 연다. 단추 줄, 실제 보기 주소(`REAL_VIEWS`), 보기 전용 표시 |
+| `src/layout/contents.ts` | 이름 → 등록부 `objects.ts` 불러오기 (`LAYOUT_CONTENTS`) |
+| `src/layout/graphics/layoutView.ts` | 작업 화면·비율 띠 렌더러, 안내선 겹판, 평면도, 편집 장면 올리기 |
+| `src/layout/frames.ts` | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) |
+| `src/layout/layout.css` | 화면 배치 |
+| `tools/dev/layout.mjs` | 실행기: 앱 창 브라우저 고르기(`appBrowser`), 인자(`appArgs`), 프로필(`appProfile`) |
+| `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면, 구도, 튜닝 따라가기 |
+| `src/content/home/handheld/graphics/deskScene.ts` | 책상 장면 (게임기 보기와 앱이 함께 쓴다) |
+
+**등록부 (`objects.ts`):** 콘텐츠마다 하나, 앱은 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(창 제목), `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 비율별 구도 `frame(aspect)`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `resize`, `follow`, `dispose`)을 낸다.
+
+**가벼운 그리기:** 빛·그림자·후처리·텍스처 없이 `MeshToonMaterial` 단색과 공용 외곽선으로 그린다. 소품은 색을 서로 달리하고, 게임기·시계 같은 기준 모양은 회색, 책상은 옅은 베이지다. 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다. 장면은 게임기 보기와 같은 함수(`createDeskScene`)라 자리·모양이 같다.
+
+테스트: `src/layout/frames.test.ts`, `tools/dev/layout.test.mjs`·`menu.test.mjs`, `tools/tuning/save.test.mjs`(`readOnly`), `src/layers.test.ts`, `sceneObjects.test.ts`·`handheld.test.ts`(앱 콘텐츠 목록, `placement` 페이지).
+
+## 새 콘텐츠를 붙이는 절차
+
+1. 그 콘텐츠를 배치 파일 구조로 옮긴다 ([sceneObjects.md](../lib/sceneObjects.md) "새 콘텐츠를 붙이는 절차").
+2. 장면 만들기를 보기 코드에서 떼어 보기와 등록부가 함께 쓰게 한다 (메인 페이지 `deskScene.ts`).
+3. 콘텐츠의 `graphics/objects.ts`에 위 셋을 둔다.
+4. `lib/sceneObjects`의 `LAYOUT_APP_CONTENTS`와 `src/layout/contents.ts`의 `LAYOUT_CONTENTS`에 id를(타입이 둘을 같게 묶는다), `src/layout/main.ts`의 `REAL_VIEWS`에 실제 보기 주소를 더한다. 그때부터 실제 화면 편집기에서는 그 콘텐츠의 배치가 꺼진다 (L8). `layers.test.ts`가 그 파일을 받는지 본다.
+
+## 함정·한계
+
+- 앱(`src/layout/`)은 `lib/`, 편집기, 콘텐츠 등록부(`…/objects.ts`)만 가져오고 아무도 앱을 가져오지 않는다. three.js는 `src/layout/graphics/`에서만.
+- 저장 경로는 편집기와 같아 이미 있는 `layout.json`만 고쳐 쓴다.
+- 실제 보기는 `window.open` 팝업이다. 팝업을 같은 탭으로 여는 브라우저에서는 옆 창이 따로 뜨지 않는다.
+
+## 결정
+
+2026-12-09 사용자가 확정했다. 까닭: 개발 서버 띄우기 → 고치기 → 확인 → 저장이 번거롭고, 배치 조정의 목적은 셰이딩이 아니라 레이아웃·구도 관리다.
+
+| 번호 | 결정 (날짜) |
+|---|---|
+| L1 | 공용 모듈은 `src/lib/sceneObjects/` (엔진 코어가 아니라 `lib/`: 엔진 없는 메인 페이지도 쓴다) (2026-12-09) |
+| L2 | 배치 파일은 콘텐츠 폴더의 `layout.json` (2026-12-09) |
+| L3 | 앱은 같은 저장소의 두 번째 입구(`layout.html`) + Edge `--app` 창. 필요해지면 Electron으로 감싼다 (2026-12-09) |
+| L4 | 재질 값은 튜닝(`tuning.json`)에 남긴다. 배치 파일은 재질 슬롯 이름만 가리킨다 (2026-12-09) |
+| L5 | 메인 카메라는 구도 규칙(`layout.json`의 `camera`) + 지금 비율 맞춤 계산 (2026-12-09) |
+| L6 | 엔진은 배치 구조를 모르고, 씬이 스폰 결과를 그리기 목록에 넣는다 (2026-12-09) |
+| L7 | 앱은 콘텐츠 중 등록부 `objects.ts`만 가져온다. `layers.test.ts`로 강제 (2026-12-09) |
+| L8 | 앱에 올라간 콘텐츠는 실제 화면 편집기에서 재질만 바꾼다. 앱에 없는 콘텐츠는 올리기 전까지 편집기에서 배치한다 (2026-12-09 사용자 결정 "앱에 있는 콘텐츠만 끄기") |
+
+같은 날 사용자 결정: 앱 그리기는 단색 툰, 화면은 큰 작업 화면 + 아래 비율 띠.
+
+## 남은 일
+
+- 앱에 올라간 콘텐츠는 메인 페이지뿐이다. 다른 콘텐츠에 정적인 오브젝트 배치가 생기면 위 절차로 붙인다.

@@ -2,7 +2,7 @@ import { assetEntryOf, usedAssetIds } from '../lib/assets/assetUrl';
 import { fetchAssetStatus, type AssetStatusResponse, type LocalAssetStatus } from '../lib/assets/devBadge';
 
 /**
- * 편집기의 "리소스" 칸 (개발 서버에서만, docs/analysis/assets.md).
+ * 편집기의 "리소스" 칸 (개발 서버에서만, docs/tools/assets.md).
  * 이 콘텐츠가 부른 리소스를 보여 주고, 파일을 골라·끌어다 놓아 로컬 시험 자리(`.assets/local/`)에서 바꿔 보고,
  * 되돌리고, 확정(R2에 올리고 목록 고치기)한다. 확정은 작업 브랜치에서만 된다.
  */

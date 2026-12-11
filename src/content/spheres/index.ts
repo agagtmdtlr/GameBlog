@@ -11,7 +11,7 @@ import { buildSphereField } from './objects/sphereField';
 import { SPHERES_TUNING, TUNED } from './tuning';
 
 /**
- * 수십만 개의 구와 여러 모양이 떠 있는 공간을 자유롭게 날아다니는 씬 (docs/analysis/spheres.md).
+ * 수십만 개의 구와 여러 모양이 떠 있는 공간을 자유롭게 날아다니는 씬 (docs/content/spheres.md).
  * 구·정육면체·토러스·원뿔·원기둥·팔면체·토러스 매듭이 성운처럼 뭉친 무리와 흩어진 것으로 놓이고, 도형은 제 축으로 천천히 돈다.
  * 카메라 시야 절두체 밖의 개체는 격자 칸 단위로 걸러 그리지 않는다.
  */

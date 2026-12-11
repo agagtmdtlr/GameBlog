@@ -13,7 +13,7 @@ import { HOLO_PASS_OPTIONS, HOLO_TUNING, TUNED } from './tuning';
 import { TUNED as FIELD_TUNED } from '../tuning';
 
 /**
- * 홀로그램 들판 (docs/analysis/spheres.md "홀로그램 들판"): 구체 들판의 배치(수십만 개 구·도형, 컬링)를 그대로 쓰고,
+ * 홀로그램 들판 (docs/content/spheres.md "홀로그램 들판"): 구체 들판의 배치(수십만 개 구·도형, 컬링)를 그대로 쓰고,
  * 모든 개체를 녹은 호일 같은 무지개빛 크롬으로 바꾼 씬. 검은 우주에 떠 있고, 반짝이는 점마다 렌즈 플레어(스크린 패스)가 붙는다.
  */
 export const holoContent: ContentDefinition = {

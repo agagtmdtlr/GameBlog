@@ -1,4 +1,4 @@
-// 세션별 로컬 기록 (docs/analysis/gitFlow.md "세션별 로컬 기록", M7·M11).
+// 세션별 로컬 기록 (docs/dev/workflow.md "세션별 로컬 기록", M7·M11).
 // 원래 폴더에서 읽히는 버전 파일(지금은 .claude/launch.json)을 세션이 직접 고치지 않고,
 // <git 공용 폴더>/gameblog/overlay/<브랜치>/<대상>.json에 적는다. 쓰는 쪽은 그 브랜치 세션 하나다.
 //   run      이 세션 실행에만 쓰는 값. 실행기가 인자로 기록을 찾아 겹쳐 쓴다. 병합 때 버린다

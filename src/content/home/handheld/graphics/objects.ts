@@ -7,7 +7,7 @@ import { deskGroup } from './deskObjects';
 import { createDeskScene, type DeskScene } from './deskScene';
 
 /**
- * 배치 앱(`src/layout/`, docs/analysis/layoutApp.md)이 가져오는 메인 페이지 등록부. 앱은 콘텐츠 중 이 파일만 가져온다 (결정 L7).
+ * 배치 앱(`src/layout/`, docs/tools/layoutApp.md)이 가져오는 메인 페이지 등록부. 앱은 콘텐츠 중 이 파일만 가져온다 (결정 L7).
  *
  * 게임기 보기와 같은 책상 장면(`deskScene.ts`)을 만들되 가볍게 그린다: 빛·그림자·후처리·텍스처 없이 단색 툰과 외곽선이고,
  * 소품마다 색을 달리해 겹침을 읽기 쉽게 한다 (게임기·책상·시계는 옅은 회색 기준 모양). 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다.

@@ -1,5 +1,5 @@
 /**
- * 길잡이 모듈 "링크 지도" (docs/analysis/home.md, docs/analysis/contentRuntime.md 단계 6): 다른 콘텐츠로 가는 링크 목록.
+ * 길잡이 모듈 "링크 지도" (docs/content/home.md, docs/engine/architecture.md 단계 6): 다른 콘텐츠로 가는 링크 목록.
  * 콘텐츠를 가져오지 않고 id와 주소로만 가리킨다. 원본은 메인 페이지의 `src/content/home/contents.json`이고,
  * 여기서 모양을 검사해 쓰기 좋은 꼴로 바꾼다. DOM 없이 계산하므로 테스트할 수 있다.
  *

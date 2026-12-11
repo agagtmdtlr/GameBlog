@@ -1,6 +1,6 @@
 /**
  * 공용 셰이더 엔진. 게임·씬마다 셰이더를 따로 만들지 않고 여기 있는 스타일과 조각을 먼저 쓴다.
- * 새 스타일이 필요하면 `styles/<이름>/`에 더하고 `SHADING_STYLES`에 올린다 (docs/rules/shading.md).
+ * 새 스타일이 필요하면 `styles/<이름>/`에 더하고 `SHADING_STYLES`에 올린다 (docs/rules.md).
  */
 import { OUTLINE_FRAGMENT_SHADER, OUTLINE_VERTEX_SHADER } from './styles/outline/outlineMaterial';
 import { PBR_FRAGMENT_SHADER, PBR_VERTEX_SHADER } from './styles/pbr/pbrMaterial';

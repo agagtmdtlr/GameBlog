@@ -1,4 +1,4 @@
-// 개발 서버에서만 튜닝 저장 경로(/__tuning/save, /__tuning/info)를 연다 (docs/analysis/tuningEditor.md).
+// 개발 서버에서만 튜닝 저장 경로(/__tuning/save, /__tuning/info)를 연다 (docs/tools/editor.md).
 // 편집기가 막 저장한 tuning.json은 HMR을 건너뛴다. 브라우저에는 이미 그 값이 있고, 페이지를 다시 불러오면 편집 상태를 잃는다.
 import { resolve } from 'node:path';
 import { currentBranch } from '../assets/paths.mjs';

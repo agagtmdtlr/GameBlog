@@ -1,0 +1,85 @@
+# 프로젝트 개요
+
+무엇을 만드는지, 무엇으로 만드는지, 어디에 무엇이 있는지 적는 지도다. 기능별 세부는 [README.md](README.md) 색인의 문서에 있다.
+
+- **기준:** main `e391414` (2026-12-11)
+- **공개 사이트:** <https://agagtmdtlr.github.io/GameBlog/>
+- **관리:** 폴더 지도, 명령, 테스트 프로젝트, 공용 한계가 바뀌면 같은 변경에서 고친다. 콘텐츠 하나의 세부는 그 콘텐츠 문서에만 적는다.
+
+## 컨셉
+
+그래픽스 작업을 글이 아니라 직접 플레이하는 공간으로 보여 주는 개인 사이트다 ([rules.md](rules.md)의 "컨셉").
+
+- **메인 페이지:** 책상 위 휴대용 게임기와 CRT 모니터에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
+- **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
+- **새 콘텐츠:** 씬이든 게임이든 실행 틀 위의 콘텐츠 하나로 더한다 ([engine/architecture.md](engine/architecture.md)).
+- **지원 환경:** PC 브라우저 우선, 모바일은 터치 ([engine/input.md](engine/input.md)). WebGL2가 없으면 안내 화면.
+
+## 기술 구성
+
+| 항목 | 내용 |
+|---|---|
+| 그래픽스 | three.js(WebGL2), 셰이더는 직접 작성 ([engine/rendering.md](engine/rendering.md)). 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading.md](lib/shading.md), [lib/screenPass.md](lib/screenPass.md)) |
+| 개발 도구 | TypeScript, Vite, Vitest. 편집기 패널은 three.js 패키지의 lil-gui |
+| 리소스 | 그림·모델·영상은 git이 아니라 Cloudflare R2에 두고 `assets/manifest.json`으로 부른다 ([tools/assets.md](tools/assets.md)) |
+| 기록 | 이 기기의 IndexedDB ([lib/save.md](lib/save.md)) |
+| 배포 | `main`에 반영되면 GitHub Actions(`deploy.yml`)가 검사·빌드 뒤 GitHub Pages에 올린다. 클라우드 PR은 `pr.yml`이 검사·병합·배포한다 ([dev/cloud.md](dev/cloud.md)) |
+
+## 명령
+
+어느 환경에서 무엇을 하는지(포트, 저장 여부, 배포)는 [dev/environments.md](dev/environments.md)에 있다.
+
+```bash
+npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
+npm run edit                    # 번호 메뉴로 콘텐츠·작업 자리를 골라 서버(25173)와 편집기를 한 번에
+npm run layout                  # 배치 조정 앱 창 (자리·카메라 구도, 자동 저장)
+npm test                        # 테스트 전부
+npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
+npm run build                   # 타입 검사 뒤 dist/ 생성
+npm run preview                 # 빌드 결과 미리 보기 (4173)
+npm run assets:status           # 로컬 시험 자리에서 고치는 리소스
+npm run assets:promote -- <이름> # 고친 리소스를 R2에 올리고 목록에 적기 (작업 브랜치에서)
+npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/workflow.md)
+```
+
+## 폴더 지도
+
+| 자리 | 내용 |
+|---|---|
+| `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다(없으면 메인 페이지). 개발 서버에서는 편집기를 붙인다 |
+| `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
+| `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`. 등록부 `index.ts` |
+| `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `profiler/`, `culling/`, `assets/`, `save/`, `storage/`, `ransomText/`, `character/`, `camera/`, `physics/`, `math/`, `tv/`, `linkMap/`, `contentFrame/` |
+| `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
+| `src/layout/`, `layout.html` | 배치 조정 앱, 개발 전용 ([tools/layoutApp.md](tools/layoutApp.md)) |
+| `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
+| `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
+| `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅), `dev/`(edit·layout 메뉴, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/` |
+| `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr` ([dev/workflow.md](dev/workflow.md), [dev/cloud.md](dev/cloud.md)) |
+| `docs/` | 문서. [README.md](README.md) 색인부터 본다 |
+
+## 테스트
+
+콘텐츠는 서로 독립이라 테스트를 Vitest 프로젝트로 나눠 바꾼 곳만 돌릴 수 있다 (2026-11-28 사용자 결정, `vite.config.ts`의 `test.projects`). 로컬 흐름에서는 `npm run task:check`가 바꾼 파일로 돌릴 프로젝트를 고른다.
+
+| 프로젝트 | 테스트 파일 | 돌리기 |
+|---|---|---|
+| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
+| `shared` | 콘텐츠·`layers`·`repo`·`gitflow`를 뺀 나머지: `runtime/`, `lib/`, `editor/`, `layout/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
+| `gitflow` | `tools/git/**/*.test.mjs` (임시 저장소에서 git을 많이 돌려 느리다) | `npm run test:only gitflow` |
+| `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
+| `repo` | `tools/assets/repo.test.mjs`(git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs`(문서 색인·크기·링크·절 참조) | `test:only`가 늘 함께 돌린다 |
+
+- 콘텐츠 프로젝트는 `tools/test/projects.mjs`가 `src/content/`의 폴더에서 만든다. 콘텐츠 폴더를 더하면 프로젝트도 저절로 생긴다.
+- `test:only`는 모르는 이름을 받으면 목록을 보여 주고 실패한다.
+- 렌더러, 입력, UI, `runtime/app.ts`, 그래픽 등록(`graphics/`)은 단위 테스트가 없다. 렌더링이 바뀌면 브라우저로 본다 ([rules.md](rules.md)의 "완료 조건").
+
+## 공용 한계
+
+콘텐츠 하나의 한계는 그 콘텐츠 문서에 있다.
+
+| 항목 | 내용 |
+|---|---|
+| 모바일 | 실제 기기 성능, 내장 그래픽의 60fps는 재지 않았다 |
+| 리소스 주소 | R2의 r2.dev 개발 주소라 요청 수 제한이 있고 CDN 캐시를 거치지 않는다 ([tools/r2.md](tools/r2.md)) |
+| 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, 실제 터치 기기의 조작감, WebGL2 미지원 안내 화면 |

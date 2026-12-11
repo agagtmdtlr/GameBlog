@@ -1,5 +1,5 @@
 /**
- * 기준 자리 옮기기 계산 (docs/analysis/tuningEditor.md). 판 위에 놓인 오브젝트의 값 `[x, y, turn, scale]`을
+ * 기준 자리 옮기기 계산 (docs/tools/editor.md). 판 위에 놓인 오브젝트의 값 `[x, y, turn, scale]`을
  * 화면에서 끈 만큼 바꾼다. 판은 놓이는 공간 → 월드 행렬(열 우선 16개)이고, 판 좌표의 z = 0 면이 놓이는 면이다.
  * three.js·DOM 없이 수만 다룬다.
  */

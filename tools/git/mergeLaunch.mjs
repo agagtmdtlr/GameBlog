@@ -1,4 +1,4 @@
-// .claude/launch.json 병합 드라이버 (docs/analysis/gitFlow.md, M10).
+// .claude/launch.json 병합 드라이버 (docs/dev/workflow.md, M10).
 // 여러 브랜치가 미리 보기 항목을 반영(promote)하면 configurations 배열 한 곳에 붙어 줄 병합이 충돌한다.
 // 항목 이름(name)별로 3방향 병합해, 같은 이름을 서로 다르게 바꾼 경우만 충돌로 남긴다.
 // 등록: .gitattributes의 `.claude/launch.json merge=launch-config`와 tools/git/setup.mjs가 넣는 git 설정.

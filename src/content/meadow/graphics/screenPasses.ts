@@ -2,8 +2,8 @@ import { ScreenPassList, standalonePassFactories, type ScreenPass } from '../../
 import { MEADOW_PASS_OPTIONS, MEADOW_TUNING, TUNED } from '../tuning';
 
 /**
- * 초원 화면의 스크린 패스 (docs/analysis/screenPass.md): 처음 순서는 캠코더 렌즈 왜곡 → 젖은 렌즈(흐림, 빗방울) → 필름 룩(그레인·주사선·비네트·바랜 색).
- * 순서와 들어가는 모듈은 튜닝 `post.chain`이 정하고(docs/analysis/tuningEditor.md), 모듈 값은 페이지 `lensDistortion`, `wetLens`, `filmLook`을 매 프레임 읽는다.
+ * 초원 화면의 스크린 패스 (docs/lib/screenPass.md): 처음 순서는 캠코더 렌즈 왜곡 → 젖은 렌즈(흐림, 빗방울) → 필름 룩(그레인·주사선·비네트·바랜 색).
+ * 순서와 들어가는 모듈은 튜닝 `post.chain`이 정하고(docs/tools/editor.md), 모듈 값은 페이지 `lensDistortion`, `wetLens`, `filmLook`을 매 프레임 읽는다.
  * HUD는 이 뒤에 `CamcorderLayer`(overlay)가 덮는다. 모듈은 `Graphics.setScreenPasses`로 엔진에 맡기므로 엔진이 지운다.
  */
 export class MeadowScreenPasses {

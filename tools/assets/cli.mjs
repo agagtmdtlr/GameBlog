@@ -1,4 +1,4 @@
-// 리소스 명령: npm run assets:<명령>. 사용법은 assets/README.md, 구조는 docs/analysis/assets.md에 있다.
+// 리소스 명령: npm run assets:<명령>. 사용법은 assets/README.md, 구조는 docs/tools/assets.md에 있다.
 // 리소스 폴더(.assets/: 캐시, 로컬 시험 자리 local/, 꺼낸 원본 sources/)는 원래 저장소 폴더의 것 하나를 함께 쓴다 (paths.mjs).
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

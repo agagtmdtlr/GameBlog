@@ -51,7 +51,7 @@ export interface ProfileStats {
 }
 
 /**
- * 공용 프로파일러 (docs/analysis/profiler.md). 실행 틀(`runtime/app.ts`)이 프레임마다 `beginFrame`·`beginGpu`·`endGpu`·`endFrame`을 부르고,
+ * 공용 프로파일러 (docs/lib/profiler.md). 실행 틀(`runtime/app.ts`)이 프레임마다 `beginFrame`·`beginGpu`·`endGpu`·`endFrame`을 부르고,
  * 프레임 표시(`frameCounter.ts`)가 간격마다 `collect`로 모은 값을 꺼낸다. 다른 곳은 `latestProfile()`로 읽는다.
  * CPU 시간은 늘 잰다(`performance.now` 두 번). GPU 시간·그리기 호출·CPU 부담은 `enable()`을 불러야 잰다 (배포 사이트 기본은 끔).
  */

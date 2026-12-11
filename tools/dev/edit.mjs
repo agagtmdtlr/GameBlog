@@ -1,5 +1,5 @@
 // 편집기 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--view] [--no-open]
-// (docs/analysis/tuningEditor.md "실행하기", docs/analysis/environments.md)
+// (docs/tools/editor.md "실행하기", docs/dev/environments.md)
 // 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 ① 콘텐츠 ② 작업 자리(원래 폴더에서 --topic·--view가 없을 때)를 고른다.
 // 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 브라우저에 콘텐츠 편집기 주소(`?content=<id>&edit`)를 연다.
 //   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 tuning.json에.

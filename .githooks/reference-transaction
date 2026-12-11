@@ -1,5 +1,5 @@
 #!/bin/sh
-# main 브랜치는 랜딩 에이전트(npm run task:enqueue)만 움직인다 (docs/analysis/gitFlow.md "훅").
+# main 브랜치는 랜딩 에이전트(npm run task:enqueue)만 움직인다 (docs/dev/workflow.md "훅").
 # 에이전트는 잠금을 쥔 채 GAMEBLOG_LAND=1로 git을 부른다. 그 밖에서 refs/heads/main을 바꾸면(커밋·병합·리셋·pull) 거절한다.
 # 켜기: node tools/git/setup.mjs (core.hooksPath=.githooks). 원격 추적 가지(refs/remotes/origin/main)는 막지 않는다.
 [ "$1" = prepared ] || exit 0

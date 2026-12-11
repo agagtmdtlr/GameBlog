@@ -26,7 +26,7 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 지금 콘텐츠는 모두 엔진(`runtime/`) 위에서 돌아가는 **씬**(3D 공간)입니다. 엔진이 실시간 루프, 입력, 렌더러를 맡고, 씬은 자기 월드와 그래픽을 등록합니다. 콘텐츠마다 자기 폴더에 있고 서로를 모르기 때문에, 새 콘텐츠는 폴더를 하나 만들고 목록에 등록하는 것으로 더해집니다.
 
-엔진(실행 틀)은 고리·시계·놀이 상태·원시 입력만 갖고, 걷기·나는 조작과 시작·멈춤 화면은 콘텐츠가 고르는 모듈입니다. 플레이 방식과 상관없이 모든 콘텐츠(메인 페이지 포함)는 실행 틀 하나 위에 조작·상호작용·시뮬레이션·길잡이 모듈을 조합해 만듭니다 (2026-12-10에 옮김, 결정과 남은 일은 [docs/analysis/contentRuntime.md](docs/analysis/contentRuntime.md)). 엔진을 쓰지 않던 미니 게임 계층(`?game=`)은 걷었습니다.
+엔진(실행 틀)은 고리·시계·놀이 상태·원시 입력만 갖고, 걷기·나는 조작과 시작·멈춤 화면은 콘텐츠가 고르는 모듈입니다. 플레이 방식과 상관없이 모든 콘텐츠(메인 페이지 포함)는 실행 틀 하나 위에 조작·상호작용·시뮬레이션·길잡이 모듈을 조합해 만듭니다 (2026-12-10에 옮김, 결정과 남은 일은 [docs/engine/architecture.md](docs/engine/architecture.md)). 엔진을 쓰지 않던 미니 게임 계층(`?game=`)은 걷었습니다.
 
 ```mermaid
 flowchart LR
@@ -54,9 +54,9 @@ flowchart LR
 | `src/layout/` | 개발 전용 배치 조정 앱 (`npm run layout`, 배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 분석 |
 
-**씬 더하기:** `src/content/<씬>/index.ts`에 `ContentDefinition`을 만들고, `src/content/index.ts`의 `CONTENT_LOADERS`에 더한 뒤, `src/content/home/contents.json`에 콘텐츠 항목(`"open": { "content": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/analysis/architecture.md](docs/analysis/architecture.md)와 [docs/analysis/home.md](docs/analysis/home.md)에 있습니다.
+**씬 더하기:** `src/content/<씬>/index.ts`에 `ContentDefinition`을 만들고, `src/content/index.ts`의 `CONTENT_LOADERS`에 더한 뒤, `src/content/home/contents.json`에 콘텐츠 항목(`"open": { "content": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/engine/architecture.md](docs/engine/architecture.md)와 [docs/content/home.md](docs/content/home.md)에 있습니다.
 
-**셰이더 더하기:** 콘텐츠마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules/shading.md](docs/rules/shading.md), 구조와 새 스타일 추가 절차는 [docs/analysis/shading.md](docs/analysis/shading.md)에 있습니다.
+**셰이더 더하기:** 콘텐츠마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules.md](docs/rules.md), 구조와 새 스타일 추가 절차는 [docs/lib/shading.md](docs/lib/shading.md)에 있습니다.
 
 ## 리소스: Cloudflare R2
 
@@ -83,7 +83,7 @@ flowchart LR
 
 R2 업로드 키는 저장소 주인의 로컬 PC에서 저장소 밖에만 두므로, 확정(업로드)은 그 PC의 로컬 세션에서만 합니다. 클라우드 세션과 배포 CI는 키 없이 목록만 보고 검사·빌드합니다. 확정하지 않은 파일이 남았거나 리소스 파일이 git에 들어가면 검사가 멈춥니다.
 
-명령과 자세한 내용: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
+명령과 자세한 내용: [assets/README.md](assets/README.md), [docs/tools/assets.md](docs/tools/assets.md), [docs/tools/r2.md](docs/tools/r2.md).
 
 ## 로컬 편집 환경
 
@@ -98,7 +98,7 @@ R2 업로드 키는 저장소 주인의 로컬 PC에서 저장소 밖에만 두�
 - 저장은 작업 워크트리의 서버에서만 됩니다. 원래 폴더(`main`)의 서버는 보기 전용입니다.
 - 저장된 파일은 다른 변경처럼 커밋해서 병합 대기열로 반영합니다.
 
-포트와 환경별 정리: [docs/analysis/environments.md](docs/analysis/environments.md).
+포트와 환경별 정리: [docs/dev/environments.md](docs/dev/environments.md).
 
 ## 에이전트 병렬 작업과 병합
 
@@ -133,7 +133,7 @@ flowchart TB
 
 **클라우드 세션:** 로컬 워크트리·대기열·R2 키가 없으므로 `npm run task:*`는 바로 멈추고 PR 절차를 알립니다. 세션은 `claude/<주제>` 브랜치에 바꾼 파일만 커밋해 push하고 PR을 엽니다. PR 워크플로(`.github/workflows/pr.yml`)가 배포와 같은 검사(리소스 검사, 테스트, 빌드)를 돌리고, 통과하면 이 저장소의 `claude/` 브랜치에서 온 초안 아닌 PR만 병합한 뒤 배포를 부릅니다. 리소스 확정과 미리 보기 그림 다시 찍기는 로컬 세션에서 합니다.
 
-전체 절차: [CLAUDE.md](CLAUDE.md), [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md), 클라우드는 [docs/analysis/gitFlow/cloud.md](docs/analysis/gitFlow/cloud.md).
+전체 절차: [CLAUDE.md](CLAUDE.md), [docs/dev/workflow.md](docs/dev/workflow.md), 클라우드는 [docs/dev/cloud.md](docs/dev/cloud.md).
 
 ## 시작하기
 
@@ -146,14 +146,14 @@ Node.js 24(배포 워크플로와 같은 버전)에서 확인했습니다.
 | `npm test` | 단위 테스트 전부 (Vitest) |
 | `npm run build` | 타입 검사 후 `dist/`에 빌드 |
 
-주소에 아무것도 붙이지 않으면 메인 페이지가 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?content=<id>`를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)에 있습니다.
+주소에 아무것도 붙이지 않으면 메인 페이지가 열립니다. 콘텐츠를 바로 열려면 주소 뒤에 `?content=<id>`를 붙입니다. 폴더별 테스트, 리소스 같은 다른 명령은 [docs/overview.md](docs/overview.md)에 있습니다.
 
 ## 문서
 
 | 문서 | 내용 |
 |---|---|
-| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트 |
-| [docs/README.md](docs/README.md) | 기능별 규칙(`rules/`)과 구조 분석(`analysis/`) 색인 |
+| [docs/overview.md](docs/overview.md) | 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트 |
+| [docs/README.md](docs/README.md) | 문서 색인: 규칙(`rules.md`), 개발 흐름(`dev/`), 엔진(`engine/`), 공용 모듈(`lib/`), 도구(`tools/`), 콘텐츠(`content/`) |
 | [CLAUDE.md](CLAUDE.md) | 작업 전 문서 확인 절차, 작업 흐름, 콘텐츠·리소스 규칙 |
 
 기능을 고치기 전에 `docs/README.md`에서 그 기능의 규칙과 분석 문서를 먼저 확인해 주세요.

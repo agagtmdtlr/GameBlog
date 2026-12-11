@@ -1,4 +1,4 @@
-// 실행기 고르기 메뉴 (npm run edit / npm run layout을 콘텐츠 이름 없이 돌릴 때, docs/analysis/environments.md)
+// 실행기 고르기 메뉴 (npm run edit / npm run layout을 콘텐츠 이름 없이 돌릴 때, docs/dev/environments.md)
 // ① 콘텐츠 ② 작업 자리(새 작업 / 있는 워크트리 이어서 / 보기만)를 터미널 번호로 고른다.
 // 목록 만들기는 순수 함수, 묻기는 `askChoice`(readline)만 한다.
 import { execFileSync } from 'node:child_process';

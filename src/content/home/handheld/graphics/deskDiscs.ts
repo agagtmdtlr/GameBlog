@@ -373,7 +373,7 @@ function drawDataSide(size: number): HTMLCanvasElement {
 /**
  * 라벨·표지 캔버스를 사진으로 다시 칠한다 (텍스처는 그대로 두고 `needsUpdate`만 켠다). 못 불러오면 그린 그림을 둔다.
  * 캔버스는 정사각이고 면 비율대로 늘어나 입혀지므로, 면 비율로 잘라 둔 사진을 캔버스에 꽉 채워 그린다.
- * R2는 다른 출처라 픽셀을 캔버스에 그리려면 `crossOrigin`이 있어야 한다 (rules/assets.md).
+ * R2는 다른 출처라 픽셀을 캔버스에 그리려면 `crossOrigin`이 있어야 한다 (docs/rules.md "리소스").
  */
 function paintPhoto(texture: CanvasTexture, photo: DiscPhoto | CasePhoto): Promise<void> {
   const image = new Image();
