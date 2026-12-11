@@ -12,6 +12,7 @@ import { createDeskKeyboard, keyboardSize, type DeskKeyboard } from './deskKeybo
 import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
 import { createDeskMat, DESK_MAT, type DeskMat } from './deskMat';
 import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
+import { createDeskMouse, type DeskMouse } from './deskMouse';
 import { placeOnDesk } from './deskPlacement';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 
@@ -25,6 +26,7 @@ export type DeskObject =
   | { readonly kind: 'handheld'; readonly prop: DeskGroupProp }
   | { readonly kind: 'magazine'; readonly prop: DeskMagazine }
   | { readonly kind: 'keyboard'; readonly prop: DeskKeyboard }
+  | { readonly kind: 'mouse'; readonly prop: DeskMouse }
   | { readonly kind: 'discs'; readonly prop: DeskDiscs }
   | { readonly kind: 'earphones'; readonly prop: DeskEarphones }
   | { readonly kind: 'clock'; readonly prop: DeskClock }
@@ -39,6 +41,7 @@ export interface DeskProps {
   handheld: DeskGroupProp;
   magazine: DeskMagazine;
   keyboard: DeskKeyboard;
+  mouse: DeskMouse;
   discs: DeskDiscs;
   earphones: DeskEarphones;
   clock: DeskClock;
@@ -113,6 +116,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } }), placeHandheld),
     magazine: kind('magazine', () => ({ kind: 'magazine', prop: createDeskMagazine(title) })),
     keyboard: kind('keyboard', () => ({ kind: 'keyboard', prop: createDeskKeyboard() }), placeKeyboard),
+    mouse: kind('mouse', () => ({ kind: 'mouse', prop: createDeskMouse() })),
     discs: kind('discs', () => ({ kind: 'discs', prop: createDeskDiscs(floorZ) }), placeDiscs),
     earphones: kind('earphones', () => ({ kind: 'earphones', prop: createDeskEarphones() })),
     clock: kind('clock', () => ({ kind: 'clock', prop: createDeskClock(floorZ) })),
