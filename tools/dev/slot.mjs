@@ -40,7 +40,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     // 어느 브랜치 화면인지 먼저 찍는다: 자리를 넘겨받은 뒤 옛 주인이 띄우면 여기서 알 수 있다.
     console.log(`preview: ${plan.branch} (${plan.cwd}) → http://localhost:${plan.port}/`);
     const child = spawn(plan.command, plan.args, { cwd: plan.cwd, env: plan.env, stdio: 'inherit' });
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(signal, () => child.kill(signal === 'SIGBREAK' ? 'SIGTERM' : signal));
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(signal, () => child.kill(signal === 'SIGINT' ? signal : 'SIGTERM'));
     child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
   } catch (error) {
     console.error(error instanceof SlotError ? error.message : error);

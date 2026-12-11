@@ -95,6 +95,7 @@ Tools that attach only to the dev server: you adjust values while watching the s
 | `npm run layout` | Object position, rotation and scale, main camera framing (separate app window showing 16:9, phone and tablet ratios side by side) | Automatically after 0.5 s → `layout.json` |
 
 - Run without a name to pick from a numbered menu which content to open and where to open it (create a new task worktree, continue a worktree not yet landed, or view `main` only without saving). Give a name to open it directly, e.g. `npm run edit -- meadow`.
+- One click: run `npm run launch:shortcut` once to put a `GameBlog 편집` shortcut on the desktop and in the Start menu. Double-click it to pick the editor or the layout app by number; closing the window also stops the server.
 - Saving works only on a task worktree's server. The server in the main checkout (`main`) is view-only.
 - Saved files are committed like any other change and land through the merge queue.
 

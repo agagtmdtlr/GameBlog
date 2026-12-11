@@ -14,8 +14,8 @@
 | 배포 사이트 | 사람들이 보는 결과 | main에 push되면 저절로 | <https://agagtmdtlr.github.io/GameBlog/> | 없음, 편집기 없음 |
 | 원래 폴더 개발 서버 | main을 보기만 | 앱: `preview_start {name: "gameblog"}` | `localhost:25173` | 거절 (409, M9) |
 | 작업 워크트리 미리 보기 | 작업 브랜치 화면 | 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}` | `localhost:25180` | 그 워크트리 파일 |
-| 셰이더 편집기 | 셰이더·후처리·재질 값 | `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`) | 저장 단추 → 콘텐츠 `tuning.json` |
-| 배치 조정 앱 | 오브젝트 자리·메인 카메라 구도 | `npm run layout` | `…/layout.html?content=home` (앱 창) | 저절로 → 콘텐츠 `layout.json` |
+| 셰이더 편집기 | 셰이더·후처리·재질 값 | 바로가기 `GameBlog 편집`(아래 "원클릭 실행"), `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`) | 저장 단추 → 콘텐츠 `tuning.json` |
+| 배치 조정 앱 | 오브젝트 자리·메인 카메라 구도 | 바로가기 `GameBlog 편집`, `npm run layout` | `…/layout.html?content=home` (앱 창) | 저절로 → 콘텐츠 `layout.json` |
 | 빌드 미리 보기 | 배포본과 같은 빌드 | `npm run build` 뒤 앱: `preview_start {name: "gameblog-production"}` | `localhost:4173` | 없음 |
 | 리소스 시험 자리 | 그림·모델·영상을 고쳐 볼 때 | `npm run assets:status`, 확정 `assets:promote` | 개발 서버 `/__assets/…` | 로컬 → 확정하면 R2 + `assets/manifest.json` |
 
@@ -37,6 +37,15 @@
 
 - **원래 폴더** (`D:\AgentD\GameBlog`, `main`): 고치지 않는다(가드가 막는다). 작업 시작·상태와 보기 전용 서버만 쓴다. 리소스 시험 자리(`.assets\local\`), R2 키 경로 파일(`r2-keys-path.local`), 병합 대기열 상태(`.git\gameblog\`)가 여기에만 있다.
 - **작업 워크트리** (`D:\AgentD\GameBlog-wt\<주제>`): `npm run task:start -- <feature|fix|docs>/<주제>`가 만든다. 고치기·저장·커밋은 모두 여기서 한다. `node_modules`는 원래 폴더로 이어진 정션이다 (M14).
+
+## 원클릭 실행 (바로가기 `GameBlog 편집`)
+
+터미널 없이 아이콘 하나로 연다 (`tools/dev/launch.mjs`, 2026-12-11 사용자 요청).
+
+- **만들기:** 원래 폴더에서 한 번 `npm run launch:shortcut`. 바탕화면과 시작 메뉴에 `GameBlog 편집` 바로가기가 생긴다. 바로가기는 원래 폴더에서 `node tools/dev/launch.mjs`를 부른다 (npm을 거치지 않는다). node 경로가 바뀌면 다시 만든다.
+- **쓰기:** 더블클릭 → 창에서 ① 셰이더 편집기 / 배치 조정 앱 → 아래 "고르기 메뉴"의 콘텐츠·작업 자리. Enter만 치면 셰이더 편집기·메인 페이지·새 작업이다. 터미널에서는 `npm run launch`.
+- **끄기:** 창을 닫으면 서버가 꺼지고 미리 보기 자리도 돌려준다 (`edit.mjs`·`slot.mjs`가 SIGHUP을 받아 정리). Ctrl+C도 같다.
+- 멈출 일(자리 대기 등)이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않는다.
 
 ## 고르기 메뉴 (`npm run edit`·`npm run layout`)
 

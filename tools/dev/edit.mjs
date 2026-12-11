@@ -185,7 +185,8 @@ export async function editTask({ argv = [], log = console.log, target = null, in
     stopping = true;
     child.kill(signal);
   };
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(signal, () => stop(signal === 'SIGBREAK' ? 'SIGTERM' : signal));
+  // SIGHUP: Windows에서 창(바로가기 `npm run launch` 창 포함)을 닫을 때. 받지 않으면 node가 바로 끝나 자리를 돌려주지 못한다.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(signal, () => stop(signal === 'SIGINT' ? signal : 'SIGTERM'));
   child.on('exit', (code) => {
     // 서버가 뜨지 못했으면(포트를 남이 쥠 등) 자리는 그대로 둔다: 떠 있는 서버가 이 브랜치 것일 수 있다.
     if (up) server.release();
@@ -200,7 +201,7 @@ export async function editTask({ argv = [], log = console.log, target = null, in
     throw error;
   }
   open();
-  log('끝내려면 Ctrl+C');
+  log('끝내려면 Ctrl+C 또는 이 창을 닫습니다');
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
