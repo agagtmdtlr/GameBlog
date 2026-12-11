@@ -42,7 +42,7 @@ export interface PassTime {
 }
 
 /**
- * 이름 목록(콘텐츠 튜닝의 체인 순서 값)으로 스크린 패스 배열을 만든다 (docs/analysis/tuningEditor.md).
+ * 이름 목록(콘텐츠 튜닝의 체인 순서 값)으로 스크린 패스 배열을 만든다 (docs/tools/editor.md).
  * 목록이 바뀌면 `update`가 새로 들어온 모듈만 만들고, 남은 모듈은 그대로 쓴다.
  *
  * 빠진 모듈: `owns`가 `true`면 이 목록이 지운다 (`ScreenPassChain`을 직접 쓰는 메인 페이지).

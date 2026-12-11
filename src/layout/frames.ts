@@ -1,5 +1,5 @@
 /**
- * 배치 앱의 비율 틀·안내선·평면도 계산 (docs/analysis/layoutApp.md). three.js·DOM 없음.
+ * 배치 앱의 비율 틀·안내선·평면도 계산 (docs/tools/layoutApp.md). three.js·DOM 없음.
  */
 
 /** 아래 띠에 나란히 놓을 화면 비율 (가로 ÷ 세로) */

@@ -26,7 +26,7 @@ The only runtime dependency is `three`.
 
 All content today is a **scene** (a 3D space) running on the engine (`runtime/`). The engine owns the real-time loop, input and renderer; a scene registers its own world and graphics. Each piece of content lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
 
-The engine (runtime) now holds only the loop, clock, play state and raw input; walk/fly controls and the start/pause screen are modules each piece of content picks. Every piece of content, the main page included, is built on one runtime by combining control, interaction, simulation and navigation modules, whatever its play style (moved on 2026-12-10; decisions and open items in [docs/analysis/contentRuntime.md](docs/analysis/contentRuntime.md), in Korean). The separate mini game layer that bypassed the engine (`?game=`) has been removed.
+The engine (runtime) now holds only the loop, clock, play state and raw input; walk/fly controls and the start/pause screen are modules each piece of content picks. Every piece of content, the main page included, is built on one runtime by combining control, interaction, simulation and navigation modules, whatever its play style (moved on 2026-12-10; decisions and open items in [docs/engine/architecture.md](docs/engine/architecture.md), in Korean). The separate mini game layer that bypassed the engine (`?game=`) has been removed.
 
 ```mermaid
 flowchart LR
@@ -54,9 +54,9 @@ flowchart LR
 | `src/layout/` | Dev-only layout app (`npm run layout`, not in the deployed build) |
 | `docs/` | Rules and architecture analysis per feature |
 
-**Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENT_LOADERS` in `src/content/index.ts`, then add a content entry (`"open": { "content": "<id>" }`) and its preview image to `src/content/home/contents.json`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
+**Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENT_LOADERS` in `src/content/index.ts`, then add a content entry (`"open": { "content": "<id>" }`) and its preview image to `src/content/home/contents.json`. Full steps are in [docs/engine/architecture.md](docs/engine/architecture.md) and [docs/content/home.md](docs/content/home.md).
 
-**Adding a shader:** don't write a new one per piece of content: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
+**Adding a shader:** don't write a new one per piece of content: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules.md](docs/rules.md); structure and the steps to add a new style are in [docs/lib/shading.md](docs/lib/shading.md).
 
 ## Assets on Cloudflare R2
 
@@ -83,7 +83,7 @@ flowchart LR
 
 The R2 upload keys live only on the repository owner's local PC, outside the repository, so promoting (uploading) happens only in a local session on that PC. Cloud sessions and the deploy CI check and build from the list alone, without keys. Checks stop if unpromoted files remain or an asset file ends up in git.
 
-Commands and details: [assets/README.md](assets/README.md), [docs/analysis/assets.md](docs/analysis/assets.md), [docs/analysis/r2.md](docs/analysis/r2.md).
+Commands and details: [assets/README.md](assets/README.md), [docs/tools/assets.md](docs/tools/assets.md), [docs/tools/r2.md](docs/tools/r2.md).
 
 ## Local editing tools
 
@@ -98,7 +98,7 @@ Tools that attach only to the dev server: you adjust values while watching the s
 - Saving works only on a task worktree's server. The server in the main checkout (`main`) is view-only.
 - Saved files are committed like any other change and land through the merge queue.
 
-Ports and environments: [docs/analysis/environments.md](docs/analysis/environments.md).
+Ports and environments: [docs/dev/environments.md](docs/dev/environments.md).
 
 ## Parallel work with agents
 
@@ -133,7 +133,7 @@ flowchart TB
 
 **Cloud sessions:** they have no local worktrees, queue or R2 keys, so `npm run task:*` stops at once and points to the PR procedure. The session commits only the files it changed on a `claude/<topic>` branch, pushes it and opens a PR. The PR workflow (`.github/workflows/pr.yml`) runs the same checks as deployment (asset check, tests, build); when they pass, it merges only non-draft PRs from this repository's `claude/` branches and then triggers deployment. Promoting assets and retaking preview images are done in a local session.
 
-Full procedure: [CLAUDE.md](CLAUDE.md), [docs/analysis/gitFlow.md](docs/analysis/gitFlow.md), and for cloud sessions [docs/analysis/gitFlow/cloud.md](docs/analysis/gitFlow/cloud.md).
+Full procedure: [CLAUDE.md](CLAUDE.md), [docs/dev/workflow.md](docs/dev/workflow.md), and for cloud sessions [docs/dev/cloud.md](docs/dev/cloud.md).
 
 ## Getting started
 
@@ -146,7 +146,7 @@ Tested with Node.js 24 (the same version as the deploy workflow).
 | `npm test` | All unit tests (Vitest) |
 | `npm run build` | Type-check, then build into `dist/` |
 
-With nothing appended to the address, the main page opens. To open a piece of content directly, append `?content=<id>`. Other commands (per-folder tests, assets) are listed in [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md).
+With nothing appended to the address, the main page opens. To open a piece of content directly, append `?content=<id>`. Other commands (per-folder tests, assets) are listed in [docs/overview.md](docs/overview.md).
 
 ## Documents
 
@@ -154,8 +154,8 @@ All other documents, including the main [README.md](README.md), are written in K
 
 | Document | Contents |
 |---|---|
-| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | Concept, tech, commands, folder map, test projects |
-| [docs/README.md](docs/README.md) | Index of per-feature rules (`rules/`) and architecture analysis (`analysis/`) |
+| [docs/overview.md](docs/overview.md) | Concept, tech, commands, folder map, test projects |
+| [docs/README.md](docs/README.md) | Document index: rules (`rules.md`), workflow (`dev/`), engine (`engine/`), shared modules (`lib/`), tools (`tools/`), contents (`content/`) |
 | [CLAUDE.md](CLAUDE.md) | How to check documents before work, the task workflow, content and asset rules |
 
 Before changing a feature, please check its rule and analysis documents in `docs/README.md` first.

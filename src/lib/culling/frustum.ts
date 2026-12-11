@@ -1,5 +1,5 @@
 /**
- * 시야 절두체(frustum)와 경계 부피 검사 (docs/analysis/culling.md).
+ * 시야 절두체(frustum)와 경계 부피 검사 (docs/lib/culling.md).
  * 카메라의 투영 × 뷰 행렬에서 면 여섯 개를 뽑고, 상자·구가 그 안에 드는지 본다. GPU와 DOM에 의존하지 않는다.
  */
 

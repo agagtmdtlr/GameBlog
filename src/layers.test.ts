@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 /**
- * 계층 규칙 (`docs/rules/world.md`의 "구조"):
+ * 계층 규칙 (`docs/rules.md`의 "구조"):
  * - `runtime/`은 `content/`를 가져오지 않는다.
  * - 실행 틀의 상태 코드(놀이 상태, 프레임 진행, 조작 읽기, 고정 간격·박자)와 시뮬레이션 모듈(`lib/`의 수학·충돌·캐릭터·카메라·텔레비전 모양)은
  *   DOM과 three.js를 쓰지 않는다 (테스트에서 그대로 돈다).

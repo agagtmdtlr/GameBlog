@@ -1,5 +1,5 @@
 /**
- * 길잡이 모듈: 콘텐츠 주소와, 메인 페이지가 콘텐츠를 페이지를 옮기지 않고 위에 띄우는 틀(iframe) (docs/analysis/home.md "콘텐츠 틀").
+ * 길잡이 모듈: 콘텐츠 주소와, 메인 페이지가 콘텐츠를 페이지를 옮기지 않고 위에 띄우는 틀(iframe) (docs/content/home.md "콘텐츠 틀").
  * 틀을 여는 쪽(메인 페이지)은 `overlay.ts`의 `installContentFrame`, 틀 안 콘텐츠 쪽("돌아가기")은 `main.ts`가 `routeHomeLinksToParent`를 부른다.
  */
 
@@ -12,7 +12,7 @@ export const HOME_MESSAGE = 'gameblog:home';
 /** 콘텐츠 틀 iframe의 클래스. 틀 안 문서는 이것으로 자기가 틀 안에 떠 있는지 안다. */
 export const CONTENT_FRAME_CLASS = 'content-frame';
 
-/** 콘텐츠를 고르는 주소 쿼리 이름: `?content=<id>` (계획서 결정 R2). 없으면 진입 콘텐츠(`HOME_CONTENT_ID`)다 */
+/** 콘텐츠를 고르는 주소 쿼리 이름: `?content=<id>` (docs/engine/architecture.md 결정 R2). 없으면 진입 콘텐츠(`HOME_CONTENT_ID`)다 */
 export const CONTENT_PARAM = 'content';
 /** 옛 쿼리. `scene`은 같은 id로 바꿔 읽고, 걷은 미니 게임의 `game`은 메인 페이지로 연다 */
 const LEGACY_SCENE_PARAM = 'scene';

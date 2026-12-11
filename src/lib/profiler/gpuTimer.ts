@@ -34,7 +34,7 @@ export type TimerQueryContext = Pick<
 >;
 
 /**
- * 한 프레임의 그리기 명령이 GPU에서 걸린 시간을 잰다 (docs/analysis/profiler.md "무엇을 재나, 얼마나 믿을 수 있나").
+ * 한 프레임의 그리기 명령이 GPU에서 걸린 시간을 잰다 (docs/lib/profiler.md "무엇을 재나, 얼마나 믿을 수 있나").
  * `begin()`·`end()` 사이에 보낸 명령을 GPU가 처리한 시간을 쿼리로 받아, 몇 프레임 뒤 결과가 나오면 `onResult(ms)`로 넘긴다.
  * 그 사이 GPU가 다른 일로 끊겼다고(disjoint) 알리면 그 결과는 버린다. 다른 곳이 같은 쿼리(TIME_ELAPSED)를 동시에 쓰면 안 된다.
  */

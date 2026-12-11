@@ -1,5 +1,5 @@
 /**
- * 브라우저 저장소 열쇠의 이름 공간 (docs/analysis/gitFlow.md M13).
+ * 브라우저 저장소 열쇠의 이름 공간 (docs/dev/workflow.md M13).
  * 브라우저 저장소(localStorage, sessionStorage, IndexedDB)는 출처(`localhost:<포트>`)마다 따로라,
  * 여러 세션이 같은 포트를 차례로 쓰면 앞 세션의 기록·위치·프리셋을 물려받는다.
  * 그래서 작업 브랜치의 개발 서버에서만 열쇠 앞에 브랜치 이름을 붙인다: `gameblog.@<브랜치>.<열쇠>`.

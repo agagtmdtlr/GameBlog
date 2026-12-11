@@ -8,7 +8,7 @@ import { SponzaLayer } from './graphics/sponzaLayer';
 import { SPONZA_TUNING, TUNED } from './tuning';
 
 /**
- * 그래픽스 데모로 널리 쓰이는 Crytek Sponza 아트리움을 PBR로 그리고 자유 카메라로 둘러보는 씬 (docs/analysis/sponza.md).
+ * 그래픽스 데모로 널리 쓰이는 Crytek Sponza 아트리움을 PBR로 그리고 자유 카메라로 둘러보는 씬 (docs/content/sponza.md).
  * 모델은 Khronos glTF Sponza를 줄여 묶은 리소스 `sponza/model`이다.
  */
 export const sponzaContent: ContentDefinition = {

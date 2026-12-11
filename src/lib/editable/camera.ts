@@ -1,5 +1,5 @@
 /**
- * 편집기 자유 카메라 계산 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 오브젝트 모드에서 콘텐츠 카메라 대신
+ * 편집기 자유 카메라 계산 (docs/tools/editor.md "카메라 바꾸기"). 오브젝트 모드에서 콘텐츠 카메라 대신
  * 편집기가 움직이는 카메라의 자리와 방향이다. three.js·DOM 없이 수만 다룬다.
  *
  * 방향은 쿼터니온 `[x, y, z, w]`(three.js `camera.quaternion`과 같은 순서)이고, 카메라는 제 좌표 -Z를 보고 +Y가 위다.

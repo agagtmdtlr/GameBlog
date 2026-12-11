@@ -3,7 +3,7 @@ import { pbrLookSlot, presetLook, type PbrLookSlot } from '../../../../lib/shadi
 import { TUNED } from '../tuning';
 
 /**
- * 책상 소품의 재질 슬롯 (튜닝 `materials`의 `material` 값, docs/analysis/tuningEditor.md). 값은 처음 재질(`original`)이나
+ * 책상 소품의 재질 슬롯 (튜닝 `materials`의 `material` 값, docs/tools/editor.md). 값은 처음 재질(`original`)이나
  * 공용 PBR 재질 프리셋 이름이고, 편집기의 오브젝트 모드에서 바꾼다. uniform만 바꾸므로 다시 만들지 않는다.
  */
 export type DeskSlotKey = 'magazineCover' | 'magazinePages' | 'keyboardCase' | 'keyboardKeys' | 'mouseBody' | 'earphonesBody' | 'deskMatPrint' | 'calendarPaper';

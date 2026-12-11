@@ -10,7 +10,7 @@ import { LIGHT_SHAFTS_PARAMS } from './lightShafts/params';
 import { WET_LENS_PARAMS } from './wetLens/params';
 
 /**
- * 스크린 패스 모듈 목록 (docs/analysis/tuningEditor.md). 만들지 않고도(GPU 없이) 순서를 검사하고 편집기에 보일 수 있게
+ * 스크린 패스 모듈 목록 (docs/tools/editor.md). 만들지 않고도(GPU 없이) 순서를 검사하고 편집기에 보일 수 있게
  * 모듈마다 성질, 튜닝 조각, 셰이더 파일을 둔다. 성질은 만든 모듈과 같아야 한다 (`post.test.ts`의 "모듈 성질").
  */
 export interface PassModuleInfo extends PassTraits {

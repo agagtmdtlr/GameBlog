@@ -2,7 +2,7 @@ import { noParams, planeSpace, readLayout, type KindSpec, type SpaceDef } from '
 import LAYOUT_DATA from './layout.json';
 
 /**
- * 메인 페이지 책상 소품의 종류 명세와 놓이는 곳 (배치 파일 `layout.json`, 공용 구조 `lib/sceneObjects`, docs/analysis/home.md).
+ * 메인 페이지 책상 소품의 종류 명세와 놓이는 곳 (배치 파일 `layout.json`, 공용 구조 `lib/sceneObjects`, docs/content/home.md).
  * 튜닝(`tuning.ts`)이 이것으로 오브젝트 배치 페이지를 만들고, 보기(`graphics/deskObjects.ts`)가 만들기·옮기기를 붙여 소품을 만든다.
  * 그래서 튜닝·three.js를 가져오지 않는다. GPU·DOM 없음.
  *

@@ -1,5 +1,5 @@
 /**
- * 놀이 상태 기계 (docs/analysis/architecture.md "놀이 상태"). 실행 틀이 콘텐츠마다 하나 두고, 콘텐츠와 모듈이 같이 본다.
+ * 놀이 상태 기계 (docs/engine/architecture.md "놀이 상태"). 실행 틀이 콘텐츠마다 하나 두고, 콘텐츠와 모듈이 같이 본다.
  *
  * ```
  * ready ──start──▶ playing ──finish──▶ over ──reset──▶ ready

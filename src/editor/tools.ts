@@ -1,5 +1,5 @@
 /**
- * 편집기 편의 기능(docs/analysis/tuningEditor.md "편의 기능")의 순수 도우미:
+ * 편집기 편의 기능(docs/tools/editor.md "편의 기능")의 순수 도우미:
  * 원문 파일 경로, 값 묶음(스냅숏) 옮기기, 프리셋 저장소, 화면 찍기 크기·자르기.
  * DOM에 의존하지 않아 테스트할 수 있다.
  */
@@ -116,7 +116,7 @@ export function coverCrop(width: number, height: number, targetWidth: number, ta
   return { sx: 0, sy: Math.round((height - sh) / 2), sw: width, sh };
 }
 
-/** 미리 보기가 없을 때 찍는 크기 (home.md "미리 보기 최신화": 긴 변 900px 안팎) */
+/** 미리 보기가 없을 때 찍는 크기 (docs/content/home.md "미리 보기 최신화": 긴 변 900px 안팎) */
 export const DEFAULT_SHOT = { width: 900, height: 600 } as const;
 
 /** 찍은 그림 파일 이름: 메인 페이지 미리 보기 리소스 이름(`preview/<이름>`)의 끝 + `.jpg`, 없으면 콘텐츠 id */

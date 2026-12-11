@@ -1,71 +1,68 @@
 # 문서 색인
 
-작업할 기능의 행을 찾아 그 규칙·분석 문서만 읽는다. 키워드 칸은 행을 찾기 위한 것이고, 기능이 다루는 범위와 세부 요소는 분석 문서에 있다.
+작업할 기능의 행을 찾아 그 문서와 [rules.md](rules.md)의 해당 절만 읽는다. 큰 문서는 필요한 절만 읽는다. 처음이면 [overview.md](overview.md)부터.
 
-## 공용 모듈과 도구
+## 전체
 
-| 기능 | 키워드 | 규칙 | 분석 |
-|---|---|---|---|
-| 엔진·콘텐츠 계층과 씬 | `runtime/`·`content/` 나누기, `ContentDefinition`·`Graphics`, 놀이 상태, 새 씬, 지운 엔진 그리기 경로(빌보드 등), 가져오기 규칙, 실행 구조 결정 R1~R7 | [rules/world.md](rules/world.md) | [analysis/architecture.md](analysis/architecture.md), [analysis/contentRuntime.md](analysis/contentRuntime.md) |
-| three.js 렌더러 | 렌더러, 층·하늘 상자, 지운 툰 셰이더, 셰이더 규약, three.js 버전, 브라우저 확인 | [rules/threejs.md](rules/threejs.md) | [analysis/threejs.md](analysis/threejs.md) |
-| 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, 공용 GLSL `#include`, 재질 프리셋·`pbrLookSlot`, 새 스타일 | [rules/shading.md](rules/shading.md) | [analysis/shading.md](analysis/shading.md) |
-| 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain` 순서, SSAO·DOF·빛줄기·렌즈·블룸, 새 모듈 | [rules/shading.md](rules/shading.md) | [analysis/screenPass.md](analysis/screenPass.md) |
-| 셰이더 편집기와 튜닝 | `src/editor/`·`lib/tuning/`·`lib/editable/`, `tuning.json`, `&edit`, 오브젝트 고르기·옮기기, 편집 카메라 | [rules/shading.md](rules/shading.md), [rules/world.md](rules/world.md) | [analysis/tuningEditor.md](analysis/tuningEditor.md) |
-| 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳 등록, `layoutPage`·`spawnLayout`, 새 콘텐츠 붙이기 | [rules/world.md](rules/world.md) | [analysis/sceneObjects.md](analysis/sceneObjects.md) |
-| 배치 조정 앱 | `npm run layout`, `layout.html`·`src/layout/`, 앱 창, 자동 저장, 콘텐츠 등록부 `objects.ts` | [rules/world.md](rules/world.md) | [analysis/layoutApp.md](analysis/layoutApp.md) |
-| 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid`, 보이는 구간 모으기 | 없음 | [analysis/culling.md](analysis/culling.md) |
-| 프로파일러 | `lib/profiler/`, 왼쪽 위 FPS 표시, `?profile` 자세히 보기, CPU·GPU 시간, 메모리, `latestProfile` | [rules/world.md](rules/world.md) | [analysis/profiler.md](analysis/profiler.md) |
-| 입력과 조작 | 키보드·마우스·터치, 가상 조이스틱, 일시 정지 | 없음 | [analysis/input.md](analysis/input.md) |
-| 플레이어 캐릭터 | 구체 몸·다리, Blender 모델, 걷기 애니메이션, 물리 몸체 | [rules/character.md](rules/character.md) | [analysis/character.md](analysis/character.md) |
-| 오림 글자 | `lib/ransomText/`, 종이를 오려 붙인 제목 글자 | [rules/world.md](rules/world.md) | [analysis/ransomText.md](analysis/ransomText.md) |
-| 플레이 기록 | `lib/save/`, IndexedDB 기록, 형식 버전, 새 게임에 붙이기 | [rules/world.md](rules/world.md) | [analysis/saveRecords.md](analysis/saveRecords.md) |
-| 리소스 저장소 | R2, `assets/manifest.json`, `assets:*` 명령, 로컬 시험 자리와 확정, `assetUrl`, R2 운영 | [rules/assets.md](rules/assets.md) | [analysis/assets.md](analysis/assets.md), [analysis/r2.md](analysis/r2.md) |
-| 개발·편집·배포 환경 | 환경 한눈에, 포트 25173·25180·4173, 원래 폴더와 워크트리, `npm run edit`·`layout`, 배포 사이트 | CLAUDE.md "작업 흐름" | [analysis/environments.md](analysis/environments.md) |
-| 브랜치와 병합 대기열 | `task:*` 명령, 스킬 `/land`, 워크트리, 랜딩 에이전트, 미리 보기 자리, 훅, `landing-log.md` | CLAUDE.md "작업 흐름" | [analysis/gitFlow.md](analysis/gitFlow.md) |
-| 월드 컨셉 | 글 없이 그래픽으로 전달하는 컨셉, 지운 시스템의 참고 커밋 | [rules/world.md](rules/world.md) | [analysis/threejs.md](analysis/threejs.md) |
+| 문서 | 내용 |
+|---|---|
+| [overview.md](overview.md) | 컨셉, 기술, 명령, 폴더 지도, 테스트 프로젝트, 공용 한계 |
+| [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, three.js, 공용 셰이더, 캐릭터, 리소스, 완료 조건 |
+| [plans/assetGuard.md](plans/assetGuard.md) | 진행 중 계획: 리소스 git 유입 막기 (결정 G1~G5 대기) |
+
+## 개발 흐름
+
+| 기능 | 키워드 | 문서 |
+|---|---|---|
+| 개발·편집·배포 환경 | 포트 25173·25174·25180·4173, `npm run edit`·`layout` 메뉴, 원래 폴더와 워크트리, 배포 사이트 | [dev/environments.md](dev/environments.md) |
+| 로컬 병합 대기열 | `task:*`, 스킬 `/land`, 랜딩 에이전트, 미리 보기 자리, 훅, 세션별 기록 | [dev/workflow.md](dev/workflow.md) |
+| 클라우드 세션 | `CLAUDE_CODE_REMOTE`, `claude/` 브랜치, PR 검사·자동 병합(`pr.yml`), 스킬 `/pr` | [dev/cloud.md](dev/cloud.md) |
+
+## 엔진과 공용 모듈
+
+| 기능 | 키워드 | 문서 |
+|---|---|---|
+| 실행 틀과 콘텐츠 | `runtime/`·`content/`, `ContentDefinition`, 놀이 상태, `?content=`, 새 콘텐츠, 결정 R | [engine/architecture.md](engine/architecture.md) |
+| 입력과 조작 | 키보드·마우스·터치, 가상 조이스틱, `WalkFlyControls`, 일시 정지 화면 | [engine/input.md](engine/input.md) |
+| three.js 렌더러 | `runtime/render/`, `Graphics`, `RenderLayer`, 셰이더 규약, 색공간, 브라우저 확인 | [engine/rendering.md](engine/rendering.md) |
+| 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, GLSL `#include`, 재질 프리셋·`pbrLookSlot` | [lib/shading.md](lib/shading.md) |
+| 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
+| 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid` | [lib/culling.md](lib/culling.md) |
+| 프로파일러 | `lib/profiler/`, FPS 표시, `?profile`, CPU·GPU 시간, 메모리, 그리기 호출 | [lib/profiler.md](lib/profiler.md) |
+| 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳, `spawnLayout` | [lib/sceneObjects.md](lib/sceneObjects.md) |
+| 플레이어 캐릭터 | `lib/character/`, 구체 몸·다리, Blender 모델, 걷기, IK | [lib/character.md](lib/character.md) |
+| 오림 글자 | `lib/ransomText/`, 종이를 오려 붙인 제목 글자 | [lib/ransomText.md](lib/ransomText.md) |
+| 플레이 기록과 저장소 | `lib/save/`, `lib/storage/`, IndexedDB, 이름 공간 | [lib/save.md](lib/save.md) |
+
+## 개발 도구
+
+| 기능 | 키워드 | 문서 |
+|---|---|---|
+| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 결정 C·D | [tools/editor.md](tools/editor.md) |
+| 배치 조정 앱 | `npm run layout`, `layout.html`·`src/layout/`, 등록부 `objects.ts`, 결정 L | [tools/layoutApp.md](tools/layoutApp.md) |
+| 리소스 저장소 | R2, `assets/manifest.json`, `assets:*`, 로컬 시험 자리, `assetUrl`, 결정 S·E | [tools/assets.md](tools/assets.md) |
+| R2 운영 | Cloudflare 설정, 키 파일, 새 PC에서 시작, 토큰, 비용 | [tools/r2.md](tools/r2.md) |
 
 ## 콘텐츠
 
-| 기능 | 키워드 | 규칙 | 분석 |
-|---|---|---|---|
-| 메인 페이지 | 진입 콘텐츠 `content/home/`, `contents.json`, 링크 지도(`lib/linkMap`), 휴대용 게임기 3D와 책상 소품, 로딩 노이즈, 콘텐츠 틀(iframe), 미리 보기 그림 | [rules/world.md](rules/world.md) | [analysis/home.md](analysis/home.md) |
-| 구체 들판 | `content/spheres/`, `?content=spheres`·`?content=holo`, 인스턴싱 도형, 임포스터 구, 디버그 패널 | [rules/world.md](rules/world.md) | [analysis/spheres.md](analysis/spheres.md) |
-| 바람 부는 초원 | `content/meadow/`, `?content=meadow`, 잔디·바람, 비·번개, 텔레비전·거인, 캠코더 화면 | [rules/world.md](rules/world.md) | [analysis/meadow.md](analysis/meadow.md) |
-| Sponza | `content/sponza/`, `?content=sponza`, 빌더 `tools/sponza/`, 하늘 가림, 공용 자유 카메라 | [rules/world.md](rules/world.md), [rules/assets.md](rules/assets.md) | [analysis/sponza.md](analysis/sponza.md) |
-| 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 지운 커밋, 되살리기 | [rules/world.md](rules/world.md) | [analysis/removedContents.md](analysis/removedContents.md) |
-
-## 프로젝트 전체
-
-- [../README.md](../README.md) (한국어, 기본), [../README.en.md](../README.en.md) (영문): 저장소 소개, 조작, 시작 방법. 한쪽을 고치면 다른 쪽도 같이 고친다
-- [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): 컨셉, 기술, 명령어, 폴더 지도, 테스트 프로젝트
-- [plans/assetGuard.md](plans/assetGuard.md): 리소스 git 유입 막기 계획 (2026-12-01, 결정 G1~G5 대기)
-
-코드 주석이 가리키는 결정 번호: C·D(편집기) [analysis/tuningEditor.md](analysis/tuningEditor.md), D·E(리소스) [analysis/assets.md](analysis/assets.md), M [analysis/gitFlow.md](analysis/gitFlow.md), P [analysis/screenPass.md](analysis/screenPass.md), R(콘텐츠 실행 구조) [analysis/contentRuntime.md](analysis/contentRuntime.md).
-
-## 문서 구분
-
-| 경로 | 담는 내용 | 작성 기준 |
+| 기능 | 키워드 | 문서 |
 |---|---|---|
-| `rules/<기능>.md` | 지켜야 할 규칙 | 사용자가 정했거나 확인한 내용, 코드와 테스트가 강제하는 내용 |
-| `plans/<기능>.md` | 아직 만들지 않은 기능의 개발 계획 | 확인할 결정을 따로 적는다. 끝나면 남길 결정만 분석 문서의 "결정"으로 옮기고 계획서는 지운다 |
-| `analysis/<기능>.md` | 구조, 수정 파일, 절차 같은 사실 | 코드를 분석한 결과. 맨 위에 기준 커밋을 적는다 |
-| `analysis/<기능>/<주제>.md` | 큰 분석 문서를 주제별로 나눈 것 | 상위 문서의 "나눈 문서" 표에 걸고, 기준 커밋·결정은 상위 문서에 둔다 |
+| 메인 페이지 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도 | [content/home.md](content/home.md) |
+| 바람 부는 초원 | `content/meadow/`, 잔디·바람, 비·번개, 하늘 텔레비전(`lib/tv`), 거인, 캠코더 화면 | [content/meadow.md](content/meadow.md) |
+| 구체 들판 | `content/spheres/`, `?content=holo`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
+| Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라 | [content/sponza.md](content/sponza.md) |
+| 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 되살리기 | [content/removed.md](content/removed.md) |
 
-- **공용 모듈 문서는 자세히** (2026-12-04 사용자 결정): 여러 콘텐츠가 함께 쓰는 것은 구조, 규약, 추가 절차, 결정을 빠짐없이 둔다.
-- **콘텐츠 문서는 짧게:** 콘텐츠마다 한 장으로 놀이·규칙, 고칠 곳(파일·상수·튜닝 페이지), 주의할 함정만 적는다. 바꿔 온 과정, 브라우저 확인 기록, 수치 맞춘 과정은 git 기록에 맡긴다.
+## 결정 번호
 
-## 색인 관리 (2026-12-08 사용자 요청)
+코드 주석이 번호로 가리키는 결정의 자리: C·D(편집기) [tools/editor.md](tools/editor.md), E·S(리소스) [tools/assets.md](tools/assets.md), L(배치 앱) [tools/layoutApp.md](tools/layoutApp.md), M(작업 흐름) [dev/workflow.md](dev/workflow.md)·[dev/cloud.md](dev/cloud.md), P(후처리) [lib/screenPass.md](lib/screenPass.md), R(실행 구조) [engine/architecture.md](engine/architecture.md), G(계획) [plans/assetGuard.md](plans/assetGuard.md). 지운 타워 뱀의 D1~D8은 [content/removed.md](content/removed.md)에 있다.
 
-이 파일은 세션마다 읽히므로 짧게 둔다. 길어지면 작업과 상관없는 내용이 매번 읽혀 토큰을 쓰고 헷갈리게 한다.
+## 문서 관리
 
-- 행 하나는 기능 하나다. 키워드 칸에는 코드 자리(폴더·주소)와 그 기능을 부르는 대표 이름만 120자 안으로 적는다.
-- 기능에 요소를 더하거나 고칠 때는 분석 문서만 고치고 이 표는 그대로 둔다. 키워드는 다른 기능의 행과 헷갈릴 이름이 생길 때만 더한다.
-- 새 기능은 맞는 표에 한 줄을 더한다 (아래 "새 기능 문서 추가").
-- 문서 하나는 24KB 안으로 둔다. 넘으면 `analysis/<기능>/<주제>.md`로 나누고, 상위 문서에는 머리(기준 커밋·규칙), 쓰는 법이나 한눈에 보기, 결정, "나눈 문서" 표(어느 절이 어느 문서에 있는지)만 남긴다. 코드 주석이 `<기능>.md "절 이름"`으로 가리키면 그 표에서 찾는다. 예: [analysis/tuningEditor.md](analysis/tuningEditor.md), [analysis/gitFlow.md](analysis/gitFlow.md), [analysis/threejs.md](analysis/threejs.md).
-- 테스트 프로젝트 `repo`의 `tools/test/docsIndex.test.mjs`가 키워드 길이, 색인과 문서 크기, 모든 문서의 링크 대상, 모든 `rules/`·`analysis/`·`plans/` 문서가 이 색인에 걸렸는지, 나눈 문서가 상위 문서에 걸렸는지, docs 밖 문서(README·CLAUDE.md·스킬)의 링크 대상, 프로젝트 스킬이 분석 문서에 걸렸는지, `문서.md "절 이름"` 참조의 절이 있는지 검사한다.
-
-## 새 기능 문서 추가
-
-1. `analysis/<기능>.md`에 분석 결과를 쓰고, 기준 커밋과 규칙 문서 링크를 맨 위에 둔다.
-2. 규칙이 있으면 `rules/<기능>.md`에 쓰고, 분석 문서 링크를 맨 위에 둔다.
-3. 위 표에 한 줄을 더한다.
+- **한 기능 한 문서:** `<영역>/<기능>.md`. 크면(24KB 넘으면) `<영역>/<기능>/<주제>.md`로 나누고 허브 문서에서 링크한다.
+- **머리:** 한 줄 설명, 기준 커밋, 규칙 절 링크.
+- **담는 것:** 지금 코드의 구조·규약·절차·함정·한계·결정·남은 일. 바꿔 온 과정, 브라우저 확인 기록, 수치를 맞춘 과정은 git 기록에 맡긴다. 공용 모듈은 자세히, 콘텐츠는 짧게(놀이, 고칠 곳, 함정) 쓴다 (2026-12-04 사용자 결정).
+- **규칙:** 사용자가 정했거나 확인한 규칙은 [rules.md](rules.md)에만 둔다. 계획은 `plans/`에 두고, 끝나면 남길 결정만 기능 문서로 옮기고 지운다.
+- **색인:** 이 파일은 세션마다 읽히므로 짧게 둔다 (2026-12-08 사용자 요청). 행 하나가 기능 하나이고, 키워드 칸은 코드 자리와 대표 이름만 120자 안으로 적는다. 새 기능은 맞는 표에 한 줄을 더한다.
+- **코드가 기준:** 코드와 문서가 다르면 코드가 맞고, 같은 변경에서 문서를 고친다. 코드 주석은 `docs/<경로>.md "절 이름"`이나 결정 번호로 문서를 가리킨다.
+- **검사:** `tools/test/docsIndex.test.mjs`(테스트 프로젝트 `repo`)가 색인 크기·키워드 길이, 모든 문서가 색인이나 허브에 걸렸는지, 문서 크기, 모든 상대 링크, 스킬이 문서에 걸렸는지, `문서.md "절 이름"` 참조의 절이 있는지 본다.

@@ -1,4 +1,4 @@
-﻿"""CRT monitor (17" class) for the home page desk (resource handheld/crt-monitor, docs/analysis/home/crtMonitor.md).
+﻿"""CRT monitor (17" class) for the home page desk (resource handheld/crt-monitor, docs/content/home/crtMonitor.md).
 Build: npm run assets:build -- handheld/crt-monitor
 Direct: blender --background --factory-startup --python tools/blender/crtMonitor.py -- --out <path.glb> [--save-blend]
 Built procedurally. Units: meters. Blender Z up, front faces -Y.

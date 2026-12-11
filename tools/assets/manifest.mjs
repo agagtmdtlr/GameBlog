@@ -1,5 +1,5 @@
 // 리소스 목록(assets/manifest.json)의 형식과 해시 이름. cli.mjs, vitePlugin.mjs, src/lib/assets/가 함께 따른다.
-// 구조와 편집 과정은 docs/analysis/assets.md에 있다.
+// 구조와 편집 과정은 docs/tools/assets.md에 있다.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -72,7 +72,7 @@ export function sourceEntry(bytes, originalName) {
 
 /**
  * 초안 항목: 아직 올리지 않은 새 리소스. 로컬 시험 자리(`.assets/local/`)의 파일로만 개발 서버에서 보인다.
- * 테스트(`repo`)와 `assets:check`가 남은 초안을 막아 확정 전에는 병합·배포되지 않는다 (docs/analysis/assets.md E2).
+ * 테스트(`repo`)와 `assets:check`가 남은 초안을 막아 확정 전에는 병합·배포되지 않는다 (docs/tools/assets.md E2).
  */
 export function draftEntry(originalName) {
   const ext = extensionOf(originalName);

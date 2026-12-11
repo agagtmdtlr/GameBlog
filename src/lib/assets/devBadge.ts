@@ -1,6 +1,6 @@
 /**
  * 개발 서버에서만: 로컬 시험 자리(`.assets/local/`)의 파일을 쓰는 중이면 화면 왼쪽 아래에 이름을 띄운다.
- * 고친 리소스를 확정(`npm run assets:promote`)하는 것을 잊지 않게 한다 (docs/analysis/assets.md).
+ * 고친 리소스를 확정(`npm run assets:promote`)하는 것을 잊지 않게 한다 (docs/tools/assets.md).
  */
 export interface LocalAssetStatus {
   readonly id: string;

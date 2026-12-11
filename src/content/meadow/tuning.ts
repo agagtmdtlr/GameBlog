@@ -5,11 +5,11 @@ import { WET_LENS_PARAMS } from '../../lib/shading/post/passes/wetLens/params';
 import { FILM_LOOK_PARAMS } from '../../lib/shading/post/passes/filmLook/params';
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 
-/** 초원 체인에 넣을 수 있는 스크린 패스 (docs/analysis/tuningEditor.md). 모두 튜닝 값만으로 돈다. */
+/** 초원 체인에 넣을 수 있는 스크린 패스 (docs/tools/editor.md). 모두 튜닝 값만으로 돈다. */
 export const MEADOW_PASS_OPTIONS: readonly PassModuleName[] = ['lensDistortion', 'wetLens', 'filmLook'];
 
 /**
- * 초원의 튜닝 값 (docs/analysis/tuningEditor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
+ * 초원의 튜닝 값 (docs/tools/editor.md). 셰이더마다 한 페이지이고, 넣은 순서가 편집기에서 넘기는 순서다.
  * 값은 `tuning.json`에 두고, 이 파일은 종류·범위·기본값(옮기기 전의 상수)을 둔다.
  * 여러 셰이더가 함께 읽는 값(빛, 하늘, 안개, 땅 색, 바람, 번개 빛)은 맨 앞 "환경" 페이지에 둔다 (D8).
  * 코드는 예전 상수 이름(`WIND`, `GRASS_BLADE`, `RAIN` …)으로 이 값을 읽는다. 각 상수는 이 값을 가리키는 보기다.

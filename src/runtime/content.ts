@@ -5,7 +5,7 @@ import type { Graphics, GraphicsOptions } from './render/graphics';
 import type { PlaySession } from './session';
 
 /**
- * 실행 틀과 콘텐츠 사이의 약속 (docs/analysis/architecture.md "실행 틀과 콘텐츠의 약속").
+ * 실행 틀과 콘텐츠 사이의 약속 (docs/engine/architecture.md "실행 틀과 콘텐츠의 약속").
  * 콘텐츠 층(`content/`)은 콘텐츠마다 `ContentDefinition` 하나를 내놓고, 실행 틀(`runtime/app.ts`)은 그것을 만들어
  * 고정 간격으로 진행하고, 프레임마다 갱신하고 그린다. 실행 틀은 콘텐츠 안에 무엇이 있는지, 어떻게 조작하는지 모른다.
  * 조작(`controls/`)과 시작·멈춤 화면(`ui/playScreen.ts`)은 콘텐츠가 `create`에서 골라 만드는 모듈이다.
@@ -56,7 +56,7 @@ export interface ContentInstance {
   render?(alpha: number): FrameView;
   /**
    * 4. `render`가 없는 콘텐츠: 프레임마다 부른다 (멈춘 동안에도). 콘텐츠가 제 장면을 `graphics.webgl`로 직접 그린다 (메인 페이지).
-   * 움직인 것이 없으면 그리지 않아도 된다: 캔버스에는 마지막 그림이 남는다 (계획서 "단계 3 전에 정한 것" 3번, 단계 6에서 정함).
+   * 움직인 것이 없으면 그리지 않아도 된다: 캔버스에는 마지막 그림이 남는다 (docs/engine/architecture.md "실행 틀", 결정 R3).
    */
   draw?(): void;
   /**

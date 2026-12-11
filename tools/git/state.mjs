@@ -1,4 +1,4 @@
-// 병합 대기열이 모든 워크트리와 함께 보는 상태 (docs/analysis/gitFlow.md).
+// 병합 대기열이 모든 워크트리와 함께 보는 상태 (docs/dev/workflow.md).
 // 상태는 <git 공용 폴더>/gameblog/에 있다. git이 보지 않고, 어느 워크트리에서 열어도 같은 곳이다.
 //   lock                 land 잠금            queue.json   대기 번호표
 //   tasks.json           진행 중인 작업        checks/      check 통과 기록

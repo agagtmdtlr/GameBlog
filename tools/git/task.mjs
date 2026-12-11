@@ -1,4 +1,4 @@
-// 병합 대기열 도구: npm run task:<명령> (docs/analysis/gitFlow.md).
+// 병합 대기열 도구: npm run task:<명령> (docs/dev/workflow.md).
 // 여러 세션의 main 반영(병합·푸시·정리)을 도구 하나가 차례대로 한다. 충돌은 그 브랜치 세션이 자기 워크트리에서 푼다.
 //   start <feature|fix|docs/주제>  원래 폴더에서: 최신 main으로 워크트리·브랜치·node_modules 정션 만들기
 //   sync                          워크트리에서: 최신 main을 브랜치로 병합, 의존성 비교, 겹칠 파일 미리 알림
@@ -314,7 +314,7 @@ export function checkTask({
     if (runner(['run', 'build'], ctx.top) !== 0) fail('빌드가 실패했습니다');
   }
   for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) {
-    log(`알림: ${folder}(${id})를 바꿨는데 src/content/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/analysis/home.md "미리 보기 최신화")`);
+    log(`알림: ${folder}(${id})를 바꿨는데 src/content/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/content/home.md "미리 보기 최신화")`);
   }
   const record = { branch: ctx.branch, head, main: base, files, plan, at: now };
   writeCheck(ctx.dir, ctx.branch, record);
@@ -664,9 +664,9 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
 
 async function main(argv) {
   const [command, ...rest] = argv;
-  // 클라우드 세션은 받은 저장소 하나뿐이라 워크트리·잠금·대기열을 쓰지 않는다. 반영은 PR (docs/analysis/gitFlow/cloud.md)
+  // 클라우드 세션은 받은 저장소 하나뿐이라 워크트리·잠금·대기열을 쓰지 않는다. 반영은 PR (docs/dev/cloud.md)
   if (process.env.CLAUDE_CODE_REMOTE === 'true') {
-    fail('클라우드 세션에서는 task:* 명령을 쓰지 않습니다. 지금 브랜치(main이면 git switch -c claude/<주제>)에서 고치고 커밋한 뒤 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합·배포합니다 (docs/analysis/gitFlow/cloud.md)');
+    fail('클라우드 세션에서는 task:* 명령을 쓰지 않습니다. 지금 브랜치(main이면 git switch -c claude/<주제>)에서 고치고 커밋한 뒤 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합·배포합니다 (docs/dev/cloud.md)');
   }
   const flag = (name) => rest.includes(name);
   const positional = rest.filter((arg) => !arg.startsWith('--'));

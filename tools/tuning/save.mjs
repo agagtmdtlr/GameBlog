@@ -1,6 +1,6 @@
-// 튜닝 저장 (docs/analysis/tuningEditor.md). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
+// 튜닝 저장 (docs/tools/editor.md). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
 // 경로는 src/content/<이름>/tuning.json, 메인 페이지의 src/content/home/<이름>/tuning.json과
-// 콘텐츠의 배치 파일 src/content/(home/)<이름>/layout.json(lib/sceneObjects, docs/analysis/sceneObjects.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
+// 콘텐츠의 배치 파일 src/content/(home/)<이름>/layout.json(lib/sceneObjects, docs/lib/sceneObjects.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
@@ -110,7 +110,7 @@ const send = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-/** 원래 폴더(main) 서버에서 저장을 거절할 때의 안내 (docs/analysis/gitFlow.md M9) */
+/** 원래 폴더(main) 서버에서 저장을 거절할 때의 안내 (docs/dev/workflow.md M9) */
 export const MAIN_REFUSED = '원래 폴더(main) 개발 서버에서는 tuning.json에 저장하지 않습니다 (커밋 안 한 변경이 main 폴더에 남아 다른 세션의 병합을 막습니다). 작업 워크트리의 미리 보기 자리(npm run task:preview)에서 저장합니다';
 
 /**

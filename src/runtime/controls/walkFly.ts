@@ -1,7 +1,7 @@
 import type { Input, InputListener, Point, PointerMove, TouchPoint } from '../input';
 
 /**
- * 걷기·나는 조작의 읽기 부분 (DOM 없음, docs/analysis/input.md). 원시 입력을 한 프레임의 `Controls`로 모은다.
+ * 걷기·나는 조작의 읽기 부분 (DOM 없음, docs/engine/input.md). 원시 입력을 한 프레임의 `Controls`로 모은다.
  * 키: WASD·방향키(앞뒤·옆), E·Q(위아래), Shift(빠르게). 마우스: 포인터 잠금 중이거나 왼쪽 단추를 누른 채 움직이면 시점.
  * 터치: 캔버스 왼쪽 절반은 누른 자리가 원점인 이동 조이스틱, 오른쪽 절반은 시점 끌기.
  * 포인터 잠금과 조이스틱 그리기는 `WalkFlyControls`(`walkFlyControls.ts`)가 더한다.

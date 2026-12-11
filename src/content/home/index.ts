@@ -5,7 +5,7 @@ import { createCredits } from './credits';
 import { showHandheld } from './handheldPage';
 
 /**
- * 메인 페이지: 진입 콘텐츠 (docs/analysis/home.md "흐름", 결정 R5). 주소에 `?content=`가 없으면 연다.
+ * 메인 페이지: 진입 콘텐츠 (docs/content/home.md "흐름", 결정 R5). 주소에 `?content=`가 없으면 연다.
  * 다른 콘텐츠와 같은 실행 틀에서 돌고, 다른 점은 길잡이 모듈 "링크 지도"(`lib/linkMap`)와 콘텐츠 틀(`lib/contentFrame/overlay.ts`)을 쓰는 것이다.
  *
  * - 그리기: 층 대신 게임기 장면을 실행 틀의 렌더러(`graphics.webgl`)로 직접 그린다 (`draw`). 움직인 것이 없으면 그리지 않는다.

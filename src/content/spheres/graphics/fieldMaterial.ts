@@ -47,7 +47,7 @@ export function updateFieldMaterialUniforms(u: Record<string, IUniform>, environ
 }
 
 /**
- * 구·도형 층의 음영 갈래 (docs/analysis/spheres.md). 층의 조각 셰이더에서 `#include <spheres/material>` 자리를 채우는 조각과 그 uniform이다.
+ * 구·도형 층의 음영 갈래 (docs/content/spheres.md). 층의 조각 셰이더에서 `#include <spheres/material>` 자리를 채우는 조각과 그 uniform이다.
  * 조각은 `vec3 shadeFieldMaterial(int id, vec3 clusterSrgb, vec3 n, vec3 v, vec3 worldPos, vec3 localPos, vec3 localNormal)`(선형 색)을 둔다.
  * 구체 들판은 개체별 재질(`FIELD_MATERIAL_LOOK`), 홀로그램 들판은 무지개빛 호일(`holo/`)이다.
  */

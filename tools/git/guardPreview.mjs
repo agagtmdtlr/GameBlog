@@ -1,4 +1,4 @@
-// 미리 보기 자리 훅 (docs/analysis/gitFlow.md "미리 보기 자리", "훅"). guardTool.mjs가 부른다.
+// 미리 보기 자리 훅 (docs/dev/workflow.md "미리 보기 자리", "훅"). guardTool.mjs가 부른다.
 // - preview_start {name: "preview"} 앞: 이 세션이 마지막으로 받은 자리(`task:preview`)가 지금 자리 주인의 워크트리가 아니면 막는다.
 //   자리를 넘겨받은 뒤 옛 주인이 preview_start만 하면 남의 화면이 뜨기 때문이다.
 // - preview_stop 뒤: 이 세션이 받은 자리면 돌려준다 (`task:preview -- --release`를 손으로 칠 필요가 없다).
