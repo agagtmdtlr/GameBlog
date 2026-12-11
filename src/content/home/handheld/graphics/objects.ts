@@ -1,7 +1,7 @@
 import { Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, type ShaderMaterial, Vector2, Vector3 } from 'three';
 import type { EditableObject } from '../../../../lib/editable';
 import { createOutlineMaterial } from '../../../../lib/shading';
-import { frameCamera, type CameraRule } from '../cameraLayout';
+import { roundTo, viewTarget, type MainCamera } from '../cameraLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { deskGroup } from './deskObjects';
 import { createDeskScene, type DeskScene } from './deskScene';
@@ -34,15 +34,17 @@ export interface LayoutSceneView {
   readonly root: Object3D;
   /** 편집기에서 고를 수 있는 것 */
   readonly editables: readonly EditableObject[];
-  /** 화면 비율에 맞춘 콘텐츠 카메라 (세로 시야각은 도) */
-  frame(aspect: number): { position: readonly [number, number, number]; target: readonly [number, number, number]; fovY: number };
+  /** 콘텐츠 카메라 (월드, 세로 시야각은 도). 화면 비율과 무관한 한 자리다 */
+  frame(): { position: readonly [number, number, number]; target: readonly [number, number, number]; up: readonly [number, number, number]; fovY: number };
+  /** 시점(자리와 보는 방향)을 콘텐츠 카메라 값으로 넣는다 (튜닝 값이 바뀌어 저장 대상이 된다) */
+  setCamera(position: readonly [number, number, number], forward: readonly [number, number, number]): void;
   /** 구도 안내선의 가운데 표시를 둘 곳 (월드, 메인 페이지는 게임기 액정 가운데) */
   focus(): readonly [number, number, number];
   /** 평면도: 놓이는 판 가운데·판 법선·화면 위쪽 방향(월드)과 보일 반지름 */
   plan(): { center: readonly [number, number, number]; normal: readonly [number, number, number]; up: readonly [number, number, number]; radius: number };
   /** 그리기 버퍼 크기가 바뀌면 (외곽선 두께가 픽셀 단위라) */
   resize(width: number, height: number): void;
-  /** 튜닝 값이 바뀌면 오브젝트를 옮기고 `redraw`를 부른다 (카메라 구도가 바뀌면 `reframe`도). 떼는 함수를 돌려준다 */
+  /** 튜닝 값이 바뀌면 오브젝트를 옮기고 `redraw`를 부른다 (카메라 값이 바뀌면 `reframe`도). 떼는 함수를 돌려준다 */
   follow(redraw: () => void, reframe: () => void): () => void;
   dispose(): void;
 }
@@ -101,9 +103,16 @@ export function createLayoutScene(): LayoutSceneView {
   return {
     root: desk.root,
     editables: desk.editables,
-    frame(aspect) {
-      const rule = TUNED.camera as unknown as CameraRule;
-      return { ...frameCamera(rule, aspect, desk.cameraBody), fovY: rule.fovY };
+    frame() {
+      const main = TUNED.camera as unknown as MainCamera;
+      desk.root.updateWorldMatrix(true, false);
+      const up = new Vector3(0, 0, 1).transformDirection(desk.root.matrixWorld).toArray();
+      return { position: main.position, target: main.target, up, fovY: main.fovY };
+    },
+    setCamera(position, forward) {
+      // 겨누는 곳은 시선 위에서 모니터 화면 가운데에 가장 가까운 점 (값만 봐도 무엇을 보는지 읽히게)
+      HOME_TUNING.set('camera', 'position', position.map(roundTo));
+      HOME_TUNING.set('camera', 'target', viewTarget(position, forward, desk.screenCenter.toArray()));
     },
     focus() {
       const display = desk.model.root.getObjectByName('display');
@@ -123,7 +132,7 @@ export function createLayoutScene(): LayoutSceneView {
     follow(redraw, reframe) {
       const stopObjects = desk.follow();
       const stopTuning = HOME_TUNING.onChange((change) => {
-        if (change.page === 'camera' || (change.page === 'objects' && change.key === 'handheld')) reframe();
+        if (change.page === 'camera') reframe();
         // 디스크 무더기는 다시 쌓으면 새 메시가 생긴다
         paintAll();
         redraw();

@@ -16,6 +16,8 @@ export interface LayoutViewControls {
   togglePlan(): boolean;
   /** 구도 안내선을 켜고 끈다. 켜졌는지 돌려준다 */
   toggleGuides(): boolean;
+  /** 자유 카메라 시점을 콘텐츠 카메라 값으로 넣는다. 자유 카메라가 아니면 넣지 않고 false */
+  cameraFromView(): boolean;
   dispose(): void;
 }
 
@@ -23,7 +25,7 @@ export interface LayoutViewControls {
  * 배치 앱의 그리기 (docs/tools/layoutApp.md): 콘텐츠 등록부가 만든 가벼운 장면을 그리고 편집 장면으로 올린다.
  *
  * - **작업 화면(위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 구도 차례다.
- * - **비율 띠(아래):** 16:9 가로·세로 폰·태블릿의 콘텐츠 카메라 구도를 작게 나란히 그린다 (같은 구도 규칙, 비율마다 다시 맞춤).
+ * - **비율 띠(아래):** 16:9 가로·세로 폰·태블릿에서 콘텐츠 카메라가 보이는 모습을 작게 나란히 그린다 (같은 자리, 비율만 다름).
  * - **안내선:** 콘텐츠 구도로 볼 때 삼분할 선·안전 여백·가운데 표시(메인 페이지는 게임기 액정 가운데 ✕)를 겹친다.
  *
  * 빛은 위 앞에서 오는 하나와 고른 둘레빛뿐이다. 손에 든 카메라의 흔들림·확대(overscan)는 넣지 않는다.
@@ -55,11 +57,11 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
   let plan = false;
   let guides = true;
 
-  /** 콘텐츠 구도로 카메라를 놓는다 */
+  /** 콘텐츠 카메라 자리에 놓는다 */
   const compose = (target: PerspectiveCamera) => {
-    const framed = view.frame(target.aspect);
+    const framed = view.frame();
     target.fov = framed.fovY;
-    target.up.set(0, 1, 0);
+    target.up.set(...framed.up);
     target.position.set(...framed.position);
     target.lookAt(...framed.target);
     target.updateProjectionMatrix();
@@ -213,6 +215,12 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
     toggleGuides() {
       guides = !guides;
       return guides;
+    },
+    cameraFromView() {
+      if (!editorPose) return false;
+      const forward = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      view.setCamera(editorPose.position, forward.toArray());
+      return true;
     },
     dispose() {
       cancelAnimationFrame(raf);

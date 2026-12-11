@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, fitDistance, fitPointsDistance, toModel } from './layout';
+import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING } from './tuning';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
-import { CAMERA_RULE, cameraPage, frameCamera, readCameraRule } from './cameraLayout';
+import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
 import { readLayout } from '../../../lib/sceneObjects';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
@@ -39,22 +39,6 @@ describe('게임기 파츠 배치', () => {
     expect(dpadDirection(-8, 2)).toBe('left');
     expect(dpadDirection(1, 9)).toBe('up');
     expect(dpadDirection(-2, -9)).toBe('down');
-  });
-
-  it('좁은 화면일수록 카메라가 멀어진다', () => {
-    const fov = (26 * Math.PI) / 180;
-    expect(fitDistance(1, fov, 0.5)).toBeGreaterThan(fitDistance(1, fov, 1.5));
-    expect(fitDistance(1, fov, 2)).toBeCloseTo(1 / Math.sin(fov / 2));
-  });
-
-  it('점들의 윤곽에 붙여 맞춘 거리에서 가장 바깥 점이 화면 가장자리의 fill 몫에 닿는다', () => {
-    const fov = Math.PI / 4;
-    const points = [-1, -0.5, 0, 1, 0.5, 0, 0, 0, 0.2];
-    const aspect = 0.5;
-    const d = fitPointsDistance(points, 0, 0, fov, aspect, 0.9);
-    expect(1 / d).toBeCloseTo(Math.tan(fov / 2) * aspect * 0.9);
-    // 같은 점들을 감싼 공보다 가깝다
-    expect(d).toBeLessThan(fitDistance(Math.hypot(1, 0.5), fov, aspect));
   });
 });
 
@@ -259,53 +243,30 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   });
 });
 
-describe('메인 카메라 구도 (layout.json camera)', () => {
-  const DEG = Math.PI / 180;
-  // 가로 1, 세로 2의 네모 윤곽 (z = 0.1)
-  const outline = [-0.5, -1, 0.1, 0.5, -1, 0.1, 0.5, 1, 0.1, -0.5, 1, 0.1];
-  const body = { radius: 0.5, aim: [0, -0.06] as const, outline, outlineCenter: [0.02, 0.03] as const };
-
-  /** 규칙 값을 얹지 않은 구도 (옮기기 0, 거리 배수 1, 숙임 0) */
-  const PLAIN = { fovY: 26, shift: [0, 0] as const, distance: 1, pitch: 0, portraitFill: 0.94 };
-
-  it('배치 파일 값은 CRT 모니터 두 대 구도다 (2026-12-11: 오른쪽 모니터로 겨누고 왼쪽 옆 모니터와 앞 장패드까지 들어오게)', () => {
-    expect(CAMERA_RULE).toEqual({ fovY: 26, shift: [-1, 0], distance: 1.3, pitch: -33, portraitFill: 0.94 });
+describe('메인 카메라 (layout.json camera)', () => {
+  it('배치 파일 값은 소품과 따로 선 자리다 (2026-12-11: 모니터를 따라가던 구도 규칙이 4:3에서 만든 자리를 옮겨 적음)', () => {
+    expect(MAIN_CAMERA).toEqual({ fovY: 26, position: [0.54, -8.106, 16.202], target: [0.54, 1.575, 1.295] });
   });
 
-  it('규칙 값을 얹지 않으면 가로 화면은 공, 세로 화면은 윤곽에 맞춘다', () => {
-    const wide = frameCamera(PLAIN, 16 / 9, body);
-    expect(wide.target).toEqual([0, -0.06, 0]);
-    expect(wide.position).toEqual([0, -0.06, fitDistance(0.5, 26 * DEG, 16 / 9)]);
-    const tall = frameCamera(PLAIN, 0.5, body);
-    expect(tall.target).toEqual([0.02, 0.03, 0]);
-    const portrait = Math.min(fitDistance(0.5, 26 * DEG, 0.5), fitPointsDistance(outline, 0.02, 0.03, 26 * DEG, 0.5, 0.94));
-    expect(tall.position).toEqual([0.02, 0.03, portrait]);
-  });
-
-  it('옮기기·거리 배수·숙임은 모든 화면 비율에서 같은 규칙으로 얹힌다', () => {
-    const rule = { ...PLAIN, shift: [0.1, 0.2] as const, distance: 2, pitch: 30 };
-    for (const aspect of [16 / 9, 1, 0.5]) {
-      const base = frameCamera(PLAIN, aspect, body);
-      const moved = frameCamera(rule, aspect, body);
-      const d = base.position[2] * 2;
-      expect(moved.target).toEqual([base.target[0] + 0.1, base.target[1] + 0.2, 0]);
-      expect(moved.position[0]).toBeCloseTo(moved.target[0], 12);
-      expect(moved.position[1]).toBeCloseTo(moved.target[1] + d * Math.sin(30 * DEG), 12);
-      expect(moved.position[2]).toBeCloseTo(d * Math.cos(30 * DEG), 12);
-    }
+  it('겨누는 곳은 시선 위에서 초점에 가장 가까운 점이고, 초점이 뒤에 있으면 한 걸음 앞이다', () => {
+    expect(viewTarget([0, 0, 10], [0, 0, -2], [3, 1, 4])).toEqual([0, 0, 4]);
+    expect(viewTarget([0, 0, 10], [0, 0, -1], [0, 0, 20])).toEqual([0, 0, 9]);
+    expect(viewTarget([0, 0, 0], [1, 0, 0], [1.23456, 5, 5])).toEqual([1.235, 0, 0]);
   });
 
   it('잘못된 camera 값은 어느 값인지 적어 거부한다', () => {
-    const camera = (patch: object) => ({ camera: { ...CAMERA_RULE, ...patch } });
-    expect(() => readCameraRule({})).toThrow('camera: 객체');
-    expect(() => readCameraRule(camera({ fovY: 5 }))).toThrow('camera.fovY');
-    expect(() => readCameraRule(camera({ shift: [0] }))).toThrow('camera.shift');
-    expect(() => readCameraRule(camera({ zoom: 2 }))).toThrow('모르는 값 (zoom)');
+    const camera = (patch: object) => ({ camera: { ...MAIN_CAMERA, ...patch } });
+    expect(() => readMainCamera({})).toThrow('camera: 객체');
+    expect(() => readMainCamera(camera({ fovY: 5 }))).toThrow('camera.fovY');
+    expect(() => readMainCamera(camera({ position: [0, 0] }))).toThrow('camera.position');
+    expect(() => readMainCamera(camera({ target: [0, 0, 99] }))).toThrow('camera.target');
+    expect(() => readMainCamera(camera({ target: MAIN_CAMERA.position }))).toThrow('같은 점');
+    expect(() => readMainCamera(camera({ pitch: 2 }))).toThrow('모르는 값 (pitch)');
   });
 
   it('카메라 페이지와 소품 배치 페이지는 같은 배치 파일에 한 내용으로 저장한다', () => {
     expect(HOME_TUNING.page('camera').store?.file).toBe('src/content/home/handheld/layout.json');
-    expect(HOME_TUNING.values.camera).toEqual(CAMERA_RULE);
+    expect(HOME_TUNING.values.camera).toEqual(MAIN_CAMERA);
     HOME_TUNING.set('camera', 'fovY', 30);
     try {
       const files = HOME_TUNING.saveFiles().filter((f) => f.file === 'src/content/home/handheld/layout.json');

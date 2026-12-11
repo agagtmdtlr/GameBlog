@@ -15,7 +15,7 @@
 | 원래 폴더 개발 서버 | main을 보기만 | 앱: `preview_start {name: "gameblog"}` | `localhost:25173` | 거절 (409, M9) |
 | 작업 워크트리 미리 보기 | 작업 브랜치 화면 | 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}` | `localhost:25180` | 그 워크트리 파일 |
 | 셰이더 편집기 | 셰이더·후처리·재질 값 | 바로가기 `GameBlog 편집`(아래 "원클릭 실행"), `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`) | 저장 단추 → 콘텐츠 `tuning.json` |
-| 배치 조정 앱 | 오브젝트 자리·메인 카메라 구도 | 바로가기 `GameBlog 편집`, `npm run layout` | `…/layout.html?content=home` (앱 창) | 저절로 → 콘텐츠 `layout.json` |
+| 배치 조정 앱 | 오브젝트 자리·메인 카메라 | 바로가기 `GameBlog 편집`, `npm run layout` | `…/layout.html?content=home` (앱 창) | 저절로 → 콘텐츠 `layout.json` |
 | 빌드 미리 보기 | 배포본과 같은 빌드 | `npm run build` 뒤 앱: `preview_start {name: "gameblog-production"}` | `localhost:4173` | 없음 |
 | 리소스 시험 자리 | 그림·모델·영상을 고쳐 볼 때 | `npm run assets:status`, 확정 `assets:promote` | 개발 서버 `/__assets/…` | 로컬 → 확정하면 R2 + `assets/manifest.json` |
 

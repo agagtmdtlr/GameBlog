@@ -11,7 +11,7 @@
 | [editor/tuning.md](editor/tuning.md) | "튜닝"(값 종류, 페이지, 값 객체), 콘텐츠가 값을 읽는 방식, 콘텐츠별 페이지, 저장 경로, 옮기는 절차 |
 | [editor/objects.md](editor/objects.md) | 오브젝트 모드, "카메라 바꾸기", 기준 자리·재질 바꾸기, 편집 대상 등록부(`lib/editable`), 붙이는 절차, 나눈 화면 |
 
-배치와 메인 카메라 구도는 배치 앱 [layoutApp.md](layoutApp.md), 배치 파일은 [sceneObjects.md](../lib/sceneObjects.md).
+배치와 메인 카메라는 배치 앱 [layoutApp.md](layoutApp.md), 배치 파일은 [sceneObjects.md](../lib/sceneObjects.md).
 
 ## 한눈에
 
@@ -95,7 +95,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 저장하면 "원래 폴더(main) 개발 서버에서는 저장하지 않습니다" | 원래 폴더 서버다 (M9). 작업 워크트리의 미리 보기 자리에서 저장한다. 다른 폴더 파일이 바뀌었으면 바닥의 저장 폴더를 본다 |
 | 홀로그램 들판 저장이 400 | 저장 경로가 `src/content/spheres/holo/tuning.json`을 받지 않는다 ("남은 일") |
 | 값을 바꿔도 화면이 그대로다 | `reload` 값(초원 너울 세기)이면 저장 뒤 **다시 불러오기**. 아니면 그 셰이더가 지금 안 쓰인다 (`(꺼짐)`) |
-| 메인 페이지에 자리 칸·카메라 구도 페이지가 없다 | 배치 앱에 올라간 콘텐츠라 재질만 바꾼다 (L8). `npm run layout` |
+| 메인 페이지에 자리 칸·메인 카메라 페이지가 없다 | 배치 앱에 올라간 콘텐츠라 재질만 바꾼다 (L8). `npm run layout` |
 
 - 편집기가 열린 동안 콘텐츠는 마우스를 숨기거나 잡지 않는다. 엔진 걷기·날기 조작(`runtime/controls/walkFlyControls.ts`)이 `onEditorOpenChanged`로 열면 포인터 잠금만 풀고, 열린 동안 잠그지 않으며(시점은 왼쪽 끌기), 닫을 때 플레이 중이면 다시 잠근다. 커서를 숨기는 새 콘텐츠도 `isEditorOpen`을 따른다.
 

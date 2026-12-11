@@ -29,7 +29,7 @@ import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/content/home/crtMonitor.md). 메인 페이지의 주인공 장치다:
- * 카메라 구도·초점이 모니터를 따라가고, 화면에 지금 콘텐츠의 미리 보기가 나온다.
+ * 피사계 심도·먼지 초점이 모니터를 따라가고, 화면에 지금 콘텐츠의 미리 보기가 나온다.
  * 모델은 Blender 스크립트(`tools/blender/crtMonitor.py`)로 만든 리소스 `handheld/crt-monitor`다
  * (메시 `crt_case` 케이스·받침·버튼, `crt_screen` 볼록한 화면 유리).
  *
@@ -69,8 +69,6 @@ const SHAPE = {
     ...[-1, 1].flatMap((sx) => [0.12, 0.34].map((z) => [sx * 0.125, 0.4, z])),
     ...[-1, 1].flatMap((sx) => [-0.035, 0.215].map((y) => [sx * 0.15, y, 0])),
   ],
-  /** 화면을 감싼 공 반지름: 베젤(받침 포함)의 반 대각선 */
-  radius: Math.hypot(0.405, 0.445) / 2,
   /** 아래 띠의 버튼 자리 (x 범위, z 범위) → 게임기와 같은 동작 */
   buttons: [
     { control: 'left', x: [0.01, 0.065], z: [0.097, 0.123] },
@@ -101,8 +99,6 @@ export interface DeskMonitor {
   readonly outline: readonly number[];
   /** 그룹 좌표의 화면 가운데 (월드 단위) */
   readonly screenCenter: Vector3;
-  /** 화면을 감싼 공 반지름 (월드 단위) */
-  readonly radius: number;
   /** 누른 곳이 화면이나 버튼이면 그 동작 */
   controlAt(hit: Intersection): HandheldControl | null;
   /** 화면에 띄울 미리 보기를 바꾼다. 바꿀 때 잠깐 화면이 번쩍인다 */
@@ -194,7 +190,6 @@ export function createDeskMonitor(): DeskMonitor {
     pickables,
     outline: SHAPE.outline.flat().map((v) => v * MONITOR.scale),
     screenCenter: new Vector3(...SHAPE.screenCenter).multiplyScalar(MONITOR.scale),
-    radius: SHAPE.radius * MONITOR.scale,
     controlAt(hit) {
       if (hit.object === screenMesh) return 'screen';
       group.updateWorldMatrix(true, false);

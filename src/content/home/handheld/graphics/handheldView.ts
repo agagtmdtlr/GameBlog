@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type WebGLRenderer } from 'three';
-import { CAMERA_RULE, frameCamera, type CameraRule } from '../cameraLayout';
+import { MAIN_CAMERA, type MainCamera } from '../cameraLayout';
 import type { HandheldControl } from './handheldModel';
 import type { MonitorSource } from './deskMonitor';
 import { createSceneEnvironment } from '../../../../lib/shading';
@@ -73,11 +73,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   container.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(CAMERA_RULE.fovY, 1, 0.1, FAR);
+  const camera = new PerspectiveCamera(MAIN_CAMERA.fovY, 1, 0.1, FAR);
 
   // 책상 장면 (게임기·나무 책상·소품·시계, `deskScene.ts`). 배치 앱도 같은 장면을 만든다.
   const deskScene = createDeskScene(options);
-  const { root: table, model, floorZ, clock, cameraBody, screenCenter } = deskScene;
+  const { root: table, model, floorZ, clock, focusOutline, screenCenter } = deskScene;
   scene.add(table);
   const magazineProp = deskScene.prop('magazine');
   const keyboard = deskScene.prop('keyboard');
@@ -149,7 +149,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     active = true;
   };
 
-  const outline = cameraBody.outline;
+  const outline = focusOutline;
 
   // 스크린 패스: 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청) →
   // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 값은 `../tuning.json`에 있다.
@@ -244,12 +244,12 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    // 구도 규칙 (튜닝 `camera`, 배치 파일 `layout.json`): 화면 비율에 맞춘 거리 위에 옮기기·거리 배수·숙임을 얹는다
-    const rule = TUNED.camera as unknown as CameraRule;
-    camera.fov = rule.fovY;
-    const framed = frameCamera(rule, camera.aspect, cameraBody);
-    camera.position.set(...framed.position);
-    camera.lookAt(...framed.target);
+    // 메인 카메라 (튜닝 `camera`, 배치 파일 `layout.json`): 소품과 따로 선 자리. 화면 위쪽은 책상 면 법선 (편집기 자유 카메라와 같은 기준)
+    const main = TUNED.camera as unknown as MainCamera;
+    camera.fov = main.fovY;
+    camera.up.copy(deskNormal);
+    camera.position.set(...main.position);
+    camera.lookAt(...main.target);
     rest.position.copy(camera.position);
     rest.quaternion.copy(camera.quaternion);
     camera.zoom = editorPose ? 1 : restZoom();
@@ -305,9 +305,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const stopFollowing = deskScene.follow();
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
-    // 구도 규칙이 바뀌면 지금 화면 비율로 다시 맞춘다 (햇빛 그림자 범위·먼지 크기도 함께).
-    // 모니터를 옮기면 `follow`가 먼저 구도용 윤곽·초점(화면 가운데)을 고쳤으니 다시 맞춘다.
-    if (change.page === 'camera' || (change.page === 'objects' && change.key === 'monitor')) resize();
+    // 카메라 값이 바뀌면 다시 놓는다 (햇빛 그림자 범위·먼지 크기도 함께). 모니터를 옮겨도 카메라는 그대로다 (초점만 `follow`가 고친다).
+    if (change.page === 'camera') resize();
     if (change.page === 'materials') {
       const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);

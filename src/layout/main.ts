@@ -18,7 +18,7 @@ const REAL_VIEWS: Readonly<Record<string, string>> = { home: '/' };
 
 type ToolButton =
   | { label: string; title: string; toggle(): boolean; pressed: boolean }
-  | { label: string; title: string; press(): void };
+  | { label: string; title: string; press(button: HTMLButtonElement): void };
 
 /** 작업 화면 왼쪽 위의 단추 줄 */
 function toolbar(buttons: readonly ToolButton[]): HTMLElement {
@@ -32,7 +32,7 @@ function toolbar(buttons: readonly ToolButton[]): HTMLElement {
     if ('toggle' in spec) button.setAttribute('aria-pressed', String(spec.pressed));
     button.addEventListener('click', () => {
       if ('toggle' in spec) button.setAttribute('aria-pressed', String(spec.toggle()));
-      else spec.press();
+      else spec.press(button);
     });
     bar.append(button);
   }
@@ -61,11 +61,21 @@ async function start(): Promise<void> {
   const reloadRealView = () => {
     if (realView && !realView.closed) realView.location.reload();
   };
+  // 자유 카메라가 아니면 넣지 않고 단추 글로 잠깐 알린다
+  let notice = 0;
+  const cameraFromView = (button: HTMLButtonElement) => {
+    if (controls.cameraFromView()) return;
+    const label = '지금 시점을 카메라로';
+    button.textContent = '자유 카메라에서만 (오른쪽 끌기)';
+    clearTimeout(notice);
+    notice = window.setTimeout(() => (button.textContent = label), 1800);
+  };
   // 편집기의 고르기 겹판(z-index 998)보다 위에 둔다
   document.body.append(
     toolbar([
       { label: '평면도', title: '위에서 내려다본다 (다시 누르면 콘텐츠 구도)', toggle: () => controls.togglePlan(), pressed: false },
       { label: '안내선', title: '삼분할 선·안전 여백·가운데 표시', toggle: () => controls.toggleGuides(), pressed: true },
+      { label: '지금 시점을 카메라로', title: '자유 카메라로 보는 시점을 콘텐츠 카메라 값으로 넣는다 (저절로 저장)', press: cameraFromView },
       { label: '실제 보기', title: '콘텐츠 화면을 옆 창으로 연다. 저장하면 다시 불러온다', press: openRealView },
     ]),
   );
