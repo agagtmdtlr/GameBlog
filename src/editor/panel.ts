@@ -1003,12 +1003,12 @@ function contentCanvas(): HTMLCanvasElement | null {
 }
 
 /**
- * 메인 페이지의 콘텐츠 목록에서 미리 보기 그림 이름. 편집기는 `home/`을 가져오지 않으므로
+ * 메인 페이지의 콘텐츠 목록에서 미리 보기 그림 이름. 편집기는 `content/home/`을 가져오지 않으므로
  * (계층 규칙, src/layers.test.ts) 개발 서버에서 원본 파일을 읽는다.
  */
 async function previewImage(contentId: string): Promise<string | null> {
   try {
-    const response = await fetch('/src/home/contents.json');
+    const response = await fetch('/src/content/home/contents.json');
     return response.ok ? previewImageOf(await response.json(), contentId) : null;
   } catch {
     return null;

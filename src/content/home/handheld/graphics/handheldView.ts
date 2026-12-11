@@ -1,0 +1,497 @@
+import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type WebGLRenderer } from 'three';
+import { CAMERA_RULE, frameCamera, type CameraRule } from '../cameraLayout';
+import type { HandheldControl } from './handheldModel';
+import type { MonitorSource } from './deskMonitor';
+import { createSceneEnvironment } from '../../../../lib/shading';
+import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
+import { createDeskScene } from './deskScene';
+import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
+import { msUntilNextTick } from '../clockFace';
+import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
+import { createDustMotes } from './dustMotes';
+import { createHandheldScreenPasses } from './screenPasses';
+import { HOME_TUNING, TUNED } from '../tuning';
+import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
+import { defineEditScene, type CameraPose } from '../../../../lib/editable';
+import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
+
+export type { HandheldControl } from './handheldModel';
+
+export interface HandheldViewOptions {
+  /** 액정 그림. 다시 그리면 `lcdChanged`를 부른다. */
+  readonly lcdCanvas: HTMLCanvasElement;
+  /** 상표 자리에 붙일 제목 그림 */
+  readonly titleCanvas: HTMLCanvasElement;
+  /** 블로그 제목 (책상 위 잡지의 마스트헤드) */
+  readonly title: string;
+  /** 버튼을 눌렀을 때 (화면은 밀지 않고 눌렀다 뗐을 때) */
+  onPress(control: HandheldControl): void;
+  /** 화면을 좌우로 밀었을 때. 오른쪽으로 밀면 +1 */
+  onSwipe(direction: number): void;
+  /** 옆 모니터(`monitor2`) 화면을 눌렀을 때. 옆 모니터는 다음 콘텐츠를 미리 보여 준다 */
+  onSideScreen(): void;
+}
+
+export interface HandheldView {
+  lcdChanged(): void;
+  /** CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 띄운다 (`deskMonitor.ts`) */
+  showOnMonitor(source: MonitorSource): void;
+  /** 옆 모니터 화면에 다음 콘텐츠의 미리 보기를 띄운다 (없으면 `null`: 꺼진 화면) */
+  showOnSideMonitor(source: MonitorSource): void;
+  /** 모니터에 띄운 영상의 새 장면을 다시 그린다 */
+  monitorFrameChanged(): void;
+  /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
+  flash(control: HandheldControl): void;
+  /**
+   * 그리기를 멈추거나 다시 한다. 로딩 덮개가 장면을 다 가린 동안 멈춰 둔다 (가려진 장면을 계속 그리면 느린 기기·GPU 없는 브라우저에서
+   * 프레임이 넘어가지 않아 로딩 연출이 멈춘다). 멈춰도 이미 잡힌 한 장은 그린다.
+   */
+  setPaused(paused: boolean): void;
+  /** 프레임마다 실행 틀이 부른다 (`now`: ms). 움직일 것이 있을 때만 그린다 */
+  draw(now: number): void;
+  /** 입력·타이머를 끊고 장면을 지운다. 렌더러는 실행 틀의 것이라 그대로 둔다 (캔버스만 뗀다) */
+  dispose(): void;
+}
+
+/** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
+const SWIPE_THRESHOLD = 24;
+/** 카메라가 볼 수 있는 가장 먼 거리. 지금 구도는 모니터 둘레 책상만 본다 (모니터가 커서 카메라가 멀다) */
+const FAR = 60;
+/** 편집기 자유 카메라의 가장 먼 거리: 책상에서 멀리 날아가도 장면이 잘리지 않게 늘린다 */
+const EDITOR_FAR = 200;
+/** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
+const NOMINAL_CAMERA_DISTANCE = 4.6;
+
+/**
+ * 게임기 3D 모델을 책상 위에 비스듬히 눕혀 그린다. 바닥에는 그림자만 받는 판을 깔고, 바탕은 투명해 페이지 색이 비친다.
+ * 움직일 것이 있을 때만 그린다 (떠다니는 먼지가 있어 움직임 줄이기를 켜지 않았으면 늘 그린다). 버튼·화면 누르기는 레이캐스트로 고른다.
+ * 렌더러는 실행 틀이 만든 것을 받는다 (`antialias: false`, `alpha: true`, 메인 페이지 콘텐츠의 `graphics`). 프레임은 실행 틀의 고리가 `draw`로 넘긴다.
+ */
+export function createHandheldView(container: HTMLElement, renderer: WebGLRenderer, options: HandheldViewOptions): HandheldView {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.domElement.className = 'handheld-canvas';
+  container.append(renderer.domElement);
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(CAMERA_RULE.fovY, 1, 0.1, FAR);
+
+  // 책상 장면 (게임기·나무 책상·소품·시계, `deskScene.ts`). 배치 앱도 같은 장면을 만든다.
+  const deskScene = createDeskScene(options);
+  const { root: table, model, floorZ, clock, cameraBody, screenCenter } = deskScene;
+  scene.add(table);
+  const magazineProp = deskScene.prop('magazine');
+  const keyboard = deskScene.prop('keyboard');
+  const mouse = deskScene.prop('mouse');
+  const earphones = deskScene.prop('earphones');
+  const monitor = deskScene.prop('monitor');
+  // 옆 모니터 (2026-12-11 사용자 요청: 왼쪽 옆에 하나 더). 배치 파일의 `monitor2`이고, 없으면 한 대만 그린다.
+  const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
+  const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
+  const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
+
+  // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
+  // 움직임 줄이기를 켰으면 멈춘 채로 둔다.
+  const dust = createDustMotes(floorZ);
+  table.add(dust.points);
+
+
+  // 둘레 반사광: 해 질 녘 방(노을 창, 벽의 햇빛 자국, 작은 전등) 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
+  // 화면 가운데에서 카메라 시선이 반사되는 방향을 구해, 그 방향을 사선으로 지나는 반사띠 판을 방에 더한다.
+  scene.updateMatrixWorld(true);
+  // 반사띠는 게임기 액정에서 본 방향으로 구한다 (게임기는 책상 소품으로 남아 있다).
+  const display = model.root.getObjectByName('display');
+  const lcdCenter = display ? display.getWorldPosition(new Vector3()) : new Vector3();
+  const screenNormal = display ? new Vector3(0, 0, 1).transformDirection(display.matrixWorld) : new Vector3(0, 0, 1);
+  const toEye = new Vector3(0, -0.06, NOMINAL_CAMERA_DISTANCE).sub(lcdCenter).normalize();
+  const reflected = screenNormal.clone().multiplyScalar(2 * screenNormal.dot(toEye)).sub(toEye);
+  const room = createDuskRoom([createReflectionStrip({ direction: reflected, ...REFLECTION_STRIP })]);
+  const environment = createSceneEnvironment(renderer, room);
+  disposeRoom(room);
+  ENVIRONMENT.map.value = environment.texture;
+  ENVIRONMENT.maxLod.value = environment.maxLod;
+  ENVIRONMENT.intensity.value = ENVIRONMENT_INTENSITY;
+
+  // 움직일 것이 있을 때만 그린다. `active`면 다음 `draw`에 한 장 그리고, 그때 아직 움직이면 다음 프레임도 그린다.
+  let active = false;
+  let paused = false;
+  let lastTime = 0;
+  const focusOffset = new Vector3();
+  const viewDirection = new Vector3();
+  /** 틀이 숨었으면(세로 화면, 2026-12-10) 그리지 않는다. 다시 보이면 `resize`가 다시 그린다 */
+  const hidden = () => !container.clientWidth || !container.clientHeight;
+  const tick = (now: number) => {
+    if (hidden()) {
+      active = false;
+      return;
+    }
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    let moving = model.update(dt);
+    if (keyboard.update(dt)) moving = true;
+    if (mouse.update(dt)) moving = true;
+    // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
+    if (editorPose) applyEditorPose(editorPose);
+    else if (!reduceMotion) holdCamera(now / 1000, dt);
+    // 먼지: 초점은 모니터 화면 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
+    const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
+    dust.update(reduceMotion ? 0 : now / 1000, focus);
+    if (!reduceMotion) moving = true;
+    // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
+    // CRT 모니터 화면: 내용이 바뀌었을 때만 렌더 타깃에 다시 그린다 (`deskMonitor.ts`).
+    for (const each of monitors) if (each.render(renderer, now / 1000)) moving = true;
+    drawSunShadow(renderer, scene);
+    screenPasses.render(renderer, scene, camera, 1);
+    active = moving && !paused;
+  };
+  const invalidate = () => {
+    if (active || paused || hidden()) return;
+    lastTime = performance.now();
+    active = true;
+  };
+
+  const outline = cameraBody.outline;
+
+  // 스크린 패스: 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청) →
+  // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 값은 `../tuning.json`에 있다.
+  // 책상 위 시계의 숫자 창은 초점 구간 밖(세로 화면에서는 게임기 앞 책상)이어도 읽히게 선명하게 둔다.
+  const screenPasses = createHandheldScreenPasses(
+    scene,
+    table,
+    floorZ,
+    screenCenter,
+    outline,
+    (target) => clock.display.getWorldPosition(target),
+  );
+
+  // 카메라 자리: 처음부터 지금 구도(rest)에 둔다. 로딩 화면은 페이지 전체를 덮는 노이즈라 카메라는 움직이지 않는다 (2026-12-06 사용자 요청).
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rest = { position: new Vector3(), quaternion: new Quaternion() };
+  /** 편집기 자유 카메라 자리 (docs/analysis/tuningEditor.md "카메라 바꾸기"). 있으면 구도 대신 이 자리로 그린다 */
+  let editorPose: CameraPose | null = null;
+  /** 화면 확대를 바꾼다 (바뀔 때만 투영을 다시 만든다) */
+  const setZoom = (zoom: number) => {
+    if (camera.zoom === zoom) return;
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+  };
+  /** 지금 구도의 확대: 손에 든 카메라가 흔들릴 폭만큼 키운다 */
+  const restZoom = () => (reduceMotion ? 1 : 1 + TUNED.handheldCamera.overscan);
+  /** 먼 면을 바꾼다 (바뀔 때만 투영을 다시 만든다. 후처리는 매 프레임 `camera.far`를 읽는다) */
+  const setFar = (far: number) => {
+    if (camera.far === far) return;
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  };
+  const applyEditorPose = (pose: CameraPose) => {
+    setFar(EDITOR_FAR);
+    setZoom(1);
+    camera.position.set(...pose.position);
+    camera.quaternion.set(...pose.orientation);
+    camera.updateMatrixWorld();
+  };
+  const placeCamera = () => {
+    camera.position.copy(rest.position);
+    camera.quaternion.copy(rest.quaternion);
+  };
+
+  // 손에 든 카메라 (2026-12-06 사용자 요청, `../cameraShake.ts`): 지금 구도에 은은한 손떨림·숨과 포인터 쪽 고개를 더한다.
+  // 움직임 줄이기를 켰거나 편집기 자유 카메라를 쓰는 동안에는 더하지 않는다. 화면은 `overscan`만큼 키워 흔들려도 가장자리가 비지 않게 한다.
+  const follow = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 } } satisfies Record<string, Spring>;
+  let followGoal = { yaw: 0, pitch: 0 };
+  const shakeTurn = new Euler(0, 0, 0, 'YXZ');
+  const shakeQuaternion = new Quaternion();
+  const shakeForward = new Vector3();
+  const holdCamera = (seconds: number, dt: number) => {
+    const tuned = TUNED.handheldCamera;
+    const idle = idleShake(seconds, tuned);
+    stepSpring(follow.yaw, followGoal.yaw, dt, FOLLOW_SPRING.frequency, FOLLOW_SPRING.damping);
+    stepSpring(follow.pitch, followGoal.pitch, dt, FOLLOW_SPRING.frequency, FOLLOW_SPRING.damping);
+    shakeTurn.set(idle.pitch + follow.pitch.x, idle.yaw + follow.yaw.x, idle.roll);
+    camera.quaternion.copy(rest.quaternion).multiply(shakeQuaternion.setFromEuler(shakeTurn));
+    shakeForward.set(0, 0, -1).applyQuaternion(rest.quaternion);
+    camera.position.copy(rest.position).addScaledVector(shakeForward, idle.push);
+  };
+  /** 포인터가 있는 쪽(화면 -1~1, 위가 +)으로 고개를 돌릴 목표. 화면을 벗어나면 정면 */
+  const aimAt = (px: number, py: number) => {
+    followGoal = followTarget(px, py, TUNED.handheldCamera.follow);
+  };
+  const onWindowPointer = (event: PointerEvent) => {
+    if (reduceMotion || !event.isPrimary) return;
+    // 손가락은 닿아 있는 동안만 따라간다 (뗀 뒤에는 정면으로 돌아온다)
+    if (event.pointerType === 'touch' && event.type === 'pointermove' && event.pressure === 0) return;
+    const rect = container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    aimAt(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1));
+  };
+  const onWindowPointerEnd = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') aimAt(0, 0);
+  };
+  const onPageLeave = () => aimAt(0, 0);
+  window.addEventListener('pointermove', onWindowPointer);
+  window.addEventListener('pointerdown', onWindowPointer);
+  window.addEventListener('pointerup', onWindowPointerEnd);
+  window.addEventListener('pointercancel', onWindowPointerEnd);
+  document.documentElement.addEventListener('mouseleave', onPageLeave);
+  window.addEventListener('blur', onPageLeave);
+  /** 햇빛 깊이 그림을 맞출 때 쓰는 넓은 카메라 (흔들려도 가장자리 그림자가 잘리지 않게) */
+  const shadowView = new PerspectiveCamera();
+
+  const deskPoint = table.localToWorld(new Vector3(0, 0, floorZ));
+  const deskNormal = new Vector3(0, 0, 1).transformDirection(table.matrixWorld);
+  const resize = () => {
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    if (!width || !height) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    // 구도 규칙 (튜닝 `camera`, 배치 파일 `layout.json`): 화면 비율에 맞춘 거리 위에 옮기기·거리 배수·숙임을 얹는다
+    const rule = TUNED.camera as unknown as CameraRule;
+    camera.fov = rule.fovY;
+    const framed = frameCamera(rule, camera.aspect, cameraBody);
+    camera.position.set(...framed.position);
+    camera.lookAt(...framed.target);
+    rest.position.copy(camera.position);
+    rest.quaternion.copy(camera.quaternion);
+    camera.zoom = editorPose ? 1 : restZoom();
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    // 햇빛 깊이 그림은 지금 구도에 보이는 책상 면을 덮게 맞춘다. 손에 든 카메라가 흔들려도 덮게 시야를 조금 넓혀 잰다.
+    shadowView.copy(camera);
+    shadowView.zoom = 0.9;
+    shadowView.updateProjectionMatrix();
+    fitSunShadow([shadowView], deskPoint, deskNormal);
+    placeCamera();
+    dust.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
+    invalidate();
+  };
+  // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/analysis/tuningEditor.md).
+  // 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
+  // 크기를 빼므로 상자 크기는 월드 단위다.
+  // 재질 슬롯 (튜닝 `materials`의 `material` 값). 바뀌면 그 재질의 uniform을 바꾼다.
+  const deskMat = deskScene.prop('deskMat');
+  const calendar = deskScene.prop('calendar');
+  const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots, ...mouse.slots, ...deskMat.slots, ...calendar.slots };
+  const editables = deskScene.editables;
+  const viewProjection = new Matrix4();
+  const stopEditing = defineEditScene({
+        content: 'home',
+        canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
+        viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
+        objects: () => editables,
+        camera: {
+          current: () => {
+            // 지금 구도(rest)의 자리와 보는 방향 (카메라는 -Z를 본다)
+            const forward = new Vector3(0, 0, -1).applyQuaternion(rest.quaternion);
+            return { position: rest.position.toArray(), forward: forward.toArray() };
+          },
+          override: (pose) => {
+            editorPose = pose;
+            if (pose) applyEditorPose(pose);
+            else {
+              setFar(FAR);
+              setZoom(restZoom());
+              placeCamera();
+              camera.updateMatrixWorld();
+            }
+            invalidate();
+          },
+          fovY: () => (camera.fov * Math.PI) / 180,
+          // 책상 장면은 판째 눕혀 있다(`POSE.tiltX`): 월드 +Y가 아니라 책상 면 법선을 위로 삼아야 둘러볼 때 책상이 기울어 보이지 않는다
+          up: () => deskNormal.toArray(),
+        },
+      });
+  // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
+  // 소품 자리가 바뀌면 `followTuning`이 옮기고(종류의 `place`), 잡지가 움직이면 무더기도 다시 떨어뜨려 쌓는다.
+  const stopFollowing = deskScene.follow();
+  const stopTuning = HOME_TUNING.onChange((change) => {
+    if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
+    // 구도 규칙이 바뀌면 지금 화면 비율로 다시 맞춘다 (햇빛 그림자 범위·먼지 크기도 함께).
+    // 모니터를 옮기면 `follow`가 먼저 구도용 윤곽·초점(화면 가운데)을 고쳤으니 다시 맞춘다.
+    if (change.page === 'camera' || (change.page === 'objects' && change.key === 'monitor')) resize();
+    if (change.page === 'materials') {
+      const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
+      if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);
+    }
+    invalidate();
+  });
+  // 시계: 0.5초 경계마다 시각을 읽어 숫자나 콜론이 바뀌었을 때만 다시 그린다. 움직임 줄이기를 켰으면 콜론은 깜빡이지 않는다.
+  let clockTimer = 0;
+  const tickClock = () => {
+    const now = new Date();
+    // 스탠드 달력도 여기서 날짜를 읽어 날이 바뀔 때만 다시 그린다.
+    const ticked = clock.update(now, !reduceMotion);
+    if (calendar.update(now) || ticked) invalidate();
+    clockTimer = window.setTimeout(tickClock, msUntilNextTick(now) + 5);
+  };
+  tickClock();
+  void earphones.loaded.then(invalidate);
+  void deskScene.prop('discs').loaded.then(invalidate);
+  void magazineProp.loaded.then(invalidate);
+  void deskMat.loaded.then(invalidate);
+  for (const each of monitors) void each.loaded.then(invalidate);
+  const observer = new ResizeObserver(resize);
+  observer.observe(container);
+  resize();
+
+  // 누르기: 버튼은 누르는 순간 움직이고 동작한다. 화면은 뗄 때 밀었는지 눌렀는지 가린다.
+  const raycaster = new Raycaster();
+  const pointer = new Vector2();
+  /** 누른 곳: 게임기 버튼·화면, 모니터 화면·버튼, 또는 책상 위 키보드의 키캡·마우스 버튼 */
+  type Target =
+    | { kind: 'handheld'; control: HandheldControl }
+    | { kind: 'monitor'; control: HandheldControl; side: boolean }
+    | { kind: 'key'; mesh: Mesh }
+    | { kind: 'mouse'; mesh: Mesh };
+  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons];
+  /** 모니터 메시 → 그 모니터 */
+  const monitorMeshes = new Map<object, typeof monitor>();
+  for (const each of monitors)
+    void each.loaded.then(() => {
+      pickables.push(...each.pickables);
+      for (const mesh of each.pickables) monitorMeshes.set(mesh, each);
+    });
+  const keyMeshes = new Set<object>(keyboard.keys);
+  const mouseButtons = new Set<object>(mouse.buttons);
+  const pick = (event: PointerEvent): Target | null => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(pickables as never[], false)[0];
+    if (!hit) return null;
+    if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
+    if (mouseButtons.has(hit.object)) return { kind: 'mouse', mesh: hit.object as Mesh };
+    const hitMonitor = monitorMeshes.get(hit.object);
+    if (hitMonitor) {
+      const pressed = hitMonitor.controlAt(hit);
+      return pressed ? { kind: 'monitor', control: pressed, side: hitMonitor === sideMonitor } : null;
+    }
+    const control = model.controlAt(hit);
+    return control ? { kind: 'handheld', control } : null;
+  };
+
+  let down: { id: number; target: Target; x: number; y: number } | null = null;
+  const release = () => {
+    if (down?.target.kind === 'handheld') model.hold(down.target.control, false);
+    else if (down?.target.kind === 'key') keyboard.hold(down.target.mesh, false);
+    else if (down?.target.kind === 'mouse') mouse.hold(down.target.mesh, false);
+    down = null;
+    invalidate();
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const target = pick(event);
+    if (!target) return;
+    event.preventDefault();
+    down = { id: event.pointerId, target, x: event.clientX, y: event.clientY };
+    try {
+      renderer.domElement.setPointerCapture(event.pointerId);
+    } catch {
+      // 붙잡지 못해도 누르기는 된다.
+    }
+    if (target.kind === 'key') keyboard.hold(target.mesh, true);
+    else if (target.kind === 'mouse') mouse.hold(target.mesh, true);
+    else if (target.kind === 'monitor') {
+      if (target.control !== 'screen') options.onPress(target.control);
+    } else if (target.control !== 'screen') {
+      model.hold(target.control, true);
+      options.onPress(target.control);
+    }
+    invalidate();
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (!down || event.pointerId !== down.id) return;
+    const { target, x, y } = down;
+    release();
+    if (target.kind === 'key' || target.kind === 'mouse' || target.control !== 'screen') return;
+    const dx = event.clientX - x;
+    if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
+    else {
+      const again = pick(event);
+      if (!again || again.kind !== target.kind || again.control !== 'screen') return;
+      if (target.kind === 'monitor' && target.side) {
+        if (again.kind === 'monitor' && again.side) options.onSideScreen();
+      } else if (!(again.kind === 'monitor' && again.side)) options.onPress('screen');
+    }
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (down) return;
+    renderer.domElement.style.cursor = pick(event) ? 'pointer' : '';
+  };
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('pointermove', onPointerMove);
+
+  const flashTimers = new Set<number>();
+
+  return {
+    draw(now) {
+      if (active) tick(now);
+    },
+    setPaused(value) {
+      paused = value;
+      if (!paused) invalidate();
+    },
+    lcdChanged() {
+      model.lcdChanged();
+      invalidate();
+    },
+    showOnMonitor(source) {
+      monitor.show(source);
+      invalidate();
+    },
+    showOnSideMonitor(source) {
+      sideMonitor?.show(source);
+      invalidate();
+    },
+    monitorFrameChanged() {
+      monitor.frameChanged();
+      invalidate();
+    },
+    flash(control) {
+      model.hold(control, true);
+      invalidate();
+      const timer = window.setTimeout(() => {
+        flashTimers.delete(timer);
+        model.hold(control, false);
+        invalidate();
+      }, 140);
+      flashTimers.add(timer);
+    },
+    dispose() {
+      observer.disconnect();
+      window.removeEventListener('pointermove', onWindowPointer);
+      window.removeEventListener('pointerdown', onWindowPointer);
+      window.removeEventListener('pointerup', onWindowPointerEnd);
+      window.removeEventListener('pointercancel', onWindowPointerEnd);
+      document.documentElement.removeEventListener('mouseleave', onPageLeave);
+      window.removeEventListener('blur', onPageLeave);
+      stopFollowing();
+      stopTuning();
+      stopEditing();
+      window.clearTimeout(clockTimer);
+      active = false;
+      for (const timer of flashTimers) window.clearTimeout(timer);
+      scene.traverse((object) => {
+        if (object instanceof Mesh) {
+          object.geometry.dispose();
+          const material = object.material as {
+            map?: { dispose(): void } | null;
+            uniforms?: { uMap?: { value: { dispose(): void } | null } };
+            dispose(): void;
+          };
+          material.map?.dispose();
+          material.uniforms?.uMap?.value?.dispose();
+          material.dispose();
+        }
+      });
+      screenPasses.dispose();
+      disposeSunShadow();
+      environment.dispose();
+      ENVIRONMENT.map.value = null;
+      ENVIRONMENT.intensity.value = 0;
+      canvas.remove();
+    },
+  };
+}

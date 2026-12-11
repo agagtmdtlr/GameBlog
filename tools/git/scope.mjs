@@ -32,7 +32,7 @@ export function testPlan(files, folders) {
 }
 
 /**
- * 바뀐 게임·콘텐츠 폴더 가운데 `src/home/contents.json`의 `updated`를 고치지 않은 것 [{ folder, id }] (check의 알림).
+ * 바뀐 게임·콘텐츠 폴더 가운데 `src/content/home/contents.json`의 `updated`를 고치지 않은 것 [{ folder, id }] (check의 알림).
  * `before`·`after`는 main과 HEAD의 contents.json (없으면 null), `idOf(type, folder)`는 그 폴더의 게임·씬 id.
  * 테스트 파일만 바뀐 폴더는 뺀다. contents.json에 없는 콘텐츠(목록에 안 올린 것)도 뺀다.
  */

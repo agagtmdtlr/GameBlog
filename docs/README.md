@@ -28,7 +28,7 @@
 
 | 기능 | 키워드 | 규칙 | 분석 |
 |---|---|---|---|
-| 메인 페이지 | `src/home/`, 진입 콘텐츠 `home`, `contents.json`, 링크 지도(`lib/linkMap`), 휴대용 게임기 3D와 책상 소품, 로딩 노이즈, 콘텐츠 틀(iframe), 미리 보기 그림 | [rules/world.md](rules/world.md) | [analysis/home.md](analysis/home.md) |
+| 메인 페이지 | 진입 콘텐츠 `content/home/`, `contents.json`, 링크 지도(`lib/linkMap`), 휴대용 게임기 3D와 책상 소품, 로딩 노이즈, 콘텐츠 틀(iframe), 미리 보기 그림 | [rules/world.md](rules/world.md) | [analysis/home.md](analysis/home.md) |
 | 구체 들판 | `content/spheres/`, `?content=spheres`·`?content=holo`, 인스턴싱 도형, 임포스터 구, 디버그 패널 | [rules/world.md](rules/world.md) | [analysis/spheres.md](analysis/spheres.md) |
 | 바람 부는 초원 | `content/meadow/`, `?content=meadow`, 잔디·바람, 비·번개, 텔레비전·거인, 캠코더 화면 | [rules/world.md](rules/world.md) | [analysis/meadow.md](analysis/meadow.md) |
 | Sponza | `content/sponza/`, `?content=sponza`, 빌더 `tools/sponza/`, 하늘 가림, 공용 자유 카메라 | [rules/world.md](rules/world.md), [rules/assets.md](rules/assets.md) | [analysis/sponza.md](analysis/sponza.md) |

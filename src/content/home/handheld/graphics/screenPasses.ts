@@ -1,0 +1,112 @@
+import { type Object3D, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
+import {
+  ScreenPassChain,
+  ScreenPassList,
+  createDepthOfField,
+  createLightShafts,
+  standalonePassFactories,
+  writeSrgbToTargets,
+  type DepthOfFieldPass,
+} from '../../../../lib/shading/post';
+import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED } from '../tuning';
+import { DUSK } from './duskRoom';
+import { windowLightMask } from './windowLight';
+
+/** 창 틈새 빛줄기가 생기는 빛 상자 (책상 판 좌표, 게임기 너비 1). z는 책상 면에서 위로 잰 높이 */
+export const LIGHT_SHAFT_BOX = { x: [-2.6, 2.6], y: [-2.6, 2.6], z: [0, 1.8] } as const;
+
+export interface HandheldScreenPasses {
+  /**
+   * 장면을 체인의 메인 타깃에 그리고 후처리를 거쳐 화면에 낸다. `blurScale`은 흐림 반지름에 곱한다
+   * (정면샷처럼 시야각을 넓혀 찍을 때 장면에 대한 흐림 크기를 같게 둔다).
+   */
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, blurScale: number): void;
+  dispose(): void;
+}
+
+/**
+ * 메인 페이지의 스크린 패스 (docs/analysis/screenPass.md): 처음 순서는 피사계 심도 → 창 틈새 빛줄기.
+ * 순서와 들어가는 모듈은 튜닝 `post.chain`이 정하고, 편집기에서 렌즈 왜곡·젖은 렌즈·필름 룩도 더할 수 있다 (docs/analysis/tuningEditor.md).
+ * 피사계 심도(2026-11-30 사용자 요청): 액정(`focus`)에 초점을 두고 게임기 몸체(`focusPoints`, 월드 x, y, z를 이어 놓은 배열)가
+ * 걸친 깊이 구간을 `focusSpread`만큼 줄여 선명하게 두며, 책상·잡지는 흐린다. `keepSharp`가 주는 점(책상 위 시계의 숫자 창, 2026-12-02)이
+ * 그 구간 밖이면 구간을 그 점까지 늘여 읽을 수 있게 둔다.
+ * 빛줄기(2026-12-01 사용자 요청): 창 틈새 햇빛이 공기 중에 보이는 빛기둥을 흐린 장면 위에 더한다. 빛 상자는 `table`(눕힌 책상 판) 좌표로,
+ * `floorZ`(책상 면 높이)부터 잰다. 장면을 다 꾸민 뒤 만든다 (내장 재질을 렌더 타깃에도 sRGB로 쓰게 고친다).
+ */
+export function createHandheldScreenPasses(
+  scene: Object3D,
+  table: Object3D,
+  floorZ: number,
+  focus: Vector3,
+  focusPoints: readonly number[],
+  keepSharp?: (target: Vector3) => Vector3,
+): HandheldScreenPasses {
+  writeSrgbToTargets(scene);
+  const { x, y, z } = LIGHT_SHAFT_BOX;
+  // 체인에 처음 들어올 때 만든다. 빠지면 이 목록이 지운다 (체인은 모듈을 빌려 쓰기만 한다).
+  const list = new ScreenPassList(
+    {
+      ...standalonePassFactories(TUNED),
+      depthOfField: () => createDepthOfField(TUNED.depthOfField),
+      lightShafts: () =>
+        createLightShafts(TUNED.lightShafts, {
+          box: table,
+          min: new Vector3(x[0], y[0], floorZ + z[0]),
+          max: new Vector3(x[1], y[1], floorZ + z[1]),
+          mask: windowLightMask(),
+          color: DUSK.sunColor,
+        }),
+    },
+    true,
+  );
+  const passes = () => {
+    const order = TUNED.post.chain;
+    for (const name of HOME_PASS_OPTIONS) HOME_TUNING.setActive(name, order.includes(name));
+    return list.update(order);
+  };
+  const chain = new ScreenPassChain(passes());
+  // 편집기에서 순서를 바꾸면 체인을 새 순서로 (빠진 모듈은 `update`가 지운다).
+  const stop = HOME_TUNING.onChange(() => chain.setPasses(passes()), 'post', 'chain');
+
+  const point = new Vector3();
+  const forward = new Vector3();
+  const sharp = new Vector3();
+
+  return {
+    render(renderer, mainScene, camera, blurScale) {
+      // 초점 구간: 카메라 시선 방향으로 잰 초점 점들의 가장 가까운·먼 거리를 초점 가운데 쪽으로 줄인다.
+      camera.updateMatrixWorld();
+      camera.getWorldDirection(forward);
+      const center = point.copy(focus).sub(camera.position).dot(forward);
+      let near = Infinity;
+      let far = 0;
+      for (let i = 0; i < focusPoints.length; i += 3) {
+        point.set(focusPoints[i], focusPoints[i + 1], focusPoints[i + 2]).sub(camera.position);
+        const distance = point.dot(forward);
+        near = Math.min(near, distance);
+        far = Math.max(far, distance);
+      }
+      const spread = TUNED.depthOfField.focusSpread;
+      let from = center - (center - near) * spread;
+      let to = center + (far - center) * spread;
+      if (keepSharp) {
+        const distance = keepSharp(sharp).sub(camera.position).dot(forward);
+        from = Math.min(from, distance);
+        to = Math.max(to, distance);
+      }
+      const depthOfField = list.get<DepthOfFieldPass>('depthOfField');
+      depthOfField?.setFocus(Math.max(from, camera.near), to);
+      depthOfField?.setBlurScale(blurScale);
+      list.tick({ clock: (performance.now() / 1000) % 1000 });
+
+      renderer.setRenderTarget(chain.begin(renderer));
+      renderer.render(mainScene, camera);
+      chain.end(renderer, camera);
+    },
+    dispose() {
+      stop();
+      chain.dispose();
+      list.dispose();
+    },
+  };
+}

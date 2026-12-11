@@ -16,5 +16,5 @@
 
 ## 콘텐츠·리소스
 
-- 콘텐츠(씬·미니 게임)의 보이는 모습이나 놀이가 바뀌면 `src/home/contents.json`의 `updated`를 작업한 때로 고치고, 보이는 모습이 바뀌었으면 메인 페이지 미리 보기 그림도 다시 찍어 확정한다 ([docs/analysis/home.md](docs/analysis/home.md) "미리 보기 최신화").
+- 콘텐츠(씬·미니 게임)의 보이는 모습이나 놀이가 바뀌면 `src/content/home/contents.json`의 `updated`를 작업한 때로 고치고, 보이는 모습이 바뀌었으면 메인 페이지 미리 보기 그림도 다시 찍어 확정한다 ([docs/analysis/home.md](docs/analysis/home.md) "미리 보기 최신화").
 - 리소스(그림·모델·영상)는 git에 넣지 않는다. 로컬 시험 자리에서 고치고 작업 브랜치에서 확정한다 ([docs/rules/assets.md](docs/rules/assets.md)). 확정 안 한 파일이 남아 check가 멈추면 사용자에게 확정할지 묻는다.

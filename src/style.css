@@ -236,7 +236,7 @@ kbd {
   border-color: var(--text-muted);
 }
 
-/* 메인 페이지 (진입 콘텐츠 home, src/home/) */
+/* 메인 페이지 (진입 콘텐츠 home, src/content/home/) */
 .is-home #game,
 .is-home #screen,
 .is-home #pause-button {
@@ -257,7 +257,7 @@ kbd {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-/* 휴대용 게임기 보기 (src/home/handheldPage.ts). 게임기는 three.js 3D 모델(src/home/handheld/graphics/)로 그린다. */
+/* 휴대용 게임기 보기 (src/content/home/handheldPage.ts). 게임기는 three.js 3D 모델(src/content/home/handheld/graphics/)로 그린다. */
 .handheld-stage {
   position: absolute;
   inset: 0;
@@ -396,7 +396,7 @@ kbd {
   white-space: nowrap;
 }
 
-/* 저작권 표시 (src/home/credits.ts): 오른쪽 아래 작은 버튼과 그 위에 뜨는 패널. */
+/* 저작권 표시 (src/content/home/credits.ts): 오른쪽 아래 작은 버튼과 그 위에 뜨는 패널. */
 .home-credits-button {
   --credits-right: calc(14px + env(safe-area-inset-right));
   position: fixed;

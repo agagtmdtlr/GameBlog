@@ -37,8 +37,8 @@ npm run layout -- --topic desk-props   # 원래 폴더: feature/desk-props 워�
 | 틀 계산 | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) | `src/layout/frames.ts` (+ `frames.test.ts`) |
 | 실행기 | 서버 띄우기·앱 창 열기 (`appBrowser`, `appArgs`, `appProfile`) | `tools/dev/layout.mjs` (+ `layout.test.mjs`) |
 | 고르기 메뉴 | 이름 없이 돌리면 콘텐츠·작업 자리를 번호로 고름 (편집기 실행기와 함께) | `tools/dev/menu.mjs` (+ `menu.test.mjs`) |
-| 등록부 (메인 페이지) | 가벼운 장면: 같은 책상 장면을 단색 툰·외곽선으로 칠함, 구도, 튜닝 따라가기 | `src/home/handheld/graphics/objects.ts` |
-| 책상 장면 | 게임기·나무 책상·소품·시계와 편집 대상, 구도용 윤곽. 게임기 보기와 앱이 함께 쓴다 | `src/home/handheld/graphics/deskScene.ts` |
+| 등록부 (메인 페이지) | 가벼운 장면: 같은 책상 장면을 단색 툰·외곽선으로 칠함, 구도, 튜닝 따라가기 | `src/content/home/handheld/graphics/objects.ts` |
+| 책상 장면 | 게임기·나무 책상·소품·시계와 편집 대상, 구도용 윤곽. 게임기 보기와 앱이 함께 쓴다 | `src/content/home/handheld/graphics/deskScene.ts` |
 
 ## 등록부 (`objects.ts`)
 
@@ -91,5 +91,5 @@ npm run layout -- --topic desk-props   # 원래 폴더: feature/desk-props 워�
 - `tools/dev/menu.test.mjs`: 콘텐츠 목록(앱은 `LAYOUT_APP_CONTENTS`를 읽음), 새 작업 이름, 남은 워크트리 거르기, 번호 묻기.
 - `tools/tuning/save.test.mjs`: info의 `readOnly`.
 - `src/layers.test.ts`: 앱 가져오기 규칙.
-- `src/lib/sceneObjects/sceneObjects.test.ts`·`src/home/handheld/handheld.test.ts`: 앱에 올라간 콘텐츠 목록, 배치 값 페이지 표시(`placement`).
+- `src/lib/sceneObjects/sceneObjects.test.ts`·`src/content/home/handheld/handheld.test.ts`: 앱에 올라간 콘텐츠 목록, 배치 값 페이지 표시(`placement`).
 - 브라우저 확인 (2026-12-09): `layout.html?content=home`이 단색 툰으로 열리고, 잡지 x를 바꾸면 0.5초 뒤 `layout.json`에만 저장되며 메인 페이지에 같은 자리로 보였다. 단계 6 뒤 같은 날: 비율 띠 셋이 함께 그려지고, 평면도에서 잡지를 옮기면 띠·저장이 따라왔다. 앱 창(Edge `--app`)과 실제 보기 팝업 창은 확인하지 않았다 (미리 보기 브라우저는 팝업을 같은 탭으로 연다).

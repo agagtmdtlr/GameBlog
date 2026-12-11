@@ -50,8 +50,7 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 |---|---|
 | `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다 (없으면 진입 콘텐츠인 메인 페이지). 편집기를 붙인다 |
 | `src/runtime/` | 코어 엔진(실행 틀): 프레임 고리, 놀이 상태, 입력, 물리, three.js 렌더러(배경·층·후처리). 어떤 씬이 있는지 모른다 |
-| `src/content/` | 씬: `meadow/`, `spheres/`, `sponza/`, 여러 씬이 쓰는 `common/`(캐릭터 [analysis/character.md](analysis/character.md), 카메라, 텔레비전 모양) |
-| `src/home/` | 메인 페이지 ([analysis/home.md](analysis/home.md)) |
+| `src/content/` | 콘텐츠: 씬 `meadow/`, `spheres/`, `sponza/`와 메인 페이지 `home/` ([analysis/home.md](analysis/home.md)). 등록부 `index.ts` |
 | `src/lib/` | 공용 기능: `shading/`(셰이더 엔진·후처리), `tuning/`(튜닝 값), `save/`(기록장), `storage/`, `assets/`(리소스 주소), `editable/`, `ransomText/`(오림 글자 [analysis/ransomText.md](analysis/ransomText.md)), `culling/`(시야 절두체 컬링 [analysis/culling.md](analysis/culling.md)), `profiler/`(FPS·CPU·GPU·메모리 측정 [analysis/profiler.md](analysis/profiler.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기 ([analysis/tuningEditor.md](analysis/tuningEditor.md)) |
 | `src/layout/`, `layout.html` | 배치 조정 앱, 개발 전용 ([analysis/layoutApp.md](analysis/layoutApp.md)) |
@@ -66,8 +65,8 @@ npm run task:start -- docs/<주제>       # 작업 시작. 이후 check·land (a
 
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
-| 콘텐츠 폴더 이름 (`meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
-| `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `runtime/`, `lib/`, `home/`, `editor/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
+| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
+| `shared` | 위 폴더와 `layers`, `repo`를 뺀 나머지: `runtime/`, `lib/`, `editor/`, `layout/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
 | `repo` | `tools/assets/repo.test.mjs` (git에 리소스 파일 없음, 남은 초안 없음), `tools/test/docsIndex.test.mjs` (문서 색인 길이, 문서 크기, 링크) | `test:only`가 늘 함께 돌린다 |
 

@@ -71,7 +71,7 @@ PS D:\AgentD\GameBlog> npm run edit
 
 ### 셰이더 편집기 (`?edit`)
 
-- **열기:** `npm run edit`이 서버 띄우기와 편집기 열기를 한 번에 한다 (위 "고르기 메뉴"). 원래 폴더에서 보기만이면 25173, 작업 자리면 미리 보기 자리(25180). 콘텐츠 이름은 `src/home/contents.json`의 `open.content`, 없으면 메인 페이지.
+- **열기:** `npm run edit`이 서버 띄우기와 편집기 열기를 한 번에 한다 (위 "고르기 메뉴"). 원래 폴더에서 보기만이면 25173, 작업 자리면 미리 보기 자리(25180). 콘텐츠 이름은 `src/content/home/contents.json`의 `open.content`, 없으면 메인 페이지.
 - **바꾸는 것:** 셰이더·후처리 페이지, 오브젝트 모드의 재질. 배치 앱에 없는 콘텐츠(행성·색칠 놀이)는 오브젝트 모드에서 자리도 바꾼다.
 - **저장:** 저장 단추로 콘텐츠 폴더의 `tuning.json`(배치 값은 `layout.json`)에 쓴다. 개발 서버에만 붙고 배포본에는 들어가지 않는다.
 - **자세히:** [tuningEditor/run.md](tuningEditor/run.md)(열기·저장), [tuningEditor.md](tuningEditor.md)
@@ -101,7 +101,7 @@ PS D:\AgentD\GameBlog> npm run edit
 - 세션은 main에 직접 push하지 않는다. 결과 `landed`면 워크트리가 정리되고, `conflict`·`check-failed`면 워크트리에서 고쳐 다시 넣는다.
 - 랜딩은 push에서 끝난다. 배포 사이트를 열어 보는 확인은 하지 않는다 (M19). 보이는 모습은 반영 전에 미리 보기(25180)로 확인하고, 배포 실패는 `task:status`·`task:start`가 알린다.
 - 배포 워크플로가 실패하면 사이트가 바뀌지 않는다. Linux 대소문자, R2에 없는 리소스, 남은 초안이 여기서 걸린다.
-- 콘텐츠의 보이는 모습이 바뀌면 `src/home/contents.json`의 `updated`와 메인 페이지 미리 보기 그림을 함께 고친다 ([home.md](home.md) "미리 보기 최신화").
+- 콘텐츠의 보이는 모습이 바뀌면 `src/content/home/contents.json`의 `updated`와 메인 페이지 미리 보기 그림을 함께 고친다 ([home.md](home.md) "미리 보기 최신화").
 - **자세히:** [gitFlow.md](gitFlow.md)(명령·결정), [gitFlow/landing.md](gitFlow/landing.md)(랜딩 에이전트·배포)
 
 ## 테스트

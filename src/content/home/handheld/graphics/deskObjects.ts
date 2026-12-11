@@ -1,0 +1,138 @@
+import type { Group, Object3D } from 'three';
+import type { Bounds } from '../../../../lib/editable';
+import type { KindDef, Spot } from '../../../../lib/sceneObjects';
+import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
+import { BODY, MODEL_SCALE } from '../layout';
+import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
+import { createDeskClock, type DeskClock } from './deskClock';
+import { createDeskDiscs, type DeskDiscs } from './deskDiscs';
+import { createDeskEarphones, type DeskEarphones } from './deskEarphones';
+import { createDeskGlass } from './deskGlass';
+import { createDeskKeyboard, keyboardSize, type DeskKeyboard } from './deskKeyboard';
+import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
+import { createDeskMat, DESK_MAT, type DeskMat } from './deskMat';
+import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
+import { createDeskMouse, type DeskMouse } from './deskMouse';
+import { placeOnDesk } from './deskPlacement';
+import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
+
+/** 책상 소품 하나 (종류가 만드는 것) */
+/** 그룹 하나뿐인 소품 (게임기를 돌리는 그룹, 물컵) */
+export interface DeskGroupProp {
+  readonly group: Group;
+}
+
+export type DeskObject =
+  | { readonly kind: 'handheld'; readonly prop: DeskGroupProp }
+  | { readonly kind: 'magazine'; readonly prop: DeskMagazine }
+  | { readonly kind: 'keyboard'; readonly prop: DeskKeyboard }
+  | { readonly kind: 'mouse'; readonly prop: DeskMouse }
+  | { readonly kind: 'discs'; readonly prop: DeskDiscs }
+  | { readonly kind: 'earphones'; readonly prop: DeskEarphones }
+  | { readonly kind: 'clock'; readonly prop: DeskClock }
+  | { readonly kind: 'glass'; readonly prop: DeskGroupProp }
+  | { readonly kind: 'monitor'; readonly prop: DeskMonitor }
+  | { readonly kind: 'deskMat'; readonly prop: DeskMat }
+  | { readonly kind: 'calendar'; readonly prop: DeskCalendar }
+  | { readonly kind: 'speaker'; readonly prop: DeskSpeaker };
+
+/** 종류 이름 → 소품 */
+export interface DeskProps {
+  handheld: DeskGroupProp;
+  magazine: DeskMagazine;
+  keyboard: DeskKeyboard;
+  mouse: DeskMouse;
+  discs: DeskDiscs;
+  earphones: DeskEarphones;
+  clock: DeskClock;
+  glass: DeskGroupProp;
+  monitor: DeskMonitor;
+  deskMat: DeskMat;
+  calendar: DeskCalendar;
+  speaker: DeskSpeaker;
+}
+
+/** 만든 소품들 중 그 종류의 것 */
+export function deskProp<K extends DeskKind>(objects: readonly { readonly instance: DeskObject }[], kind: K): DeskProps[K] {
+  const found = objects.find((o) => o.instance.kind === kind);
+  if (!found) throw new Error(`배치 파일에 ${kind} 종류의 소품이 없다`);
+  return found.instance.prop as DeskProps[K];
+}
+
+/** 소품의 three.js 그룹 (책상 판에 붙인다) */
+export const deskGroup = (object: DeskObject): Object3D => object.prop.group;
+
+export interface DeskKindsOptions {
+  /** 잡지 표지에 쓸 블로그 제목 */
+  readonly title: string;
+  /** 책상 윗면 높이 (눕힌 판 좌표 z) */
+  readonly floorZ: number;
+  /** 게임기 모델을 담은 그룹. 게임기 종류가 이 그룹을 책상 판 위에서 옮기고 돌린다 */
+  readonly handheld: Group;
+  /** 지금 게임기 자리. 디스크 무더기는 게임기 위로도 떨어뜨려 쌓는다 */
+  handheldSpot(): Spot;
+  /** 지금 잡지 자리. 디스크 무더기는 잡지 위로도 떨어뜨려 쌓는다 */
+  magazineSpot(): Spot;
+  /** 지금 장패드 자리. 키보드가 그 위에 있으면 두께만큼 들어 올린다 */
+  matSpot(): Spot;
+  /** 소품 그룹의 편집기 고르기 상자 */
+  bounds(object: Object3D): Bounds | null;
+}
+
+/**
+ * 책상 소품의 종류 (종류 명세 `deskLayout.ts`에 만들기·옮기기·고르기 상자를 붙인 것, `lib/sceneObjects`).
+ * 배치 파일의 자리로 만들고 `placeOnDesk`로 책상 판 위에 놓는다. 디스크 무더기는 자리가 바뀌면 잡지·게임기와 함께 다시 떨어뜨려 쌓는다.
+ * 게임기는 뒷면이 책상에 닿게(원점이 판 좌표 z = 0) 놓는다.
+ */
+export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot, matSpot, bounds }: DeskKindsOptions): Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskObject>>> {
+  const placeGroup = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ);
+  const kind = (name: DeskKind, create: () => DeskObject, place: (object: DeskObject, spot: Spot) => void = placeGroup) => ({
+    ...DESK_KIND_SPECS[name],
+    build: (_: unknown, spot: Spot) => {
+      const object = create();
+      place(object, spot);
+      return object;
+    },
+    place,
+    bounds: (object: DeskObject) => bounds(deskGroup(object)),
+  });
+  const placeDiscs = (object: DeskObject, spot: Spot) => {
+    if (object.kind === 'discs') object.prop.place(spot, magazineSpot(), handheldSpot());
+  };
+  // 게임기 모델 원점은 몸체 앞면 쪽이라 뒷면이 책상 윗면(`floorZ`)에 닿는 높이는 크기 1에서 0이다.
+  const placeHandheld = (object: DeskObject, [x, y, turn, scale]: Spot) => {
+    placeOnDesk(deskGroup(object), [x, y, turn, scale], floorZ);
+    deskGroup(object).position.z = -BODY.depth * MODEL_SCALE * (1 - scale);
+  };
+  // 키보드 가운데(앞 가장자리에서 반 깊이 뒤)가 장패드 안이면 장패드 윗면에 놓는다
+  const placeKeyboard = (object: DeskObject, spot: Spot) => {
+    placeGroup(object, spot);
+    if (object.kind !== 'keyboard') return;
+    const [x, y, turn, scale] = spot;
+    const half = (keyboardSize().depth * scale) / 2;
+    if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, matSpot())) deskGroup(object).position.z += DESK_MAT.thickness;
+  };
+  return {
+    handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } }), placeHandheld),
+    magazine: kind('magazine', () => ({ kind: 'magazine', prop: createDeskMagazine(title) })),
+    keyboard: kind('keyboard', () => ({ kind: 'keyboard', prop: createDeskKeyboard() }), placeKeyboard),
+    mouse: kind('mouse', () => ({ kind: 'mouse', prop: createDeskMouse() })),
+    discs: kind('discs', () => ({ kind: 'discs', prop: createDeskDiscs(floorZ) }), placeDiscs),
+    earphones: kind('earphones', () => ({ kind: 'earphones', prop: createDeskEarphones() })),
+    clock: kind('clock', () => ({ kind: 'clock', prop: createDeskClock(floorZ) })),
+    glass: kind('glass', () => ({ kind: 'glass', prop: { group: createDeskGlass() } })),
+    monitor: kind('monitor', () => ({ kind: 'monitor', prop: createDeskMonitor() })),
+    deskMat: kind('deskMat', () => ({ kind: 'deskMat', prop: createDeskMat() })),
+    calendar: kind('calendar', () => ({ kind: 'calendar', prop: createDeskCalendar() })),
+    speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
+  };
+}
+
+/** 책상 판의 점 (x, y)가 장패드 자리 `mat` 위에 있는지 (장패드 제 좌표로 돌려 잰다) */
+export function onMat(x: number, y: number, [mx, my, turn, scale]: Spot): boolean {
+  const dx = x - mx;
+  const dy = y - my;
+  const u = dx * Math.cos(turn) + dy * Math.sin(turn);
+  const v = -dx * Math.sin(turn) + dy * Math.cos(turn);
+  return Math.abs(u) <= (DESK_MAT.width * scale) / 2 && Math.abs(v) <= (DESK_MAT.depth * scale) / 2;
+}

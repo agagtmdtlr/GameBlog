@@ -6,7 +6,7 @@ A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene
 
 **Deployed at:** <https://agagtmdtlr.github.io/GameBlog/>
 
-- The main page is a 3D handheld game console on a desk; you pick content on its screen. The content list is `src/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
+- The main page is a 3D handheld game console on a desk; you pick content on its screen. The content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
 - Input: keyboard, mouse and touch.
 - Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
 - Requires a browser with WebGL2 support.
@@ -30,7 +30,7 @@ The engine (runtime) now holds only the loop, clock, play state and raw input; w
 
 ```mermaid
 flowchart LR
-    list["src/home/contents.json<br/>content list"] --> home["Main page<br/>handheld console"]
+    list["src/content/home/contents.json<br/>content list"] --> home["Main page<br/>handheld console"]
     home -- "pick content" --> main["main.ts<br/>reads the address"]
     main -- "?content=id" --> scenes["content/index.ts<br/>CONTENT_LOADERS"]
     scenes --> scene["content/&lt;scene&gt;/<br/>ContentDefinition"]
@@ -46,7 +46,7 @@ flowchart LR
 
 | Folder | Contents |
 |---|---|
-| `src/home/` | Main page (entry content `home`): handheld console view, content list (`contents.json`) |
+| `src/content/home/` | Main page (entry content `home`): handheld console view, content list (`contents.json`) |
 | `src/runtime/` | Runtime: loop, clock and play state, renderer, raw input. Modules content picks: walk/fly controls (`controls/`), start/pause screen (`ui/playScreen.ts`) |
 | `src/content/<scene>/` | One scene: world and rules, objects, graphics registration, GLSL |
 | `src/lib/` | Modules content picks from: fly camera (`camera/`), character body and gait (`character/`), TV shape (`tv/`), math (`math/`), collision (`physics/`), shared shading engine and post-processing (`shading/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
@@ -54,7 +54,7 @@ flowchart LR
 | `src/layout/` | Dev-only layout app (`npm run layout`, not in the deployed build) |
 | `docs/` | Rules and architecture analysis per feature |
 
-**Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENT_LOADERS` in `src/content/index.ts`, then add a content entry (`"open": { "content": "<id>" }`) and its preview image to `src/home/contents.json`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
+**Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENT_LOADERS` in `src/content/index.ts`, then add a content entry (`"open": { "content": "<id>" }`) and its preview image to `src/content/home/contents.json`. Full steps are in [docs/analysis/architecture.md](docs/analysis/architecture.md) and [docs/analysis/home.md](docs/analysis/home.md).
 
 **Adding a shader:** don't write a new one per piece of content: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules/shading.md](docs/rules/shading.md); structure and the steps to add a new style are in [docs/analysis/shading.md](docs/analysis/shading.md).
 
