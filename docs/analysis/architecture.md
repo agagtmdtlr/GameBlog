@@ -50,13 +50,13 @@ main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts,
 `runtime/content.ts`. 2026-12-10에 `engine/scene.ts`의 `SceneDefinition`·`SceneInstance`(`applyControls(Controls)`, `frame()`)를 바꿨다 ([contentRuntime.md](contentRuntime.md) 단계 2). 조작 방식이 실행 틀에서 빠지고, 콘텐츠가 모듈을 골라 쓴다.
 
 - `ContentDefinition { id, graphics?, create(ctx) }`: 콘텐츠가 하나씩 내놓는다. `id`는 주소의 `?content=` 값이다 (위 "주소"). `graphics`는 바라는 렌더러(`antialias`, `powerPreference`, `optional`: WebGL2가 없어도 열기)이고 실행 틀이 렌더러를 만들 때 한 번 읽는다.
-- `RuntimeContext`: `canvas`, `graphics`(아래 `Graphics`), `input`(원시 입력), `clock`(고정 간격), `session`(놀이 상태), `onError`(비동기 불러오기 실패: 실행 틀이 안내를 띄우고 멈춘다). 길잡이는 `ctx`에 넣지 않고 콘텐츠가 고르는 모듈로 뒀다 (단계 6: 링크 지도 `lib/linkMap`, 콘텐츠 틀 `lib/contentFrame/overlay.ts`, 돌아가기 `routeHomeLinksToParent`).
+- `RuntimeContext`: `canvas`, `graphics`(아래 `Graphics`), `input`(원시 입력), `clock`(고정 간격), `session`(놀이 상태), `onError`(비동기 불러오기 실패: 실행 틀이 안내를 띄우고 멈춘다), `own(item)`(정리 목록: 떠날 때 끊을 것을 맡긴다. `dispose()`가 있는 것이나 끊는 함수를 받아 그대로 돌려준다. `runtime/owned.ts`, 2026-12-10). 길잡이는 `ctx`에 넣지 않고 콘텐츠가 고르는 모듈로 뒀다 (단계 6: 링크 지도 `lib/linkMap`, 콘텐츠 틀 `lib/contentFrame/overlay.ts`, 돌아가기 `routeHomeLinksToParent`).
 - `ContentInstance`: 놀이 상태 말고는 콘텐츠가 모두 가진다. 실행 틀이 프레임마다 부르는 순서(`runtime/loop.ts`의 `ContentLoop.advance`)는 다음과 같다.
   1. 플레이 중이면 `beforeStep?(seconds)`: 고정 걸음 전에 한 번. 조작 모듈을 읽어 시점을 돌리고 이동 방향을 정한다. 옮기기 전 `applyControls`와 같은 자리라서 조작이 한 프레임 늦지 않는다 (계획서의 약속 초안에 없던 것을 더함).
   2. 플레이 중이면 `fixedStep?(dt)`를 `clock` 간격으로 여러 번.
   3. `update(seconds, alpha)`: 멈춘 동안에도. 카메라 따라가기, 영상 소리 같은 프레임 단위 일. 플레이 중인지는 `ctx.session.playing`으로 본다.
   4. `render?(alpha)`가 돌려준 `FrameView { camera, environment }`(`frame.ts`)를 렌더러가 층마다 `RenderLayer.update`로 넘기고 그린다. `render`가 없으면 층을 그리지 않고 `draw?()`를 부른다: 콘텐츠가 제 장면을 `graphics.webgl`(실행 틀이 만든 three.js 렌더러)로 직접 그린다 (메인 페이지). 그릴 것이 없으면 그리지 않아도 되고, 캔버스에는 마지막 그림이 남는다 ("단계 3 전에 정한 것" 3번, 2026-12-10 사용자 결정으로 단계 6에서 정함).
-  - `dispose()`: 떠날 때. 만든 모듈(조작·화면)을 끊는다. `graphics`에 등록한 것은 실행 틀이 지운다.
+  - `dispose()` (없어도 된다): 떠날 때. `ctx.own`에 맡기지 않은 것만 끊는다. 맡긴 것은 그다음 실행 틀이 넣은 반대 차례로 끊고(하나가 던져도 나머지를 끊은 뒤 첫 오류를 던진다), `graphics`에 등록한 것도 실행 틀이 지운다. 씬 셋(초원·구·Sponza)은 모두 `own`으로 맡겨 `dispose`가 없다. 메인 페이지(`src/content/home/index.ts`)는 아직 `dispose`에서 직접 끊는다.
 - `debug`: 개발 서버에서 `window.__content`에 더해진다 (2026-12-10까지 `__game`). 콘텐츠가 제 상태(초원은 `world`, `camera`)를 넣고, 실행 틀은 `id`, `app`, `input`, `session`, `gl`, `getState`(놀이 상태)를 넣는다.
 
 ### 실행 틀 (`runtime/app.ts`)
@@ -77,7 +77,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts,
 | 걷기·나는 조작 | `controls/walkFly.ts`(읽기, DOM 없음), `controls/walkFlyControls.ts` | 원시 입력을 `Controls`(앞뒤·옆·위아래·빠르게·시점)로. 포인터 잠금(시작하면 잠그고 풀리면 멈춤, 편집기가 열린 동안 풀기), 터치 조이스틱 그리기. [input.md](input.md) |
 | 시작·멈춤 화면 | `ui/playScreen.ts` | 놀이 상태마다 `#screen` 카드 글(`WALK_SCREEN_TEXT`)과 단추, 일시 정지 버튼, Esc 멈춤. "메인으로"(`#screen-home`)도 이 카드에 있다 |
 
-씬 넷은 둘 다 쓴다 (`create`에서 `new PlayScreen(ctx.session)`, `new WalkFlyControls(ctx)`, `beforeStep`에서 `controls.read()`, `dispose`에서 끊기). 지금 모듈은 `runtime/` 안에 둔다: 계층 규칙상 `lib/`은 `runtime/`을 가져올 수 없어서, `lib/`으로 올리는 것은 계층 규칙을 고치는 단계(4·5)와 함께 한다.
+씬 넷은 둘 다 쓴다 (`create`에서 `ctx.own(new PlayScreen(ctx.session))`, `ctx.own(new WalkFlyControls(ctx))`, `beforeStep`에서 `controls.read()`. 끊기는 실행 틀이 한다). 지금 모듈은 `runtime/` 안에 둔다: 계층 규칙상 `lib/`은 `runtime/`을 가져올 수 없어서, `lib/`으로 올리는 것은 계층 규칙을 고치는 단계(4·5)와 함께 한다.
 
 ### 그래픽 등록 (`runtime/render/graphics.ts`의 `Graphics`)
 
@@ -88,7 +88,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS) ── content/<씬>/index.ts,
 | `setScreenPasses(passes)` | 화면 전체 후처리 모듈(`ScreenPass`, `lib/shading/post`)을 순서대로 정한다. 메인 패스를 렌더 타깃에 그린 뒤 모듈을 거쳐 화면에 내고 `overlay` 층을 그 위에 그린다. 빈 배열이면 끈다. 넘긴 모듈은 엔진이 맡아 빠질 때·씬을 바꿀 때 `dispose`한다 ([threejs.md](threejs.md), [analysis/screenPass.md](screenPass.md)) |
 | `canvas`, `viewProjection()` | 편집기 창구 (2026-12-04, [tuningEditor.md](tuningEditor.md)): 그리는 캔버스와 지난 프레임 카메라의 투영 × 뷰 행렬(열 우선 16개, 그리기 전 `null`). 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때 넘긴다. 엔진은 콘텐츠를 모른 채 행렬만 내준다 |
 
-`App.load(definition)`은 지금 콘텐츠의 `dispose`를 부르고 `Renderer.resetContent()`로 등록된 배경·층·후처리를 모두 지운 뒤 고정 간격을 기본값으로 돌리고 새 콘텐츠를 만든다. 플레이 중이었으면 멈춘다 (놀이 상태는 처음 연 뒤로 `ready`로 돌아가지 않는다).
+`App.load(definition)`은 지금 콘텐츠의 `dispose`(있으면)와 정리 목록(`ctx.own`)을 끊고 `Renderer.resetContent()`로 등록된 배경·층·후처리를 모두 지운 뒤 고정 간격을 기본값으로 돌리고 새 콘텐츠를 만든다. 플레이 중이었으면 멈춘다 (놀이 상태는 처음 연 뒤로 `ready`로 돌아가지 않는다).
 
 ### 카메라와 빛 (`runtime/frame.ts`)
 

@@ -6,6 +6,7 @@ import { DEFAULT_FIXED_STEP_SECONDS, FixedStepper, MAX_FRAME_SECONDS } from './p
 import type { Graphics } from './render/graphics';
 import { NoGraphics } from './render/noGraphics';
 import { Renderer } from './render/renderer';
+import { OwnedList } from './owned';
 import { PlaySession } from './session';
 import { showNotice } from './ui/notice';
 
@@ -23,6 +24,8 @@ export class App {
   private readonly session = new PlaySession();
   private readonly loop = new ContentLoop(this.session, new FixedStepper(DEFAULT_FIXED_STEP_SECONDS, MAX_FRAME_SECONDS));
   private content: ContentInstance | null = null;
+  /** 지금 콘텐츠가 `ctx.own`에 맡긴 것. 콘텐츠를 바꿀 때 끊는다 */
+  private readonly owned = new OwnedList();
   private lastTime = performance.now();
 
   /**
@@ -66,7 +69,7 @@ export class App {
       this.input.clear();
       if (phase === 'playing') this.canvas.focus({ preventScroll: true });
     });
-    // 떠나면 멈춘다 (탭 가림). 메인 페이지가 콘텐츠 틀에 덮일 때는 메인 페이지가 멈춘다 (`home/index.ts`).
+    // 떠나면 멈춘다 (탭 가림). 메인 페이지가 콘텐츠 틀에 덮일 때는 메인 페이지가 멈춘다 (`content/home/index.ts`).
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.session.pause();
     });
@@ -77,7 +80,8 @@ export class App {
    * 렌더러는 그대로 쓴다 (`definition.graphics`는 처음 연 콘텐츠의 것만 읽는다).
    */
   load(definition: ContentDefinition): void {
-    this.content?.dispose();
+    this.content?.dispose?.();
+    this.owned.disposeAll();
     if (this.renderer instanceof Renderer) this.renderer.resetContent();
     this.session.pause();
     const stepper = this.loop.stepper;
@@ -99,6 +103,7 @@ export class App {
         console.error(error);
         this.showGraphicsFailure();
       },
+      own: (item) => this.owned.own(item),
     };
     this.content = definition.create(ctx);
     this.loop.content = this.content;

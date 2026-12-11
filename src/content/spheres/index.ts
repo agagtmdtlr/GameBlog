@@ -36,7 +36,6 @@ export function spheresEnvironment(): Environment {
 }
 
 class SpheresContent implements ContentInstance {
-  private readonly playScreen: PlayScreen;
   private readonly controls: WalkFlyControls;
   // 공간 한쪽 바깥에서 가운데를 보고 시작한다.
   private readonly camera = new FlyCamera([0, 0, TUNED.field.halfSize + 40]);
@@ -44,7 +43,6 @@ class SpheresContent implements ContentInstance {
   private readonly shapes: ShapeLayer;
   /** 플레이한 시간 (초). 도형이 도는 각을 정한다. */
   private time = 0;
-  private readonly stopWatching: () => void;
   /** FPS·그린 인스턴스 수 패널 (배포 사이트에도 뜬다) */
   private readonly panel: DebugPanel;
   readonly debug: Readonly<Record<string, unknown>>;
@@ -52,8 +50,8 @@ class SpheresContent implements ContentInstance {
   constructor(ctx: RuntimeContext) {
     const graphics = ctx.graphics;
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
-    this.playScreen = new PlayScreen(ctx.session);
-    this.controls = new WalkFlyControls(ctx);
+    ctx.own(new PlayScreen(ctx.session));
+    this.controls = ctx.own(new WalkFlyControls(ctx));
     graphics.setSkybox(null);
     const { spheres, shapes } = splitField(buildSphereField(fieldSpec()));
     this.spheres = new SphereLayer(spheres, graphics.canvas);
@@ -66,14 +64,11 @@ class SpheresContent implements ContentInstance {
       this.spheres.setField(next.spheres);
       this.shapes.setField(next.shapes);
     };
-    const stops = [
-      SPHERES_TUNING.onChange(({ key }) => key !== 'spinMax' && scatter(), 'field'),
-      // 재질 비중을 바꾸면 재질만 다시 고른다 (자리·모양은 같은 난수라 그대로).
-      SPHERES_TUNING.onChange(scatter, 'materials'),
-    ];
-    this.stopWatching = () => stops.forEach((stop) => stop());
+    ctx.own(SPHERES_TUNING.onChange(({ key }) => key !== 'spinMax' && scatter(), 'field'));
+    // 재질 비중을 바꾸면 재질만 다시 고른다 (자리·모양은 같은 난수라 그대로).
+    ctx.own(SPHERES_TUNING.onChange(scatter, 'materials'));
     this.debug = { camera: this.camera, spheres: this.spheres, shapes: this.shapes };
-    this.panel = new DebugPanel(
+    this.panel = ctx.own(new DebugPanel(
       document.body,
       () => ({ spheres: this.spheres.stats, shapes: this.shapes.stats, perShape: this.shapes.perShape(), culling: this.spheres.culling }),
       () => {
@@ -81,14 +76,7 @@ class SpheresContent implements ContentInstance {
         this.spheres.culling = on;
         this.shapes.culling = on;
       },
-    );
-  }
-
-  dispose(): void {
-    this.stopWatching();
-    this.panel.dispose();
-    this.controls.dispose();
-    this.playScreen.dispose();
+    ));
   }
 
   beforeStep(): void {

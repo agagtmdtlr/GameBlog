@@ -52,6 +52,7 @@ export const HOME_TUNING = defineTuning(
         keyboardCase: pbrSlot('키보드 몸통', '쐐기꼴 케이스'),
         keyboardKeys: pbrSlot('키보드 키캡', '키캡 101개가 함께 쓰는 재질. 글자 그림은 그대로 두고 마감을 바꾼다'),
         deskMatPrint: pbrSlot('장패드 인쇄면', '그림은 그대로 두고 그 위 마감(바탕색을 곱함·거칠기·금속성·결)을 바꾼다'),
+        calendarPaper: pbrSlot('달력 종이', '달력 장 그림은 그대로 두고 그 위 마감(바탕색을 곱함·거칠기·금속성·결)을 바꾼다'),
         earphonesBody: pbrSlot('이어폰', '몸체·줄이 함께 쓰는 재질. 모델의 바탕 그림은 그대로 두고 마감을 바꾼다'),
       },
     },
