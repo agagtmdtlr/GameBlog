@@ -7,26 +7,20 @@ import { WorkWindow } from './workWindow';
 
 const FRAME = { fps: 60, averageMs: 16.7, worstMs: 18 };
 
-/** three.js `WebGLRenderer`의 세기(`info`)만 흉내 낸다. GPU 측정 확장은 없다. */
-function fakeRenderer(): ProfiledRenderer & { draw(calls: number, triangles: number): void } {
-  const render = { calls: 0, triangles: 0 };
-  const info = {
-    autoReset: true,
-    memory: { geometries: 12, textures: 3 },
-    render,
-    reset: () => {
-      render.calls = 0;
-      render.triangles = 0;
-    },
+/** three.js `WebGLRenderer`의 `info.memory`와 그리기 API만 흉내 낸다. GPU 측정 확장은 없다. */
+function fakeRenderer() {
+  const gl = {
+    getExtension: () => null,
+    isContextLost: () => false,
+    createQuery: () => null,
+    drawElements: (_mode: number, _count: number) => {},
+    drawElementsInstanced: (_mode: number, _count: number, _type: number, _offset: number, _instances: number) => {},
   };
-  return {
-    info,
-    getContext: () => ({ getExtension: () => null, isContextLost: () => false, createQuery: () => null }) as unknown as WebGL2RenderingContext,
-    draw(calls, triangles) {
-      render.calls += calls;
-      render.triangles += triangles;
-    },
+  const renderer: ProfiledRenderer = {
+    info: { memory: { geometries: 12, textures: 3 } },
+    getContext: () => gl as unknown as WebGL2RenderingContext,
   };
+  return { renderer, gl };
 }
 
 describe('WorkWindow', () => {
@@ -69,22 +63,34 @@ describe('Profiler', () => {
       },
       () => ({ usedMB: 40, limitMB: 4096 }),
     );
-    const renderer = fakeRenderer();
+    const { renderer, gl } = fakeRenderer();
     profiler.attach(renderer);
     profiler.enable();
-    expect(renderer.info.autoReset).toBe(false);
-    for (const calls of [10, 30]) {
+    // 프레임 밖의 그리기는 세지 않는다.
+    gl.drawElements(4, 999);
+    for (const instances of [10, 30]) {
       profiler.beginFrame();
       profiler.beginGpu();
-      renderer.draw(calls / 2, 1000);
-      renderer.draw(calls / 2, 1000);
+      gl.drawElements(4, 300);
+      gl.drawElementsInstanced(4, 36, 0x1403, 0, instances);
       profiler.endGpu();
       now += 5;
       profiler.endFrame();
     }
     pressure!('fair');
     const stats = profiler.collect(FRAME);
-    expect(stats.renderer).toEqual({ drawCalls: 20, triangles: 2000, geometries: 12, textures: 3 });
+    // 프레임 평균: 호출 2, 인스턴싱 1번에 20개, 정점 300 + 36×20, 삼각형 100 + 12×20
+    expect(stats.renderer).toEqual({
+      calls: 2,
+      instancedCalls: 1,
+      instances: 20,
+      vertices: 300 + 720,
+      triangles: 100 + 240,
+      lines: 0,
+      points: 0,
+      geometries: 12,
+      textures: 3,
+    });
     expect(stats.gpuState).toBe('unsupported');
     expect(stats.cpuPressure).toBe('fair');
     expect(stats.jsHeap).toEqual({ usedMB: 40, limitMB: 4096 });
@@ -107,21 +113,26 @@ describe('formatProfileLines', () => {
     gpu: { averageMs: 5.06, worstMs: 7, totalMs: 75, samples: 15 },
     gpuState: 'measuring',
     jsHeap: { usedMB: 48.4, limitMB: 4096 },
-    renderer: { drawCalls: 85, triangles: 1_234_567, geometries: 120, textures: 34 },
+    renderer: { calls: 85, instancedCalls: 3, instances: 12_000, vertices: 3_600_000, triangles: 1_234_567, lines: 0, points: 0, geometries: 120, textures: 34 },
   };
 
-  it('줄 넷으로 적는다', () => {
+  it('줄 다섯으로 적는다', () => {
     expect(formatProfileLines(base)).toEqual([
       'CPU  3.2 ms (max 6.1)  19%  fair',
       'GPU  5.1 ms (max 7.0)',
-      'MEM  JS 48 / 4096 MB',
-      'GL   draw 85  tri 1.2M  geo 120  tex 34',
+      'MEM  JS 48 / 4096 MB  geo 120  tex 34',
+      'DRAW 85  inst 3 (12k)',
+      'GEOM vtx 3.6M  tri 1.2M',
     ]);
+  });
+
+  it('선·점은 있을 때만 적는다', () => {
+    expect(formatProfileLines({ ...base, renderer: { ...base.renderer!, lines: 40, points: 2 } })[4]).toBe('GEOM vtx 3.6M  tri 1.2M  line 40  pt 2');
   });
 
   it('잴 수 없는 값은 n/a, 아직 없는 값은 --', () => {
     const lines = formatProfileLines({ ...base, cpu: null, cpuBusy: null, cpuPressure: null, gpu: null, gpuState: 'unsupported', jsHeap: null, renderer: null });
-    expect(lines).toEqual(['CPU  --', 'GPU  n/a', 'MEM  JS n/a', 'GL   --']);
+    expect(lines).toEqual(['CPU  --', 'GPU  n/a', 'MEM  JS n/a', 'DRAW --', 'GEOM --']);
     expect(formatProfileLines({ ...base, gpu: null })[1]).toBe('GPU  --');
   });
 });

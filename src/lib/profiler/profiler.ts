@@ -1,3 +1,4 @@
+import { DrawCounter, type DrawTotals } from './drawCounter';
 import { GpuTimer, type GpuTimerState, type TimerQueryContext } from './gpuTimer';
 import type { FrameStats } from './meter';
 import { readJsHeap, type JsHeapStats } from './memory';
@@ -11,17 +12,15 @@ import { WorkWindow, type WorkStats } from './workWindow';
 export interface ProfiledRenderer {
   getContext(): WebGLRenderingContext | WebGL2RenderingContext;
   readonly info: {
-    autoReset: boolean;
-    reset(): void;
     readonly memory: { readonly geometries: number; readonly textures: number };
-    readonly render: { readonly calls: number; readonly triangles: number };
   };
 }
 
-/** 렌더러가 센 것. 그리기 호출·삼각형은 한 프레임 평균, 지오메트리·텍스처는 지금 GPU에 올라 있는 수 */
-export interface RendererStats {
-  readonly drawCalls: number;
-  readonly triangles: number;
+/**
+ * 그리기 세기. 호출·정점·도형 수는 실행 틀 한 프레임의 평균(`DrawTotals`, 인스턴스 수를 곱함),
+ * 지오메트리·텍스처는 지금 three.js가 GPU에 올려 둔 수다.
+ */
+export interface RendererStats extends Readonly<DrawTotals> {
   readonly geometries: number;
   readonly textures: number;
 }
@@ -47,7 +46,7 @@ export interface ProfileStats {
   readonly gpuState: GpuState;
   /** 자바스크립트 힙 (Chromium만, 거친 값) */
   readonly jsHeap: JsHeapStats | null;
-  /** three.js 렌더러가 센 그리기 호출·삼각형·지오메트리·텍스처 */
+  /** 그리기 호출·정점·폴리곤 수(인스턴싱 포함)와 three.js의 지오메트리·텍스처 수 */
   readonly renderer: RendererStats | null;
 }
 
@@ -64,8 +63,10 @@ export class Profiler {
   private readonly gpu = new WorkWindow();
   private frameStart: number | null = null;
   private windowStart: number | null = null;
-  private drawCalls = 0;
-  private triangles = 0;
+  private readonly draws = new DrawCounter();
+  private uninstallDraws: (() => void) | null = null;
+  /** 간격 동안 더한 그리기 세기와 그 프레임 수 */
+  private drawSum: DrawTotals = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
   private renderedFrames = 0;
   private pressure: CpuPressure | null = null;
   private stopPressure: (() => void) | null = null;
@@ -80,6 +81,8 @@ export class Profiler {
   attach(renderer: ProfiledRenderer | null): void {
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
+    this.uninstallDraws?.();
+    this.uninstallDraws = null;
     this.renderer = renderer;
     if (this.detailed) this.prepareRenderer();
   }
@@ -101,9 +104,9 @@ export class Profiler {
   private prepareRenderer(): void {
     const renderer = this.renderer;
     if (!renderer) return;
-    // 한 프레임에 여러 번 그려도(후처리, 그림자) 프레임 전체를 세게, 세기를 지우는 때를 프레임 처음으로 옮긴다.
-    renderer.info.autoReset = false;
     const gl = renderer.getContext() as Partial<TimerQueryContext>;
+    // 그리기 API를 감싸 한 프레임에 실제로 보낸 호출·정점·폴리곤을 센다 (후처리·그림자처럼 여러 번 그려도 모두).
+    this.uninstallDraws = this.draws.install(gl);
     if (typeof gl.createQuery === 'function') {
       this.gpuTimer = new GpuTimer(gl as TimerQueryContext, (ms) => this.gpu.add(ms));
     }
@@ -114,7 +117,7 @@ export class Profiler {
     const now = this.clock();
     this.frameStart = now;
     this.windowStart ??= now;
-    if (this.detailed) this.renderer?.info.reset();
+    this.draws.reset();
   }
 
   /** 그리기 명령을 보내기 직전 */
@@ -134,8 +137,9 @@ export class Profiler {
     this.frameStart = null;
     const renderer = this.renderer;
     if (this.detailed && renderer) {
-      this.drawCalls += renderer.info.render.calls;
-      this.triangles += renderer.info.render.triangles;
+      const sum = this.drawSum as Record<keyof DrawTotals, number>;
+      const frame = this.draws.totals as Record<keyof DrawTotals, number>;
+      for (const key of Object.keys(sum) as (keyof DrawTotals)[]) sum[key] += frame[key];
       this.renderedFrames++;
     }
   }
@@ -150,15 +154,21 @@ export class Profiler {
     const renderer = this.renderer;
     let rendererStats: RendererStats | null = null;
     if (this.detailed && renderer && this.renderedFrames > 0) {
+      const frames = this.renderedFrames;
+      const sum = this.drawSum;
       rendererStats = {
-        drawCalls: this.drawCalls / this.renderedFrames,
-        triangles: this.triangles / this.renderedFrames,
+        calls: sum.calls / frames,
+        instancedCalls: sum.instancedCalls / frames,
+        instances: sum.instances / frames,
+        vertices: sum.vertices / frames,
+        triangles: sum.triangles / frames,
+        lines: sum.lines / frames,
+        points: sum.points / frames,
         geometries: renderer.info.memory.geometries,
         textures: renderer.info.memory.textures,
       };
     }
-    this.drawCalls = 0;
-    this.triangles = 0;
+    this.drawSum = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
     this.renderedFrames = 0;
     return {
       frame,
@@ -181,6 +191,8 @@ export class Profiler {
   dispose(): void {
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
+    this.uninstallDraws?.();
+    this.uninstallDraws = null;
     this.stopPressure?.();
     this.stopPressure = null;
   }
@@ -190,7 +202,9 @@ const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ?
 
 /**
  * 자세한 표시 줄 (프레임 수 줄 밑). 잴 수 없는 값은 `n/a`, 아직 결과가 없으면 `--`로 적는다.
- * 예: `CPU  3.2 ms (max 6.1)  19%  fair` / `GPU  5.1 ms (max 7.0)` / `MEM  JS 48 / 4096 MB` / `GL   draw 85  tri 1.2M  geo 120  tex 34`
+ * 그리기 줄의 수는 한 프레임 평균이고 인스턴스 수를 곱했다. 선·점은 있을 때만 적는다.
+ * 예: `CPU  3.2 ms (max 6.1)  19%  fair` / `GPU  5.1 ms (max 7.0)` / `MEM  JS 48 / 4096 MB  geo 120  tex 34` /
+ * `DRAW 85  inst 3 (12k)` / `GEOM vtx 3.6M  tri 1.2M`
  */
 export function formatProfileLines(stats: ProfileStats): string[] {
   const work = (w: WorkStats) => `${w.averageMs.toFixed(1)} ms (max ${w.worstMs.toFixed(1)})`;
@@ -201,8 +215,13 @@ export function formatProfileLines(stats: ProfileStats): string[] {
     stats.gpuState === 'measuring' ? (stats.gpu ? work(stats.gpu) : '--')
     : stats.gpuState === 'lost' ? 'lost'
     : 'n/a';
-  const heap = stats.jsHeap ? `JS ${Math.round(stats.jsHeap.usedMB)} / ${Math.round(stats.jsHeap.limitMB)} MB` : 'JS n/a';
   const r = stats.renderer;
-  const gl = r ? `draw ${count(r.drawCalls)}  tri ${count(r.triangles)}  geo ${r.geometries}  tex ${r.textures}` : stats.gpuState === 'none' ? 'n/a' : '--';
-  return [`CPU  ${cpuParts.join('  ')}`, `GPU  ${gpu}`, `MEM  ${heap}`, `GL   ${gl}`];
+  const missing = stats.gpuState === 'none' ? 'n/a' : '--';
+  const heap = stats.jsHeap ? `JS ${Math.round(stats.jsHeap.usedMB)} / ${Math.round(stats.jsHeap.limitMB)} MB` : 'JS n/a';
+  const mem = r ? `${heap}  geo ${r.geometries}  tex ${r.textures}` : heap;
+  const draw = r ? `${count(r.calls)}  inst ${count(r.instancedCalls)} (${count(r.instances)})` : missing;
+  const geomParts = r ? [`vtx ${count(r.vertices)}`, `tri ${count(r.triangles)}`] : [missing];
+  if (r && r.lines >= 0.5) geomParts.push(`line ${count(r.lines)}`);
+  if (r && r.points >= 0.5) geomParts.push(`pt ${count(r.points)}`);
+  return [`CPU  ${cpuParts.join('  ')}`, `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`];
 }
