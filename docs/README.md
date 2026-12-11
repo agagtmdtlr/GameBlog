@@ -14,7 +14,7 @@
 | 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳 등록, `layoutPage`·`spawnLayout`, 새 콘텐츠 붙이기 | [rules/world.md](rules/world.md) | [analysis/sceneObjects.md](analysis/sceneObjects.md) |
 | 배치 조정 앱 | `npm run layout`, `layout.html`·`src/layout/`, 앱 창, 자동 저장, 콘텐츠 등록부 `objects.ts` | [rules/world.md](rules/world.md) | [analysis/layoutApp.md](analysis/layoutApp.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid`, 보이는 구간 모으기 | 없음 | [analysis/culling.md](analysis/culling.md) |
-| 프레임 측정 | `lib/frameMeter/`, 왼쪽 위 FPS 표시, `latestFrameStats` | [rules/world.md](rules/world.md) | [analysis/frameMeter.md](analysis/frameMeter.md) |
+| 프로파일러 | `lib/profiler/`, 왼쪽 위 FPS 표시, `?profile` 자세히 보기, CPU·GPU 시간, 메모리, `latestProfile` | [rules/world.md](rules/world.md) | [analysis/profiler.md](analysis/profiler.md) |
 | 입력과 조작 | 키보드·마우스·터치, 가상 조이스틱, 일시 정지 | 없음 | [analysis/input.md](analysis/input.md) |
 | 플레이어 캐릭터 | 구체 몸·다리, Blender 모델, 걷기 애니메이션, 물리 몸체 | [rules/character.md](rules/character.md) | [analysis/character.md](analysis/character.md) |
 | 오림 글자 | `lib/ransomText/`, 종이를 오려 붙인 제목 글자 | [rules/world.md](rules/world.md) | [analysis/ransomText.md](analysis/ransomText.md) |

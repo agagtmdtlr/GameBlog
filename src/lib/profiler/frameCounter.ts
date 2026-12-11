@@ -1,0 +1,83 @@
+import { storageKey } from '../storage/namespace';
+import { FrameMeter, formatFrameStats, type FrameStats } from './meter';
+import { Profiler, formatProfileLines, type ProfileStats } from './profiler';
+
+/** 이 페이지의 공용 프로파일러. 실행 틀이 프레임마다 시간을 넣고, 프레임 표시가 간격마다 꺼낸다. */
+export const profiler = new Profiler();
+
+/** 자세한 표시를 기억하는 열쇠. 같은 출처의 콘텐츠 틀(iframe)도 같은 값을 읽는다. */
+const DETAIL_KEY = 'gameblog.profile';
+/** 자세한 표시를 켜고 끄는 주소 쿼리: `?profile`(켜기), `?profile=0`(끄기) */
+const DETAIL_PARAM = 'profile';
+
+let latest: FrameStats | null = null;
+let latestStats: ProfileStats | null = null;
+let installed = false;
+
+/** 공용 측정기가 마지막으로 낸 프레임 수치. 아직 없으면 null. 콘텐츠의 디버그 보기가 따로 재지 않고 이것을 읽는다. */
+export function latestFrameStats(): FrameStats | null {
+  return latest;
+}
+
+/**
+ * 공용 프로파일러가 마지막으로 낸 CPU·GPU·메모리 수치. 아직 없으면 null.
+ * GPU·메모리·그리기 호출은 `profiler.enable()`(또는 `?profile`)로 켜야 값이 든다.
+ */
+export function latestProfile(): ProfileStats | null {
+  return latestStats;
+}
+
+/**
+ * 주소 쿼리와 기억한 값으로 자세한 표시를 켤지 정한다. `store`는 기억할 값(`'1'`), 지울 것(`null`), 그대로(`undefined`).
+ * `?profile`·`?profile=1`은 켜고 기억한다, `?profile=0`은 끄고 지운다, 없으면 기억한 값을 따른다.
+ */
+export function detailFlag(search: string, stored: string | null): { show: boolean; store: '1' | null | undefined } {
+  const value = new URLSearchParams(search).get(DETAIL_PARAM);
+  if (value === null) return { show: stored === '1', store: undefined };
+  if (value === '0' || value === 'off') return { show: false, store: null };
+  return { show: true, store: '1' };
+}
+
+function readDetailFlag(): boolean {
+  try {
+    const key = storageKey(DETAIL_KEY);
+    const { show, store } = detailFlag(window.location.search, window.localStorage.getItem(key));
+    if (store === '1') window.localStorage.setItem(key, store);
+    else if (store === null) window.localStorage.removeItem(key);
+    return show;
+  } catch {
+    // 저장소를 막은 브라우저: 주소 쿼리만 따른다.
+    return detailFlag(window.location.search, null).show;
+  }
+}
+
+/**
+ * 화면 왼쪽 위에 지금 프레임 수를 띄운다 (docs/analysis/profiler.md). 메인 페이지·씬 모두 `main.ts`가 한 번 부른다.
+ * 콘텐츠의 그리기 고리와 따로 requestAnimationFrame을 돌려 브라우저가 실제로 화면을 그리는 빠르기를 재고,
+ * 간격마다 공용 프로파일러의 CPU·GPU·메모리 값을 함께 모은다. 자세한 표시(`?profile`)를 켜면 그 값을 줄 넷으로 더 보인다.
+ * 누르기를 막지 않고(`pointer-events: none`), 캔버스 그림(`toDataURL` 미리 보기)에는 들지 않는다.
+ */
+export function showFrameCounter(host: HTMLElement = document.body): void {
+  if (installed) return;
+  installed = true;
+  const detailed = readDetailFlag();
+  if (detailed) profiler.enable();
+  const label = document.createElement('div');
+  label.className = 'frame-counter';
+  label.setAttribute('aria-hidden', 'true');
+  label.textContent = '-- FPS';
+  host.append(label);
+  const meter = new FrameMeter();
+  const loop = (now: number) => {
+    const stats = meter.tick(now);
+    if (stats) {
+      latest = stats;
+      latestStats = profiler.collect(stats);
+      const lines = [formatFrameStats(stats)];
+      if (detailed) lines.push(...formatProfileLines(latestStats));
+      label.textContent = lines.join('\n');
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}

@@ -1,4 +1,4 @@
-import { FRAME_WINDOW_SECONDS, latestFrameStats } from '../../../lib/frameMeter';
+import { FRAME_WINDOW_SECONDS, latestFrameStats } from '../../../lib/profiler';
 import type { CullStats } from './cullView';
 
 /** 패널에 보일 줄 하나의 재료 */
@@ -15,7 +15,7 @@ const REFRESH_MS = FRAME_WINDOW_SECONDS * 1000;
 
 /**
  * 구체 들판의 디버그 보기 (docs/analysis/spheres.md). 화면 왼쪽 위, 공용 프레임 표시 밑에 뜬다 (개발 서버와 배포 사이트 모두).
- * 프레임 수(FPS)·프레임 시간은 공용 측정기(`lib/frameMeter`)의 값을 읽고,
+ * 프레임 수(FPS)·프레임 시간은 공용 측정기(`lib/profiler`)의 값을 읽고,
  * 전체 인스턴스 중 컬링을 지나 그리기에 든 수를 층·모양별로 보인다.
  * `C` 키로 컬링을 켜고 끄고, `F3` 키로 패널을 숨기고 보인다.
  */

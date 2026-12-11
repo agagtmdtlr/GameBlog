@@ -1,6 +1,6 @@
 import { showBootCover } from './home/bootCover';
 import { HOME_CONTENT_ID, contentIdOf, isInContentFrame, modernizeContentUrl, routeHomeLinksToParent } from './lib/contentFrame';
-import { showFrameCounter } from './lib/frameMeter';
+import { showFrameCounter } from './lib/profiler';
 import './style.css';
 
 /** 편집기를 붙인다. 배포 빌드에서는 이 갈래가 빠져 편집기 코드가 번들에 들지 않는다. */
