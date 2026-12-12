@@ -1,7 +1,21 @@
 import {
+  axisParam,
   boxSize,
   clientToNdc,
   dragInSpace,
+  fovRig,
+  lookRig,
+  LOOK_PER_PIXEL,
+  moveRig,
+  planePoint,
+  projectRigHandles,
+  RIG_SNAP,
+  rigHandleAt,
+  rigHandleWorld,
+  rigRight,
+  ringAngle,
+  roundRig,
+  snapDelta,
   framePoints,
   invert4,
   nextPick,
@@ -19,12 +33,17 @@ import {
   type Bounds,
   type EditableObject,
   type EditablePlacement,
+  type EditableRig,
   type EditScene,
   type PlaceTool,
   type Placement,
   type PlacementSpace,
   type Ray,
+  type RigHandle,
+  type RigHandleShape,
+  type RigPose,
   type SpacePoint,
+  type Vec3,
 } from '../lib/editable';
 import { TRANSFORM_AXES, transformAxisEditable, type TransformParam, type Tuning } from '../lib/tuning';
 import { materialLabel } from '../lib/shading/materialPresets';
@@ -69,8 +88,56 @@ const FIELDS: Readonly<Record<TransformParam['space'], readonly { label: string;
   ],
 };
 
+/** 카메라 개체를 골랐을 때 도구 이름과 도움말 */
+const RIG_TOOLS: Readonly<Record<PlaceTool, { label: string; help: string }>> = {
+  move: { label: '옮기기', help: '화살표를 끌면 그 축으로, 몸체를 끌면 화면과 나란히 옮긴다. 몸체는 보는 방향 그대로 겨누는 곳과 함께 간다' },
+  turn: { label: '돌리기', help: '파란 고리는 좌우, 빨간 고리는 숙이기, 몸체를 끌면 고개를 돌린다 (자리는 그대로)' },
+  scale: { label: '시야각', help: '몸체를 위로 끌면 시야각이 좁아지고(크게 보임) 아래로 끌면 넓어진다' },
+};
+
+/** 카메라 개체 손잡이 색 */
+const RIG_COLORS: Readonly<Record<RigHandle, string>> = {
+  x: '#ff6b6b',
+  y: '#7ee08a',
+  z: '#5a9bff',
+  yaw: '#5a9bff',
+  pitch: '#ff6b6b',
+  free: '#ffcf5a',
+  look: '#ffcf5a',
+  fov: '#ffcf5a',
+};
+
+/** 시야각 끌기: 위로 이만큼(px) 끌면 시야각이 1/e배 */
+const FOV_PIXELS = 200;
+
+/** 이만큼(px) 안이면 카메라 개체 손잡이를 누른 것으로 본다 */
+const HANDLE_SLOP = 8;
+
+/** 끄는 중인 카메라 개체 */
+interface RigDrag {
+  readonly kind: 'rig';
+  readonly rig: EditableRig;
+  readonly handle: RigHandle;
+  readonly start: RigPose;
+  readonly axes: readonly [Vec3, Vec3, Vec3];
+  /** 손잡이 가운데 (월드, 누른 때) */
+  readonly center: Vec3;
+  /** 손잡이 가운데와 누른 점 (캔버스 CSS px) */
+  readonly centerPx: readonly [number, number];
+  readonly grabPx: readonly [number, number];
+  /** 보는 사람에서 장면 쪽 (누른 광선) */
+  readonly view: Vec3;
+  /** 축 옮기기의 누른 자리 (축 위 t) 또는 화면 평면 옮기기의 누른 점 */
+  readonly grabT: number | null;
+  readonly grabPoint: Vec3 | null;
+  moved: boolean;
+}
+
+type Drag = PlaceDrag | RigDrag;
+
 /** 끄는 중인 기준 자리 */
-interface Drag {
+interface PlaceDrag {
+  readonly kind: 'place';
   readonly placement: EditablePlacement;
   readonly param: TransformParam;
   /** 누른 때의 놓이는 공간 (끄는 동안 고정) */
@@ -111,6 +178,10 @@ export class ObjectsView {
   private fields: HTMLInputElement[] = [];
   private toolButtons = new Map<PlaceTool, HTMLButtonElement>();
   private placeButtons: { saved: HTMLButtonElement; reset: HTMLButtonElement } | null = null;
+  /** 고른 카메라 개체의 값 줄 */
+  private rigFacts: { position: HTMLElement; target: HTMLElement; fov: HTMLElement } | null = null;
+  /** 마우스 밑의 카메라 개체 손잡이 (밝게 그린다) */
+  private hoverHandle: RigHandle | null = null;
   /** 고른 것의 재질 슬롯 칸 (튜닝 페이지·키 → 고르기) */
   private slotFields: { page: string; key: string; select: HTMLSelectElement }[] = [];
   private shownValue = '';
@@ -132,6 +203,8 @@ export class ObjectsView {
     private readonly onDragging: (dragging: boolean) => void = () => {},
     /** 자리를 여기서 바꾸는지. 거짓이면 고르기·재질만 (배치는 배치 앱에서, 결정 L8) */
     private readonly placement = true,
+    /** 셰이더 탭의 그 페이지를 연다 (카메라 개체의 "숫자로 고치기") */
+    private readonly openPage: ((page: string) => void) | null = null,
   ) {
     this.camera = new FreeCamera(
       () => this.scene,
@@ -175,7 +248,8 @@ export class ObjectsView {
       if (this.overlay.hasPointerCapture(event.pointerId)) this.overlay.releasePointerCapture(event.pointerId);
       this.hoverDirty = true;
       if (drag?.moved) {
-        this.setStatus(`${this.labelOf(this.selected)}: ${describe(drag.param, this.placementValue(drag.placement) ?? drag.start)}. 저장해야 파일에 남는다.`);
+        const text = drag.kind === 'rig' ? describeRig(drag.rig.get()) : describe(drag.param, this.placementValue(drag.placement) ?? drag.start);
+        this.setStatus(`${this.labelOf(this.selected)}: ${text}.`);
         return;
       }
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP) return;
@@ -230,7 +304,8 @@ export class ObjectsView {
     this.tool = tool;
     for (const [name, item] of this.toolButtons) item.classList.toggle('te-on', name === tool);
     const meta = TOOLS.find((t) => t.tool === tool);
-    if (meta) this.setStatus(`${meta.label} (${meta.key}): ${meta.help}. Shift는 격자 맞춤.`);
+    const rig = this.rigOf(this.selected) ? RIG_TOOLS[tool] : null;
+    if (meta) this.setStatus(`${rig?.label ?? meta.label} (${meta.key}): ${rig?.help ?? meta.help}. Shift는 격자 맞춤.`);
   }
 
   /** 콘텐츠의 편집 장면을 붙인다 (없으면 빈 목록). 고른 것이 새 장면에 없으면 푼다. */
@@ -398,7 +473,10 @@ export class ObjectsView {
     this.hoverDirty = false;
     const pointer = this.pointer;
     this.hovered = pointer && !this.drag ? (this.hitsAt(pointer.x, pointer.y, 1)[0] ?? null) : null;
-    const grabbable = this.hovered !== null && this.hovered === this.selected && this.placementOf(this.selected) !== null;
+    this.hoverHandle = pointer && !this.drag ? this.rigHandleUnder(pointer.x, pointer.y) : null;
+    const grabbable =
+      this.hoverHandle !== null ||
+      (this.hovered !== null && this.hovered === this.selected && (this.placementOf(this.selected) !== null || this.rigOf(this.selected) !== null));
     this.overlay.style.cursor = grabbable ? (this.tool === 'move' ? 'move' : 'grab') : this.hovered ? 'pointer' : '';
   }
 
@@ -425,8 +503,123 @@ export class ObjectsView {
     this.tuning()?.set(link.page, link.key, [...roundPlacement(value)]);
   }
 
+  /** 카메라 개체 (자리를 여기서 바꿀 때만) */
+  private rigOf(id: string | null): EditableRig | null {
+    if (!this.placement || id === null) return null;
+    return this.objects().find((o) => o.id === id)?.rig ?? null;
+  }
+
+  /** 고른 카메라 개체의 손잡이를 캔버스 CSS px(`width`·`height`) 또는 겹 캔버스 픽셀로 투영한다 */
+  private rigShapes(rig: EditableRig, width: number, height: number): { shapes: RigHandleShape[]; center: Vec3; reach: number } | null {
+    const viewProjection = this.scene?.viewProjection();
+    if (!viewProjection || rig.locked?.()) return null;
+    const pose = rig.get();
+    const center = rig.part === 'eye' ? pose.position : pose.target;
+    // 손잡이는 화면에서 늘 비슷한 크기로: 보는 사람과의 거리에 비례
+    const viewer = rayFromScreen(viewProjection, 0, 0)?.origin;
+    const distance = viewer ? Math.hypot(center[0] - viewer[0], center[1] - viewer[1], center[2] - viewer[2]) : 1;
+    const reach = Math.max(0.05, distance * 0.14);
+    const shapes = projectRigHandles(rigHandleWorld(this.tool, rig.part, pose, rig.axes(), reach), viewProjection, width, height);
+    return { shapes, center, reach };
+  }
+
+  /** 화면 좌표(client px) 밑의 카메라 개체 손잡이 */
+  private rigHandleUnder(clientX: number, clientY: number): RigHandle | null {
+    const rig = this.rigOf(this.selected);
+    const canvas = this.scene?.canvas();
+    if (!rig || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const found = this.rigShapes(rig, rect.width, rect.height);
+    return found ? rigHandleAt(found.shapes, [clientX - rect.left, clientY - rect.top], HANDLE_SLOP) : null;
+  }
+
+  /** 카메라 개체 끌기 시작: 손잡이를 눌렀으면 그것, 아니면 몸체를 누른 때 도구의 기본 손잡이 */
+  private startRigDrag(rig: EditableRig, clientX: number, clientY: number): RigDrag | null {
+    const canvas = this.scene?.canvas();
+    const viewProjection = this.scene?.viewProjection();
+    const ray = this.rayAt(clientX, clientY);
+    if (!canvas || !viewProjection || !ray) return null;
+    const locked = rig.locked?.();
+    if (locked) {
+      this.setStatus(locked);
+      return null;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const fallback: RigHandle | null =
+      this.tool === 'move' ? 'free' : this.tool === 'scale' ? 'fov' : rig.part === 'eye' ? 'look' : null;
+    const handle = this.rigHandleUnder(clientX, clientY) ?? (this.downHits.includes(this.selected as string) ? fallback : null);
+    if (!handle) return null;
+    const start = rig.get();
+    const center = rig.part === 'eye' ? start.position : start.target;
+    const axes = rig.axes();
+    const centerPx = projectPoint(viewProjection, center, rect.width, rect.height) ?? [clientX - rect.left, clientY - rect.top];
+    const axis = handle === 'x' ? axes[0] : handle === 'y' ? axes[1] : handle === 'z' ? axes[2] : null;
+    const grabT = axis ? axisParam(ray, center, axis) : null;
+    if (axis && grabT === null) return null;
+    const grabPoint = handle === 'free' ? planePoint(ray, center, ray.direction) : null;
+    if (handle === 'free' && !grabPoint) return null;
+    return {
+      kind: 'rig',
+      rig,
+      handle,
+      start,
+      axes,
+      center,
+      centerPx,
+      grabPx: [clientX - rect.left, clientY - rect.top],
+      view: ray.direction,
+      grabT,
+      grabPoint,
+      moved: false,
+    };
+  }
+
+  private moveRigDrag(drag: RigDrag, clientX: number, clientY: number, snap: boolean): void {
+    const canvas = this.scene?.canvas();
+    const ray = this.rayAt(clientX, clientY);
+    if (!canvas || !ray) return;
+    const rect = canvas.getBoundingClientRect();
+    const point: [number, number] = [clientX - rect.left, clientY - rect.top];
+    const { start, axes, handle } = drag;
+    const up = axes[2];
+    let next: RigPose | null = null;
+    if (handle === 'x' || handle === 'y' || handle === 'z') {
+      const axis = axes[handle === 'x' ? 0 : handle === 'y' ? 1 : 2];
+      const t = axisParam(ray, drag.center, axis);
+      if (t === null || drag.grabT === null) return;
+      const amount = t - drag.grabT;
+      let delta: Vec3 = [axis[0] * amount, axis[1] * amount, axis[2] * amount];
+      if (snap) delta = snapDelta(drag.center, delta);
+      next = moveRig(start, drag.rig.part, delta);
+    } else if (handle === 'free') {
+      const hit = drag.grabPoint ? planePoint(ray, drag.grabPoint, drag.view) : null;
+      if (!hit || !drag.grabPoint) return;
+      let delta: Vec3 = [hit[0] - drag.grabPoint[0], hit[1] - drag.grabPoint[1], hit[2] - drag.grabPoint[2]];
+      if (snap) delta = snapDelta(drag.center, delta);
+      next = moveRig(start, drag.rig.part, delta);
+    } else if (handle === 'yaw' || handle === 'pitch') {
+      const axis = handle === 'yaw' ? up : rigRight(start, up);
+      if (!axis) return;
+      let angle = ringAngle(drag.centerPx, drag.grabPx, point, axis, drag.view);
+      if (snap) angle = Math.round(angle / RIG_SNAP.turn) * RIG_SNAP.turn;
+      next = handle === 'yaw' ? lookRig(start, up, angle, 0) : lookRig(start, up, 0, angle);
+    } else if (handle === 'look') {
+      let yaw = -(point[0] - drag.grabPx[0]) * LOOK_PER_PIXEL;
+      let pitch = -(point[1] - drag.grabPx[1]) * LOOK_PER_PIXEL;
+      if (snap) [yaw, pitch] = [yaw, pitch].map((a) => Math.round(a / RIG_SNAP.turn) * RIG_SNAP.turn);
+      next = lookRig(start, up, yaw, pitch);
+    } else {
+      // 위로 끌면 좁아진다 (FOV_PIXELS px마다 e배)
+      next = fovRig(start, Math.exp(-(point[1] - drag.grabPx[1]) / FOV_PIXELS), snap);
+    }
+    drag.moved = true;
+    drag.rig.set(roundRig(next));
+  }
+
   /** 고른 것을 누르면 끌기를 시작한다 (자리를 바꿀 수 있고, 누른 점에 그것이 그려져 있을 때. 앞에 다른 것이 겹쳐도 된다) */
   private startDrag(clientX: number, clientY: number): Drag | null {
+    const rig = this.rigOf(this.selected);
+    if (rig) return this.startRigDrag(rig, clientX, clientY);
     const found = this.placementOf(this.selected);
     if (!found || !this.downHits.includes(this.selected as string)) return null;
     const ray = this.rayAt(clientX, clientY);
@@ -434,12 +627,16 @@ export class ObjectsView {
     const grab = ray ? spaceHit(space, ray) : null;
     const start = this.placementValue(found.link);
     if (!grab || !start) return null;
-    return { placement: found.link, param: found.param, space, start, grab, point: grab, moved: false };
+    return { kind: 'place', placement: found.link, param: found.param, space, start, grab, point: grab, moved: false };
   }
 
   private moveDrag(drag: Drag, clientX: number, clientY: number, snap: boolean): void {
     const down = this.down;
     if (!drag.moved && down && Math.hypot(clientX - down.x, clientY - down.y) <= CLICK_SLOP) return;
+    if (drag.kind === 'rig') {
+      this.moveRigDrag(drag, clientX, clientY, snap);
+      return;
+    }
     const ray = this.rayAt(clientX, clientY);
     const point = ray ? spaceHit(drag.space, ray) : null;
     if (!point) return;
@@ -546,6 +743,8 @@ export class ObjectsView {
     this.toolButtons.clear();
     this.placeButtons = null;
     this.shownValue = '';
+    this.rigFacts = null;
+    if (object.rig && this.placement) return this.renderRig(object.rig);
     const found = this.placementOf(object.id);
     if (!found && object.placement && !this.placement) return el('p', 'te-chain-help', '자리는 배치 앱(npm run layout)에서 바꾼다. 여기서는 재질만 바꾼다.');
     if (!found) return el('p', 'te-chain-help', object.placement ? '이 콘텐츠의 튜닝에 이 오브젝트의 자리 값이 없다.' : '이것은 자리를 바꾸지 않는다 (고르기만 된다).');
@@ -604,8 +803,59 @@ export class ObjectsView {
     return wrap;
   }
 
+  /** 카메라 개체 칸: 도구 단추(R은 시야각), 지금 값, 숫자로 고치기 */
+  private renderRig(rig: EditableRig): HTMLElement {
+    const wrap = el('section', 'te-place');
+    const tools = el('div', 'te-actions te-place-tools');
+    for (const meta of TOOLS) {
+      const item = el('button', 'te-action', `${RIG_TOOLS[meta.tool].label} ${meta.key}`);
+      item.type = 'button';
+      item.title = `${RIG_TOOLS[meta.tool].help} (${meta.key})`;
+      item.classList.toggle('te-on', meta.tool === this.tool);
+      item.addEventListener('click', () => this.setTool(meta.tool));
+      this.toolButtons.set(meta.tool, item);
+      tools.append(item);
+    }
+    const facts = el('dl', 'te-object-facts');
+    const position = el('dd');
+    const target = el('dd');
+    const fov = el('dd');
+    facts.append(el('dt', undefined, '자리'), position, el('dt', undefined, '겨누는 곳'), target, el('dt', undefined, '시야각'), fov);
+    this.rigFacts = { position, target, fov };
+    wrap.append(tools, facts);
+    if (rig.page && this.openPage) {
+      const page = rig.page;
+      const open = el('button', 'te-action', '숫자로 고치기');
+      open.type = 'button';
+      open.title = '셰이더 탭의 카메라 값 페이지를 연다 (되돌리기·기본값도 거기서)';
+      open.addEventListener('click', () => this.openPage?.(page));
+      const actions = el('div', 'te-actions');
+      actions.append(open);
+      wrap.append(actions);
+    }
+    const help =
+      rig.part === 'eye'
+        ? 'W: 화살표를 끌면 그 축으로, 몸체를 끌면 화면과 나란히 (겨누는 곳도 함께). E: 파란 고리 좌우, 빨간 고리 숙이기, 몸체 끌기는 고개 돌리기. R: 몸체를 위로 끌면 시야각이 좁아지고 아래로 끌면 넓어진다. Shift는 맞춤(0.05, 5°, 0.5°).'
+        : 'W: 화살표를 끌면 그 축으로, ✕를 끌면 화면과 나란히 옮긴다. 카메라는 제자리에서 이곳을 본다. R: 시야각. Shift는 맞춤(0.05, 0.5°).';
+    // 장면이 막을 때가 있다 (배치 앱은 그 카메라로 보는 동안): 그때 끌면 상태 줄에 까닭이 나온다
+    wrap.append(el('p', 'te-chain-help', `${help} 손잡이가 안 보이면 평면도나 자유 카메라로 본다.`));
+    this.syncPlacement();
+    return wrap;
+  }
+
   /** 자리 칸을 지금 값으로 맞춘다 (입력 중인 칸은 건드리지 않는다) */
   private syncPlacement(): void {
+    const rig = this.rigOf(this.selected);
+    if (rig && this.rigFacts) {
+      const pose = rig.get();
+      const key = `${pose.position}|${pose.target}|${pose.fovY}`;
+      if (key === this.shownValue) return;
+      this.shownValue = key;
+      this.rigFacts.position.textContent = pose.position.map(fixed).join(', ');
+      this.rigFacts.target.textContent = pose.target.map(fixed).join(', ');
+      this.rigFacts.fov.textContent = `${pose.fovY.toFixed(1)}°`;
+      return;
+    }
     const found = this.placementOf(this.selected);
     if (!found || this.fields.length === 0) return;
     const value = this.placementValue(found.link);
@@ -697,6 +947,11 @@ export class ObjectsView {
 
   /** 고른 것의 기준 자리 손잡이: 판 위 x(빨강)·y(초록) 축, 돌리기 고리, 크기 선. 지금 도구를 밝게 그린다 */
   private drawHandles(context: CanvasRenderingContext2D, viewProjection: readonly number[], box: Bounds | null, width: number, height: number, ratio: number): void {
+    const rig = this.rigOf(this.selected);
+    if (rig) {
+      this.drawRigHandles(context, rig, viewProjection, width, height, ratio);
+      return;
+    }
     const found = this.placementOf(this.selected);
     const value = found ? this.placementValue(found.link) : null;
     if (!found || !value || !box) return;
@@ -732,7 +987,7 @@ export class ObjectsView {
       const s = reach * 0.7;
       line([[-s, -s], [s, -s], [s, s], [-s, s]], '#ffcf5a', 1.5, [5, 4], true);
     }
-    const drag = this.drag;
+    const drag = this.drag?.kind === 'place' ? this.drag : null;
     const inverse = drag?.moved && (this.tool === 'turn' || this.tool === 'scale') ? invert4(frame) : null;
     if (drag && inverse) {
       // 끄는 점을 기준 자리 좌표로 옮겨 그린다
@@ -740,6 +995,50 @@ export class ObjectsView {
       line([[0, 0], [x / w, y / w]], '#ffffff', 1, [3, 3]);
     }
   }
+
+  /** 카메라 개체 손잡이: 옮기기 축 셋(빨강·초록·파랑), 돌리기 고리 둘, 시야각 글. 누른·가리킨 손잡이를 밝게 그린다 */
+  private drawRigHandles(context: CanvasRenderingContext2D, rig: EditableRig, viewProjection: readonly number[], width: number, height: number, ratio: number): void {
+    const found = this.rigShapes(rig, width, height);
+    if (!found) return;
+    const lit = this.drag?.kind === 'rig' ? this.drag.handle : this.hoverHandle;
+    for (const shape of found.shapes) {
+      const on = shape.handle === lit;
+      context.save();
+      context.strokeStyle = RIG_COLORS[shape.handle];
+      context.globalAlpha = on ? 1 : 0.75;
+      context.lineWidth = (on ? 4 : 2.2) * ratio;
+      context.beginPath();
+      shape.points.forEach((p, i) => (i === 0 ? context.moveTo(p[0], p[1]) : context.lineTo(p[0], p[1])));
+      if (shape.closed) context.closePath();
+      context.stroke();
+      if (!shape.closed) {
+        // 화살촉: 끝점에 작은 점
+        const [x, y] = shape.points[shape.points.length - 1];
+        context.fillStyle = RIG_COLORS[shape.handle];
+        context.beginPath();
+        context.arc(x, y, (on ? 6 : 4.5) * ratio, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+    const center = projectPoint(viewProjection, found.center, width, height);
+    if (center && this.tool === 'scale') {
+      context.save();
+      context.font = `${12 * ratio}px system-ui, sans-serif`;
+      const text = `시야각 ${rig.get().fovY.toFixed(1)}°`;
+      const w = context.measureText(text).width + 8 * ratio;
+      context.fillStyle = 'rgba(30, 31, 36, 0.85)';
+      context.fillRect(center[0] + 10 * ratio, center[1] + 6 * ratio, w, 18 * ratio);
+      context.fillStyle = '#ffcf5a';
+      context.fillText(text, center[0] + 14 * ratio, center[1] + 20 * ratio);
+      context.restore();
+    }
+  }
+}
+
+/** 상태 줄에 보일 카메라 값 */
+function describeRig(pose: RigPose): string {
+  return `자리 ${pose.position.map((v) => v.toFixed(2)).join(', ')}, 겨누는 곳 ${pose.target.map((v) => v.toFixed(2)).join(', ')}, 시야각 ${pose.fovY.toFixed(1)}°`;
 }
 
 /** 상태 줄에 보일 자리 */

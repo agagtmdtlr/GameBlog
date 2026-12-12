@@ -197,6 +197,10 @@ export class EditorPanel {
       () => this.tuning,
       (dragging) => (this.action = dragging ? ++this.actions : undefined),
       placement,
+      (page) => {
+        this.setMode('shader');
+        this.show(page);
+      },
     );
     const prev = button('te-step', '◀', '앞 셰이더 ([, PageUp)', () => this.step(-1));
     const next = button('te-step', '▶', '다음 셰이더 (], PageDown)', () => this.step(1));

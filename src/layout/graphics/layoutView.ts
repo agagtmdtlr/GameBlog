@@ -1,8 +1,9 @@
-import { AmbientLight, Color, DirectionalLight, Matrix4, PerspectiveCamera, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
-import { defineEditScene, type CameraPose } from '../../lib/editable';
+import { AmbientLight, Color, DirectionalLight, Group, Matrix4, PerspectiveCamera, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
+import { defineEditScene, type CameraPose, type EditableObject, type EditableRig, type Vec3 } from '../../lib/editable';
 import { PixelPicker } from '../../lib/editable/graphics/pixelPicker';
 import type { LayoutSceneView } from '../contents';
 import { RATIOS, clipToRect, guideLines, planPose, stripCells, type Rect } from '../frames';
+import { createCameraRig } from './cameraRig';
 
 /** 자유 카메라·평면도의 가장 먼 거리 */
 const FAR = 200;
@@ -10,6 +11,10 @@ const FAR = 200;
 const PAPER = 0xf4f1ea;
 /** 비율 띠의 바탕색 */
 const STRIP = 0xdcd7cc;
+/** 평면도에서 카메라 개체 위로 적어도 더 물러날 거리 */
+const PLAN_ABOVE_RIG = 4;
+/** 카메라 개체의 편집 대상 id (콘텐츠 오브젝트 id와 겹치지 않게) */
+export const RIG_IDS = { eye: 'layout-main-camera', target: 'layout-camera-target' } as const;
 
 /** 배치 앱 화면의 단추들 */
 export interface LayoutViewControls {
@@ -28,6 +33,8 @@ export interface LayoutViewControls {
  * - **작업 화면(위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 구도 차례다.
  * - **비율 띠(아래):** PC 화면 비율(4:3 메인 페이지 틀·16:9·16:10)에서 콘텐츠 카메라가 보이는 모습을 작게 나란히 그린다 (같은 자리, 비율만 다름).
  * - **안내선:** 콘텐츠 구도로 볼 때 삼분할 선·안전 여백·가운데 표시(메인 페이지는 게임기 액정 가운데 ✕)를 겹친다.
+ * - **카메라 개체:** 콘텐츠 카메라를 몸체·절두체·겨누는 곳으로 장면에 그려 오브젝트처럼 고르고 끈다 (`cameraRig.ts`).
+ *   자유 카메라·평면도로 볼 때만 그린다: 콘텐츠 구도와 비율 띠는 그 카메라로 보는 것이라 그리지 않는다.
  *
  * 빛은 위 앞에서 오는 하나와 고른 둘레빛뿐이다. 손에 든 카메라의 흔들림·확대(overscan)는 넣지 않는다.
  */
@@ -46,7 +53,11 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
 
   const scene = new Scene();
   scene.background = new Color(PAPER);
-  scene.add(view.root);
+  const rig = createCameraRig();
+  // 고르기 뿌리: 콘텐츠 장면과 카메라 개체 (카메라 개체는 월드 좌표라 콘텐츠 뿌리 밖에 둔다)
+  const world = new Group();
+  world.add(view.root, rig.root);
+  scene.add(world);
   scene.add(new AmbientLight(0xffffff, 1.4));
   const sun = new DirectionalLight(0xffffff, 1.6);
   sun.position.set(-1, 2, 3);
@@ -56,6 +67,10 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
   const ratioCamera = new PerspectiveCamera(30, 1, 0.01, FAR);
   let editorPose: CameraPose | null = null;
   let plan = false;
+  /** 평면도가 적어도 물러날 거리 (켤 때 카메라 개체가 들어오게 잰다) */
+  let planMin = 0;
+  /** 평면도의 세로 시야각 (도, 켤 때의 콘텐츠 시야각). 카메라 개체의 시야각을 바꿔도 평면도는 확대되지 않는다 */
+  let planFov = 30;
   let guides = true;
 
   /** 콘텐츠 카메라 자리에 놓는다 */
@@ -75,12 +90,26 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
       camera.position.set(...editorPose.position);
       camera.quaternion.set(...editorPose.orientation);
     } else if (plan) {
-      const pose = planPose(view.plan(), (camera.fov * Math.PI) / 180);
+      camera.fov = planFov;
+      camera.updateProjectionMatrix();
+      const pose = planPose(view.plan(), (planFov * Math.PI) / 180, planMin);
       camera.position.set(...pose.position);
       camera.up.set(...pose.up);
       camera.lookAt(...pose.target);
     }
     camera.updateMatrixWorld();
+    rig.update(view.frame());
+    rig.root.visible = !composing();
+  };
+  /** 카메라 개체가 평면도 화면 안(세로 시야의 85%)에 들어오는 거리: 판 위 높이에, 판 가운데에서 비껴 난 만큼 그 깊이에서 보이게 */
+  const rigPlanDistance = () => {
+    const surface = view.plan();
+    const normal = new Vector3(...surface.normal);
+    const eye = new Vector3(...view.frame().position).sub(new Vector3(...surface.center));
+    const height = eye.dot(normal);
+    const offset = eye.addScaledVector(normal, -height).length();
+    const fov = (planFov * Math.PI) / 180;
+    return height + Math.max(PLAN_ABOVE_RIG, offset / (0.85 * Math.tan(fov / 2)));
   };
   /** 콘텐츠 구도로 보고 있는지 (작업 화면의 안내선은 그때만) */
   const composing = () => !editorPose && !plan;
@@ -161,7 +190,10 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
       stripRenderer.setScissor(cell.x, y, cell.width, cell.height);
       ratioCamera.aspect = cell.width / cell.height;
       compose(ratioCamera);
+      const shown = rig.root.visible;
+      rig.root.visible = false;
       stripRenderer.render(scene, ratioCamera);
+      rig.root.visible = shown;
       // 좁은 틀은 이름을 틀 너비에 맞춰 줄인다
       context.fillText(RATIOS[i].label, cell.x, cell.y - 5, cell.width);
       if (guides) drawGuides(context, cell, ratioCamera);
@@ -179,6 +211,30 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
     raf = requestAnimationFrame(tick);
   };
 
+  // 카메라 개체: 몸체(자리)와 겨누는 곳이 같은 콘텐츠 카메라 값을 나눠 쓴다
+  const axes = (): readonly [Vec3, Vec3, Vec3] => {
+    const { normal, up } = view.plan();
+    const x = new Vector3(...up).cross(new Vector3(...normal)).normalize().toArray();
+    return [x, [...up], [...normal]];
+  };
+  const rigPart = (part: EditableRig['part']): EditableRig => ({
+    part,
+    page: view.cameraPage,
+    get: () => {
+      const framed = view.frame();
+      return { position: [...framed.position], target: [...framed.target], fovY: framed.fovY };
+    },
+    set: (pose) => view.setFrame(pose),
+    axes,
+    // 그 카메라로 보는 동안 끌면 보는 화면이 함께 움직여 끌기가 엉킨다
+    locked: () => (composing() ? '카메라 개체는 평면도나 자유 카메라(오른쪽 끌기, F)에서 끈다. 지금은 그 카메라로 보고 있다.' : null),
+  });
+  const rigObjects: EditableObject[] = [
+    { id: RIG_IDS.eye, label: '메인 카메라', group: '카메라', bounds: () => rig.bodyBounds(), rig: rigPart('eye') },
+    { id: RIG_IDS.target, label: '겨누는 곳', group: '카메라', bounds: () => rig.markerBounds(), rig: rigPart('target') },
+  ];
+  const pickTargets = [...view.pickTargets, { id: RIG_IDS.eye, object: rig.body }, { id: RIG_IDS.target, object: rig.marker }];
+
   const viewProjection = new Matrix4();
   // 픽셀 고르기: 작업 화면 렌더러로 등록부 장면만 번호 그림으로 그린다
   const picker = new PixelPicker(renderer);
@@ -186,8 +242,8 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
     content,
     canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
     viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
-    pick: (x, y, limit) => picker.pick(view.root, camera, view.pickTargets, x, y, limit),
-    objects: () => view.editables,
+    pick: (x, y, limit) => picker.pick(world, camera, pickTargets, x, y, limit),
+    objects: () => [...view.editables, ...rigObjects],
     camera: {
       // 자유 카메라는 지금 보는 자리(콘텐츠 구도나 평면도)에서 시작한다
       current: () => {
@@ -213,6 +269,11 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
   return {
     togglePlan() {
       plan = !plan;
+      // 켤 때 한 번 잰다: 카메라 개체를 끄는 동안 평면도가 따라 움직이면 끌기가 어긋난다
+      if (plan) {
+        planFov = view.frame().fovY;
+        planMin = rigPlanDistance();
+      }
       placeCamera();
       return plan;
     },
@@ -232,6 +293,7 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
       stopFollowing();
       stopEditing();
       picker.dispose();
+      rig.dispose();
       view.dispose();
       renderer.dispose();
       stripRenderer.dispose();

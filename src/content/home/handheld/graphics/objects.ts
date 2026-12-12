@@ -39,6 +39,10 @@ export interface LayoutSceneView {
   readonly pickTargets: readonly PickTarget[];
   /** 콘텐츠 카메라 (월드, 세로 시야각은 도). 화면 비율과 무관한 한 자리다 */
   frame(): { position: readonly [number, number, number]; target: readonly [number, number, number]; up: readonly [number, number, number]; fovY: number };
+  /** 콘텐츠 카메라 값(자리·겨누는 곳·세로 시야각 도)을 그대로 넣는다. 배치 앱의 카메라 개체를 끌 때 (바뀐 값만 튜닝에 넣는다) */
+  setFrame(frame: { position: readonly [number, number, number]; target: readonly [number, number, number]; fovY: number }): void;
+  /** 카메라 값을 숫자로 고칠 튜닝 페이지 id (패널의 "숫자로 고치기") */
+  readonly cameraPage: string;
   /** 시점(자리와 보는 방향)을 콘텐츠 카메라 값으로 넣는다 (튜닝 값이 바뀌어 저장 대상이 된다) */
   setCamera(position: readonly [number, number, number], forward: readonly [number, number, number]): void;
   /** 구도 안내선의 가운데 표시를 둘 곳 (월드, 메인 페이지는 게임기 액정 가운데) */
@@ -112,6 +116,14 @@ export function createLayoutScene(): LayoutSceneView {
       desk.root.updateWorldMatrix(true, false);
       const up = new Vector3(0, 0, 1).transformDirection(desk.root.matrixWorld).toArray();
       return { position: main.position, target: main.target, up, fovY: main.fovY };
+    },
+    cameraPage: 'camera',
+    setFrame(frame) {
+      const main = TUNED.camera as unknown as MainCamera;
+      const same = (a: readonly number[], b: readonly number[]) => a.every((v, i) => v === b[i]);
+      if (!same(frame.position, main.position)) HOME_TUNING.set('camera', 'position', [...frame.position]);
+      if (!same(frame.target, main.target)) HOME_TUNING.set('camera', 'target', [...frame.target]);
+      if (frame.fovY !== main.fovY) HOME_TUNING.set('camera', 'fovY', frame.fovY);
     },
     setCamera(position, forward) {
       // 겨누는 곳은 시선 위에서 모니터 화면 가운데에 가장 가까운 점 (값만 봐도 무엇을 보는지 읽히게)
