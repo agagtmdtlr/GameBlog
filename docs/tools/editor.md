@@ -76,13 +76,14 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 프리셋 | 바닥 접이 | 지금 값 전부를 이 브라우저(`gameblog.tuningEditor.presets.<id>`, 브랜치 이름 공간)에 담고 불러오고 두 번 눌러 지운다. 불러온 값은 저장해야 파일에 쓰인다 |
 | 화면 찍기 | 바닥 | 왼쪽 캔버스를 지금 미리 보기와 같은 이름·크기(없으면 900×600)의 JPEG(0.85)로 내려받는다. 비율이 다르면 가운데를 자른다 |
 | 미리 보기 자리에 | 바닥 | 같이 찍어 로컬 시험 자리(`.assets/local/preview/<콘텐츠>.jpg`)에 넣는다. 리소스 목록에 그 미리 보기가 있어야 한다 |
+| 배치 앱으로 | 바닥 (배치 앱에 올라간 콘텐츠만, 지금 메인 페이지) | 같은 창에서 `layout.html?content=<id>`로 넘어간다. 서버는 그대로다. 저장 안 한 값이 있으면 저장하고 넘어갈지 묻고, 취소하면 머문다 (`EditorHandle.leaveTo`, `panel.settleBeforeLeave`, 2026-12-12 사용자 요청). 배치 앱의 **셰이더 편집기로**가 반대 방향 |
 | 리소스 | 바닥 접이 (`assetsSection.ts`) | 이 페이지가 쓴 리소스와 상태. 바꾸기·되돌리기는 로컬 시험 자리, 확정은 `POST /__assets/_promote/<이름>` (main에서는 꺼짐). [assets.md](assets.md) |
 
 ## 구조·파일
 
 | 자리 | 하는 일 |
 |---|---|
-| `src/editor/index.ts` | 열고 닫기, ⚙, 패널 늦게 내려받기, 주소 상태, 폭, 입력 막기, 단축키, `setEditorOpen`. 선택지 `autoSave`·`onSaved`·`placement`(배치 앱) |
+| `src/editor/index.ts` | 열고 닫기, ⚙, 패널 늦게 내려받기, 주소 상태, 폭, 입력 막기, 단축키, `setEditorOpen`. 선택지 `autoSave`·`onSaved`·`placement`(배치 앱). 돌려주는 `EditorHandle.leaveTo`(배치 앱 전환) |
 | `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 자동 저장 |
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |

@@ -13,7 +13,7 @@ import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } fro
 import { placedInLayoutApp } from '../lib/sceneObjects';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel } from './panel';
-import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState, type EditorUrlState } from './state';
+import { clampPanelWidth, contentIdOf, layoutAppHref, readEditorState, writeEditorState, type EditorUrlState } from './state';
 import './editor.css';
 
 const WIDTH_KEY = storageKey('gameblog.tuningEditor.width');
@@ -68,8 +68,14 @@ export interface EditorOptions {
   readonly placement?: boolean;
 }
 
+/** 설치한 편집기를 밖에서 부르는 손잡이 */
+export interface EditorHandle {
+  /** 저장 안 한 값을 정리하고(자동 저장은 바로 저장, 아니면 묻는다) 같은 창에서 `href`로 넘어간다. 머물기로 하면 넘어가지 않는다 */
+  leaveTo(href: string): Promise<void>;
+}
+
 /** 편집기를 설치한다. 주소에 `&edit`가 있으면 바로 연다. `contentId`를 안 주면 주소에서 읽는다. */
-export function installEditor(contentId: string | null = contentIdOf(location.search), options: EditorOptions = {}): void {
+export function installEditor(contentId: string | null = contentIdOf(location.search), options: EditorOptions = {}): EditorHandle {
   let panel: EditorPanel | null = null;
   let width = clampPanelWidth(readWidth(), window.innerWidth);
   let stopRegistry: (() => void) | null = null;
@@ -80,6 +86,17 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   let lastPage: string | null = null;
   /** 패널 모듈을 내려받는 중 */
   let opening = false;
+  let leaving = false;
+  const leaveTo = async (href: string) => {
+    if (leaving) return;
+    leaving = true;
+    try {
+      if (panel && !(await panel.settleBeforeLeave())) return;
+      location.assign(new URL(href, location.href).href);
+    } finally {
+      leaving = false;
+    }
+  };
   const launcher = createLauncher(() => (panel ? close() : void open(lastPage)));
 
   const updateUrl = () => {
@@ -111,6 +128,10 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       });
     }
     setupResizer(root.querySelector('.te-resizer') as HTMLElement);
+    // 배치 앱에 올라간 콘텐츠는 실제 화면 편집기에서 배치 앱으로 넘어갈 수 있다 (배치 앱 쪽은 작업 화면 단추 줄에 반대 단추)
+    if (!options.placement && contentId && placedInLayoutApp(contentId)) {
+      panel.addTool('배치 앱으로', '같은 창에서 배치 조정 앱을 연다. 저장 안 한 값은 저장할지 먼저 묻는다', () => void leaveTo(layoutAppHref(contentId)));
+    }
     document.body.append(root);
     document.documentElement.classList.add('is-editing');
     // 콘텐츠가 숨긴 마우스(엔진의 포인터 잠금)를 풀어 패널과 화면을 누를 수 있게 한다.
@@ -247,6 +268,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
 
   const state = readEditorState(location.search);
   if (state.open) void open(state.shader, { mode: state.mode, object: state.object });
+  return { leaveTo };
 }
 
 /** 콘텐츠 위쪽의 설정 버튼(⚙). 누르면 편집기를 열고 닫는다. */

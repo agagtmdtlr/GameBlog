@@ -113,6 +113,8 @@ export class EditorPanel {
   /** 반영 안 한 값 파일 */
   private pendingFiles: string[] = [];
   private readonly saveButton: HTMLButtonElement;
+  /** 비교·화면 찍기 단추 줄 (배치 앱 전환 단추도 여기에 붙는다) */
+  private readonly toolsRow = el('div', 'te-actions te-tools');
   /** 자동 저장(배치 앱)이면 저장 단추 대신 보이는 마지막 저장 시각 */
   private readonly autoSaveNote = el('span', 'te-autosave', '놓으면 저절로 저장');
   /** 자동 저장이 실패했는지. 실패한 동안만 저장 단추를 `다시 저장`으로 보인다 */
@@ -242,7 +244,7 @@ export class EditorPanel {
       '왼쪽 화면을 찍어 이 콘텐츠의 미리 보기 리소스로 로컬 시험 자리에 넣는다. 메인 페이지에서 보고 리소스 칸에서 확정한다',
       () => void this.capture('local'),
     );
-    const tools = el('div', 'te-actions te-tools');
+    const tools = this.toolsRow;
     tools.append(this.compareButton, shot, shotLocal);
 
     const presets = el('details', 'te-presets');
@@ -976,6 +978,27 @@ export class EditorPanel {
     this.setStatus(
       `찍음: ${name} (${width}×${height}). 미리 보기로 쓰려면 npm run assets:add -- ${image ?? `preview/${id}`} <내려받은 ${name}>로 올리고 커밋할 때 contents.json의 updated를 고친다.`,
     );
+  }
+
+  /** 도구 줄에 단추를 더한다 (셰이더 편집기 ↔ 배치 앱 전환, `index.ts`) */
+  addTool(label: string, title: string, onClick: () => void): HTMLButtonElement {
+    const added = button('te-action te-switch', label, title, onClick);
+    this.toolsRow.append(added);
+    return added;
+  }
+
+  /**
+   * 다른 화면으로 넘어가기 전에 저장 안 한 값을 정리한다. 넘어가도 되면 `true`.
+   * 자동 저장(배치 앱)이면 기다리던 저장을 바로 하고, 저장 단추로만 저장하면 저장할지 묻는다 (취소면 머문다).
+   */
+  async settleBeforeLeave(ask: (pages: number) => boolean = (pages) => window.confirm(`저장 안 한 값이 있습니다 (${pages}페이지).\n저장하고 넘어갈까요? 취소하면 이 화면에 머뭅니다.`)): Promise<boolean> {
+    if (this.compare) this.toggleCompare();
+    window.clearTimeout(this.autoSaveTimer);
+    const pages = this.tuning?.dirtyPages().length ?? 0;
+    if (pages === 0) return true;
+    if (this.autoSave === null && !ask(pages)) return false;
+    await this.save();
+    return !this.autoSaveFailed;
   }
 
   private async save(): Promise<void> {
