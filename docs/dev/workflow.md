@@ -84,6 +84,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
    - 그 밖이면 `rebase --abort`로 브랜치를 그대로 두고, 파일마다 양쪽에서 그 파일을 바꾼 커밋 요약을 결과에 남긴다 (`conflict`).
 3. **check:** `checkTask({ serial: true, reuse: true })`. 같은 `HEAD`·main으로 통과한 기록이 있으면 그것을 쓴다 (M16). 실패하면 `check-failed`, push하지 않는다.
 4. **병합·push:** `mergeAndPush`. check 기록이 지금 `HEAD`·main의 것인지 보고, `merge-tree`로 충돌 확인, 원래 폴더의 커밋 안 한 변경이 이 병합과 겹치면 멈춤(M3), `git merge --no-ff`(M2), `git push origin main`. push가 거절되면 `reset --keep`으로 되돌린다. 단계마다 종료 코드를 보고 다음으로 간다.
+5. **main이 움직였을 때 (M21):** check한 main 뒤로 main이 움직였거나(클라우드 PR이 GitHub에서 병합됨) push하는 사이 원격 main이 움직여 거절되면(`MainMovedError`) 1부터 다시 한다. 처음 것까지 `MAIN_MOVED_TRIES`(3)번이고, 그래도 움직이면 `blocked`("조금 뒤 다시 enqueue"). 결과의 `retries`가 다시 한 횟수다.
 
 | 결과 `status` | 뜻 | 세션이 할 일 |
 |---|---|---|
@@ -91,8 +92,10 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | `already` | 이미 main에 있음 | 없음 (`landed`로 돌려준다) |
 | `conflict` | rebase 충돌, 브랜치 그대로 | 양쪽 요약을 읽고 `task:sync`로 두 의도를 살려 풀고 커밋한 뒤 다시 넣기 |
 | `check-failed` | 테스트·빌드·리소스·기록 실패 | 고쳐 커밋하고 다시. 확정 안 한 리소스면 사용자에게 묻기 |
-| `blocked` | 워크트리 없음·커밋 안 한 변경·원래 폴더 문제 등 | "사용자에게 알린다"면 알리기. 미리 보기 서버 때문에 정리가 미뤄지면 `preview_stop` 뒤 다시 |
+| `blocked` | 워크트리 없음·커밋 안 한 변경·원래 폴더 문제, main이 세 번 내리 움직임 등 | "사용자에게 알린다"면 알리기. main이 움직여서면 조금 뒤 다시 넣기. 미리 보기 서버 때문에 정리가 미뤄지면 `preview_stop` 뒤 다시 |
 | `error` | 예상 못 한 예외 | 사용자에게 알리기 |
+
+결과는 브랜치마다 `results/`에 덮어쓰고, 실패를 나중에 모아 보도록 `land.log`에 한 줄씩 쌓는다 (`landLogLine`: 브랜치, 결과, `retries`, 충돌 파일, 메시지 첫 줄).
 
 배포 뒤 확인은 두지 않는다 (M19). `task:status`는 main의 가장 새 배포 결론을, `task:start`는 그것이 실패일 때 알린다 (`latestDeploy`, `gh run list`. `gh`가 없거나 원격이 GitHub이 아니면 건너뛴다).
 
@@ -135,6 +138,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M16 | 에이전트의 check는 `gitflow`를 돌릴 때만 테스트 파일을 하나씩 돌린다. 같은 `HEAD`·main의 통과 기록이 있으면 다시 돌리지 않는다 (2026-12-09) |
 | M17 | 반영 전에 브랜치를 그 워크트리에서 main 위로 rebase한다. `.md`의 덧붙이기끼리 충돌만 자동으로 풀고, 그 밖은 되돌리고 알린다 |
 | M19 | 반영은 push에서 끝난다. 배포 기다리기·사이트 스크린샷·랜딩 기록은 없다(한 건에 2분쯤 잠금을 붙잡으면서 그림 문제는 못 잡았다). 확인은 로컬 미리 보기, 배포 실패는 CI와 `task:status`·`task:start` 알림 (2026-12-09) |
+| M21 | 반영 중 main이 움직이면(클라우드 PR 병합) `blocked`로 멈추지 않고 새 main 위에서 rebase·check부터 다시 한다. 최대 3번. 결과는 `land.log`에도 쌓는다 (2026-12-12. 그전 랜딩 실패 분석: `blocked` 2건이 모두 이 까닭, 나머지는 실제 충돌 5건·해소된 테스트 실패 2건) |
 
 | M21 | 값 파일(`tuning.json`·`layout.json`)만 고칠 때는 워크트리 없이 원래 폴더 서버에서 저장하고 편집기의 **main에 반영**으로 넣는다 (`tools/tuning/publish.mjs`). 랜딩 잠금 안에서 그 파일만 origin/main 위에 커밋해 push하고, 원래 폴더 작업 파일은 건드리지 않는다. 테스트·빌드 대신 JSON 꼴만 본다(배포 워크플로가 전체 테스트를 돈다). 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에 고친다. 편집기를 연 뒤 같은 파일이 다른 곳에서 바뀌었으면 덮지 않는다. 반영 안 한 값 파일이 들어올 main과 겹치면 에이전트의 빨리 감기가 멈춘다. 테스트는 값 숫자를 박아 두지 않는다 (2026-12-12 사용자 요청: 값만 고치는데 워크트리가 쌓이고 테스트가 막았다) |
 

@@ -18,7 +18,8 @@
 |---|---|
 | `lock` | 랜딩 잠금 `{ pid, branch, at }`. 에이전트가 단계마다 고친다. 죽은 pid나 30분 안 움직인 잠금은 치운다 |
 | `land-queue.json` | 랜딩 대기열 `[{ branch, path, wait, since, seen }]`. 시간이 지나도 버리지 않는다 |
-| `results/<브랜치>.json` | 랜딩 결과 `{ branch, status, message, merge, resolved, at }` |
+| `results/<브랜치>.json` | 랜딩 결과 `{ branch, status, message, merge, resolved, retries, at }` (브랜치마다 덮어씀) |
+| `land.log` | 랜딩 결과를 한 줄씩 쌓은 기록 (실패 분석용, M21) |
 | `tasks.json` | 진행 중인 작업 `{ <브랜치>: { path, startedAt } }` |
 | `checks/<브랜치>.json` | check 통과 기록 `{ head, main, files, plan, at }` |
 | `preview/owner.json`, `preview-queue.json` | 미리 보기 자리 주인 `{ branch, worktree, at, seen }`, 순번 (15분 안 본 것은 버림) |
