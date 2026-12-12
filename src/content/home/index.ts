@@ -20,40 +20,41 @@ export const homeContent: ContentDefinition = {
   create(ctx) {
     const root = document.getElementById('home') as HTMLElement;
     document.documentElement.classList.add('is-home');
-    const handheld = showHandheld(root, ctx.graphics.webgl);
+    // 떠날 때는 맡긴 반대 차례로 끊는다: 탭 감시 → 콘텐츠 틀 → 게임기 장면 → 페이지 비우기.
+    ctx.own(() => {
+      root.replaceChildren();
+      root.hidden = true;
+      document.documentElement.classList.remove('is-home');
+    });
+    const handheld = ctx.own(showHandheld(root, ctx.graphics.webgl));
     root.append(...createCredits().nodes);
 
     let covered = false;
     ctx.session.start();
     // 콘텐츠는 페이지를 옮기지 않고 위에 띄워, 돌아오면 이 보기를 로딩 없이 다시 보여 준다.
-    const stopFrame = installContentFrame({
-      suspend: () => {
-        covered = true;
-        ctx.session.pause();
-        handheld.suspend();
-      },
-      resume: () => {
-        covered = false;
-        ctx.session.resume();
-        handheld.resume();
-      },
-    });
+    ctx.own(
+      installContentFrame({
+        suspend: () => {
+          covered = true;
+          ctx.session.pause();
+          handheld.suspend();
+        },
+        resume: () => {
+          covered = false;
+          ctx.session.resume();
+          handheld.resume();
+        },
+      }),
+    );
     const onVisibility = () => {
       if (!document.hidden && !covered) ctx.session.resume();
     };
     document.addEventListener('visibilitychange', onVisibility);
+    ctx.own(() => document.removeEventListener('visibilitychange', onVisibility));
 
     return {
       update: () => handheld.update(performance.now()),
       draw: () => handheld.draw(performance.now()),
-      dispose() {
-        document.removeEventListener('visibilitychange', onVisibility);
-        stopFrame();
-        handheld.dispose();
-        root.replaceChildren();
-        root.hidden = true;
-        document.documentElement.classList.remove('is-home');
-      },
     };
   },
 };

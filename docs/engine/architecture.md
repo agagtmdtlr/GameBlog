@@ -71,7 +71,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
   2. 플레이 중이면 `fixedStep?(dt)`를 `clock` 간격으로 여러 번.
   3. `update(seconds, alpha)`: 멈춘 동안에도. 카메라 따라가기, 소리, 패널 같은 프레임 단위 일. 플레이 중인지는 `ctx.session.playing`.
   4. `render?(alpha)`가 돌려준 `FrameView`를 렌더러가 층에 넘기고 그린다. `render`가 없으면 층을 그리지 않고 `draw?()`를 부른다: 콘텐츠가 `graphics.webgl`로 제 장면을 직접 그린다 (메인 페이지). 움직인 것이 없으면 그리지 않아도 되고, 캔버스에는 마지막 그림이 남는다.
-  - `dispose?()`: 떠날 때. `ctx.own`에 맡기지 않은 것만 끊는다. 맡긴 것은 그다음 실행 틀이 넣은 반대 차례로 끊고(하나가 던져도 나머지를 끊고 첫 오류를 던진다), `graphics`에 등록한 것도 실행 틀이 지운다. `meadow`·`spheres`·`sponza`는 모두 `own`으로 맡기고, `home`·`holo`는 `dispose`에서 직접 끊는다.
+  - `dispose?()`: 떠날 때. `ctx.own`에 맡기지 않은 것만 끊는다. 맡긴 것은 그다음 실행 틀이 넣은 반대 차례로 끊고(하나가 던져도 나머지를 끊고 첫 오류를 던진다), `graphics`에 등록한 것도 실행 틀이 지운다. 지금 콘텐츠(`home`·`meadow`·`spheres`·`holo`·`sponza`)는 모두 `own`으로 맡겨 `dispose`가 없다.
   - `debug`: 개발 서버의 `window.__content`에 더할 제 상태 (초원은 `world`, `camera`).
 
 ## 놀이 상태
