@@ -116,22 +116,25 @@ flowchart TB
         a["Session A<br/>task:start feature/x"] --> wa["worktree<br/>../GameBlog-wt/x"]
         b["Session B<br/>task:start fix/y"] --> wb["worktree<br/>../GameBlog-wt/y"]
     end
-    wa -- "commit own files,<br/>task:enqueue" --> q
-    wb -- "commit own files,<br/>task:enqueue" --> q
+    wa -- "commit own files,<br/>task:enqueue" --> pre
+    wb -- "commit own files,<br/>task:enqueue" --> pre
+    pre["pre-check<br/>each session, outside the lock, in parallel<br/>scoped tests + build"] -- "pass" --> q
+    pre -- "check-failed" --> back
     q[["Landing queue<br/>(first come, first served)"]] --> agent
     subgraph agent["Landing agent (one branch at a time, under a lock)"]
         direction LR
-        s1["catch up<br/>with main"] --> s2["rebase on<br/>main"] --> s3["check<br/>tests + build"] --> s4["merge --no-ff<br/>+ push"]
+        s1["fetch<br/>origin/main"] --> s2["rebase on<br/>main"] --> s3["carry the<br/>check record"] --> s4["build merge commit<br/>+ push"]
     end
     s2 -- "conflict" --> back["back to the session:<br/>fix, enqueue again"]
     s3 -- "check-failed" --> back
+    s4 -- "main moved<br/>(up to 3 tries)" --> s1
     s4 --> ci["GitHub Actions<br/>tests, build, Pages"]
 ```
 
 1. **Start:** `npm run task:start -- <feature|fix|docs>/<topic>` creates a branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`), so sessions never touch each other's files.
 2. **Work:** the session edits only in its worktree and commits only the files it changed. A single local preview slot is shared by taking turns (`npm run task:preview`).
-3. **Enqueue:** `npm run task:enqueue` puts the branch in the queue and waits. There is no daemon: whichever `enqueue` command grabs the lock becomes the landing agent and empties the queue, others' branches included.
-4. **Land:** for each branch the agent rebases onto `main`, runs only the tests for what changed plus the build, then merges and pushes. Pushing is the end of landing; deploy failures show up in CI and in `npm run task:status`. If `main` moves during the check or the push (e.g. a cloud PR merged), the agent starts again from the rebase and check on the new `main`; if it still moves after three tries, it stops and asks you to enqueue again a little later.
+3. **Enqueue:** `npm run task:enqueue` first runs the tests for what changed plus the build (the pre-check) in the session's own worktree, outside the lock, so several sessions can check at once; if it fails, the branch never joins the queue. When it passes, the branch goes into the queue and the command waits. There is no daemon: whichever `enqueue` command grabs the lock becomes the landing agent and empties the queue, others' branches included.
+4. **Land:** for each branch the agent rebases onto the fetched `origin/main`. If `main` meanwhile changed only areas the branch cannot reach, it carries the pre-check record over instead of rerunning the tests (otherwise it reruns them), so under the lock it usually just rebases, merges and pushes, and a landing takes a dozen seconds or so. The merge commit is built outside the main folder with `git merge-tree` and `commit-tree` and pushed, so files in the main folder (such as values saved in the editor) never get in the way. Pushing is the end of landing; deploy failures show up in CI and in `npm run task:status`. If `main` moves during the check or the push (e.g. a cloud PR merged), the agent starts again from the rebase on the new `main`; if it still moves after three tries, it stops and asks you to enqueue again a little later. Per-step timings are kept in the landing log (`land.log`).
 5. **Conflicts:** appends to the same Markdown spot (e.g. two rows added to a doc index) are merged automatically. Any other conflict or a failed check sends the branch back to its session untouched.
 
 **Cloud sessions:** they have no local worktrees, queue or R2 keys, so `npm run task:*` stops at once and points to the PR procedure. The session commits only the files it changed on a `claude/<topic>` branch, pushes it and opens a PR. The PR workflow (`.github/workflows/pr.yml`) runs the same checks as deployment (asset check, tests, build); when they pass, it merges only non-draft PRs from this repository's `claude/` branches and then triggers deployment. Promoting assets and retaking preview images are done in a local session.

@@ -116,22 +116,25 @@ flowchart TB
         a["세션 A<br/>task:start feature/x"] --> wa["워크트리<br/>../GameBlog-wt/x"]
         b["세션 B<br/>task:start fix/y"] --> wb["워크트리<br/>../GameBlog-wt/y"]
     end
-    wa -- "자기 파일만 커밋,<br/>task:enqueue" --> q
-    wb -- "자기 파일만 커밋,<br/>task:enqueue" --> q
+    wa -- "자기 파일만 커밋,<br/>task:enqueue" --> pre
+    wb -- "자기 파일만 커밋,<br/>task:enqueue" --> pre
+    pre["미리 check<br/>세션마다 잠금 밖에서 동시에<br/>바뀐 곳 테스트 + 빌드"] -- "통과" --> q
+    pre -- "check-failed" --> back
     q[["랜딩 대기열<br/>(먼저 온 차례)"]] --> agent
     subgraph agent["랜딩 에이전트 (잠금 안에서 한 번에 하나)"]
         direction LR
-        s1["main<br/>따라잡기"] --> s2["main 위로<br/>rebase"] --> s3["check<br/>테스트 + 빌드"] --> s4["merge --no-ff<br/>+ push"]
+        s1["origin/main<br/>받기"] --> s2["main 위로<br/>rebase"] --> s3["check 기록<br/>이어 쓰기"] --> s4["병합 커밋 짓기<br/>+ push"]
     end
     s2 -- "conflict" --> back["세션으로 돌려보냄:<br/>고쳐서 다시 넣기"]
     s3 -- "check-failed" --> back
+    s4 -- "main이 움직임<br/>(최대 3번)" --> s1
     s4 --> ci["GitHub Actions<br/>테스트, 빌드, Pages"]
 ```
 
 1. **시작:** `npm run task:start -- <feature|fix|docs>/<주제>`가 최신 `main`에서 브랜치와 워크트리(`../GameBlog-wt/<주제>`)를 만듭니다. 세션끼리 서로의 파일을 건드리지 않습니다.
 2. **작업:** 세션은 자기 워크트리에서만 고치고 바꾼 파일만 골라 커밋합니다. 로컬 미리 보기 자리는 하나를 차례로 나눠 씁니다(`npm run task:preview`).
-3. **넣기:** `npm run task:enqueue`가 브랜치를 대기열에 넣고 결과를 기다립니다. 상주 프로세스는 없습니다. 잠금을 잡은 `enqueue` 명령이 랜딩 에이전트가 되어 다른 세션의 브랜치까지 대기열을 비웁니다.
-4. **반영:** 에이전트는 브랜치마다 `main` 위로 rebase하고, 바뀐 곳의 테스트와 빌드를 돌린 뒤 병합하고 push합니다. 반영은 push에서 끝나고, 배포 실패는 CI와 `npm run task:status`로 봅니다. 검사하거나 push하는 사이 `main`이 움직이면(클라우드 PR 병합 등) 새 `main` 위에서 rebase와 검사부터 다시 하며, 세 번 해도 움직이면 조금 뒤 다시 넣으라고 알리고 멈춥니다.
+3. **넣기:** `npm run task:enqueue`는 먼저 세션의 워크트리에서 바뀐 곳의 테스트와 빌드(미리 check)를 잠금 밖에서 돌립니다. 여러 세션이 동시에 검사할 수 있고, 실패하면 대기열에 서지 않고 바로 돌려줍니다. 통과하면 브랜치를 대기열에 넣고 결과를 기다립니다. 상주 프로세스는 없습니다. 잠금을 잡은 `enqueue` 명령이 랜딩 에이전트가 되어 다른 세션의 브랜치까지 대기열을 비웁니다.
+4. **반영:** 에이전트는 브랜치마다 받아 온 `origin/main` 위로 rebase하고, 그사이 `main`이 브랜치와 닿지 않는 곳만 바꿨으면 미리 check 기록을 이어 써서 테스트를 다시 돌리지 않습니다(닿는 곳을 바꿨으면 다시 돌립니다). 그래서 잠금 안에서는 보통 rebase·병합·push만 해 한 건이 십몇 초에 끝납니다. 병합 커밋은 `git merge-tree`·`commit-tree`로 원래 폴더 밖에서 지어 push하므로, 원래 폴더의 작업 파일(편집기로 저장한 값 등)은 랜딩에 끼어들지 않습니다. 반영은 push에서 끝나고, 배포 실패는 CI와 `npm run task:status`로 봅니다. 검사하거나 push하는 사이 `main`이 움직이면(클라우드 PR 병합 등) 새 `main` 위에서 rebase부터 다시 하며, 세 번 해도 움직이면 조금 뒤 다시 넣으라고 알리고 멈춥니다. 단계별 걸린 시간은 랜딩 기록(`land.log`)에 남습니다.
 5. **충돌:** 마크다운의 같은 자리에 양쪽이 줄을 덧붙이기만 한 충돌(문서 색인에 행 추가 등)은 자동으로 합칩니다. 그 밖의 충돌이나 검사 실패는 브랜치를 그대로 세션에 돌려보냅니다.
 
 **클라우드 세션:** 로컬 워크트리·대기열·R2 키가 없으므로 `npm run task:*`는 바로 멈추고 PR 절차를 알립니다. 세션은 `claude/<주제>` 브랜치에 바꾼 파일만 커밋해 push하고 PR을 엽니다. PR 워크플로(`.github/workflows/pr.yml`)가 배포와 같은 검사(리소스 검사, 테스트, 빌드)를 돌리고, 통과하면 이 저장소의 `claude/` 브랜치에서 온 초안 아닌 PR만 병합한 뒤 배포를 부릅니다. 리소스 확정과 미리 보기 그림 다시 찍기는 로컬 세션에서 합니다.
