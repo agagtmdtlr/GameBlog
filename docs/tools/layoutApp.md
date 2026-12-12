@@ -58,6 +58,7 @@ npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트�
 
 - 앱(`src/layout/`)은 `lib/`, 편집기, 콘텐츠 등록부(`…/objects.ts`)만 가져오고 아무도 앱을 가져오지 않는다. three.js는 `src/layout/graphics/`에서만.
 - 저장 경로는 편집기와 같아 이미 있는 `layout.json`만 고쳐 쓴다.
+- 끄는 동안 `pointermove`마다 튜닝 값이 바뀌고 등록부의 `follow`가 그 자리에서(동기로) 돈다. 메인 페이지는 잡지·게임기·디스크를 옮기면 디스크 무더기를 다시 쌓으므로(`discPile.ts`의 `dropPile`) 그 계산이 한 번에 몇 ms를 넘으면 소품이 손보다 늦게 따라온다. 지금은 이길 수 없는 기울기를 도중에 버려 이벤트당 2ms 안팎이다 (전에는 11ms, 2026-12-12). 무거운 계산을 `follow`에 더하면 같은 끌기로 이벤트당 시간을 잰다 ([editor.md](editor.md) "함정·한계").
 - 실제 보기는 `window.open` 팝업이다. 팝업을 같은 탭으로 여는 브라우저에서는 옆 창이 따로 뜨지 않는다.
 
 ## 결정
