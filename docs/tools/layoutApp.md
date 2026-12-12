@@ -21,10 +21,10 @@ npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트�
 **화면**
 
 - **작업 화면 (왼쪽 위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 카메라 차례다.
-- **비율 띠 (왼쪽 아래, 높이 30%, 최소 150px):** 16:9 가로·폰 9:19.5·태블릿 4:3에서 콘텐츠 카메라가 보이는 모습을 같은 높이로 나란히 그린다 (`frames.ts`의 `RATIOS`·`stripCells`). 카메라 자리는 하나이고 비율만 다르다 (메인 페이지는 실제로는 늘 4:3 틀이다). 손에 든 카메라의 흔들림·확대는 넣지 않는다.
+- **비율 띠 (왼쪽 아래, 높이 30%, 최소 150px):** PC 화면 비율 4:3(메인 페이지 틀)·16:9·16:10에서 콘텐츠 카메라가 보이는 모습을 같은 높이로 나란히 그린다 (`frames.ts`의 `RATIOS`·`stripCells`). 카메라 자리는 하나이고 비율만 다르다. 휴대폰 비율은 PC 전용으로 바꾸며 뺐다 (2026-12-12). 손에 든 카메라의 흔들림·확대는 넣지 않는다.
 - **패널 (오른쪽):** 편집기 오브젝트 모드 그대로다 (목록, 화면에서 고르기, `W`·`E`·`R`, `Shift` 맞춤, 자유 카메라, `F`, 실행 취소). 셰이더 탭의 "메인 카메라" 페이지로 카메라 값(시야각·자리·겨누는 곳)도 바꾼다. 편집기 ⚙는 숨긴다.
 - **단추 (작업 화면 왼쪽 위):** **평면도**(놓이는 판을 법선 쪽에서 내려다봄, 등록부의 `plan()`), **안내선**(삼분할 점선·짧은 변 5% 안전 여백·가운데 ✕, 작업 화면은 콘텐츠 카메라일 때만), **지금 시점을 카메라로**(자유 카메라 시점을 콘텐츠 카메라 값으로 넣음, 등록부의 `setCamera`. 겨누는 곳은 시선 위에서 모니터 화면 가운데에 가장 가까운 점. 자유 카메라가 아니면 단추 글로 알리고 넣지 않음), **실제 보기**(콘텐츠 화면을 옆 창으로 열고 저장할 때마다 다시 불러옴, 편집기 `onSaved`).
-- **자동 저장:** 값이 바뀌고 0.5초 더 바뀌지 않으면 저장한다 (`installEditor(id, { autoSave: 500, placement: true })`). A/B 비교 중에는 하지 않는다.
+- **자동 저장:** 값이 바뀌고 0.5초 더 바뀌지 않으면 저장한다 (`installEditor(id, { autoSave: 500, placement: true })`). A/B 비교 중에는 하지 않는다. 패널 바닥의 저장 단추는 숨기고 그 자리에 마지막 저장 시각(`09:51:03 저장됨`)을 보인다 (2026-12-12 사용자 요청, 늘 꺼져 보이는 단추가 헷갈려서). 저장이 실패하면 `저장 안 됨`과 **다시 저장** 단추가 나온다 (`panel.ts`의 `autoSaveNote`).
 - **반영:** 원래 폴더(main) 서버면 다 놓은 뒤 패널 바닥의 **main에 반영**으로 `layout.json`만 main에 넣는다 ([editor.md](editor.md) "반영", [workflow.md](../dev/workflow.md) M21). 작업 워크트리 서버면 커밋 뒤 `task:enqueue`다.
 
 ## 구조·파일
@@ -45,7 +45,7 @@ npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트�
 
 **가벼운 그리기:** 빛·그림자·후처리·텍스처 없이 `MeshToonMaterial` 단색과 공용 외곽선으로 그린다. 소품은 색을 서로 달리하고, 게임기·시계 같은 기준 모양은 회색, 책상은 옅은 베이지다. 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다. 장면은 게임기 보기와 같은 함수(`createDeskScene`)라 자리·모양이 같다.
 
-테스트: `src/layout/frames.test.ts`, `tools/dev/layout.test.mjs`·`menu.test.mjs`, `tools/tuning/save.test.mjs`(`readOnly`), `src/layers.test.ts`, `sceneObjects.test.ts`·`handheld.test.ts`(앱 콘텐츠 목록, `placement` 페이지).
+테스트: `src/layout/frames.test.ts`, `tools/dev/layout.test.mjs`·`menu.test.mjs`, `tools/tuning/save.test.mjs`(`publish`)·`publish.test.mjs`, `src/layers.test.ts`, `sceneObjects.test.ts`·`handheld.test.ts`(앱 콘텐츠 목록, `placement` 페이지).
 
 ## 새 콘텐츠를 붙이는 절차
 

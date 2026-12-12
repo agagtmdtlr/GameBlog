@@ -13,7 +13,7 @@
 - **메인 페이지:** 책상 위 휴대용 게임기와 CRT 모니터에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
 - **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
 - **새 콘텐츠:** 씬이든 게임이든 실행 틀 위의 콘텐츠 하나로 더한다 ([engine/architecture.md](engine/architecture.md)).
-- **지원 환경:** PC 브라우저 우선, 모바일은 터치 ([engine/input.md](engine/input.md)). WebGL2가 없으면 안내 화면.
+- **지원 환경:** PC 브라우저 전용, 키보드·마우스 (2026-12-12 사용자 결정. 휴대폰·태블릿은 지원하지 않고 확인하지 않는다, [engine/input.md](engine/input.md)). WebGL2가 없으면 안내 화면.
 
 ## 기술 구성
 
@@ -81,6 +81,6 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 | 항목 | 내용 |
 |---|---|
-| 모바일 | 실제 기기 성능, 내장 그래픽의 60fps는 재지 않았다 |
+| 성능 | 내장 그래픽의 60fps는 재지 않았다 |
 | 리소스 주소 | R2의 r2.dev 개발 주소라 요청 수 제한이 있고 CDN 캐시를 거치지 않는다 ([tools/r2.md](tools/r2.md)) |
-| 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, 실제 터치 기기의 조작감, WebGL2 미지원 안내 화면 |
+| 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, WebGL2 미지원 안내 화면 |

@@ -23,7 +23,6 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--background);
-  -webkit-tap-highlight-color: transparent;
 }
 
 #game {
@@ -33,11 +32,8 @@ body {
   width: 100%;
   height: 100%;
   outline: none;
-  /* 터치 드래그를 스크롤·확대 대신 조작으로 받는다. */
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 
 /* 바탕색은 html에만 둔다. */
@@ -135,90 +131,6 @@ kbd {
   outline-offset: 2px;
 }
 
-/* 터치가 주 입력이면 터치 조작 안내를, 아니면 키보드·마우스 안내를 보여 준다. */
-.controls-touch {
-  display: none !important;
-}
-
-#pause-button {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .controls-pointer {
-    display: none !important;
-  }
-
-  #screen-controls .controls-touch {
-    display: flex !important;
-  }
-
-  #screen-controls dd.controls-touch {
-    display: block !important;
-  }
-
-  #pause-button {
-    position: fixed;
-    top: calc(16px + env(safe-area-inset-top));
-    right: calc(16px + env(safe-area-inset-right));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 50%;
-    background: var(--surface);
-    backdrop-filter: blur(8px);
-    cursor: pointer;
-    touch-action: none;
-  }
-
-  #pause-button span {
-    width: 4px;
-    height: 14px;
-    border-radius: 1px;
-    background: var(--text);
-  }
-}
-
-#joystick {
-  position: fixed;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-}
-
-#joystick::before,
-#joystick-knob {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-}
-
-/* 원점이 손가락 위치이므로 원을 가운데로 옮긴다. 지름은 JOYSTICK_RADIUS의 2배다. */
-#joystick::before {
-  left: -56px;
-  top: -56px;
-  width: 112px;
-  height: 112px;
-  /* 밝은 행성 표면과 검은 하늘 위에서 모두 보이도록 어두운 바탕에 밝은 테두리를 둔다. */
-  border: 2px solid rgb(255 255 255 / 0.7);
-  background: rgb(0 0 0 / 0.22);
-}
-
-#joystick-knob {
-  left: -24px;
-  top: -24px;
-  width: 48px;
-  height: 48px;
-  border: 1px solid rgb(0 0 0 / 0.25);
-  background: rgb(255 255 255 / 0.9);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
-}
-
 #screen-home {
   display: block;
   margin-top: 10px;
@@ -238,8 +150,7 @@ kbd {
 
 /* 메인 페이지 (진입 콘텐츠 home, src/content/home/) */
 .is-home #game,
-.is-home #screen,
-.is-home #pause-button {
+.is-home #screen {
   display: none !important;
 }
 
@@ -262,12 +173,11 @@ kbd {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  /* 가로 화면 전용 (2026-12-10): 4:3 틀 밖은 어둡게 */
+  /* 4:3 틀 밖은 어둡게 (2026-12-10) */
   background: #0c0a0e;
   container-type: size;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 
 /* 장면을 그리는 4:3 틀 (옛 CRT 비율, 2026-12-10): 화면 안에 들어가는 가장 큰 크기로 가운데에 둔다 */
@@ -285,62 +195,10 @@ kbd {
     linear-gradient(160deg, #1a2035 0%, #11152a 55%, #090b16 100%);
 }
 
-/* 세로 화면: 장면 대신 휴대폰을 가로로 돌리라는 그림 */
-.handheld-rotate {
-  display: none;
-  position: absolute;
-  inset: 0;
-  place-items: center;
-}
-
-.handheld-rotate svg {
-  width: min(40vw, 160px);
-  height: auto;
-  fill: none;
-  stroke: #9fb4e6;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.handheld-rotate-phone {
-  transform-origin: 0 0;
-  animation: handheld-rotate 2.4s ease-in-out infinite;
-}
-
-.handheld-rotate-arrow {
-  opacity: 0.6;
-}
-
-@keyframes handheld-rotate {
-  0%, 20% { transform: rotate(0deg); }
-  55%, 85% { transform: rotate(-90deg); }
-  100% { transform: rotate(0deg); }
-}
-
-@media (orientation: portrait) {
-  .handheld-frame {
-    display: none;
-  }
-
-  .handheld-rotate {
-    display: grid;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .handheld-rotate-phone {
-    animation: none;
-    transform: rotate(-90deg);
-  }
-}
-
 .handheld-canvas {
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
 /* 콘텐츠 틀 (lib/contentFrame/overlay.ts): 메인 페이지 위에 씬·미니 게임을 화면 가득 띄운다. 메인 페이지는 그대로 두고 가리기만 한다.

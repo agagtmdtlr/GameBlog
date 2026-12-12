@@ -26,7 +26,7 @@ export interface LayoutViewControls {
  * 배치 앱의 그리기 (docs/tools/layoutApp.md): 콘텐츠 등록부가 만든 가벼운 장면을 그리고 편집 장면으로 올린다.
  *
  * - **작업 화면(위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 구도 차례다.
- * - **비율 띠(아래):** 16:9 가로·세로 폰·태블릿에서 콘텐츠 카메라가 보이는 모습을 작게 나란히 그린다 (같은 자리, 비율만 다름).
+ * - **비율 띠(아래):** PC 화면 비율(4:3 메인 페이지 틀·16:9·16:10)에서 콘텐츠 카메라가 보이는 모습을 작게 나란히 그린다 (같은 자리, 비율만 다름).
  * - **안내선:** 콘텐츠 구도로 볼 때 삼분할 선·안전 여백·가운데 표시(메인 페이지는 게임기 액정 가운데 ✕)를 겹친다.
  *
  * 빛은 위 앞에서 오는 하나와 고른 둘레빛뿐이다. 손에 든 카메라의 흔들림·확대(overscan)는 넣지 않는다.
@@ -162,7 +162,7 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
       ratioCamera.aspect = cell.width / cell.height;
       compose(ratioCamera);
       stripRenderer.render(scene, ratioCamera);
-      // 좁은 틀(세로 폰)은 이름을 틀 너비에 맞춰 줄인다
+      // 좁은 틀은 이름을 틀 너비에 맞춰 줄인다
       context.fillText(RATIOS[i].label, cell.x, cell.y - 5, cell.width);
       if (guides) drawGuides(context, cell, ratioCamera);
     });

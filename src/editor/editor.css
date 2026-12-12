@@ -22,10 +22,6 @@
   width: calc(100% - var(--te-width)) !important;
 }
 
-.is-editing #pause-button {
-  right: calc(16px + var(--te-width) + env(safe-area-inset-right)) !important;
-}
-
 /* 저작권 버튼·패널도 편집기 패널 옆으로 옮긴다 (src/content/home/credits.ts) */
 .is-editing .home-credits-button,
 .is-editing .home-credits {
@@ -69,7 +65,6 @@
   left: -4px;
   width: 8px;
   cursor: col-resize;
-  touch-action: none;
 }
 
 .te-head {
@@ -273,6 +268,17 @@
   color: var(--te-accent);
 }
 
+/* 자동 저장(배치 앱)의 마지막 저장 시각. 저장 단추 자리에 둔다 */
+.te-autosave {
+  align-self: center;
+  color: var(--te-dim);
+  font-size: 12px;
+}
+
+.te-autosave.te-error {
+  color: var(--te-error);
+}
+
 .te-publish {
   align-items: center;
 }
@@ -319,7 +325,6 @@
   color: var(--text, #f3f3f4);
   backdrop-filter: blur(8px);
   cursor: pointer;
-  touch-action: none;
 }
 
 .te-launch svg {
@@ -334,56 +339,6 @@
 
 .is-editing .te-launch {
   left: calc((100% - var(--te-width)) / 2 - 22px);
-}
-
-/* 좁은 화면(휴대폰)에서는 패널을 아래쪽 판으로 둔다. 콘텐츠는 위쪽 칸에 그대로 돈다. */
-@media (max-width: 640px) {
-  .is-editing {
-    --te-sheet: 55vh;
-  }
-
-  .is-editing #game,
-  .is-editing #screen,
-  .is-editing #home {
-    right: 0 !important;
-    bottom: var(--te-sheet) !important;
-    width: 100% !important;
-    height: calc(100% - var(--te-sheet)) !important;
-  }
-
-  .is-editing #pause-button {
-    right: calc(16px + env(safe-area-inset-right)) !important;
-  }
-
-  .is-editing .home-credits-button,
-  .is-editing .home-credits {
-    --credits-right: calc(14px + env(safe-area-inset-right));
-  }
-
-  .is-editing .home-credits-button {
-    bottom: calc(14px + var(--te-sheet));
-  }
-
-  .is-editing .home-credits {
-    bottom: calc(58px + var(--te-sheet));
-  }
-
-  .te {
-    top: auto;
-    left: 0;
-    width: 100%;
-    height: var(--te-sheet);
-    border-top: 1px solid var(--te-line);
-    border-left: 0;
-  }
-
-  .te-resizer {
-    display: none;
-  }
-
-  .is-editing .te-launch {
-    left: calc(50% - 22px);
-  }
 }
 
 /* 리소스 칸 (개발 서버, src/editor/assetsSection.ts) */
@@ -648,5 +603,4 @@
 .te-overlay {
   position: fixed;
   z-index: 998;
-  touch-action: none;
 }

@@ -103,7 +103,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     launcher.setAttribute('aria-pressed', 'true');
     const root = panel.root;
     // 패널 안의 입력이 게임(창·문서에 건 키·마우스 듣기)으로 가지 않게 막는다.
-    for (const type of ['keydown', 'keyup', 'wheel', 'mousemove', 'pointerdown', 'touchstart', 'touchmove', 'click', 'contextmenu']) {
+    for (const type of ['keydown', 'keyup', 'wheel', 'mousemove', 'pointerdown', 'click', 'contextmenu']) {
       root.addEventListener(type, (event) => {
         if (type === 'keydown') onPanelKey(event as KeyboardEvent);
         if (type === 'pointerdown') dragging = true;
@@ -263,6 +263,6 @@ function createLauncher(onClick: () => void): HTMLButtonElement {
     onClick();
   });
   // 누르는 것이 게임 조작(끌기·시점 돌리기)으로 가지 않게 한다.
-  for (const type of ['pointerdown', 'mousedown', 'touchstart']) launcher.addEventListener(type, (event) => event.stopPropagation());
+  for (const type of ['pointerdown', 'mousedown']) launcher.addEventListener(type, (event) => event.stopPropagation());
   return launcher;
 }
