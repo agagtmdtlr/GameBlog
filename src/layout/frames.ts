@@ -2,11 +2,11 @@
  * 배치 앱의 비율 틀·안내선·평면도 계산 (docs/tools/layoutApp.md). three.js·DOM 없음.
  */
 
-/** 아래 띠에 나란히 놓을 화면 비율 (가로 ÷ 세로) */
+/** 아래 띠에 나란히 놓을 PC 화면 비율 (가로 ÷ 세로). PC 전용 (2026-12-12): 메인 페이지는 늘 4:3 틀에 그린다 */
 export const RATIOS = [
-  { label: '16:9 가로', aspect: 16 / 9 },
-  { label: '폰 9:19.5', aspect: 9 / 19.5 },
-  { label: '태블릿 4:3', aspect: 4 / 3 },
+  { label: '4:3 메인 페이지 틀', aspect: 4 / 3 },
+  { label: '16:9', aspect: 16 / 9 },
+  { label: '16:10', aspect: 16 / 10 },
 ] as const;
 
 export interface Rect {

@@ -216,7 +216,7 @@ export class ObjectsView {
     this.overlay.addEventListener('contextmenu', (event) => event.preventDefault());
     this.overlay.addEventListener('mousedown', (event) => event.button === 1 && event.preventDefault());
     // 겹 캔버스의 입력은 콘텐츠·창으로 가지 않는다.
-    for (const type of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mousemove', 'click', 'wheel', 'touchstart', 'touchmove', 'contextmenu']) {
+    for (const type of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mousemove', 'click', 'wheel', 'contextmenu']) {
       this.overlay.addEventListener(type, (event) => event.stopPropagation());
     }
   }
