@@ -3,12 +3,15 @@
 // 여러 곳·테스트 설정 → npm test. 문서만 바꿨으면 폴더 밖 파일이라 shared다.
 // 병합 대기열 도구(tools/git/)는 느린 자기 프로젝트(gitflow)가 있어, 바꾸면 gitflow와 shared를 돌린다.
 
+import { isRunLogFile } from './runLog.mjs';
+
 /** 테스트 설정으로 보는 파일: 바뀌면 전부 돌린다 */
 const TEST_CONFIG = [/^vite\.config\.ts$/, /^tools\/test\//, /^package(-lock)?\.json$/, /^tsconfig[^/]*\.json$/];
 
-/** 파일 하나의 자리: 'docs' | 'config' | 'gitflow' | 'shared' | 'content:<이름>' */
+/** 파일 하나의 자리: 'docs' | 'log' | 'config' | 'gitflow' | 'shared' | 'content:<이름>'. 'log'는 랜딩 기록(M25): 코드가 읽지 않아 어디에도 닿지 않는다 */
 export function areaOf(file, { contents }) {
   if (file.startsWith('docs/')) return 'docs';
+  if (isRunLogFile(file)) return 'log';
   if (TEST_CONFIG.some((pattern) => pattern.test(file))) return 'config';
   if (file.startsWith('tools/git/')) return 'gitflow';
   const content = /^src\/content\/([^/]+)\//.exec(file);
@@ -20,8 +23,9 @@ const projectName = (area) => (area.includes(':') ? area.slice(area.indexOf(':')
 
 /** 돌릴 테스트: { kind: 'none' } | { kind: 'only', names: [이름] } | { kind: 'all' } */
 export function testPlan(files, folders) {
-  if (files.length === 0) return { kind: 'none' };
   const areas = new Set(files.map((file) => areaOf(file, folders)));
+  areas.delete('log');
+  if (areas.size === 0) return { kind: 'none' };
   if (areas.has('config')) return { kind: 'all' };
   const code = [...areas].filter((area) => area !== 'docs');
   if (code.length === 0) return { kind: 'only', names: ['shared'] };
@@ -63,10 +67,10 @@ const REACHING = new Set(['shared', 'config']);
  * 놓치는 것은 배포 워크플로의 전체 테스트가 막는다.
  */
 export function checkCarries(branchFiles, mainFiles, folders) {
-  if (mainFiles.length === 0) return true;
-  const areas = (files) => new Set(files.map((file) => areaOf(file, folders)));
+  const areas = (files) => new Set(files.map((file) => areaOf(file, folders)).filter((area) => area !== 'log'));
   const branch = areas(branchFiles);
   const main = areas(mainFiles);
+  if (main.size === 0) return true;
   if ([...main].some((area) => branch.has(area))) return false;
   if ([...main].some((area) => REACHING.has(area))) return false;
   if ([...branch].some((area) => REACHING.has(area)) && [...main].some((area) => area !== 'docs')) return false;

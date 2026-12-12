@@ -20,6 +20,7 @@
 | `land-queue.json` | 랜딩 대기열 `[{ branch, path, wait, since, seen }]`. 시간이 지나도 버리지 않는다 |
 | `results/<브랜치>.json` | 랜딩 결과 `{ branch, status, message, merge, resolved, retries, at }` (브랜치마다 덮어씀) |
 | `land.log` | 랜딩 결과를 한 줄씩 쌓은 기록. 단계별 걸린 시간 `took` 포함 (실패·지연 분석용, M21·M23) |
+| `runs/` | 끝났지만 아직 형상에 안 실린 랜딩 기록, 한 파일에 한 랜딩 ("랜딩 기록", M25) |
 | `tasks.json` | 진행 중인 작업 `{ <브랜치>: { path, startedAt } }` |
 | `checks/<브랜치>.json` | check 통과 기록 `{ head, main, files, plan, at }` |
 | `preview/owner.json`, `preview-queue.json` | 미리 보기 자리 주인 `{ branch, worktree, at, seen }`, 순번 (15분 안 본 것은 버림) |
@@ -28,6 +29,28 @@
 | `cleanup.log` | 떨어진 정리와 치우기의 결과 |
 
 옛 도구가 남긴 `landing/`(배포 사이트 스크린샷)과 `site.json`은 지금 코드가 쓰지 않아 지워도 된다. `queue.json`은 정리(`cleanupTask`)가 아직 고쳐 쓰지만 읽는 곳이 없다 ([../workflow.md](../workflow.md) "남은 일").
+
+## 랜딩 기록
+
+랜딩 시스템을 최적화할 자료로, 랜딩 한 번마다 단계별 기록 한 줄을 **형상(git)에** 쌓는다 (M25, `tools/git/runLog.mjs`).
+
+- 자리: `logs/landing/<YYYY-MM>.jsonl` (끝난 시각의 UTC 달). 줄 끝 LF (`.gitattributes`).
+- 싣는 법: 끝난 기록은 `.git/gameblog/runs/`에 두고, 다음 랜딩이 병합 커밋을 지을 때 그 트리에 덧붙인다(`treeWithRuns`, 임시 색인). 따로 커밋하지 않는다. push가 되면 실은 파일을 지운다. 그래서 자기 랜딩의 기록은 다음 랜딩 커밋에 실린다 (push 시간까지 다 잰 뒤라서). 편집기 반영(M22)과 클라우드 PR은 기록하지 않는다.
+- 남기는 것: 반영(`landed`)과 실패(`conflict`·`check-failed`·`blocked`·`error`) 모두. 미리 check에서 실패해 줄에 서지 않은 것도 남긴다(`queued: null`, `steps: []`).
+- 테스트 범위·check 이어 쓰기에서 이 파일은 `log` 자리라 어디에도 닿지 않는다 (`areaOf`). 코드는 읽지 않는다.
+
+한 줄의 칸 (`v: 1`):
+
+| 칸 | 뜻 |
+|---|---|
+| `id`, `branch`, `status`, `retries`, `message` | 랜딩 하나, 결과, main이 움직여 다시 한 횟수, 메시지 첫 줄 |
+| `queued`, `started`, `ended`, `waitMs`, `totalMs` | 줄에 선 때, 에이전트가 집은 때, 끝난 때 (ISO), 줄 대기와 처리 시간 (ms) |
+| `merge` | 반영한 병합 커밋 |
+| `precheck` | 미리 check: `mode`(`ran`·`reused`·`skipped`·`off`), `reason`(`conflict`·`queued`), `plan`, `ms`, `tests`, `build`, `failed` |
+| `steps[]` | 에이전트 단계 차례대로: `step`(`fetch`·`sync`·`rebase`·`check`·`merge`·`push`), `attempt`, `ms`, 단계별 자세히 |
+| `files`, `resolved` | 충돌 파일, 자동으로 푼 문서 |
+
+단계별 자세히: `sync`의 `ok`(원래 폴더 main을 맞췄는지), `rebase`의 `base`·`conflict`·`resolved`, `check`의 `mode`(`ran`·`reused`·`carried`)·`plan`·`tests`·`build`·`failed`, `merge`의 `moved`(main이 움직여 다시 함), `push`의 `runs`(함께 실은 기록 수).
 
 ## 세션별 로컬 기록
 

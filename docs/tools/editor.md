@@ -56,7 +56,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 원래 폴더(main) 서버에서 열면 바닥에 반영 줄이 생긴다 (`/__tuning/info`의 `publish`, M22).
 
 - **반영 안 한 값 파일 N개**: 원래 폴더에서 커밋 안 한 `tuning.json`·`layout.json` (`GET /__tuning/pending`). 저장할 때마다 다시 읽는다. 이름에 마우스를 올리면 파일이 보인다.
-- **main에 반영** (`POST /__tuning/publish`, `tools/tuning/publish.mjs`): 저장 안 한 값이 있으면 먼저 저장하라고 한다. 랜딩 잠금을 잡고 origin/main을 받아, 그 파일만 갈아 끼운 커밋(`Update <콘텐츠> values from the editor`)을 push한다. 콘텐츠 값이면 `contents.json`의 그 항목 `updated`도 같은 커밋에 고친다 (메인 페이지는 목록에 없어 고치지 않는다). 원래 폴더 main은 그 커밋으로 옮겨지고 파일은 깨끗해진다.
+- **main에 반영** (`POST /__tuning/publish`, `tools/tuning/publish.mjs`): 저장 안 한 값이 있으면 먼저 저장하고 반영한다 (저장이 실패하면 멈춘다). 단추는 반영 안 한 파일이나 저장 안 한 값이 있으면 켜진다. 랜딩 잠금을 잡고 origin/main을 받아, 그 파일만 갈아 끼운 커밋(`Update <콘텐츠> values from the editor`)을 push한다. 콘텐츠 값이면 `contents.json`의 그 항목 `updated`도 같은 커밋에 고친다 (메인 페이지는 목록에 없어 고치지 않는다). 원래 폴더 main은 그 커밋으로 옮겨지고 파일은 깨끗해진다.
 - **실패:** 랜딩 에이전트가 반영 중이면(423) 조금 뒤 다시 누른다. 편집기를 연 뒤 같은 파일이 다른 곳에서 바뀌었으면(409) 덮지 않는다: 값을 적어 두고 되돌리기 → 다시 불러오기로 새 값을 받아 다시 고친다. JSON이 깨졌으면(400) 반영하지 않는다.
 - 반영 안 한 값이 남은 채 창을 닫으면 브라우저가 한 번 묻는다. 남은 값 파일은 `task:status`에 "편집기 반영 대기"로 보이고, 세션은 건드리지 않는다.
 - 테스트·빌드는 돌리지 않는다 (값 파일만 바뀐다). 배포 워크플로가 전체 테스트를 돌고, 실패하면 사이트는 그대로이고 `task:status`·`task:start`가 알린다. 그래서 테스트는 값 숫자를 박아 두지 않고 꼴·범위만 본다.
@@ -76,13 +76,14 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 프리셋 | 바닥 접이 | 지금 값 전부를 이 브라우저(`gameblog.tuningEditor.presets.<id>`, 브랜치 이름 공간)에 담고 불러오고 두 번 눌러 지운다. 불러온 값은 저장해야 파일에 쓰인다 |
 | 화면 찍기 | 바닥 | 왼쪽 캔버스를 지금 미리 보기와 같은 이름·크기(없으면 900×600)의 JPEG(0.85)로 내려받는다. 비율이 다르면 가운데를 자른다 |
 | 미리 보기 자리에 | 바닥 | 같이 찍어 로컬 시험 자리(`.assets/local/preview/<콘텐츠>.jpg`)에 넣는다. 리소스 목록에 그 미리 보기가 있어야 한다 |
+| 배치 앱으로 | 바닥 (배치 앱에 올라간 콘텐츠만, 지금 메인 페이지) | 같은 창에서 `layout.html?content=<id>`로 넘어간다. 서버는 그대로다. 저장 안 한 값이 있으면 저장하고 넘어갈지 묻고, 취소하면 머문다 (`EditorHandle.leaveTo`, `panel.settleBeforeLeave`, 2026-12-12 사용자 요청). 배치 앱의 **셰이더 편집기로**가 반대 방향 |
 | 리소스 | 바닥 접이 (`assetsSection.ts`) | 이 페이지가 쓴 리소스와 상태. 바꾸기·되돌리기는 로컬 시험 자리, 확정은 `POST /__assets/_promote/<이름>` (main에서는 꺼짐). [assets.md](assets.md) |
 
 ## 구조·파일
 
 | 자리 | 하는 일 |
 |---|---|
-| `src/editor/index.ts` | 열고 닫기, ⚙, 패널 늦게 내려받기, 주소 상태, 폭, 입력 막기, 단축키, `setEditorOpen`. 선택지 `autoSave`·`onSaved`·`placement`(배치 앱) |
+| `src/editor/index.ts` | 열고 닫기, ⚙, 패널 늦게 내려받기, 주소 상태, 폭, 입력 막기, 단축키, `setEditorOpen`. 선택지 `autoSave`·`onSaved`·`placement`(배치 앱). 돌려주는 `EditorHandle.leaveTo`(배치 앱 전환) |
 | `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 자동 저장 |
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |

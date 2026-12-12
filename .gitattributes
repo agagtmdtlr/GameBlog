@@ -4,3 +4,5 @@ assets/manifest.json merge=asset-manifest
 .claude/launch.json merge=launch-config
 # git 훅은 sh 스크립트라 줄 끝을 LF로 둔다 (CRLF면 sh가 읽지 못한다).
 .githooks/* text eol=lf
+# 랜딩 기록은 에이전트가 git 개체로 직접 쓰는 LF 줄이다 (tools/git/runLog.mjs)
+logs/landing/*.jsonl text eol=lf

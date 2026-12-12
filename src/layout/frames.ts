@@ -57,9 +57,12 @@ export function clipToRect(clip: readonly [number, number, number, number], rect
 
 type V3 = readonly [number, number, number];
 
-/** 평면도 카메라: 판 가운데에서 법선 쪽으로, 반지름이 세로 시야각(rad)에 들어오는 거리만큼 물러나 내려다본다 */
-export function planPose(plan: { center: V3; normal: V3; up: V3; radius: number }, fovY: number): { position: V3; target: V3; up: V3 } {
-  const distance = plan.radius / Math.tan(fovY / 2);
+/**
+ * 평면도 카메라: 판 가운데에서 법선 쪽으로, 반지름이 세로 시야각(rad)에 들어오는 거리만큼 물러나 내려다본다.
+ * `minDistance`보다 가까우면 거기까지 더 물러난다 (판 위 높이 떠 있는 카메라 개체가 평면도 카메라 앞에 오게).
+ */
+export function planPose(plan: { center: V3; normal: V3; up: V3; radius: number }, fovY: number, minDistance = 0): { position: V3; target: V3; up: V3 } {
+  const distance = Math.max(plan.radius / Math.tan(fovY / 2), minDistance);
   const [cx, cy, cz] = plan.center;
   const [nx, ny, nz] = plan.normal;
   return { position: [cx + nx * distance, cy + ny * distance, cz + nz * distance], target: plan.center, up: plan.up };

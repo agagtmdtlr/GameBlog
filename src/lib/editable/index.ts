@@ -16,10 +16,12 @@
 import type { CameraPose } from './camera';
 import type { Bounds, Vec3 } from './pick';
 import type { PlacementSpace, Sphere } from './place';
+import type { RigPose } from './rig';
 
 export * from './camera';
 export * from './pick';
 export * from './place';
+export * from './rig';
 
 /** 편집기에서 고를 수 있는 오브젝트 하나 */
 export interface EditableObject {
@@ -41,6 +43,27 @@ export interface EditableObject {
   readonly placement?: EditablePlacement;
   /** 재질 슬롯 (단계 4): 값이 있는 튜닝(페이지·키, 값 종류 `material`)과 패널에 보일 이름. 콘텐츠가 값 바뀜을 받아 재질을 바꾼다 */
   readonly materials?: readonly EditableMaterial[];
+  /**
+   * 카메라 개체면 (배치 앱의 메인 카메라): 판 위 기준 자리 대신 3D로 옮기고(축 셋·화면 평면) 돌리고(좌우·숙이기) 시야각을 바꾼다.
+   * `placement`와 함께 두지 않는다
+   */
+  readonly rig?: EditableRig;
+}
+
+/** 카메라 개체 하나 (docs/tools/editor/objects.md "카메라 개체 바꾸기"). 몸체와 겨누는 곳이 같은 값을 나눠 쓴다 */
+export interface EditableRig {
+  /** 이 개체가 무엇인지: 몸체(`eye`, 자리)나 겨누는 곳(`target`) */
+  readonly part: 'eye' | 'target';
+  /** 지금 값 */
+  get(): RigPose;
+  /** 값을 넣는다 (콘텐츠가 튜닝 값으로 바꿔 저장 대상이 된다) */
+  set(pose: RigPose): void;
+  /** 옮기기 축 셋 (월드 단위 벡터, 빨강·초록·파랑 차례). 셋째가 위쪽 기준이다 */
+  axes(): readonly [Vec3, Vec3, Vec3];
+  /** 숫자로 고칠 튜닝 페이지 (패널의 "숫자로 고치기") */
+  readonly page?: string;
+  /** 지금 끌 수 없으면 그 까닭 (예: 그 카메라로 보고 있다). 그동안 손잡이를 그리지 않는다 */
+  locked?(): string | null;
 }
 
 export interface EditableMaterial {

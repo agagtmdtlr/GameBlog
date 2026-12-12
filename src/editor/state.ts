@@ -43,6 +43,13 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
 /** 주소에서 콘텐츠 id: `?content=` (옛 `?scene=`도 읽는다, `lib/contentFrame`) */
 export { contentIdOf } from '../lib/contentFrame';
 
+/**
+ * 셰이더 편집기 ↔ 배치 앱 전환 주소 (docs/tools/editor.md "편의 기능"). 두 화면은 같은 개발 서버에 있어 주소만 바꾼다.
+ * 상대 주소라 `base: './'`인 어느 자리에서도 맞는다.
+ */
+export const layoutAppHref = (contentId: string): string => `layout.html?content=${encodeURIComponent(contentId)}`;
+export const editorHref = (contentId: string): string => (contentId === 'home' ? './?edit' : `./?content=${encodeURIComponent(contentId)}&edit`);
+
 /** 페이지 넘기기. 끝에서 처음으로 돈다. 목록이 비면 null */
 export function stepPage(ids: readonly string[], current: string | null, step: number): string | null {
   if (ids.length === 0) return null;

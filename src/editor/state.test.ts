@@ -4,8 +4,10 @@ import {
   clampPanelWidth,
   contentIdOf,
   displayColor,
+  editorHref,
   initialPage,
   insertWhereValid,
+  layoutAppHref,
   linearToSrgb,
   moveItem,
   readEditorState,
@@ -108,5 +110,15 @@ describe('목록 고치기', () => {
     expect(insertWhereValid(['a', 'z'], 'b', zLast)).toEqual(['a', 'b', 'z']);
     expect(insertWhereValid(['a'], 'b', zLast)).toEqual(['a', 'b']);
     expect(insertWhereValid(['a'], 'b', () => '안 됨')).toBeNull();
+  });
+});
+
+describe('셰이더 편집기 ↔ 배치 앱 전환 주소', () => {
+  it('같은 서버의 상대 주소로 오간다', () => {
+    expect(layoutAppHref('home')).toBe('layout.html?content=home');
+    expect(editorHref('home')).toBe('./?edit');
+    expect(editorHref('meadow')).toBe('./?content=meadow&edit');
+    expect(new URL(layoutAppHref('home'), 'http://localhost:25180/?edit').href).toBe('http://localhost:25180/layout.html?content=home');
+    expect(new URL(editorHref('home'), 'http://localhost:25180/layout.html?content=home&edit&mode=objects').href).toBe('http://localhost:25180/?edit');
   });
 });

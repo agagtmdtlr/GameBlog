@@ -113,10 +113,14 @@ export class EditorPanel {
   /** 반영 안 한 값 파일 */
   private pendingFiles: string[] = [];
   private readonly saveButton: HTMLButtonElement;
+  /** 비교·화면 찍기 단추 줄 (배치 앱 전환 단추도 여기에 붙는다) */
+  private readonly toolsRow = el('div', 'te-actions te-tools');
   /** 자동 저장(배치 앱)이면 저장 단추 대신 보이는 마지막 저장 시각 */
   private readonly autoSaveNote = el('span', 'te-autosave', '놓으면 저절로 저장');
   /** 자동 저장이 실패했는지. 실패한 동안만 저장 단추를 `다시 저장`으로 보인다 */
   private autoSaveFailed = false;
+  /** main에 반영하는 중 (단추를 다시 켜지 않는다) */
+  private publishing = false;
   private readonly reloadButton: HTMLButtonElement;
   private readonly jump = el('select', 'te-jump');
   private readonly title = el('strong', 'te-title');
@@ -197,6 +201,10 @@ export class EditorPanel {
       () => this.tuning,
       (dragging) => (this.action = dragging ? ++this.actions : undefined),
       placement,
+      (page) => {
+        this.setMode('shader');
+        this.show(page);
+      },
     );
     const prev = button('te-step', '◀', '앞 셰이더 ([, PageUp)', () => this.step(-1));
     const next = button('te-step', '▶', '다음 셰이더 (], PageDown)', () => this.step(1));
@@ -238,7 +246,7 @@ export class EditorPanel {
       '왼쪽 화면을 찍어 이 콘텐츠의 미리 보기 리소스로 로컬 시험 자리에 넣는다. 메인 페이지에서 보고 리소스 칸에서 확정한다',
       () => void this.capture('local'),
     );
-    const tools = el('div', 'te-actions te-tools');
+    const tools = this.toolsRow;
     tools.append(this.compareButton, shot, shotLocal);
 
     const presets = el('details', 'te-presets');
@@ -768,6 +776,8 @@ export class EditorPanel {
       option.textContent = `${dirty.has(option.value) ? '• ' : ''}${label}${off}`;
     }
     this.saveButton.disabled = dirty.size === 0;
+    // 반영은 저장까지 해 주므로 저장 안 한 값만 있어도 켠다 (반영 중에는 publish()가 끈다)
+    if (!this.publishing) this.publishButton.disabled = this.pendingFiles.length === 0 && dirty.size === 0;
     if (this.autoSave !== null) this.saveButton.hidden = !(this.autoSaveFailed && dirty.size > 0);
     this.undoButton.disabled = !this.history.canUndo;
     this.redoButton.disabled = !this.history.canRedo;
@@ -974,6 +984,27 @@ export class EditorPanel {
     );
   }
 
+  /** 도구 줄에 단추를 더한다 (셰이더 편집기 ↔ 배치 앱 전환, `index.ts`) */
+  addTool(label: string, title: string, onClick: () => void): HTMLButtonElement {
+    const added = button('te-action te-switch', label, title, onClick);
+    this.toolsRow.append(added);
+    return added;
+  }
+
+  /**
+   * 다른 화면으로 넘어가기 전에 저장 안 한 값을 정리한다. 넘어가도 되면 `true`.
+   * 자동 저장(배치 앱)이면 기다리던 저장을 바로 하고, 저장 단추로만 저장하면 저장할지 묻는다 (취소면 머문다).
+   */
+  async settleBeforeLeave(ask: (pages: number) => boolean = (pages) => window.confirm(`저장 안 한 값이 있습니다 (${pages}페이지).\n저장하고 넘어갈까요? 취소하면 이 화면에 머뭅니다.`)): Promise<boolean> {
+    if (this.compare) this.toggleCompare();
+    window.clearTimeout(this.autoSaveTimer);
+    const pages = this.tuning?.dirtyPages().length ?? 0;
+    if (pages === 0) return true;
+    if (this.autoSave === null && !ask(pages)) return false;
+    await this.save();
+    return !this.autoSaveFailed;
+  }
+
   private async save(): Promise<void> {
     const tuning = this.tuning;
     if (!tuning) return;
@@ -1020,16 +1051,25 @@ export class EditorPanel {
     const n = this.pendingFiles.length;
     this.publishInfo.textContent = n === 0 ? 'main과 같음' : `반영 안 한 값 파일 ${n}개`;
     this.publishInfo.title = this.pendingFiles.join('\n');
-    this.publishButton.disabled = n === 0;
+    if (!this.publishing) this.publishButton.disabled = n === 0 && (this.tuning?.dirtyPages().length ?? 0) === 0;
   }
 
   /** 저장한 값 파일만 main에 반영한다 (원래 폴더 서버, tools/tuning/publish.mjs) */
   private async publish(): Promise<void> {
-    if (this.tuning?.saveFiles().length) {
-      this.setStatus('저장하지 않은 값이 있다. 먼저 저장한 뒤 반영한다.', true);
-      return;
-    }
+    // 저장 안 한 값이 있으면 먼저 저장한다. `saveFiles()`는 tuning.json을 늘 담아 바뀐 값이 없어도 비지 않으므로 바뀐 페이지로 본다.
+    if (this.publishing) return;
+    this.publishing = true;
     this.publishButton.disabled = true;
+    if (this.compare) this.toggleCompare();
+    window.clearTimeout(this.autoSaveTimer);
+    if ((this.tuning?.dirtyPages().length ?? 0) > 0) {
+      await this.save();
+      if (this.autoSaveFailed) {
+        this.publishing = false;
+        await this.refreshPending();
+        return;
+      }
+    }
     this.setStatus('main에 반영하는 중…');
     try {
       const response = await fetch(PUBLISH_URL, { method: 'POST' });
@@ -1043,6 +1083,7 @@ export class EditorPanel {
     } catch (error) {
       this.setStatus(`반영 실패: ${(error as Error).message}`, true);
     }
+    this.publishing = false;
     await this.refreshPending();
   }
 

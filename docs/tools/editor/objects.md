@@ -2,7 +2,7 @@
 
 편집기의 오브젝트 탭(고르기, 카메라, 자리·재질 바꾸기)과 콘텐츠가 고를 것을 밝히는 편집 대상 등록부(`src/lib/editable/`)를 다룬다. [editor.md](../editor.md)의 나눈 문서다.
 
-- **기준:** main `88aea2a` (2026-12-12, 픽셀 고르기)
+- **기준:** main `344cfeb` (2026-12-12, 카메라 개체)
 - **규칙:** [rules.md](../../rules.md)의 "구조"
 
 ## 한눈에
@@ -53,6 +53,19 @@
 - **구 표면 (`space: 'sphere'`):** 지금 쓰는 콘텐츠는 없고 코드만 있다. 옮기기는 표면을 따라 미끄러지고 돌리기는 표면 법선 둘레, 칸은 위도·경도·방향(°)이다.
 - `W`·`E`·`R`은 오브젝트 모드이고 글 입력칸 밖일 때만 받는다.
 
+## 카메라 개체 바꾸기
+
+편집 대상이 `rig`(`EditableRig`)를 밝혔고 편집기가 자리를 켰으면, 판 위 자리 칸 대신 3D 손잡이로 카메라 값(자리·겨누는 곳·세로 시야각)을 바꾼다. 지금 쓰는 곳은 배치 앱의 메인 카메라다 ([layoutApp.md](../layoutApp.md) "카메라 개체"). 계산은 `lib/editable/rig.ts`.
+
+- **두 개체 한 값:** 몸체(`part: 'eye'`)와 겨누는 곳(`'target'`)이 같은 `get()`·`set()`을 나눠 쓴다. 축은 `axes()` 셋(빨강·초록·파랑, 셋째가 위쪽 기준).
+- **옮기기 `W`:** 손잡이 가운데에서 축 셋의 화살대를 그린다. 화살대를 끌면 그 축 위에서 광선에 가장 가까운 점까지(`axisParam`), 몸체·표시를 끌면 누른 점을 지나 보는 방향에 수직인 면에서(`planePoint`) 옮긴다. 몸체는 겨누는 곳과 함께 옮긴다 (`moveRig`). `Shift`는 손잡이 자리를 0.05 격자에 놓는다.
+- **돌리기 `E` (몸체만):** 위쪽 기준 둘레 파란 고리(좌우)와 화면 오른쪽 둘레 빨간 고리(숙이기). 화면에서 고리 가운데 둘레로 돈 각을 쓰고(`ringAngle`, 축이 보는 사람 쪽이면 화면의 시계 반대가 양수), 몸체를 끌면 1px에 0.3°씩 고개를 돌린다. 자리와 겨누는 곳까지 거리는 그대로이고, 보는 방향은 위쪽 기준에 1° 안으로 붙지 않는다 (`lookRig`). `Shift` 5°.
+- **시야각 `R`:** 몸체를 위로 200px 끌면 시야각이 1/e배 (`fovRig`, 10~60°, `Shift` 0.5°).
+- **값:** 끌 때마다 누른 때 값에서 새로 계산해 줄여(`roundRig`, 자리 0.001·시야각 0.1°) `set()`한다. 끌기 한 번이 실행 취소 한 묶음이다.
+- **패널:** 도구 단추(R은 "시야각"), 지금 자리·겨누는 곳·시야각, `page`가 있으면 **숫자로 고치기**(셰이더 탭의 그 페이지).
+- **막기:** `locked()`가 까닭을 돌려주는 동안 손잡이를 그리지 않고 끌면 상태 줄에 까닭을 보인다 (배치 앱은 그 카메라로 보는 동안).
+- **손잡이 크기:** 보는 사람과의 거리의 14%라 화면에서 늘 비슷한 크기다. 누르기는 그린 선에서 8px 안.
+
 ## 재질 바꾸기
 
 편집 대상이 `materials`를 밝힌 것은 고르면 슬롯마다 "재질" 칸이 나온다. 메인 페이지에서는 잡지(표지·종이 옆면), 옛 키보드(몸통·키캡), 볼 마우스, 유선 이어폰, 장패드, 스탠드 달력이다 (`deskLayout.ts`의 종류별 `materials`, 값은 튜닝 `materials` 페이지).
@@ -83,9 +96,10 @@ const stop = defineEditScene({
 | `bounds()` | 표시·`F`·날기 빠르기에 쓰는 제 좌표의 축 정렬 상자 `min`·`max`와 상자 좌표 → 월드 행렬 `matrix`(열 우선 16개, 없으면 월드 상자). 안 보이면 `null`. 메시마다 "메시 → 제 좌표" 행렬을 먼저 곱해 한 번만 옮긴다 (월드를 거쳐 두 번 옮기면 상자가 부푼다) |
 | `placement` | `{ page, key, frame() }`(판 좌표 → 월드, z = 0이 놓이는 면) 또는 `{ page, key, sphere() }`(가운데·반지름). `page`·`key`는 튜닝 `transform` 값. `placementSpace`가 `PlacementSpace`로 묶는다 |
 | `materials` | `[{ page, key, label }]`. 튜닝 `material` 값과 칸 이름 |
+| `rig` | 카메라 개체 (`EditableRig`): `part`, `get()`·`set(pose)`(`RigPose`: `position`·`target`·`fovY`), `axes()`, `page?`, `locked?()`. 위 "카메라 개체 바꾸기" |
 | `camera` (`EditCamera`) | `current()`(지금 자리와 보는 방향, 그리기 전이면 `null`), `override(pose \| null)`(다음 그리기부터 그 자리, `null`이면 콘텐츠 카메라), `fovY?()`(없으면 60°), `up?(position)`. `viewProjection()`도 덮어쓴 자리를 따라야 고르기가 맞는다 |
 
-- **계산:** `pick.ts`(고르기 번호 색 `encodePickCode`·`decodePickCode`, 고르기 창 `pickWindow`, `clientToNdc`, 끌기 광선 `rayFromScreen`, 상자 표시), `place.ts`(판·구 표면 끌기), `camera.ts`(자유 카메라 자리). 엔진 함수를 쓰지 않고 제 것을 둔다.
+- **계산:** `pick.ts`(고르기 번호 색 `encodePickCode`·`decodePickCode`, 고르기 창 `pickWindow`, `clientToNdc`, 끌기 광선 `rayFromScreen`, 상자 표시), `place.ts`(판·구 표면 끌기), `camera.ts`(자유 카메라 자리), `rig.ts`(카메라 개체 끌기). 엔진 함수를 쓰지 않고 제 것을 둔다.
 - **편집기 열림 신호:** `setEditorOpen`(편집기만 부른다), `isEditorOpen`, `onEditorOpenChanged`.
 - **엔진 씬 창구:** 엔진 `Graphics`가 `canvas`와 `viewProjection()`을 내어 엔진 씬도 편집 장면을 올릴 수 있다. 지금 올리는 엔진 씬은 없다. 올리려면 `pick`도 채워야 한다 (그 렌더러로 `PixelPicker`).
 
