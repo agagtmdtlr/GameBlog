@@ -1,12 +1,12 @@
 {
   "materials": {
     "magazineCover": "original",
-    "deskMatPrint": "original",
-    "calendarPaper": "original",
     "magazinePages": "original",
     "keyboardCase": "original",
     "keyboardKeys": "original",
     "mouseBody": "original",
+    "deskMatPrint": "original",
+    "calendarPaper": "original",
     "earphonesBody": "original"
   },
   "handheldCamera": {
