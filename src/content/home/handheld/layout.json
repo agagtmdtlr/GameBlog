@@ -1,9 +1,9 @@
 {
   "version": 1,
   "camera": {
-    "fovY": 21.5,
-    "position": [-1.027, -6.106, 11.927],
-    "target": [0.54, 1.575, 1.295]
+    "fovY": 28.9,
+    "position": [-0.054, -12.53, 13.778],
+    "target": [1.975, 10.356, -9.835]
   },
   "objects": [
     {
@@ -16,7 +16,7 @@
       "id": "magazine",
       "kind": "magazine",
       "space": "desk",
-      "transform": [-6.0849, 1.4626, 0.4, 1]
+      "transform": [-0.4225, -5.3668, 0.4, 1]
     },
     {
       "id": "keyboard",
@@ -28,19 +28,19 @@
       "id": "mouse",
       "kind": "mouse",
       "space": "desk",
-      "transform": [4.2863, 1.3221, -0.18, 1]
+      "transform": [4.3648, -0.1227, -0.18, 1]
     },
     {
       "id": "discs",
       "kind": "discs",
       "space": "desk",
-      "transform": [-6.2425, -1.2469, 0, 1]
+      "transform": [-3.3239, -1.7984, 0, 1]
     },
     {
       "id": "earphones",
       "kind": "earphones",
       "space": "desk",
-      "transform": [-5.7151, 4.0224, -0.5, 1]
+      "transform": [1.7299, -4.5033, -0.5, 1]
     },
     {
       "id": "clock",
@@ -52,13 +52,13 @@
       "id": "glass",
       "kind": "glass",
       "space": "desk",
-      "transform": [-5.0835, 2.9272, 0.3, 0.9]
+      "transform": [3.3313, -4.8824, 0.3, 0.9]
     },
     {
       "id": "deskMat",
       "kind": "deskMat",
       "space": "desk",
-      "transform": [-0.87, 0.14, -0.18, 1]
+      "transform": [2.4021, 0.4032, -0.18, 1]
     },
     {
       "id": "calendar",
