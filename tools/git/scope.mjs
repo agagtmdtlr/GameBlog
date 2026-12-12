@@ -48,3 +48,31 @@ export function contentsToRefresh(files, folders, { before, after, idOf }) {
     return now !== undefined && now === updatedOf(before, 'content', id) ? [{ folder, id }] : [];
   });
 }
+
+/** 다른 곳까지 닿을 수 있는 자리: 함께 쓰는 코드와 테스트 설정 */
+const REACHING = new Set(['shared', 'config']);
+
+/**
+ * 세션이 main A 위에서 통과한 check를 rebase로 main B 위에 옮긴 뒤에도 그대로 믿어도 되는지 (M24, 랜딩 에이전트).
+ * `branchFiles`는 브랜치가 바꾼 파일, `mainFiles`는 A에서 B 사이 main이 바꾼 파일.
+ * 서로 다른 콘텐츠 폴더·문서·병합 대기열 도구처럼 닿지 않는 자리끼리만 바뀌었으면 믿는다:
+ * - 같은 자리(같은 콘텐츠 폴더, 둘 다 문서 등)를 양쪽이 바꿨으면 다시 돌린다 (문서 색인 검사처럼 합쳐진 꼴을 봐야 한다)
+ * - main이 함께 쓰는 코드·테스트 설정을 바꿨으면 다시 돌린다 (이 브랜치 코드가 그것을 쓴다)
+ * - 브랜치가 함께 쓰는 코드·테스트 설정을 바꿨으면 main 쪽이 문서뿐일 때만 믿는다
+ * - main이 병합 대기열 도구를 바꿨으면 브랜치가 그것을 시험하는 프로젝트(gitflow·shared·전체)를 안 돌릴 때만 믿는다
+ * 놓치는 것은 배포 워크플로의 전체 테스트가 막는다.
+ */
+export function checkCarries(branchFiles, mainFiles, folders) {
+  if (mainFiles.length === 0) return true;
+  const areas = (files) => new Set(files.map((file) => areaOf(file, folders)));
+  const branch = areas(branchFiles);
+  const main = areas(mainFiles);
+  if ([...main].some((area) => branch.has(area))) return false;
+  if ([...main].some((area) => REACHING.has(area))) return false;
+  if ([...branch].some((area) => REACHING.has(area)) && [...main].some((area) => area !== 'docs')) return false;
+  if (main.has('gitflow')) {
+    const plan = testPlan(branchFiles, folders);
+    if (plan.kind === 'all' || plan.names?.some((name) => name === 'gitflow' || name === 'shared')) return false;
+  }
+  return true;
+}

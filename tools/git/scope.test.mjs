@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaOf, contentsToRefresh, testPlan } from './scope.mjs';
+import { areaOf, checkCarries, contentsToRefresh, testPlan } from './scope.mjs';
 
 const folders = { contents: ['snake', 'game2048', 'meadow', 'common'] };
 
@@ -38,5 +38,25 @@ describe('바뀐 파일의 테스트 범위', () => {
     expect(contentsToRefresh(files, folders, { before: list('a', 'b'), after: list('x', 'c'), idOf })).toEqual([]);
     expect(contentsToRefresh(['src/content/game2048/a.ts'], folders, { before: list('a', 'b'), after: list('a', 'b'), idOf })).toEqual([]);
     expect(contentsToRefresh(files, folders, { before: null, after: null, idOf })).toEqual([]);
+  });
+});
+
+describe('checkCarries (M24)', () => {
+  const folders = { contents: ['snake', 'meadow'] };
+  const snake = ['src/content/snake/a.ts'];
+  it('main이 안 움직였거나 닿지 않는 자리만 바꿨으면 check를 이어 쓴다', () => {
+    expect(checkCarries(snake, [], folders)).toBe(true);
+    expect(checkCarries(snake, ['src/content/meadow/layout.json'], folders)).toBe(true);
+    expect(checkCarries(snake, ['docs/x.md'], folders)).toBe(true);
+    expect(checkCarries(snake, ['tools/git/agent.mjs'], folders)).toBe(true);
+    expect(checkCarries(['src/lib/x.ts'], ['docs/x.md'], folders)).toBe(true);
+  });
+  it('같은 자리를 바꿨거나 함께 쓰는 코드가 끼면 다시 돌린다', () => {
+    expect(checkCarries(snake, ['src/content/snake/b.ts'], folders)).toBe(false);
+    expect(checkCarries(['docs/a.md'], ['docs/b.md'], folders)).toBe(false);
+    expect(checkCarries(snake, ['src/lib/x.ts'], folders)).toBe(false);
+    expect(checkCarries(snake, ['vite.config.ts'], folders)).toBe(false);
+    expect(checkCarries(['src/lib/x.ts'], ['src/content/meadow/a.ts'], folders)).toBe(false);
+    expect(checkCarries(['docs/a.md'], ['tools/git/agent.mjs'], folders)).toBe(false);
   });
 });

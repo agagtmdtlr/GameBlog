@@ -19,7 +19,7 @@
 | `lock` | 랜딩 잠금 `{ pid, branch, at }`. 에이전트가 단계마다 고친다. 죽은 pid나 30분 안 움직인 잠금은 치운다 |
 | `land-queue.json` | 랜딩 대기열 `[{ branch, path, wait, since, seen }]`. 시간이 지나도 버리지 않는다 |
 | `results/<브랜치>.json` | 랜딩 결과 `{ branch, status, message, merge, resolved, retries, at }` (브랜치마다 덮어씀) |
-| `land.log` | 랜딩 결과를 한 줄씩 쌓은 기록 (실패 분석용, M21) |
+| `land.log` | 랜딩 결과를 한 줄씩 쌓은 기록. 단계별 걸린 시간 `took` 포함 (실패·지연 분석용, M21·M23) |
 | `tasks.json` | 진행 중인 작업 `{ <브랜치>: { path, startedAt } }` |
 | `checks/<브랜치>.json` | check 통과 기록 `{ head, main, files, plan, at }` |
 | `preview/owner.json`, `preview-queue.json` | 미리 보기 자리 주인 `{ branch, worktree, at, seen }`, 순번 (15분 안 본 것은 버림) |
@@ -62,7 +62,7 @@ git 훅(`.githooks/`, sh, 줄 끝 LF)이 **실제로 강제하는 장치**다. �
 
 | 훅 | 막는 것 |
 |---|---|
-| `reference-transaction` | `GAMEBLOG_LAND=1` 없이 `refs/heads/main`을 바꾸는 것 (커밋·병합·리셋·pull·`branch -f`). fetch와 작업 브랜치는 둔다 |
+| `reference-transaction` | `GAMEBLOG_LAND=1` 없이 `refs/heads/main`을 바꾸는 것 (커밋·병합·리셋·`branch -f`). fetch와 작업 브랜치, 받아 온 `origin/main`으로 빨리 감기(`git pull`, M23)는 둔다. git은 이 훅보다 먼저 작업 파일·색인을 바꾸므로, 막는 빨리 감기는 반쪽 상태를 남긴다 |
 | `pre-push` | `LANDING_AGENT=1` 없이 원격 `refs/heads/main`으로 가는 push (`x:main`, `--all`, 지우기). 로컬 main을 거치지 않는 `git push origin HEAD:main`을 여기서 막는다 |
 
 **Claude Code 가드** (`guardTool.mjs`, 막을 때 종료 코드 2와 이유):
@@ -92,4 +92,6 @@ git 훅(`.githooks/`, sh, 줄 끝 LF)이 **실제로 강제하는 장치**다. �
 
 ## 테스트
 
-`gitflow` 프로젝트(`tools/git/**/*.test.mjs`, 시간 한도 60초)가 모듈마다 있다. `task`·`agent`·`hooks`는 임시 저장소와 맨 원격으로 실제 git을 돌린다 (start, check, sync 충돌, 자리, drop, 치우기, 문서 충돌 자동 풀기, 코드 충돌 되돌리기, check 재사용, 잠금 넘기기). `guardTool` 테스트는 막을 것·둘 것 사례 표와 클라우드 세션을 본다. `shared`에 드는 것: `tools/dev/*.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`(main 거절).
+`gitflow` 프로젝트(`tools/git/**/*.test.mjs`, 시간 한도 60초)가 모듈마다 있다. `task`·`agent`·`hooks`는 임시 저장소와 맨 원격으로 실제 git을 돌린다 (start, check, sync 충돌, 자리, drop, 치우기, 문서 충돌 자동 풀기, 코드 충돌 되돌리기, check 재사용, 잠금 넘기기). `guardTool` 테스트는 막을 것·둘 것 사례 표와 클라우드 세션을 본다. `shared`에 드는 것: `tools/dev/*.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`·`publish.test.mjs`(값 파일 반영).
+
+**걸리는 시간 (2026-12-12 잼):** git 프로세스 하나가 Windows에서 85~100ms이고 테스트 하나가 150~200개를 띄워, `agent.test.mjs` 약 3분, `task.test.mjs` 약 1분 40초, gitflow 전체 약 3분(파일끼리 병렬)이다. 다른 세션의 랜딩이 테스트를 돌리는 동안은 더 늘어난다. 고치는 동안에는 바꾼 테스트만 `npx vitest run tools/git/<파일> -t "<이름 일부>"`(20~35초)로 돌리고, 전체는 커밋 전에 한 번, 2분을 넘을 수 있으니 백그라운드로 돌린다. 2026-12-12에 전체를 고칠 때마다 되풀이해 한 단계가 15분 걸렸다.

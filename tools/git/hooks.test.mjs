@@ -41,4 +41,17 @@ describe('main 참조 훅', { timeout: 30_000 }, () => {
     git(['push', '-q', 'origin', 'feature/x:main'], { LANDING_AGENT: '1' });
     expect(git(['rev-parse', 'refs/remotes/origin/main'])).toBe(git(['rev-parse', 'feature/x']));
   });
+
+  it('받아 온 origin/main으로 빨리 감기(git pull)는 둔다. 반쪽 상태(작업 파일만 새것, main은 옛것)가 남지 않는다', () => {
+    git(['switch', '-q', 'main']);
+    expect(git(['merge-base', '--is-ancestor', 'main', 'origin/main']) === '').toBe(true);
+    git(['merge', '-q', '--ff-only', 'origin/main']);
+    expect(git(['rev-parse', 'main'])).toBe(git(['rev-parse', 'origin/main']));
+    expect(git(['status', '--porcelain', '--untracked-files=no'])).toBe('');
+    // origin/main이 아닌 곳으로는 여전히 거절
+    git(['switch', '-q', 'feature/x']);
+    git(['commit', '-q', '--allow-empty', '-m', 'not pushed']);
+    git(['switch', '-q', 'main']);
+    expect(() => git(['merge', '-q', '--ff-only', 'feature/x'])).toThrow(/병합 대기열/);
+  });
 });

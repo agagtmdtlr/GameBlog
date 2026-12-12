@@ -63,7 +63,15 @@ export function requireWorktree(ctx) {
   }
 }
 
-export const hasOrigin = (mainRoot) => tryGit(['remote', 'get-url', 'origin'], mainRoot) !== null;
+/** origin이 있는 저장소 (한 프로세스 안에서 되묻지 않는다. 랜딩 한 번에 10번 넘게 git을 띄우던 것, 2026-12-12) */
+const withOrigin = new Set();
+export function hasOrigin(mainRoot) {
+  const key = resolve(mainRoot).toLowerCase();
+  if (withOrigin.has(key)) return true;
+  const found = tryGit(['remote', 'get-url', 'origin'], mainRoot) !== null;
+  if (found) withOrigin.add(key);
+  return found;
+}
 export const revParse = (ref, cwd) => tryGit(['rev-parse', '--verify', '-q', `${ref}^{commit}`], cwd);
 export const isAncestor = (a, b, cwd) => tryGit(['merge-base', '--is-ancestor', a, b], cwd) !== null;
 export const changedFiles = (from, to, cwd) => {
@@ -75,10 +83,21 @@ export const dirtyFiles = (cwd, { untracked = true } = {}) => {
   return out === '' ? [] : out.split('\n').map((line) => line.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
 };
 
-export function fetchOrigin(mainRoot) {
+/**
+ * 랜딩 에이전트가 한 번의 시도 안에서 이미 받은 것을 다시 받지 않는 시간(ms). 에이전트·sync·병합이 잇달아 fetch해
+ * 한 번에 1~2초씩 쌓이던 것을 줄인다 (2026-12-12). 그사이 움직였으면 push가 밀려 알고 새로 받아 다시 한다.
+ */
+export const FETCH_REUSE_MS = 60_000;
+const lastFetch = new Map();
+
+/** origin을 받는다. `maxAgeMs`를 주면 이 프로세스가 그 시간 안에 받았을 때 건너뛴다 (기본은 늘 받는다) */
+export function fetchOrigin(mainRoot, { maxAgeMs = 0, now = Date.now() } = {}) {
   if (!hasOrigin(mainRoot)) return;
+  const key = resolve(mainRoot).toLowerCase();
+  if (maxAgeMs > 0 && now - (lastFetch.get(key) ?? -Infinity) < maxAgeMs) return;
   try {
     git(['fetch', '--quiet', 'origin'], mainRoot);
+    lastFetch.set(key, Date.now());
   } catch (error) {
     fail(`git fetch origin에 실패했습니다: ${error.message}`);
   }
@@ -92,7 +111,7 @@ export function catchUpMain(mainRoot) {
   if (isAncestor(origin, main, mainRoot)) fail('원래 폴더의 main에 푸시 안 한 커밋이 있습니다. 사용자에게 알리고 멈춥니다 (git log origin/main..main)');
   if (!isAncestor(main, origin, mainRoot)) fail('원래 폴더의 main과 origin/main이 갈라졌습니다. 사용자에게 알리고 멈춥니다');
   if (branchOf(mainRoot) !== 'main') fail('원래 폴더가 main이 아닙니다. 사용자에게 알리고 멈춥니다');
-  // 원래 폴더 편집기가 저장만 하고 반영하지 않은 값 파일(M21)이 들어올 커밋과 겹치면 빨리 감기가 그 값을 덮지 못한다
+  // 원래 폴더 편집기가 저장만 하고 반영하지 않은 값 파일(M22)이 들어올 커밋과 겹치면 빨리 감기가 그 값을 덮지 못한다
   const incoming = changedFiles(main, origin, mainRoot);
   const overlap = dirtyFiles(mainRoot, { untracked: false }).filter((file) => incoming.includes(file));
   if (overlap.length > 0) {
@@ -101,6 +120,26 @@ export function catchUpMain(mainRoot) {
   git(['merge', '--ff-only', '--quiet', 'origin/main'], mainRoot, { env: LAND_ENV });
   return origin;
 }
+
+/**
+ * 작업을 얹고 반영할 기준: 받아 둔 origin/main (원격이 없으면 로컬 main).
+ * 원래 폴더의 작업 파일·main 참조는 기준이 아니다: 사용자의 편집기 저장이나 반쪽 상태가 랜딩을 막지 않게 한다 (M23).
+ */
+export function landingBase(mainRoot) {
+  return revParse('origin/main', mainRoot) ?? revParse('main', mainRoot);
+}
+
+/** 원래 폴더 main을 origin/main으로 맞춰 본다. 안 되면(겹치는 커밋 안 한 변경 등) 까닭을 알리고 그대로 둔다. 맞췄으면 true */
+export function syncMainFolder(mainRoot, log = console.log) {
+  try {
+    catchUpMain(mainRoot);
+    return true;
+  } catch (error) {
+    log(`알림: 원래 폴더 main은 뒤처진 채 둡니다 (반영에는 지장 없음): ${error.message.split('\n')[0]}`);
+    return false;
+  }
+}
+
 
 // ---------- node_modules 정션 (M14) ----------
 
@@ -155,8 +194,7 @@ export function startTask({ branch, cwd = process.cwd(), now = Date.now(), deplo
   fetchOrigin(mainRoot);
   const lock = tryLock(join(dir, 'lock'), { branch: 'task:start' });
   try {
-    if (lock.release) catchUpMain(mainRoot);
-    else if (revParse('origin/main', mainRoot) && !isAncestor('main', 'origin/main', mainRoot)) fail('원래 폴더의 main에 푸시 안 한 커밋이 있습니다. 사용자에게 알리고 멈춥니다');
+    if (lock.release) syncMainFolder(mainRoot, log);
   } finally {
     lock.release?.();
   }
@@ -164,7 +202,7 @@ export function startTask({ branch, cwd = process.cwd(), now = Date.now(), deplo
   const path = join(worktreesHome(mainRoot), topicOf(branch));
   if (existsSync(path)) fail(`${path}가 이미 있습니다. npm run task:status로 남은 작업을 봅니다`);
   if (revParse(`refs/heads/${branch}`, mainRoot)) fail(`${branch} 브랜치가 이미 있습니다`);
-  git(['worktree', 'add', '--quiet', path, '-b', branch, 'main'], mainRoot);
+  git(['worktree', 'add', '--quiet', path, '-b', branch, landingBase(mainRoot)], mainRoot);
   const linked = linkModules(mainRoot, path);
   updateTasks(dir, (tasks) => {
     tasks[branch] = { path, startedAt: now };
@@ -227,16 +265,14 @@ function overlaps(ctx) {
   return found;
 }
 
-export function syncTask({ cwd = process.cwd(), log = console.log } = {}) {
+export function syncTask({ cwd = process.cwd(), fetchMaxAgeMs = 0, log = console.log } = {}) {
   const ctx = context(cwd);
   requireWorktree(ctx);
   const dirty = dirtyFiles(ctx.top);
   if (dirty.length > 0) fail(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}. 경로를 골라 커밋하거나 되돌린 뒤 다시 합니다`);
-  fetchOrigin(ctx.mainRoot);
-  const main = revParse('main', ctx.mainRoot);
-  const origin = revParse('origin/main', ctx.mainRoot);
-  // 원래 폴더의 main이 뒤처졌으면(도구 밖에서 반영됨) origin/main을 기준으로 삼는다. land가 main을 따라잡게 한다.
-  const base = origin && origin !== main && isAncestor(main, origin, ctx.mainRoot) ? origin : main;
+  fetchOrigin(ctx.mainRoot, { maxAgeMs: fetchMaxAgeMs });
+  // 기준은 origin/main이다 (원래 폴더 main이 뒤처졌거나 반쪽 상태여도 상관없다, M23)
+  const base = landingBase(ctx.mainRoot);
   let merged = false;
   if (!isAncestor(base, 'HEAD', ctx.top)) {
     try {
@@ -288,9 +324,10 @@ export function checkTask({
   folders = contentFolders(),
   assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
   now = Date.now(),
+  fetchMaxAgeMs = 0,
   log = console.log,
 } = {}) {
-  const { base } = syncTask({ cwd, log });
+  const { base } = syncTask({ cwd, fetchMaxAgeMs, log });
   const ctx = context(cwd);
   const files = changedFiles(base, 'HEAD', ctx.top);
   const plan = testPlan(files, folders);
@@ -356,45 +393,44 @@ function portOpen(port, host) {
 }
 
 /**
- * 잠금 안에서 브랜치를 main에 --no-ff로 병합하고 push한다 (M2). 병합 커밋을 돌려준다.
- * 통과한 check가 지금 HEAD와 지금 main 위의 것이어야 한다 (에이전트는 rebase 바로 뒤에 check를 돌린다).
+ * 잠금 안에서 브랜치를 origin/main에 --no-ff 병합 커밋으로 얹고 push한다 (M2). 병합 커밋을 돌려준다.
+ * 병합 커밋은 원래 폴더의 작업 파일 없이 만든다(merge-tree, commit-tree, M23). push한 뒤 원래 폴더 main은 맞춰 보기만 한다.
+ * 통과한 check가 지금 HEAD와 지금 origin/main 위의 것이어야 한다. origin/main이 움직였거나 push가 밀렸으면 MainMovedError (에이전트가 다시 한다).
  */
-export function mergeAndPush(ctx, log = console.log) {
-  fetchOrigin(ctx.mainRoot);
-  const tip = catchUpMain(ctx.mainRoot);
+export function mergeAndPush(ctx, log = console.log, { fetchMaxAgeMs = 0 } = {}) {
+  // 에이전트는 방금 받았으면 다시 받지 않는다 (FETCH_REUSE_MS). 그사이 움직였으면 push가 밀려 알 수 있다
+  fetchOrigin(ctx.mainRoot, { maxAgeMs: fetchMaxAgeMs });
+  const tip = landingBase(ctx.mainRoot);
+  const head = revParse('HEAD', ctx.top);
   const record = readCheck(ctx.dir, ctx.branch);
-  if (!record || record.head !== revParse('HEAD', ctx.top)) fail('지금 HEAD와 main으로 통과한 check가 없습니다');
+  if (!record || record.head !== head) fail('지금 HEAD로 통과한 check가 없습니다');
   // 클라우드 PR이 GitHub에서 병합되면 check하는 동안 main이 움직인다 (2026-12-10·12-12에 blocked로 멈춘 까닭)
   if (record.main !== tip) throw new MainMovedError(`check한 main(${record.main.slice(0, 7)}) 뒤로 main이 ${tip.slice(0, 7)}까지 움직였습니다`);
+  let tree;
   try {
-    git(['merge-tree', '--write-tree', '--no-messages', 'main', ctx.branch], ctx.mainRoot);
+    tree = git(['merge-tree', '--write-tree', '--no-messages', tip, head], ctx.mainRoot).split('\n')[0];
   } catch (error) {
     if (error.status !== 1) throw error;
     fail('main과 부딪힙니다. npm run task:sync로 이 워크트리에서 풀고 check를 다시');
   }
-  if (branchOf(ctx.mainRoot) !== 'main') fail('원래 폴더가 main이 아닙니다. 사용자에게 알리고 멈춥니다');
-  const dirty = dirtyFiles(ctx.mainRoot, { untracked: false });
-  const touched = git(['diff', '--name-only', `${tip}...${ctx.branch}`], ctx.mainRoot).split('\n').filter(Boolean);
-  const overlap = dirty.filter((file) => touched.includes(file));
-  if (overlap.length > 0) fail(`원래 폴더에 커밋 안 한 변경이 있고 이 병합과 겹칩니다: ${overlap.join(', ')}. 사용자에게 알리고 멈춥니다`);
-  if (dirty.length > 0) log(`알림: 원래 폴더에 커밋 안 한 변경이 있습니다 (이 병합과 겹치지 않아 그대로 둡니다): ${dirty.join(', ')}`);
-  try {
-    git(['merge', '--no-ff', '--no-edit', '--quiet', '-m', `Merge branch '${ctx.branch}'`, ctx.branch], ctx.mainRoot, { env: LAND_ENV });
-  } catch (error) {
-    tryGit(['merge', '--abort'], ctx.mainRoot, { env: LAND_ENV });
-    fail(`main에 병합하지 못했습니다: ${error.message}`);
-  }
-  const merge = revParse('main', ctx.mainRoot);
+  const merge = git(['commit-tree', tree, '-p', tip, '-p', head, '-m', `Merge branch '${ctx.branch}'`], ctx.mainRoot);
   if (hasOrigin(ctx.mainRoot)) {
     try {
-      git(['push', '--quiet', 'origin', 'main'], ctx.mainRoot, { env: LAND_ENV });
+      git(['push', '--quiet', 'origin', `${merge}:refs/heads/main`], ctx.mainRoot, { env: LAND_ENV });
     } catch (error) {
-      git(['reset', '--keep', tip], ctx.mainRoot, { env: LAND_ENV });
-      // 병합하고 push하는 사이에 원격 main이 움직였으면 거절된다: 새 main 위에서 다시 하게 알린다
-      if (tryGit(['fetch', '--quiet', 'origin'], ctx.mainRoot) !== null && revParse('origin/main', ctx.mainRoot) !== tip) {
-        throw new MainMovedError(`push하는 사이 원격 main이 움직여 main을 되돌렸습니다`);
-      }
-      fail(`push가 거절되어 main을 되돌렸습니다: ${error.message}`);
+      // 원래 폴더 main은 건드리지 않았으니 되돌릴 것이 없다. 원격 main이 움직였으면 새 main 위에서 다시 하게 알린다
+      fetchOrigin(ctx.mainRoot);
+      if (landingBase(ctx.mainRoot) !== tip) throw new MainMovedError('push하는 사이 원격 main이 움직였습니다');
+      fail(`push가 거절되었습니다: ${error.message.split('\n')[0]}`);
+    }
+    git(['update-ref', 'refs/remotes/origin/main', merge], ctx.mainRoot);
+    syncMainFolder(ctx.mainRoot, log);
+  } else {
+    // 원격이 없으면 로컬 main이 기준이라 원래 폴더를 그 커밋으로 빨리 감는다 (겹치는 커밋 안 한 변경이 있으면 git이 거절한다)
+    try {
+      git(['merge', '--ff-only', '--quiet', merge], ctx.mainRoot, { env: LAND_ENV });
+    } catch (error) {
+      fail(`원래 폴더 main을 병합 커밋으로 옮기지 못했습니다. 사용자에게 알리고 멈춥니다: ${error.message.split('\n')[0]}`);
     }
   }
   return merge;
@@ -424,7 +460,9 @@ export function removeWorktree(mainRoot, path, branch, { force = false, deleteBr
   }
   tryGit(['worktree', 'prune'], mainRoot);
   let branchDeleted = false;
-  if (deleteBranch && removed) branchDeleted = tryGit(['branch', deleteBranch === 'force' ? '-D' : '-d', branch], mainRoot) !== null;
+  // 'merged': origin/main에 들었으면 지운다 (git branch -d는 원래 폴더 HEAD를 보므로, 원래 폴더 main이 뒤처져 있으면 지우지 못한다)
+  const merged = deleteBranch === 'merged' && isAncestor(branch, landingBase(mainRoot), mainRoot);
+  if (deleteBranch && removed && (deleteBranch === 'force' || merged)) branchDeleted = tryGit(['branch', '-D', branch], mainRoot) !== null;
   return { removed, branchDeleted };
 }
 
@@ -495,7 +533,7 @@ export function sweepWorktrees({ mainRoot, cwd = process.cwd(), log = console.lo
     if (!branch || tasks[branch] || queued.has(branch) || branch === preview) continue;
     if (isInside(cwd, path)) continue;
     if (existsSync(path)) {
-      if (!isAncestor(branch, 'main', mainRoot)) {
+      if (!isAncestor(branch, landingBase(mainRoot), mainRoot)) {
         kept.push({ path, reason: 'main에 안 든 커밋이 있음' });
         continue;
       }
@@ -646,7 +684,7 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   for (const result of results) log(`  ${result.branch}  ${result.status}  ${new Date(result.at).toLocaleString()}  ${result.message}`);
   const line = deployLine(deploy(mainRoot));
   if (line) log(line);
-  // 원래 폴더 편집기가 저장만 하고 아직 반영하지 않은 값 파일 (M21). 세션이 고친 것이 아니므로 건드리지 않는다
+  // 원래 폴더 편집기가 저장만 하고 아직 반영하지 않은 값 파일 (M22). 세션이 고친 것이 아니므로 건드리지 않는다
   const unpublished = dirtyFiles(mainRoot, { untracked: false }).filter((file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file));
   if (unpublished.length > 0) log(`편집기 반영 대기 (원래 폴더, 사용자가 편집기의 "main에 반영"으로 넣는다. 세션은 건드리지 않는다): ${unpublished.join(', ')}`);
   const owner = readPreview(dir);

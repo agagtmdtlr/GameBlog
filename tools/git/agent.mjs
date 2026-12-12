@@ -6,7 +6,7 @@
 //   2. 그 브랜치 워크트리에서 main 위로 rebase. .md 파일에서 양쪽이 같은 자리에 줄을 덧붙이기만 한 충돌은 양쪽을 다 살려 풀고,
 //      그 밖의 충돌이면 rebase를 되돌리고 양쪽 커밋 요약을 결과에 남긴다 (브랜치는 그대로)
 //   3. check (바뀐 곳 테스트, build). rebase가 아무것도 안 바꿨고 세션이 같은 HEAD·main으로 통과했으면 다시 돌리지 않는다. 실패하면 멈춘다
-//   4. main에 --no-ff 병합, push (mergeAndPush). 종료 코드를 보고 다음 단계로 간다. 여기서 결과를 쓰고 다음 브랜치로 간다
+//   4. origin/main에 --no-ff 병합 커밋을 원래 폴더 작업 파일 없이 만들어 push (mergeAndPush, M23). 종료 코드를 보고 다음 단계로 간다. 여기서 결과를 쓰고 다음 브랜치로 간다
 //   check하는 동안이나 push하는 사이 main이 움직였으면(클라우드 PR 병합) 1부터 다시 한다 (최대 MAIN_MOVED_TRIES번)
 // 결과는 브랜치마다 results/에 덮어쓰고, 실패 분석용으로 land.log에 한 줄씩 쌓는다
 // push하면 끝이다. 배포 기다리기·배포된 사이트 스크린샷·랜딩 기록은 없앴다 (2026-12-09 사용자 결정: 확인은 세션이 로컬 미리 보기로 하고,
@@ -19,11 +19,12 @@ import { branchAssetsPending } from '../assets/cli.mjs';
 import { contentFolders } from '../test/projects.mjs';
 import {
   LAND_QUEUE, appendLog, branchOf, git, leaveQueue, readQueue, readResult, readTasks, removeResult, takeTicket, topicOf,
-  touchLock, tryGit, tryLock, worktreesHome, writeResult,
+  readCheck, touchLock, tryGit, tryLock, worktreesHome, writeCheck, writeResult,
 } from './state.mjs';
+import { checkCarries } from './scope.mjs';
 import {
-  MainMovedError, TaskError, catchUpMain, changedFiles, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor,
-  mergeAndPush, portInUse, requireWorktree, revParse,
+  FETCH_REUSE_MS, MainMovedError, TaskError, changedFiles, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor, landingBase,
+  mergeAndPush, portInUse, requireWorktree, revParse, syncMainFolder,
 } from './task.mjs';
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -149,21 +150,25 @@ async function landBranch(branch, options) {
   for (let attempt = 1; ; attempt++) {
     const retries = attempt - 1;
     step('fetch, main 따라잡기');
+    // 시도마다 새로 받고, 그 시도의 check·병합은 이것을 쓴다. 기준은 origin/main이고, 원래 폴더 main은 맞춰 보기만 한다 (M23)
     fetchOrigin(mainRoot);
-    const tip = catchUpMain(mainRoot);
+    syncMainFolder(mainRoot, log);
+    const tip = landingBase(mainRoot);
     if (isAncestor(revParse('HEAD', top), tip, mainRoot)) return result('already', '이미 main에 들어 있습니다');
 
     step(`main(${short(tip)}) 위로 rebase`);
+    const before = revParse('HEAD', top);
     const rebase = rebaseBranch(top, tip);
     if (rebase.conflict) {
       return result('conflict', `main과 부딪혀 rebase를 되돌렸습니다 (브랜치는 그대로). 이 워크트리에서 npm run task:sync로 풀고 다시 enqueue\n${rebase.conflict.summary}`, { files: rebase.conflict.files, retries });
     }
     if (rebase.resolved.length > 0) log(`[${branch}] 덧붙이기끼리 부딪힌 문서를 양쪽 다 살려 풀었습니다: ${rebase.resolved.join(', ')}`);
     for (const file of rebase.resolved) resolved.add(file);
+    carryCheck({ dir, top, branch, before, tip, rebase, folders: options.folders, now, log });
 
     step('check (바뀐 곳 테스트, build)');
     try {
-      checkTask({ cwd: top, serial: true, reuse: true, runner: options.runner, folders: options.folders, assetsPending: options.assetsPending, log });
+      checkTask({ cwd: top, serial: true, reuse: true, fetchMaxAgeMs: FETCH_REUSE_MS, runner: options.runner, folders: options.folders, assetsPending: options.assetsPending, log });
     } catch (error) {
       if (error instanceof TaskError) return result('check-failed', error.message, { resolved: [...resolved], retries });
       throw error;
@@ -171,7 +176,7 @@ async function landBranch(branch, options) {
 
     step('main에 병합, push');
     try {
-      const merge = mergeAndPush(ctx, log);
+      const merge = mergeAndPush(ctx, log, { fetchMaxAgeMs: FETCH_REUSE_MS });
       return result('landed', `main ${short(merge)}에 반영했습니다`, { merge, resolved: [...resolved], retries });
     } catch (error) {
       if (!(error instanceof MainMovedError)) throw error;
@@ -183,10 +188,73 @@ async function landBranch(branch, options) {
   }
 }
 
+/**
+ * 세션(enqueue)이 rebase 전 HEAD로 통과한 check를 rebase 뒤 HEAD·새 main으로 옮겨 적는다 (M24).
+ * 그사이 main이 브랜치와 닿지 않는 자리만 바꿨을 때만(`checkCarries`). 그러면 아래 check가 기록을 그대로 써서
+ * 잠금 안에서 테스트를 다시 돌리지 않는다. 덧붙이기 문서를 자동으로 풀었으면 합친 꼴을 봐야 하니 옮기지 않는다.
+ */
+function carryCheck({ dir, top, branch, before, tip, rebase, folders, now, log }) {
+  const prior = readCheck(dir, branch);
+  if (!prior || prior.head !== before || prior.main === tip || rebase.resolved.length > 0) return false;
+  const head = revParse('HEAD', top);
+  const files = changedFiles(tip, head, top);
+  const mainFiles = changedFiles(prior.main, tip, top);
+  if (!checkCarries(files, mainFiles, folders)) {
+    log(`[${branch}] 통과한 check 뒤 main이 이 브랜치와 닿는 곳을 바꿔(${mainFiles.length}개 파일) check를 다시 돌립니다`);
+    return false;
+  }
+  writeCheck(dir, branch, { ...prior, head, main: tip, files, carried: { from: prior.main, mainFiles: mainFiles.length }, at: now() });
+  log(`[${branch}] 통과한 check를 이어 씁니다: 그사이 main은 닿지 않는 곳만 바꿨습니다 (${mainFiles.length}개 파일)`);
+  return true;
+}
+
+/**
+ * 미리 check의 sync가 main을 깨끗이 합칠 수 있는지 (merge-tree로 작업 파일 없이 본다).
+ * 부딪히면 미리 check를 건너뛰고 에이전트에게 맡긴다: 에이전트의 rebase가 덧붙이기 문서를 풀거나 양쪽 요약을 남긴다
+ */
+function mergesCleanly(ctx) {
+  const base = landingBase(ctx.mainRoot);
+  if (isAncestor(base, 'HEAD', ctx.top)) return true;
+  return tryGit(['merge-tree', '--write-tree', '--no-messages', base, 'HEAD'], ctx.top) !== null;
+}
+
+/** 단계 이름 → land.log의 시간 칸 이름 */
+export function stepKind(name) {
+  if (/rebase/.test(name)) return 'rebase';
+  if (/check/.test(name)) return 'check';
+  if (/병합|push/.test(name)) return 'push';
+  return 'fetch';
+}
+
+/** 단계마다 걸린 시간을 모은다: start(이름)으로 앞 단계를 닫고 새 단계를 연다. done()은 { 단계: ms, …, total } */
+export function stepTimer(clock = () => Date.now()) {
+  const timings = {};
+  const began = clock();
+  let current = null;
+  let since = began;
+  const close = () => {
+    if (current) timings[current] = (timings[current] ?? 0) + (clock() - since);
+  };
+  return {
+    start(name) {
+      close();
+      current = stepKind(name);
+      since = clock();
+    },
+    done() {
+      close();
+      current = null;
+      return { ...timings, total: clock() - began };
+    },
+  };
+}
+
 /** land.log 한 줄: 브랜치, 결과, 다시 한 횟수, 메시지 첫 줄과 충돌 파일 */
 export function landLogLine(result) {
   const parts = [result.branch, result.status];
   if (result.retries) parts.push(`retries=${result.retries}`);
+  // 단계별 걸린 시간(초): 어디서 늦었는지 나중에 본다 (2026-12-12, 15분 지연 분석)
+  if (result.timings) parts.push(`took=${Object.entries(result.timings).map(([key, ms]) => `${key}:${Math.round(ms / 1000)}s`).join(',')}`);
   if (result.files?.length) parts.push(`files=${result.files.join(',')}`);
   parts.push(String(result.message ?? '').split('\n')[0]);
   return parts.join(' ');
@@ -207,7 +275,10 @@ async function drainQueue(options, owner) {
     if (!ticket) return results;
     if (owner && readResult(dir, owner) && ticket.wait !== false) return results;
     const { branch } = ticket;
+    const timer = stepTimer();
+    const picked = now();
     const step = (name) => {
+      timer.start(name);
       touchLock(lockPath, { branch: `agent ${branch}: ${name}` });
       log(`[${branch}] ${name}`);
     };
@@ -218,6 +289,8 @@ async function drainQueue(options, owner) {
       result = { branch, status: error instanceof TaskError ? 'blocked' : 'error', message: error.message, at: now() };
     }
     writeResult(dir, branch, result);
+    // wait: 대기열에 들어와 이 에이전트가 집을 때까지
+    result.timings = { wait: Math.max(0, picked - (ticket.since ?? picked)), ...timer.done() };
     appendLog(join(dir, 'land.log'), landLogLine(result));
     leaveQueue(dir, branch, LAND_QUEUE);
     log(`[${branch}] ${result.status}: ${result.message}`);
@@ -240,6 +313,7 @@ export async function enqueueTask({
   assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
   checkPort = portInUse,
   cleanupMode = 'auto',
+  precheck = true,
   now = () => Date.now(),
   log = console.log,
 } = {}) {
@@ -248,14 +322,27 @@ export async function enqueueTask({
   const lockPath = join(ctx.dir, 'lock');
   const cleanup = () => cleanupTask(ctx, { checkPort, mode: cleanupMode, deleteBranch: 'merged', log });
   const agent = { mainRoot: ctx.mainRoot, dir: ctx.dir, lockPath, runner, folders, assetsPending, now, log };
-  if (isAncestor(revParse('HEAD', ctx.top), 'main', ctx.mainRoot)) {
+  if (isAncestor(revParse('HEAD', ctx.top), landingBase(ctx.mainRoot), ctx.mainRoot)) {
     log(`${ctx.branch}는 이미 main에 들어 있습니다. 정리만 합니다`);
     await cleanup();
     return { branch: ctx.branch, status: 'landed', already: true };
   }
   const dirty = dirtyFiles(ctx.top);
   if (dirty.length > 0) throw new TaskError(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}. 경로를 골라 커밋한 뒤 다시`);
-  if (changedFiles('main', 'HEAD', ctx.top).length === 0) throw new TaskError('main과 다른 변경이 없습니다');
+  if (changedFiles(landingBase(ctx.mainRoot), 'HEAD', ctx.top).length === 0) throw new TaskError('main과 다른 변경이 없습니다');
+  // 미리 check (M24): 줄에 서기 전에 이 세션이 잠금 밖에서 테스트·빌드를 끝낸다. 세션끼리 동시에 돌고,
+  // 에이전트는 잠금 안에서 rebase·병합·push만 한다 (check는 기록을 이어 쓴다). 이미 줄에 있으면 에이전트가 이 워크트리를 만질 수 있어 건너뛴다
+  const queued = readQueue(ctx.dir, LAND_QUEUE).some((item) => item.branch === ctx.branch);
+  if (precheck && !queued && mergesCleanly(ctx)) {
+    log('미리 check (잠금 밖, 바뀐 곳 테스트·빌드)');
+    try {
+      checkTask({ cwd: ctx.top, serial: true, reuse: true, runner, folders, assetsPending, log });
+    } catch (error) {
+      if (!(error instanceof TaskError)) throw error;
+      log(`결과: 반영하지 않았습니다 (check-failed). ${error.message}`);
+      return { branch: ctx.branch, status: 'check-failed', message: error.message, at: now() };
+    }
+  }
   removeResult(ctx.dir, ctx.branch);
   const ticket = takeTicket(ctx.dir, ctx.branch, { ...LAND_QUEUE, path: ctx.top, wait, now: now() });
   log(`랜딩 대기열 ${ticket.position + 1}번째에 넣었습니다${ticket.ahead.length > 0 ? ` (앞: ${ticket.ahead.join(', ')})` : ''}`);

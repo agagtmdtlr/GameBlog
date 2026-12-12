@@ -14,7 +14,7 @@ export function tuningEditor() {
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use(
-        // 요청마다 브랜치를 본다: 원래 폴더(main) 서버만 반영 단추를 쓴다 (M21).
+        // 요청마다 브랜치를 본다: 원래 폴더(main) 서버만 반영 단추를 쓴다 (M22).
         createTuningMiddleware(server.config.root, (path) => ownWrites.set(resolve(path), Date.now()), { branchOf: () => currentBranch(server.config.root) }),
       );
     },

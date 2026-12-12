@@ -1,5 +1,5 @@
 // 실행기 고르기 메뉴 (npm run edit / npm run layout을 콘텐츠 이름 없이 돌릴 때, docs/dev/environments.md)
-// 콘텐츠를 터미널 번호로 고른다. 작업 자리는 묻지 않는다: 원래 폴더에서 바로 저장·반영한다 (M21).
+// 콘텐츠를 터미널 번호로 고른다. 작업 자리는 묻지 않는다: 원래 폴더에서 바로 저장·반영한다 (M22).
 // 목록 만들기는 순수 함수, 묻기는 `askChoice`(readline)만 한다.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

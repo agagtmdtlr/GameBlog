@@ -148,7 +148,7 @@ describe('튜닝 저장 미들웨어', () => {
     expect((await call(middleware, { headers: json, body: outside })).status).toBe(400);
   });
 
-  it('원래 폴더(main) 서버도 값 파일을 저장한다 (M21)', async () => {
+  it('원래 폴더(main) 서버도 값 파일을 저장한다 (M22)', async () => {
     const onMain = createTuningMiddleware(root, () => {}, { branchOf: () => 'main' });
     const file = 'src/content/meadow/tuning.json';
     const result = await call(onMain, { headers: json, body: JSON.stringify({ file, values: { grass: { saturation: 0.1 } } }) });
