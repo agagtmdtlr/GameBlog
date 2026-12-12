@@ -6,6 +6,7 @@
  * 값이 바뀌고 0.5초 지나면 배치 파일(`layout.json`)에 저절로 저장한다. 원래 폴더(main) 서버면 편집기 패널의 "main에 반영"으로 바로 반영한다 (M22).
  */
 import { installEditor } from '../editor';
+import { editorHref } from '../editor/state';
 import { contentOf, LAYOUT_CONTENTS } from './contents';
 import { createLayoutView } from './graphics/layoutView';
 import './layout.css';
@@ -77,6 +78,7 @@ async function start(): Promise<void> {
       { label: '안내선', title: '삼분할 선·안전 여백·가운데 표시', toggle: () => controls.toggleGuides(), pressed: true },
       { label: '지금 시점을 카메라로', title: '자유 카메라로 보는 시점을 콘텐츠 카메라 값으로 넣는다 (저절로 저장)', press: cameraFromView },
       { label: '실제 보기', title: '콘텐츠 화면을 옆 창으로 연다. 저장하면 다시 불러온다', press: openRealView },
+      { label: '셰이더 편집기로', title: '같은 창에서 이 콘텐츠의 셰이더 편집기를 연다 (기다리던 저장은 먼저 한다)', press: () => void editor.leaveTo(editorHref(name)) },
     ]),
   );
 
@@ -85,7 +87,7 @@ async function start(): Promise<void> {
   url.searchParams.set('edit', '');
   url.searchParams.set('mode', 'objects');
   history.replaceState(history.state, '', url);
-  installEditor(module.LAYOUT_CONTENT, { autoSave: AUTO_SAVE_MS, onSaved: reloadRealView, placement: true });
+  const editor = installEditor(module.LAYOUT_CONTENT, { autoSave: AUTO_SAVE_MS, onSaved: reloadRealView, placement: true });
 
   const badge = document.createElement('div');
   badge.className = 'layout-badge';
