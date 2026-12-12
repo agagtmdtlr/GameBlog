@@ -2,11 +2,17 @@
 # main 브랜치는 랜딩 에이전트(npm run task:enqueue)만 움직인다 (docs/dev/workflow.md "훅").
 # 에이전트는 잠금을 쥔 채 GAMEBLOG_LAND=1로 git을 부른다. 그 밖에서 refs/heads/main을 바꾸면(커밋·병합·리셋·pull) 거절한다.
 # 켜기: node tools/git/setup.mjs (core.hooksPath=.githooks). 원격 추적 가지(refs/remotes/origin/main)는 막지 않는다.
+# 받아 온 origin/main으로 빨리 감기만은 누구에게나 둔다(git pull, 편집기·IDE의 동기화): 이미 반영된 커밋이라 지킬 것이 없고,
+# 막으면 git이 작업 파일·색인을 이미 새 내용으로 바꾼 뒤라 main만 옛 커밋에 남는 반쪽 상태가 된다 (2026-12-12 재현).
 [ "$1" = prepared ] || exit 0
 [ "$GAMEBLOG_LAND" = 1 ] && { cat >/dev/null; exit 0; }
 blocked=
 while read -r old new ref; do
-  if [ "$ref" = refs/heads/main ] && [ "$old" != "$new" ]; then blocked=1; fi
+  if [ "$ref" = refs/heads/main ] && [ "$old" != "$new" ]; then
+    origin=$(git rev-parse -q --verify refs/remotes/origin/main 2>/dev/null)
+    if [ -n "$origin" ] && [ "$new" = "$origin" ] && git merge-base --is-ancestor "$old" "$new" 2>/dev/null; then continue; fi
+    blocked=1
+  fi
 done
 if [ -n "$blocked" ]; then
   echo "main은 병합 대기열만 바꿉니다. 작업 브랜치 워크트리에서 npm run task:start <브랜치> → npm run task:enqueue" >&2

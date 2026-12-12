@@ -106,7 +106,7 @@ export class EditorPanel {
   private readonly body = el('div', 'te-body');
   private readonly foot = el('footer', 'te-foot');
   private readonly status = el('p', 'te-status');
-  /** 반영 줄 (원래 폴더 main 서버에서만 보인다, M21): 반영 안 한 값 파일 수와 반영 단추 */
+  /** 반영 줄 (원래 폴더 main 서버에서만 보인다, M22): 반영 안 한 값 파일 수와 반영 단추 */
   private readonly publishRow = el('div', 'te-actions te-publish');
   private readonly publishInfo = el('span', 'te-publish-info');
   private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json)만 main에 커밋하고 push한다', () => void this.publish());

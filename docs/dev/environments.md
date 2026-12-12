@@ -12,7 +12,7 @@
 | 환경 | 언제 | 명령 | 주소 | 저장 |
 |---|---|---|---|---|
 | 배포 사이트 | 사람들이 보는 결과 | main에 push되면 저절로 | <https://agagtmdtlr.github.io/GameBlog/> | 없음, 편집기 없음 |
-| 원래 폴더 개발 서버 | main을 보기, 값 파일 고치기 | 앱: `preview_start {name: "gameblog"}` | `localhost:25173` | 값 파일만 → 편집기의 main에 반영 (M21) |
+| 원래 폴더 개발 서버 | main을 보기, 값 파일 고치기 | 앱: `preview_start {name: "gameblog"}` | `localhost:25173` | 값 파일만 → 편집기의 main에 반영 (M22) |
 | 작업 워크트리 미리 보기 | 작업 브랜치 화면 | 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}` | `localhost:25180` | 그 워크트리 파일 |
 | 셰이더 편집기 | 셰이더·후처리·재질 값 | 바로가기 `GameBlog 편집`(아래 "원클릭 실행"), `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`) | 저장 단추 → 콘텐츠 `tuning.json`, 원래 폴더면 main에 반영 단추 |
 | 배치 조정 앱 | 오브젝트 자리·메인 카메라 | 바로가기 `GameBlog 편집`, `npm run layout` | `…/layout.html?content=home` (앱 창) | 저절로 → 콘텐츠 `layout.json`, 원래 폴더면 main에 반영 단추 |
@@ -35,7 +35,7 @@
 
 ## 폴더 두 가지
 
-- **원래 폴더** (`D:\AgentD\GameBlog`, `main`): 세션은 고치지 않는다(가드가 막는다). 작업 시작·상태와 서버를 쓴다. 사용자가 편집기·배치 앱으로 값 파일만 저장하고 반영한다 (M21). 리소스 시험 자리(`.assets\local\`), R2 키 경로 파일(`r2-keys-path.local`), 병합 대기열 상태(`.git\gameblog\`)가 여기에만 있다.
+- **원래 폴더** (`D:\AgentD\GameBlog`, `main`): 세션은 고치지 않는다(가드가 막는다). 작업 시작·상태와 서버를 쓴다. 사용자가 편집기·배치 앱으로 값 파일만 저장하고 반영한다 (M22). 리소스 시험 자리(`.assets\local\`), R2 키 경로 파일(`r2-keys-path.local`), 병합 대기열 상태(`.git\gameblog\`)가 여기에만 있다.
 - **작업 워크트리** (`D:\AgentD\GameBlog-wt\<주제>`): `npm run task:start -- <feature|fix|docs>/<주제>`가 만든다. 고치기·저장·커밋은 모두 여기서 한다. `node_modules`는 원래 폴더로 이어진 정션이다 (M14).
 
 ## 원클릭 실행 (바로가기 `GameBlog 편집`)
@@ -51,7 +51,7 @@
 
 콘텐츠 이름 없이 터미널에서 돌리면 번호로 묻는다 (`tools/dev/menu.mjs`, Enter는 1번).
 
-**어느 콘텐츠:** 메인 페이지 + `contents.json`에서 `open.content`가 있는 것. 배치 앱은 `LAYOUT_APP_CONTENTS`(지금 `home` 하나)라 묻지 않는다. 작업 자리는 묻지 않는다: 원래 폴더에서 돌리면 원래 폴더 서버로 열어 저장·반영한다 (M21, 2026-12-12에 새 작업·이어서·보기만 고르기를 뺐다).
+**어느 콘텐츠:** 메인 페이지 + `contents.json`에서 `open.content`가 있는 것. 배치 앱은 `LAYOUT_APP_CONTENTS`(지금 `home` 하나)라 묻지 않는다. 작업 자리는 묻지 않는다: 원래 폴더에서 돌리면 원래 폴더 서버로 열어 저장·반영한다 (M22, 2026-12-12에 새 작업·이어서·보기만 고르기를 뺐다).
 
 | 쓰는 법 | 하는 일 |
 |---|---|
@@ -86,5 +86,5 @@
 
 ## 저장과 배포에서 알 것
 
-- 저장(`/__tuning/save`)은 개발 서버에만 붙는다 (`tools/tuning/save.mjs`). 원래 폴더 서버에서 저장한 값은 편집기의 **main에 반영**으로 넣는다 (M21, [../tools/editor.md](../tools/editor.md) "반영"). 작업 브랜치 서버의 리소스는 `.assets\local\@<브랜치>\`에 들어간다 (M12).
+- 저장(`/__tuning/save`)은 개발 서버에만 붙는다 (`tools/tuning/save.mjs`). 원래 폴더 서버에서 저장한 값은 편집기의 **main에 반영**으로 넣는다 (M22, [../tools/editor.md](../tools/editor.md) "반영"). 작업 브랜치 서버의 리소스는 `.assets\local\@<브랜치>\`에 들어간다 (M12).
 - 배포는 `.github/workflows/deploy.yml`: `npm ci` → `assets:check` → `npm test` → `build` → GitHub Pages. 실패하면 사이트가 바뀌지 않는다 (Linux 대소문자, R2에 없는 리소스, 남은 초안이 여기서 걸린다). 반영은 push에서 끝나므로(M19) 보이는 모습은 반영 전에 미리 보기로 보고, 배포된 사이트에서만 드러나는 문제(`/GameBlog/` 경로, 운영 R2 주소)는 사용자가 가끔 사이트를 열어 본다.

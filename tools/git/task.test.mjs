@@ -115,15 +115,27 @@ describe('병합 대기열', { timeout: 60_000 }, () => {
     await dropTask({ branch: 'fix/clash-h', cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
   });
 
-  it('원래 폴더의 커밋 안 한 변경이 병합과 겹치면 멈추고, 안 겹치면 둔다', async () => {
+  it('원래 폴더의 커밋 안 한 변경은 반영을 막지 않는다: 병합은 원래 폴더 밖에서 하고, 겹치면 원래 폴더 main만 뒤처진 채 둔다 (M23)', async () => {
     const path = start('fix/dirty-main');
     commit(path, 'src/content/pond/a.ts', 'dirty-branch\n');
     write(mainRoot, 'src/content/pond/a.ts', 'someone else\n');
-    expect(await land(path)).toMatchObject({ status: 'blocked', message: expect.stringMatching(/겹칩니다/) });
+    const before = git(['rev-parse', 'main']);
+    const result = await land(path);
+    expect(result).toMatchObject({ status: 'landed' });
+    expect(git(['rev-parse', 'main'], remote)).toBe(result.merge);
+    expect(git(['show', `${result.merge}:src/content/pond/a.ts`])).toBe('dirty-branch');
+    // 겹친 파일은 그대로, 원래 폴더 main은 뒤처진 채
+    expect(readFileSync(join(mainRoot, 'src/content/pond/a.ts'), 'utf8')).toBe('someone else\n');
+    expect(git(['rev-parse', 'main'])).toBe(before);
     git(['checkout', '--', 'src/content/pond/a.ts']);
+    // 안 겹치면 원래 폴더 main도 따라온다
+    const other = start('fix/dirty-main-2');
+    commit(other, 'src/content/garden/a.ts', 'two\n');
     write(mainRoot, 'src/content/meadow/a.ts', 'someone else\n');
-    expect((await land(path)).merge).toBeTruthy();
+    const second = await land(other);
+    expect(git(['rev-parse', 'main'])).toBe(second.merge);
     expect(readFileSync(join(mainRoot, 'src/content/meadow/a.ts'), 'utf8')).toBe('someone else\n');
+    expect(readFileSync(join(mainRoot, 'src/content/pond/a.ts'), 'utf8').trim()).toBe('dirty-branch');
     git(['checkout', '--', 'src/content/meadow/a.ts']);
   });
 

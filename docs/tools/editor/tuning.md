@@ -85,7 +85,7 @@ GLSL `const`였던 값은 uniform으로 바꾼다. 비용은 상수와 같다.
 
 ## 저장 경로 (`tools/tuning/`)
 
-- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/content/home/<이름>/tuning.json`, 이미 있는 배치 파일 `src/content/(home/)<이름>/layout.json`만 받는다. 그 밖, `..`, 절대 경로, 없는 폴더는 400. JSON만(415), 1MB까지. 로컬 호스트 밖 `Origin`이나 `sec-fetch-site: cross-site`는 403. 원래 폴더(main) 서버도 저장한다 (M21).
+- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`, `src/content/home/<이름>/tuning.json`, 이미 있는 배치 파일 `src/content/(home/)<이름>/layout.json`만 받는다. 그 밖, `..`, 절대 경로, 없는 폴더는 400. JSON만(415), 1MB까지. 로컬 호스트 밖 `Origin`이나 `sec-fetch-site: cross-site`는 403. 원래 폴더(main) 서버도 저장한다 (M22).
 - 쓰기 꼴: `tuning.json`은 `formatTuning`(2칸, 벡터·목록은 한 줄), `layout.json`은 `formatLayout` ([sceneObjects.md](../../lib/sceneObjects.md)).
 - `GET /__tuning/info`: `{ root, publish }`. `publish`는 원래 폴더(main) 서버일 때 참 (편집기의 반영 줄).
 - `GET /__tuning/pending`: `{ files }` 원래 폴더에서 반영 안 한 값 파일 (작업 워크트리 서버는 빈 목록). `POST /__tuning/publish`: 그 파일을 main에 반영하고 `{ commit, files }`. 원래 폴더 서버가 아니면 403, 랜딩 중 423, 같은 파일이 다른 곳에서 바뀜 409, 깨진 JSON 400 ([../editor.md](../editor.md) "반영").

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { MAIN_MOVED_TRIES, additionsOnly, enqueueTask, landLogLine } from './agent.mjs';
+import { MAIN_MOVED_TRIES, additionsOnly, enqueueTask, landLogLine, stepTimer } from './agent.mjs';
 import { LAND_QUEUE, readQueue, readResult, stateDir, tryLock } from './state.mjs';
 import { checkTask, startTask } from './task.mjs';
 
@@ -61,14 +61,14 @@ beforeEach(() => {
   runnerStatus = () => 0;
 });
 
-/** 다른 곳(클라우드 PR 병합처럼)에서 원격 main에 커밋 하나를 올린다 */
+/** 다른 곳(클라우드 PR 병합처럼)에서 원격 main에 커밋 하나를 올린다. 기본은 문서, `file`을 주면 그 파일 */
 let pushes = 0;
-const pushElsewhere = () => {
+const pushElsewhere = (file) => {
   const other = join(base, `elsewhere-${++pushes}`);
   git(['clone', '-q', '-b', 'main', remote, other], base);
   git(['config', 'user.name', 'cloud'], other);
   git(['config', 'user.email', 'cloud@example.invalid'], other);
-  commit(other, `docs/cloud-${pushes}.md`, `클라우드 ${pushes}\n`, `Cloud PR ${pushes}`);
+  commit(other, file ?? `docs/cloud-${pushes}.md`, `클라우드 ${pushes}\n`, `Cloud PR ${pushes}`);
   git(['push', '-q', 'origin', 'main'], other);
 };
 
@@ -76,6 +76,26 @@ describe('land.log 한 줄', () => {
   it('브랜치·결과·다시 한 횟수·충돌 파일·메시지 첫 줄', () => {
     expect(landLogLine({ branch: 'fix/a', status: 'landed', message: 'main abc에 반영했습니다', retries: 1 })).toBe('fix/a landed retries=1 main abc에 반영했습니다');
     expect(landLogLine({ branch: 'fix/b', status: 'conflict', message: '부딪혔습니다\nsrc/x.ts\n  main 쪽: …', files: ['src/x.ts'], retries: 0 })).toBe('fix/b conflict files=src/x.ts 부딪혔습니다');
+  });
+});
+
+describe('단계 시간 기록', () => {
+  it('단계마다 걸린 시간을 모아 land.log 한 줄에 초로 적는다', () => {
+    let t = 0;
+    const timer = stepTimer(() => t);
+    timer.start('fetch, main 따라잡기');
+    t = 2_000;
+    timer.start('main(abc1234) 위로 rebase');
+    t = 3_000;
+    timer.start('check (바뀐 곳 테스트, build)');
+    t = 243_000;
+    timer.start('main에 병합, push');
+    t = 245_000;
+    const timings = timer.done();
+    expect(timings).toEqual({ fetch: 2_000, rebase: 1_000, check: 240_000, push: 2_000, total: 245_000 });
+    expect(landLogLine({ branch: 'fix/x', status: 'landed', message: 'ok', timings: { wait: 30_000, ...timings } })).toBe(
+      'fix/x landed took=wait:30s,fetch:2s,rebase:1s,check:240s,push:2s,total:245s ok',
+    );
   });
 });
 
@@ -104,7 +124,8 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     expect(git(['show', 'origin/main:docs/index.md'])).toBe('# 색인\n\n- 처음\n- A가 더함\n- B가 더함');
     // push하면 끝이다: main에는 병합 커밋만 쌓인다
     expect(originLog().slice(0, 2)).toEqual(["Merge branch 'feature/snake-b'", "Merge branch 'docs/index-a'"]);
-    // gitflow를 안 돌리면 테스트는 병렬로, 문서만 바꾼 브랜치는 빌드를 건너뛴다
+    // gitflow를 안 돌리면 테스트는 병렬로, 문서만 바꾼 브랜치는 빌드를 건너뛴다.
+    // b는 main(a)과 부딪혀 미리 check를 건너뛰고, 에이전트가 문서를 풀어 합친 꼴로 돌린다 (M24)
     expect(runs.map((run) => run.args)).toEqual([['run', 'test:only', 'shared'], ['run', 'test:only', 'snake'], ['run', 'build']]);
     expect(existsSync(a) || existsSync(b)).toBe(false);
     expect(git(['rev-parse', 'main'])).toBe(git(['rev-parse', 'origin/main']));
@@ -183,21 +204,41 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     expect(git(['rev-parse', 'origin/main'])).toBe(pushed);
   });
 
-  it('check하는 동안 원격 main이 움직이면 새 main 위에서 다시 check하고 반영한다', async () => {
+  it('미리 check한 뒤 main이 닿지 않는 곳만 바꿨으면 에이전트는 테스트를 다시 돌리지 않는다 (M24)', async () => {
+    const q = start('feature/snake-q');
+    commit(q, 'src/content/snake/a.ts', 'q\n');
+    let tests = 0;
+    runnerStatus = (args) => {
+      // 미리 check 도중 클라우드 PR(문서)이 병합된다
+      if (args.includes('test:only') && ++tests === 1) pushElsewhere();
+      return 0;
+    };
+    const result = await enqueue(q);
+    expect(result).toMatchObject({ status: 'landed', retries: 0 });
+    expect(tests).toBe(1);
+    expect(originLog().slice(0, 2)).toEqual(["Merge branch 'feature/snake-q'", `Cloud PR ${pushes}`]);
+  });
+
+  it('check하는 동안 원격 main이 움직이면 새 main 위에서 다시 하고 반영한다', async () => {
     const n = start('feature/snake-n');
     commit(n, 'src/content/snake/a.ts', 'n\n');
     let tests = 0;
     runnerStatus = (args) => {
-      // 처음 check의 테스트 도중 클라우드 PR이 병합된다
-      if (args.includes('test:only') && ++tests === 1) pushElsewhere();
+      if (args.includes('test:only')) {
+        tests++;
+        // 미리 check 도중 함께 쓰는 코드가 바뀌어 에이전트가 다시 돌리고, 그 도중 또 다른 PR(문서)이 병합된다
+        if (tests === 1) pushElsewhere('src/lib/x.ts');
+        if (tests === 2) pushElsewhere();
+      }
       return 0;
     };
     const result = await enqueue(n);
     expect(result).toMatchObject({ status: 'landed', retries: 1 });
+    // 두 번째 시도는 문서만 바뀌어 기록을 이어 쓴다
     expect(tests).toBe(2);
     expect(originLog().slice(0, 2)).toEqual(["Merge branch 'feature/snake-n'", `Cloud PR ${pushes}`]);
     const log = readFileSync(join(stateDir(mainRoot), 'land.log'), 'utf8').trim().split('\n');
-    expect(log.at(-1)).toMatch(/ feature\/snake-n landed retries=1 main \w+에 반영했습니다$/);
+    expect(log.at(-1)).toMatch(/ feature\/snake-n landed retries=1 took=\S+ main \w+에 반영했습니다$/);
   });
 
   it('main이 매번 움직이면 정해진 횟수만 다시 하고 blocked로 멈춘다', async () => {
@@ -207,14 +248,15 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     runnerStatus = (args) => {
       if (args.includes('test:only')) {
         tests++;
-        pushElsewhere();
+        pushElsewhere('src/lib/x.ts');
       }
       return 0;
     };
     const result = await enqueue(p);
     expect(result).toMatchObject({ status: 'blocked', retries: MAIN_MOVED_TRIES - 1 });
     expect(result.message).toMatch(/main이 움직였습니다/);
-    expect(tests).toBe(MAIN_MOVED_TRIES);
+    // 미리 check 한 번 + 시도마다 한 번 (함께 쓰는 코드가 바뀌어 이어 쓰지 못한다)
+    expect(tests).toBe(MAIN_MOVED_TRIES + 1);
     expect(originLog()[0]).toBe(`Cloud PR ${pushes}`);
     expect(existsSync(p)).toBe(true);
   });

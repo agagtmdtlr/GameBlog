@@ -123,7 +123,7 @@ const defaultPublisher = {
 
 /**
  * 연결(connect) 미들웨어. `onWrite(absolutePath)`는 파일을 쓰기 직전에 부른다 (플러그인이 그 파일의 HMR을 건너뛰게).
- * 원래 폴더(main) 서버도 값 파일을 저장하고(M21), `/__tuning/pending`·`/__tuning/publish`로 그 변경을 main에 반영한다.
+ * 원래 폴더(main) 서버도 값 파일을 저장하고(M22), `/__tuning/pending`·`/__tuning/publish`로 그 변경을 main에 반영한다.
  * 작업 워크트리 서버는 저장만 하고 반영은 커밋 뒤 npm run task:enqueue다.
  */
 export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = () => null, publisher = defaultPublisher } = {}) {
