@@ -85,7 +85,7 @@
 - **입력:** 3D를 레이캐스트로 누른다. 십자 ←↑·B 이전, →↓ 다음, SELECT 처음, A·START·화면 열기(모니터 버튼도 같다). 화면 좌우 밀기, 화살표·Home·End·Enter, 휠. 보이지 않는 링크·버튼(`.handheld-a11y`)이 스크린 리더와 Tab을 받는다.
 - **4:3 틀:** PC 화면 전용(2026-12-12)이고 늘 4:3 틀(`.handheld-frame`)에 그린다. 다른 비율은 둘레가 어두운 띠다 (좁고 긴 창이면 위아래). 배치는 1024 × 768 같은 4:3에서 본다.
 - **빛:** 창 틈새로 옅은 저녁빛이 줄무늬로 들고(`DUSK`, `windowLight.ts`) 방은 남색 환경 맵이다. 재질은 공용 PBR([shading.md](../lib/shading.md)). `sunShadow.ts`가 `castShadow` 메시를 깊이 그림(2048²)에 그릴 때마다 다시 그리고, PBR 재질이 `shadow: SUN_SHADOW`로 읽는다. 범위는 `fitSunShadow`가 보이는 책상 면에 맞춘다.
-- **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, depthOfField, lightShafts]`, [screenPass.md](../lib/screenPass.md)). 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 둔다. 시계 숫자 창은 늘 선명하다(`keepSharp`).
+- **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, lightShafts]`, [screenPass.md](../lib/screenPass.md)). 피사계 심도는 2026-12-12에 사용자 요청으로 뺐다. 편집기에서 순서에 `depthOfField`를 다시 넣으면 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 두며, 시계 숫자 창은 늘 선명하다(`keepSharp`).
 - **먼지:** 900알이 빛줄기 안에서만 반짝인다. 움직임 줄이기가 아니면 늘 다시 그린다.
 
 ## 카메라
