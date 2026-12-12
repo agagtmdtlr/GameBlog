@@ -106,22 +106,52 @@ function settle(item: PileItem, surfaces: readonly Surface[]): PilePose {
 
   // 바닥 평면 z = c + gu·u + gv·v 가 모든 점의 받침보다 높아야 한다. c는 기울기마다 그 최솟값이고, c가 가장 낮은 기울기를 고른다.
   // c(gu, gv)는 일차식들의 최댓값이라 볼록하다. 같은 높이면 덜 기운 쪽을 고른다.
-  let best = { c: Infinity, gu: 0, gv: 0 };
+  // 빠르게 (편집기에서 잡지·게임기·무더기를 끌면 움직일 때마다 다시 쌓는다, docs/tools/layoutApp.md "함정·한계"):
+  // c는 점들의 최댓값이라 지금 가장 좋은 값을 넘는 점이 하나라도 나오면 그 기울기는 이길 수 없어 바로 버린다.
+  // 이웃 기울기는 같은 점이 최댓값이기 쉬우므로 앞 기울기에서 최댓값이던 점부터 본다. 고르는 결과는 모든 점을 다 보는 것과 같다.
+  const count = points.length;
+  const pu = new Float64Array(count);
+  const pv = new Float64Array(count);
+  const ps = new Float64Array(count);
+  points.forEach((p, k) => {
+    pu[k] = p.u;
+    pv[k] = p.v;
+    ps[k] = p.support;
+  });
+  let bestC = Infinity;
+  let bestU = 0;
+  let bestV = 0;
+  let hint = 0;
   const { maxSlope, step } = PILE_SEARCH;
   const steps = Math.round(maxSlope / step);
   for (let i = -steps; i <= steps; i++) {
+    const gu = i * step;
     for (let j = -steps; j <= steps; j++) {
-      const gu = i * step;
       const gv = j * step;
-      let c = -Infinity;
-      for (const p of points) c = Math.max(c, p.support - gu * p.u - gv * p.v);
+      // 이 값을 넘으면 더 낮지도, 같은 높이로 치지도 않는다
+      const limit = bestC + 1e-6;
+      let c = ps[hint] - gu * pu[hint] - gv * pv[hint];
+      if (c > limit) continue;
+      let top = hint;
+      for (let k = 0; k < count; k++) {
+        const value = ps[k] - gu * pu[k] - gv * pv[k];
+        if (value > c) {
+          c = value;
+          top = k;
+          if (c > limit) break;
+        }
+      }
+      hint = top;
+      if (c > limit) continue;
       const tilt = gu * gu + gv * gv;
-      if (c < best.c - 1e-6 || (Math.abs(c - best.c) <= 1e-6 && tilt < best.gu ** 2 + best.gv ** 2)) {
-        best = { c, gu, gv };
+      if (c < bestC - 1e-6 || tilt < bestU * bestU + bestV * bestV) {
+        bestC = c;
+        bestU = gu;
+        bestV = gv;
       }
     }
   }
-  return { x: item.x, y: item.y, z: best.c, turn: item.turn, slopeU: best.gu, slopeV: best.gv };
+  return { x: item.x, y: item.y, z: bestC, turn: item.turn, slopeU: bestU, slopeV: bestV };
 }
 
 /** 물건들을 주어진 차례로 떨어뜨려 놓인 자리를 구한다 */
