@@ -7,6 +7,8 @@
 //      그 밖의 충돌이면 rebase를 되돌리고 양쪽 커밋 요약을 결과에 남긴다 (브랜치는 그대로)
 //   3. check (바뀐 곳 테스트, build). rebase가 아무것도 안 바꿨고 세션이 같은 HEAD·main으로 통과했으면 다시 돌리지 않는다. 실패하면 멈춘다
 //   4. main에 --no-ff 병합, push (mergeAndPush). 종료 코드를 보고 다음 단계로 간다. 여기서 결과를 쓰고 다음 브랜치로 간다
+//   check하는 동안이나 push하는 사이 main이 움직였으면(클라우드 PR 병합) 1부터 다시 한다 (최대 MAIN_MOVED_TRIES번)
+// 결과는 브랜치마다 results/에 덮어쓰고, 실패 분석용으로 land.log에 한 줄씩 쌓는다
 // push하면 끝이다. 배포 기다리기·배포된 사이트 스크린샷·랜딩 기록은 없앴다 (2026-12-09 사용자 결정: 확인은 세션이 로컬 미리 보기로 하고,
 // 배포 실패는 CI가 막고 task:status·task:start가 알린다).
 import { spawnSync } from 'node:child_process';
@@ -16,15 +18,17 @@ import { join, resolve } from 'node:path';
 import { branchAssetsPending } from '../assets/cli.mjs';
 import { contentFolders } from '../test/projects.mjs';
 import {
-  LAND_QUEUE, branchOf, git, leaveQueue, readQueue, readResult, readTasks, removeResult, takeTicket, topicOf,
+  LAND_QUEUE, appendLog, branchOf, git, leaveQueue, readQueue, readResult, readTasks, removeResult, takeTicket, topicOf,
   touchLock, tryGit, tryLock, worktreesHome, writeResult,
 } from './state.mjs';
 import {
-  TaskError, catchUpMain, changedFiles, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor,
+  MainMovedError, TaskError, catchUpMain, changedFiles, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor,
   mergeAndPush, portInUse, requireWorktree, revParse,
 } from './task.mjs';
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+/** main이 움직여 다시 하는 횟수의 끝 (처음 것 포함) */
+export const MAIN_MOVED_TRIES = 3;
 const short = (sha) => (sha ? sha.slice(0, 7) : '-');
 
 // ---------- rebase와 충돌 ----------
@@ -140,30 +144,52 @@ async function landBranch(branch, options) {
   const dirty = dirtyFiles(top);
   if (dirty.length > 0) return result('blocked', `커밋 안 한 변경이 있습니다: ${dirty.join(', ')}`);
   const ctx = { top, mainRoot, dir, branch };
+  const resolved = new Set();
 
-  step('fetch, main 따라잡기');
-  fetchOrigin(mainRoot);
-  const tip = catchUpMain(mainRoot);
-  if (isAncestor(revParse('HEAD', top), tip, mainRoot)) return result('already', '이미 main에 들어 있습니다');
+  for (let attempt = 1; ; attempt++) {
+    const retries = attempt - 1;
+    step('fetch, main 따라잡기');
+    fetchOrigin(mainRoot);
+    const tip = catchUpMain(mainRoot);
+    if (isAncestor(revParse('HEAD', top), tip, mainRoot)) return result('already', '이미 main에 들어 있습니다');
 
-  step(`main(${short(tip)}) 위로 rebase`);
-  const rebase = rebaseBranch(top, tip);
-  if (rebase.conflict) {
-    return result('conflict', `main과 부딪혀 rebase를 되돌렸습니다 (브랜치는 그대로). 이 워크트리에서 npm run task:sync로 풀고 다시 enqueue\n${rebase.conflict.summary}`, { files: rebase.conflict.files });
+    step(`main(${short(tip)}) 위로 rebase`);
+    const rebase = rebaseBranch(top, tip);
+    if (rebase.conflict) {
+      return result('conflict', `main과 부딪혀 rebase를 되돌렸습니다 (브랜치는 그대로). 이 워크트리에서 npm run task:sync로 풀고 다시 enqueue\n${rebase.conflict.summary}`, { files: rebase.conflict.files, retries });
+    }
+    if (rebase.resolved.length > 0) log(`[${branch}] 덧붙이기끼리 부딪힌 문서를 양쪽 다 살려 풀었습니다: ${rebase.resolved.join(', ')}`);
+    for (const file of rebase.resolved) resolved.add(file);
+
+    step('check (바뀐 곳 테스트, build)');
+    try {
+      checkTask({ cwd: top, serial: true, reuse: true, runner: options.runner, folders: options.folders, assetsPending: options.assetsPending, log });
+    } catch (error) {
+      if (error instanceof TaskError) return result('check-failed', error.message, { resolved: [...resolved], retries });
+      throw error;
+    }
+
+    step('main에 병합, push');
+    try {
+      const merge = mergeAndPush(ctx, log);
+      return result('landed', `main ${short(merge)}에 반영했습니다`, { merge, resolved: [...resolved], retries });
+    } catch (error) {
+      if (!(error instanceof MainMovedError)) throw error;
+      if (attempt >= MAIN_MOVED_TRIES) {
+        return result('blocked', `${error.message}. ${MAIN_MOVED_TRIES}번 다시 했지만 그때마다 main이 움직였습니다. 조금 뒤 다시 enqueue`, { retries });
+      }
+      log(`[${branch}] ${error.message}. 새 main 위에서 다시 합니다 (${attempt + 1}/${MAIN_MOVED_TRIES})`);
+    }
   }
-  if (rebase.resolved.length > 0) log(`[${branch}] 덧붙이기끼리 부딪힌 문서를 양쪽 다 살려 풀었습니다: ${rebase.resolved.join(', ')}`);
+}
 
-  step('check (바뀐 곳 테스트, build)');
-  try {
-    checkTask({ cwd: top, serial: true, reuse: true, runner: options.runner, folders: options.folders, assetsPending: options.assetsPending, log });
-  } catch (error) {
-    if (error instanceof TaskError) return result('check-failed', error.message, { resolved: rebase.resolved });
-    throw error;
-  }
-
-  step('main에 병합, push');
-  const merge = mergeAndPush(ctx, log);
-  return result('landed', `main ${short(merge)}에 반영했습니다`, { merge, resolved: rebase.resolved });
+/** land.log 한 줄: 브랜치, 결과, 다시 한 횟수, 메시지 첫 줄과 충돌 파일 */
+export function landLogLine(result) {
+  const parts = [result.branch, result.status];
+  if (result.retries) parts.push(`retries=${result.retries}`);
+  if (result.files?.length) parts.push(`files=${result.files.join(',')}`);
+  parts.push(String(result.message ?? '').split('\n')[0]);
+  return parts.join(' ');
 }
 
 // ---------- 대기열 ----------
@@ -192,6 +218,7 @@ async function drainQueue(options, owner) {
       result = { branch, status: error instanceof TaskError ? 'blocked' : 'error', message: error.message, at: now() };
     }
     writeResult(dir, branch, result);
+    appendLog(join(dir, 'land.log'), landLogLine(result));
     leaveQueue(dir, branch, LAND_QUEUE);
     log(`[${branch}] ${result.status}: ${result.message}`);
     results.push(result);

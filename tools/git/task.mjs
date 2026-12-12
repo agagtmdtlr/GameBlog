@@ -35,6 +35,8 @@ export const LAND_ENV = { GAMEBLOG_LAND: '1', LANDING_AGENT: '1' };
 export const EXIT_WAIT = 75;
 
 export class TaskError extends Error {}
+/** check한 뒤(또는 push하는 사이) main이 움직였다. 랜딩 에이전트는 새 main 위에서 다시 한다 */
+export class MainMovedError extends TaskError {}
 const fail = (message) => {
   throw new TaskError(message);
 };
@@ -361,7 +363,9 @@ export function mergeAndPush(ctx, log = console.log) {
   fetchOrigin(ctx.mainRoot);
   const tip = catchUpMain(ctx.mainRoot);
   const record = readCheck(ctx.dir, ctx.branch);
-  if (!record || record.head !== revParse('HEAD', ctx.top) || record.main !== tip) fail('지금 HEAD와 main으로 통과한 check가 없습니다');
+  if (!record || record.head !== revParse('HEAD', ctx.top)) fail('지금 HEAD와 main으로 통과한 check가 없습니다');
+  // 클라우드 PR이 GitHub에서 병합되면 check하는 동안 main이 움직인다 (2026-12-10·12-12에 blocked로 멈춘 까닭)
+  if (record.main !== tip) throw new MainMovedError(`check한 main(${record.main.slice(0, 7)}) 뒤로 main이 ${tip.slice(0, 7)}까지 움직였습니다`);
   try {
     git(['merge-tree', '--write-tree', '--no-messages', 'main', ctx.branch], ctx.mainRoot);
   } catch (error) {
@@ -386,6 +390,10 @@ export function mergeAndPush(ctx, log = console.log) {
       git(['push', '--quiet', 'origin', 'main'], ctx.mainRoot, { env: LAND_ENV });
     } catch (error) {
       git(['reset', '--keep', tip], ctx.mainRoot, { env: LAND_ENV });
+      // 병합하고 push하는 사이에 원격 main이 움직였으면 거절된다: 새 main 위에서 다시 하게 알린다
+      if (tryGit(['fetch', '--quiet', 'origin'], ctx.mainRoot) !== null && revParse('origin/main', ctx.mainRoot) !== tip) {
+        throw new MainMovedError(`push하는 사이 원격 main이 움직여 main을 되돌렸습니다`);
+      }
       fail(`push가 거절되어 main을 되돌렸습니다: ${error.message}`);
     }
   }
