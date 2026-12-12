@@ -1,12 +1,14 @@
 # GameBlog
 
+<!-- README에는 씬·콘텐츠의 모습이나 놀이 묘사를 넣지 않는다. 구조·실행 방법 같은 기술 사실만 둔다 (docs/rules.md "문서"). -->
+
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
 three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
 
 **배포 주소:** <https://agagtmdtlr.github.io/GameBlog/>
 
-- 메인 페이지는 책상 위 휴대용 게임기를 3D로 그린 화면이고, 게임기 액정에서 콘텐츠를 고릅니다. 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
+- 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - 입력은 키보드, 마우스, 터치를 받습니다.
 - 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
 - WebGL2를 지원하는 브라우저가 필요합니다.
@@ -30,7 +32,7 @@ three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 ```mermaid
 flowchart LR
-    list["src/content/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>휴대용 게임기"]
+    list["src/content/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>content/home/"]
     home -- "콘텐츠 고르기" --> main["main.ts<br/>주소 읽기"]
     main -- "?content=id" --> scenes["content/index.ts<br/>CONTENT_LOADERS"]
     scenes --> scene["content/&lt;씬&gt;/<br/>ContentDefinition"]
@@ -46,7 +48,7 @@ flowchart LR
 
 | 폴더 | 담는 것 |
 |---|---|
-| `src/content/home/` | 메인 페이지(진입 콘텐츠 `home`): 휴대용 게임기 화면, 콘텐츠 목록(`contents.json`) |
+| `src/content/home/` | 메인 페이지(진입 콘텐츠 `home`)와 콘텐츠 목록(`contents.json`) |
 | `src/runtime/` | 실행 틀: 고리·시계·놀이 상태, 렌더러, 원시 입력. 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) |
 | `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
 | `src/lib/` | 여러 콘텐츠가 골라 쓰는 모듈: 나는 카메라(`camera/`), 캐릭터 몸·걸음(`character/`), 텔레비전 모양(`tv/`), 수학(`math/`), 충돌(`physics/`), 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
