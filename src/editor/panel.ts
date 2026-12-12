@@ -105,6 +105,10 @@ export class EditorPanel {
   private readonly foot = el('footer', 'te-foot');
   private readonly status = el('p', 'te-status');
   private readonly saveButton: HTMLButtonElement;
+  /** 자동 저장(배치 앱)이면 저장 단추 대신 보이는 마지막 저장 시각 */
+  private readonly autoSaveNote = el('span', 'te-autosave', '놓으면 저절로 저장');
+  /** 자동 저장이 실패했는지. 실패한 동안만 저장 단추를 `다시 저장`으로 보인다 */
+  private autoSaveFailed = false;
   private readonly reloadButton: HTMLButtonElement;
   private readonly jump = el('select', 'te-jump');
   private readonly title = el('strong', 'te-title');
@@ -209,6 +213,13 @@ export class EditorPanel {
     this.redoButton = button('te-action te-undo', '↷', '다시 하기 (Ctrl+Shift+Z, Ctrl+Y)', () => this.redo());
     const actions = el('div', 'te-actions');
     actions.append(this.undoButton, this.redoButton, revert, defaults, this.saveButton, this.reloadButton);
+    // 자동 저장이면 저장 단추는 늘 꺼져 보여 헷갈린다 (2026-12-12 사용자 요청). 숨기고 마지막 저장 시각을 보인다.
+    if (autoSave !== null) {
+      this.saveButton.textContent = '다시 저장';
+      this.saveButton.title = '저절로 저장하지 못한 값을 다시 저장한다';
+      this.saveButton.hidden = true;
+      actions.append(this.autoSaveNote);
+    }
 
     this.compareButton = button('te-action te-compare', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
     this.compareButton.title = `고친 값과 ${SAVED}을 번갈아 본다`;
@@ -747,6 +758,7 @@ export class EditorPanel {
       option.textContent = `${dirty.has(option.value) ? '• ' : ''}${label}${off}`;
     }
     this.saveButton.disabled = dirty.size === 0;
+    if (this.autoSave !== null) this.saveButton.hidden = !(this.autoSaveFailed && dirty.size > 0);
     this.undoButton.disabled = !this.history.canUndo;
     this.redoButton.disabled = !this.history.canRedo;
     this.compareButton.disabled = !this.compare && dirty.size === 0;
@@ -973,8 +985,14 @@ export class EditorPanel {
       const time = new Date().toLocaleTimeString();
       this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}. 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.`);
       this.reloadButton.hidden = !this.reloadPending;
+      this.autoSaveFailed = false;
+      this.autoSaveNote.textContent = `${time} 저장됨`;
+      this.autoSaveNote.classList.remove('te-error');
     } catch (error) {
       this.setStatus(`저장 실패: ${(error as Error).message}`, true);
+      this.autoSaveFailed = true;
+      this.autoSaveNote.textContent = '저장 안 됨';
+      this.autoSaveNote.classList.add('te-error');
     }
     this.refreshMarks();
   }
