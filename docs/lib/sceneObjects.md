@@ -69,7 +69,7 @@
 | `params(raw, where)` | 모양 값 검사. 없으면 `noParams` |
 | `build({ id, params }, spot)` | 그릴 것을 만든다 |
 | `place(instance, spot)` | 같은 객체를 고쳐 옮긴다 (충돌 목록 같은 곳이 쥐고 있어도 따라오게) |
-| `bounds(instance)` | 편집기 고르기 상자 (제 좌표 상자 + 월드 행렬). 없으면 편집 대상에서 빠진다 |
+| `bounds(instance)` | 편집기 표시 상자 (제 좌표 상자 + 월드 행렬). 없으면 편집 대상에서 빠진다. 화면 고르기는 상자가 아니라 픽셀 고르기다 ([objects.md](../tools/editor/objects.md) "픽셀 고르기") |
 
 ## 새 콘텐츠를 붙이는 절차
 

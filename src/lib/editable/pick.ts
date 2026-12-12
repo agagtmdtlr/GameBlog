@@ -1,6 +1,6 @@
 /**
- * 편집 대상 고르기 계산 (docs/tools/editor.md 결정 C5): 화면의 한 점에서 나가는 광선과 편집 대상의 월드 경계 상자.
- * three.js·DOM 없이 수만 다룬다. 행렬은 three.js `Matrix4.elements`와 같은 열 우선 16개다.
+ * 편집 대상 고르기 계산 (docs/tools/editor/objects.md, 결정 C5): 픽셀 고르기의 번호 색·창 행렬, 화면의 한 점에서 나가는 광선(끌기),
+ * 표시할 경계 상자. three.js·DOM 없이 수만 다룬다. 실제 ID 그림은 `graphics/pixelPicker.ts`가 그린다. 행렬은 three.js `Matrix4.elements`와 같은 열 우선 16개다.
  */
 
 export type Vec3 = readonly [number, number, number];
@@ -94,61 +94,41 @@ export function rayFromScreen(viewProjection: readonly number[], ndcX: number, n
   return { origin: near, direction: [d[0] / length, d[1] / length, d[2] / length] };
 }
 
-/**
- * 광선이 상자에 처음 닿는 거리. 닿지 않으면 `null`, 광선이 상자 안에서 시작하면 0.
- * 두께가 0인 상자(바닥 판)도 고를 수 있게 `pad`만큼 넓혀 검사한다.
- */
-export function rayHitsBox(ray: Ray, box: Aabb, pad = 1e-4): number | null {
-  let near = -Infinity;
-  let far = Infinity;
-  for (let axis = 0; axis < 3; axis++) {
-    const o = ray.origin[axis];
-    const d = ray.direction[axis];
-    const min = box.min[axis] - pad;
-    const max = box.max[axis] + pad;
-    if (Math.abs(d) < 1e-12) {
-      if (o < min || o > max) return null;
-      continue;
-    }
-    let t0 = (min - o) / d;
-    let t1 = (max - o) / d;
-    if (t0 > t1) [t0, t1] = [t1, t0];
-    near = Math.max(near, t0);
-    far = Math.min(far, t1);
-    if (near > far) return null;
-  }
-  if (far < 0) return null;
-  return Math.max(near, 0);
-}
-
-/** 방향(w = 0)에 열 우선 행렬을 곱한다. */
-const transformDirection = (m: readonly number[], d: Vec3): Vec3 => [
-  m[0] * d[0] + m[4] * d[1] + m[8] * d[2],
-  m[1] * d[0] + m[5] * d[1] + m[9] * d[2],
-  m[2] * d[0] + m[6] * d[1] + m[10] * d[2],
-];
+/** 픽셀 고르기에 쓸 수 있는 가장 큰 번호 (RGB 8비트 셋). 0은 "아무것도 없음" */
+export const MAX_PICK_CODE = 0xffffff;
 
 /**
- * 광선이 경계에 처음 닿는 월드 거리. 행렬이 있으면 광선을 상자 좌표로 옮겨 검사한다.
- * 방향을 다시 단위로 맞추지 않으므로 거리는 월드 거리 그대로다 (아핀 변환).
+ * 오브젝트 번호를 ID 그림의 색으로 (0~1 네 수, 알파 1). 번호는 1부터다.
+ * 8비트 RGBA 렌더 타깃에 그대로 써지고 읽혀야 하므로 셰이더는 색공간 변환·톤 매핑 없이 이 값을 낸다.
  */
-export function rayHitsBounds(ray: Ray, bounds: Bounds): number | null {
-  if (!bounds.matrix) return rayHitsBox(ray, bounds);
-  const inverse = invert4(bounds.matrix);
-  if (!inverse) return null;
-  const [x, y, z, w] = transform4(inverse, ray.origin);
-  return rayHitsBox({ origin: [x / w, y / w, z / w], direction: transformDirection(inverse, ray.direction) }, bounds);
+export function encodePickCode(code: number): [number, number, number, number] {
+  if (!Number.isInteger(code) || code < 1 || code > MAX_PICK_CODE) throw new Error(`고르기 번호는 1~${MAX_PICK_CODE}: ${code}`);
+  return [((code >> 16) & 255) / 255, ((code >> 8) & 255) / 255, (code & 255) / 255, 1];
 }
 
-/** 광선이 닿는 대상의 id를 가까운 것부터. `boxes`는 id → 경계(없으면 고를 수 없음) */
-export function hitsAlongRay(ray: Ray, boxes: ReadonlyMap<string, Bounds | null>): string[] {
-  const hits: { id: string; distance: number }[] = [];
-  for (const [id, box] of boxes) {
-    if (!box) continue;
-    const distance = rayHitsBounds(ray, box);
-    if (distance !== null) hits.push({ id, distance });
-  }
-  return hits.sort((a, b) => a.distance - b.distance).map((hit) => hit.id);
+/** ID 그림에서 읽은 픽셀(8비트 RGBA)을 번호로. 알파가 0이면(아무것도 안 그려짐) 0 */
+export function decodePickCode(pixel: ArrayLike<number>): number {
+  if (!pixel[3]) return 0;
+  return (pixel[0] << 16) | (pixel[1] << 8) | pixel[2];
+}
+
+/**
+ * 픽셀 고르기 창 행렬 (열 우선 16개): 투영 행렬 앞에 곱하면 화면의 한 점(NDC) 둘레 한 픽셀이 화면 전체가 된다.
+ * `width`, `height`는 그리기 버퍼의 픽셀 크기다. 1×1 렌더 타깃에 그리면 그 픽셀만 그려지고, 좁은 절두체라 나머지는 컬링된다.
+ * 클립 좌표에서 옮기므로(`x - ndcX·w`) 원근·직교 투영 모두 맞다.
+ */
+export function pickWindow(ndcX: number, ndcY: number, width: number, height: number): number[] {
+  const sx = Math.max(1, width);
+  const sy = Math.max(1, height);
+  return [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, -sx * ndcX, -sy * ndcY, 0, 1];
+}
+
+/** 화면 좌표(client px)를 캔버스 사각형 안의 NDC(-1~1, y 위)로. 사각형 밖이거나 크기가 없으면 `null` */
+export function clientToNdc(rect: { left: number; top: number; width: number; height: number }, clientX: number, clientY: number): [number, number] | null {
+  if (!rect.width || !rect.height) return null;
+  const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const y = -(((clientY - rect.top) / rect.height) * 2 - 1);
+  return Math.abs(x) <= 1 && Math.abs(y) <= 1 ? [x, y] : null;
 }
 
 /**

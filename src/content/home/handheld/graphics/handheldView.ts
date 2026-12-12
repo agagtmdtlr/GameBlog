@@ -13,6 +13,7 @@ import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
 import { defineEditScene, type CameraPose } from '../../../../lib/editable';
+import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 
 export type { HandheldControl } from './handheldModel';
@@ -273,10 +274,13 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots, ...mouse.slots, ...deskMat.slots, ...calendar.slots };
   const editables = deskScene.editables;
   const viewProjection = new Matrix4();
+  // 픽셀 고르기: 책상 장면만 번호 그림으로 그린다 (먼지 점은 빠진다). 지난 프레임을 그린 카메라 그대로 쓴다.
+  const picker = new PixelPicker(renderer);
   const stopEditing = defineEditScene({
         content: 'home',
         canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
         viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
+        pick: (x, y, limit) => picker.pick(table, camera, deskScene.pickTargets, x, y, limit),
         objects: () => editables,
         camera: {
           current: () => {
@@ -469,6 +473,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       stopFollowing();
       stopTuning();
       stopEditing();
+      picker.dispose();
       window.clearTimeout(clockTimer);
       active = false;
       for (const timer of flashTimers) window.clearTimeout(timer);

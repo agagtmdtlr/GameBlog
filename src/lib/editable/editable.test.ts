@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Box3, Euler, Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, Euler, Matrix4, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import {
   boxCorners,
   boxSize,
@@ -23,15 +23,17 @@ import {
   planeHit,
   roundPlacement,
   wrapAngle,
-  hitsAlongRay,
+  clientToNdc,
+  decodePickCode,
+  encodePickCode,
   invert4,
+  MAX_PICK_CODE,
   multiply4,
-  rayHitsBounds,
   nextPick,
+  pickWindow,
   onEditScenesChanged,
   projectBoxEdges,
   rayFromScreen,
-  rayHitsBox,
   type Aabb,
   type EditScene,
   type Vec3,
@@ -75,31 +77,65 @@ describe('고르기 계산', () => {
     expect(toPoint.length() - along).toBeLessThan(1e-6);
   });
 
-  it('광선과 상자: 닿는 거리, 안에서 시작, 비껴감, 두께 0', () => {
-    const ray = { origin: [0, 0, 10] as const, direction: [0, 0, -1] as const };
-    expect(rayHitsBox(ray, box([-1, -1, -1], [1, 1, 1]))).toBeCloseTo(9);
-    expect(rayHitsBox(ray, box([2, 2, -1], [3, 3, 1]))).toBeNull();
-    expect(rayHitsBox(ray, box([-1, -1, 9], [1, 1, 11]))).toBe(0);
-    expect(rayHitsBox(ray, box([-1, -1, 12], [1, 1, 13]))).toBeNull();
-    // 바닥 판처럼 두께가 0인 상자
-    expect(rayHitsBox(ray, box([-1, -1, 0], [1, 1, 0]))).toBeCloseTo(10, 3);
-  });
-
-  it('닿는 것을 가까운 것부터 늘어놓고, 다시 누르면 뒤의 것을 고른다', () => {
-    const ray = { origin: [0, 0, 10] as const, direction: [0, 0, -1] as const };
-    const boxes = new Map<string, Aabb | null>([
-      ['desk', box([-5, -5, -0.1], [5, 5, 0])],
-      ['magazine', box([-1, -1, 0], [1, 1, 0.05])],
-      ['hidden', null],
-      ['far', box([3, 3, 0], [4, 4, 1])],
-    ]);
-    const hits = hitsAlongRay(ray, boxes);
-    expect(hits).toEqual(['magazine', 'desk']);
+  it('같은 자리를 다시 누르면 앞에서 뒤로 겹친 것을 차례로 고른다', () => {
+    const hits = ['magazine', 'desk'];
     expect(nextPick(hits, null)).toBe('magazine');
     expect(nextPick(hits, 'magazine')).toBe('desk');
     expect(nextPick(hits, 'desk')).toBe('magazine');
     expect(nextPick(hits, 'far')).toBe('magazine');
     expect(nextPick([], 'desk')).toBeNull();
+  });
+
+  it('고르기 번호는 8비트 RGB 색으로 오가고, 알파 0은 아무것도 없음이다', () => {
+    for (const code of [1, 2, 255, 256, 65_535, 70_000, MAX_PICK_CODE]) {
+      const bytes = encodePickCode(code).map((v) => Math.round(v * 255));
+      expect(bytes[3]).toBe(255);
+      expect(decodePickCode(bytes)).toBe(code);
+    }
+    expect(decodePickCode([0, 0, 0, 0])).toBe(0);
+    expect(decodePickCode([12, 34, 56, 0])).toBe(0);
+    // 가리기만 하는 것은 검정·알파 1로 그린다
+    expect(decodePickCode([0, 0, 0, 255])).toBe(0);
+    expect(() => encodePickCode(0)).toThrow();
+    expect(() => encodePickCode(MAX_PICK_CODE + 1)).toThrow();
+    expect(() => encodePickCode(1.5)).toThrow();
+  });
+
+  it('고르기 창: 누른 점이 가운데로, 한 픽셀 밖은 화면 밖으로 간다 (원근·직교)', () => {
+    const width = 800;
+    const height = 500;
+    const { camera } = viewProjectionOf([2, 3, 6], [0, 0.5, 0]);
+    const ortho = new OrthographicCamera(-3, 3, 2, -2, 0.1, 50);
+    ortho.position.set(1, 2, 8);
+    ortho.lookAt(0, 0, 0);
+    ortho.updateMatrixWorld();
+    for (const view of [camera, ortho]) {
+      const projection = new Matrix4().multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse);
+      const point = new Vector3(0.7, -0.4, 1.1);
+      const ndc = point.clone().applyMatrix4(projection);
+      const windowed = new Matrix4().fromArray(pickWindow(ndc.x, ndc.y, width, height)).multiply(projection);
+      const centered = point.clone().applyMatrix4(windowed);
+      expect(centered.x).toBeCloseTo(0, 6);
+      expect(centered.y).toBeCloseTo(0, 6);
+      // 깊이는 그대로다 (앞뒤 가리기가 같다)
+      expect(centered.z).toBeCloseTo(ndc.z, 9);
+      // 반 픽셀 안은 창 안, 한 픽셀 옆은 창 밖
+      const inside = new Vector3(ndc.x + 0.9 / width, ndc.y - 0.9 / height, ndc.z).applyMatrix4(new Matrix4().copy(projection).invert());
+      const beside = new Vector3(ndc.x + 2.5 / width, ndc.y, ndc.z).applyMatrix4(new Matrix4().copy(projection).invert());
+      const a = inside.applyMatrix4(windowed);
+      const b = beside.applyMatrix4(windowed);
+      expect(Math.abs(a.x) <= 1 && Math.abs(a.y) <= 1).toBe(true);
+      expect(Math.abs(b.x)).toBeGreaterThan(1);
+    }
+  });
+
+  it('화면 좌표를 캔버스 NDC로, 캔버스 밖은 null', () => {
+    const rect = { left: 100, top: 50, width: 400, height: 200 };
+    expect(clientToNdc(rect, 300, 150)).toEqual([0, -0]);
+    expect(clientToNdc(rect, 100, 50)).toEqual([-1, 1]);
+    expect(clientToNdc(rect, 500, 250)).toEqual([1, -1]);
+    expect(clientToNdc(rect, 99, 150)).toBeNull();
+    expect(clientToNdc({ ...rect, width: 0 }, 300, 150)).toBeNull();
   });
 
   it('상자 모서리를 화면 픽셀로 옮기고, 카메라 뒤 모서리는 뺀다', () => {
@@ -114,22 +150,14 @@ describe('고르기 계산', () => {
     expect(projectBoxEdges(box([-0.5, -0.5, 4], [0.5, 0.5, 6]), elements, 300, 200).length).toBeLessThan(12);
   });
 
-  it('제 좌표 상자 + 행렬: 기운 판 위의 얇은 상자를 몸에 붙게 고른다', () => {
+  it('제 좌표 상자 + 행렬: 기운 판 위의 얇은 상자는 가운데가 월드, 크기가 판 좌표다', () => {
     // x축으로 60도 기운 판 위, 판 좌표 z 0~0.05의 얇은 판
     const tilt = new Matrix4().makeRotationX(-Math.PI / 3).setPosition(0, 0, -1);
     const thin = { min: [-1, -1, 0] as const, max: [1, 1, 0.05] as const, matrix: tilt.elements };
     const center = new Vector3(0, 0, 0.025).applyMatrix4(tilt);
-    const origin = center.clone().add(new Vector3(0, 0, 10));
-    const ray = { origin: origin.toArray(), direction: [0, 0, -1] as const };
-    const distance = rayHitsBounds(ray, thin)!;
-    // 판을 지나는 거리는 월드 거리다 (가운데 근처에서 닿는다)
-    expect(Math.abs(distance - 10)).toBeLessThan(0.1);
-    // 같은 판을 월드 축 상자로 감싸면 훨씬 두껍다
+    // 같은 판을 월드 축 상자로 감싸면 훨씬 두껍다 (그래서 표시 상자는 제 좌표로 준다)
     const world = new Box3(new Vector3(-1, -1, 0), new Vector3(1, 1, 0.05)).applyMatrix4(tilt);
     expect(world.getSize(new Vector3()).z).toBeGreaterThan(1.5);
-    // 판 밖을 지나는 광선
-    expect(rayHitsBounds({ origin: [3, 0, 10], direction: [0, 0, -1] }, thin)).toBeNull();
-    // 가운데는 월드 좌표, 크기는 판 좌표
     const { size, center: c } = boxSize(thin);
     expect(size[2]).toBeCloseTo(0.05);
     expect(c[1]).toBeCloseTo(center.y, 6);
@@ -159,7 +187,7 @@ describe('고르기 계산', () => {
 });
 
 describe('편집 장면 등록부', () => {
-  const scene = (content: string): EditScene => ({ content, canvas: () => null, viewProjection: () => null, objects: () => [] });
+  const scene = (content: string): EditScene => ({ content, canvas: () => null, viewProjection: () => null, pick: () => [], objects: () => [] });
 
   it('올리고 찾고 내리며, 바뀌면 알린다', () => {
     const listener = vi.fn();

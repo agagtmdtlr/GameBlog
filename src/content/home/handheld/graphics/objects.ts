@@ -1,5 +1,6 @@
 import { Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, type ShaderMaterial, Vector2, Vector3 } from 'three';
 import type { EditableObject } from '../../../../lib/editable';
+import type { PickTarget } from '../../../../lib/editable/graphics/pixelPicker';
 import { createOutlineMaterial } from '../../../../lib/shading';
 import { roundTo, viewTarget, type MainCamera } from '../cameraLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
@@ -34,6 +35,8 @@ export interface LayoutSceneView {
   readonly root: Object3D;
   /** 편집기에서 고를 수 있는 것 */
   readonly editables: readonly EditableObject[];
+  /** 픽셀 고르기의 대상 (편집 대상 id와 그 뿌리) */
+  readonly pickTargets: readonly PickTarget[];
   /** 콘텐츠 카메라 (월드, 세로 시야각은 도). 화면 비율과 무관한 한 자리다 */
   frame(): { position: readonly [number, number, number]; target: readonly [number, number, number]; up: readonly [number, number, number]; fovY: number };
   /** 시점(자리와 보는 방향)을 콘텐츠 카메라 값으로 넣는다 (튜닝 값이 바뀌어 저장 대상이 된다) */
@@ -103,6 +106,7 @@ export function createLayoutScene(): LayoutSceneView {
   return {
     root: desk.root,
     editables: desk.editables,
+    pickTargets: desk.pickTargets,
     frame() {
       const main = TUNED.camera as unknown as MainCamera;
       desk.root.updateWorldMatrix(true, false);
