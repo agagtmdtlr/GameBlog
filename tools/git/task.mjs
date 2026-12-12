@@ -19,6 +19,7 @@ import { assetHome } from '../assets/paths.mjs';
 import { contentFolders } from '../test/projects.mjs';
 import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
 import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
+import { dropRuns, treeWithRuns } from './runLog.mjs';
 import { contentsToRefresh, testPlan } from './scope.mjs';
 import {
   BRANCH_PATTERN, LAND_QUEUE, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, leaveQueue, mainRootOf, previewOf,
@@ -345,24 +346,37 @@ export function checkTask({
   const earlier = reuse ? readCheck(ctx.dir, ctx.branch) : null;
   if (earlier && earlier.head === head && earlier.main === base) {
     log(`이미 통과한 check를 씁니다: ${head.slice(0, 7)} (main ${base.slice(0, 7)} 위)`);
-    return earlier;
+    return { ...earlier, reused: true };
   }
   // serial: 테스트 파일을 하나씩 돌린다. 랜딩 에이전트가 쓴다 (git을 띄우는 gitflow 테스트가 병렬 부하에서 시간 초과되지 않게).
   // gitflow를 돌리지 않으면 병렬로 둔다.
   const slow = plan.kind === 'all' || plan.names.includes('gitflow');
   const testArgs = [...(plan.kind === 'all' ? ['test'] : ['run', 'test:only', ...plan.names]), ...(serial && slow ? ['--', '--no-file-parallelism'] : [])];
   log(`테스트: npm ${testArgs.join(' ')}`);
-  if (runner(testArgs, ctx.top) !== 0) fail('테스트가 실패했습니다');
+  // 걸린 시간은 기록에 남긴다 (랜딩 기록 M25). 실패도 TaskError에 실어 보낸다
+  const took = {};
+  const timed = (key, args, message) => {
+    const began = Date.now();
+    const status = runner(args, ctx.top);
+    took[key] = Date.now() - began;
+    if (status !== 0) {
+      const error = new TaskError(message);
+      error.took = took;
+      error.plan = plan;
+      throw error;
+    }
+  };
+  timed('tests', testArgs, '테스트가 실패했습니다');
   // 문서(.md)만 바꿨으면 빌드에 들어가는 것이 없어 빌드를 건너뛴다
   if (files.every((file) => file.endsWith('.md'))) log('빌드: 문서만 바뀌어 건너뜁니다');
   else {
     log('빌드: npm run build');
-    if (runner(['run', 'build'], ctx.top) !== 0) fail('빌드가 실패했습니다');
+    timed('build', ['run', 'build'], '빌드가 실패했습니다');
   }
   for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) {
     log(`알림: ${folder}(${id})를 바꿨는데 src/content/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/content/home.md "미리 보기 최신화")`);
   }
-  const record = { branch: ctx.branch, head, main: base, files, plan, at: now };
+  const record = { branch: ctx.branch, head, main: base, files, plan, took, at: now };
   writeCheck(ctx.dir, ctx.branch, record);
   log(`통과: ${record.head.slice(0, 7)} (main ${base.slice(0, 7)} 위)`);
   return record;
@@ -397,7 +411,7 @@ function portOpen(port, host) {
  * 병합 커밋은 원래 폴더의 작업 파일 없이 만든다(merge-tree, commit-tree, M23). push한 뒤 원래 폴더 main은 맞춰 보기만 한다.
  * 통과한 check가 지금 HEAD와 지금 origin/main 위의 것이어야 한다. origin/main이 움직였거나 push가 밀렸으면 MainMovedError (에이전트가 다시 한다).
  */
-export function mergeAndPush(ctx, log = console.log, { fetchMaxAgeMs = 0 } = {}) {
+export function mergeAndPush(ctx, log = console.log, { fetchMaxAgeMs = 0, runs = [], step = () => {} } = {}) {
   // 에이전트는 방금 받았으면 다시 받지 않는다 (FETCH_REUSE_MS). 그사이 움직였으면 push가 밀려 알 수 있다
   fetchOrigin(ctx.mainRoot, { maxAgeMs: fetchMaxAgeMs });
   const tip = landingBase(ctx.mainRoot);
@@ -413,7 +427,10 @@ export function mergeAndPush(ctx, log = console.log, { fetchMaxAgeMs = 0 } = {})
     if (error.status !== 1) throw error;
     fail('main과 부딪힙니다. npm run task:sync로 이 워크트리에서 풀고 check를 다시');
   }
+  // 앞선 랜딩들의 기록을 이 병합 커밋에 함께 싣는다 (랜딩 기록 M25)
+  tree = treeWithRuns(ctx.mainRoot, tree, runs.map((run) => run.entry));
   const merge = git(['commit-tree', tree, '-p', tip, '-p', head, '-m', `Merge branch '${ctx.branch}'`], ctx.mainRoot);
+  step('push', { runs: runs.length });
   if (hasOrigin(ctx.mainRoot)) {
     try {
       git(['push', '--quiet', 'origin', `${merge}:refs/heads/main`], ctx.mainRoot, { env: LAND_ENV });
@@ -433,6 +450,7 @@ export function mergeAndPush(ctx, log = console.log, { fetchMaxAgeMs = 0 } = {})
       fail(`원래 폴더 main을 병합 커밋으로 옮기지 못했습니다. 사용자에게 알리고 멈춥니다: ${error.message.split('\n')[0]}`);
     }
   }
+  dropRuns(ctx.dir, runs.map((run) => run.name));
   return merge;
 }
 

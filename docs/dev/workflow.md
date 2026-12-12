@@ -95,7 +95,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | `blocked` | 워크트리 없음·커밋 안 한 변경·원래 폴더 문제, main이 세 번 내리 움직임 등 | "사용자에게 알린다"면 알리기. main이 움직여서면 조금 뒤 다시 넣기. 미리 보기 서버 때문에 정리가 미뤄지면 `preview_stop` 뒤 다시 |
 | `error` | 예상 못 한 예외 | 사용자에게 알리기 |
 
-결과는 브랜치마다 `results/`에 덮어쓰고, 실패를 나중에 모아 보도록 `land.log`에 한 줄씩 쌓는다 (`landLogLine`: 브랜치, 결과, `retries`, `took`, 충돌 파일, 메시지 첫 줄). `took=wait:…,fetch:…,rebase:…,check:…,push:…,total:…`는 단계마다 걸린 초다 (`stepTimer`). 랜딩이 늦으면 먼저 이것을 본다: 보통 `check`가 거의 다이고, `tools/git`을 고친 브랜치는 gitflow 테스트를 파일 하나씩 돌려(M16) 4~5분 걸린다.
+단계별 기록은 형상의 `logs/landing/`에 쌓인다 (M25, [internals.md](workflow/internals.md) "랜딩 기록"). 결과는 브랜치마다 `results/`에 덮어쓰고, 실패를 나중에 모아 보도록 `land.log`에 한 줄씩 쌓는다 (`landLogLine`: 브랜치, 결과, `retries`, `took`, 충돌 파일, 메시지 첫 줄). `took=wait:…,fetch:…,rebase:…,check:…,push:…,total:…`는 단계마다 걸린 초다 (`stepTimer`). 랜딩이 늦으면 먼저 이것을 본다: 보통 `check`가 거의 다이고, `tools/git`을 고친 브랜치는 gitflow 테스트를 파일 하나씩 돌려(M16) 4~5분 걸린다.
 
 배포 뒤 확인은 두지 않는다 (M19). `task:status`는 main의 가장 새 배포 결론을, `task:start`는 그것이 실패일 때 알린다 (`latestDeploy`, `gh run list`. `gh`가 없거나 원격이 GitHub이 아니면 건너뛴다).
 
@@ -142,6 +142,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 
 | M22 | 값 파일(`tuning.json`·`layout.json`)만 고칠 때는 워크트리 없이 원래 폴더 서버에서 저장하고 편집기의 **main에 반영**으로 넣는다 (`tools/tuning/publish.mjs`). 랜딩 잠금 안에서 그 파일만 origin/main 위에 커밋해 push하고, 원래 폴더 작업 파일은 건드리지 않는다. 테스트·빌드 대신 JSON 꼴만 본다(배포 워크플로가 전체 테스트를 돈다). 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에 고친다. 편집기를 연 뒤 같은 파일이 다른 곳에서 바뀌었으면 덮지 않는다. 반영 안 한 값 파일이 들어올 main과 겹치면 에이전트의 빨리 감기가 멈춘다. 테스트는 값 숫자를 박아 두지 않는다 (2026-12-12 사용자 요청: 값만 고치는데 워크트리가 쌓이고 테스트가 막았다) |
 
+| M25 | 랜딩마다 단계별 기록(대기, 미리 check, fetch·sync·rebase·check·merge·push의 걸린 시간과 한 일, 결과)을 `logs/landing/<YYYY-MM>.jsonl`로 형상에 쌓는다. 따로 커밋하지 않고 다음 랜딩의 병합 커밋에 싣는다 ([internals.md](workflow/internals.md) "랜딩 기록". 2026-12-12 사용자 요청: 랜딩 최적화를 위해 먼저 단계별 자료를 모으고 형상에 포함한다) |
 | M24 | check는 enqueue하는 세션이 잠금 밖에서 미리 돌리고, 에이전트는 그 기록을 rebase 뒤로 이어 써 잠금 안에서는 rebase·병합·push만 한다. 그사이 main이 브랜치와 닿는 곳을 바꿨으면 다시 돌린다. 놓치는 것은 배포 워크플로의 전체 테스트가 막는다 (2026-12-12 사용자 요청 "랜딩 큐가 10배쯤 빨라지면": 에이전트가 브랜치마다 잠금을 쥔 채 테스트를 다시 돌려 뒤 차례가 그만큼 기다렸다. 잠금 안 시간이 check 시간(1~5분)에서 10~20초로 준다) |
 | M23 | 랜딩의 기준은 origin/main이고, 병합 커밋은 원래 폴더 밖에서(`merge-tree`·`commit-tree`) 만들어 push한다. 원래 폴더 main은 맞춰 보기만 하고 안 되면 뒤처진 채 둔다. 훅은 받아 온 origin/main으로 빨리 감기(`git pull`)를 누구에게나 둔다. 랜딩마다 단계별 걸린 시간을 `land.log`에 남긴다 (2026-12-12. 훅이 빨리 감기를 막으면 git이 작업 파일·색인을 이미 바꾼 뒤라 main만 옛 커밋에 남는 반쪽 상태가 생겼고, 원래 폴더의 사용자 변경이 다른 세션의 랜딩을 막았다) |
 M20(클라우드 세션 PR)은 [cloud.md](cloud.md)에 있다.

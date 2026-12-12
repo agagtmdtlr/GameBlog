@@ -51,6 +51,12 @@ describe('checkCarries (M24)', () => {
     expect(checkCarries(snake, ['tools/git/agent.mjs'], folders)).toBe(true);
     expect(checkCarries(['src/lib/x.ts'], ['docs/x.md'], folders)).toBe(true);
   });
+  it('랜딩 기록 파일(M25)은 어디에도 닿지 않는다', () => {
+    expect(areaOf('logs/landing/2026-12.jsonl', folders)).toBe('log');
+    expect(checkCarries(snake, ['logs/landing/2026-12.jsonl'], folders)).toBe(true);
+    expect(checkCarries(['src/lib/x.ts'], ['logs/landing/2026-12.jsonl'], folders)).toBe(true);
+    expect(testPlan(['logs/landing/2026-12.jsonl'], folders)).toEqual({ kind: 'none' });
+  });
   it('같은 자리를 바꿨거나 함께 쓰는 코드가 끼면 다시 돌린다', () => {
     expect(checkCarries(snake, ['src/content/snake/b.ts'], folders)).toBe(false);
     expect(checkCarries(['docs/a.md'], ['docs/b.md'], folders)).toBe(false);

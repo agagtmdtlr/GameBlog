@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { MAIN_MOVED_TRIES, additionsOnly, enqueueTask, landLogLine, stepTimer } from './agent.mjs';
+import { MAIN_MOVED_TRIES, additionsOnly, enqueueTask, landLogLine } from './agent.mjs';
+import { pendingRuns, runLogFile } from './runLog.mjs';
 import { LAND_QUEUE, readQueue, readResult, stateDir, tryLock } from './state.mjs';
 import { checkTask, startTask } from './task.mjs';
 
@@ -79,22 +80,10 @@ describe('land.log 한 줄', () => {
   });
 });
 
-describe('단계 시간 기록', () => {
-  it('단계마다 걸린 시간을 모아 land.log 한 줄에 초로 적는다', () => {
-    let t = 0;
-    const timer = stepTimer(() => t);
-    timer.start('fetch, main 따라잡기');
-    t = 2_000;
-    timer.start('main(abc1234) 위로 rebase');
-    t = 3_000;
-    timer.start('check (바뀐 곳 테스트, build)');
-    t = 243_000;
-    timer.start('main에 병합, push');
-    t = 245_000;
-    const timings = timer.done();
-    expect(timings).toEqual({ fetch: 2_000, rebase: 1_000, check: 240_000, push: 2_000, total: 245_000 });
-    expect(landLogLine({ branch: 'fix/x', status: 'landed', message: 'ok', timings: { wait: 30_000, ...timings } })).toBe(
-      'fix/x landed took=wait:30s,fetch:2s,rebase:1s,check:240s,push:2s,total:245s ok',
+describe('land.log 시간 칸', () => {
+  it('단계별 걸린 시간을 초로 적는다', () => {
+    expect(landLogLine({ branch: 'fix/x', status: 'landed', message: 'ok', timings: { wait: 30_000, fetch: 2_000, check: 240_000, total: 245_000 } })).toBe(
+      'fix/x landed took=wait:30s,fetch:2s,check:240s,total:245s ok',
     );
   });
 });
@@ -259,5 +248,43 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     expect(tests).toBe(MAIN_MOVED_TRIES + 1);
     expect(originLog()[0]).toBe(`Cloud PR ${pushes}`);
     expect(existsSync(p)).toBe(true);
+  });
+
+  it('랜딩마다 단계 기록을 남기고, 다음 랜딩의 병합 커밋에 실어 push한다 (M25)', async () => {
+    const dir = stateDir(mainRoot);
+    // 앞 테스트들의 기록은 이미 실렸거나 기다리는 중이다: 한 번 반영해 비운다
+    const r = start('feature/pond-r');
+    commit(r, 'src/content/pond/r.ts', 'r\n');
+    expect(await enqueue(r)).toMatchObject({ status: 'landed' });
+    const mine = pendingRuns(dir);
+    expect(mine).toHaveLength(1);
+    const entry = mine[0].entry;
+    expect(entry).toMatchObject({ v: 1, branch: 'feature/pond-r', status: 'landed', retries: 0, precheck: { mode: 'ran', plan: 'pond' } });
+    expect(entry.steps.map((item) => item.step)).toEqual(['fetch', 'sync', 'rebase', 'check', 'merge', 'push']);
+    expect(entry.steps.find((item) => item.step === 'check')).toMatchObject({ mode: 'reused', attempt: 1 });
+    expect(entry.steps.every((item) => Number.isInteger(item.ms) && item.ms >= 0)).toBe(true);
+
+    const s = start('feature/meadow-s');
+    commit(s, 'src/content/meadow/s.ts', 's\n');
+    expect(await enqueue(s)).toMatchObject({ status: 'landed' });
+    // r의 기록은 s의 병합 커밋에 실렸고, s의 기록이 다음을 기다린다
+    const file = runLogFile(Date.parse(entry.ended));
+    const lines = git(['show', `origin/main:${file}`]).split('\n').map((line) => JSON.parse(line));
+    expect(lines.at(-1)).toMatchObject({ id: entry.id, branch: 'feature/pond-r' });
+    expect(git(['diff', '--name-only', 'origin/main^1', 'origin/main'])).toContain(file);
+    expect(pendingRuns(dir).map((item) => item.entry.branch)).toEqual(['feature/meadow-s']);
+  });
+
+  it('미리 check가 실패해도 기록을 남긴다', async () => {
+    const dir = stateDir(mainRoot);
+    const t = start('fix/lib-t');
+    commit(t, 'src/lib/t.ts', 't\n');
+    runnerStatus = (args) => (args.includes('test:only') ? 1 : 0);
+    const before = pendingRuns(dir).length;
+    expect(await enqueue(t)).toMatchObject({ status: 'check-failed' });
+    const last = pendingRuns(dir).at(-1).entry;
+    expect(pendingRuns(dir)).toHaveLength(before + 1);
+    expect(last).toMatchObject({ branch: 'fix/lib-t', status: 'check-failed', queued: null, steps: [], precheck: { mode: 'ran', failed: true, plan: 'shared' } });
+    expect(last.precheck.tests).toBeGreaterThanOrEqual(0);
   });
 });
