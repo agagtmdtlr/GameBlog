@@ -1,8 +1,8 @@
 {
   "version": 1,
   "camera": {
-    "fovY": 26,
-    "position": [0.54, -8.106, 16.202],
+    "fovY": 21.5,
+    "position": [-1.027, -6.106, 11.927],
     "target": [0.54, 1.575, 1.295]
   },
   "objects": [
@@ -16,7 +16,7 @@
       "id": "magazine",
       "kind": "magazine",
       "space": "desk",
-      "transform": [-2.2, -1.6, 0.4, 1]
+      "transform": [-6.0849, 1.4626, 0.4, 1]
     },
     {
       "id": "keyboard",
@@ -28,31 +28,31 @@
       "id": "mouse",
       "kind": "mouse",
       "space": "desk",
-      "transform": [4.4, -0.25, -0.18, 1]
+      "transform": [4.2863, 1.3221, -0.18, 1]
     },
     {
       "id": "discs",
       "kind": "discs",
       "space": "desk",
-      "transform": [-4.3, -0.9, 0, 1]
+      "transform": [-6.2425, -1.2469, 0, 1]
     },
     {
       "id": "earphones",
       "kind": "earphones",
       "space": "desk",
-      "transform": [1.4, -0.9, -0.5, 1]
+      "transform": [-5.7151, 4.0224, -0.5, 1]
     },
     {
       "id": "clock",
       "kind": "clock",
       "space": "desk",
-      "transform": [3.5, -1.9, -0.35, 0.9]
+      "transform": [1.3227, 1.9592, -0.35, 0.9]
     },
     {
       "id": "glass",
       "kind": "glass",
       "space": "desk",
-      "transform": [3.3, 0.2, 0.3, 0.9]
+      "transform": [-5.0835, 2.9272, 0.3, 0.9]
     },
     {
       "id": "deskMat",
@@ -70,25 +70,25 @@
       "id": "monitor",
       "kind": "monitor",
       "space": "desk",
-      "transform": [1.6, 1.2, -0.18, 1]
+      "transform": [3.8051, 2.8744, -0.18, 1]
     },
     {
       "id": "monitor2",
       "kind": "monitor",
       "space": "desk",
-      "transform": [-4.2, 3.2, 0.5, 1]
+      "transform": [-0.9608, 3.2574, 0.0573, 1]
     },
     {
       "id": "speakerLeft",
       "kind": "speaker",
       "space": "desk",
-      "transform": [-1.2, 2.5, 0.15, 1]
+      "transform": [-4.1073, 3.1008, 0.15, 1]
     },
     {
       "id": "speakerRight",
       "kind": "speaker",
       "space": "desk",
-      "transform": [4.6, 1.3, -0.45, 1]
+      "transform": [6.8599, 2.5982, -0.45, 1]
     }
   ]
 }
