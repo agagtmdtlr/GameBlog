@@ -131,7 +131,8 @@ export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = ()
     const path = (req.url ?? '').split('?')[0];
     if (![SAVE_PATH, INFO_PATH, PENDING_PATH, PUBLISH_PATH].includes(path)) return next();
     if (!isLocalRequest(req.headers)) return send(res, 403, { error: '로컬 페이지의 요청만 받는다' });
-    const onMain = branchOf() === 'main';
+    // 브랜치는 반영 단추에 쓰는 경로에서만 본다 (저장은 끄는 동안에도 잇달아 오므로 이 일을 하지 않는다)
+    const onMain = path === SAVE_PATH ? false : branchOf() === 'main';
     if (path === INFO_PATH || path === PENDING_PATH) {
       if (req.method !== 'GET') return send(res, 405, { error: 'GET만 받는다' });
       // publish: 원래 폴더(main) 서버라 편집기가 반영 단추를 보인다

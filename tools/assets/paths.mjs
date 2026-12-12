@@ -1,5 +1,6 @@
 // 저장소·브랜치·리소스 폴더의 위치. cli.mjs, r2.mjs, vitePlugin.mjs가 함께 쓴다.
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,8 +24,43 @@ export function mainCheckoutRoot(root = REPO_ROOT) {
   }
 }
 
-/** 지금 브랜치 이름. 브랜치가 아니면 'HEAD', git이 없으면 null */
+/**
+ * `HEAD` 파일을 바로 읽은 브랜치 이름 (git을 띄우지 않는다). 브랜치가 아니면 'HEAD'.
+ * 폴더를 위로 올라가며 `.git`(폴더, 워크트리는 `gitdir:` 파일)을 찾는다. 찾지 못하거나 모르는 꼴이면 undefined
+ */
+export function headBranch(root = REPO_ROOT) {
+  try {
+    let dir = resolve(root);
+    for (;;) {
+      const dotGit = join(dir, '.git');
+      if (existsSync(dotGit)) {
+        let gitDir = dotGit;
+        if (statSync(dotGit).isFile()) {
+          const pointer = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(dotGit, 'utf8'));
+          if (!pointer) return undefined;
+          gitDir = resolve(dir, pointer[1]);
+        }
+        const head = readFileSync(join(gitDir, 'HEAD'), 'utf8').trim();
+        const ref = /^ref:\s*refs\/heads\/(.+)$/.exec(head);
+        if (ref) return ref[1];
+        return /^[0-9a-f]{40,64}$/.test(head) ? 'HEAD' : undefined;
+      }
+      const parent = dirname(dir);
+      if (parent === dir) return undefined;
+      dir = parent;
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 지금 브랜치 이름. 브랜치가 아니면 'HEAD', git이 없으면 null.
+ * 개발 서버가 요청마다 부르므로 `HEAD` 파일을 먼저 읽는다 (git을 띄우면 Windows에서 0.1초 넘게 서버가 멈춘다, docs/tools/editor.md "함정·한계").
+ */
 export function currentBranch(root = REPO_ROOT) {
+  const fast = headBranch(root);
+  if (fast !== undefined) return fast;
   try {
     // 커밋이 아직 없는 브랜치도 이름이 나온다.
     return git(['symbolic-ref', '--short', '-q', 'HEAD'], root);

@@ -156,6 +156,16 @@ describe('튜닝 저장 미들웨어', () => {
     expect(JSON.parse(readFileSync(join(root, file), 'utf8'))).toEqual({ grass: { saturation: 0.1 } });
   });
 
+  it('저장은 브랜치를 묻지 않는다 (끄는 동안 잇달아 와도 git을 띄우지 않게)', async () => {
+    let asked = 0;
+    const counting = createTuningMiddleware(root, () => {}, { branchOf: () => (asked++, 'feature/x') });
+    const file = 'src/content/meadow/tuning.json';
+    expect((await call(counting, { headers: json, body: JSON.stringify({ file, values: { grass: { saturation: 0.2 } } }) })).status).toBe(200);
+    expect(asked).toBe(0);
+    await call(counting, { method: 'GET', url: '/__tuning/info' });
+    expect(asked).toBe(1);
+  });
+
   it('info는 작업 폴더와 반영 단추를 쓸지(원래 폴더 main) 알려 준다', async () => {
     const result = await call(middleware, { method: 'GET', url: '/__tuning/info' });
     expect(result).toEqual({ status: 200, body: { root, publish: false } });
