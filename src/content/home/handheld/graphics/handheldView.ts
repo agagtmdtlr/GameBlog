@@ -118,7 +118,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   let lastTime = 0;
   const focusOffset = new Vector3();
   const viewDirection = new Vector3();
-  /** 틀이 숨었으면(세로 화면, 2026-12-10) 그리지 않는다. 다시 보이면 `resize`가 다시 그린다 */
+  /** 틀이 숨었으면(크기 0) 그리지 않는다. 다시 보이면 `resize`가 다시 그린다 */
   const hidden = () => !container.clientWidth || !container.clientHeight;
   const tick = (now: number) => {
     if (hidden()) {
@@ -154,7 +154,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
 
   // 스크린 패스: 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청) →
   // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 값은 `../tuning.json`에 있다.
-  // 책상 위 시계의 숫자 창은 초점 구간 밖(세로 화면에서는 게임기 앞 책상)이어도 읽히게 선명하게 둔다.
+  // 책상 위 시계의 숫자 창은 초점 구간 밖이어도 읽히게 선명하게 둔다.
   const screenPasses = createHandheldScreenPasses(
     scene,
     table,
@@ -218,20 +218,13 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   };
   const onWindowPointer = (event: PointerEvent) => {
     if (reduceMotion || !event.isPrimary) return;
-    // 손가락은 닿아 있는 동안만 따라간다 (뗀 뒤에는 정면으로 돌아온다)
-    if (event.pointerType === 'touch' && event.type === 'pointermove' && event.pressure === 0) return;
     const rect = container.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     aimAt(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1));
   };
-  const onWindowPointerEnd = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') aimAt(0, 0);
-  };
   const onPageLeave = () => aimAt(0, 0);
   window.addEventListener('pointermove', onWindowPointer);
   window.addEventListener('pointerdown', onWindowPointer);
-  window.addEventListener('pointerup', onWindowPointerEnd);
-  window.addEventListener('pointercancel', onWindowPointerEnd);
   document.documentElement.addEventListener('mouseleave', onPageLeave);
   window.addEventListener('blur', onPageLeave);
   /** 햇빛 깊이 그림을 맞출 때 쓰는 넓은 카메라 (흔들려도 가장자리 그림자가 잘리지 않게) */
@@ -466,8 +459,6 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       observer.disconnect();
       window.removeEventListener('pointermove', onWindowPointer);
       window.removeEventListener('pointerdown', onWindowPointer);
-      window.removeEventListener('pointerup', onWindowPointerEnd);
-      window.removeEventListener('pointercancel', onWindowPointerEnd);
       document.documentElement.removeEventListener('mouseleave', onPageLeave);
       window.removeEventListener('blur', onPageLeave);
       stopFollowing();

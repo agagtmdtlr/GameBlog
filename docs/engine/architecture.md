@@ -58,7 +58,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 - **프레임:** rAF마다 `ContentLoop.advance`(아래 차례) 뒤, `render`가 있으면 `resizeToDisplay` → `render(alpha)` → `Renderer.render(view, aspect)`, 없으면 `draw?()`. 공용 프로파일러가 프레임·GPU 시간을 잰다 ([lib/profiler.md](../lib/profiler.md)).
 - `App.load(definition)`: 지금 콘텐츠의 `dispose?()` → 정리 목록(`ctx.own`) 끊기 → `Renderer.resetContent()`(층·후처리·하늘 상자 지움) → 플레이 중이면 멈춤 → 고정 간격 기본값 → 새 콘텐츠 `create`. 렌더러는 그대로 쓴다 (`definition.graphics`는 처음 것만 읽는다). 놀이 상태는 처음 시작한 뒤로 `ready`로 돌아가지 않는다.
 - 개발 서버에서는 `window.__content`에 콘텐츠의 `debug`와 `id`, `app`, `input`, `session`, `gl`, `getState`를 둔다. 다시 올리기: `__content.app.load(await (await import('/src/content/index.ts')).loadContent('meadow'))`.
-- 조작 방식(키 배치, 포인터 잠금, 조이스틱)과 시작·멈춤 화면은 모른다 (결정 R4).
+- 조작 방식(키 배치, 포인터 잠금)과 시작·멈춤 화면은 모른다 (결정 R4).
 
 ## 실행 틀과 콘텐츠의 약속
 
@@ -93,8 +93,8 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 
 | 모듈 | 파일 | 하는 일 |
 |---|---|---|
-| 걷기·나는 조작 | `runtime/controls/walkFly.ts`(읽기, DOM 없음), `walkFlyControls.ts` | 원시 입력을 `Controls`로. 포인터 잠금, 터치 조이스틱 그리기 ([input.md](input.md)) |
-| 시작·멈춤 화면 | `runtime/ui/playScreen.ts` (`PlayScreen`, 글 `WALK_SCREEN_TEXT`) | 놀이 상태마다 `#screen` 카드 글·단추, 일시 정지 버튼, Esc 멈춤. "메인으로"(`#screen-home`)도 이 카드에 있다 |
+| 걷기·나는 조작 | `runtime/controls/walkFly.ts`(읽기, DOM 없음), `walkFlyControls.ts` | 원시 입력을 `Controls`로. 포인터 잠금 ([input.md](input.md)) |
+| 시작·멈춤 화면 | `runtime/ui/playScreen.ts` (`PlayScreen`, 글 `WALK_SCREEN_TEXT`) | 놀이 상태마다 `#screen` 카드 글·단추, Esc 멈춤. "메인으로"(`#screen-home`)도 이 카드에 있다 |
 | 나는 카메라 | `lib/camera/flyCamera.ts` (`FlyCamera`) | 중력 없는 1인칭 비행 (위쪽 +Y). `spheres`·`holo`·`sponza` |
 | 캐릭터 몸·걸음, 텔레비전 모양 | `lib/character/`, `lib/tv/` | 초원이 플레이어 몸(`Player`)과 하늘 텔레비전에 쓴다 ([lib/character.md](../lib/character.md)) |
 | 수학·충돌 | `lib/math/`, `lib/physics/collision.ts` | 벡터·사원수·행렬, 씨앗 난수(`createRandom`), 구·상자·캡슐·땅 충돌 |
@@ -175,5 +175,5 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 
 ## 남은 일
 
-- **실제 GPU·기기 확인:** 씬 넷(Sponza 모델 포함)은 실행 틀 개편 뒤 클라우드 헤드리스 브라우저로만 봤다. 실제 GPU에서 한 번 보고, 포인터 잠금과 휴대폰 조이스틱 조작감도 본다.
+- **실제 GPU·기기 확인:** 씬 넷(Sponza 모델 포함)은 실행 틀 개편 뒤 클라우드 헤드리스 브라우저로만 봤다. 실제 GPU에서 한 번 보고, 포인터 잠금 조작감도 본다.
 - **새 놀이:** 누르기·칸 꺾기 같은 놀이는 콘텐츠 하나로 더하고 필요한 조작 모듈을 그때 만든다 (칸 꺾기는 `492373c`의 뱀·2048 참고).
