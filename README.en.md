@@ -97,7 +97,7 @@ Tools that attach only to the dev server: you adjust values while watching the s
 | `npm run layout` | Object position, rotation and scale, main camera framing (separate app window showing the 4:3 main page frame, 16:9 and 16:10 side by side) | Automatically after 0.5 s → `layout.json` (shows the last save time instead of a save button) |
 
 - Run without a name to pick which content to open from a numbered menu. Give a name to open it directly, e.g. `npm run edit -- meadow`.
-- One click: run `npm run launch:shortcut` once to put a `GameBlog 편집` shortcut on the desktop and in the Start menu. Double-click it to pick the editor or the layout app by number; closing the window also stops the server.
+- One click: run `npm run launch:shortcut` once to put a `GameBlog 편집` shortcut on the desktop and in the Start menu. Double-click it to open the home page's shader editor with no questions; switch to the layout app with the editor's **배치 앱으로** button. Closing the window also stops the server.
 - **Changing values only:** save on the main checkout's (`main`) server, with no worktree, then press **main에 반영** (publish to main) at the bottom of the editor. Under the landing lock it commits just those value files (`tuning.json`, `layout.json`) on top of the latest `origin/main` and pushes, without touching the main checkout's working files. For a content's values it also bumps that entry's `updated` in `contents.json` in the same commit. Tests and the build are left to the deploy workflow.
 - **Changing code as well:** open a task worktree's server with `--topic <topic>`, e.g. `npm run edit -- meadow --topic <topic>`, and commit the saved files like any other change so they land through the merge queue.
 

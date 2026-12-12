@@ -1,10 +1,13 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SHORTCUT_NAME, TOOL_CHOICES, shortcutSpec } from './launch.mjs';
+import { SHORTCUT_NAME, launchArgs, shortcutSpec } from './launch.mjs';
 
 describe('편집 환경 원클릭 실행기', () => {
-  it('셰이더 편집기를 먼저(Enter), 배치 앱을 다음에 묻는다', () => {
-    expect(TOOL_CHOICES.map((choice) => choice.kind)).toEqual(['edit', 'layout']);
+  it('묻지 않고 메인 페이지를 연다. 이름을 주면 그 콘텐츠', () => {
+    expect(launchArgs([])).toEqual(['home']);
+    expect(launchArgs(['--no-open'])).toEqual(['home', '--no-open']);
+    expect(launchArgs(['--topic', 'grass'])).toEqual(['home', '--topic', 'grass']);
+    expect(launchArgs(['meadow'])).toEqual(['meadow']);
   });
 
   it('바로가기는 원래 폴더에서 node로 launch.mjs를 부른다', () => {

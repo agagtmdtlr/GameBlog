@@ -1,6 +1,7 @@
 // 편집 환경 원클릭 실행기: npm run launch (바탕화면·시작 메뉴 바로가기 `GameBlog 편집`이 이것을 부른다)
 // (docs/dev/environments.md "원클릭 실행")
-// ① 셰이더 편집기 / 배치 조정 앱을 번호로 고르고, 그다음은 `npm run edit`·`layout`의 번호 메뉴(`menu.mjs`)를 그대로 묻는다.
+// 묻지 않고 메인 페이지의 셰이더 편집기를 바로 연다 (2026-12-12 사용자 요청 "질문 없이 바로").
+// 배치 앱은 편집기의 **배치 앱으로**, 다른 콘텐츠는 화면에서 옮겨 가 ⚙로 연다. `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠.
 // 바로가기 창에서 돌기 때문에, 멈출 일이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않게 한다.
 // `--shortcut`: 바탕화면과 시작 메뉴에 바로가기를 만든다 (Windows만, 원래 폴더의 이 파일을 node로 부른다).
 import { execFileSync } from 'node:child_process';
@@ -8,19 +9,17 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TaskError, context } from '../git/task.mjs';
-import { EditError, editTask } from './edit.mjs';
-import { layoutTask } from './layout.mjs';
-import { askChoice } from './menu.mjs';
+import { EditError, HOME_ID, editTask } from './edit.mjs';
 import { SlotError } from './slot.mjs';
 
 /** 바로가기 이름 (파일 이름은 `<이름>.lnk`) */
 export const SHORTCUT_NAME = 'GameBlog 편집';
 
-/** 처음 묻는 것: 무엇을 열까 (Enter = 셰이더 편집기) */
-export const TOOL_CHOICES = [
-  { label: '셰이더 편집기   셰이더·후처리·재질 값 → tuning.json', kind: 'edit' },
-  { label: '배치 조정 앱    오브젝트 자리·카메라 구도 → layout.json', kind: 'layout' },
-];
+/** 편집기 인자: 콘텐츠 이름을 안 줬으면 메인 페이지를 넣어 메뉴를 묻지 않게 한다 */
+export function launchArgs(argv) {
+  const named = argv.some((arg, i) => !arg.startsWith('--') && argv[i - 1] !== '--topic');
+  return named ? argv : [HOME_ID, ...argv];
+}
 
 /** 바로가기가 부를 명령: 원래 폴더에서 `node tools/dev/launch.mjs` */
 export function shortcutSpec(mainRoot, node = process.execPath) {
@@ -74,8 +73,7 @@ export async function launch({ argv = [] } = {}) {
     return;
   }
   process.title = SHORTCUT_NAME;
-  const tool = await askChoice('무엇을 열까요?', TOOL_CHOICES);
-  await (tool.kind === 'layout' ? layoutTask({ argv }) : editTask({ argv }));
+  await editTask({ argv: launchArgs(argv) });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
