@@ -37,22 +37,21 @@ export function holoEnvironment(): Environment {
 }
 
 class HoloContent implements ContentInstance {
-  private readonly playScreen: PlayScreen;
   private readonly controls: WalkFlyControls;
   private readonly camera = new FlyCamera([0, 0, FIELD_TUNED.field.halfSize + 40]);
   private readonly look = new HoloLook();
   private readonly spheres: SphereLayer;
   private readonly shapes: ShapeLayer;
   private readonly passes = new ScreenPassList(standalonePassFactories(TUNED), false);
-  private readonly stopWatching: () => void;
   private time = 0;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
     const graphics = ctx.graphics;
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
-    this.playScreen = new PlayScreen(ctx.session);
-    this.controls = new WalkFlyControls(ctx);
+    ctx.own(new PlayScreen(ctx.session));
+    this.controls = ctx.own(new WalkFlyControls(ctx));
+    ctx.own(this.passes);
     graphics.setSkybox(null);
     const { spheres, shapes } = splitField(buildSphereField(fieldSpec()));
     this.spheres = new SphereLayer(spheres, graphics.canvas, this.look);
@@ -66,15 +65,8 @@ class HoloContent implements ContentInstance {
       return this.passes.update(names);
     };
     graphics.setScreenPasses(chain());
-    this.stopWatching = HOLO_TUNING.onChange(() => graphics.setScreenPasses(chain()), 'post', 'chain');
+    ctx.own(HOLO_TUNING.onChange(() => graphics.setScreenPasses(chain()), 'post', 'chain'));
     this.debug = { camera: this.camera, spheres: this.spheres, shapes: this.shapes };
-  }
-
-  dispose(): void {
-    this.stopWatching();
-    this.passes.dispose();
-    this.controls.dispose();
-    this.playScreen.dispose();
   }
 
   beforeStep(): void {
