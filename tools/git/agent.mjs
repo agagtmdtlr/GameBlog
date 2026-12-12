@@ -21,6 +21,7 @@ import {
   LAND_QUEUE, appendLog, branchOf, git, leaveQueue, readQueue, readResult, readTasks, removeResult, takeTicket, topicOf,
   readCheck, touchLock, tryGit, tryLock, worktreesHome, writeCheck, writeResult,
 } from './state.mjs';
+import { keepRun, pendingRuns, runEntry, runRecorder } from './runLog.mjs';
 import { checkCarries } from './scope.mjs';
 import {
   FETCH_REUSE_MS, MainMovedError, TaskError, changedFiles, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor, landingBase,
@@ -31,6 +32,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 /** main이 움직여 다시 하는 횟수의 끝 (처음 것 포함) */
 export const MAIN_MOVED_TRIES = 3;
 const short = (sha) => (sha ? sha.slice(0, 7) : '-');
+const runId = () => Math.random().toString(36).slice(2, 10);
 
 // ---------- rebase와 충돌 ----------
 
@@ -137,7 +139,7 @@ export function rebaseBranch(top, main) {
 
 /** 대기열의 브랜치 하나를 반영한다. 결과 { branch, status, message, … }. status: landed | already | conflict | check-failed | blocked */
 async function landBranch(branch, options) {
-  const { mainRoot, dir, log, step, now } = options;
+  const { mainRoot, dir, log, step, note, now } = options;
   const result = (status, message, extra = {}) => ({ branch, status, message, at: now(), ...extra });
   const top = readTasks(dir)[branch]?.path ?? join(worktreesHome(mainRoot), topicOf(branch));
   if (!existsSync(top)) return result('blocked', `워크트리가 없습니다: ${top}`);
@@ -149,37 +151,44 @@ async function landBranch(branch, options) {
 
   for (let attempt = 1; ; attempt++) {
     const retries = attempt - 1;
-    step('fetch, main 따라잡기');
+    step('fetch', 'fetch', { attempt });
     // 시도마다 새로 받고, 그 시도의 check·병합은 이것을 쓴다. 기준은 origin/main이고, 원래 폴더 main은 맞춰 보기만 한다 (M23)
     fetchOrigin(mainRoot);
-    syncMainFolder(mainRoot, log);
+    step('sync', '원래 폴더 main 맞추기', { attempt });
+    note({ ok: syncMainFolder(mainRoot, log) });
     const tip = landingBase(mainRoot);
     if (isAncestor(revParse('HEAD', top), tip, mainRoot)) return result('already', '이미 main에 들어 있습니다');
 
-    step(`main(${short(tip)}) 위로 rebase`);
+    step('rebase', `main(${short(tip)}) 위로 rebase`, { attempt, base: short(tip) });
     const before = revParse('HEAD', top);
     const rebase = rebaseBranch(top, tip);
+    note({ conflict: Boolean(rebase.conflict), resolved: rebase.resolved?.length ?? 0 });
     if (rebase.conflict) {
       return result('conflict', `main과 부딪혀 rebase를 되돌렸습니다 (브랜치는 그대로). 이 워크트리에서 npm run task:sync로 풀고 다시 enqueue\n${rebase.conflict.summary}`, { files: rebase.conflict.files, retries });
     }
     if (rebase.resolved.length > 0) log(`[${branch}] 덧붙이기끼리 부딪힌 문서를 양쪽 다 살려 풀었습니다: ${rebase.resolved.join(', ')}`);
     for (const file of rebase.resolved) resolved.add(file);
-    carryCheck({ dir, top, branch, before, tip, rebase, folders: options.folders, now, log });
-
-    step('check (바뀐 곳 테스트, build)');
+    step('check', 'check (바뀐 곳 테스트, build)', { attempt });
+    const carried = carryCheck({ dir, top, branch, before, tip, rebase, folders: options.folders, now, log });
     try {
-      checkTask({ cwd: top, serial: true, reuse: true, fetchMaxAgeMs: FETCH_REUSE_MS, runner: options.runner, folders: options.folders, assetsPending: options.assetsPending, log });
+      const record = checkTask({ cwd: top, serial: true, reuse: true, fetchMaxAgeMs: FETCH_REUSE_MS, runner: options.runner, folders: options.folders, assetsPending: options.assetsPending, log });
+      // ran: 여기서 돌림, reused: 같은 HEAD·main 기록, carried: rebase 앞 기록을 이어 씀 (M24)
+      note({ mode: carried ? 'carried' : record.reused ? 'reused' : 'ran', plan: planText(record.plan), ...(record.reused ? {} : record.took) });
     } catch (error) {
-      if (error instanceof TaskError) return result('check-failed', error.message, { resolved: [...resolved], retries });
+      if (error instanceof TaskError) {
+        note({ mode: 'ran', failed: true, ...(error.plan ? { plan: planText(error.plan) } : {}), ...(error.took ?? {}) });
+        return result('check-failed', error.message, { resolved: [...resolved], retries });
+      }
       throw error;
     }
 
-    step('main에 병합, push');
+    step('merge', 'main에 병합, push', { attempt });
     try {
-      const merge = mergeAndPush(ctx, log, { fetchMaxAgeMs: FETCH_REUSE_MS });
+      const merge = mergeAndPush(ctx, log, { fetchMaxAgeMs: FETCH_REUSE_MS, runs: pendingRuns(dir), step: (kind, detail) => step(kind, kind, { attempt, ...detail }) });
       return result('landed', `main ${short(merge)}에 반영했습니다`, { merge, resolved: [...resolved], retries });
     } catch (error) {
       if (!(error instanceof MainMovedError)) throw error;
+      note({ moved: true });
       if (attempt >= MAIN_MOVED_TRIES) {
         return result('blocked', `${error.message}. ${MAIN_MOVED_TRIES}번 다시 했지만 그때마다 main이 움직였습니다. 조금 뒤 다시 enqueue`, { retries });
       }
@@ -218,35 +227,10 @@ function mergesCleanly(ctx) {
   return tryGit(['merge-tree', '--write-tree', '--no-messages', base, 'HEAD'], ctx.top) !== null;
 }
 
-/** 단계 이름 → land.log의 시간 칸 이름 */
-export function stepKind(name) {
-  if (/rebase/.test(name)) return 'rebase';
-  if (/check/.test(name)) return 'check';
-  if (/병합|push/.test(name)) return 'push';
-  return 'fetch';
-}
-
-/** 단계마다 걸린 시간을 모은다: start(이름)으로 앞 단계를 닫고 새 단계를 연다. done()은 { 단계: ms, …, total } */
-export function stepTimer(clock = () => Date.now()) {
-  const timings = {};
-  const began = clock();
-  let current = null;
-  let since = began;
-  const close = () => {
-    if (current) timings[current] = (timings[current] ?? 0) + (clock() - since);
-  };
-  return {
-    start(name) {
-      close();
-      current = stepKind(name);
-      since = clock();
-    },
-    done() {
-      close();
-      current = null;
-      return { ...timings, total: clock() - began };
-    },
-  };
+/** 테스트 범위를 짧은 글로: 'all' | 'snake' | 'gitflow+shared' | 'none' */
+export function planText(plan) {
+  if (!plan) return null;
+  return plan.kind === 'only' ? plan.names.join('+') : plan.kind;
 }
 
 /** land.log 한 줄: 브랜치, 결과, 다시 한 횟수, 메시지 첫 줄과 충돌 파일 */
@@ -275,23 +259,25 @@ async function drainQueue(options, owner) {
     if (!ticket) return results;
     if (owner && readResult(dir, owner) && ticket.wait !== false) return results;
     const { branch } = ticket;
-    const timer = stepTimer();
-    const picked = now();
-    const step = (name) => {
-      timer.start(name);
-      touchLock(lockPath, { branch: `agent ${branch}: ${name}` });
-      log(`[${branch}] ${name}`);
+    const recorder = runRecorder(now);
+    const step = (kind, label, detail) => {
+      recorder.start(kind, detail);
+      touchLock(lockPath, { branch: `agent ${branch}: ${label}` });
+      log(`[${branch}] ${label}`);
     };
     let result;
     try {
-      result = await landBranch(branch, { ...options, step });
+      result = await landBranch(branch, { ...options, step, note: recorder.note });
     } catch (error) {
       result = { branch, status: error instanceof TaskError ? 'blocked' : 'error', message: error.message, at: now() };
     }
+    recorder.done();
     writeResult(dir, branch, result);
     // wait: 대기열에 들어와 이 에이전트가 집을 때까지
-    result.timings = { wait: Math.max(0, picked - (ticket.since ?? picked)), ...timer.done() };
+    result.timings = { wait: Math.max(0, recorder.began - (ticket.since ?? recorder.began)), ...recorder.timings() };
     appendLog(join(dir, 'land.log'), landLogLine(result));
+    // 랜딩 기록 (M25): 다음 랜딩 커밋에 실린다
+    keepRun(dir, runEntry({ id: runId(), branch, queuedAt: ticket.since, startedAt: recorder.began, endedAt: now(), result, precheck: ticket.precheck, steps: recorder.steps() }));
     leaveQueue(dir, branch, LAND_QUEUE);
     log(`[${branch}] ${result.status}: ${result.message}`);
     results.push(result);
@@ -333,18 +319,30 @@ export async function enqueueTask({
   // 미리 check (M24): 줄에 서기 전에 이 세션이 잠금 밖에서 테스트·빌드를 끝낸다. 세션끼리 동시에 돌고,
   // 에이전트는 잠금 안에서 rebase·병합·push만 한다 (check는 기록을 이어 쓴다). 이미 줄에 있으면 에이전트가 이 워크트리를 만질 수 있어 건너뛴다
   const queued = readQueue(ctx.dir, LAND_QUEUE).some((item) => item.branch === ctx.branch);
-  if (precheck && !queued && mergesCleanly(ctx)) {
+  // 미리 check가 한 일과 걸린 시간 (랜딩 기록 M25). 대기열 표에 실어 에이전트가 기록에 넣는다
+  let prechecked;
+  if (!precheck) prechecked = { mode: 'off' };
+  else if (queued) prechecked = { mode: 'skipped', reason: 'queued' };
+  else if (!mergesCleanly(ctx)) prechecked = { mode: 'skipped', reason: 'conflict' };
+  else {
     log('미리 check (잠금 밖, 바뀐 곳 테스트·빌드)');
+    const began = now();
     try {
-      checkTask({ cwd: ctx.top, serial: true, reuse: true, runner, folders, assetsPending, log });
+      const record = checkTask({ cwd: ctx.top, serial: true, reuse: true, runner, folders, assetsPending, log });
+      prechecked = { mode: record.reused ? 'reused' : 'ran', plan: planText(record.plan), ms: now() - began, ...(record.reused ? {} : record.took) };
     } catch (error) {
       if (!(error instanceof TaskError)) throw error;
+      const ended = now();
+      const failed = { mode: 'ran', failed: true, ms: ended - began, ...(error.plan ? { plan: planText(error.plan) } : {}), ...(error.took ?? {}) };
+      const result = { branch: ctx.branch, status: 'check-failed', message: error.message, at: ended };
+      // 줄에 서지 않았지만 기록은 남긴다: 대기·단계 없이 미리 check만
+      keepRun(ctx.dir, runEntry({ id: runId(), branch: ctx.branch, queuedAt: null, startedAt: began, endedAt: ended, result, precheck: failed, steps: [] }));
       log(`결과: 반영하지 않았습니다 (check-failed). ${error.message}`);
-      return { branch: ctx.branch, status: 'check-failed', message: error.message, at: now() };
+      return result;
     }
   }
   removeResult(ctx.dir, ctx.branch);
-  const ticket = takeTicket(ctx.dir, ctx.branch, { ...LAND_QUEUE, path: ctx.top, wait, now: now() });
+  const ticket = takeTicket(ctx.dir, ctx.branch, { ...LAND_QUEUE, path: ctx.top, wait, precheck: prechecked, now: now() });
   log(`랜딩 대기열 ${ticket.position + 1}번째에 넣었습니다${ticket.ahead.length > 0 ? ` (앞: ${ticket.ahead.join(', ')})` : ''}`);
   const started = now();
   for (;;) {
