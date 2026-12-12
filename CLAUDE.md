@@ -16,6 +16,8 @@ three.js로 그래픽스 작업을 플레이하는 공간으로 보여 주는 �
 2. 화면을 볼 때는 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}`. "N번째"로 끝나면 조금 뒤 다시. 끝나면 `preview_stop`.
 3. 다 했으면 스킬 [`/land`](.claude/skills/land/SKILL.md)로 마무리한다 (`npm run task:enqueue`를 백그라운드로 돌리고 결과까지 기다린다). `conflict`·`check-failed`면 워크트리에서 고쳐 다시 넣는다. `task:start`·`task:status`가 최근 배포 실패를 알리면 사용자에게 알린다.
 
+사용자는 셰이더 편집기·배치 조정 앱으로 원래 폴더에서 값 파일(`tuning.json`·`layout.json`)을 저장하고 편집기의 "main에 반영"으로 바로 넣는다 (M21). 원래 폴더에 보이는 그 변경(`task:status`의 "편집기 반영 대기")은 사용자 것이니 건드리지 않는다.
+
 **클라우드 세션** (`CLAUDE_CODE_REMOTE=true`): `task:*`는 멈춘다. `claude/` 브랜치에서 고치고 스킬 [`/pr`](.claude/skills/pr/SKILL.md)로 마무리한다 ([docs/dev/cloud.md](docs/dev/cloud.md)). 초안이 아닌 PR은 CI(`pr.yml`)가 통과하면 저절로 병합·배포되므로, 사용자가 먼저 보고 싶어 하면 초안으로 연다.
 
 두 길 모두:

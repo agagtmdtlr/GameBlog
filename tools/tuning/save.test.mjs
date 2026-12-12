@@ -148,20 +148,39 @@ describe('튜닝 저장 미들웨어', () => {
     expect((await call(middleware, { headers: json, body: outside })).status).toBe(400);
   });
 
-  it('원래 폴더(main) 서버에서는 저장을 거절한다 (M9)', async () => {
+  it('원래 폴더(main) 서버도 값 파일을 저장한다 (M21)', async () => {
     const onMain = createTuningMiddleware(root, () => {}, { branchOf: () => 'main' });
     const file = 'src/content/meadow/tuning.json';
-    const before = readFileSync(join(root, file), 'utf8');
     const result = await call(onMain, { headers: json, body: JSON.stringify({ file, values: { grass: { saturation: 0.1 } } }) });
-    expect(result.status).toBe(409);
-    expect(result.body.error).toMatch(/task:preview/);
-    expect(readFileSync(join(root, file), 'utf8')).toBe(before);
+    expect(result.status).toBe(200);
+    expect(JSON.parse(readFileSync(join(root, file), 'utf8'))).toEqual({ grass: { saturation: 0.1 } });
   });
 
-  it('info는 작업 폴더와 보기 전용(main)인지 알려 준다', async () => {
+  it('info는 작업 폴더와 반영 단추를 쓸지(원래 폴더 main) 알려 준다', async () => {
     const result = await call(middleware, { method: 'GET', url: '/__tuning/info' });
-    expect(result).toEqual({ status: 200, body: { root, readOnly: false } });
+    expect(result).toEqual({ status: 200, body: { root, publish: false } });
     const onMain = createTuningMiddleware(root, () => {}, { branchOf: () => 'main' });
-    expect((await call(onMain, { method: 'GET', url: '/__tuning/info' })).body.readOnly).toBe(true);
+    expect((await call(onMain, { method: 'GET', url: '/__tuning/info' })).body.publish).toBe(true);
+  });
+
+  it('반영은 원래 폴더(main) 서버에서만 하고, 실패 까닭을 상태 코드로 알린다', async () => {
+    const calls = [];
+    const publisher = {
+      pending: async () => ['src/content/meadow/tuning.json'],
+      publish: async () => {
+        calls.push('publish');
+        if (calls.length > 1) throw Object.assign(new Error('랜딩 중'), { reason: 'busy' });
+        return { commit: 'abc', files: ['src/content/meadow/tuning.json'] };
+      },
+    };
+    const onMain = createTuningMiddleware(root, () => {}, { branchOf: () => 'main', publisher });
+    const inTask = createTuningMiddleware(root, () => {}, { branchOf: () => 'feature/x', publisher });
+    expect((await call(onMain, { method: 'GET', url: '/__tuning/pending' })).body).toEqual({ files: ['src/content/meadow/tuning.json'] });
+    expect((await call(inTask, { method: 'GET', url: '/__tuning/pending' })).body).toEqual({ files: [] });
+    expect((await call(inTask, { url: '/__tuning/publish' })).status).toBe(403);
+    expect(await call(onMain, { url: '/__tuning/publish' })).toEqual({ status: 200, body: { commit: 'abc', files: ['src/content/meadow/tuning.json'] } });
+    expect((await call(onMain, { url: '/__tuning/publish' })).status).toBe(423);
+    expect((await call(onMain, { url: '/__tuning/publish', headers: { origin: 'https://evil.example' } })).status).toBe(403);
+    expect(calls).toEqual(['publish', 'publish']);
   });
 });

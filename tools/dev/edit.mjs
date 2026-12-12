@@ -1,11 +1,11 @@
-// 편집기 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--view] [--no-open]
+// 편집기 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--no-open]
 // (docs/tools/editor.md "실행하기", docs/dev/environments.md)
-// 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 ① 콘텐츠 ② 작업 자리(원래 폴더에서 --topic·--view가 없을 때)를 고른다.
+// 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 콘텐츠를 고른다.
 // 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 브라우저에 콘텐츠 편집기 주소(`?content=<id>&edit`)를 연다.
-//   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 tuning.json에.
-//   - 원래 폴더에서 --topic <주제>: 워크트리 `feature/<주제>`를 만들거나(있으면 그대로) 그 워크트리에서 위와 같이.
-//   - 원래 폴더에서 --view(또는 메뉴의 "보기만", 메뉴 없이 --topic 없음): 원래 폴더 서버(포트 25173)로 보기만 한다 (저장은 M9로 거절).
-// 작업 워크트리 서버를 띄우기 전에 최신 main을 받는다 (`resume.mjs`, 원래 폴더 보기만은 main 빨리 감기).
+//   - 원래 폴더에서(기본): 원래 폴더 서버(포트 25173). 값 파일을 저장하고 편집기의 "main에 반영"으로 바로 반영한다 (M21).
+//   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 파일에, 반영은 커밋 뒤 task:enqueue.
+//   - 원래 폴더에서 --topic <주제>: 코드도 같이 고칠 때. 워크트리 `feature/<주제>`를 만들거나(있으면 그대로) 그 워크트리에서 위와 같이.
+// 서버를 띄우기 전에 최신 main을 받는다 (원래 폴더는 main 빨리 감기, 워크트리는 `resume.mjs`).
 // 이 명령이 띄운 서버는 Ctrl+C로 끄고, 받은 미리 보기 자리도 그때 돌려준다.
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TaskError, context, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
-import { askChoice, contentChoices, listWorktrees, placeChoices } from './menu.mjs';
+import { askChoice, contentChoices } from './menu.mjs';
 import { catchUpView, resumeSync } from './resume.mjs';
 import { SlotError, slotCommand } from './slot.mjs';
 
@@ -27,13 +27,12 @@ const fail = (message) => {
   throw new EditError(message);
 };
 
-/** 명령 인자: { id, topic, view, open }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지) */
+/** 명령 인자: { id, topic, open }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지) */
 export function parseArgs(argv) {
-  const options = { id: null, topic: null, view: false, open: true };
+  const options = { id: null, topic: null, open: true };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--no-open') options.open = false;
-    else if (arg === '--view') options.view = true;
     else if (arg === '--topic') options.topic = argv[++i] ?? fail('--topic 뒤에 주제를 씁니다 (예: --topic meadow-grass)');
     else if (arg.startsWith('--')) fail(`모르는 옵션: ${arg}`);
     else options.id = arg;
@@ -96,13 +95,12 @@ function worktreeFor(ctx, topic, log) {
 async function plan(options, log) {
   let ctx = context(process.cwd());
   const inMain = ctx.branch === 'main' || !ctx.branch;
-  if (options.topic && options.view) fail('--topic과 --view는 함께 쓰지 않습니다');
   if (inMain && options.topic) ctx = context(worktreeFor(ctx, options.topic, log));
-  else if (!inMain && (options.topic || options.view)) fail('--topic·--view는 원래 폴더에서 씁니다. 워크트리에서는 빼고 돌립니다');
+  else if (!inMain && options.topic) fail('--topic은 원래 폴더에서 씁니다. 워크트리에서는 빼고 돌립니다');
 
   if (ctx.branch === 'main' || !ctx.branch) {
     catchUpView(ctx, { log });
-    log(`원래 폴더(main) 서버 → 보기만 합니다. 저장하려면 메뉴에서 작업 자리를 고르거나 --topic <주제>로 엽니다`);
+    log('원래 폴더(main) 서버 → 값을 저장하고, 다 고쳤으면 편집기의 "main에 반영"을 누릅니다');
     return {
       port: MAIN_PORT,
       root: ctx.top,
@@ -139,22 +137,11 @@ async function plan(options, log) {
   };
 }
 
-/**
- * 콘텐츠를 안 줬으면 번호 메뉴로 고른다 (터미널이 아니면 메인 페이지). 원래 폴더에서 작업 자리(--topic·--view)도 안 줬으면
- * 새 작업·있는 워크트리·보기만 중에 고른다. 메뉴 없이(터미널 아님) 원래 폴더면 지금처럼 보기만.
- */
+/** 콘텐츠를 안 줬으면 번호 메뉴로 고른다 (터미널이 아니면 메인 페이지) */
 async function chooseMissing(options, kind, interactive) {
-  const ctx = context(process.cwd());
-  if (options.id === null) {
-    const items = contentChoices(ctx.top, kind).map((item) => ({ ...item, label: `${item.label}  (${item.id})` }));
-    options.id = interactive ? (await askChoice('어느 콘텐츠를 열까요?', items)).id : HOME_ID;
-  }
-  const inMain = ctx.branch === 'main' || !ctx.branch;
-  if (!inMain || options.topic || options.view || !interactive) return;
-  const worktrees = listWorktrees(ctx.mainRoot, worktreesHome(ctx.mainRoot));
-  const place = await askChoice('어디서 열까요? (저장은 작업 워크트리에서만 됩니다)', placeChoices({ kind, id: options.id, worktrees }));
-  if (place.view) options.view = true;
-  else options.topic = place.topic;
+  if (options.id !== null) return;
+  const items = contentChoices(context(process.cwd()).top, kind).map((item) => ({ ...item, label: `${item.label}  (${item.id})` }));
+  options.id = interactive ? (await askChoice('어느 콘텐츠를 열까요?', items)).id : HOME_ID;
 }
 
 /**

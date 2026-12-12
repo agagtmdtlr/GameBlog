@@ -6,6 +6,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 export const SAVE_PATH = '/__tuning/save';
 export const INFO_PATH = '/__tuning/info';
+export const PENDING_PATH = '/__tuning/pending';
+export const PUBLISH_PATH = '/__tuning/publish';
 export const TUNING_FILE = /^src\/content\/(home\/)?[A-Za-z0-9_-]+\/tuning\.json$/;
 /** 콘텐츠의 배치 파일 (`lib/sceneObjects`, 행성 `layout.json` 같은 것). 편집기는 이미 있는 파일만 고쳐 쓴다 */
 export const LAYOUT_FILE = /^src\/content\/(home\/)?[A-Za-z0-9_-]+\/layout\.json$/;
@@ -110,25 +112,46 @@ const send = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-/** 원래 폴더(main) 서버에서 저장을 거절할 때의 안내 (docs/dev/workflow.md M9) */
-export const MAIN_REFUSED = '원래 폴더(main) 개발 서버에서는 tuning.json에 저장하지 않습니다 (커밋 안 한 변경이 main 폴더에 남아 다른 세션의 병합을 막습니다). 작업 워크트리의 미리 보기 자리(npm run task:preview)에서 저장합니다';
+/** 반영 실패 까닭 → HTTP 상태 (tools/tuning/publish.mjs의 PublishError) */
+const PUBLISH_STATUS = { busy: 423, conflict: 409, invalid: 400, refused: 403 };
+
+/** 기본 반영 도구: 쓸 때 불러온다 (설정을 읽을 때 git 도구까지 불러오지 않게) */
+const defaultPublisher = {
+  pending: async (root) => (await import('./publish.mjs')).pendingValueFiles(root),
+  publish: async (root) => (await import('./publish.mjs')).publishValues(root),
+};
 
 /**
  * 연결(connect) 미들웨어. `onWrite(absolutePath)`는 파일을 쓰기 직전에 부른다 (플러그인이 그 파일의 HMR을 건너뛰게).
- * `branchOf()`가 'main'이면(원래 폴더 서버) 저장을 거절한다. 리소스 확정의 main 거절과 같다.
+ * 원래 폴더(main) 서버도 값 파일을 저장하고(M21), `/__tuning/pending`·`/__tuning/publish`로 그 변경을 main에 반영한다.
+ * 작업 워크트리 서버는 저장만 하고 반영은 커밋 뒤 npm run task:enqueue다.
  */
-export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = () => null } = {}) {
+export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = () => null, publisher = defaultPublisher } = {}) {
   return async (req, res, next) => {
     const path = (req.url ?? '').split('?')[0];
-    if (path !== SAVE_PATH && path !== INFO_PATH) return next();
+    if (![SAVE_PATH, INFO_PATH, PENDING_PATH, PUBLISH_PATH].includes(path)) return next();
     if (!isLocalRequest(req.headers)) return send(res, 403, { error: '로컬 페이지의 요청만 받는다' });
-    if (path === INFO_PATH) {
+    const onMain = branchOf() === 'main';
+    if (path === INFO_PATH || path === PENDING_PATH) {
       if (req.method !== 'GET') return send(res, 405, { error: 'GET만 받는다' });
-      // readOnly: 원래 폴더(main) 서버라 저장을 거절한다 (배치 앱이 보기 전용 표시를 띄운다)
-      return send(res, 200, { root: resolve(root), readOnly: branchOf() === 'main' });
+      // publish: 원래 폴더(main) 서버라 편집기가 반영 단추를 보인다
+      if (path === INFO_PATH) return send(res, 200, { root: resolve(root), publish: onMain });
+      if (!onMain) return send(res, 200, { files: [] });
+      try {
+        return send(res, 200, { files: await publisher.pending(root) });
+      } catch (error) {
+        return send(res, 500, { error: error.message });
+      }
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'POST만 받는다' });
-    if (branchOf() === 'main') return send(res, 409, { error: MAIN_REFUSED });
+    if (path === PUBLISH_PATH) {
+      if (!onMain) return send(res, 403, { error: '반영은 원래 폴더(main) 서버에서만 합니다. 작업 워크트리는 커밋 뒤 npm run task:enqueue' });
+      try {
+        return send(res, 200, await publisher.publish(root));
+      } catch (error) {
+        return send(res, PUBLISH_STATUS[error.reason] ?? 500, { error: error.message });
+      }
+    }
     if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
       return send(res, 415, { error: 'application/json만 받는다' });
     }

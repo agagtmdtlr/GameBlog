@@ -1,9 +1,8 @@
 // 실행기 고르기 메뉴 (npm run edit / npm run layout을 콘텐츠 이름 없이 돌릴 때, docs/dev/environments.md)
-// ① 콘텐츠 ② 작업 자리(새 작업 / 있는 워크트리 이어서 / 보기만)를 터미널 번호로 고른다.
+// 콘텐츠를 터미널 번호로 고른다. 작업 자리는 묻지 않는다: 원래 폴더에서 바로 저장·반영한다 (M21).
 // 목록 만들기는 순수 함수, 묻기는 `askChoice`(readline)만 한다.
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 
 /** 메인 페이지 이름 (edit.mjs의 HOME_ID와 같다) */
@@ -29,69 +28,6 @@ export function layoutAppContents(source) {
 export function layoutChoices(contents, ids) {
   const labels = new Map(editChoices(contents).map((item) => [item.id, item.label]));
   return ids.map((id) => ({ id, label: labels.get(id) ?? id }));
-}
-
-/** 새 작업 주제 이름: <edit|layout>-<콘텐츠>-<월일> (브랜치 이름 꼴에 맞게 소문자·숫자·-만) */
-export function newTopic(kind, id, date = new Date()) {
-  const day = `${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
-  const safe = id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'content';
-  return `${kind}-${safe}-${day}`;
-}
-
-/** `git worktree list --porcelain`에서 워크트리 폴더(home) 아래의 작업 브랜치: [{ topic, branch, path }] */
-export function parseWorktrees(porcelain, home) {
-  const base = resolve(home).toLowerCase();
-  const list = [];
-  for (const block of porcelain.split(/\r?\n\r?\n/)) {
-    const path = /^worktree (.+)$/m.exec(block)?.[1];
-    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1];
-    if (!path || !branch) continue;
-    const full = resolve(path);
-    if (!full.toLowerCase().startsWith(base + '\\') && !full.toLowerCase().startsWith(base + '/')) continue;
-    list.push({ topic: full.slice(base.length + 1), branch, path: full });
-  }
-  return list;
-}
-
-const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-
-/**
- * 이어서 할 만한 워크트리: main에 아직 안 들어간 브랜치이거나, 커밋 안 한 변경이 남은 것.
- * 반영이 끝나고 남은 폴더(다른 세션의 것은 랜딩 에이전트가 지우지 않는다)와 막 만든 빈 워크트리는 뺀다.
- * `merged`: main에 든 브랜치 이름, `dirty(path)`: 커밋 안 한 변경이 있는지
- */
-export function activeWorktrees(worktrees, merged, dirty) {
-  return worktrees.filter((w) => !merged.has(w.branch) || dirty(w.path));
-}
-
-export function listWorktrees(mainRoot, home) {
-  try {
-    const all = parseWorktrees(git(['worktree', 'list', '--porcelain'], mainRoot), home);
-    const merged = new Set(git(['branch', '--merged', 'main', '--format=%(refname:short)'], mainRoot).split(/\r?\n/).filter(Boolean));
-    const dirty = (path) => {
-      try {
-        return git(['status', '--porcelain', '--untracked-files=no'], path).trim() !== '';
-      } catch {
-        return false;
-      }
-    };
-    return activeWorktrees(all, merged, dirty);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * 작업 자리 고르기 목록. `{ label, topic }`이면 그 워크트리(없으면 `feature/<topic>`로 만든다), `{ label, view: true }`는 보기만.
- * 새 작업 이름의 워크트리가 이미 있으면 새 작업 줄을 빼고 이어서 줄로만 보인다.
- */
-export function placeChoices({ kind, id, worktrees, date }) {
-  const topic = newTopic(kind, id, date);
-  const choices = [];
-  if (!worktrees.some((w) => w.topic === topic)) choices.push({ label: `새 작업      feature/${topic}`, topic });
-  for (const w of worktrees) choices.push({ label: `이어서       ${w.branch}`, topic: w.topic });
-  choices.push({ label: '보기만       main (저장 안 됨)', view: true });
-  return choices;
 }
 
 /** 번호 목록을 보이고 고른 것을 돌려준다. 하나뿐이면 묻지 않는다. 빈 입력은 1번 */

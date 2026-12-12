@@ -8,9 +8,9 @@ const contents = [
 
 describe('편집기 한 줄 실행기', () => {
   it('인자를 읽는다: 콘텐츠 이름, --topic, --no-open', () => {
-    expect(parseArgs([])).toEqual({ id: null, topic: null, view: false, open: true });
-    expect(parseArgs(['meadow', '--topic', 'grass', '--no-open'])).toEqual({ id: 'meadow', topic: 'grass', view: false, open: false });
-    expect(parseArgs(['--view'])).toMatchObject({ id: null, view: true });
+    expect(parseArgs([])).toEqual({ id: null, topic: null, open: true });
+    expect(parseArgs(['meadow', '--topic', 'grass', '--no-open'])).toEqual({ id: 'meadow', topic: 'grass', open: false });
+    expect(() => parseArgs(['--view'])).toThrow('모르는 옵션');
     expect(() => parseArgs(['--topic'])).toThrow(EditError);
     expect(() => parseArgs(['--wat'])).toThrow(/모르는 옵션/);
   });

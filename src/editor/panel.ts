@@ -62,6 +62,8 @@ const FLASH_MS = 180;
 
 const SAVE_URL = '/__tuning/save';
 const INFO_URL = '/__tuning/info';
+const PENDING_URL = '/__tuning/pending';
+const PUBLISH_URL = '/__tuning/publish';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -104,6 +106,12 @@ export class EditorPanel {
   private readonly body = el('div', 'te-body');
   private readonly foot = el('footer', 'te-foot');
   private readonly status = el('p', 'te-status');
+  /** 반영 줄 (원래 폴더 main 서버에서만 보인다, M21): 반영 안 한 값 파일 수와 반영 단추 */
+  private readonly publishRow = el('div', 'te-actions te-publish');
+  private readonly publishInfo = el('span', 'te-publish-info');
+  private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json)만 main에 커밋하고 push한다', () => void this.publish());
+  /** 반영 안 한 값 파일 */
+  private pendingFiles: string[] = [];
   private readonly saveButton: HTMLButtonElement;
   /** 자동 저장(배치 앱)이면 저장 단추 대신 보이는 마지막 저장 시각 */
   private readonly autoSaveNote = el('span', 'te-autosave', '놓으면 저절로 저장');
@@ -253,7 +261,9 @@ export class EditorPanel {
         this.reloadButton.hidden = false;
       },
     );
-    this.foot.append(actions, tools, presets, this.assets.root, this.status);
+    this.publishRow.hidden = true;
+    this.publishRow.append(this.publishInfo, this.publishButton);
+    this.foot.append(actions, this.publishRow, tools, presets, this.assets.root, this.status);
 
     this.root.append(el('div', 'te-resizer'), this.modes, this.head, this.meta, this.body, this.objects.root, this.foot);
     this.renderModes();
@@ -983,11 +993,12 @@ export class EditorPanel {
       tuning.markSaved();
       this.onSaved?.();
       const time = new Date().toLocaleTimeString();
-      this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}. 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.`);
+      this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}.${this.publishRow.hidden ? ' 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.' : ' 다 고쳤으면 main에 반영한다.'}`);
       this.reloadButton.hidden = !this.reloadPending;
       this.autoSaveFailed = false;
       this.autoSaveNote.textContent = `${time} 저장됨`;
       this.autoSaveNote.classList.remove('te-error');
+      void this.refreshPending();
     } catch (error) {
       this.setStatus(`저장 실패: ${(error as Error).message}`, true);
       this.autoSaveFailed = true;
@@ -997,6 +1008,44 @@ export class EditorPanel {
     this.refreshMarks();
   }
 
+  /** 반영 안 한 값 파일을 다시 읽어 반영 줄을 고친다 */
+  private async refreshPending(): Promise<void> {
+    if (this.publishRow.hidden) return;
+    try {
+      const { files } = (await (await fetch(PENDING_URL)).json()) as { files?: string[] };
+      this.pendingFiles = files ?? [];
+    } catch {
+      this.pendingFiles = [];
+    }
+    const n = this.pendingFiles.length;
+    this.publishInfo.textContent = n === 0 ? 'main과 같음' : `반영 안 한 값 파일 ${n}개`;
+    this.publishInfo.title = this.pendingFiles.join('\n');
+    this.publishButton.disabled = n === 0;
+  }
+
+  /** 저장한 값 파일만 main에 반영한다 (원래 폴더 서버, tools/tuning/publish.mjs) */
+  private async publish(): Promise<void> {
+    if (this.tuning?.saveFiles().length) {
+      this.setStatus('저장하지 않은 값이 있다. 먼저 저장한 뒤 반영한다.', true);
+      return;
+    }
+    this.publishButton.disabled = true;
+    this.setStatus('main에 반영하는 중…');
+    try {
+      const response = await fetch(PUBLISH_URL, { method: 'POST' });
+      const result = (await response.json()) as { error?: string; commit?: string | null; files?: string[] };
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      this.setStatus(
+        result.commit
+          ? `${new Date().toLocaleTimeString()} 반영: ${result.commit.slice(0, 7)} (${(result.files ?? []).join(', ')}). 보이는 모습이 바뀌었으면 미리 보기 그림도 다시 찍어 확정한다.`
+          : '반영할 값이 없다.',
+      );
+    } catch (error) {
+      this.setStatus(`반영 실패: ${(error as Error).message}`, true);
+    }
+    await this.refreshPending();
+  }
+
   private setStatus(text: string, error = false): void {
     this.status.textContent = text;
     this.status.classList.toggle('te-error', error);
@@ -1004,8 +1053,16 @@ export class EditorPanel {
 
   private async loadInfo(): Promise<void> {
     try {
-      const { root } = (await (await fetch(INFO_URL)).json()) as { root: string };
+      const { root, publish } = (await (await fetch(INFO_URL)).json()) as { root: string; publish?: boolean };
       this.foot.append(el('p', 'te-root', `저장 폴더: ${root}`));
+      if (publish) {
+        this.publishRow.hidden = false;
+        await this.refreshPending();
+        // 반영 안 한 값이 남은 채 창을 닫으면 브라우저가 한 번 묻는다
+        window.addEventListener('beforeunload', (event) => {
+          if (this.pendingFiles.length > 0) event.preventDefault();
+        });
+      }
     } catch {
       this.setStatus('저장 경로(/__tuning/)가 없다. 개발 서버(npm run dev)에서 연다.', true);
     }

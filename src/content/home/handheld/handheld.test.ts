@@ -6,6 +6,7 @@ import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
 import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
 import { readLayout } from '../../../lib/sceneObjects';
+import { DESK } from './graphics/woodDesk';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
 
 describe('게임기 파츠 배치', () => {
@@ -200,23 +201,19 @@ describe('메인 페이지 튜닝', () => {
 });
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
-  it('CRT 모니터 두 대 구도의 자리다 (2026-12-12: 배치 앱에서 다시 놓음. 오른쪽 모니터가 주인공, 키보드는 그 앞 장패드 위, 잡지·디스크·이어폰·유리컵은 왼쪽에 모음, 스피커 한 쌍은 주인공 모니터 양옆)', () => {
-    expect(Object.fromEntries(DESK_LAYOUT.objects.map((o) => [o.id, o.spot]))).toEqual({
-      handheld: [0.5, -1.7, 0.35, 1],
-      magazine: [-6.0849, 1.4626, 0.4, 1],
-      keyboard: [0.8, -0.7, -0.18, 1],
-      mouse: [4.2863, 1.3221, -0.18, 1],
-      discs: [-6.2425, -1.2469, 0, 1],
-      earphones: [-5.7151, 4.0224, -0.5, 1],
-      clock: [1.3227, 1.9592, -0.35, 0.9],
-      glass: [-5.0835, 2.9272, 0.3, 0.9],
-      deskMat: [-0.87, 0.14, -0.18, 1],
-      calendar: [-2.4, 1.6, 0.35, 1],
-      monitor: [3.8051, 2.8744, -0.18, 1],
-      monitor2: [-0.9608, 3.2574, 0.0573, 1],
-      speakerLeft: [-4.1073, 3.1008, 0.15, 1],
-      speakerRight: [6.8599, 2.5982, -0.45, 1],
-    });
+  // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M21) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
+  it('소품이 모두 있고 책상 위에 놓인다', () => {
+    const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
+    expect(ids).toEqual(
+      ['calendar', 'clock', 'deskMat', 'discs', 'earphones', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'speakerLeft', 'speakerRight'].sort(),
+    );
+    for (const { id, spot } of DESK_LAYOUT.objects) {
+      const [x, y, turn, scale] = spot;
+      expect(spot.every(Number.isFinite), id).toBe(true);
+      expect(Math.max(Math.abs(x), Math.abs(y)), id).toBeLessThan(DESK.size / 2);
+      expect(Math.abs(turn), id).toBeLessThanOrEqual(Math.PI * 2);
+      expect(scale, id).toBeGreaterThan(0);
+    }
   });
 
   it('게임기는 크기를 바꾸지 않는다', () => {
@@ -244,8 +241,9 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
 });
 
 describe('메인 카메라 (layout.json camera)', () => {
-  it('배치 파일 값은 소품과 따로 선 자리다 (2026-12-12: 배치 앱 자유 카메라로 더 가깝고 좁게 잡음)', () => {
-    expect(MAIN_CAMERA).toEqual({ fovY: 21.5, position: [-1.027, -6.106, 11.927], target: [0.54, 1.575, 1.295] });
+  it('배치 파일 값을 읽은 자리이고, 책상 위에서 책상 쪽을 본다 (값은 배치 앱에서 고친다)', () => {
+    expect(MAIN_CAMERA).toEqual(readMainCamera(LAYOUT_DATA));
+    expect(MAIN_CAMERA.position[2]).toBeGreaterThan(MAIN_CAMERA.target[2]);
   });
 
   it('겨누는 곳은 시선 위에서 초점에 가장 가까운 점이고, 초점이 뒤에 있으면 한 걸음 앞이다', () => {

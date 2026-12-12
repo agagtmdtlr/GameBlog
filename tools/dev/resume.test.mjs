@@ -139,7 +139,7 @@ describe('이어서 열 때 최신 main 받기', { timeout: 60_000 }, () => {
     expect(lines[0]).toMatch(/원격을 받지 못해/);
   });
 
-  it('보기만 할 때 원래 폴더 main을 빨리 감는다', () => {
+  it('원래 폴더에서 열 때 main을 빨리 감는다', () => {
     landElsewhere('src/lib/x.ts', 'view\n');
     expect(catchUpView(ctxOf(mainRoot), { log: quiet })).toBe('moved');
     expect(read(mainRoot, 'src/lib/x.ts')).toBe('view\n');
