@@ -9,7 +9,7 @@ A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene
 **Deployed at:** <https://agagtmdtlr.github.io/GameBlog/>
 
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
-- Input: keyboard, mouse and touch.
+- PC browsers only. Input is keyboard and mouse; phones and tablets (touch) are not supported.
 - Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
 - Requires a browser with WebGL2 support.
 
@@ -94,12 +94,12 @@ Tools that attach only to the dev server: you adjust values while watching the s
 | Command | What you adjust | Saved to |
 |---|---|---|
 | `npm run edit` | Shader, post-processing and material values (panel next to the content) | Save button → `tuning.json` |
-| `npm run layout` | Object position, rotation and scale, main camera framing (separate app window showing 16:9, phone and tablet ratios side by side) | Automatically after 0.5 s → `layout.json` |
+| `npm run layout` | Object position, rotation and scale, main camera framing (separate app window showing the 4:3 main page frame, 16:9 and 16:10 side by side) | Automatically after 0.5 s → `layout.json` (shows the last save time instead of a save button) |
 
-- Run without a name to pick from a numbered menu which content to open and where to open it (create a new task worktree, continue a worktree not yet landed, or view `main` only without saving). Give a name to open it directly, e.g. `npm run edit -- meadow`.
+- Run without a name to pick which content to open from a numbered menu. Give a name to open it directly, e.g. `npm run edit -- meadow`.
 - One click: run `npm run launch:shortcut` once to put a `GameBlog 편집` shortcut on the desktop and in the Start menu. Double-click it to pick the editor or the layout app by number; closing the window also stops the server.
-- Saving works only on a task worktree's server. The server in the main checkout (`main`) is view-only.
-- Saved files are committed like any other change and land through the merge queue.
+- **Changing values only:** save on the main checkout's (`main`) server, with no worktree, then press **main에 반영** (publish to main) at the bottom of the editor. Under the landing lock it commits just those value files (`tuning.json`, `layout.json`) on top of the latest `origin/main` and pushes, without touching the main checkout's working files. For a content's values it also bumps that entry's `updated` in `contents.json` in the same commit. Tests and the build are left to the deploy workflow.
+- **Changing code as well:** open a task worktree's server with `--topic <topic>`, e.g. `npm run edit -- meadow --topic <topic>`, and commit the saved files like any other change so they land through the merge queue.
 
 Ports and environments: [docs/dev/environments.md](docs/dev/environments.md).
 
@@ -107,7 +107,7 @@ Ports and environments: [docs/dev/environments.md](docs/dev/environments.md).
 
 Several agent sessions work on this repository at the same time. No session works on `main` directly or pushes to it, and hooks block anything that goes around this path. There are two ways to land, depending on where the session runs.
 
-- **Local sessions** (on the repository owner's PC): each session gets its own branch and worktree, and a **merge queue** lands the branches on `main` one at a time. The diagram and steps below describe this path.
+- **Local sessions** (on the repository owner's PC): each session gets its own branch and worktree, and a **merge queue** lands the branches on `main` one at a time. The diagram and steps below describe this path. When the repository owner changes only value files in the editor, they use **main에 반영** from "Local editing tools" above.
 - **Cloud sessions** (Claude Code on the web): push a `claude/` branch and open a PR to `main`. See "Cloud sessions" below.
 
 ```mermaid
@@ -131,7 +131,7 @@ flowchart TB
 1. **Start:** `npm run task:start -- <feature|fix|docs>/<topic>` creates a branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`), so sessions never touch each other's files.
 2. **Work:** the session edits only in its worktree and commits only the files it changed. A single local preview slot is shared by taking turns (`npm run task:preview`).
 3. **Enqueue:** `npm run task:enqueue` puts the branch in the queue and waits. There is no daemon: whichever `enqueue` command grabs the lock becomes the landing agent and empties the queue, others' branches included.
-4. **Land:** for each branch the agent rebases onto `main`, runs only the tests for what changed plus the build, then merges and pushes. Pushing is the end of landing; deploy failures show up in CI and in `npm run task:status`.
+4. **Land:** for each branch the agent rebases onto `main`, runs only the tests for what changed plus the build, then merges and pushes. Pushing is the end of landing; deploy failures show up in CI and in `npm run task:status`. If `main` moves during the check or the push (e.g. a cloud PR merged), the agent starts again from the rebase and check on the new `main`; if it still moves after three tries, it stops and asks you to enqueue again a little later.
 5. **Conflicts:** appends to the same Markdown spot (e.g. two rows added to a doc index) are merged automatically. Any other conflict or a failed check sends the branch back to its session untouched.
 
 **Cloud sessions:** they have no local worktrees, queue or R2 keys, so `npm run task:*` stops at once and points to the PR procedure. The session commits only the files it changed on a `claude/<topic>` branch, pushes it and opens a PR. The PR workflow (`.github/workflows/pr.yml`) runs the same checks as deployment (asset check, tests, build); when they pass, it merges only non-draft PRs from this repository's `claude/` branches and then triggers deployment. Promoting assets and retaking preview images are done in a local session.
