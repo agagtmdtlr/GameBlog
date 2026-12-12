@@ -2,7 +2,7 @@
 
 편집기의 오브젝트 탭(고르기, 카메라, 자리·재질 바꾸기)과 콘텐츠가 고를 것을 밝히는 편집 대상 등록부(`src/lib/editable/`)를 다룬다. [editor.md](../editor.md)의 나눈 문서다.
 
-- **기준:** main `e391414` (2026-12-11)
+- **기준:** main `88aea2a` (2026-12-12, 픽셀 고르기)
 - **규칙:** [rules.md](../../rules.md)의 "구조"
 
 ## 한눈에
@@ -14,11 +14,22 @@
 ## 오브젝트 모드
 
 - **목록:** 콘텐츠가 밝힌 차례와 무리("책상 소품", "바닥")로 보인다. 지금 상자가 없는 것은 흐리게 막힌다. 고르면 id·무리·가운데(월드)·크기(제 좌표)가 나온다.
-- **화면에서 고르기:** 모드에 있는 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스(`.te-overlay`)를 덮는다. 누르기(4px 안에서 떼기)로 고르고, 누르기·끌기·휠은 콘텐츠로 가지 않는다. 콘텐츠를 조작하려면 셰이더 탭으로 돌아간다.
-- **겹친 것:** 광선이 닿는 상자를 가까운 차례로 늘어놓고, 같은 자리를 다시 누르면 다음 것을 고른다. 겹친 수는 상태 줄에.
-- **표시:** 가리킨 것은 흰 점선, 고른 것은 노란 선과 이름표.
+- **화면에서 고르기:** 모드에 있는 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스(`.te-overlay`)를 덮는다. 누르기(4px 안에서 떼기)로 고르고, 누르기·끌기·휠은 콘텐츠로 가지 않는다. 콘텐츠를 조작하려면 셰이더 탭으로 돌아간다. 고르기는 누른 픽셀에 실제로 그려진 것을 고르는 픽셀 고르기다 (C5, 아래 "픽셀 고르기"). 상자가 겹쳐도 보이는 몸을 누른 것이 골라진다.
+- **겹친 것:** 누른 픽셀에 앞에서 뒤로 겹쳐 그려진 것을 8개(`PICK_DEPTH`)까지 늘어놓고, 같은 자리를 다시 누르면 다음 것을 고른다. 겹친 수는 상태 줄에. 대상이 아닌 불투명한 것이 가리면 그 뒤는 고르지 않는다.
+- **표시:** 가리킨 것은 흰 점선, 고른 것은 노란 선과 이름표 (선은 경계 상자 `bounds()`다). 가리킨 것은 마우스가 움직인 뒤 그리기 고리에서 프레임마다 많아야 한 번 고른다.
+- **끌기 시작:** 누른 픽셀의 겹친 목록에 고른 것이 있으면(앞에 다른 것이 있어도) 끌기를 시작한다. 누를 때 한 번 고른 목록을 뗄 때도 쓴다.
 - **`Esc`:** 고르기를 푼다 (고른 것이 없으면 다른 키로 넘긴다).
 - 주소에 `&mode=objects&object=<id>`가 남는다. 편집기가 콘텐츠보다 먼저 열려도 편집 장면이 올라오면 그 모드로 붙는다.
+
+## 픽셀 고르기
+
+`lib/editable/graphics/pixelPicker.ts`의 `PixelPicker` (렌더러 하나에 하나). 메인 페이지는 책상 장면 뿌리(`deskScene.root`)를, 배치 앱은 등록부 장면 뿌리를 그린다. 대상은 `deskScene.pickTargets`(소품마다 그 무리, 나무 책상)다.
+
+- **번호:** 대상 차례 + 1을 RGB 8비트 셋(24비트, `encodePickCode`)으로 낸다. 메시는 가장 가까운 대상 뿌리 조상의 번호를 받는다 (소품의 외곽선 껍데기도 그 소품). 번호 0(검정, 알파 1)은 대상이 아닌 불투명 메시로, 뒤를 가리기만 한다.
+- **그리기:** `planPickPass`가 그릴 메시와 숨길 것을 정하고, 메시 재질을 잠깐 번호 재질(색공간 변환·톤 매핑 없는 `ShaderMaterial`, 인스턴싱·스키닝·모프 조각 포함, 원래 재질의 면)로 바꿔 1×1 렌더 타깃에 그린다. 투영 행렬 앞에 고르기 창(`pickWindow`)을 곱해 누른 픽셀이 타깃 전체가 되므로 그 둘레 밖 물체는 컬링된다. 대상이 아닌 반투명 메시와 선·점·스프라이트(먼지)는 숨긴다. 다 그리면 재질·보이기·렌더 타깃·지우기 색·`autoClear`·그림자 맵 갱신을 되돌린다.
+- **겹친 것:** 읽은 대상을 숨기고 다시 그려 `limit`개까지 모은다. 가리킨 것은 1번, 누르기는 8번까지 그린다.
+- **프로파일러:** 편집기 고리·누르기 이벤트에서 그려 실행 틀 프레임 밖이라 `DRAW`·`GEOM`·GPU 시간에 들지 않는다 ([profiler.md](../../lib/profiler.md) "그리기 세기"). 처음 고른 뒤로 1×1 타깃 하나가 `MEM tex`에 더해진다. 읽기(`readRenderTargetPixels`)는 GPU를 기다리지만 한 픽셀이라 짧다.
+- **한계:** 정점 셰이더가 모양을 바꾸는 재질과 알파 테스트로 구멍 낸 판은 원래 지오메트리 모양으로 골라진다. 화면을 휘는 후처리가 있으면 보이는 자리와 조금 어긋난다. 대상이 아닌 반투명한 것은 가리지 않는다.
 
 ## 카메라 바꾸기
 
@@ -57,30 +68,32 @@ const stop = defineEditScene({
   content: 'home',                          // 튜닝과 같은 콘텐츠 id
   canvas: () => renderer.domElement,        // 고르기를 받고 겹쳐 그릴 캔버스, 안 보이면 null
   viewProjection: () => vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
+  pick: (x, y, limit) => picker.pick(root, camera, pickTargets, x, y, limit), // new PixelPicker(renderer)
   objects: () => [{ id: 'magazine', label: '잡지', group: '책상 소품', bounds: () => boundsOf(magazine) }],
   camera: { current, override, fovY, up },  // 있으면 자유 카메라
 });
 // 보기를 치울 때 stop()
 ```
 
-`lib/`이라 three.js·엔진·콘텐츠를 가져오지 않고 수만 다룬다. `findEditScene`, `onEditScenesChanged`.
+`lib/`이라 three.js·엔진·콘텐츠를 가져오지 않고 수만 다룬다 (three.js를 쓰는 픽셀 고르기는 `graphics/pixelPicker.ts`에 따로 두고 콘텐츠의 `graphics/` 쪽이 가져온다). `findEditScene`, `onEditScenesChanged`.
 
 | 항목 | 뜻 |
 |---|---|
-| `bounds()` | 제 좌표의 축 정렬 상자 `min`·`max`와 상자 좌표 → 월드 행렬 `matrix`(열 우선 16개, 없으면 월드 상자). 안 보이면 `null`. 메시마다 "메시 → 제 좌표" 행렬을 먼저 곱해 한 번만 옮긴다 (월드를 거쳐 두 번 옮기면 상자가 부푼다) |
+| `pick(ndcX, ndcY, limit)` | 캔버스 NDC 한 점에 그려진 편집 대상 id를 앞에서 뒤로 `limit`개까지. 콘텐츠가 `PixelPicker`로 채운다 (아래 "픽셀 고르기") |
+| `bounds()` | 표시·`F`·날기 빠르기에 쓰는 제 좌표의 축 정렬 상자 `min`·`max`와 상자 좌표 → 월드 행렬 `matrix`(열 우선 16개, 없으면 월드 상자). 안 보이면 `null`. 메시마다 "메시 → 제 좌표" 행렬을 먼저 곱해 한 번만 옮긴다 (월드를 거쳐 두 번 옮기면 상자가 부푼다) |
 | `placement` | `{ page, key, frame() }`(판 좌표 → 월드, z = 0이 놓이는 면) 또는 `{ page, key, sphere() }`(가운데·반지름). `page`·`key`는 튜닝 `transform` 값. `placementSpace`가 `PlacementSpace`로 묶는다 |
 | `materials` | `[{ page, key, label }]`. 튜닝 `material` 값과 칸 이름 |
 | `camera` (`EditCamera`) | `current()`(지금 자리와 보는 방향, 그리기 전이면 `null`), `override(pose \| null)`(다음 그리기부터 그 자리, `null`이면 콘텐츠 카메라), `fovY?()`(없으면 60°), `up?(position)`. `viewProjection()`도 덮어쓴 자리를 따라야 고르기가 맞는다 |
 
-- **계산:** `pick.ts`(광선·상자 고르기), `place.ts`(판·구 표면 끌기), `camera.ts`(자유 카메라 자리). 엔진 함수를 쓰지 않고 제 것을 둔다.
+- **계산:** `pick.ts`(고르기 번호 색 `encodePickCode`·`decodePickCode`, 고르기 창 `pickWindow`, `clientToNdc`, 끌기 광선 `rayFromScreen`, 상자 표시), `place.ts`(판·구 표면 끌기), `camera.ts`(자유 카메라 자리). 엔진 함수를 쓰지 않고 제 것을 둔다.
 - **편집기 열림 신호:** `setEditorOpen`(편집기만 부른다), `isEditorOpen`, `onEditorOpenChanged`.
-- **엔진 씬 창구:** 엔진 `Graphics`가 `canvas`와 `viewProjection()`을 내어 엔진 씬도 편집 장면을 올릴 수 있다. 지금 올리는 엔진 씬은 없다.
+- **엔진 씬 창구:** 엔진 `Graphics`가 `canvas`와 `viewProjection()`을 내어 엔진 씬도 편집 장면을 올릴 수 있다. 지금 올리는 엔진 씬은 없다. 올리려면 `pick`도 채워야 한다 (그 렌더러로 `PixelPicker`).
 
 ## 오브젝트를 붙이는 절차
 
 1. **고를 것 정하기:** 정적인 오브젝트만 (C2). 구도·빛의 기준이라 옮기면 안 되는 것은 `placement` 없이 고르기만 되게 둔다 (메인 페이지 나무 책상).
 2. **배치 파일로 두기:** 자리는 `layout.json`과 `lib/sceneObjects`로 붙인다 ([sceneObjects.md](../../lib/sceneObjects.md) "새 콘텐츠를 붙이는 절차"). 재질은 따로 튜닝 페이지에 `material` 값(`style: 'pbr'`, 기본 `original`)으로 두고, 콘텐츠가 `onChange`에서 슬롯에 넣는다.
-3. **편집 장면 올리기:** 보기를 만드는 `graphics/` 쪽(엔진 씬은 씬 `index.ts`)에서 `defineEditScene`을 부르고 치울 때 돌려받은 함수를 부른다. 자유 카메라를 받으려면 `camera`를 주고 그리기 카메라가 `override`한 자리를 쓰게 한다.
+3. **편집 장면 올리기:** 보기를 만드는 `graphics/` 쪽(엔진 씬은 씬 `index.ts`)에서 `defineEditScene`을 부르고 치울 때 돌려받은 함수를 부른다. 편집 대상마다 뿌리 오브젝트(`PickTarget`, id는 `objects()`와 같게)를 모아 `pick`에 넘기고, 치울 때 `PixelPicker.dispose()`. 자유 카메라를 받으려면 `camera`를 주고 그리기 카메라가 `override`한 자리를 쓰게 한다.
 4. **확인:** 미리 보기 자리에서 `&edit&mode=objects`(배치 앱에 올렸으면 `npm run layout`)로 목록·상자·손잡이·자유 카메라와 저장 → 다시 불러오기를 본다. 기본값이 그대로면 `updated`와 미리 보기는 고치지 않는다. 그 콘텐츠 문서와 [tuning.md](tuning.md) "콘텐츠별 페이지"를 고친다.
 
 ## 나눈 화면

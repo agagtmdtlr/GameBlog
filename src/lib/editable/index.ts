@@ -7,6 +7,7 @@
  *   content: 'home',
  *   canvas: () => renderer.domElement,
  *   viewProjection: () => camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements,
+ *   pick: (x, y, limit) => picker.pick(root, camera, targets, x, y, limit), // graphics/pixelPicker.ts
  *   objects: () => [{ id: 'magazine', label: '잡지', bounds: () => boxOf(magazine) }],
  * });
  * // 보기를 치울 때 stop()
@@ -28,7 +29,10 @@ export interface EditableObject {
   readonly label: string;
   /** 목록의 무리 이름 (예: 소품) */
   readonly group?: string;
-  /** 지금 경계 상자(제 좌표 상자 + 월드 행렬, 또는 월드 상자). 보이지 않거나 없으면 `null` (고를 수 없다) */
+  /**
+   * 지금 경계 상자(제 좌표 상자 + 월드 행렬, 또는 월드 상자). 가리킨 것·고른 것 표시, `F`(고른 것 보기), 날기 빠르기에 쓴다.
+   * 보이지 않거나 없으면 `null` (목록에서 흐리게 막힌다). 고르기 자체는 장면의 `pick`(픽셀 고르기)이 한다
+   */
   bounds(): Bounds | null;
   /**
    * 기준 자리를 편집기에서 바꿀 수 있으면 (단계 3·5): 값이 있는 튜닝(페이지·키, 값 종류 `transform`)과 놓이는 공간.
@@ -62,6 +66,12 @@ export interface EditScene {
   canvas(): HTMLCanvasElement | null;
   /** 지난 프레임을 그린 카메라의 투영 × 뷰 행렬 (열 우선 16개, three.js `elements`). 없으면 `null` */
   viewProjection(): readonly number[] | null;
+  /**
+   * 화면의 한 점(캔버스 NDC, -1~1, y 위)에 그려진 편집 대상 id를 앞에서 뒤로, `limit`개까지 (픽셀 고르기, 결정 C5).
+   * 콘텐츠가 오브젝트마다 번호를 주고 그 점 한 픽셀만 ID 그림으로 그려 읽는다 (`lib/editable/graphics/pixelPicker.ts`).
+   * 앞의 것을 빼고 다시 그려 뒤에 겹친 것을 찾는다. 고를 수 없는 것이 앞을 가리면 거기서 멈춘다. 아무것도 없으면 빈 배열
+   */
+  pick(ndcX: number, ndcY: number, limit: number): readonly string[];
   /** 고를 수 있는 오브젝트 (목록 차례) */
   objects(): readonly EditableObject[];
   /** 편집기 자유 카메라를 받으면 (오브젝트 모드의 카메라 바꾸기). 없으면 콘텐츠 카메라만 쓴다 */

@@ -74,7 +74,7 @@ three.js `renderer.info.render`는 정점을 세지 않고, 삼각형은 `TRIANG
 - 호출 수는 API 호출 수다. 여러 개 그리기 확장은 그리기가 여럿이어도 호출 하나로 센다.
 - 확장은 three.js가 `getExtension('WEBGL_multi_draw')`로 처음 받을 때 감싼다 (`getExtension`도 감쌌다). 확장을 미리 켜지 않는다.
 - 감싸기는 `?profile`(`profiler.enable()`)일 때만 붙는다. 기본 배포 화면에서는 그리기 함수가 그대로다.
-- 실행 틀 프레임 밖(`beginFrame` 전) 그리기는 세지 않는다.
+- 실행 틀 프레임 밖(`beginFrame` 전) 그리기는 세지 않는다. 편집기 픽셀 고르기([objects.md](../tools/editor/objects.md) "픽셀 고르기")가 이벤트·편집기 고리에서 그리는 1픽셀 번호 그림도 여기에 들어 값에 섞이지 않는다.
 
 ## 함정·한계
 

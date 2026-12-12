@@ -1,5 +1,6 @@
 import { Box3, Group, Matrix4, Mesh, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Bounds, EditableObject } from '../../../../lib/editable';
+import type { PickTarget } from '../../../../lib/editable/graphics/pixelPicker';
 import { editableObjects, followTuning, spawnLayout, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { DESK_LAYOUT, deskSpace } from '../deskLayout';
@@ -36,6 +37,8 @@ export interface DeskScene {
   readonly screenCenter: Vector3;
   /** 편집기에서 고를 수 있는 것 (게임기·소품·시계·물컵은 옮기고, 책상은 고르기만) */
   readonly editables: readonly EditableObject[];
+  /** 편집기 픽셀 고르기의 대상: 편집 대상 id와 그 뿌리 (소품 무리, 나무 책상). `editables`와 id가 같다 */
+  readonly pickTargets: readonly PickTarget[];
   /** 피사계 심도 초점 구간을 잴 모니터 윤곽 (월드 xyz를 이어 붙인 배열). 모니터를 옮기면 같은 배열의 값이 바뀐다 (`follow`) */
   readonly focusOutline: readonly number[];
   /** 오브젝트의 고르기 상자 (제 방향 좌표, 크기는 뺀 월드 단위) */
@@ -133,6 +136,12 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     ...editableObjects(deskObjects, { kinds, spaces: deskSpaces, page: 'objects', group: '책상 소품', materialsPage: 'materials' }),
     { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
   ];
+  // 픽셀 고르기: 소품은 그 무리 아래 메시 전부(외곽선 껍데기 포함), 책상은 책상 메시다. 게임기 몸체도 게임기 무리 안에 있다.
+  const editableIds = new Set(editables.map((o) => o.id));
+  const pickTargets: PickTarget[] = [
+    ...deskObjects.filter((o) => editableIds.has(o.id)).map((o) => ({ id: o.id, object: deskGroup(o.instance) })),
+    { id: 'desk', object: desk },
+  ];
 
   return {
     root,
@@ -144,6 +153,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     kinds,
     prop,
     editables,
+    pickTargets,
     focusOutline: outline,
     screenCenter,
     boundsOf,

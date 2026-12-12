@@ -9,6 +9,7 @@ function fakeScene(withCamera = true) {
     content: 'test',
     canvas: () => null,
     viewProjection: () => null,
+    pick: () => [],
     objects: () => [],
     camera: withCamera
       ? {

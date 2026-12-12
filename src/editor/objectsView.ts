@@ -1,8 +1,8 @@
 import {
   boxSize,
+  clientToNdc,
   dragInSpace,
   framePoints,
-  hitsAlongRay,
   invert4,
   nextPick,
   placementFrameIn,
@@ -32,6 +32,8 @@ import { FreeCamera, type CameraMode } from './freeCamera';
 
 /** 이만큼(px) 넘게 움직이면 누르기가 아니라 끌기로 본다 */
 const CLICK_SLOP = 4;
+/** 누른 점에서 앞에서 뒤로 찾을 겹친 대상 수 (같은 자리를 다시 누르면 이 차례로 넘어간다) */
+const PICK_DEPTH = 8;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -82,7 +84,8 @@ interface Drag {
 /**
  * 편집기의 오브젝트 모드 (docs/tools/editor.md): 콘텐츠가 올린 편집 장면(`lib/editable`)의 오브젝트를
  * 목록과 화면에서 고른다. 모드가 켜진 동안 콘텐츠 캔버스 위에 투명한 겹 캔버스를 덮어 누르기를 받고(콘텐츠로 가지 않는다),
- * 마우스가 가리키는 것과 고른 것의 경계 상자를 그린다. 같은 자리를 다시 누르면 뒤에 겹친 것을 고른다.
+ * 마우스가 가리키는 것과 고른 것의 경계 상자를 그린다. 고르기는 콘텐츠의 픽셀 고르기(`EditScene.pick`)로, 누른 픽셀에 그려진 것을 고르고
+ * 같은 자리를 다시 누르면 그 뒤에 겹쳐 그려진 것을 고른다.
  */
 export class ObjectsView {
   readonly root = el('section', 'te-objects');
@@ -95,6 +98,11 @@ export class ObjectsView {
   private active = false;
   private frame = 0;
   private down: { x: number; y: number } | null = null;
+  /** 누른 점에 겹친 대상 (앞에서 뒤로). 누를 때 한 번 고르고 뗄 때 다시 쓴다 */
+  private downHits: readonly string[] = [];
+  /** 겹 캔버스 위 마우스 자리. 움직이면 다음 그리기에서 한 번만 가리킨 것을 고른다 (픽셀 고르기는 GPU를 기다린다) */
+  private pointer: { x: number; y: number } | null = null;
+  private hoverDirty = false;
   /** 목록 단추 (id → 단추). 보이는지·고른 것 표시를 매 프레임 맞춘다 */
   private buttons = new Map<string, HTMLButtonElement>();
   private tool: PlaceTool = 'move';
@@ -146,6 +154,7 @@ export class ObjectsView {
       }
       if (!event.isPrimary || event.button !== 0) return;
       this.down = { x: event.clientX, y: event.clientY };
+      this.downHits = this.hitsAt(event.clientX, event.clientY, PICK_DEPTH);
       this.drag = this.startDrag(event.clientX, event.clientY);
       if (this.drag) {
         this.onDragging(true);
@@ -164,12 +173,13 @@ export class ObjectsView {
       this.drag = null;
       if (drag) this.onDragging(false);
       if (this.overlay.hasPointerCapture(event.pointerId)) this.overlay.releasePointerCapture(event.pointerId);
+      this.hoverDirty = true;
       if (drag?.moved) {
         this.setStatus(`${this.labelOf(this.selected)}: ${describe(drag.param, this.placementValue(drag.placement) ?? drag.start)}. 저장해야 파일에 남는다.`);
         return;
       }
       if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP) return;
-      const hits = this.hitsAt(event.clientX, event.clientY);
+      const hits = this.downHits;
       this.select(nextPick(hits, this.selected));
       if (hits.length > 1) this.setStatus(`여기 겹친 것 ${hits.length}개. 다시 누르면 다음 것을 고른다.`);
     });
@@ -184,11 +194,14 @@ export class ObjectsView {
         this.moveDrag(this.drag, event.clientX, event.clientY, event.shiftKey);
         return;
       }
-      this.hovered = this.hitsAt(event.clientX, event.clientY)[0] ?? null;
-      const grabbable = this.hovered !== null && this.hovered === this.selected && this.placementOf(this.selected) !== null;
-      this.overlay.style.cursor = grabbable ? (this.tool === 'move' ? 'move' : 'grab') : this.hovered ? 'pointer' : '';
+      this.pointer = { x: event.clientX, y: event.clientY };
+      this.hoverDirty = true;
     });
-    this.overlay.addEventListener('pointerleave', () => (this.hovered = null));
+    this.overlay.addEventListener('pointerleave', () => {
+      this.pointer = null;
+      this.hovered = null;
+      this.overlay.style.cursor = '';
+    });
     this.overlay.addEventListener(
       'wheel',
       (event) => {
@@ -265,6 +278,7 @@ export class ObjectsView {
       this.camera.sync(false);
       this.overlay.remove();
       this.hovered = null;
+      this.pointer = null;
     }
   }
 
@@ -370,10 +384,22 @@ export class ObjectsView {
     return rayFromScreen(viewProjection, ((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
   }
 
-  /** 화면 좌표(client px)에서 닿는 오브젝트 id, 가까운 것부터 */
-  private hitsAt(clientX: number, clientY: number): string[] {
-    const ray = this.rayAt(clientX, clientY);
-    return ray ? hitsAlongRay(ray, this.boxes()) : [];
+  /** 화면 좌표(client px)에 그려진 오브젝트 id, 앞의 것부터 `limit`개까지 (콘텐츠의 픽셀 고르기) */
+  private hitsAt(clientX: number, clientY: number, limit: number): readonly string[] {
+    const canvas = this.scene?.canvas();
+    const ndc = canvas ? clientToNdc(canvas.getBoundingClientRect(), clientX, clientY) : null;
+    if (!this.scene || !ndc) return [];
+    const ids = new Set(this.objects().map((o) => o.id));
+    return this.scene.pick(ndc[0], ndc[1], limit).filter((id) => ids.has(id));
+  }
+
+  /** 마우스가 움직였으면 가리킨 것을 다시 고르고 커서를 맞춘다 (그리기 고리에서 프레임마다 많아야 한 번) */
+  private updateHover(): void {
+    this.hoverDirty = false;
+    const pointer = this.pointer;
+    this.hovered = pointer && !this.drag ? (this.hitsAt(pointer.x, pointer.y, 1)[0] ?? null) : null;
+    const grabbable = this.hovered !== null && this.hovered === this.selected && this.placementOf(this.selected) !== null;
+    this.overlay.style.cursor = grabbable ? (this.tool === 'move' ? 'move' : 'grab') : this.hovered ? 'pointer' : '';
   }
 
   private labelOf(id: string | null): string {
@@ -399,10 +425,10 @@ export class ObjectsView {
     this.tuning()?.set(link.page, link.key, [...roundPlacement(value)]);
   }
 
-  /** 고른 것을 누르면 끌기를 시작한다 (자리를 바꿀 수 있고, 누른 점이 그 상자 위일 때) */
+  /** 고른 것을 누르면 끌기를 시작한다 (자리를 바꿀 수 있고, 누른 점에 그것이 그려져 있을 때. 앞에 다른 것이 겹쳐도 된다) */
   private startDrag(clientX: number, clientY: number): Drag | null {
     const found = this.placementOf(this.selected);
-    if (!found || !this.hitsAt(clientX, clientY).includes(this.selected as string)) return null;
+    if (!found || !this.downHits.includes(this.selected as string)) return null;
     const ray = this.rayAt(clientX, clientY);
     const space = placementSpace(found.link);
     const grab = ray ? spaceHit(space, ray) : null;
@@ -609,6 +635,7 @@ export class ObjectsView {
 
   /** 겹 캔버스를 콘텐츠 캔버스에 맞추고 가리킨 것·고른 것의 상자를 그린다. */
   private draw(): void {
+    if (this.hoverDirty && !this.drag) this.updateHover();
     const canvas = this.scene?.canvas() ?? null;
     const viewProjection = this.scene?.viewProjection() ?? null;
     const overlay = this.overlay;

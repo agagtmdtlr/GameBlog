@@ -1,5 +1,6 @@
 import { AmbientLight, Color, DirectionalLight, Matrix4, PerspectiveCamera, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 import { defineEditScene, type CameraPose } from '../../lib/editable';
+import { PixelPicker } from '../../lib/editable/graphics/pixelPicker';
 import type { LayoutSceneView } from '../contents';
 import { RATIOS, clipToRect, guideLines, planPose, stripCells, type Rect } from '../frames';
 
@@ -179,10 +180,13 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
   };
 
   const viewProjection = new Matrix4();
+  // 픽셀 고르기: 작업 화면 렌더러로 등록부 장면만 번호 그림으로 그린다
+  const picker = new PixelPicker(renderer);
   const stopEditing = defineEditScene({
     content,
     canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
     viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
+    pick: (x, y, limit) => picker.pick(view.root, camera, view.pickTargets, x, y, limit),
     objects: () => view.editables,
     camera: {
       // 자유 카메라는 지금 보는 자리(콘텐츠 구도나 평면도)에서 시작한다
@@ -227,6 +231,7 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
       observer.disconnect();
       stopFollowing();
       stopEditing();
+      picker.dispose();
       view.dispose();
       renderer.dispose();
       stripRenderer.dispose();
