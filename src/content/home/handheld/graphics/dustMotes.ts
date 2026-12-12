@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Matrix4, Points, ShaderMaterial, Vector3, type Camera, type Object3D } from 'three';
 import { windowLightMask } from './windowLight';
 
 /**
@@ -7,15 +7,19 @@ import { windowLightMask } from './windowLight';
  *
  * 자리는 눕힌 책상 판 좌표(x·y는 판 위, z는 판에서 위로)다. 움직임은 셰이더가 시간으로 계산하고,
  * 상자 밖으로 나간 먼지는 반대쪽으로 돌아 들어온다 (상자 가장자리에서는 옅어져 튀지 않는다).
+ * 상자는 화면 크기가 바뀔 때 `fit`이 카메라 시야 중 초점 깊이 구간 전체를 덮게 맞춘다 (2026-12-12 사용자 요청: 먼지가 화면 전체에).
+ * 먼지 자리는 상자 안 비율(0~1)로 두어 상자가 바뀌어도 고루 퍼진다.
  */
 export const DUST_MOTES = {
   /** 먼지 수 */
-  count: 900,
+  count: 4000,
   /**
-   * 먼지가 떠다니는 상자 (책상 판 좌표, 게임기 너비 1). z는 책상 면에서 위로 잰 높이.
-   * 초점이 맞는 게임기 둘레에만 둔다.
+   * `fit` 전 처음 상자 (책상 판 좌표, 게임기 너비 1). z는 책상 면에서 위로 잰 높이.
+   * `fit`이 맞춘 상자도 바닥은 `box.z[0]` 아래로 내려가지 않는다.
    */
   box: { x: [-1.1, 1.1], y: [-1.3, 1.1], z: [0.02, 1.2] },
+  /** `fit`이 시야를 잴 때 화면 가장자리 밖으로 더 넓히는 몫 (손에 든 카메라 흔들림 여유) */
+  fitMargin: 0.1,
   /** 먼지 크기 범위 (월드 길이) */
   size: [0.008, 0.024],
   /** 화면에서 먼지 한 알의 최소 크기 (px). 이보다 작으면 깜빡이며 사라진다. */
@@ -65,7 +69,7 @@ void main() {
     cos(t * uWobble.y * (0.6 + aSeed.y) + aSeed.x * 6.283),
     sin(t * uWobble.y * (0.5 + aSeed.z) + aSeed.y * 6.283)
   ) * uWobble.x;
-  vec3 local = position + uDrift * t * (0.5 + aSeed.xyz) + wobble;
+  vec3 local = uBoxMin + position * uBoxSize + uDrift * t * (0.5 + aSeed.xyz) + wobble;
   // 상자 밖으로 나가면 반대쪽으로 돌아 들어온다.
   vec3 inBox = mod(local - uBoxMin, uBoxSize);
   vec3 edge = min(inBox, uBoxSize - inBox) / (uBoxSize * 0.08);
@@ -116,6 +120,30 @@ export interface DustMotes {
   update(seconds: number, focusDistance: number): void;
   /** 그림 버퍼 높이(px)와 세로 시야각(rad)이 바뀌면 부른다. 먼지의 화면 크기를 맞춘다. */
   resize(bufferHeight: number, fovY: number): void;
+  /**
+   * 먼지 상자를 카메라 시야 중 초점 깊이 구간(`focusFade.to`까지 보이는 깊이)을 다 덮게 맞춘다.
+   * `focusDistance`는 카메라 시선 방향으로 잰 초점 거리다. 카메라와 먼지가 든 판의 행렬이 최신이어야 한다.
+   */
+  fit(camera: Camera, focusDistance: number): void;
+}
+
+/** 시야 모서리 (NDC x·y)와 그 시선 거리에서의 판 좌표를 모아 상자를 만든다 */
+function frustumSliceBox(camera: Camera, parent: Object3D, near: number, far: number, margin: number) {
+  const toLocal = new Matrix4().copy(parent.matrixWorld).invert().multiply(camera.matrixWorld);
+  const min = new Vector3(Infinity, Infinity, Infinity);
+  const max = new Vector3(-Infinity, -Infinity, -Infinity);
+  const point = new Vector3();
+  const edge = 1 + margin;
+  for (const x of [-edge, edge])
+    for (const y of [-edge, edge])
+      for (const depth of [near, far]) {
+        // 가까운 면 위 점을 시점 좌표로 되돌린 뒤 시선 거리 `depth`까지 늘린다.
+        point.set(x, y, -1).applyMatrix4(camera.projectionMatrixInverse);
+        point.multiplyScalar(depth / -point.z).applyMatrix4(toLocal);
+        min.min(point);
+        max.max(point);
+      }
+  return { min, max };
 }
 
 /** 책상 판(`table`)에 넣을 먼지 알갱이. `floorZ`는 책상 면의 판 좌표 높이다. */
@@ -123,11 +151,12 @@ export function createDustMotes(floorZ: number, random: () => number = Math.rand
   const { count, box, size } = DUST_MOTES;
   const boxMin = [box.x[0], box.y[0], floorZ + box.z[0]];
   const boxSize = [box.x[1] - box.x[0], box.y[1] - box.y[0], box.z[1] - box.z[0]];
+  // 자리는 상자 안 비율(0~1). 셰이더가 `uBoxMin + position * uBoxSize`로 판 좌표를 만든다.
   const positions = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
   const seeds = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
-    for (let axis = 0; axis < 3; axis++) positions[i * 3 + axis] = boxMin[axis] + random() * boxSize[axis];
+    for (let axis = 0; axis < 3; axis++) positions[i * 3 + axis] = random();
     // 작은 먼지가 많고 큰 먼지는 드물다.
     sizes[i] = size[0] + (size[1] - size[0]) * random() ** 2;
     for (let k = 0; k < 4; k++) seeds[i * 4 + k] = random();
@@ -181,6 +210,23 @@ export function createDustMotes(floorZ: number, random: () => number = Math.rand
     },
     resize(bufferHeight, fovY) {
       material.uniforms.uScale.value = bufferHeight / (2 * Math.tan(fovY / 2));
+    },
+    fit(camera, focusDistance) {
+      const parent = points.parent;
+      if (!parent || !(focusDistance > 0)) return;
+      // 초점에서 디옵터 차이가 `focusFade.to`인 깊이까지만 먼지가 보인다: d = f / (1 ± to).
+      const reach = DUST_MOTES.focusFade.to;
+      const near = focusDistance / (1 + reach);
+      const far = focusDistance / Math.max(1 - reach, 0.05);
+      const { min, max } = frustumSliceBox(camera, parent, near, far, DUST_MOTES.fitMargin);
+      min.z = Math.max(min.z, floorZ + box.z[0]);
+      if (max.z <= min.z) return;
+      boxMin[0] = min.x;
+      boxMin[1] = min.y;
+      boxMin[2] = min.z;
+      boxSize[0] = max.x - min.x;
+      boxSize[1] = max.y - min.y;
+      boxSize[2] = max.z - min.z;
     },
   };
 }

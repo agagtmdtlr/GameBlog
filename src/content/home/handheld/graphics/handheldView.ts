@@ -256,6 +256,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     fitSunShadow([shadowView], deskPoint, deskNormal);
     placeCamera();
     dust.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
+    // 먼지 상자는 쉬는 구도(흔들림 없는 메인 카메라)의 시야 중 초점(모니터) 깊이 구간을 덮는다.
+    if (!editorPose) {
+      table.updateMatrixWorld();
+      dust.fit(camera, focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection)));
+    }
     invalidate();
   };
   // 편집기의 오브젝트 모드에서 고를 수 있는 것 (docs/tools/editor.md).
