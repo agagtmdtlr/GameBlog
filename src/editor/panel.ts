@@ -119,6 +119,8 @@ export class EditorPanel {
   private readonly autoSaveNote = el('span', 'te-autosave', '놓으면 저절로 저장');
   /** 자동 저장이 실패했는지. 실패한 동안만 저장 단추를 `다시 저장`으로 보인다 */
   private autoSaveFailed = false;
+  /** main에 반영하는 중 (단추를 다시 켜지 않는다) */
+  private publishing = false;
   private readonly reloadButton: HTMLButtonElement;
   private readonly jump = el('select', 'te-jump');
   private readonly title = el('strong', 'te-title');
@@ -774,6 +776,8 @@ export class EditorPanel {
       option.textContent = `${dirty.has(option.value) ? '• ' : ''}${label}${off}`;
     }
     this.saveButton.disabled = dirty.size === 0;
+    // 반영은 저장까지 해 주므로 저장 안 한 값만 있어도 켠다 (반영 중에는 publish()가 끈다)
+    if (!this.publishing) this.publishButton.disabled = this.pendingFiles.length === 0 && dirty.size === 0;
     if (this.autoSave !== null) this.saveButton.hidden = !(this.autoSaveFailed && dirty.size > 0);
     this.undoButton.disabled = !this.history.canUndo;
     this.redoButton.disabled = !this.history.canRedo;
@@ -1047,16 +1051,25 @@ export class EditorPanel {
     const n = this.pendingFiles.length;
     this.publishInfo.textContent = n === 0 ? 'main과 같음' : `반영 안 한 값 파일 ${n}개`;
     this.publishInfo.title = this.pendingFiles.join('\n');
-    this.publishButton.disabled = n === 0;
+    if (!this.publishing) this.publishButton.disabled = n === 0 && (this.tuning?.dirtyPages().length ?? 0) === 0;
   }
 
   /** 저장한 값 파일만 main에 반영한다 (원래 폴더 서버, tools/tuning/publish.mjs) */
   private async publish(): Promise<void> {
-    if (this.tuning?.saveFiles().length) {
-      this.setStatus('저장하지 않은 값이 있다. 먼저 저장한 뒤 반영한다.', true);
-      return;
-    }
+    // 저장 안 한 값이 있으면 먼저 저장한다. `saveFiles()`는 tuning.json을 늘 담아 바뀐 값이 없어도 비지 않으므로 바뀐 페이지로 본다.
+    if (this.publishing) return;
+    this.publishing = true;
     this.publishButton.disabled = true;
+    if (this.compare) this.toggleCompare();
+    window.clearTimeout(this.autoSaveTimer);
+    if ((this.tuning?.dirtyPages().length ?? 0) > 0) {
+      await this.save();
+      if (this.autoSaveFailed) {
+        this.publishing = false;
+        await this.refreshPending();
+        return;
+      }
+    }
     this.setStatus('main에 반영하는 중…');
     try {
       const response = await fetch(PUBLISH_URL, { method: 'POST' });
@@ -1070,6 +1083,7 @@ export class EditorPanel {
     } catch (error) {
       this.setStatus(`반영 실패: ${(error as Error).message}`, true);
     }
+    this.publishing = false;
     await this.refreshPending();
   }
 
