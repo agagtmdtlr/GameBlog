@@ -19,7 +19,7 @@
     "overscan": 0.015
   },
   "post": {
-    "chain": ["ssao", "depthOfField", "lightShafts"]
+    "chain": ["ssao", "lightShafts"]
   },
   "ssao": {
     "enabled": true,

@@ -75,7 +75,7 @@ export const HOME_TUNING = defineTuning(
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
-        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'depthOfField', 'lightShafts']),
+        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts']),
       },
     },
     ssao: {
