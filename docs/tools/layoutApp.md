@@ -2,7 +2,7 @@
 
 정적인 오브젝트의 배치(자리·돌림·크기)와 메인 카메라 자리를 콘텐츠 화면과 따로 된 앱 창에서 바꾸고, 콘텐츠의 배치 파일(`layout.json`)에 저절로 저장하는 개발 도구를 다룬다.
 
-- **기준:** main `e391414` (2026-12-11)
+- **기준:** main `344cfeb` (2026-12-12, 카메라 개체)
 - **규칙:** [rules.md](../rules.md)의 "구조"(가져오기 규칙)
 
 배치 파일과 스폰 구조는 [sceneObjects.md](../lib/sceneObjects.md), 패널(오브젝트 모드)은 [editor/objects.md](editor/objects.md), 메인 페이지 카메라는 [home.md](../content/home.md)에 있다.
@@ -22,10 +22,19 @@ npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트�
 
 - **작업 화면 (왼쪽 위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 카메라 차례다.
 - **비율 띠 (왼쪽 아래, 높이 30%, 최소 150px):** PC 화면 비율 4:3(메인 페이지 틀)·16:9·16:10에서 콘텐츠 카메라가 보이는 모습을 같은 높이로 나란히 그린다 (`frames.ts`의 `RATIOS`·`stripCells`). 카메라 자리는 하나이고 비율만 다르다. 휴대폰 비율은 PC 전용으로 바꾸며 뺐다 (2026-12-12). 손에 든 카메라의 흔들림·확대는 넣지 않는다.
-- **패널 (오른쪽):** 편집기 오브젝트 모드 그대로다 (목록, 화면에서 고르기, `W`·`E`·`R`, `Shift` 맞춤, 자유 카메라, `F`, 실행 취소). 셰이더 탭의 "메인 카메라" 페이지로 카메라 값(시야각·자리·겨누는 곳)도 바꾼다. 편집기 ⚙는 숨긴다.
-- **단추 (작업 화면 왼쪽 위):** **평면도**(놓이는 판을 법선 쪽에서 내려다봄, 등록부의 `plan()`), **안내선**(삼분할 점선·짧은 변 5% 안전 여백·가운데 ✕, 작업 화면은 콘텐츠 카메라일 때만), **지금 시점을 카메라로**(자유 카메라 시점을 콘텐츠 카메라 값으로 넣음, 등록부의 `setCamera`. 겨누는 곳은 시선 위에서 모니터 화면 가운데에 가장 가까운 점. 자유 카메라가 아니면 단추 글로 알리고 넣지 않음), **실제 보기**(콘텐츠 화면을 옆 창으로 열고 저장할 때마다 다시 불러옴, 편집기 `onSaved`).
+- **패널 (오른쪽):** 편집기 오브젝트 모드 그대로다 (목록, 화면에서 고르기, `W`·`E`·`R`, `Shift` 맞춤, 자유 카메라, `F`, 실행 취소). 카메라는 목록의 "카메라" 무리(아래 "카메라 개체")로 끌어 바꾸고, 숫자로는 셰이더 탭의 "메인 카메라" 페이지(시야각·자리·겨누는 곳)에서 바꾼다. 편집기 ⚙는 숨긴다.
+- **단추 (작업 화면 왼쪽 위):** **평면도**(놓이는 판을 법선 쪽에서 내려다봄, 등록부의 `plan()`. 켤 때 카메라 개체까지 들어오게 물러나고 그때의 시야각으로 고정한다), **안내선**(삼분할 점선·짧은 변 5% 안전 여백·가운데 ✕, 작업 화면은 콘텐츠 카메라일 때만), **지금 시점을 카메라로**(자유 카메라 시점을 콘텐츠 카메라 값으로 넣음, 등록부의 `setCamera`. 겨누는 곳은 시선 위에서 모니터 화면 가운데에 가장 가까운 점. 자유 카메라가 아니면 단추 글로 알리고 넣지 않음), **실제 보기**(콘텐츠 화면을 옆 창으로 열고 저장할 때마다 다시 불러옴, 편집기 `onSaved`).
 - **자동 저장:** 값이 바뀌고 0.5초 더 바뀌지 않으면 저장한다 (`installEditor(id, { autoSave: 500, placement: true })`). A/B 비교 중에는 하지 않는다. 패널 바닥의 저장 단추는 숨기고 그 자리에 마지막 저장 시각(`09:51:03 저장됨`)을 보인다 (2026-12-12 사용자 요청, 늘 꺼져 보이는 단추가 헷갈려서). 저장이 실패하면 `저장 안 됨`과 **다시 저장** 단추가 나온다 (`panel.ts`의 `autoSaveNote`).
 - **반영:** 원래 폴더(main) 서버면 다 놓은 뒤 패널 바닥의 **main에 반영**으로 `layout.json`만 main에 넣는다 ([editor.md](editor.md) "반영", [workflow.md](../dev/workflow.md) M22). 작업 워크트리 서버면 커밋 뒤 `task:enqueue`다.
+
+## 카메라 개체
+
+메인 카메라를 장면 안의 개체로 그려 소품처럼 고르고 끈다 (2026-12-12 사용자 요청: 카메라 구도가 셰이더 탭 숫자 칸에만 있어 배치 화면에서 조정이 안 된다고 느낌).
+
+- **모습:** 콘텐츠 카메라 자리에 진회색 카메라 몸체(상자·렌즈·뷰파인더), 겨누는 곳까지 4:3 시야 절두체 선(먼 틀 위에 위쪽을 알리는 세모), 겨누는 곳의 빨간 팔면체 (`graphics/cameraRig.ts`). 작업 화면이 평면도나 자유 카메라일 때만 그린다. 콘텐츠 구도·비율 띠는 그 카메라로 보는 화면이라 그리지 않고, 실제 화면·배포본에는 없다.
+- **고르기:** 목록의 "카메라" 무리에 **메인 카메라**(몸체)와 **겨누는 곳**이 있다. 화면에서 눌러도 골라진다 (픽셀 고르기 뿌리에 카메라 개체를 더함). 콘텐츠 구도에서 고르면 손잡이가 없고, 끌면 상태 줄이 평면도나 자유 카메라(`F`)로 보라고 알린다 (그 카메라로 보며 끌면 화면이 함께 움직여 엉킨다).
+- **조작:** 편집기의 카메라 개체 손잡이 ([editor/objects.md](editor/objects.md) "카메라 개체 바꾸기"). 축은 책상 판의 x(빨강)·y(초록)·법선(파랑)이다. 몸체 `W`는 겨누는 곳과 함께 옮기고(방향 그대로), 겨누는 곳 `W`는 그것만 옮겨 카메라가 제자리에서 그곳을 본다. `E`는 몸체만, `R`은 시야각.
+- **값:** 등록부 `setFrame`이 바뀐 값만 튜닝 `camera` 페이지에 넣는다 → 비율 띠와 작업 화면이 바로 따라가고 0.5초 뒤 `layout.json`의 `camera`에 저장된다. 실행 취소는 끌기 한 번이 한 묶음이다.
 
 ## 구조·파일
 
@@ -34,18 +43,19 @@ npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트�
 | `layout.html` | 개발 서버 전용 두 번째 입구. 빌드 입구는 `index.html`뿐이라 배포에 들지 않는다 |
 | `src/layout/main.ts` | 등록부를 불러 장면을 만들고, 주소에 `edit`·`mode=objects`를 넣어 편집기를 연다. 단추 줄, 실제 보기 주소(`REAL_VIEWS`) |
 | `src/layout/contents.ts` | 이름 → 등록부 `objects.ts` 불러오기 (`LAYOUT_CONTENTS`) |
-| `src/layout/graphics/layoutView.ts` | 작업 화면·비율 띠 렌더러, 안내선 겹판, 평면도, 편집 장면 올리기 |
+| `src/layout/graphics/layoutView.ts` | 작업 화면·비율 띠 렌더러, 안내선 겹판, 평면도, 편집 장면 올리기, 카메라 개체의 편집 대상(`RIG_IDS`) |
+| `src/layout/graphics/cameraRig.ts` | 카메라 개체 모양 (몸체·절두체·겨누는 곳)과 경계 상자 |
 | `src/layout/frames.ts` | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) |
 | `src/layout/layout.css` | 화면 배치 |
 | `tools/dev/layout.mjs` | 실행기: 앱 창 브라우저 고르기(`appBrowser`), 인자(`appArgs`), 프로필(`appProfile`) |
 | `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면, 구도, 튜닝 따라가기 |
 | `src/content/home/handheld/graphics/deskScene.ts` | 책상 장면 (게임기 보기와 앱이 함께 쓴다) |
 
-**등록부 (`objects.ts`):** 콘텐츠마다 하나, 앱은 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(창 제목), `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 비율별 구도 `frame(aspect)`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `resize`, `follow`, `dispose`)을 낸다.
+**등록부 (`objects.ts`):** 콘텐츠마다 하나, 앱은 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(창 제목), `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 콘텐츠 카메라 `frame()`, 값 넣기 `setFrame`·`setCamera`, 숫자 페이지 `cameraPage`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `resize`, `follow`, `dispose`)을 낸다.
 
 **가벼운 그리기:** 빛·그림자·후처리·텍스처 없이 `MeshToonMaterial` 단색과 공용 외곽선으로 그린다. 소품은 색을 서로 달리하고, 게임기·시계 같은 기준 모양은 회색, 책상은 옅은 베이지다. 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다. 장면은 게임기 보기와 같은 함수(`createDeskScene`)라 자리·모양이 같다.
 
-테스트: `src/layout/frames.test.ts`, `tools/dev/layout.test.mjs`·`menu.test.mjs`, `tools/tuning/save.test.mjs`(`publish`)·`publish.test.mjs`, `src/layers.test.ts`, `sceneObjects.test.ts`·`handheld.test.ts`(앱 콘텐츠 목록, `placement` 페이지).
+테스트: `src/layout/frames.test.ts`, `src/lib/editable/rig.test.ts`(카메라 개체 끌기 계산), `tools/dev/layout.test.mjs`·`menu.test.mjs`, `tools/tuning/save.test.mjs`(`publish`)·`publish.test.mjs`, `src/layers.test.ts`, `sceneObjects.test.ts`·`handheld.test.ts`(앱 콘텐츠 목록, `placement` 페이지).
 
 ## 새 콘텐츠를 붙이는 절차
 
