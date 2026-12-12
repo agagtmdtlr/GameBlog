@@ -3,7 +3,7 @@
  * `npm run layout -- <콘텐츠>`가 서버를 띄우고 주소창 없는 앱 창으로 연다.
  *
  * 왼쪽은 콘텐츠 등록부(`objects.ts`)가 만든 가벼운 장면, 오른쪽은 셰이더 편집기의 오브젝트 모드 패널(목록, W·E·R 손잡이, 자유 카메라, 실행 취소)이다.
- * 값이 바뀌고 0.5초 지나면 배치 파일(`layout.json`)에 저절로 저장한다. 원래 폴더(main) 서버면 보기 전용이라 크게 알린다.
+ * 값이 바뀌고 0.5초 지나면 배치 파일(`layout.json`)에 저절로 저장한다. 원래 폴더(main) 서버면 편집기 패널의 "main에 반영"으로 바로 반영한다 (M21).
  */
 import { installEditor } from '../editor';
 import { contentOf, LAYOUT_CONTENTS } from './contents';
@@ -89,20 +89,8 @@ async function start(): Promise<void> {
 
   const badge = document.createElement('div');
   badge.className = 'layout-badge';
-  badge.textContent = `배치 조정 · ${module.LAYOUT_LABEL} · 놓으면 저절로 저장`;
+  badge.textContent = `배치 조정 · ${module.LAYOUT_LABEL} · 놓으면 저절로 저장, 다 놓았으면 패널의 main에 반영`;
   document.body.append(badge);
-  try {
-    const info = (await (await fetch('/__tuning/info')).json()) as { readOnly?: boolean };
-    if (info.readOnly) {
-      const banner = document.createElement('div');
-      banner.className = 'layout-readonly';
-      banner.textContent = '보기 전용: 원래 폴더(main) 서버라 저장되지 않는다. npm run layout -- <콘텐츠> --topic <주제>로 연다';
-      document.body.append(banner);
-      badge.textContent = `배치 조정 · ${module.LAYOUT_LABEL} · 보기 전용`;
-    }
-  } catch {
-    // 저장 경로가 없으면 편집기 패널이 알린다
-  }
 }
 
 void start();

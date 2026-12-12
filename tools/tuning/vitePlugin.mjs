@@ -1,4 +1,4 @@
-// 개발 서버에서만 튜닝 저장 경로(/__tuning/save, /__tuning/info)를 연다 (docs/tools/editor.md).
+// 개발 서버에서만 튜닝 저장·반영 경로(/__tuning/save, info, pending, publish)를 연다 (docs/tools/editor.md).
 // 편집기가 막 저장한 tuning.json은 HMR을 건너뛴다. 브라우저에는 이미 그 값이 있고, 페이지를 다시 불러오면 편집 상태를 잃는다.
 import { resolve } from 'node:path';
 import { currentBranch } from '../assets/paths.mjs';
@@ -14,7 +14,7 @@ export function tuningEditor() {
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use(
-        // 저장할 때마다 브랜치를 본다: 원래 폴더(main) 서버는 저장을 거절한다 (M9).
+        // 요청마다 브랜치를 본다: 원래 폴더(main) 서버만 반영 단추를 쓴다 (M21).
         createTuningMiddleware(server.config.root, (path) => ownWrites.set(resolve(path), Date.now()), { branchOf: () => currentBranch(server.config.root) }),
       );
     },

@@ -92,20 +92,6 @@ body {
   pointer-events: none;
 }
 
-.layout-readonly {
-  position: fixed;
-  left: 50%;
-  top: 16px;
-  transform: translateX(-50%);
-  padding: 10px 18px;
-  border-radius: 8px;
-  background: #c0392b;
-  color: #fff;
-  font-size: 16px;
-  font-weight: 700;
-  pointer-events: none;
-}
-
 .layout-error {
   margin: 40px;
   color: #c0392b;

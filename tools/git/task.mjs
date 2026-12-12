@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { branchAssetsPending, pruneBranchAssets } from '../assets/cli.mjs';
 import { assetHome } from '../assets/paths.mjs';
 import { contentFolders } from '../test/projects.mjs';
+import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
 import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
 import { contentsToRefresh, testPlan } from './scope.mjs';
 import {
@@ -89,6 +90,12 @@ export function catchUpMain(mainRoot) {
   if (isAncestor(origin, main, mainRoot)) fail('원래 폴더의 main에 푸시 안 한 커밋이 있습니다. 사용자에게 알리고 멈춥니다 (git log origin/main..main)');
   if (!isAncestor(main, origin, mainRoot)) fail('원래 폴더의 main과 origin/main이 갈라졌습니다. 사용자에게 알리고 멈춥니다');
   if (branchOf(mainRoot) !== 'main') fail('원래 폴더가 main이 아닙니다. 사용자에게 알리고 멈춥니다');
+  // 원래 폴더 편집기가 저장만 하고 반영하지 않은 값 파일(M21)이 들어올 커밋과 겹치면 빨리 감기가 그 값을 덮지 못한다
+  const incoming = changedFiles(main, origin, mainRoot);
+  const overlap = dirtyFiles(mainRoot, { untracked: false }).filter((file) => incoming.includes(file));
+  if (overlap.length > 0) {
+    fail(`원래 폴더에 반영 안 한 변경이 있고 들어올 main과 겹칩니다: ${overlap.join(', ')}. 편집기에서 반영하거나 되돌려야 합니다. 사용자에게 알리고 멈춥니다`);
+  }
   git(['merge', '--ff-only', '--quiet', 'origin/main'], mainRoot, { env: LAND_ENV });
   return origin;
 }
@@ -631,6 +638,9 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   for (const result of results) log(`  ${result.branch}  ${result.status}  ${new Date(result.at).toLocaleString()}  ${result.message}`);
   const line = deployLine(deploy(mainRoot));
   if (line) log(line);
+  // 원래 폴더 편집기가 저장만 하고 아직 반영하지 않은 값 파일 (M21). 세션이 고친 것이 아니므로 건드리지 않는다
+  const unpublished = dirtyFiles(mainRoot, { untracked: false }).filter((file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file));
+  if (unpublished.length > 0) log(`편집기 반영 대기 (원래 폴더, 사용자가 편집기의 "main에 반영"으로 넣는다. 세션은 건드리지 않는다): ${unpublished.join(', ')}`);
   const owner = readPreview(dir);
   if (!owner) log(`미리 보기 자리 (${PREVIEW_PORT}): 비었음`);
   else {

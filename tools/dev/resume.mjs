@@ -5,7 +5,7 @@
 //   - 커밋 안 한 변경이 편집기 저장 파일(tuning.json·layout.json)뿐이면 그 경로만 커밋하고 받는다. 다른 파일이 섞였으면 받지 않고 알린다.
 //   - 부딪히면 병합을 되돌려(파일이 충돌 표시로 깨지지 않게) 그대로 열고 task:sync로 풀라고 알린다.
 //   - fetch가 안 되면(인터넷 없음) 원래 폴더의 main 기준으로 계속한다.
-// 원래 폴더에서 보기만 할 때는 `catchUpView`가 main을 origin/main으로 빨리 감는다 (실패해도 알리고 연다).
+// 원래 폴더에서 열 때는 `catchUpView`가 main을 origin/main으로 빨리 감는다 (실패해도 알리고 연다).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { TaskError, catchUpMain, dirtyFiles, fetchOrigin, isAncestor, revParse, syncModules } from '../git/task.mjs';
@@ -82,7 +82,7 @@ export function resumeSync(ctx, { log = console.log, fetch = fetchOrigin } = {})
   return { status: 'merged', behind, committed: saves };
 }
 
-/** 원래 폴더에서 보기만 할 때: main을 origin/main으로 빨리 감는다. 실패하거나 다른 명령이 잠금을 쥐었으면 알리고 지나간다 */
+/** 원래 폴더에서 열 때: main을 origin/main으로 빨리 감는다. 실패하거나 다른 명령이 잠금을 쥐었으면 알리고 지나간다 */
 export function catchUpView(ctx, { log = console.log, fetch = fetchOrigin } = {}) {
   try {
     fetch(ctx.mainRoot);
@@ -102,7 +102,7 @@ export function catchUpView(ctx, { log = console.log, fetch = fetchOrigin } = {}
     if (after !== before) log(`원래 폴더 main을 ${after.slice(0, 7)}로 빨리 감았습니다`);
     return after !== before ? 'moved' : 'current';
   } catch (error) {
-    // TaskError(푸시 안 한 커밋 등)와 git 실패(커밋 안 한 변경이 빨리 감기를 막음) 모두: 보기만은 막지 않는다
+    // TaskError(푸시 안 한 커밋 등)와 git 실패(커밋 안 한 변경이 빨리 감기를 막음) 모두: 여는 것은 막지 않는다 (반영할 때 다시 맞춘다)
     log(`원래 폴더 main을 빨리 감지 못해 그대로 봅니다: ${error.message.split('\n')[0]}`);
     return 'stuck';
   } finally {

@@ -10,9 +10,8 @@
 ## 쓰는 법
 
 ```powershell
-npm run layout                         # 원래 폴더: 번호 메뉴로 새 작업·이어서·보기만 / 작업 워크트리 안: 미리 보기 자리(25180)로
-npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트리를 만들거나 찾아 그 서버로 (저장됨)
-npm run layout -- home --view          # 원래 폴더 서버(25173)로 보기 전용
+npm run layout                         # 원래 폴더: 원래 폴더 서버(25173)로, 저장 뒤 패널의 main에 반영 / 작업 워크트리 안: 미리 보기 자리(25180)로
+npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트리를 만들거나 찾아 그 서버로 (코드도 고칠 때)
 ```
 
 - 콘텐츠 이름은 지금 `home`뿐이다. 안 주면 메뉴로 고른다 ([environments.md](../dev/environments.md) "고르기 메뉴"). `--no-open`은 주소만 알린다.
@@ -26,14 +25,14 @@ npm run layout -- home --view          # 원래 폴더 서버(25173)로 보기 �
 - **패널 (오른쪽):** 편집기 오브젝트 모드 그대로다 (목록, 화면에서 고르기, `W`·`E`·`R`, `Shift` 맞춤, 자유 카메라, `F`, 실행 취소). 셰이더 탭의 "메인 카메라" 페이지로 카메라 값(시야각·자리·겨누는 곳)도 바꾼다. 편집기 ⚙는 숨긴다.
 - **단추 (작업 화면 왼쪽 위):** **평면도**(놓이는 판을 법선 쪽에서 내려다봄, 등록부의 `plan()`), **안내선**(삼분할 점선·짧은 변 5% 안전 여백·가운데 ✕, 작업 화면은 콘텐츠 카메라일 때만), **지금 시점을 카메라로**(자유 카메라 시점을 콘텐츠 카메라 값으로 넣음, 등록부의 `setCamera`. 겨누는 곳은 시선 위에서 모니터 화면 가운데에 가장 가까운 점. 자유 카메라가 아니면 단추 글로 알리고 넣지 않음), **실제 보기**(콘텐츠 화면을 옆 창으로 열고 저장할 때마다 다시 불러옴, 편집기 `onSaved`).
 - **자동 저장:** 값이 바뀌고 0.5초 더 바뀌지 않으면 저장한다 (`installEditor(id, { autoSave: 500, placement: true })`). A/B 비교 중에는 하지 않는다.
-- **보기 전용:** 원래 폴더(main) 서버면 `/__tuning/info`의 `readOnly`가 참이고 화면 위에 붉은 표시를 띄운다 (저장은 서버가 거절, [workflow.md](../dev/workflow.md) M9).
+- **반영:** 원래 폴더(main) 서버면 다 놓은 뒤 패널 바닥의 **main에 반영**으로 `layout.json`만 main에 넣는다 ([editor.md](editor.md) "반영", [workflow.md](../dev/workflow.md) M21). 작업 워크트리 서버면 커밋 뒤 `task:enqueue`다.
 
 ## 구조·파일
 
 | 자리 | 하는 일 |
 |---|---|
 | `layout.html` | 개발 서버 전용 두 번째 입구. 빌드 입구는 `index.html`뿐이라 배포에 들지 않는다 |
-| `src/layout/main.ts` | 등록부를 불러 장면을 만들고, 주소에 `edit`·`mode=objects`를 넣어 편집기를 연다. 단추 줄, 실제 보기 주소(`REAL_VIEWS`), 보기 전용 표시 |
+| `src/layout/main.ts` | 등록부를 불러 장면을 만들고, 주소에 `edit`·`mode=objects`를 넣어 편집기를 연다. 단추 줄, 실제 보기 주소(`REAL_VIEWS`) |
 | `src/layout/contents.ts` | 이름 → 등록부 `objects.ts` 불러오기 (`LAYOUT_CONTENTS`) |
 | `src/layout/graphics/layoutView.ts` | 작업 화면·비율 띠 렌더러, 안내선 겹판, 평면도, 편집 장면 올리기 |
 | `src/layout/frames.ts` | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) |
