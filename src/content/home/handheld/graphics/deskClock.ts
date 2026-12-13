@@ -19,6 +19,7 @@ import { type ClockReading, SEGMENTS, type Segment, clockReading, digitSegments,
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
@@ -83,6 +84,7 @@ function material(color: number, options: { surface?: number; roughness?: number
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: roomLight,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
 }

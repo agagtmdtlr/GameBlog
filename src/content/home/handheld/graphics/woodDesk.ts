@@ -3,6 +3,7 @@ import { createPbrMaterial } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
@@ -136,6 +137,7 @@ export function createWoodDesk(): Mesh {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
   const desk = new Mesh(geometry, material);

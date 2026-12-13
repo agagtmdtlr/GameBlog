@@ -4,6 +4,7 @@ import { type CalendarSheet, MONTH_NAMES, calendarSheet, sameSheet } from '../ca
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 
@@ -73,6 +74,7 @@ function material(options: { color?: number; gain?: number; map?: CanvasTexture;
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: roomLight,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
 }
