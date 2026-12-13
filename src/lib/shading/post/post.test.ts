@@ -16,6 +16,10 @@ import {
   createWetLens,
   createTitleCard,
   TITLE_CARD_PARAMS,
+  createRetro,
+  RETRO_PARAMS,
+  bayer4,
+  quantizeChannel,
   titleCardRect,
   FILM_LOOK_PARAMS,
   LENS_DISTORTION_PARAMS,
@@ -49,6 +53,7 @@ const SSAO_DEFAULTS = defaults(SSAO_PARAMS);
 const DEPTH_OF_FIELD_DEFAULTS = defaults(DEPTH_OF_FIELD_PARAMS);
 const LIGHT_SHAFTS_DEFAULTS = defaults(LIGHT_SHAFTS_PARAMS);
 const TITLE_CARD_DEFAULTS = defaults(TITLE_CARD_PARAMS);
+const RETRO_DEFAULTS = defaults(RETRO_PARAMS);
 
 function pass(name: string, options: Partial<ScreenPass> = {}): ScreenPass {
   return { name, kind: 'linear', enabled: true, render() {}, dispose() {}, ...options };
@@ -221,6 +226,7 @@ describe('모듈 성질', () => {
       createBloom(BLOOM_DEFAULTS),
       createWetLens(WET_LENS_DEFAULTS),
       createTitleCard(TITLE_CARD_DEFAULTS, { texture: new Texture() }),
+      createRetro(RETRO_DEFAULTS),
       createFilmLook(FILM_LOOK_DEFAULTS),
     ];
     expect(() => validatePassOrder(passes)).not.toThrow();
@@ -246,6 +252,7 @@ describe('모듈 성질', () => {
       ['linear', false, false, false],
       ['linear', false, true, true],
       ['linear', false, false, false],
+      ['linear', false, true, false],
       ['display', false, false, false],
     ]);
     for (const p of passes) p.dispose();
@@ -270,9 +277,9 @@ describe('체인 순서 값', () => {
 
   it('혼자 도는 모듈만 튜닝 값으로 만들 수 있다', () => {
     const standalone = Object.values(PASS_MODULES).filter((m) => m.standalone).map((m) => m.name).sort();
-    expect(standalone).toEqual(['bloom', 'filmLook', 'lensDistortion', 'lensFlare', 'ssao', 'wetLens']);
-    const factories = standalonePassFactories({ lensDistortion: LENS_DISTORTION_DEFAULTS, filmLook: FILM_LOOK_DEFAULTS });
-    expect(Object.keys(factories).sort()).toEqual(['filmLook', 'lensDistortion']);
+    expect(standalone).toEqual(['bloom', 'filmLook', 'lensDistortion', 'lensFlare', 'retro', 'ssao', 'wetLens']);
+    const factories = standalonePassFactories({ lensDistortion: LENS_DISTORTION_DEFAULTS, filmLook: FILM_LOOK_DEFAULTS, retro: RETRO_DEFAULTS });
+    expect(Object.keys(factories).sort()).toEqual(['filmLook', 'lensDistortion', 'retro']);
   });
 });
 
@@ -327,6 +334,33 @@ describe('스크린 패스 목록', () => {
     list.tick({ clock: 5, scene: 2 });
     list.tick({ clock: 7 });
     expect(seen).toEqual(['clock 5', 'time 2', 'clock 7', 'time 7']);
+  });
+
+  it('움직임 줄이기를 넘긴다', () => {
+    const seen: boolean[] = [];
+    const list = new ScreenPassList({ retro: () => Object.assign(pass('retro'), { setStill: (s: boolean) => seen.push(s) }) }, true);
+    list.update(['retro']);
+    list.tick({ clock: 0, still: true });
+    list.tick({ clock: 1 });
+    expect(seen).toEqual([true, false]);
+  });
+});
+
+describe('레트로 열화', () => {
+  it('4×4 바이어 문턱은 16칸에 한 번씩 고르게 놓인다', () => {
+    expect([0, 1, 2, 3].map((x) => bayer4(x, 0) * 16 - 0.5)).toEqual([0, 8, 2, 10]);
+    const all = [];
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) all.push(bayer4(x, y) * 16 - 0.5);
+    expect(all.sort((a, b) => a - b)).toEqual([...Array(16).keys()]);
+    expect(bayer4(5, 6)).toBe(bayer4(1, 2));
+  });
+
+  it('색 단계를 줄이고 디더링 몫만큼 문턱을 옮긴다', () => {
+    expect(quantizeChannel(0.5, 256, 0.4)).toBe(0.5);
+    expect(quantizeChannel(0.5, 3, 0)).toBe(0.5);
+    expect(quantizeChannel(0.2, 3, 0)).toBe(0);
+    expect(quantizeChannel(0.2, 3, 0.4)).toBe(0.5);
+    expect(quantizeChannel(1, 32, 0.5)).toBe(1);
   });
 });
 

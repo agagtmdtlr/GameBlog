@@ -11,13 +11,32 @@ import { WET_LENS_PARAMS } from '../../../lib/shading/post/passes/wetLens/params
 import { FILM_LOOK_PARAMS } from '../../../lib/shading/post/passes/filmLook/params';
 import { SSAO_PARAMS } from '../../../lib/shading/post/passes/ssao/params';
 import { TITLE_CARD_PARAMS } from '../../../lib/shading/post/passes/titleCard/params';
+import { RETRO_PARAMS } from '../../../lib/shading/post/passes/retro/params';
 import { passChainParam, type PassModuleName } from '../../../lib/shading/post/passes/modules';
 
 /**
  * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/tools/editor.md). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
- * SSAO·렌즈 왜곡·젖은 렌즈·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
+ * SSAO·렌즈 왜곡·젖은 렌즈·레트로 열화·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
  */
-export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['ssao', 'depthOfField', 'lightShafts', 'titleCard', 'lensDistortion', 'wetLens', 'filmLook'];
+export const HOME_PASS_OPTIONS: readonly PassModuleName[] = [
+  'ssao',
+  'depthOfField',
+  'lightShafts',
+  'titleCard',
+  'lensDistortion',
+  'wetLens',
+  'retro',
+  'filmLook',
+];
+
+/** 레트로 느낌을 내는 모듈 (2026-12-13 사용자 요청). 주소에 `?retro=off`를 붙이면 체인에서 뺀다 (`withoutRetro`) */
+export const HOME_RETRO_PASSES: readonly PassModuleName[] = ['retro', 'filmLook'];
+
+/** 주소(`location.search`)가 `retro=off`면 체인 순서에서 레트로 모듈을 뺀다. */
+export function withoutRetro(order: readonly string[], search: string): readonly string[] {
+  if (new URLSearchParams(search).get('retro') !== 'off') return order;
+  return order.filter((name) => !(HOME_RETRO_PASSES as readonly string[]).includes(name));
+}
 
 /** 소품의 PBR 재질 슬롯. 처음 재질이 기본값이라 화면이 바뀌지 않는다 (편집기 오브젝트 모드에서 바꾼다) */
 const pbrSlot = (label: string, help: string): MaterialParam => ({
@@ -193,7 +212,7 @@ export const HOME_TUNING = defineTuning(
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
-        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts', 'titleCard']),
+        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts', 'titleCard', 'retro', 'filmLook']),
       },
     },
     ssao: {
@@ -237,6 +256,11 @@ export const HOME_TUNING = defineTuning(
       label: '젖은 렌즈 (스크린 패스)',
       files: ['../../lib/shading/post/passes/wetLens/wetLens.frag'],
       params: WET_LENS_PARAMS,
+    },
+    retro: {
+      label: '레트로 열화 (스크린 패스)',
+      files: ['../../lib/shading/post/passes/retro/retro.frag'],
+      params: RETRO_PARAMS,
     },
     filmLook: {
       label: '필름 룩 (스크린 패스)',

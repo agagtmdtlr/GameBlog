@@ -9,7 +9,7 @@ import {
   writeSrgbToTargets,
   type DepthOfFieldPass,
 } from '../../../../lib/shading/post';
-import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED } from '../tuning';
+import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED, withoutRetro } from '../tuning';
 import { DUSK } from './duskRoom';
 import type { TitleMask } from './titleMask';
 import { windowLightMask } from './windowLight';
@@ -30,7 +30,7 @@ export interface HandheldScreenPasses {
 }
 
 /**
- * 메인 페이지의 스크린 패스 (docs/lib/screenPass.md): 기본 순서는 SSAO → 창 틈새 빛줄기.
+ * 메인 페이지의 스크린 패스 (docs/lib/screenPass.md): 기본 순서는 SSAO → 창 틈새 빛줄기 → 제목 카드 → 레트로 열화 → 필름 룩.
  * 순서와 들어가는 모듈은 튜닝 `post.chain`이 정하고(`HOME_PASS_OPTIONS`), 편집기에서 피사계 심도·렌즈 왜곡·젖은 렌즈·필름 룩도 더할 수 있다
  * (docs/tools/editor.md). 피사계 심도는 기본 체인에서 뺐고, 체인에 넣으면 아래처럼 돈다.
  * 피사계 심도(2026-11-30 사용자 요청): 액정(`focus`)에 초점을 두고 게임기 몸체(`focusPoints`, 월드 x, y, z를 이어 놓은 배열)가
@@ -70,8 +70,12 @@ export function createHandheldScreenPasses(
     },
     true,
   );
+  // 레트로 열화 + 필름 룩 (2026-12-13 사용자 요청): 기본 체인 끝에 둔다. 주소에 `?retro=off`면 뺀다.
+  const search = typeof location === 'undefined' ? '' : location.search;
+  // 움직임 줄이기면 그레인·떨림·트래킹 띠·줄 흔들림을 멈춘다 (시각 0, 트래킹 띠는 화면 밖).
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const passes = () => {
-    const order = TUNED.post.chain;
+    const order = withoutRetro(TUNED.post.chain, search);
     for (const name of HOME_PASS_OPTIONS) HOME_TUNING.setActive(name, order.includes(name));
     return list.update(order);
   };
@@ -108,7 +112,7 @@ export function createHandheldScreenPasses(
       const depthOfField = list.get<DepthOfFieldPass>('depthOfField');
       depthOfField?.setFocus(Math.max(from, camera.near), to);
       depthOfField?.setBlurScale(blurScale);
-      list.tick({ clock: (performance.now() / 1000) % 1000 });
+      list.tick({ clock: still ? 0 : (performance.now() / 1000) % 1000, still });
 
       renderer.setRenderTarget(chain.begin(renderer));
       renderer.render(mainScene, camera);
