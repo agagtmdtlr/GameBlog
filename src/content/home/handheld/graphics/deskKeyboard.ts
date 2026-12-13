@@ -24,6 +24,7 @@ import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor, type WearKind } from './wear';
 
 /**
  * 게임기 왼쪽 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -393,7 +394,7 @@ const roomLight = {
   },
 };
 
-function material(options: { color: number; map?: Texture; surface?: number; roughness?: number; glow?: number }): ShaderMaterial {
+function material(options: { color: number; map?: Texture; surface?: number; roughness?: number; glow?: number; wear?: WearKind }): ShaderMaterial {
   const c = new Color(options.color);
   const glow = options.glow ? new Color(KEYBOARD.colors.led).multiplyScalar(options.glow) : new Color(0, 0, 0);
   return createPbrMaterial({
@@ -405,6 +406,7 @@ function material(options: { color: number; map?: Texture; surface?: number; rou
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: options.surface,
+    wear: wearFor(options.surface, options.wear),
     metersPerUnit: 0.09,
     map: options.map,
     envMap: ENVIRONMENT.map,
@@ -542,7 +544,7 @@ export function createDeskKeyboard(): DeskKeyboard {
   ];
   const cable = new Mesh(
     new TubeGeometry(new CatmullRomCurve3(points), 80, 0.02, 10),
-    material({ color: colors.cable, roughness: 0.6 }),
+    material({ color: colors.cable, roughness: 0.6, wear: 'rubber' }),
   );
   cable.castShadow = true;
   group.add(cable);

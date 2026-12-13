@@ -6,6 +6,7 @@ import { MONITOR } from './deskMonitor';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor, type WearKind } from './wear';
 
 /**
  * 모니터 케이스와 한 벌인 회백색 플라스틱 소품(스피커, 컴퓨터 본체)의 공용 PBR 재질.
@@ -32,6 +33,8 @@ export interface CaseMaterialOptions {
   readonly emissive?: readonly [number, number, number];
   readonly map?: CanvasTexture;
   readonly bump?: number;
+  /** 해진 느낌 묶음 (`wear.ts`). 없으면 표면 무늬로 고른다 */
+  readonly wear?: WearKind;
 }
 
 export function caseMaterial(options: CaseMaterialOptions): ShaderMaterial {
@@ -44,6 +47,7 @@ export function caseMaterial(options: CaseMaterialOptions): ShaderMaterial {
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: options.surface,
+    wear: wearFor(options.surface, options.wear),
     metersPerUnit: 0.09,
     map: options.map ?? null,
     mapBump: options.bump ?? 0,

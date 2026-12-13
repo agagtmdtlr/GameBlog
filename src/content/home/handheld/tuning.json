@@ -21,6 +21,9 @@
   "screenLight": {
     "intensity": 320
   },
+  "wear": {
+    "strength": 1
+  },
   "post": {
     "chain": ["ssao", "lightShafts", "titleCard"]
   },

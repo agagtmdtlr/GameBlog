@@ -23,6 +23,7 @@ import { dropPile, type PileItem, type PileShape, type PileSupport } from './dis
 import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { deskPlacement, type DeskPlacement } from './deskPlacement';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor, type WearKind } from './wear';
 
 /**
  * 게임기 옆 책상에 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청).
@@ -407,6 +408,7 @@ function pbr(options: {
   metallic?: number;
   surface?: number;
   opacity?: number;
+  wear?: WearKind;
 }): ShaderMaterial {
   const c = new Color(options.color ?? 0xffffff);
   return createPbrMaterial({
@@ -418,6 +420,7 @@ function pbr(options: {
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: options.surface,
+    wear: wearFor(options.surface, options.wear),
     metersPerUnit: 0.09,
     map: options.map,
     opacity: options.opacity,
@@ -450,7 +453,7 @@ function createCase(art: Art, photo?: CasePhoto): { group: Group; loaded: Promis
   const coverWidth = w - hinge;
   const coverMap = texture(drawCover(art, DISCS.pixels));
   const loaded = photo ? paintPhoto(coverMap, photo) : Promise.resolve();
-  const cover = new Mesh(new PlaneGeometry(coverWidth, d), pbr({ map: coverMap, roughness: 0.12 }));
+  const cover = new Mesh(new PlaneGeometry(coverWidth, d), pbr({ map: coverMap, roughness: 0.12, wear: 'plasticGlossy' }));
   cover.position.set(hinge / 2, 0, t + 0.0006);
   group.add(cover);
 
@@ -468,18 +471,18 @@ function createDisc(art: Art, face: 'label' | 'data', photo?: DiscPhoto): { grou
   const segments = 96;
 
   // 옆면 (구멍 둘레는 생략: 너무 얇아 보이지 않는다)
-  const edge = new Mesh(new CylinderGeometry(r, r, t, segments, 1, true), pbr({ color: 0xd8dadc, roughness: 0.3 }));
+  const edge = new Mesh(new CylinderGeometry(r, r, t, segments, 1, true), pbr({ color: 0xd8dadc, roughness: 0.3, wear: 'plasticGlossy' }));
   edge.rotation.x = Math.PI / 2;
   edge.position.z = t / 2;
   edge.castShadow = true;
   group.add(edge);
 
   // 위·아래 면: 구멍 뚫린 고리. 투명 허브는 옅은 회색 플라스틱
-  const silver = pbr({ map: texture(drawDataSide(DISCS.pixels)), metallic: 0.35, roughness: 0.2 });
-  const hubMaterial = pbr({ color: 0x9aa0a6, roughness: 0.2, opacity: 0.55 });
+  const silver = pbr({ map: texture(drawDataSide(DISCS.pixels)), metallic: 0.35, roughness: 0.2, wear: 'plasticGlossy' });
+  const hubMaterial = pbr({ color: 0x9aa0a6, roughness: 0.2, opacity: 0.55, wear: 'plasticGlossy' });
   const label = face === 'label' ? texture(drawLabel(art, DISCS.pixels)) : undefined;
   const loaded = label && photo ? paintPhoto(label, photo) : Promise.resolve();
-  const top = new Mesh(new RingGeometry(hub, r, segments, 1), label ? pbr({ map: label, roughness: 0.45 }) : silver);
+  const top = new Mesh(new RingGeometry(hub, r, segments, 1), label ? pbr({ map: label, roughness: 0.45, wear: 'paper' }) : silver);
   top.position.z = t;
   top.castShadow = true;
   group.add(top);

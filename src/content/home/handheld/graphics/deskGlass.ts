@@ -5,6 +5,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wear } from './wear';
 
 /**
  * 탁상 시계 곁에 놓인 투명한 물컵 (2026-12-03 사용자 요청). 자리는 배치 파일 `layout.json`의 `glass`이고 편집기에서 옮긴다 (2026-12-10 사용자 요청, 전에는 시계 그룹 안에 고정).
@@ -43,6 +44,7 @@ function material(color: number, opacity: number, roughness: number): ShaderMate
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: SURFACE_KINDS.glass,
+    wear: wear('glass'),
     metersPerUnit: 0.09,
     opacity,
     envMap: ENVIRONMENT.map,

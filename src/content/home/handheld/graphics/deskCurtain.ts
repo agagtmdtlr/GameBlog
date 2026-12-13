@@ -5,6 +5,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
 import { DESK, paintCanvas, smooth, textureOf, tileNoise } from './studentDesk';
 import { SUN_SHADOW } from './sunShadow';
+import { wear } from './wear';
 import { type Cloth, type WindField, createCloth } from './curtainCloth';
 import { WINDOW, animateCurtainShadow, curtainLightMask, type CurtainShadow } from './windowLight';
 
@@ -83,6 +84,8 @@ export function createDeskCurtain(): DeskCurtain {
     metersPerUnit: DESK.metersPerUnit,
     map,
     mapBump: CURTAIN.weaveBump,
+    // 천이 바람에 움직여 정점 자리가 옮겨 가므로 결 그림과 같은 uv로 읽는다 (uv 1 = 약 20cm, 그림 한 장 약 6cm)
+    wear: wear('fabric', { uvScale: (CURTAIN.weaveTile * DESK.metersPerUnit) / 0.06 }),
     sheen: [CURTAIN.sheen, CURTAIN.sheen, CURTAIN.sheen],
     sheenRoughness: CURTAIN.sheenRoughness,
     translucency: [CURTAIN.translucency, CURTAIN.translucency, CURTAIN.translucency],
