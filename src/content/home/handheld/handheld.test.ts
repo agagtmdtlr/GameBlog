@@ -753,6 +753,105 @@ describe('왼쪽 모니터와 본체 사이 카세트테이프 더미', () => {
   });
 });
 
+describe('명함꽂이와 내 명함', () => {
+  const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+  /** 책상 판 점 → 놓인 물건 제 좌표 (크기로 나눈다) */
+  const toLocal = (id: string, x: number, y: number) => {
+    const [ox, oy, turn, scale] = spotOf(id);
+    const dx = (x - ox) / scale;
+    const dy = (y - oy) / scale;
+    return { x: Math.cos(turn) * dx + Math.sin(turn) * dy, y: -Math.sin(turn) * dx + Math.cos(turn) * dy };
+  };
+  /** 명함꽂이 바닥 네 귀퉁이와 변 가운데 (책상 판) */
+  const footprint = async () => {
+    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
+    const [cx, cy, turn, scale] = spotOf('businessCard');
+    const corners = businessCardFootprint();
+    const points = corners.flatMap((p, i) => {
+      const q = corners[(i + 1) % corners.length];
+      return [p, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }];
+    });
+    return points.map((p) => ({
+      x: cx + scale * (Math.cos(turn) * p.x - Math.sin(turn) * p.y),
+      y: cy + scale * (Math.sin(turn) * p.x + Math.cos(turn) * p.y),
+    }));
+  };
+
+  it('명함은 9 × 5.5cm이고, 명함꽂이와 한 메시(삼각형 48개)이며 바닥이 z 0에 닿는다', async () => {
+    const { BUSINESS_CARD, businessCardGeometry } = await import('./graphics/deskBusinessCard');
+    expect(BUSINESS_CARD.card.width * 9).toBeCloseTo(9, 1);
+    expect(BUSINESS_CARD.card.height * 9).toBeCloseTo(5.5, 1);
+    const geometry = businessCardGeometry();
+    expect(geometry.getAttribute('position').count / 3).toBe(48);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 6);
+    // 명함 윗끝이 등받이 위로 나와 글이 가리지 않는다
+    expect(box.max.z).toBeGreaterThan(BUSINESS_CARD.base.height + BUSINESS_CARD.rest.height * Math.cos(BUSINESS_CARD.rest.lean));
+    const corners = (await import('./graphics/deskBusinessCard')).businessCardFootprint();
+    expect(box.max.y).toBeLessThanOrEqual(Math.max(...corners.map((c) => c.y)) + 1e-6);
+    expect(box.min.y).toBeGreaterThanOrEqual(Math.min(...corners.map((c) => c.y)) - 1e-6);
+  });
+
+  it('명함에는 이미 공개된 이름·소개·주소만 있고 전화번호·이메일은 없다', async () => {
+    const { CARD_TEXT } = await import('./graphics/deskBusinessCard');
+    const all = [CARD_TEXT.brand, CARD_TEXT.name, CARD_TEXT.line, ...CARD_TEXT.links.flatMap((l) => [l.label, l.value])].join('\n');
+    expect(all).not.toMatch(/@/);
+    expect(all).not.toMatch(/\d{3,}/);
+    expect(CARD_TEXT.links.map((l) => l.value)).toEqual(['agagtmdtlr.github.io/GameBlog', 'github.com/agagtmdtlr']);
+  });
+
+  it('배치 파일 자리에서 책상 위에 있고, 마우스·마우스 선·물컵·달력에 닿지 않으며 메인 카메라 쪽을 본다', async () => {
+    const { MOUSE, cablePoints } = await import('./graphics/deskMouse');
+    const { GLASS } = await import('./graphics/deskGlass');
+    const { CALENDAR } = await import('./graphics/deskCalendar');
+    const points = await footprint();
+    const margin = 0.05;
+    for (const { x, y } of points) {
+      const where = `${x.toFixed(2)} ${y.toFixed(2)}`;
+      expect(x, where).toBeGreaterThan(DESK_EDGES.left);
+      expect(x, where).toBeLessThan(DESK_EDGES.right);
+      expect(y, where).toBeGreaterThan(DESK_EDGES.front);
+      expect(y, where).toBeLessThan(DESK_EDGES.back);
+      const m = toLocal('mouse', x, y);
+      expect(Math.abs(m.x) < MOUSE.halfWidth * 1.3 + margin && Math.abs(m.y) < MOUSE.halfLength + margin, `mouse ${where}`).toBe(false);
+      const g = toLocal('glass', x, y);
+      expect(Math.hypot(g.x, g.y), `glass ${where}`).toBeGreaterThan(GLASS.topRadius + margin);
+      // 달력: ㅅ자 판 두 장이 바닥에서 앞뒤로 벌어진 폭 안
+      const c = toLocal('calendar', x, y);
+      const calendarHalfDepth = CALENDAR.height * Math.sin(CALENDAR.lean) + CALENDAR.stack;
+      expect(Math.abs(c.x) < CALENDAR.width / 2 + margin && Math.abs(c.y) < calendarHalfDepth + margin, `calendar ${where}`).toBe(false);
+    }
+    // 마우스 선 (마우스 제 좌표의 점들): 명함꽂이 바닥 안을 지나지 않는다
+    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
+    const [mx, my, mturn] = spotOf('mouse');
+    const [cx, cy, cturn, cscale] = spotOf('businessCard');
+    const corners = businessCardFootprint();
+    const minX = Math.min(...corners.map((p) => p.x)) - margin;
+    const maxX = Math.max(...corners.map((p) => p.x)) + margin;
+    const minY = Math.min(...corners.map((p) => p.y)) - margin;
+    const maxY = Math.max(...corners.map((p) => p.y)) + margin;
+    for (const p of cablePoints()) {
+      const x = mx + Math.cos(mturn) * p.x - Math.sin(mturn) * p.y;
+      const y = my + Math.sin(mturn) * p.x + Math.cos(mturn) * p.y;
+      const dx = (x - cx) / cscale;
+      const dy = (y - cy) / cscale;
+      const u = Math.cos(cturn) * dx + Math.sin(cturn) * dy;
+      const v = -Math.sin(cturn) * dx + Math.cos(cturn) * dy;
+      expect(u > minX && u < maxX && v > minY && v < maxY, `cable ${x.toFixed(2)} ${y.toFixed(2)}`).toBe(false);
+    }
+    // 명함 앞면(제 좌표 −y)이 책상 판 위에서 본 메인 카메라 쪽으로 30° 안에서 향한다
+    // 카메라 월드 자리를 눕힌 책상 판 좌표로 (뿌리는 x축으로 −POSE.tiltX 돌았다)
+    const { POSE } = await import('./layout');
+    const [px, py, pz] = (LAYOUT_DATA as { camera: { position: number[] } }).camera.position;
+    const camera = { x: px, y: py * Math.cos(POSE.tiltX) - pz * Math.sin(POSE.tiltX) };
+    const facing = { x: Math.sin(cturn), y: -Math.cos(cturn) };
+    const toCamera = { x: camera.x - cx, y: camera.y - cy };
+    const cos = (facing.x * toCamera.x + facing.y * toCamera.y) / Math.hypot(toCamera.x, toCamera.y);
+    expect(cos).toBeGreaterThan(Math.cos((30 * Math.PI) / 180));
+  });
+});
+
 describe('책상 밑 바닥 선풍기', () => {
   it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
     const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
@@ -1338,7 +1437,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesGap', 'robot', 'webcam'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesGap', 'businessCard', 'robot', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

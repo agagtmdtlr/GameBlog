@@ -39,6 +39,7 @@
 | 라디오 위 화분 | `deskPlant.ts` | [radio.md](radio.md) "라디오 위 화분". 라디오 윗면 높이로 들어 올려 놓는다 |
 | 라디오 위 카세트테이프 | `deskCassettes.ts` | [radio.md](radio.md) "라디오 위 카세트테이프 더미". 화분 옆, 라디오 윗면 높이 |
 | 모니터 옆 카세트테이프 | `deskCassettes.ts` | [radio.md](radio.md) "모니터 옆 카세트테이프 더미". 왼쪽 모니터 받침과 본체 사이 책상 |
+| 명함꽂이와 내 명함 | `deskBusinessCard.ts` | [businessCard.md](businessCard.md). 마우스와 달력 사이, 명함 앞면이 카메라 쪽 |
 | 공 모양 웹캠 | `deskWebcam.ts` | [crtMonitor.md](crtMonitor.md) "공 모양 웹캠". 왼쪽 모니터 윗면 높이로 들어 올려 놓는다 |
 | CRT 모니터 | `deskMonitor.ts` | [crtMonitor.md](crtMonitor.md) |
 | 학생 회전의자 | `deskChair.ts` | 아래. 방 바닥(놓이는 곳 `room`)에 놓인다 |
