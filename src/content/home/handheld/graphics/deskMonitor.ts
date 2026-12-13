@@ -28,6 +28,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS, SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wear } from './wear';
 
 /**
  * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/content/home/crtMonitor.md). 메인 페이지의 주인공 장치다:
@@ -150,6 +151,7 @@ export function createDeskMonitor(): DeskMonitor {
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: SURFACE_KINDS.glossyPlastic,
+    wear: wear('plasticGlossy'),
     metersPerUnit: 0.09,
     envMap: ENVIRONMENT.map,
     envMaxLod: ENVIRONMENT.maxLod,

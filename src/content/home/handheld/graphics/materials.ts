@@ -4,6 +4,7 @@ import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor } from './wear';
 
 /** 모든 파츠가 함께 쓰는 빛 방향 (월드 공간, 해 질 녘 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. */
 export const LIGHT_DIRECTION = DUSK.sunDirection;
@@ -70,6 +71,7 @@ export function plastic(options: PlasticOptions): ShaderMaterial {
     groundColor: DUSK.groundColor,
     exposure: 1,
     surface: SURFACE[finish],
+    wear: wearFor(SURFACE[finish]),
     metersPerUnit: METERS_PER_UNIT,
     opacity: finish === 'lens' ? 0.16 : 1,
     envMap: ENVIRONMENT.map,

@@ -6,6 +6,7 @@ import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
 import { DESK, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
+import { wear } from './wear';
 import { SUN_SHADOW } from './sunShadow';
 import { WINDOW, sashGlass, windowLightMask, windowSashes, type Sash } from './windowLight';
 
@@ -365,7 +366,7 @@ export function createDeskWindow(light: { boost: number; fill: number }): Group 
   const group = new Group();
   group.name = 'window';
   const shapes = windowGeometries();
-  const paint = finish({ map: textureOf(drawPaint()), roughness: 0.48, bump: 0.00015, ...light });
+  const paint = finish({ map: textureOf(drawPaint()), roughness: 0.48, bump: 0.00015, wear: 'painted', ...light });
   const metal = finish({ color: WINDOW_TRIM.metal, roughness: 0.32, surface: SURFACE_KINDS.metal, ...light });
   const { glass } = WINDOW_TRIM;
   const tint = linear(glass.color);
@@ -377,6 +378,7 @@ export function createDeskWindow(light: { boost: number; fill: number }): Group 
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: SURFACE_KINDS.glass,
+    wear: wear('glass'),
     metersPerUnit: DESK.metersPerUnit,
     opacity: glass.opacity,
     envMap: ENVIRONMENT.map,
