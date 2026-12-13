@@ -167,6 +167,12 @@
       "kind": "aircon",
       "space": "wall",
       "transform": [3.2, 12.55, 0, 1]
+    },
+    {
+      "id": "cat",
+      "kind": "cat",
+      "space": "desk",
+      "transform": [4.26, 2.53, -0.12, 1, 6.03]
     }
   ]
 }
