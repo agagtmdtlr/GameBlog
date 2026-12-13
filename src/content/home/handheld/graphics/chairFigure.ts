@@ -1,10 +1,10 @@
-import { Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from 'three';
+import { AlwaysDepth, Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 
 /**
  * 의자에 앉은 사람의 뒷모습 2D 일러스트 한 장 (2026-12-13 사용자 요청: 3D 모델 의자를 없애고 사용자가 배경을 지워 보낸 그림을 그대로 쓴다).
  * 바퀴 달린 사무용 의자에 앉아 오른손에 빨대 꽂힌 음료 컵을 든 사람을 뒤에서 본 그림이라, 카메라가 의자 뒤에서 책상을 보는 지금 구도에 맞는다.
- * 리소스 `handheld/chair-figure` (투명 바탕 webp, 895 × 1120).
+ * 리소스 `handheld/chair-figure` (투명 바탕 png, 895 × 1120).
  *
  * 단위: 월드 1 = 9cm. 자리: 의자 그룹 좌표(원점은 의자 기둥 아래 바닥, x 오른쪽, y 앞(책상 쪽), z 위). 판은 x-z 면에 서서 등 쪽(−y, 카메라 쪽)을 본다.
  * 그림 속 의자 기둥이 그룹 원점에, 바퀴 아래가 바닥(z 0)에 오도록 `FIGURE`로 맞춘다.
@@ -14,9 +14,12 @@ import { assetUrl } from '../../../../lib/assets/assetUrl';
 export const FIGURE = {
   /** 그림 크기 (px) */
   image: [895, 1120] as const,
-  /** 그림 속 의자 기둥 가로 자리, 바퀴 아래 끝 세로 자리 (px, 위에서) */
+  /**
+   * 그림 속 의자 기둥 가로 자리, 그림 속 바닥 높이 (px, 위에서). 그림에 원근이 있어 앞바퀴 아래(1043)·옆바퀴 아래(약 1003)·신발(약 975)이
+   * 서로 다른 높이다. 바퀴 다섯 개가 닿는 바닥 타원의 가운데쯤을 방 바닥에 맞춰 옆바퀴와 신발이 뜨지 않게 한다 (앞바퀴는 바닥 아래로 조금 내려간다).
+   */
   column: 400,
-  floor: 1040,
+  floor: 1000,
   /** 그림 1px의 월드 길이: 좌판 높이(그림 약 280px)가 약 47cm(5.25)가 되게 */
   scale: 5.25 / 280,
   /** 판의 y (의자 기둥 자리) */
@@ -30,13 +33,16 @@ export function createChairFigure(): { readonly mesh: Mesh; readonly loaded: Pro
   const [w, h] = FIGURE.image;
   const { scale } = FIGURE;
   // 그림이 오기 전에는 그리지 않는다 (흰 네모가 비치지 않게)
-  const material = new MeshBasicMaterial({ color: new Color(FIGURE.tint), side: DoubleSide, transparent: true, alphaTest: 0.02, visible: false });
+  // 깊이 비교를 늘 통과시키고 맨 나중에 그린다: 바닥 아래로 내려간 앞바퀴가 장판에 가려지지 않게. 그림판 앞(카메라 쪽)에는 다른 소품이 없다.
+  // `depthTest: false`는 쓰지 않는다: WebGL은 깊이 검사를 끄면 깊이도 쓰지 않아 후처리(빛줄기·피사계 심도)가 그림을 뒤 벽 거리로 보고 뿌옇게 덮는다
+  const material = new MeshBasicMaterial({ color: new Color(FIGURE.tint), side: DoubleSide, transparent: true, alphaTest: 0.02, depthFunc: AlwaysDepth, visible: false });
   const geometry = new PlaneGeometry(w * scale, h * scale);
   // 판(x 오른쪽, y 위, +z를 봄) → 의자 좌표 x-z 면에 세워 −y를 보게
   geometry.rotateX(Math.PI / 2);
   geometry.translate((w / 2 - FIGURE.column) * scale, FIGURE.y, (FIGURE.floor - h / 2) * scale);
   const mesh = new Mesh(geometry, material);
   mesh.name = 'chairFigure';
+  mesh.renderOrder = 10;
   const loaded = new TextureLoader()
     .setCrossOrigin('anonymous')
     .loadAsync(assetUrl('handheld/chair-figure'))
