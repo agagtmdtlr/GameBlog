@@ -20,7 +20,7 @@
 | 배치 파일 `src/content/(home/)<이름>/layout.json` | 콘텐츠의 정적인 오브젝트. 지금은 `src/content/home/handheld/layout.json` 하나 |
 | 종류 명세 `KindSpec` | 이름·도움말·축·재질 슬롯·모양 값 검사. GPU 없이 돈다 (튜닝이 가져온다). 메인 페이지 `handheld/deskLayout.ts`의 `DESK_KIND_SPECS` |
 | 종류 `KindDef` | 명세 + `build`·`place`·`bounds`. 메인 페이지 `handheld/graphics/deskObjects.ts`의 `deskKinds()` |
-| 놓이는 곳 `SpaceDef` | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. `planeSpace`(판)·`sphereSpace`(구 표면, 지금 쓰는 곳 없음). 메인 페이지 `deskSpace`(책상 판, `extent: 10`, `scale: [0.5, 2]`)와 `roomSpace`(방 바닥, `extent: 20`, 의자·선풍기) |
+| 놓이는 곳 `SpaceDef` | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. `planeSpace`(판)·`sphereSpace`(구 표면, 지금 쓰는 곳 없음). 메인 페이지 `deskSpace`(책상 판, `extent: 10`, `scale: [0.5, 2]`)와 `roomSpace`(방 바닥, `extent: 20`, 의자·선풍기), `wallSpace`(뒤 벽을 세운 판, `extent: 20`, 포스터) |
 | `lib/sceneObjects/index.ts` | `readLayout`, `writeLayout`, `layoutPage`, `spawnLayout`, `placeSpawned`, `followTuning`, `editableObjects`, `planeSpace`, `sphereSpace`, `noParams`, `LAYOUT_APP_CONTENTS`·`placedInLayoutApp` |
 | `tools/tuning/save.mjs` | 저장 경로가 `layout.json`을 받는다 (`LAYOUT_FILE`, `formatLayout`) |
 

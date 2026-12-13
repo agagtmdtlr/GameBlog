@@ -3,7 +3,7 @@ import type { Bounds, EditableObject } from '../../../../lib/editable';
 import type { PickTarget } from '../../../../lib/editable/graphics/pixelPicker';
 import { editableObjects, followTuning, spawnLayout, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
-import { DESK_LAYOUT, deskSpace, roomSpace } from '../deskLayout';
+import { DESK_LAYOUT, deskSpace, roomSpace, wallSpace } from '../deskLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
 import type { DeskClock } from './deskClock';
 import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from './deskObjects';
@@ -94,6 +94,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 학생 회전의자 (2026-12-13 사용자 요청): 책상과 한 벌. 방 바닥(놓이는 곳 room)에 놓인 첫 소품이다.
   // - 스탠드 선풍기 (2026-12-13 사용자 요청): 책상 밑 왼쪽 뒤 구석(옆판과 뒤 가림판 사이). 날개·머리가 그리기 직전에 시각으로 돈다.
   // - 커피 머그잔 (2026-12-13 사용자 요청): 키보드 앞. 커피 위로 김이 오른다 (판 한 장, 고르기에는 걸리지 않는다).
+  // - 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤 벽에 반지의 제왕·슈퍼맨): 뒤 벽(놓이는 곳 wall)에 붙인 팬아트. 실제 포스터 그림은 쓰지 않는다.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
   const boundsOf = createBounds();
@@ -133,11 +134,14 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   refreshBody();
 
   // 책상 소품의 기준 자리는 튜닝 `objects`(배치 파일)에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
-  // 의자는 방 바닥에 놓인다 (놓이는 곳 room, 판 좌표 z = 0이 장판 윗면).
+  // 의자는 방 바닥에 놓인다 (놓이는 곳 room, 판 좌표 z = 0이 장판 윗면). 포스터는 뒤 벽에 붙는다 (놓이는 곳 wall).
   const deskFrame = new Matrix4();
   const floorLift = new Matrix4().makeTranslation(0, 0, floorZ);
   const roomFrame = new Matrix4();
   const roomLift = new Matrix4().makeTranslation(0, 0, floorZ + ROOM.floor);
+  // 포스터는 뒤 벽에 붙는다 (놓이는 곳 wall): 벽 바탕은 (0, ROOM.back, floorZ)로 옮기고 x축으로 90° 세운 판이다 (`deskObjects.ts`의 `placeOnWall`과 같은 셈)
+  const wallFrame = new Matrix4();
+  const wallLift = new Matrix4().makeTranslation(0, ROOM.back, floorZ).multiply(new Matrix4().makeRotationX(Math.PI / 2));
   const deskSpaces = {
     desk: deskSpace(() => {
       root.updateWorldMatrix(true, false);
@@ -146,6 +150,10 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     room: roomSpace(() => {
       root.updateWorldMatrix(true, false);
       return roomFrame.multiplyMatrices(root.matrixWorld, roomLift).elements;
+    }),
+    wall: wallSpace(() => {
+      root.updateWorldMatrix(true, false);
+      return wallFrame.multiplyMatrices(root.matrixWorld, wallLift).elements;
     }),
   };
   const editables: EditableObject[] = [
