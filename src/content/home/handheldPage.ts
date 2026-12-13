@@ -174,7 +174,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   music.onChange(showMusic);
   controls.music.setAttribute('aria-pressed', String(music.on));
   stage.append(a11y);
-  // 책상 위 키보드 키·마우스 버튼·게임기 버튼의 효과음 (2026-12-13 사용자 요청, `clickSounds.ts`)
+  // 책상 위 키보드 키·마우스·게임기·모니터 버튼의 효과음 (2026-12-13 사용자 요청, `clickSounds.ts`)
   const clickSounds = createClickSounds();
 
   // PC 화면 전용 (2026-12-12 사용자 결정): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 화면은 둘레를 어둡게 둔다.

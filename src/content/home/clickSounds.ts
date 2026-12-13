@@ -1,10 +1,10 @@
 /**
- * 책상 위 키보드 키·마우스 버튼·게임기 버튼을 누르고 뗄 때의 효과음 (2026-12-13 사용자 요청, docs/content/home/sound.md "효과음").
+ * 책상 위 키보드 키·마우스·게임기·모니터 버튼을 누르고 뗄 때의 효과음 (2026-12-13 사용자 요청, docs/content/home/sound.md "효과음").
  * 소리 리소스 없이 Web Audio로 만든다: 걸러 낸 잡음(딸깍)에 짧은 낮은 음(바닥에 닿는 울림)을 겹친다.
  */
 
-/** `button`은 게임기의 고무 버튼 */
-export type ClickKind = 'key' | 'mouse' | 'button';
+/** `button`은 게임기의 고무 버튼, `monitor`는 CRT 모니터의 누름 단추 */
+export type ClickKind = 'key' | 'mouse' | 'button' | 'monitor';
 
 export interface ClickRecipe {
   /** 잡음: 대역 통과 중심(Hz)·날카로움·길이(초)·음량 */
@@ -13,7 +13,7 @@ export interface ClickRecipe {
   readonly body: { readonly frequency: number; readonly seconds: number; readonly gain: number };
 }
 
-/** 키보드는 낮고 묵직하게, 마우스 스위치는 높고 짧게, 게임기 고무 버튼은 딸깍보다 울림이 앞선 "톡". 뗄 때는 더 작고 가볍다 */
+/** 키보드는 낮고 묵직하게, 마우스 스위치는 높고 짧게, 게임기 고무 버튼은 딸깍보다 울림이 앞선 "톡", 모니터 단추는 낮게 걸리는 "달칵". 뗄 때는 더 작고 가볍다 */
 const RECIPES: Record<ClickKind, { readonly down: ClickRecipe; readonly up: ClickRecipe }> = {
   key: {
     down: { noise: { frequency: 2200, q: 0.9, seconds: 0.04, gain: 0.5 }, body: { frequency: 170, seconds: 0.06, gain: 0.3 } },
@@ -22,6 +22,10 @@ const RECIPES: Record<ClickKind, { readonly down: ClickRecipe; readonly up: Clic
   mouse: {
     down: { noise: { frequency: 4200, q: 2.2, seconds: 0.014, gain: 0.55 }, body: { frequency: 1200, seconds: 0.012, gain: 0.12 } },
     up: { noise: { frequency: 5200, q: 2.4, seconds: 0.01, gain: 0.28 }, body: { frequency: 1600, seconds: 0.008, gain: 0.06 } },
+  },
+  monitor: {
+    down: { noise: { frequency: 1800, q: 1.6, seconds: 0.03, gain: 0.55 }, body: { frequency: 110, seconds: 0.085, gain: 0.45 } },
+    up: { noise: { frequency: 2500, q: 1.8, seconds: 0.022, gain: 0.3 }, body: { frequency: 150, seconds: 0.045, gain: 0.18 } },
   },
   button: {
     down: { noise: { frequency: 1400, q: 1.2, seconds: 0.022, gain: 0.28 }, body: { frequency: 320, seconds: 0.055, gain: 0.4 } },
