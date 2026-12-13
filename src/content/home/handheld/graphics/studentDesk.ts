@@ -209,12 +209,15 @@ export interface FinishOptions {
   readonly opacity?: number;
   /** 그리는 면 (얇은 판은 `DoubleSide`) */
   readonly side?: Side;
+  /** 금속성 (0~1, 기본 0. 선풍기 철망·날개) */
+  readonly metallic?: number;
 }
 
 export function finish(o: FinishOptions): Material {
   return createPbrMaterial({
     baseColor: o.color === undefined ? [1, 1, 1] : linear(o.color),
     roughness: o.roughness,
+    metallic: o.metallic,
     surface: o.surface ?? -1,
     lightDir: LIGHT_DIRECTION,
     lightColor: DUSK.sunColor.map((v) => v * o.boost) as [number, number, number],

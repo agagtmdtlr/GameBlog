@@ -121,6 +121,12 @@
       "transform": [1.1, -3.7, 0.5, 1]
     },
     {
+      "id": "phone",
+      "kind": "phone",
+      "space": "desk",
+      "transform": [2.75, -3.92, 1.3, 1]
+    },
+    {
       "id": "chair",
       "kind": "chair",
       "space": "room",
@@ -130,7 +136,19 @@
       "id": "fan",
       "kind": "fan",
       "space": "room",
-      "transform": [-4.6, 2.4, 0.5, 1]
+      "transform": [-3.8, 1.8, 0.5, 1]
+    },
+    {
+      "id": "ringsPoster",
+      "kind": "ringsPoster",
+      "space": "wall",
+      "transform": [0.6, 7.8, -0.03, 1]
+    },
+    {
+      "id": "heroPoster",
+      "kind": "heroPoster",
+      "space": "wall",
+      "transform": [5.2, 7.6, 0.025, 1]
     }
   ]
 }

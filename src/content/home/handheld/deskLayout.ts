@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'pencilCup' | 'pencil' | 'eraser';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -89,6 +89,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '커피 머그잔',
     help: '키보드 앞에 놓인 커피를 채운 머그잔. 김이 오른다. 장패드 위에 있으면 두께만큼 들려 놓인다. 돌리면 손잡이 방향이 바뀐다',
   }),
+  phone: deskKind({
+    label: '스마트폰',
+    help: '머그잔 옆에 화면이 위로 보이게 눕혀 둔 스마트폰. 잠금 화면에 기기 시각과 날짜가 나온다. 장패드 위에 있으면 두께만큼 들려 놓인다',
+  }),
   pencilCup: deskKind({
     label: '연필꽂이',
     help: '창가 왼쪽 빈자리의 청록 도자기 연필꽂이. 노란 연필 둘, 빨강·파랑 색연필, 흰 볼펜, 남색 뚜껑 펜이 꽂혀 있다. 돌리면 기댄 방향이 바뀐다',
@@ -107,7 +111,15 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   fan: deskKind({
     label: '선풍기',
-    help: '책상 밑 바닥의 90년대 아이보리 스탠드 선풍기. 날개가 돌고 머리가 좌우로 천천히 돈다. 방 바닥(놓이는 곳 room)에 놓이고 돌림 0이면 방 쪽(책상 앞)으로 분다',
+    help: '책상 밑 바닥의 낮은 바닥형 선풍기 (짙은 회색 쇠 받침, 크롬 철망, 은색 날개). 머리는 위로 살짝 젖혔고 날개가 돈다. 방 바닥(놓이는 곳 room)에 놓이고 돌림 0이면 방 쪽(책상 앞)으로 분다',
+  }),
+  ringsPoster: deskKind({
+    label: '반지의 제왕 포스터',
+    help: '모니터 뒤 벽에 테이프로 붙인 팬아트 영화 포스터 (산맥 위 금반지). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다',
+  }),
+  heroPoster: deskKind({
+    label: '슈퍼맨 포스터',
+    help: '모니터 뒤 벽에 테이프로 붙인 팬아트 영화 포스터 (하늘을 나는 빨간 망토). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다',
   }),
 };
 
@@ -125,8 +137,17 @@ export const deskSpace = (frame: () => readonly number[] = () => IDENTITY): Spac
  */
 export const roomSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
 
-/** 책상 소품이 놓이는 곳: 책상 판과 방 바닥 */
-export const DESK_SPACES = { desk: deskSpace(), room: roomSpace() };
+/**
+ * 뒤 벽 (2026-12-13, 포스터부터): 책상이 붙은 뒤 벽(`windowLight.ts`의 `ROOM.back`)의 안쪽 면. 판 x는 책상 판 x, 판 y는 책상 윗면에서 잰 높이,
+ * 판 z(높이 값)는 벽에서 방 쪽으로 띄운 거리다. 돌림은 벽면 안에서 기운 각. 범위 ±20은 벽 전체(바닥 −8.3 ~ 천장 18.4)를 덮는다. `frame`은 보기가 준다.
+ */
+export const wallSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
+
+/** 놓이는 곳이 뒤 벽인 종류 */
+export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster'];
+
+/** 책상 소품이 놓이는 곳: 책상 판, 방 바닥, 뒤 벽 */
+export const DESK_SPACES = { desk: deskSpace(), room: roomSpace(), wall: wallSpace() };
 
 /** 종류 명세·놓이는 곳 묶음 (`readLayout`·`writeLayout`·`layoutPage`에 넘긴다) */
 export const DESK_REGISTRY = { kinds: DESK_KIND_SPECS, spaces: DESK_SPACES };

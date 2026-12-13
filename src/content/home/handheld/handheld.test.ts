@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING } from './tuning';
-import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
+import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
 import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
 import { readLayout } from '../../../lib/sceneObjects';
@@ -152,6 +152,20 @@ describe('책상 위 커피 머그잔', () => {
     expect(MUG.height * MUG.fill).toBeLessThan(MUG.height - MUG.wall);
     expect(MUG.height * MUG.fill).toBeGreaterThan(MUG.base);
   });
+
+  it('바깥 벽은 높이대로 유약 그림에 깔리고 안쪽은 크림색 띠, 옆면 문구는 손잡이를 비켜 벽 가운데쯤에 있다', async () => {
+    const { GLAZE, MUG, glazeV } = await import('./graphics/deskMug');
+    expect(glazeV(0, false)).toBe(0);
+    expect(glazeV(MUG.height, false)).toBeCloseTo(GLAZE.outerTop);
+    expect(glazeV(MUG.height / 2, false)).toBeLessThan(glazeV(MUG.height * 0.9, false));
+    expect(glazeV(MUG.height / 2, true)).toBeGreaterThan(GLAZE.creamFrom);
+    expect(GLAZE.outerTop).toBeLessThan(GLAZE.creamFrom);
+    // 손잡이는 둘레 u 0.25에 붙는다: 문구 가운데는 그 둘레에서 충분히 떨어져 있다
+    const fromHandle = Math.abs(((MUG.print.u - 0.25 + 1.5) % 1) - 0.5);
+    expect(fromHandle).toBeGreaterThan(0.15);
+    expect(MUG.print.z).toBeGreaterThan(0.25);
+    expect(MUG.print.z).toBeLessThan(0.75);
+  });
 });
 
 describe('책상 위 필기도구', () => {
@@ -211,30 +225,30 @@ describe('책상 위 필기도구', () => {
   });
 });
 
-describe('책상 밑 스탠드 선풍기', () => {
-  it('날개는 철망 테 안에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
-    const { FAN, rotorGeometry } = await import('./graphics/deskFan');
+describe('책상 밑 바닥 선풍기', () => {
+  it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
+    const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
     const { DESK } = await import('./graphics/studentDesk');
     const rotor = rotorGeometry();
     const position = rotor.attributes.position;
     let reach = 0;
-    let depth = 0;
     for (let i = 0; i < position.count; i++) {
-      reach = Math.max(reach, Math.hypot(position.getX(i), position.getZ(i)));
-      depth = Math.max(depth, Math.abs(position.getY(i)));
+      const r = Math.hypot(position.getX(i), position.getZ(i));
+      const y = FAN.blades.y + position.getY(i);
+      reach = Math.max(reach, r);
+      // 날개 어느 점이든 그 반지름의 앞 철망보다 뒤, 뒤 철망보다 앞에 있다 (철사 굵기만큼 띄운다)
+      expect(y, `vertex ${i} front`).toBeGreaterThan(guardFront(r) + 0.03);
+      expect(y, `vertex ${i} back`).toBeLessThan(guardBack(r) - 0.03);
     }
     // 날개 끝이 철망 테(굵기 포함)에 닿지 않는다
     expect(reach).toBeLessThan(FAN.guard.radius - 0.1);
-    // 날개 면 앞뒤로 철망 사이에 들어간다 (앞 철망은 앞으로, 뒤 철망은 모터 쪽으로 부푼다)
-    expect(FAN.blades.y - depth).toBeGreaterThan(FAN.guard.y - FAN.guard.front);
-    expect(FAN.blades.y + depth * 0.5).toBeLessThan(FAN.guard.y + FAN.guard.back);
-    // 머리 윗끝이 상판 밑면보다 낮다
+    // 젖힌 머리 윗끝이 상판 밑면보다 낮다
     expect(FAN.head.z + FAN.guard.radius + 0.1).toBeLessThan(DESK.height - DESK.thickness);
     rotor.dispose();
   });
 
-  it('책상 밑 구석에 놓으면 머리가 좌우로 돌아도 옆판·뒤 가림판에 닿지 않는다', async () => {
-    const { FAN } = await import('./graphics/deskFan');
+  it('책상 밑에 놓으면 받침은 옆판 안쪽, 머리는 뒤 가림판 앞에 있다', async () => {
+    const { fanOutline } = await import('./graphics/deskFan');
     const { DESK } = await import('./graphics/studentDesk');
     const fan = DESK_LAYOUT.objects.find((o) => o.kind === 'fan');
     expect(fan).toBeDefined();
@@ -242,28 +256,116 @@ describe('책상 밑 스탠드 선풍기', () => {
     // 상판 밑에 들어간 자리만 본다 (책상 앞으로 꺼내 두면 막는 것이 없다)
     if (y < DESK_EDGES.front) return;
     const panelX = DESK_EDGES.left + 0.7;
-    const panelY = DESK.back - 0.6;
-    const { head, guard } = FAN;
-    // 머리 틀에서 가장 멀리 나오는 점: 철망 테 양끝, 모터 뒤 뚜껑 (목 축 기준 x 옆, y 앞뒤)
-    const guardY = head.offset + guard.y;
-    const points: [number, number][] = [
-      [-guard.radius - 0.07, guardY],
-      [guard.radius + 0.07, guardY],
-      [-head.motor, head.offset + head.motorBack],
-      [head.motor, head.offset + head.motorBack],
-      [0, head.offset + head.motorBack + head.motor * 0.92 * 0.55],
-    ];
-    for (let k = 0; k <= 20; k++) {
-      const a = turn + FAN.swing.angle * (k / 10 - 1);
-      for (const [px, py] of points) {
-        const wx = x + (px * Math.cos(a) - py * Math.sin(a)) * scale;
-        const wy = y + (px * Math.sin(a) + py * Math.cos(a)) * scale;
-        expect(wx, `swing ${k}`).toBeGreaterThan(panelX);
-        expect(wy, `swing ${k}`).toBeLessThan(panelY);
-      }
+    const at = ([px, py]: [number, number]) => [x + (px * Math.cos(turn) - py * Math.sin(turn)) * scale, y + (px * Math.sin(turn) + py * Math.cos(turn)) * scale];
+    const { base, head } = fanOutline();
+    // 뒤 가림판은 바닥에서 약 3.7 위부터라 납작한 받침은 그 밑으로 들어가도 되지만 책상 뒤 끝은 넘지 않는다
+    for (const point of base) {
+      const [wx, wy] = at(point);
+      expect(wx).toBeGreaterThan(panelX);
+      expect(wy).toBeLessThan(DESK_EDGES.back);
     }
-    // 받침도 옆판 안쪽에 들어간다
-    expect(x - FAN.base.radius * scale).toBeGreaterThan(panelX);
+    for (const point of head) {
+      const [wx, wy] = at(point);
+      expect(wx).toBeGreaterThan(panelX);
+      expect(wy).toBeLessThan(DESK.back - 0.6);
+    }
+  });
+});
+
+describe('책상 위 스마트폰', () => {
+  it('케이스는 폭·길이·두께 안에 바닥이 책상에 닿고, 화면 유리는 케이스 윗면 바로 위 테두리 안에 0~1 uv로 깔린다', async () => {
+    const { PHONE, phoneCaseGeometry, phoneGlass, phoneGlassGeometry } = await import('./graphics/deskPhone');
+    const body = phoneCaseGeometry();
+    body.computeBoundingBox();
+    const box = body.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 5);
+    expect(box.max.z).toBeCloseTo(PHONE.thickness, 5);
+    expect(box.max.y).toBeCloseTo(PHONE.length / 2, 5);
+    expect(box.min.y).toBeCloseTo(-PHONE.length / 2, 5);
+    // 옆 단추만 케이스 옆면 밖으로 조금 나온다
+    expect(box.max.x).toBeGreaterThan(PHONE.width / 2);
+    expect(box.max.x).toBeLessThan(PHONE.width / 2 + 0.02);
+
+    const glass = phoneGlassGeometry();
+    glass.computeBoundingBox();
+    const size = phoneGlass();
+    expect(glass.boundingBox!.max.x).toBeCloseTo(size.width / 2, 5);
+    expect(glass.boundingBox!.max.y).toBeCloseTo(size.length / 2, 5);
+    expect(glass.boundingBox!.min.z).toBeGreaterThan(PHONE.thickness);
+    expect(glass.boundingBox!.max.z).toBeLessThan(PHONE.thickness + 0.01);
+    // 유리는 케이스 윗면(둥글린 가장자리 안쪽 평평한 곳) 안에 있다
+    expect(size.width).toBeLessThan(PHONE.width - PHONE.bevel * 2);
+    expect(size.length).toBeLessThan(PHONE.length - PHONE.bevel * 2);
+    const uv = glass.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      expect(uv.getX(i)).toBeGreaterThanOrEqual(-1e-6);
+      expect(uv.getX(i)).toBeLessThanOrEqual(1 + 1e-6);
+      expect(uv.getY(i)).toBeGreaterThanOrEqual(-1e-6);
+      expect(uv.getY(i)).toBeLessThanOrEqual(1 + 1e-6);
+    }
+  });
+
+  it('잠금 화면 글자는 24시간 HH:MM과 M월 D일 X요일이다', async () => {
+    const { lockText } = await import('./graphics/deskPhone');
+    expect(lockText(new Date(2026, 11, 13, 7, 5))).toEqual({ time: '07:05', date: '12월 13일 일요일' });
+    expect(lockText(new Date(2027, 0, 4, 23, 59))).toEqual({ time: '23:59', date: '1월 4일 월요일' });
+  });
+});
+
+describe('모니터 뒤 벽의 영화 포스터', () => {
+  it('포스터 판은 벽에서 떠 있고 아래 모서리만 조금 들뜬다', async () => {
+    const { POSTER, posterGeometry } = await import('./graphics/deskPoster');
+    const geometry = posterGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.z).toBeGreaterThanOrEqual(POSTER.gap - 1e-6);
+    expect(box.max.z).toBeLessThanOrEqual(POSTER.gap + POSTER.curl + 0.01);
+    expect(box.max.x - box.min.x).toBeCloseTo(POSTER.width);
+    expect(box.max.y - box.min.y).toBeCloseTo(POSTER.height);
+    geometry.dispose();
+  });
+
+  it('벽 자리는 뒤 벽에 세워 붙이고, 판 행렬과 같은 자리·방향이다', async () => {
+    const { Group, Matrix4, Vector3 } = await import('three');
+    const { placeOnWall } = await import('./graphics/deskObjects');
+    const floorZ = -0.3;
+    const poster = new Group();
+    placeOnWall(poster, [2, 7, 0.1, 1.2, 0.05], floorZ);
+    poster.updateMatrix();
+    // 판 행렬(deskScene.ts의 벽 frame)로 같은 자리를 구한 것과 같다
+    const frame = new Matrix4().makeTranslation(0, ROOM.back, floorZ).multiply(new Matrix4().makeRotationX(Math.PI / 2));
+    const local = new Matrix4().makeRotationZ(0.1).setPosition(2, 7, 0.05).multiply(new Matrix4().makeScale(1.2, 1.2, 1.2));
+    const expected = frame.multiply(local);
+    poster.matrix.elements.forEach((v, i) => expect(v).toBeCloseTo(expected.elements[i], 6));
+    // 앞면(제 z)은 방 쪽(−y)을 보고, 제 y는 위를 본다
+    const front = new Vector3(0, 0, 1).transformDirection(poster.matrix);
+    expect(front.y).toBeLessThan(-0.99);
+    expect(new Vector3(0, 1, 0).transformDirection(poster.matrix).z).toBeGreaterThan(0.99);
+    expect(poster.position.y).toBeCloseTo(ROOM.back - 0.05);
+  });
+
+  it('두 포스터는 서로 겹치지 않고 책상 윗면 위, 천장 아래, 방 좌우 벽 안에 있다', async () => {
+    const { POSTER } = await import('./graphics/deskPoster');
+    const rects = DESK_LAYOUT.objects
+      .filter((o) => o.space === 'wall')
+      .map(({ id, spot: [x, y, turn, scale] }) => {
+        // 기운 만큼 넉넉히 덮는 상자
+        const c = Math.abs(Math.cos(turn));
+        const s = Math.abs(Math.sin(turn));
+        const hw = ((POSTER.width * c + POSTER.height * s) * scale) / 2;
+        const hh = ((POSTER.width * s + POSTER.height * c) * scale) / 2;
+        return { id, left: x - hw, right: x + hw, bottom: y - hh, top: y + hh };
+      });
+    expect(rects.map((r) => r.id).sort()).toEqual(['heroPoster', 'ringsPoster']);
+    for (const r of rects) {
+      expect(r.left, r.id).toBeGreaterThan(ROOM.left);
+      expect(r.right, r.id).toBeLessThan(ROOM.right);
+      expect(r.bottom, r.id).toBeGreaterThan(0);
+      expect(r.top, r.id).toBeLessThan(ROOM.ceiling);
+    }
+    const [a, b] = rects;
+    const apart = a.right < b.left || b.right < a.left || a.top < b.bottom || b.top < a.bottom;
+    expect(apart).toBe(true);
   });
 });
 
@@ -345,17 +447,22 @@ describe('메인 페이지 튜닝', () => {
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
-  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에 놓인다', () => {
+  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 포스터는 뒤 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
       expect(spot.every(Number.isFinite), id).toBe(true);
-      // 바닥에 놓이는 종류는 의자·선풍기이고, 방 벽 안에 둔다
-      expect(space, id).toBe(kind === 'chair' || kind === 'fan' ? 'room' : 'desk');
-      const edges = space === 'room' ? { left: ROOM.left, right: ROOM.right, front: ROOM.front, back: ROOM.back } : DESK_EDGES;
+      // 바닥에 놓이는 종류는 의자·선풍기이고, 방 벽 안에 둔다. 벽에 붙는 종류(포스터)는 뒤 벽의 좌우·바닥~천장 안에 둔다 (y는 책상 윗면에서 잰 높이)
+      expect(space, id).toBe(kind === 'chair' || kind === 'fan' ? 'room' : WALL_KINDS.includes(kind as DeskKind) ? 'wall' : 'desk');
+      const edges =
+        space === 'room'
+          ? { left: ROOM.left, right: ROOM.right, front: ROOM.front, back: ROOM.back }
+          : space === 'wall'
+            ? { left: ROOM.left, right: ROOM.right, front: ROOM.floor, back: ROOM.ceiling }
+            : DESK_EDGES;
       expect(x, id).toBeGreaterThan(edges.left);
       expect(x, id).toBeLessThan(edges.right);
       expect(y, id).toBeGreaterThan(edges.front);

@@ -17,6 +17,8 @@ import { createDeskMat, DESK_MAT, type DeskMat } from './deskMat';
 import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
 import { createDeskMouse, type DeskMouse } from './deskMouse';
 import { createDeskMug, type DeskMug } from './deskMug';
+import { createDeskPhone, type DeskPhone } from './deskPhone';
+import { createDeskPoster, type DeskPoster } from './deskPoster';
 import { placeOnDesk } from './deskPlacement';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 import { createEraser, createLoosePencil, createPencilCup, type DeskStationery } from './deskStationery';
@@ -45,6 +47,9 @@ export type DeskObject =
   | { readonly kind: 'chair'; readonly prop: DeskChair }
   | { readonly kind: 'mug'; readonly prop: DeskMug }
   | { readonly kind: 'fan'; readonly prop: DeskFan }
+  | { readonly kind: 'phone'; readonly prop: DeskPhone }
+  | { readonly kind: 'ringsPoster'; readonly prop: DeskPoster }
+  | { readonly kind: 'heroPoster'; readonly prop: DeskPoster }
   | { readonly kind: 'pencilCup'; readonly prop: DeskStationery }
   | { readonly kind: 'pencil'; readonly prop: DeskStationery }
   | { readonly kind: 'eraser'; readonly prop: DeskStationery };
@@ -67,6 +72,9 @@ export interface DeskProps {
   chair: DeskChair;
   mug: DeskMug;
   fan: DeskFan;
+  phone: DeskPhone;
+  ringsPoster: DeskPoster;
+  heroPoster: DeskPoster;
   pencilCup: DeskStationery;
   pencil: DeskStationery;
   eraser: DeskStationery;
@@ -134,14 +142,16 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
-  // 머그·필기도구는 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
-  const placeMug = (object: DeskObject, spot: Spot) => {
+  // 머그·스마트폰·필기도구는 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
+  const placeOnMatTop = (object: DeskObject, spot: Spot) => {
     placeGroup(object, spot);
     const mat = matSpot();
     if (onMat(spot[0], spot[1], mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
   // 의자·선풍기는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
   const placeOnFloor = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ + ROOM.floor);
+  // 포스터는 뒤 벽(놓이는 곳 wall)에 붙인다
+  const placeWall = (object: DeskObject, spot: Spot) => placeOnWall(deskGroup(object), spot, floorZ);
   return {
     handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } }), placeHandheld),
     magazine: kind('magazine', () => ({ kind: 'magazine', prop: createDeskMagazine(title) })),
@@ -157,12 +167,26 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
     computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
     chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
-    mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeMug),
+    mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeOnMatTop),
     fan: kind('fan', () => ({ kind: 'fan', prop: createDeskFan() }), placeOnFloor),
-    pencilCup: kind('pencilCup', () => ({ kind: 'pencilCup', prop: createPencilCup() }), placeMug),
-    pencil: kind('pencil', () => ({ kind: 'pencil', prop: createLoosePencil() }), placeMug),
-    eraser: kind('eraser', () => ({ kind: 'eraser', prop: createEraser() }), placeMug),
+    phone: kind('phone', () => ({ kind: 'phone', prop: createDeskPhone() }), placeOnMatTop),
+    ringsPoster: kind('ringsPoster', () => ({ kind: 'ringsPoster', prop: createDeskPoster('rings') }), placeWall),
+    heroPoster: kind('heroPoster', () => ({ kind: 'heroPoster', prop: createDeskPoster('hero') }), placeWall),
+    pencilCup: kind('pencilCup', () => ({ kind: 'pencilCup', prop: createPencilCup() }), placeOnMatTop),
+    pencil: kind('pencil', () => ({ kind: 'pencil', prop: createLoosePencil() }), placeOnMatTop),
+    eraser: kind('eraser', () => ({ kind: 'eraser', prop: createEraser() }), placeOnMatTop),
   };
+}
+
+/**
+ * 뒤 벽 자리 → 눕힌 판 좌표 (놓이는 곳 wall, `deskLayout.ts`의 `wallSpace`). 벽 x는 판 x, 벽 y는 책상 윗면(`floorZ`)에서 잰 높이,
+ * 높이 값은 벽(`ROOM.back`)에서 방 쪽(−y)으로 띄운 거리다. 소품 제 좌표는 x 오른쪽, y 위, z 방 쪽이고 돌림은 벽면 안에서 기운 각이다.
+ * 판 행렬(`deskScene.ts`의 벽 `frame`)과 같은 셈이다: 벽 바탕 = (0, `ROOM.back`, `floorZ`)로 옮기고 x축으로 90° 세운 것.
+ */
+export function placeOnWall(object: Object3D, [x, y, turn, scale, lift]: Spot, floorZ: number): void {
+  object.position.set(x, ROOM.back - lift, floorZ + y);
+  object.rotation.set(Math.PI / 2, 0, turn);
+  object.scale.setScalar(scale);
 }
 
 /** 책상 판의 점 (x, y)가 장패드 자리 `mat` 위에 있는지 (장패드 제 좌표로 돌려 잰다) */
