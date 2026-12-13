@@ -1,6 +1,6 @@
 # 책상 소품과 게임기
 
-메인 페이지의 책상과 그 위 소품(게임기, 키보드, 마우스, 장패드, 디스크, 잡지, 시계, 물컵, 커피 머그잔, 스마트폰, 필기도구, 멀티탭·충전기, 게임 컨트롤러, 달력, 이어폰, 스피커, 컴퓨터 본체, 나무 라디오와 그 위 화분), 책상 앞 의자와 책상 밑 선풍기의 모양·리소스·놓임을 다룬다. 벽에 붙인 포스터와 벽걸이 에어컨은 [posters.md](posters.md), 물컵·머그잔은 [cups.md](cups.md), 게임 컨트롤러는 [gamepad.md](gamepad.md), 볼 마우스는 [mouse.md](mouse.md), 나무 라디오와 그 위 화분은 [radio.md](radio.md). [home.md](../home.md)에서 나눈 문서다.
+메인 페이지의 책상과 그 위 소품(게임기, 키보드, 마우스, 장패드, 디스크, 잡지, 시계, 물컵, 커피 머그잔, 스마트폰, 필기도구, 멀티탭·충전기, 게임 컨트롤러, 달력, 이어폰, 스피커, 컴퓨터 본체, 나무 라디오와 그 위 화분·카세트테이프), 책상 앞 의자와 책상 밑 선풍기의 모양·리소스·놓임을 다룬다. 벽에 붙인 포스터와 벽걸이 에어컨은 [posters.md](posters.md), 물컵·머그잔은 [cups.md](cups.md), 게임 컨트롤러는 [gamepad.md](gamepad.md), 볼 마우스는 [mouse.md](mouse.md), 나무 라디오와 그 위 화분·카세트테이프는 [radio.md](radio.md). [home.md](../home.md)에서 나눈 문서다.
 
 - **기준:** main `966f8c7` (2026-12-13)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(실제 회사 이름·로고·캐릭터를 쓰지 않음), "리소스"
@@ -37,6 +37,7 @@
 | 컴퓨터 본체 | `deskComputer.ts` | 아래 |
 | 나무 탁상 라디오 | `deskRadio.ts` | [radio.md](radio.md). 책상 왼쪽 창가, 누르면 배경 음악을 켜고 끈다 |
 | 라디오 위 화분 | `deskPlant.ts` | [radio.md](radio.md) "라디오 위 화분". 라디오 윗면 높이로 들어 올려 놓는다 |
+| 라디오 위 카세트테이프 | `deskCassettes.ts` | [radio.md](radio.md) "라디오 위 카세트테이프 더미". 화분 옆, 라디오 윗면 높이 |
 | 공 모양 웹캠 | `deskWebcam.ts` | [crtMonitor.md](crtMonitor.md) "공 모양 웹캠". 왼쪽 모니터 윗면 높이로 들어 올려 놓는다 |
 | CRT 모니터 | `deskMonitor.ts` | [crtMonitor.md](crtMonitor.md) |
 | 학생 회전의자 | `deskChair.ts` | 아래. 방 바닥(놓이는 곳 `room`)에 놓인다 |
