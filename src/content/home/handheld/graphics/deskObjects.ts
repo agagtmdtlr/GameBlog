@@ -9,6 +9,7 @@ import { createDeskClock, type DeskClock } from './deskClock';
 import { createDeskComputer, type DeskComputer } from './deskComputer';
 import { createDeskDiscs, type DeskDiscs } from './deskDiscs';
 import { createDeskEarphones, type DeskEarphones } from './deskEarphones';
+import { createDeskFan, type DeskFan } from './deskFan';
 import { createDeskGlass } from './deskGlass';
 import { createDeskKeyboard, keyboardSize, type DeskKeyboard } from './deskKeyboard';
 import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
@@ -41,7 +42,8 @@ export type DeskObject =
   | { readonly kind: 'speaker'; readonly prop: DeskSpeaker }
   | { readonly kind: 'computer'; readonly prop: DeskComputer }
   | { readonly kind: 'chair'; readonly prop: DeskChair }
-  | { readonly kind: 'mug'; readonly prop: DeskMug };
+  | { readonly kind: 'mug'; readonly prop: DeskMug }
+  | { readonly kind: 'fan'; readonly prop: DeskFan };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -60,6 +62,7 @@ export interface DeskProps {
   computer: DeskComputer;
   chair: DeskChair;
   mug: DeskMug;
+  fan: DeskFan;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -130,7 +133,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(spot[0], spot[1], mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
-  // 의자는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
+  // 의자·선풍기는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
   const placeOnFloor = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ + ROOM.floor);
   return {
     handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } }), placeHandheld),
@@ -148,6 +151,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
     chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
     mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeMug),
+    fan: kind('fan', () => ({ kind: 'fan', prop: createDeskFan() }), placeOnFloor),
   };
 }
 

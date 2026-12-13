@@ -109,9 +109,9 @@ export function createDeskChair(): DeskChair {
 
 /**
  * 부품(31개)을 재질마다 한 메시로 합친다: 그리기 호출이 재질 수(5)만큼만 든다. 부품 자리는 정점에 굽는다.
- * 모두 그림자를 드리운다.
+ * 모두 그림자를 드리운다. 선풍기(`deskFan.ts`)도 쓴다.
  */
-function mergeByMaterial(parts: Group): Group {
+export function mergeByMaterial(parts: Group): Group {
   parts.updateMatrixWorld(true);
   const toGroup = new Matrix4().copy(parts.matrixWorld).invert();
   const byMaterial = new Map<Material, BufferGeometry[]>();
