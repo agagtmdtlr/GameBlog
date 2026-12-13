@@ -140,5 +140,5 @@
 ## 남은 일
 
 - 둘레 반사띠 방향은 아직 게임기 둘레 기준이다. 빛줄기 상자(`LIGHT_SHAFT_BOX`)는 창 벽에서 뒤 벽까지 덮는다.
-- 방 바닥 자리(`space: "room"`)는 의자와, 뒤 벽 자리(`space: "wall"`)는 영화 포스터(에어컨도 쓴다)와, 창 벽 자리(`space: "windowWall"`)는 세계 지도 포스터와 함께 생겼다 (2026-12-13, [home/desk.md](home/desk.md) "학생 회전의자", [home/posters.md](home/posters.md)). 오른쪽 벽·앞 벽에 거는 자리는 아직 없다.
+- 방 바닥 자리(`space: "room"`)는 의자와, 뒤 벽 자리(`space: "wall"`)는 영화 포스터(에어컨도 쓴다)와, 창 벽 자리(`space: "windowWall"`)는 세계 지도 포스터와 함께 생겼다 (2026-12-13, [home/desk.md](home/desk.md) "의자 그림", [home/posters.md](home/posters.md)). 오른쪽 벽·앞 벽에 거는 자리는 아직 없다.
 - `screenPasses.ts`·`handheldView.ts`의 피사계 심도 주석은 아직 "액정·게임기 몸체"라고 적혀 있다 (실제 초점은 모니터).

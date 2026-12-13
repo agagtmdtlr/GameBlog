@@ -142,7 +142,7 @@
       "id": "chair",
       "kind": "chair",
       "space": "room",
-      "transform": [-3.2, -7.9, 3.45, 1]
+      "transform": [-3.2, -5.2, 0, 1]
     },
     {
       "id": "fan",
