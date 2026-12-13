@@ -24,6 +24,10 @@ import {
 import { keepRun, pendingRuns, runEntry, runRecorder } from './runLog.mjs';
 import { progressTracker } from './progress.mjs';
 import { checkCarries } from './scope.mjs';
+import { additionsOnly } from './mergeDocs.mjs';
+
+// 덧붙이기 판정은 문서 병합 드라이버와 함께 쓴다 (M29)
+export { additionsOnly };
 import {
   FETCH_REUSE_MS, MainMovedError, TaskError, changedFiles, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor, landingBase,
   mergeAndPush, portInUse, requireWorktree, revParse, syncMainFolder,
@@ -36,26 +40,6 @@ const short = (sha) => (sha ? sha.slice(0, 7) : '-');
 const runId = () => Math.random().toString(36).slice(2, 10);
 
 // ---------- rebase와 충돌 ----------
-
-/**
- * diff3 꼴 병합 결과에서, 모든 충돌 덩이의 공통 조상(||||||| 아래) 쪽이 비었는지.
- * 비었으면 양쪽이 같은 자리에 줄을 덧붙이기만 한 것이라 둘 다 살리면 된다. 같은 줄을 서로 바꿨으면 false.
- */
-export function additionsOnly(diff3) {
-  let state = null;
-  let hunks = 0;
-  for (const line of diff3.split('\n')) {
-    if (line.startsWith('<<<<<<<')) {
-      state = 'ours';
-      hunks++;
-    } else if (state === 'ours' && line.startsWith('|||||||')) state = 'base';
-    else if (state === 'ours' && line.startsWith('=======')) return false;
-    else if (state === 'base' && line.startsWith('=======')) state = 'theirs';
-    else if (state === 'theirs' && line.startsWith('>>>>>>>')) state = null;
-    else if (state === 'base' && line.trim() !== '') return false;
-  }
-  return hunks > 0 && state === null;
-}
 
 /** 충돌한 파일의 단계(1 조상, 2 main 쪽, 3 브랜치 쪽) 내용. 없으면 '' */
 function stageText(top, stage, file) {

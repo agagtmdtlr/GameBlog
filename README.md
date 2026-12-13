@@ -99,47 +99,48 @@ R2 업로드 키는 저장소 주인의 로컬 PC에서 저장소 밖에만 두�
 - 이름 없이 실행하면 번호 메뉴로 열 콘텐츠를 고릅니다. `npm run edit -- meadow`처럼 이름을 주면 바로 엽니다.
 - 원클릭: 한 번 `npm run launch:shortcut`을 실행하면 바탕화면과 시작 메뉴에 `GameBlog 편집` 바로가기가 생깁니다. 더블클릭하면 묻지 않고 메인 페이지 셰이더 편집기가 열리고, 배치 앱은 편집기의 **배치 앱으로** 단추로 오갑니다. 창을 닫으면 서버도 꺼집니다.
 - **값만 고칠 때:** 워크트리 없이 원래 폴더(`main`)의 서버에서 저장하고, 편집기 바닥의 **main에 반영**을 누릅니다. 랜딩 잠금 안에서 그 값 파일(`tuning.json`·`layout.json`)만 최신 `origin/main` 위에 커밋해 push하고, 원래 폴더의 작업 파일은 건드리지 않습니다. 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에서 고칩니다. 테스트와 빌드는 배포 워크플로가 돌립니다.
-- **코드도 같이 고칠 때:** `npm run edit -- meadow --topic <주제>`처럼 작업 워크트리의 서버로 열고, 저장된 파일을 다른 변경처럼 커밋해서 병합 대기열로 반영합니다.
+- **코드도 같이 고칠 때:** `npm run edit -- meadow --topic <주제>`처럼 작업 워크트리의 서버로 열고, 저장된 파일을 다른 변경처럼 커밋해서 PR로 반영합니다(`npm run task:pr`).
 
 포트와 환경별 정리: [docs/dev/environments.md](docs/dev/environments.md).
 
 ## 에이전트 병렬 작업과 병합
 
-여러 에이전트 세션이 이 저장소에서 동시에 일합니다. 어느 세션도 `main`에서 직접 작업하거나 `main`에 push하지 않으며, 이 길을 벗어나는 작업은 훅이 막습니다. 세션이 도는 곳에 따라 반영하는 길이 둘입니다.
+여러 에이전트 세션이 이 저장소에서 동시에 일합니다. 어느 세션도 `main`에서 직접 작업하거나 `main`에 push하지 않으며, 이 길을 벗어나는 작업은 훅이 막습니다. 로컬 세션과 클라우드 세션 모두 작업 브랜치를 push해 `main`으로 PR을 열고, PR 워크플로가 PR을 최신 `main`과 합친 꼴로 검사해 하나씩 병합합니다.
 
-- **로컬 세션**(저장소 주인의 PC): 세션마다 브랜치와 워크트리를 따로 받고, **병합 대기열**이 브랜치를 하나씩 `main`에 반영합니다. 아래 그림과 절차가 이 길입니다. 저장소 주인이 편집기로 값 파일만 고칠 때는 위 "로컬 편집 환경"의 **main에 반영**을 씁니다.
-- **클라우드 세션**(Claude Code 웹): `claude/` 브랜치를 push하고 `main`으로 PR을 엽니다. 아래 "클라우드 세션"을 봅니다.
+- **로컬 세션**(저장소 주인의 PC): 세션마다 브랜치와 워크트리를 따로 받고, 끝나면 `npm run task:pr`로 PR을 엽니다. 저장소 주인이 편집기로 값 파일만 고칠 때는 위 "로컬 편집 환경"의 **main에 반영**을 씁니다.
+- **클라우드 세션**(Claude Code 웹): `claude/` 브랜치를 push하고 PR을 엽니다. 아래 "클라우드 세션"을 봅니다.
 
 ```mermaid
 flowchart TB
     subgraph sessions["동시에 일하는 세션들"]
-        a["세션 A<br/>task:start feature/x"] --> wa["워크트리<br/>../GameBlog-wt/x"]
-        b["세션 B<br/>task:start fix/y"] --> wb["워크트리<br/>../GameBlog-wt/y"]
+        a["로컬 세션 A<br/>task:start feature/x"] --> wa["워크트리<br/>../GameBlog-wt/x"]
+        b["로컬 세션 B<br/>task:start fix/y"] --> wb["워크트리<br/>../GameBlog-wt/y"]
+        c["클라우드 세션<br/>claude/z"]
     end
-    wa -- "자기 파일만 커밋,<br/>task:enqueue" --> pre
-    wb -- "자기 파일만 커밋,<br/>task:enqueue" --> pre
-    pre["미리 check<br/>세션마다 잠금 밖에서 동시에<br/>바뀐 곳 테스트 + 빌드"] -- "통과" --> q
-    pre -- "check-failed" --> back
-    q[["랜딩 대기열<br/>(먼저 온 차례)"]] --> agent
-    subgraph agent["랜딩 에이전트 (잠금 안에서 한 번에 하나)"]
+    wa -- "자기 파일만 커밋,<br/>task:pr" --> local
+    wb -- "자기 파일만 커밋,<br/>task:pr" --> local
+    local["로컬 검사<br/>최신 main 합치기, 리소스,<br/>핫스팟 알림"] -- "push, PR" --> pr
+    c -- "push, PR" --> pr
+    subgraph pr["PR 워크플로 pr.yml (PR마다 동시에)"]
         direction LR
-        s1["origin/main<br/>받기"] --> s2["main 위로<br/>rebase"] --> s3["check 기록<br/>이어 쓰기"] --> s4["병합 커밋 짓기<br/>+ push"]
+        p1["origin/main에<br/>PR을 병합"] --> p2["리소스 검사<br/>npm test, 빌드"] --> p3["병합 커밋을<br/>main에 push"]
     end
-    s2 -- "conflict" --> back["세션으로 돌려보냄:<br/>고쳐서 다시 넣기"]
-    s3 -- "check-failed" --> back
-    s4 -- "main이 움직임<br/>(최대 3번)" --> s1
-    s4 --> ci["GitHub Actions<br/>테스트, 빌드, Pages"]
+    p1 -- "충돌" --> back["세션으로 돌려보냄:<br/>task:sync로 풀고 다시"]
+    p2 -- "실패" --> back
+    p3 -- "main이 움직임<br/>(최대 3번)" --> p1
+    p3 --> deploy["배포 워크플로<br/>GitHub Pages"]
 ```
 
-1. **시작:** `npm run task:start -- <feature|fix|docs>/<주제>`가 최신 `main`에서 브랜치와 워크트리(`../GameBlog-wt/<주제>`)를 만듭니다. 세션끼리 서로의 파일을 건드리지 않습니다.
-2. **작업:** 세션은 자기 워크트리에서만 고치고 바꾼 파일만 골라 커밋합니다. 로컬 미리 보기 자리는 하나를 차례로 나눠 씁니다(`npm run task:preview`).
-3. **넣기:** `npm run task:enqueue`는 먼저 세션의 워크트리에서 바뀐 곳의 테스트와 빌드(미리 check)를 잠금 밖에서 돌립니다. 여러 세션이 동시에 검사할 수 있고, 실패하면 대기열에 서지 않고 바로 돌려줍니다. 통과하면 브랜치를 대기열에 넣고 결과를 기다립니다. 상주 프로세스는 없습니다. 잠금을 잡은 `enqueue` 명령이 랜딩 에이전트가 되어 다른 세션의 브랜치까지 대기열을 비웁니다.
-4. **반영:** 에이전트는 브랜치마다 받아 온 `origin/main` 위로 rebase하고, 그사이 `main`이 브랜치와 닿지 않는 곳만 바꿨으면 미리 check 기록을 이어 써서 테스트를 다시 돌리지 않습니다(닿는 곳을 바꿨으면 다시 돌립니다). 그래서 잠금 안에서는 보통 rebase·병합·push만 해 한 건이 십몇 초에 끝납니다. 병합 커밋은 `git merge-tree`·`commit-tree`로 원래 폴더 밖에서 지어 push하므로, 원래 폴더의 작업 파일(편집기로 저장한 값 등)은 랜딩에 끼어들지 않습니다. 반영은 push에서 끝나고, 배포 실패는 CI와 `npm run task:status`로 봅니다. 검사하거나 push하는 사이 `main`이 움직이면(클라우드 PR 병합 등) 새 `main` 위에서 rebase부터 다시 하며, 세 번 해도 움직이면 조금 뒤 다시 넣으라고 알리고 멈춥니다. 단계별 걸린 시간은 랜딩 기록(`land.log`)에 남습니다.
-5. **충돌:** 마크다운의 같은 자리에 양쪽이 줄을 덧붙이기만 한 충돌(문서 색인에 행 추가 등)은 자동으로 합칩니다. 그 밖의 충돌이나 검사 실패는 브랜치를 그대로 세션에 돌려보냅니다.
+1. **시작:** `npm run task:start -- <feature|fix|docs>/<주제>`가 최신 `main`에서 브랜치와 워크트리(`../GameBlog-wt/<주제>`)를 만듭니다. 워크트리는 이 도구로만 만들고 지웁니다. 손으로 하는 `git worktree add`·`remove`나 워크트리 폴더 통째 지우기는 가드가 막습니다 (워크트리의 `node_modules`는 원래 폴더의 연결이라 잘못 지우면 원래 폴더의 패키지가 지워집니다).
+2. **작업:** 세션은 자기 워크트리에서만 고치고 바꾼 파일만 골라 커밋합니다. 로컬 미리 보기 자리는 하나를 차례로 나눠 씁니다(`npm run task:preview`). 여러 세션이 함께 고치는 핫스팟(문서 색인, 메인 페이지 콘텐츠 목록, 휴대 게임기 폴더, 값 파일)은 정한 쓰는 법이 있습니다 ([docs/rules.md](docs/rules.md) "병렬 작업").
+3. **PR:** `npm run task:pr`이 최신 `main`을 브랜치로 합치고 로컬에서만 되는 검사(확정 안 한 리소스, 세션별 기록, `updated` 알림, 핫스팟 알림)를 한 뒤, 브랜치를 push해 PR을 엽니다. 그다음 병합을 기다렸다가 워크트리를 정리합니다. 테스트와 빌드는 CI가 돌립니다 (`-- --test`면 로컬에서도). `-- --draft`는 검사만 하고 병합하지 않는 초안 PR입니다.
+4. **병합:** PR 워크플로(`.github/workflows/pr.yml`)가 받아 온 `origin/main`에 PR을 `--no-ff`로 합친 병합 커밋을 만들고, 그 커밋으로 리소스 검사·`npm test` 전체·빌드를 돌린 뒤(Linux에서 30초 안팎) 강제 아닌 push로 `main`에 올립니다. 그사이 다른 PR이 `main`을 움직였으면 push가 거절되어 새 `main` 위에서 다시 합치고 검사합니다(최대 3번). 그래서 따로 통과한 PR 둘이 함께 들어가 깨지는 일이 없고, 사람이 순서를 정해 병합하지 않습니다 (`gh pr merge`는 가드가 막습니다). 병합하면 브랜치를 지우고 배포를 부릅니다. 초안이나 작업 브랜치가 아닌 PR은 검사만 합니다.
+5. **충돌:** 병합 드라이버가 자주 부딪히는 파일을 합칩니다. 마크다운은 같은 자리에 양쪽이 줄을 덧붙이기만 했으면 둘 다 살리고, 메인 페이지 콘텐츠 목록(`contents.json`)은 콘텐츠별로 합쳐 `updated`는 늦은 시각을 쓰고, 리소스 목록과 `.claude/launch.json`은 이름별로 합칩니다. 그 밖의 충돌이나 검사 실패는 브랜치를 그대로 세션에 돌려보내고, 세션이 `npm run task:sync`로 풀어 다시 `task:pr`을 칩니다. 자주 부딪힌 파일 순위는 `npm run task:report`로 봅니다.
+6. **예비 길:** GitHub을 쓸 수 없을 때는 `npm run task:enqueue`가 로컬 랜딩 에이전트로 반영합니다(잠금 안에서 rebase, 바뀐 곳 테스트, push). 진행 중인 랜딩은 `npm run task:status`·`task:watch`로 봅니다.
 
-**클라우드 세션:** 로컬 워크트리·대기열·R2 키가 없으므로 `npm run task:*`는 바로 멈추고 PR 절차를 알립니다. 세션은 `claude/<주제>` 브랜치에 바꾼 파일만 커밋해 push하고 PR을 엽니다. PR 워크플로(`.github/workflows/pr.yml`)가 배포와 같은 검사(리소스 검사, 테스트, 빌드)를 돌리고, 통과하면 이 저장소의 `claude/` 브랜치에서 온 초안 아닌 PR만 병합한 뒤 배포를 부릅니다. 리소스 확정과 미리 보기 그림 다시 찍기는 로컬 세션에서 합니다.
+**클라우드 세션:** 로컬 워크트리·R2 키가 없으므로 `npm run task:*`는 바로 멈추고 PR 절차를 알립니다. 세션은 `claude/<주제>` 브랜치에 바꾼 파일만 커밋해 push하고 PR을 엽니다. 검사·병합은 위 4와 같은 PR 워크플로가 합니다. 리소스 확정과 미리 보기 그림 다시 찍기는 로컬 세션에서 합니다.
 
-전체 절차: [CLAUDE.md](CLAUDE.md), [docs/dev/workflow.md](docs/dev/workflow.md), 클라우드는 [docs/dev/cloud.md](docs/dev/cloud.md).
+전체 절차: [CLAUDE.md](CLAUDE.md), [docs/dev/workflow.md](docs/dev/workflow.md), PR 반영은 [docs/dev/workflow/pr.md](docs/dev/workflow/pr.md), 클라우드는 [docs/dev/cloud.md](docs/dev/cloud.md).
 
 ## 시작하기
 

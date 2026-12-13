@@ -99,47 +99,48 @@ Tools that attach only to the dev server: you adjust values while watching the s
 - Run without a name to pick which content to open from a numbered menu. Give a name to open it directly, e.g. `npm run edit -- meadow`.
 - One click: run `npm run launch:shortcut` once to put a `GameBlog 편집` shortcut on the desktop and in the Start menu. Double-click it to open the home page's shader editor with no questions; switch to the layout app with the editor's **배치 앱으로** button. Closing the window also stops the server.
 - **Changing values only:** save on the main checkout's (`main`) server, with no worktree, then press **main에 반영** (publish to main) at the bottom of the editor. Under the landing lock it commits just those value files (`tuning.json`, `layout.json`) on top of the latest `origin/main` and pushes, without touching the main checkout's working files. For a content's values it also bumps that entry's `updated` in `contents.json` in the same commit. Tests and the build are left to the deploy workflow.
-- **Changing code as well:** open a task worktree's server with `--topic <topic>`, e.g. `npm run edit -- meadow --topic <topic>`, and commit the saved files like any other change so they land through the merge queue.
+- **Changing code as well:** open a task worktree's server with `--topic <topic>`, e.g. `npm run edit -- meadow --topic <topic>`, and commit the saved files like any other change so they land through a PR (`npm run task:pr`).
 
 Ports and environments: [docs/dev/environments.md](docs/dev/environments.md).
 
 ## Parallel work with agents
 
-Several agent sessions work on this repository at the same time. No session works on `main` directly or pushes to it, and hooks block anything that goes around this path. There are two ways to land, depending on where the session runs.
+Several agent sessions work on this repository at the same time. No session works on `main` directly or pushes to it, and hooks block anything that goes around this path. Local and cloud sessions alike push a work branch and open a PR to `main`; the PR workflow checks each PR merged with the latest `main` and lands them one at a time.
 
-- **Local sessions** (on the repository owner's PC): each session gets its own branch and worktree, and a **merge queue** lands the branches on `main` one at a time. The diagram and steps below describe this path. When the repository owner changes only value files in the editor, they use **main에 반영** from "Local editing tools" above.
-- **Cloud sessions** (Claude Code on the web): push a `claude/` branch and open a PR to `main`. See "Cloud sessions" below.
+- **Local sessions** (on the repository owner's PC): each session gets its own branch and worktree and, when done, opens a PR with `npm run task:pr`. When the repository owner changes only value files in the editor, they use **main에 반영** from "Local editing tools" above.
+- **Cloud sessions** (Claude Code on the web): push a `claude/` branch and open a PR. See "Cloud sessions" below.
 
 ```mermaid
 flowchart TB
     subgraph sessions["Sessions working in parallel"]
-        a["Session A<br/>task:start feature/x"] --> wa["worktree<br/>../GameBlog-wt/x"]
-        b["Session B<br/>task:start fix/y"] --> wb["worktree<br/>../GameBlog-wt/y"]
+        a["Local session A<br/>task:start feature/x"] --> wa["worktree<br/>../GameBlog-wt/x"]
+        b["Local session B<br/>task:start fix/y"] --> wb["worktree<br/>../GameBlog-wt/y"]
+        c["Cloud session<br/>claude/z"]
     end
-    wa -- "commit own files,<br/>task:enqueue" --> pre
-    wb -- "commit own files,<br/>task:enqueue" --> pre
-    pre["pre-check<br/>each session, outside the lock, in parallel<br/>scoped tests + build"] -- "pass" --> q
-    pre -- "check-failed" --> back
-    q[["Landing queue<br/>(first come, first served)"]] --> agent
-    subgraph agent["Landing agent (one branch at a time, under a lock)"]
+    wa -- "commit own files,<br/>task:pr" --> local
+    wb -- "commit own files,<br/>task:pr" --> local
+    local["local checks<br/>merge latest main, assets,<br/>hotspot notes"] -- "push, PR" --> pr
+    c -- "push, PR" --> pr
+    subgraph pr["PR workflow pr.yml (each PR in parallel)"]
         direction LR
-        s1["fetch<br/>origin/main"] --> s2["rebase on<br/>main"] --> s3["carry the<br/>check record"] --> s4["build merge commit<br/>+ push"]
+        p1["merge the PR<br/>into origin/main"] --> p2["asset check<br/>npm test, build"] --> p3["push the merge<br/>commit to main"]
     end
-    s2 -- "conflict" --> back["back to the session:<br/>fix, enqueue again"]
-    s3 -- "check-failed" --> back
-    s4 -- "main moved<br/>(up to 3 tries)" --> s1
-    s4 --> ci["GitHub Actions<br/>tests, build, Pages"]
+    p1 -- "conflict" --> back["back to the session:<br/>task:sync, try again"]
+    p2 -- "failure" --> back
+    p3 -- "main moved<br/>(up to 3 tries)" --> p1
+    p3 --> deploy["deploy workflow<br/>GitHub Pages"]
 ```
 
-1. **Start:** `npm run task:start -- <feature|fix|docs>/<topic>` creates a branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`), so sessions never touch each other's files.
-2. **Work:** the session edits only in its worktree and commits only the files it changed. A single local preview slot is shared by taking turns (`npm run task:preview`).
-3. **Enqueue:** `npm run task:enqueue` first runs the tests for what changed plus the build (the pre-check) in the session's own worktree, outside the lock, so several sessions can check at once; if it fails, the branch never joins the queue. When it passes, the branch goes into the queue and the command waits. There is no daemon: whichever `enqueue` command grabs the lock becomes the landing agent and empties the queue, others' branches included.
-4. **Land:** for each branch the agent rebases onto the fetched `origin/main`. If `main` meanwhile changed only areas the branch cannot reach, it carries the pre-check record over instead of rerunning the tests (otherwise it reruns them), so under the lock it usually just rebases, merges and pushes, and a landing takes a dozen seconds or so. The merge commit is built outside the main folder with `git merge-tree` and `commit-tree` and pushed, so files in the main folder (such as values saved in the editor) never get in the way. Pushing is the end of landing; deploy failures show up in CI and in `npm run task:status`. If `main` moves during the check or the push (e.g. a cloud PR merged), the agent starts again from the rebase on the new `main`; if it still moves after three tries, it stops and asks you to enqueue again a little later. Per-step timings are kept in the landing log (`land.log`).
-5. **Conflicts:** appends to the same Markdown spot (e.g. two rows added to a doc index) are merged automatically. Any other conflict or a failed check sends the branch back to its session untouched.
+1. **Start:** `npm run task:start -- <feature|fix|docs>/<topic>` creates a branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`). Worktrees are created and removed only through these tools; a guard blocks a hand-run `git worktree add`/`remove` or deleting a worktree folder outright (a worktree's `node_modules` is a link to the main checkout's, so a wrong delete wipes the main checkout's packages).
+2. **Work:** the session edits only in its worktree and commits only the files it changed. A single local preview slot is shared by taking turns (`npm run task:preview`). Hotspots that several sessions edit together (doc indexes, the home page content list, the handheld folder, value files) have set rules ([docs/rules.md](docs/rules.md) "병렬 작업").
+3. **PR:** `npm run task:pr` merges the latest `main` into the branch, runs the checks only a local session can do (unpromoted assets, per-session overrides, the `updated` reminder, hotspot notes), pushes the branch and opens a PR. It then waits for the merge and cleans up the worktree. Tests and the build run in CI (`-- --test` also runs them locally). `-- --draft` opens a draft PR that is checked but not merged.
+4. **Merge:** the PR workflow (`.github/workflows/pr.yml`) merges the PR into the fetched `origin/main` with `--no-ff`, runs the asset check, the full `npm test` and the build on that merge commit (about 30 seconds on Linux), then pushes it to `main` without force. If another PR moved `main` in the meantime, the push is rejected and it merges and checks again on the new `main` (up to 3 tries). So two PRs that passed separately never break `main` together, and nobody merges by hand in a chosen order (a guard blocks `gh pr merge`). After merging it deletes the branch and triggers deployment. Draft PRs and PRs from other branches are only checked.
+5. **Conflicts:** merge drivers handle the files that clash most. For Markdown, when both sides only appended lines at the same spot, both are kept; the home page content list (`contents.json`) is merged per content with the later `updated`; the asset manifest and `.claude/launch.json` are merged by name. Any other conflict or a failed check goes back to the session untouched; the session resolves it with `npm run task:sync` and runs `task:pr` again. `npm run task:report` ranks the files that clashed most.
+6. **Fallback:** when GitHub is unavailable, `npm run task:enqueue` lands through the local landing agent (rebase, scoped tests and push under a lock). `npm run task:status` and `task:watch` show landings in progress.
 
-**Cloud sessions:** they have no local worktrees, queue or R2 keys, so `npm run task:*` stops at once and points to the PR procedure. The session commits only the files it changed on a `claude/<topic>` branch, pushes it and opens a PR. The PR workflow (`.github/workflows/pr.yml`) runs the same checks as deployment (asset check, tests, build); when they pass, it merges only non-draft PRs from this repository's `claude/` branches and then triggers deployment. Promoting assets and retaking preview images are done in a local session.
+**Cloud sessions:** they have no local worktrees or R2 keys, so `npm run task:*` stops at once and points to the PR procedure. The session commits only the files it changed on a `claude/<topic>` branch, pushes it and opens a PR; the same PR workflow as step 4 checks and merges it. Promoting assets and retaking preview images are done in a local session.
 
-Full procedure: [CLAUDE.md](CLAUDE.md), [docs/dev/workflow.md](docs/dev/workflow.md), and for cloud sessions [docs/dev/cloud.md](docs/dev/cloud.md).
+Full procedure: [CLAUDE.md](CLAUDE.md), [docs/dev/workflow.md](docs/dev/workflow.md), PR landing in [docs/dev/workflow/pr.md](docs/dev/workflow/pr.md), and for cloud sessions [docs/dev/cloud.md](docs/dev/cloud.md).
 
 ## Getting started
 
