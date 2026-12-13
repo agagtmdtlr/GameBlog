@@ -12,6 +12,7 @@ import { createDustMotes } from './dustMotes';
 import { ROOM } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { createHandheldScreenPasses } from './screenPasses';
+import { createTitleMask } from './titleMask';
 import { createTitleCardImage } from './titleCardImage';
 import { createWebcamFeed } from './webcamFeed';
 import { createLofiLoop } from './lofiLoop';
@@ -197,6 +198,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const outline = focusOutline;
   // 제목 카드 그림: 글꼴을 다 불러오면 그려지고 다시 그린다
   const titleImage = createTitleCardImage(options.title, () => invalidate());
+  // 제목을 앞에서 가리는 모니터 위 태엽 로봇 (2026-12-13 사용자 요청: 로봇을 키워 글자를 가리는 연출). 배치 파일에 없으면 가리지 않는다.
+  const robotObject = deskScene.deskObjects.find((o) => o.instance.kind === 'robot');
+  const robot = robotObject?.instance.kind === 'robot' ? robotObject.instance.prop : null;
+  const titleMask = robot ? createTitleMask(robot.group, robot.meshes) : null;
 
   // 스크린 패스: 기본 체인은 SSAO → 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 순서와 값은 `../tuning.json`에 있다.
   // 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청)는 기본 체인에서 뺐고 편집기에서 넣을 수 있다.
@@ -209,6 +214,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     outline,
     (target) => clock.display.getWorldPosition(target),
     titleImage,
+    titleMask,
   );
 
   // 카메라 자리: 처음부터 지금 구도(rest)에 둔다. 로딩 화면은 페이지 전체를 덮는 노이즈라 카메라는 움직이지 않는다 (2026-12-06 사용자 요청).

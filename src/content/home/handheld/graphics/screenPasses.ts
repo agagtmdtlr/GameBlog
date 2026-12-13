@@ -11,6 +11,7 @@ import {
 } from '../../../../lib/shading/post';
 import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED } from '../tuning';
 import { DUSK } from './duskRoom';
+import type { TitleMask } from './titleMask';
 import { windowLightMask } from './windowLight';
 
 /**
@@ -46,6 +47,7 @@ export function createHandheldScreenPasses(
   focusPoints: readonly number[],
   keepSharp: ((target: Vector3) => Vector3) | undefined,
   titleImage: Texture,
+  titleMask: TitleMask | null = null,
 ): HandheldScreenPasses {
   writeSrgbToTargets(scene);
   const { x, y, z } = LIGHT_SHAFT_BOX;
@@ -63,7 +65,8 @@ export function createHandheldScreenPasses(
           color: DUSK.sunColor,
         }),
       // 제목 카드 (2026-12-13 사용자 요청): 블로그 제목과 분위기 부제를 장면 위에 (`titleCardImage.ts`)
-      titleCard: () => createTitleCard(TUNED.titleCard, { texture: titleImage }),
+      // 모니터 위 태엽 로봇이 글자를 앞에서 가린다 (2026-12-13 사용자 요청, `titleMask.ts`)
+      titleCard: () => createTitleCard(TUNED.titleCard, { texture: titleImage, mask: () => titleMask?.texture ?? null }),
     },
     true,
   );
@@ -109,10 +112,12 @@ export function createHandheldScreenPasses(
 
       renderer.setRenderTarget(chain.begin(renderer));
       renderer.render(mainScene, camera);
+      if (list.get('titleCard')?.enabled) titleMask?.render(renderer, camera);
       chain.end(renderer, camera);
     },
     dispose() {
       stop();
+      titleMask?.dispose();
       chain.dispose();
       list.dispose();
     },

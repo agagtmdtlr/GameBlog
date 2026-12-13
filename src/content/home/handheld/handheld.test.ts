@@ -1246,7 +1246,7 @@ describe('모니터 위 태엽 양철 로봇', () => {
     expect(Math.abs(bottom.z - (front.z + back.z) / 2)).toBeLessThan(0.01);
   });
 
-  it('키는 10cm 안이고 (뒤 포스터를 가리지 않게) 몸통·팔·열쇠가 바닥 위에 든다', async () => {
+  it('몸통·팔·열쇠가 바닥 위, 두 발 너비 안팎에 들고 키는 장난감 크기로 10cm 안이다 (모델 미터, 키우기 전)', async () => {
     const { robotBodyGeometry, robotArmsGeometry, robotKeyGeometry, robotLevels, shoulderPivot, keyPivot } = await import('./graphics/deskRobot');
     expect(robotLevels().top).toBeLessThanOrEqual(0.1);
     const parts = [
@@ -1261,6 +1261,41 @@ describe('모니터 위 태엽 양철 로봇', () => {
       expect(box.max.z + at[2]).toBeLessThanOrEqual(0.1);
       expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(0.035);
       expect(Math.max(-box.min.y, box.max.y) + Math.abs(at[1])).toBeLessThan(0.03);
+    }
+  });
+
+  it('메인 카메라에서 머리와 안테나가 제목 그림 가운데(글자 덩이)보다 위, 제목 그림과 화면 안에 들어 글자를 가린다 (2026-12-13 사용자 요청)', async () => {
+    const { PerspectiveCamera, Vector3, Matrix4 } = await import('three');
+    const { ROBOT, robotLevels } = await import('./graphics/deskRobot');
+    const { titleCardRect } = await import('../../../lib/shading/post/passes/titleCard/params');
+    const { TITLE_CARD_LOOK } = await import('../../../lib/titleCard/drawTitleCard');
+    const { BODY, MODEL_SCALE, POSE } = await import('./layout');
+    const tuning = (await import('./tuning.json')).default as { titleCard: { width: number; top: number; offsetX: number } };
+    const layout = (await import('./layout.json')).default as { camera: { fovY: number; position: number[]; target: number[] } };
+    const tilt = new Matrix4().makeRotationX(-POSE.tiltX);
+    const camera = new PerspectiveCamera(layout.camera.fovY, 4 / 3, 0.1, 100);
+    camera.up.set(0, 0, 1).applyMatrix4(tilt);
+    camera.position.set(layout.camera.position[0], layout.camera.position[1], layout.camera.position[2]);
+    camera.lookAt(layout.camera.target[0], layout.camera.target[1], layout.camera.target[2]);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const floorZ = -BODY.depth * MODEL_SCALE - 0.002;
+    const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.kind === 'robot')!.spot;
+    const k = ROBOT.scale * sscale;
+    /** 로봇 제 좌표 점 (모델 미터) → 화면 uv (아래 왼쪽 원점) */
+    const screen = (x: number, z: number) => {
+      const p = new Vector3(sx + x * k * Math.cos(sturn), sy + x * k * Math.sin(sturn), floorZ + slift + z * k).applyMatrix4(tilt).project(camera);
+      return [(p.x + 1) / 2, (p.y + 1) / 2];
+    };
+    const [left, bottom, width, height] = titleCardRect(tuning.titleCard, 4 / 3, TITLE_CARD_LOOK.width / TITLE_CARD_LOOK.height);
+    const { headBottom, headTop, top } = robotLevels();
+    for (const [x, z] of [[0, (headBottom + headTop) / 2], [0, top], [-ROBOT.head.width / 2, headTop], [ROBOT.head.width / 2, headTop]]) {
+      const [u, v] = screen(x, z);
+      expect(u).toBeGreaterThan(left);
+      expect(u).toBeLessThan(Math.min(left + width, 1));
+      // 제목 글자 덩이는 그림 세로 가운데에 놓인다 (`drawTitleCard.ts`)
+      expect(v).toBeGreaterThan(bottom + height / 2);
+      expect(v).toBeLessThan(Math.min(bottom + height, 1));
     }
   });
 
