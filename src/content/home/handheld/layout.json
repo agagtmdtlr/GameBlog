@@ -199,6 +199,12 @@
       "transform": [0.95, 0.42, -1.53, 1]
     },
     {
+      "id": "businessCard",
+      "kind": "businessCard",
+      "space": "desk",
+      "transform": [6.82, -2.72, 0.2, 1]
+    },
+    {
       "id": "catStand",
       "kind": "catStand",
       "space": "desk",
