@@ -1,6 +1,6 @@
 # 책상 소품과 게임기
 
-메인 페이지의 책상과 그 위 소품(게임기, 키보드, 마우스, 장패드, 디스크, 잡지, 시계, 물컵, 달력, 이어폰, 스피커)의 모양·리소스·놓임을 다룬다. [home.md](../home.md)에서 나눈 문서다.
+메인 페이지의 책상과 그 위 소품(게임기, 키보드, 마우스, 장패드, 디스크, 잡지, 시계, 물컵, 달력, 이어폰, 스피커, 컴퓨터 본체)의 모양·리소스·놓임을 다룬다. [home.md](../home.md)에서 나눈 문서다.
 
 - **기준:** main `e391414` (2026-12-11)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(실제 회사 이름·로고·캐릭터를 쓰지 않음), "리소스"
@@ -9,7 +9,7 @@
 
 - **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 편집기 오브젝트 모드(배치 앱, [layoutApp.md](../../tools/layoutApp.md))에서 옮긴다. 종류 명세(이름, 옮길 축, 재질 슬롯)는 `handheld/deskLayout.ts`, 만들기·옮기기는 `graphics/deskObjects.ts`. 책상(`studentDesk.ts`)은 고르기만 된다. 소품은 책상 끝(`DESK_EDGES`) 안에 둔다 (`handheld.test.ts`가 본다).
 - **재질:** 튜닝 `materials`의 슬롯(`<id><슬롯>`, 예 `keyboardKeys`). 그림은 두고 마감만 바꾼다. `original`이 코드의 재질이다.
-- **모양:** 각 파일의 대문자 상수(`KEYBOARD`, `MOUSE`, `DESK_MAT`, `CALENDAR`, `SPEAKER`, `CLOCK`, `DISCS` …). 월드 1 = 9cm(게임기 몸체 너비).
+- **모양:** 각 파일의 대문자 상수(`KEYBOARD`, `MOUSE`, `DESK_MAT`, `CALENDAR`, `SPEAKER`, `COMPUTER`, `CLOCK`, `DISCS` …). 월드 1 = 9cm(게임기 몸체 너비).
 
 ## 종류
 
@@ -28,6 +28,7 @@
 | 스탠드 달력 | `deskCalendar.ts`, `../calendarPage.ts` | 아래 |
 | 유선 이어폰 | `deskEarphones.ts` | 외부 모델 `handheld/earphones` (CC BY 4.0) |
 | 스피커 한 쌍 | `deskSpeaker.ts` | 아래 |
+| 컴퓨터 본체 | `deskComputer.ts` | 아래 |
 | CRT 모니터 | `deskMonitor.ts` | [crtMonitor.md](crtMonitor.md) |
 
 외부 사진·그림·모델은 모두 `credits.ts`의 `CREDITS`에 권리 표시가 있다.
@@ -67,3 +68,11 @@
 ## 스피커
 
 주인공 모니터 양옆의 90년대 스피커(`speakerLeft`·`speakerRight`, 종류 `speaker`, x·y·돌림만), 약 10 × 12 × 20cm, 리소스 없음. 타공 그릴(캔버스 + `mapBump`), 음량 손잡이, 초록 표시등, 고무 받침. 케이스는 모니터 값(`MONITOR.caseColor`·`caseFill`·`roomBoost`)을 그대로 써서 함께 바뀐다. 모니터·달력을 옮겨도 따라가지 않으므로 함께 옮긴다.
+
+## 컴퓨터 본체
+
+주인공 모니터 밑에 깐 90년대 가로형 데스크톱 본체(`computer`, 2026-12-13 사용자 요청), 약 43 × 39 × 14cm, 리소스 없음. 앞판 오른쪽에 5.25" CD-ROM 칸과 3.5" 플로피 칸, 왼쪽에 빨간 7세그먼트 MHz 표시창(`COMPUTER.mhz`, 숫자 그리기는 `clockFace.ts`의 `digitSegments`), 표시등 셋(전원·터보 켜짐, HDD 꺼짐), 열쇠 구멍, 리셋·터보·전원 버튼, 아래 띠에 통풍 틈이 있다. 누르기 반응과 움직임은 없다.
+
+- 케이스는 스피커처럼 모니터 값(`MONITOR.caseColor`·`caseFill`·`roughness`)을 쓴다. 재질 함수는 둘이 함께 쓰는 `caseMaterial.ts`.
+- **모니터와 함께 옮긴다:** 모니터는 `layout.json`에서 본체 높이(`COMPUTER.height`, 1.55)만큼 들어 올린 다섯째 값으로 본체 위에 따로 놓여 있다. 본체를 옮기면 모니터도 같은 만큼 옮긴다. 본체 앞면 바로 앞이 키보드 뒤끝이라 키보드를 뒤로 밀면 본체에 묻힌다.
+

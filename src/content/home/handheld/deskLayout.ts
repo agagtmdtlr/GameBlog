@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -80,6 +80,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   speaker: deskKind({
     label: '컴퓨터 스피커',
     help: '모니터 곁에 세운 회백색 컴퓨터 스피커 (왼쪽·오른쪽 두 개가 같은 종류). 앞면이 보는 쪽을 조금 향하게 돌려 둔다',
+  }),
+  computer: deskKind({
+    label: '컴퓨터 본체',
+    help: '주인공 모니터 밑에 깐 90년대 가로형 본체. 모니터는 본체 높이(1.55)만큼 들어 올려 위에 따로 놓았으므로 옮길 때 함께 옮긴다',
   }),
 };
 

@@ -22,7 +22,7 @@
       "id": "keyboard",
       "kind": "keyboard",
       "space": "desk",
-      "transform": [1.6, -2.5, -0.06, 1]
+      "transform": [1.6, -2.65, -0.06, 1]
     },
     {
       "id": "mouse",
@@ -67,10 +67,16 @@
       "transform": [8.0009, -2.0463, -0.9586, 1.6927]
     },
     {
+      "id": "computer",
+      "kind": "computer",
+      "space": "desk",
+      "transform": [3.84, -0.95, -0.12, 1]
+    },
+    {
       "id": "monitor",
       "kind": "monitor",
       "space": "desk",
-      "transform": [3.9, -0.45, -0.12, 1]
+      "transform": [3.9, -0.45, -0.12, 1, 1.55]
     },
     {
       "id": "monitor2",
