@@ -1025,12 +1025,96 @@ describe('모니터 위 고양이 아크릴 스탠드', () => {
   });
 });
 
+describe('왼쪽 모니터 위 공 모양 웹캠', () => {
+  /** 웹캠 제 좌표 점 (미터) → 왼쪽 모니터 그룹 좌표 (미터) */
+  const toMonitor = async (p: readonly number[]) => {
+    const { MONITOR } = await import('./graphics/deskMonitor');
+    const { WEBCAM } = await import('./graphics/deskWebcam');
+    const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.id === 'webcam')!.spot;
+    const k = WEBCAM.scale * sscale;
+    const x = sx + (p[0] * Math.cos(sturn) - p[1] * Math.sin(sturn)) * k;
+    const y = sy + (p[0] * Math.sin(sturn) + p[1] * Math.cos(sturn)) * k;
+    const z = slift + p[2] * k;
+    const [mx, my, turn, scale, lift = 0] = DESK_LAYOUT.objects.find((o) => o.id === 'monitor2')!.spot;
+    const dx = x - mx;
+    const dy = y - my;
+    const m = 1 / (MONITOR.scale * scale);
+    return { x: (dx * Math.cos(turn) + dy * Math.sin(turn)) * m, y: (-dx * Math.sin(turn) + dy * Math.cos(turn)) * m, z: (z - lift) * m };
+  };
+
+  it('몸통은 받침 바닥(z 0)에서 서고 키 약 8cm, 렌즈 쪽(−y)이 앞이며 삼각형이 적다', async () => {
+    const { WEBCAM, webcamGeometry, webcamHeight, ledPosition } = await import('./graphics/deskWebcam');
+    const geometry = webcamGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    // 바닥 아래로 내려간 것은 모니터 몸통 뒤 끝을 넘어 처진 줄뿐이다
+    expect(box.max.z).toBeCloseTo(webcamHeight(), 3);
+    // 15cm 안이면 링 포스터를 가리지 않는다
+    expect(webcamHeight()).toBeLessThan(0.1);
+    // 받침 옆으로 나온 것은 줄뿐이고, 줄은 모니터 윗면에 눕는다
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      expect(Number.isFinite(x + y + z)).toBe(true);
+      if (Math.hypot(x, y) > WEBCAM.base.bottom + 1e-4 && z < WEBCAM.base.height + 1e-4) expect(y).toBeGreaterThan(0);
+      if (z < -1e-4) expect(y).toBeGreaterThan(WEBCAM.cable.length);
+    }
+    // 표시등은 앞쪽, 공 가운데보다 위
+    const led = ledPosition();
+    expect(led.y).toBeLessThan(-WEBCAM.ball * 0.8);
+    expect(led.x).toBeGreaterThan(0);
+    expect(position.count / 3).toBeLessThan(3000);
+    geometry.dispose();
+  });
+
+  it('받침과 줄이 왼쪽 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
+    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
+    const { WEBCAM } = await import('./graphics/deskWebcam');
+    const { front, back } = MONITOR_TOP;
+    const r = WEBCAM.base.bottom;
+    const rim = Array.from({ length: 16 }, (_, i) => [Math.cos((i / 16) * Math.PI * 2) * r, Math.sin((i / 16) * Math.PI * 2) * r, 0]);
+    const cableEnd = [0, WEBCAM.cable.length, 0];
+    for (const q of [...rim, cableEnd]) {
+      const p = await toMonitor(q);
+      const t = Math.min(Math.max((p.y - front.y) / (back.y - front.y), 0), 1);
+      expect(p.y).toBeGreaterThan(front.y);
+      expect(p.y).toBeLessThan(back.y);
+      expect(Math.abs(p.x)).toBeLessThan(front.halfWidth + (back.halfWidth - front.halfWidth) * t);
+    }
+    // 줄이 처지기 시작하는 곳은 몸통 윗면 뒤 끝을 넘는다
+    expect((await toMonitor([-0.008, WEBCAM.cable.length + 0.03, 0])).y).toBeGreaterThan(back.y);
+    const bottom = await toMonitor([0, 0, 0]);
+    const t = (bottom.y - front.y) / (back.y - front.y);
+    expect(Math.abs(bottom.z - (front.z + (back.z - front.z) * t))).toBeLessThan(0.005);
+  });
+
+  it('표시등은 늘 켜 있다가 주기마다 두 번 짧게 어두워진다', async () => {
+    const { WEBCAM, ledLevel } = await import('./graphics/deskWebcam');
+    const { period, off, gap, dim } = WEBCAM.blink;
+    const steps = 2000;
+    let dark = 0;
+    let falls = 0;
+    let last = ledLevel(-1e-3);
+    for (let i = 0; i < steps; i++) {
+      const level = ledLevel((i / steps) * period);
+      if (level < 1) dark++;
+      if (level < 1 && last === 1) falls++;
+      last = level;
+    }
+    expect(falls).toBe(2);
+    expect(dark / steps).toBeCloseTo((2 * off) / period, 2);
+    expect(ledLevel(off / 2)).toBe(dim);
+    expect(ledLevel((off + gap) / 2)).toBe(1);
+    expect(ledLevel(period / 2)).toBe(1);
+  });
+});
+
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'catStand'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'catStand', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

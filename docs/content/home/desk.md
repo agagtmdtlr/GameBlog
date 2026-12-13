@@ -37,6 +37,7 @@
 | 컴퓨터 본체 | `deskComputer.ts` | 아래 |
 | 나무 탁상 라디오 | `deskRadio.ts` | [radio.md](radio.md). 책상 왼쪽 창가, 누르면 배경 음악을 켜고 끈다 |
 | 라디오 위 화분 | `deskPlant.ts` | [radio.md](radio.md) "라디오 위 화분". 라디오 윗면 높이로 들어 올려 놓는다 |
+| 공 모양 웹캠 | `deskWebcam.ts` | [crtMonitor.md](crtMonitor.md) "공 모양 웹캠". 왼쪽 모니터 윗면 높이로 들어 올려 놓는다 |
 | CRT 모니터 | `deskMonitor.ts` | [crtMonitor.md](crtMonitor.md) |
 | 학생 회전의자 | `deskChair.ts` | 아래. 방 바닥(놓이는 곳 `room`)에 놓인다 |
 | 바닥 선풍기 | `deskFan.ts` | 아래. 책상 밑 바닥, 날개가 돈다 |

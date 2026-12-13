@@ -41,6 +41,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   radio: 0xc2703a,
   plant: 0x6fbf5a,
   catStand: 0xe9a15c,
+  webcam: 0xd8344a,
 };
 const REFERENCE_COLOR = 0xc9c9c9;
 const DESK_COLOR = 0xe9e4da;
