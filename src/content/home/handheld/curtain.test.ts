@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { MeshBasicMaterial } from 'three';
 import { CURTAIN, type CurtainPanel, curtainPanel, gust } from './graphics/deskCurtain';
 import { WINDOW } from './graphics/windowLight';
+import { drawWeaveNormals, weaveField } from './graphics/curtainWeave';
+import { DESK } from './graphics/studentDesk';
+import { HOME_TUNING } from './tuning';
 
 const make = () => WINDOW.curtain.panels.map((p, i) => curtainPanel(p.y[0], p.y[1], p.fold, p.depth, i * 7 + 3, i ? CURTAIN.gatheredSway : 1, new MeshBasicMaterial()));
 const panels = make();
@@ -96,5 +99,36 @@ describe('창가 커튼', () => {
       expect(Number.isFinite(x)).toBe(true);
       expect(z).toBeGreaterThanOrEqual(WINDOW.curtain.hemZ - 0.02);
     }
+  });
+});
+
+describe('커튼 면 결 노멀 맵', () => {
+  const field = weaveField();
+  const tile = CURTAIN.weaveTile * DESK.metersPerUnit;
+
+  it('되풀이 이음매에서도 높이가 안쪽만큼만 바뀐다', () => {
+    const { size, height } = field;
+    let inner = 0;
+    let seam = 0;
+    for (let j = 0; j < size; j++) {
+      for (let i = 0; i < size - 1; i++) inner = Math.max(inner, Math.abs(height[j * size + i + 1] - height[j * size + i]));
+      seam = Math.max(seam, Math.abs(height[j * size] - height[j * size + size - 1]));
+    }
+    for (let i = 0; i < size; i++) seam = Math.max(seam, Math.abs(height[i] - height[(size - 1) * size + i]));
+    expect(seam).toBeLessThanOrEqual(inner);
+  });
+
+  it('법선은 앞을 보고, 올이 실제로 빛을 기울인다', () => {
+    const bytes = drawWeaveNormals(tile, field);
+    let tilted = 0;
+    for (let k = 0; k < bytes.length; k += 4) {
+      expect(bytes[k + 2]).toBeGreaterThan(200);
+      if (Math.abs(bytes[k] - 128) > 20 || Math.abs(bytes[k + 1] - 128) > 20) tilted++;
+    }
+    expect(tilted / (bytes.length / 4)).toBeGreaterThan(0.2);
+  });
+
+  it('세기를 편집기에서 바꾼다', () => {
+    expect(HOME_TUNING.get('curtain', 'weave')).toBe(1);
   });
 });

@@ -24,6 +24,9 @@
   "wear": {
     "strength": 1
   },
+  "curtain": {
+    "weave": 1
+  },
   "post": {
     "chain": ["ssao", "lightShafts", "titleCard"]
   },
