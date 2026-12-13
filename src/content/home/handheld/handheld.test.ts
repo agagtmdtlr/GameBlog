@@ -7,6 +7,7 @@ import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLay
 import LAYOUT_DATA from './layout.json';
 import { readLayout } from '../../../lib/sceneObjects';
 import { DESK_EDGES } from './graphics/studentDesk';
+import { ROOM } from './graphics/windowLight';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
 
 describe('게임기 파츠 배치', () => {
@@ -202,18 +203,21 @@ describe('메인 페이지 튜닝', () => {
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
-  it('소품이 모두 있고 책상 위에 놓인다', () => {
+  it('소품이 모두 있고 책상 위에, 의자는 방 바닥에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'speakerLeft', 'speakerRight'].sort(),
     );
-    for (const { id, spot } of DESK_LAYOUT.objects) {
+    for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
       expect(spot.every(Number.isFinite), id).toBe(true);
-      expect(x, id).toBeGreaterThan(DESK_EDGES.left);
-      expect(x, id).toBeLessThan(DESK_EDGES.right);
-      expect(y, id).toBeGreaterThan(DESK_EDGES.front);
-      expect(y, id).toBeLessThan(DESK_EDGES.back);
+      // 바닥에 놓이는 종류는 의자뿐이고, 방 벽 안에 둔다
+      expect(space, id).toBe(kind === 'chair' ? 'room' : 'desk');
+      const edges = space === 'room' ? { left: ROOM.left, right: ROOM.right, front: ROOM.front, back: ROOM.back } : DESK_EDGES;
+      expect(x, id).toBeGreaterThan(edges.left);
+      expect(x, id).toBeLessThan(edges.right);
+      expect(y, id).toBeGreaterThan(edges.front);
+      expect(y, id).toBeLessThan(edges.back);
       expect(Math.abs(turn), id).toBeLessThanOrEqual(Math.PI * 2);
       expect(scale, id).toBeGreaterThan(0);
     }

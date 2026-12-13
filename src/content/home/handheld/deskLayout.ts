@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -85,6 +85,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '컴퓨터 본체',
     help: '주인공 모니터 밑에 깐 90년대 가로형 본체. 모니터는 본체 높이(1.55)만큼 들어 올려 위에 따로 놓았으므로 옮길 때 함께 옮긴다',
   }),
+  chair: deskKind({
+    label: '의자',
+    help: '책상과 한 벌인 90년대 학생 회전의자. 방 바닥(놓이는 곳 room)에 놓여 책상 판이 아니라 바닥 위에서 옮긴다. 돌림 0이면 책상 쪽을 본다',
+  }),
 };
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
@@ -95,8 +99,14 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
  */
 export const deskSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 10, scale: [0.5, 2] });
 
-/** 책상 소품이 놓이는 곳 */
-export const DESK_SPACES = { desk: deskSpace() };
+/**
+ * 방 바닥 (2026-12-13, 의자부터): 책상 판과 같은 x·y 축이고 판 좌표 z = 0이 장판 윗면이다. 범위 ±20은 방(`windowLight.ts`의 `ROOM`) 중
+ * 카메라 앞까지 덮는다. 바닥에 놓이는 종류(의자)는 이 판에서 옮기고 `frame`은 보기가 준다.
+ */
+export const roomSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
+
+/** 책상 소품이 놓이는 곳: 책상 판과 방 바닥 */
+export const DESK_SPACES = { desk: deskSpace(), room: roomSpace() };
 
 /** 종류 명세·놓이는 곳 묶음 (`readLayout`·`writeLayout`·`layoutPage`에 넘긴다) */
 export const DESK_REGISTRY = { kinds: DESK_KIND_SPECS, spaces: DESK_SPACES };
