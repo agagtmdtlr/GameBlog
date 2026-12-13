@@ -191,6 +191,12 @@
       "kind": "catStand",
       "space": "desk",
       "transform": [4.26, 2.53, -0.12, 1, 6.03]
+    },
+    {
+      "id": "webcam",
+      "kind": "webcam",
+      "space": "desk",
+      "transform": [-1.39, 1.58, 0.35, 1, 4.53]
     }
   ]
 }
