@@ -14,6 +14,7 @@ import {
   Scene,
   ShaderMaterial,
   SRGBColorSpace,
+  type Texture,
   Vector3,
   type WebGLRenderer,
   WebGLRenderTarget,
@@ -60,6 +61,11 @@ export const MONITOR = {
   roomBoost: 2.4,
   /** 화면 빛이 앞 책상에 번지는 자국 (2026-12-10 저녁 방): 크기(월드), 세기(화면 평균색에 곱함), 늘 있는 푸른 바탕빛 */
   glow: { width: 8, depth: 6, strength: 0.4, base: [0.03, 0.045, 0.08] as const },
+  /**
+   * 웹캠 화면을 띄울 때 (`showFeed`, 2026-12-13): 옛 웹캠이 어두운 방을 밝게 잡는 셈으로 곱하는 밝기, 옅게 뺀 채도,
+   * 화면 알갱이 세기, 화면 빛·번짐에 쓰는 고정 평균색 (선형. 웹캠 그림은 GPU에만 있어 읽지 않는다)
+   */
+  feed: { gain: 1.7, desaturate: 0.2, grain: 0.035, average: [0.1, 0.085, 0.09] as const },
 } as const;
 
 /**
@@ -119,6 +125,13 @@ export interface DeskMonitor {
   show(source: MonitorSource): void;
   /** 영상 미리 보기의 새 장면을 읽어 다시 그린다 */
   frameChanged(): void;
+  /**
+   * 화면에 렌더 타깃 그림(웹캠 화면, `webcamFeed.ts`)을 띄운다. 그림에는 sRGB 값이 담겨 있다. `null`이면 다시 미리 보기(`show`)로.
+   * 띄운 동안 화면 빛 색은 `MONITOR.feed.average`다
+   */
+  showFeed(texture: Texture | null): void;
+  /** 웹캠 화면의 새 장을 그렸으니 모니터 화면도 다시 그린다 */
+  feedChanged(): void;
   /** 화면 내용을 렌더 타깃에 다시 그린다. 메인 장면을 그리기 전에 부른다. 바꾸는 중이라 다음 프레임도 그려야 하면 true */
   render(renderer: WebGLRenderer, seconds: number): boolean;
 }
@@ -226,6 +239,14 @@ export function createDeskMonitor(): DeskMonitor {
       tintGlow();
       dirty = true;
     },
+    showFeed(texture) {
+      screen.feed(texture);
+      tintGlow();
+      dirty = true;
+    },
+    feedChanged() {
+      dirty = true;
+    },
     render(renderer, seconds) {
       if (Number.isNaN(switchStart)) switchStart = seconds;
       const switching = switchStart >= 0 && seconds - switchStart < SWITCH_SECONDS;
@@ -268,7 +289,17 @@ const CRT_SHADER = {
     uniform vec2 uSize;
     uniform float uTime;
     uniform float uSwitch;
+    // 웹캠 화면 (0이면 미리 보기): 그림이 sRGB 값이라 선형으로 풀고, 밝기·채도·알갱이를 얹는다
+    uniform float uFeed;
+    uniform vec3 uFeedLook;
     varying vec2 vUv;
+    vec3 sampleMap(vec2 uv) {
+      vec3 c = texture2D(uMap, uv).rgb;
+      if (uFeed < 0.5) return c;
+      c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+      c *= uFeedLook.x;
+      return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uFeedLook.y);
+    }
     void main() {
       vec2 uv = vUv;
       // 바꾸는 중: 위아래로 접혔다 펴진다
@@ -277,11 +308,16 @@ const CRT_SHADER = {
       if (abs(uv.y - 0.5) > halfHeight) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
       uv.y = 0.5 + (uv.y - 0.5) * 0.5 / halfHeight;
       vec2 texel = 1.0 / uSize;
-      vec3 color = texture2D(uMap, uv).rgb;
+      vec3 color = sampleMap(uv);
       // 번지는 빛: 둘레 네 점의 밝은 부분만 조금 더한다
-      vec3 glow = texture2D(uMap, uv + vec2(texel.x * 2.0, 0.0)).rgb + texture2D(uMap, uv - vec2(texel.x * 2.0, 0.0)).rgb
-                + texture2D(uMap, uv + vec2(0.0, texel.y * 2.0)).rgb + texture2D(uMap, uv - vec2(0.0, texel.y * 2.0)).rgb;
+      vec3 glow = sampleMap(uv + vec2(texel.x * 2.0, 0.0)) + sampleMap(uv - vec2(texel.x * 2.0, 0.0))
+                + sampleMap(uv + vec2(0.0, texel.y * 2.0)) + sampleMap(uv - vec2(0.0, texel.y * 2.0));
       color += max(glow * 0.25 - 0.55, 0.0) * 0.6;
+      // 웹캠 화면의 알갱이: 그림 픽셀마다, 장마다 바뀌는 옅은 잡티
+      if (uFeed > 0.5) {
+        vec2 cell = floor(uv * uSize) + floor(uTime * 12.0) * vec2(17.0, 31.0);
+        color *= 1.0 + (fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 2.0 * uFeedLook.z;
+      }
       // 주사선 (240줄)과 세로 RGB 무늬
       float line = 0.78 + 0.22 * sin(uv.y * 240.0 * 6.2831853);
       float column = mod(floor(gl_FragCoord.x), 3.0);
@@ -306,6 +342,8 @@ interface Screen extends MonitorScreen {
   /** 지금 화면 그림의 평균색 (선형). 그림을 읽을 수 없으면 옅은 푸른빛 */
   readonly average: Color;
   draw(source: MonitorSource): void;
+  /** 렌더 타깃 그림(sRGB 값)을 띄운다. `null`이면 캔버스 미리 보기로 돌아간다 */
+  feed(texture: Texture | null): void;
   redraw(): void;
   setSwitch(t: number): void;
   setTime(seconds: number): void;
@@ -370,6 +408,8 @@ function createScreen(): Screen {
       uSize: { value: [width, height] },
       uTime: { value: 0 },
       uSwitch: { value: 1 },
+      uFeed: { value: 0 },
+      uFeedLook: { value: [MONITOR.feed.gain, MONITOR.feed.desaturate, MONITOR.feed.grain] },
     },
   });
   scene.add(new Mesh(new PlaneGeometry(1, aspect), material));
@@ -383,6 +423,14 @@ function createScreen(): Screen {
       paint();
     },
     redraw: paint,
+    feed(feedTexture) {
+      const image = feedTexture?.image as { width?: number; height?: number } | undefined;
+      material.uniforms.uMap.value = feedTexture ?? texture;
+      material.uniforms.uFeed.value = feedTexture ? 1 : 0;
+      material.uniforms.uSize.value = feedTexture && image?.width && image.height ? [image.width, image.height] : [width, height];
+      if (feedTexture) average.setRGB(...MONITOR.feed.average, LinearSRGBColorSpace);
+      else paint();
+    },
     setSwitch(t) {
       material.uniforms.uSwitch.value = t;
     },

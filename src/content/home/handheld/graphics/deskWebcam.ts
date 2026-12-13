@@ -6,10 +6,12 @@ import {
   CylinderGeometry,
   Group,
   LatheGeometry,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   NearestFilter,
   NoColorSpace,
+  Object3D,
   RingGeometry,
   SphereGeometry,
   SRGBColorSpace,
@@ -63,6 +65,11 @@ export const WEBCAM = {
   ledColor: 0xff3a2a,
   /** 방 빛(환경 맵)을 더 받는 배율 (화분과 같은 꾀) */
   roomBoost: 1.8,
+  /**
+   * 렌즈에서 본 화면 (2026-12-13 사용자 요청: 왼쪽 모니터에 웹캠이 비추는 화면, `webcamFeed.ts`):
+   * 세로 시야각(도), 화면 크기(픽셀, 4:3), 1초에 몇 장, 카메라를 렌즈 유리 앞으로 띄운 거리(미터), 가깝고 먼 자름 면(월드)
+   */
+  feed: { fov: 54, size: [192, 144] as const, fps: 12, ahead: 0.002, near: 0.05, far: 80 },
 } as const;
 
 /** 팔레트 칸: sRGB 색, 거칠기, 금속성. 3 × 3 칸, 왼쪽 위부터 채운다 */
@@ -201,6 +208,31 @@ export function ledPosition(): Vector3 {
 }
 
 /**
+ * 렌즈 자리와 방향 (그룹 좌표, 미터): 렌즈 유리 앞 `feed.ahead`의 점, 렌즈가 보는 쪽(앞 −y를 `nod`만큼 숙임), 화면 위쪽.
+ * 웹캠 화면(`webcamFeed.ts`)의 카메라가 여기에 선다.
+ */
+export function lensPose(): { position: Vector3; forward: Vector3; up: Vector3 } {
+  const { ball, lens, feed, nod } = WEBCAM;
+  const x = new Vector3(1, 0, 0);
+  return {
+    position: fromBall(new Vector3(0, -(ball + lens.ringOut + feed.ahead), 0)),
+    forward: new Vector3(0, -1, 0).applyAxisAngle(x, nod),
+    up: new Vector3(0, 0, 1).applyAxisAngle(x, nod),
+  };
+}
+
+/** 렌즈 자리 표 (`DeskWebcam.lens`): `lensPose`에 서서 카메라처럼 −z가 렌즈가 보는 쪽, +y가 화면 위쪽이 되게 돌린다 */
+export function createLensMark(): Object3D {
+  const pose = lensPose();
+  const lens = new Object3D();
+  lens.name = 'webcam-lens';
+  lens.position.copy(pose.position);
+  const back = pose.forward.clone().negate();
+  lens.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(pose.up, back), pose.up, back));
+  return lens;
+}
+
+/**
  * 표시등 밝기 (0~1, 1이 켜짐): 늘 켜 있다가 주기마다 한 번 두 번 짧게 꺼진다. 시각 `t`(초)만으로 정해진다.
  */
 export function ledLevel(t: number): number {
@@ -264,6 +296,11 @@ const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(pref
 
 export interface DeskWebcam {
   readonly group: Group;
+  /**
+   * 렌즈 자리 표 (몸통 그룹의 자식): 카메라처럼 −z가 렌즈가 보는 쪽, +y가 화면 위쪽이다.
+   * 웹캠 화면 카메라가 이것의 월드 자리·방향을 따른다 (`webcamFeed.ts`)
+   */
+  readonly lens: Object3D;
 }
 
 /** 공 모양 웹캠 하나. 자리는 부르는 쪽이 정한다 (책상 판 위, 왼쪽 모니터 몸통 윗면 높이로 들어 올린다. `deskObjects.ts`) */
@@ -290,5 +327,8 @@ export function createDeskWebcam(): DeskWebcam {
     ledMaterial.color.copy(on).multiplyScalar(still ? 1 : ledLevel(performance.now() / 1000));
   };
 
-  return { group };
+  const lens = createLensMark();
+  body.add(lens);
+
+  return { group, lens };
 }
