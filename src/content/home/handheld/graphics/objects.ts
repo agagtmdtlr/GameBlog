@@ -26,7 +26,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   speaker: 0xe0b050,
   computer: 0x9a8fd8,
   chair: 0xd9785a,
-  mug: 0xe8c040,
+  mug: 0xefe6d2,
   phone: 0x8a7fd0,
   pencilCup: 0x5fb8a8,
   pencil: 0xf0d060,
