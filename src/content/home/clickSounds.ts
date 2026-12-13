@@ -33,6 +33,14 @@ const RECIPES: Record<ClickKind, { readonly down: ClickRecipe; readonly up: Clic
 const PITCH_SPREAD = 0.08;
 const NOISE_SECONDS = 0.1;
 
+/**
+ * 모니터 위 로봇의 "위융위융" (2026-12-13 사용자 요청): 톱니파 음높이를 `wobble`(Hz)로 `frequency ± depth` 오르내리고,
+ * 살짝 어긋난 네모파를 겹쳐 금속성을 낸다. `cycles`번 오르내리면 끝난다.
+ */
+export const ROBOT_VOICE = { frequency: 520, depth: 260, wobble: 3.2, cycles: 4, detune: 1.012, gain: 0.16, attack: 0.04, release: 0.18 };
+/** 로봇 소리 길이(초) */
+export const ROBOT_SECONDS = ROBOT_VOICE.cycles / ROBOT_VOICE.wobble;
+
 export function clickRecipe(kind: ClickKind, down: boolean): ClickRecipe {
   return RECIPES[kind][down ? 'down' : 'up'];
 }
@@ -40,6 +48,8 @@ export function clickRecipe(kind: ClickKind, down: boolean): ClickRecipe {
 export interface ClickSounds {
   /** 누르기·떼기 안에서 불러야 브라우저가 소리를 낸다 */
   play(kind: ClickKind, down: boolean): void;
+  /** 로봇의 "위융위융". 나는 중에 다시 불러도 겹치지 않는다 */
+  playRobot(): void;
   dispose(): void;
 }
 
@@ -47,6 +57,8 @@ export function createClickSounds(): ClickSounds {
   let context: AudioContext | null = null;
   let noise: AudioBuffer | null = null;
   let disposed = false;
+  /** 로봇 소리가 끝나는 때 (`AudioContext` 시각) */
+  let robotUntil = 0;
 
   /** 처음 누를 때 만든다 */
   const ensure = (): AudioContext | null => {
@@ -93,6 +105,43 @@ export function createClickSounds(): ClickSounds {
       tone.connect(envelope(ctx, recipe.body.gain, now, recipe.body.seconds));
       tone.start(now);
       tone.stop(now + recipe.body.seconds);
+    },
+    playRobot() {
+      const ctx = ensure();
+      if (!ctx) return;
+      void ctx.resume();
+      const now = ctx.currentTime;
+      if (now < robotUntil) return;
+      robotUntil = now + ROBOT_SECONDS;
+      const { frequency, depth, wobble, detune, gain, attack, release } = ROBOT_VOICE;
+
+      const output = ctx.createGain();
+      output.gain.setValueAtTime(0, now);
+      output.gain.linearRampToValueAtTime(gain, now + attack);
+      output.gain.setValueAtTime(gain, robotUntil - release);
+      output.gain.linearRampToValueAtTime(0, robotUntil);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 2400;
+      filter.Q.value = 6;
+      filter.connect(output).connect(ctx.destination);
+
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = wobble;
+      const voices = ([['sawtooth', 1], ['square', detune]] as const).map(([type, ratio]) => {
+        const voice = ctx.createOscillator();
+        voice.type = type;
+        voice.frequency.value = frequency * ratio;
+        const swing = ctx.createGain();
+        swing.gain.value = depth * ratio;
+        lfo.connect(swing).connect(voice.frequency);
+        voice.connect(filter);
+        return voice;
+      });
+      for (const node of [lfo, ...voices]) {
+        node.start(now);
+        node.stop(robotUntil);
+      }
     },
     dispose() {
       disposed = true;

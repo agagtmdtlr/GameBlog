@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clickRecipe } from './clickSounds';
+import { ROBOT_SECONDS, ROBOT_VOICE, clickRecipe } from './clickSounds';
 
 describe('책상 키보드·마우스·게임기 효과음 (clickSounds.ts)', () => {
   it('뗄 때는 누를 때보다 작고 짧다', () => {
@@ -17,5 +17,11 @@ describe('책상 키보드·마우스·게임기 효과음 (clickSounds.ts)', ()
     const mouse = clickRecipe('mouse', true);
     expect(mouse.noise.frequency).toBeGreaterThan(key.noise.frequency);
     expect(mouse.noise.seconds).toBeLessThan(key.noise.seconds);
+  });
+
+  it('로봇 소리는 음높이가 0 위에서 여러 번 오르내린다', () => {
+    expect(ROBOT_VOICE.depth).toBeLessThan(ROBOT_VOICE.frequency);
+    expect(ROBOT_VOICE.cycles).toBeGreaterThanOrEqual(2);
+    expect(ROBOT_SECONDS).toBeGreaterThan(ROBOT_VOICE.attack + ROBOT_VOICE.release);
   });
 });

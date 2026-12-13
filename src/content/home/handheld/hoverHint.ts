@@ -12,7 +12,8 @@ export type HintTarget =
   | { readonly kind: 'monitor'; readonly control: HandheldControl; readonly side: boolean }
   | { readonly kind: 'key' }
   | { readonly kind: 'mouse' }
-  | { readonly kind: 'speaker' };
+  | { readonly kind: 'speaker' }
+  | { readonly kind: 'robot' };
 
 export interface Hint {
   /** 큰 줄: 누르면 일어나는 일 */
@@ -40,6 +41,8 @@ export function hintFor(target: HintTarget, musicOn: boolean): Hint {
   switch (target.kind) {
     case 'speaker':
       return musicOn ? { text: 'click to stop the music' } : { text: 'click to play some lofi' };
+    case 'robot':
+      return { text: 'click to wake the robot' };
     // 키보드·마우스는 눌리는 모양만 있고 하는 일은 없다
     case 'key':
       return { text: 'click to press a key' };
