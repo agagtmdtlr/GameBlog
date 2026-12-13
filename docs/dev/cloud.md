@@ -24,8 +24,8 @@ Claude Code 클라우드 세션이 병합 대기열 대신 `claude/` 브랜치 P
 
 | 일 | 하는 것 |
 |---|---|
-| check | `npm ci` → `assets:check` → `npm test` → `npm run build` (배포 워크플로 `deploy.yml`의 build와 같은 검사). 모든 PR |
-| merge | check가 통과하고, PR이 이 저장소의 `claude/` 브랜치에서 왔고, 초안이 아닐 때만. `gh pr merge --merge --match-head-commit <검사한 커밋>`으로 병합 커밋을 남긴다(M2와 같은 꼴). 검사한 뒤 push가 더 있으면 병합하지 않는다 |
+| check | origin/main에 PR 머리를 `--no-ff`로 합친 커밋으로 `npm ci` → `assets:check` → `npm test` → `npm run build`. 모든 PR |
+| merge | PR이 이 저장소의 `claude/`(로컬 세션은 `feature|fix|docs/`) 브랜치에서 왔고 초안이 아닐 때만, 검사한 병합 커밋을 강제 아닌 push로 main에 올린다. main이 움직였으면 다시 합쳐 검사한다 (최대 3번). 검사한 뒤 PR에 push가 더 있으면 병합하지 않는다. 자세히 [workflow/pr.md](workflow/pr.md) "pr.yml" |
 | 뒤처리 | 브랜치를 지우고 `gh workflow run deploy.yml --ref main`으로 배포를 부른다 |
 
 - 다른 이름의 브랜치에서 온 PR(사람이 연 것 등)은 검사만 하고 병합하지 않는다.

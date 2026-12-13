@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 const MAIN_GIT = new Set(['checkout', 'switch', 'restore', 'merge', 'rebase', 'reset', 'commit', 'pull', 'push', 'stash', 'cherry-pick', 'revert']);
 const NPM_CHANGE = new Set(['install', 'i', 'add', 'ci', 'uninstall', 'remove', 'rm', 'un', 'update', 'up', 'upgrade']);
 const START = '작업은 작업 브랜치 워크트리에서 합니다: npm run task:start <feature|fix|docs/주제> (docs/dev/workflow.md)';
-const ENQUEUE = 'main 반영은 랜딩 에이전트가 합니다: 작업 워크트리에서 npm run task:enqueue (docs/dev/workflow.md "랜딩 에이전트")';
+const ENQUEUE = 'main 반영은 PR로 합니다: 작업 워크트리에서 npm run task:pr (docs/dev/workflow.md "PR로 반영")';
 const CLOUD_PR = '클라우드 세션은 main에 push하지 않고 작업 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합합니다 (docs/dev/cloud.md)';
 
 /** 클라우드 세션(Claude Code on the web)인지 */

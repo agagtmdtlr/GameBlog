@@ -1,5 +1,10 @@
-# 클라우드 세션의 PR을 검사하고, 통과하면 병합·배포한다 (docs/dev/cloud.md).
-# 로컬 세션은 랜딩 에이전트(npm run task:enqueue)가 main에 직접 반영하므로 이 워크플로를 거치지 않는다.
+# main으로 가는 PR을 검사하고, 통과하면 병합·배포한다 (docs/dev/cloud.md, docs/dev/workflow.md M28).
+# 로컬 세션(npm run task:pr)과 클라우드 세션(/pr)이 이 길로 반영한다.
+#
+# 병합 커밋은 GitHub 병합 버튼 대신 여기서 직접 만든다: 받아 온 origin/main에 PR 머리를 --no-ff로 합치고(M2와 같은 꼴),
+# 그 병합 커밋으로 검사한 뒤 강제 아닌 push로 main에 올린다. 그사이 다른 PR이 main을 움직였으면 push가 거절되므로
+# 새 main 위에서 다시 합치고 검사한다 (최대 3번, 랜딩 에이전트의 M21과 같다). 그래서 따로 통과한 둘이 함께 들어가 깨지지 않는다.
+# GitHub 병합 대기열(merge queue)은 개인 계정 저장소에서 쓸 수 없다. push한 커밋에 PR 머리가 들어 있으면 GitHub가 PR을 병합됨으로 닫는다.
 name: PR check and merge
 
 on:
@@ -15,29 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 배포 워크플로(deploy.yml)의 build 단계와 같은 검사
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run assets:check
-      - run: npm test
-      - run: npm run build
-
-  # 이 저장소의 claude/ 브랜치(클라우드 세션)에서 온 초안 아닌 PR만 병합한다.
-  # GitHub 자동 병합을 쓰지 않는 까닭: 워크플로 토큰으로 한 병합은 push 이벤트를 만들지 않아 배포가 돌지 않는다.
-  # 그래서 여기서 병합하고 배포 워크플로를 직접 부른다 (workflow_dispatch는 워크플로 토큰으로도 돈다).
-  merge:
-    needs: check
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'claude/') &&
-      !github.event.pull_request.draft
+  land:
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -49,11 +32,66 @@ jobs:
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      # 이 저장소의 작업 브랜치(로컬 feature|fix|docs/, 클라우드 claude/)에서 온 초안 아닌 PR만 병합한다. 나머지는 검사만
+      MERGE: >-
+        ${{ github.event.pull_request.head.repo.full_name == github.repository &&
+            !github.event.pull_request.draft &&
+            (startsWith(github.event.pull_request.head.ref, 'claude/') || startsWith(github.event.pull_request.head.ref, 'feature/') ||
+             startsWith(github.event.pull_request.head.ref, 'fix/') || startsWith(github.event.pull_request.head.ref, 'docs/')) }}
     steps:
-      # 병합 커밋으로 남긴다 (로컬 랜딩의 --no-ff와 같은 꼴, docs/dev/workflow.md M2). 검사한 커밋 뒤에 push가 더 있으면 병합하지 않는다.
-      - name: Merge
-        run: gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # prepare가 병합 드라이버(리소스 목록·launch.json)와 훅을 건다. 아래 병합이 그 드라이버를 쓴다
+      - run: npm ci
+      - name: Merge with main, check, push
+        id: land
+        env:
+          # .githooks/pre-push가 main을 향한 push를 막지 않게 한다 (이 워크플로가 main을 바꾸는 길이다)
+          LANDING_AGENT: '1'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            git checkout -q --detach origin/main
+            if ! git merge -q --no-ff --no-edit -m "Merge branch '$HEAD_REF'" -m "PR #$PR" "$HEAD_SHA"; then
+              files=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
+              git merge --abort || true
+              echo "conflict=$files" >> "$GITHUB_OUTPUT"
+              echo "::error::main과 부딪힙니다: $files"
+              exit 1
+            fi
+            echo "검사 ($attempt/3): main $(git rev-parse --short origin/main) + PR $(git rev-parse --short "$HEAD_SHA")"
+            npm run assets:check
+            npm test
+            npm run build
+            if [ "$MERGE" != true ]; then echo '검사만 합니다 (초안이거나 작업 브랜치가 아님)'; exit 0; fi
+            # 검사한 뒤 PR에 push가 더 있으면 병합하지 않는다 (그 push가 이 워크플로를 다시 돌린다)
+            if [ "$(git ls-remote origin "refs/heads/$HEAD_REF" | cut -f1)" != "$HEAD_SHA" ]; then echo 'PR 머리가 바뀌어 병합하지 않습니다'; exit 0; fi
+            if git push -q origin HEAD:refs/heads/main; then
+              echo "merged=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              echo "main $(git rev-parse --short HEAD)에 반영했습니다"
+              exit 0
+            fi
+            echo "그사이 main이 움직였습니다. 새 main 위에서 다시 합니다"
+          done
+          echo "::error::세 번 다시 했지만 그때마다 main이 움직였습니다. 조금 뒤 PR에 다시 push하세요"
+          exit 1
+      - name: Report conflict
+        if: failure() && steps.land.outputs.conflict
+        env:
+          FILES: ${{ steps.land.outputs.conflict }}
+        run: gh pr comment "$PR" --body "main과 부딪혀 병합하지 않았습니다: $FILES. 작업 폴더에서 \`npm run task:sync\`(클라우드는 \`git merge origin/main\`)로 풀고 다시 push하세요."
       - name: Delete branch
+        if: steps.land.outputs.merged
         run: gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$HEAD_REF" || true
+      # 워크플로 토큰의 push는 push 이벤트를 만들지 않으므로 배포 워크플로를 직접 부른다 (workflow_dispatch는 돈다)
       - name: Deploy
+        if: steps.land.outputs.merged
         run: gh workflow run deploy.yml --ref main
