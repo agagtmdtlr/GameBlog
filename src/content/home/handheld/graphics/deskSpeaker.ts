@@ -88,7 +88,7 @@ export function createDeskSpeaker(): DeskSpeaker {
   group.add(body);
 
   // 바닥 고무 받침: 몸체가 책상에서 조금 떠 있다
-  const feet = new Mesh(new RoundedBoxGeometry(width * 0.86, depth * 0.86, foot + 0.01, 2, 0.008), material({ srgb: colors.foot, surface: -1, roughness: 0.9 }));
+  const feet = new Mesh(new RoundedBoxGeometry(width * 0.86, depth * 0.86, foot + 0.01, 2, 0.008), material({ srgb: colors.foot, surface: -1, roughness: 0.9, wear: 'rubber' }));
   feet.position.set(0, depth / 2, (foot + 0.01) / 2);
   group.add(feet);
 
@@ -100,7 +100,7 @@ export function createDeskSpeaker(): DeskSpeaker {
   texture.anisotropy = 8;
   const grilleMesh = new Mesh(
     new RoundedBoxGeometry(grilleWidth, 0.04, grilleHeight, 3, 0.015),
-    material({ srgb: colors.grille, surface: -1, roughness: 0.8, map: texture, bump: SPEAKER.grilleBump }),
+    material({ srgb: colors.grille, surface: -1, roughness: 0.8, map: texture, bump: SPEAKER.grilleBump, wear: 'fabric' }),
   );
   const grilleTop = height - grille.margin;
   grilleMesh.position.set(0, -0.005, grilleTop - grilleHeight / 2);

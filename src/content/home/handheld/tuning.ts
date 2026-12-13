@@ -89,6 +89,22 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
+    // 책상 소품의 해진 느낌 (`graphics/wear.ts`, 2026-12-13 사용자 요청). 긁힘·손자국·올·닳음 그림을 재질 묶음마다 다른 무게로 거칠기에 섞는다.
+    wear: {
+      label: '해진 느낌',
+      params: {
+        strength: {
+          type: 'number',
+          default: 1,
+          min: 0,
+          max: 2,
+          step: 0.05,
+          label: '세기',
+          help: '모든 소품의 긁힘·손자국·보풀·닳은 자리·모서리 닳음이 거칠기를 바꾸는 몫. 0이면 새것, 1이면 재질 묶음마다 정한 그대로, 2면 두 배',
+          group: '거칠기',
+        },
+      },
+    },
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {

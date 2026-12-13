@@ -6,6 +6,7 @@ import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor } from './wear';
 
 /**
  * 옛 키보드 오른쪽 곁에 놓인 80년대 볼 마우스 (2026-12-10 사용자 요청: 코드로 모델링, 볼 마우스, 키보드 곁, 클릭하면 버튼 눌림).
@@ -224,6 +225,7 @@ function material(color: number, roughness: number = MOUSE.roughness, surface?: 
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface,
+    wear: wearFor(surface),
     metersPerUnit: 0.09,
     envMap: ENVIRONMENT.map,
     envMaxLod: ENVIRONMENT.maxLod,

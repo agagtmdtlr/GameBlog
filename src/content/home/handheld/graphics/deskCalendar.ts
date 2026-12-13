@@ -7,6 +7,7 @@ import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor } from './wear';
 
 /**
  * 책상 위 스탠드 종이 달력 (2026-12-11 사용자 요청). 판지 두 장을 ㅅ자로 세운 탁상 달력이고, 앞쪽 판에 스프링으로 묶은 종이 묶음이
@@ -68,6 +69,7 @@ function material(options: { color?: number; gain?: number; map?: CanvasTexture;
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: options.surface,
+    wear: wearFor(options.surface),
     metersPerUnit: 0.09,
     map: options.map,
     envMap: ENVIRONMENT.map,

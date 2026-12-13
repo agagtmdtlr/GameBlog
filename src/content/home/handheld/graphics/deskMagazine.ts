@@ -7,6 +7,7 @@ import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor, type WearKind } from './wear';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -337,7 +338,7 @@ export function createDeskMagazine(title: string): DeskMagazine {
   const group = new Group();
   group.name = 'magazine';
 
-  const pbr = (options: { color?: number; map?: CanvasTexture; roughness?: number; surface?: number; bump?: number }): ShaderMaterial => {
+  const pbr = (options: { color?: number; map?: CanvasTexture; roughness?: number; surface?: number; bump?: number; wear?: WearKind }): ShaderMaterial => {
     const c = new Color(options.color ?? 0xffffff);
     return createPbrMaterial({
       baseColor: [c.r, c.g, c.b],
@@ -347,6 +348,7 @@ export function createDeskMagazine(title: string): DeskMagazine {
       skyColor: DUSK.skyColor,
       groundColor: DUSK.groundColor,
       surface: options.surface,
+      wear: wearFor(options.surface, options.wear),
       metersPerUnit: 0.09,
       map: options.map,
       mapBump: options.bump,
@@ -372,7 +374,7 @@ export function createDeskMagazine(title: string): DeskMagazine {
   const loaded = paintCoverPhoto(texture);
   const cover = new Mesh(
     new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),
-    pbr({ map: texture, roughness: MAGAZINE.coverRoughness, bump: MAGAZINE.coverBump }),
+    pbr({ map: texture, roughness: MAGAZINE.coverRoughness, bump: MAGAZINE.coverBump, wear: 'plasticGlossy' }),
   );
   cover.position.z = MAGAZINE.thickness + 0.0005;
   group.add(cover);

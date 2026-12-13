@@ -34,6 +34,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | `uniforms.ts` | 옵션 값 타입 `Vec3Input`, `Vec2Input`, `FloatInput`, `SharedUniform` |
 | `surfaceKinds.ts`, `materialPresets.ts` | 표면 무늬 번호 `SURFACE_KINDS`, 재질 프리셋. three.js 없이 읽는다 (튜닝 스키마·편집기) |
 | `environment.ts` | 환경 큐브 맵 (아래) |
+| `wear.ts` | 해진 느낌 그림 `drawWearMap`·`createWearTexture` (아래 "해진 느낌") |
 | `styles/<이름>/` | 스타일 하나: `<이름>.vert`, `<이름>.frag`, `<이름>Material.ts` |
 | `post/` | 스크린 패스 체인과 모듈 ([screenPass.md](screenPass.md)) |
 | `shading.test.ts` | 조각 풀기, 저장소 GLSL 검사(공용 함수 다시 정의 금지, 쓰는 조각이 있음), 재질 uniform = 셰이더 선언, 공유 uniform 참조, 프리셋과 슬롯 |
@@ -65,9 +66,20 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | glTF 그림 | `normalMap`, `normalScale`(1), `metalRoughMap`, `alphaTest`(0) | 노멀 맵은 접선 속성 없이 위치·uv의 화면 미분으로 틀을 만들고 glTF 방향(초록 뒤집기)으로 읽는다. 금속성·거칠기 그림은 초록 거칠기·파랑 금속성을 곱한다. `alphaTest`는 alphaMode MASK |
 | 그림자 | `shadow: { texture, matrix, bias?, normalBias?, texel }` | 비교 함수 단 `DepthTexture`를 3 × 3 하드웨어 비교로 읽어 직사광을 가린다. 그림 밖은 가리지 않는다. 깊이 그림은 쓰는 쪽이 그린다 |
 | 하늘 가림 | `occlusion: { texture, matrices, directions, views, bias?, strength? }` | 하늘 여러 방향(최대 `PBR_OCCLUSION_VIEWS` 16)의 깊이 그림을 한 텍스처에 모아, 방향마다 보이는지를 N·방향 무게로 평균한 몫을 둘레 빛에 곱한다 (반구 앰비언트는 하늘에 그 몫, 땅에 그 반) |
+| 해진 느낌 | `wear: { map, weights, edge?, tile?, uvScale?, strength? }` | 긁힘·손자국·올·닳음 그림과 모서리 닳음을 채널 무게로 거칠기에 더한다. 아래 "해진 느낌" |
 | 천 | `sheen`(0), `sheenRoughness`(0.5), `translucency`(0) | `sheen`은 보풀 광택(Charlie 분포, Neubelt 가림): 면·벨벳처럼 윤곽 쪽이 부옇게 밝다. 직사광·화면 빛에 더하고, 둘레 빛에는 어림값(정면 0.15 ~ 윤곽 0.75 몫)을 더한다. `translucency`는 얇은 천·종이의 비침: 뒤에서 든 직사광이 바탕색 × 이 값 × −N·L(요철 없는 면 법선)만큼 앞으로 배어 나온다. 빛 가림 그림·그림자를 그대로 받으므로 양면 판에 뒤쪽 빛 그림을 주면 뒤가 창인 자리만 밝다. 0이면 계산하지 않는다 |
 
 배열 uniform 길이는 재질 `defines`의 `PBR_OCCLUSION_VIEWS`로 넣는다. 받은 배열 길이가 16이면 그 배열을 참조하고, 아니면 채운 새 배열을 쓴다.
+
+### 해진 느낌
+
+쓴 물건의 흔적(긁힘, 손때, 보풀, 닳은 자리)을 거칠기 디테일로 넣는다 (2026-12-13 사용자 요청). 그림 파일 없이 `wear.ts`가 그린다.
+
+- **그림 (`drawWearMap(size, seed)`, `createWearTexture`):** 이어 붙는 RGBA 한 장(기본 512², 밉맵까지 약 1.3MB, 선형·반복). 채널 `WEAR_CHANNELS`: R 긁힘(곧은 잔긁힘, 한쪽으로 몰린 닦은 자국, 휜 쓸림), G 손자국(번진 기름 얼룩, 지문, 물 마른 고리), B 올·섬유(휜 보풀, 보풀 알갱이, 고운 결), A 닳음(넓게 닳은 자리). 바탕은 거의 0이고 흔적만 올라온다. 같은 씨앗이면 같은 그림이다. 그리는 데 약 0.4초(노드 기준) 걸려 쓰는 쪽이 한 번만 만들어 함께 쓴다.
+- **읽기:** 물체 자체 좌표(미터) ÷ `tile`(기본 0.15m)을 세 축으로 깔아(트라이플래너) 법선 쪽 무게로 섞는다. 축마다 자리를 어긋나게 둔다. `uvScale` > 0이면 메시 `uv` × 이 값으로 읽는다 (정점이 움직이는 천처럼 자리로 읽으면 흔적이 미끄러지는 메시).
+- **더하기:** 표면 무늬·그림이 정한 거칠기 뒤에 `(weights · 채널 + edge × 모서리) × strength`를 더하고 0.04~1로 자른다. 무게가 음수면 그 흔적이 있는 곳이 반들거린다 (손때 묻은 무광 플라스틱·천·종이). 바탕색·요철은 바꾸지 않는다.
+- **모서리:** 화면에서 법선이 도는 빠르기 ÷ 자리가 옮는 빠르기(`fwidth`)로 굽은 정도(1/반지름)를 재 반지름 약 8mm에서 오르기 시작해 1.7mm 둘레에서 다 찬다. 닳은 자리·긁힘과 겹친 곳에서 더 세다. 면마다 법선이 끊긴 각진 모서리(`BoxGeometry`)는 잡지 못하고, 연필처럼 가는 원통은 몸 전체가 조금 모서리로 잡힌다.
+- **비용:** 그리기 호출은 늘지 않는다. 해진 느낌을 단 재질의 픽셀마다 그림 세 번(uv면 한 번)과 `fwidth` 둘을 더 읽는다.
 
 **환경 맵:** `createRoomEnvironment(renderer, { size, rotation, extras })`는 three.js `RoomEnvironment`(스튜디오 방, `rotation`으로 조명 자리, `extras`로 더 놓을 물체)를, `createSceneEnvironment(renderer, scene, size)`는 직접 꾸민 장면(빛나는 판은 1을 넘는 밝기, `toneMapped: false`)을 원점에서 한 번 그린다. 256 큐브, 반정밀 실수, 상자 필터 밉맵이고 돌려주는 `maxLod`를 `envMaxLod`로 넘긴다.
 
@@ -86,7 +98,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 
 | 곳 | 쓰는 것 |
 |---|---|
-| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛(`screenLight.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`deskCurtain.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
+| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛(`screenLight.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`deskCurtain.ts`), 소품마다의 해진 느낌(`wear.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
 | 배치 앱의 메인 페이지 장면 (`content/home/handheld/graphics/objects.ts`) | `outline` 스타일 (몸은 내장 `MeshToonMaterial`) |
 | Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
 | 구체 들판·홀로그램 들판 (`content/spheres/shaders/sphere.frag`, `shape.frag`) | `color`·`toon`·`pbr`·`surface` 조각. 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |

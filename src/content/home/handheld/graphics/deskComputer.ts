@@ -86,7 +86,7 @@ export function createDeskComputer(): DeskComputer {
     roughness: MONITOR.roughness,
   });
   const drive = caseMaterial({ color: COMPUTER.driveColor, emissive: MONITOR.caseFill, surface: SURFACE_KINDS.plastic, roughness: 0.5 });
-  const slot = caseMaterial({ srgb: colors.slot, surface: -1, roughness: 0.9 });
+  const slot = caseMaterial({ srgb: colors.slot, surface: -1, roughness: 0.9, wear: 'rubber' });
   const button = caseMaterial({ srgb: colors.button, emissive: MONITOR.caseFill, surface: SURFACE_KINDS.plastic, roughness: 0.4 });
 
   const box = (w: number, d: number, h: number, r: number, material: typeof shell, x: number, y: number, z: number, shadow = false) => {
@@ -106,7 +106,7 @@ export function createDeskComputer(): DeskComputer {
   box(width + 0.006, depth - bezel - 0.06, 0.014, 0.004, slot, 0, bezel + (depth - bezel) / 2, foot + 0.28);
 
   // 고무발 넷
-  const feet = caseMaterial({ srgb: colors.foot, surface: -1, roughness: 0.9 });
+  const feet = caseMaterial({ srgb: colors.foot, surface: -1, roughness: 0.9, wear: 'rubber' });
   for (const sx of [-1, 1]) for (const y of [0.35, depth - 0.35]) box(0.4, 0.3, foot + 0.01, 0.01, feet, sx * (width / 2 - 0.4), y, (foot + 0.01) / 2);
 
   // 앞판에서 조금 나온 것들은 y = −d/2에 둔다 (앞판 앞면이 y = 0)

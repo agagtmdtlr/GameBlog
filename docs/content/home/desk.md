@@ -9,6 +9,7 @@
 
 - **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 편집기 오브젝트 모드(배치 앱, [layoutApp.md](../../tools/layoutApp.md))에서 옮긴다. 종류 명세(이름, 옮길 축, 재질 슬롯)는 `handheld/deskLayout.ts`, 만들기·옮기기는 `graphics/deskObjects.ts`. 책상(`studentDesk.ts`)은 고르기만 된다. 소품은 책상 끝(`DESK_EDGES`) 안에, 의자·선풍기는 방 벽(`ROOM`) 안 바닥에 둔다 (`handheld.test.ts`가 본다). 벽 포스터는 [posters.md](posters.md).
 - **재질:** 튜닝 `materials`의 슬롯(`<id><슬롯>`, 예 `keyboardKeys`). 그림은 두고 마감만 바꾼다. `original`이 코드의 재질이다.
+- **해진 느낌:** `graphics/wear.ts`의 재질 묶음(`WEAR_PROFILES`: 무광·유광 플라스틱, 도자기, 금속, 칠, 무늬목, 천, 종이, 유리, 고무, 필기구)마다 공용 PBR `wear`의 채널 무게를 준다 ([shading.md](../../lib/shading.md) "해진 느낌"). 재질 함수가 묶음을 고르지 않으면 표면 무늬로 고르고(`wearFor`), 무늬도 없으면 넣지 않는다 (방 벽·바닥·천장). 그림 한 장을 모든 소품이 함께 쓰고, 전체 세기는 튜닝 `wear.strength`(편집기 "해진 느낌")다.
 - **모양:** 각 파일의 대문자 상수(`KEYBOARD`, `MOUSE`, `DESK_MAT`, `CALENDAR`, `SPEAKER`, `COMPUTER`, `CLOCK`, `DISCS` …). 월드 1 = 9cm(게임기 몸체 너비).
 
 ## 종류
@@ -76,7 +77,7 @@
 물낯에 뜬 각얼음 세 조각 (`deskGlass.ts`의 `ICE`, 2026-12-13 사용자 요청), 리소스 없음. 한 변 1.1~1.3cm, 모서리가 둥글고 조금씩 기울었다.
 
 - **모양:** 조각마다 `RoundedBoxGeometry`를 돌리고 기울여 한 메시로 묶는다 (`iceGeometry`). 한 변의 `ICE.above`만큼 물낯 위로 나온다. 테스트가 물낯을 뚫는지, 안 벽 안인지, 조각끼리 겹치지 않는지 본다.
-- **재질:** 공용 PBR 반투명(`ICE.opacity`)에 유리 무늬 대신 캔버스 서리 그림(가운데 뿌연 공기, 잔 기포)을 바탕 그림·요철로 쓴다.
+- **재질:** 공용 PBR 반투명(`ICE.opacity`)에 유리 무늬 대신 캔버스 서리 그림(가운데 뿌연 공기, 잔 기포)을 바탕 그림·요철로 쓴다. 해진 느낌(`wear`)은 넣지 않는다.
 - **그리기 차례:** 얼음 → 물 → 유리. 얼음만 깊이를 써서, 물낯 위로 나온 조각 뒤의 물낯은 가리고 잠긴 부분은 물낯·유리가 덮는다.
 - **움직임:** 머그 김·선풍기처럼 `onBeforeRender`가 시각으로 컵 축을 따라 조금 오르내리고 돈다 (`iceBob`, `ICE.bob`). 움직임 줄이기면 멈춘다.
 - **그리기:** 메인 그림에 1개(약 900 삼각형), 그림자는 드리우지 않는다. 배치 앱은 얼음을 숨긴다(`userData.layoutHidden`).

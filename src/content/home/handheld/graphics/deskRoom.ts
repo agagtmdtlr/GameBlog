@@ -41,7 +41,7 @@ export function createDeskRoom(): DeskRoom {
   const wall = finish({ map: textureOf(drawSpeckle(DESK_COLORS.wallpaper, 0.04, 0.1, 71, 0.05)), roughness: 0.85, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
   const flooring = finish({ map: textureOf(drawSpeckle(DESK_COLORS.floor, 0.12, 0.2, 83)), roughness: 0.45, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
   const top = finish({ map: textureOf(drawSpeckle(CEILING, 0.03, 0.08, 97)), roughness: 0.9, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
-  const wood = finish({ color: DESK_ROOM.rod, roughness: 0.4, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
+  const wood = finish({ color: DESK_ROOM.rod, roughness: 0.4, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill, wear: 'painted' });
 
   const outside = left - WINDOW.thickness;
   // 뒤 벽(책상이 붙은 벽), 오른쪽 벽, 앞 벽, 천장, 바닥

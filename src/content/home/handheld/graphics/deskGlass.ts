@@ -7,6 +7,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wear } from './wear';
 
 /**
  * 탁상 시계 곁에 놓인 투명한 물컵 (2026-12-03 사용자 요청). 자리는 배치 파일 `layout.json`의 `glass`이고 편집기에서 옮긴다 (2026-12-10 사용자 요청, 전에는 시계 그룹 안에 고정).
@@ -68,10 +69,11 @@ function material(color: number, opacity: number, roughness: number, frost?: { m
     lightColor: DUSK.sunColor,
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
-    // 얼음은 유리 무늬 대신 서리 그림의 요철과 제 거칠기를 쓴다
+    // 얼음은 유리 무늬 대신 서리 그림의 요철과 제 거칠기를 쓰고, 해진 느낌도 넣지 않는다 (매끈하게 녹는 면)
     surface: frost ? SURFACE_KINDS.plain : SURFACE_KINDS.glass,
     map: frost?.map,
     mapBump: frost?.bump,
+    wear: frost ? undefined : wear('glass'),
     metersPerUnit: 0.09,
     opacity,
     envMap: ENVIRONMENT.map,

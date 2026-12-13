@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { wear } from './wear';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -103,6 +104,7 @@ function material(options: { color?: number; map?: CanvasTexture; roughness: num
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: SURFACE_KINDS.glossyPlastic,
+    wear: wear('ceramic'),
     metersPerUnit: 0.09,
     map: options.map ?? null,
     envMap: ENVIRONMENT.map,
