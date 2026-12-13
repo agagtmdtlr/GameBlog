@@ -69,6 +69,7 @@ export type DeskObject =
   | { readonly kind: 'radio'; readonly prop: DeskRadio }
   | { readonly kind: 'plant'; readonly prop: DeskPlant }
   | { readonly kind: 'cassettes'; readonly prop: DeskCassettes }
+  | { readonly kind: 'cassettesGap'; readonly prop: DeskCassettes }
   | { readonly kind: 'catStand'; readonly prop: DeskCatStand }
   | { readonly kind: 'webcam'; readonly prop: DeskWebcam };
 
@@ -103,6 +104,7 @@ export interface DeskProps {
   radio: DeskRadio;
   plant: DeskPlant;
   cassettes: DeskCassettes;
+  cassettesGap: DeskCassettes;
   catStand: DeskCatStand;
   webcam: DeskWebcam;
 }
@@ -210,7 +212,8 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     gamepad: kind('gamepad', () => ({ kind: 'gamepad', prop: createDeskGamepad() }), placeOnMatTop),
     radio: kind('radio', () => ({ kind: 'radio', prop: createDeskRadio() })),
     plant: kind('plant', () => ({ kind: 'plant', prop: createDeskPlant() })),
-    cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes() })),
+    cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes('radio') })),
+    cassettesGap: kind('cassettesGap', () => ({ kind: 'cassettesGap', prop: createDeskCassettes('gap') })),
     catStand: kind('catStand', () => ({ kind: 'catStand', prop: createDeskCatStand() })),
     webcam: kind('webcam', () => ({ kind: 'webcam', prop: createDeskWebcam() })),
   };
