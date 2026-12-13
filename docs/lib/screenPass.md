@@ -75,7 +75,7 @@ chain.end(renderer, camera);
 
 | 모듈 | 종류·성질 | 콘텐츠가 넣는 것 | 하는 일 |
 |---|---|---|---|
-| `ssao` | linear, `needsDepth` | 없음 | 깊이로 되살린 면의 반구 표본 → 가림 그림(R8) → 깊이를 따르는 4 × 4 흐림으로 곱하기. `radius`·`bias`는 월드 단위. 흐림·빛 더하기 모듈보다 앞에 |
+| `ssao` | linear, `needsDepth` | 없음 | 깊이로 되살린 면의 반구 표본 → 가림 그림(R8, 그리기 버퍼의 `resolution` 몫, 기본 반) → 가림 그림 텍셀 간격의 깊이를 따르는 4 × 4 흐림으로 화면 크기로 키워 곱하기 (2026-12-14, 반 해상도로 모으기 비용을 4분의 1로). `radius`·`bias`는 월드 단위. 흐림·빛 더하기 모듈보다 앞에 |
 | `depthOfField` | linear, `needsDepth` | 매 프레임 `setFocus(near, far)`, `setBlurScale` | 초점 구간 밖을 디옵터 차이에 따라 흐린다 |
 | `lightShafts` | linear, `needsDepth` | 만들 때 빛 상자, 가림 그림, 빛 색(선형) | 작은 Half-float 타깃에 빛을 레이마칭해 더한다. 피사계 심도 뒤에 |
 | `lensDistortion` | linear, `warps` | 없음 | 배럴 왜곡과 색 번짐. `lensSourceScale`로 같은 휨을 CPU에서 계산할 수 있다 |

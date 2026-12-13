@@ -1,4 +1,4 @@
-import { type Object3D, type PerspectiveCamera, type Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
+import { type Object3D, type PerspectiveCamera, type Scene, type Texture, Vector2, Vector3, type WebGLRenderer } from 'three';
 import {
   ScreenPassChain,
   ScreenPassList,
@@ -6,6 +6,7 @@ import {
   createLightShafts,
   createTitleCard,
   standalonePassFactories,
+  titleCardRect,
   writeSrgbToTargets,
   type DepthOfFieldPass,
 } from '../../../../lib/shading/post';
@@ -84,6 +85,7 @@ export function createHandheldScreenPasses(
   const stop = HOME_TUNING.onChange(() => chain.setPasses(passes()), 'post', 'chain');
 
   const point = new Vector3();
+  const bufferSize = new Vector2();
   const forward = new Vector3();
   const sharp = new Vector3();
 
@@ -116,7 +118,13 @@ export function createHandheldScreenPasses(
 
       renderer.setRenderTarget(chain.begin(renderer));
       renderer.render(mainScene, camera);
-      if (list.get('titleCard')?.enabled) titleMask?.render(renderer, camera);
+      if (titleMask && list.get('titleCard')?.enabled) {
+        // 가림 그림은 제목 카드 자리 안에서만 읽으니 그 안만 그린다.
+        renderer.getDrawingBufferSize(bufferSize);
+        const image = titleImage.image as { width?: number; height?: number } | null;
+        const imageAspect = image?.width && image.height ? image.width / image.height : 3;
+        titleMask.render(renderer, camera, titleCardRect(TUNED.titleCard, bufferSize.x / bufferSize.y, imageAspect));
+      }
       chain.end(renderer, camera);
     },
     dispose() {
