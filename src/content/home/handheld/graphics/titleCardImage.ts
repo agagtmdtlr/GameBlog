@@ -14,7 +14,7 @@ export function createTitleCardImage(title: string, onReady: () => void): Canvas
   texture.minFilter = LinearFilter;
   texture.generateMipmaps = false;
   void loadTitleCardFonts(homeTitleFonts()).then(() => {
-    drawTitleCard(canvas, { title, subtitle: HOME_TITLE_CARD.subtitle, titleFont: HOME_TITLE_CARD.titleFont, subtitleFont: HOME_TITLE_CARD.subtitleFont });
+    drawTitleCard(canvas, { title, titleUppercase: HOME_TITLE_CARD.titleUppercase, subtitle: HOME_TITLE_CARD.subtitle, titleFont: HOME_TITLE_CARD.titleFont, subtitleFont: HOME_TITLE_CARD.subtitleFont });
     texture.needsUpdate = true;
     onReady();
   });
