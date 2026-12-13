@@ -171,9 +171,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 제목 카드 그림: 글꼴을 다 불러오면 그려지고 다시 그린다
   const titleImage = createTitleCardImage(options.title, () => invalidate());
 
-  // 스크린 패스: 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청) →
-  // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 값은 `../tuning.json`에 있다.
-  // 책상 위 시계의 숫자 창은 초점 구간 밖이어도 읽히게 선명하게 둔다.
+  // 스크린 패스: 기본 체인은 SSAO → 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 순서와 값은 `../tuning.json`에 있다.
+  // 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청)는 기본 체인에서 뺐고 편집기에서 넣을 수 있다.
+  // 넣으면 책상 위 시계의 숫자 창은 초점 구간 밖이어도 읽히게 선명하게 둔다.
   const screenPasses = createHandheldScreenPasses(
     scene,
     table,

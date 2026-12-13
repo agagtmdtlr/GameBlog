@@ -53,8 +53,18 @@ export function validateValueFile(file, text) {
 /** 메인 페이지 콘텐츠 목록. 콘텐츠의 값을 반영하면 그 항목의 `updated`를 고친다 (CLAUDE.md "콘텐츠·리소스") */
 export const CONTENTS_FILE = 'src/content/home/contents.json';
 
-/** 값 파일이 속한 콘텐츠 id (메인 페이지 `src/content/home/…`은 목록에 없어 뺀다) */
-export const contentIdsOf = (files) => [...new Set(files.map((file) => /^src\/content\/([A-Za-z0-9_-]+)\/(tuning|layout)\.json$/.exec(file)?.[1]).filter((id) => id && id !== 'home'))];
+/**
+ * 값 파일이 속한 콘텐츠 id. 한 단계 아래 폴더(`src/content/spheres/holo/`)는 그 폴더 이름이 콘텐츠 id다.
+ * 메인 페이지 `src/content/home/…`은 목록에 없어 뺀다.
+ */
+export const contentIdsOf = (files) => [
+  ...new Set(
+    files
+      .map((file) => /^src\/content\/([A-Za-z0-9_-]+)(?:\/([A-Za-z0-9_-]+))?\/(tuning|layout)\.json$/.exec(file))
+      .filter((match) => match && match[1] !== 'home')
+      .map((match) => match[2] ?? match[1]),
+  ),
+];
 
 /** 작업한 때 (contents.json 꼴: 로컬 시각 `YYYY-MM-DDTHH:MM`) */
 export function updatedStamp(date = new Date()) {

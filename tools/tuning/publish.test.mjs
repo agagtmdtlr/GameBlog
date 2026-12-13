@@ -79,6 +79,8 @@ describe('값 파일 바로 반영', { timeout: 60_000 }, () => {
 
   it('콘텐츠 값이면 contents.json에서 그 항목의 updated만 고친다 (메인 페이지는 목록에 없다)', () => {
     expect(contentIdsOf([TUNING, LAYOUT, 'src/content/spheres/layout.json'])).toEqual(['meadow', 'spheres']);
+    // 구체 들판 안의 홀로그램 들판은 콘텐츠 id가 holo다
+    expect(contentIdsOf(['src/content/spheres/holo/tuning.json'])).toEqual(['holo']);
     expect(updatedStamp(NOW)).toBe('2026-12-12T16:05');
     const out = bumpUpdated(CONTENTS, ['spheres'], '2026-12-12T16:05');
     expect(out).toBe(CONTENTS.replace('2026-12-05T09:45', '2026-12-12T16:05'));

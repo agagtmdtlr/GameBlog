@@ -492,7 +492,7 @@ export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = 
   releasePreview(ctx.dir, ctx.branch);
   removeOverlay(ctx.dir, ctx.branch);
   removeCheck(ctx.dir, ctx.branch);
-  leaveQueue(ctx.dir, ctx.branch);
+  leaveQueue(ctx.dir, ctx.branch, LAND_QUEUE);
   // 워크트리가 이미 없어도 되게 원래 폴더 기준으로 본다 (main의 목록·리소스 자리는 원래 폴더에 있다).
   const left = pruneBranchAssets({ root: ctx.mainRoot, home: assetHome({ root: ctx.mainRoot }), branch: ctx.branch });
   if (left.length > 0) log(`리소스 브랜치 자리에 병합 안 된 파일이 남아 지우지 않았습니다: ${left.join(', ')}`);
