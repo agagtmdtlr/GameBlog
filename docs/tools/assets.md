@@ -147,7 +147,7 @@ R2 공개 주소의 응답. `assets:check`가 확인한다.
 | `handheld/crt-monitor`, `handheld/earphones` (glb) | `home/handheld/graphics/deskMonitor.ts`, `deskEarphones.ts` | 빌더, 직접 |
 | `handheld/magazine-cover`, `case-*`, `disc-*` (jpg) | `deskMagazine.ts`, `deskDiscs.ts` (캔버스에 그려 `crossOrigin`) | 직접 |
 | `preview/<콘텐츠>` (jpg) | `home/contents.json`의 `preview` → `home/previewMedia.ts` | 편집기 미리 보기 찍기 ([home.md](../content/home.md)) |
-| `fonts/fraunces-soft-black`, `fonts/caveat-semibold` (woff2) | `home/titleCardStyle.ts` (`FontFace`, 장면 제목과 로딩 화면, [titleCard.md](../lib/titleCard.md)) | 직접 (OFL 글꼴을 fontTools로 굳히고 줄임) |
+| `fonts/ultra-regular`, `fonts/caveat-semibold` (woff2) | `home/titleCardStyle.ts` (`FontFace`, 장면 제목과 로딩 화면, [titleCard.md](../lib/titleCard.md)) | 직접 (Apache 2.0·OFL 글꼴을 fontTools로 줄임) |
 | `sponza/model` (glb) | `sponza/graphics/sponzaLayer.ts` | 빌더 |
 | 원본 `sponza-source` (zip) | `sponza/model` 빌더 입력 | 직접 |
 
