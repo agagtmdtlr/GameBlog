@@ -27,6 +27,7 @@
 | three.js 렌더러 | `runtime/render/`, `Graphics`, `RenderLayer`, 셰이더 규약, 색공간, 브라우저 확인 | [engine/rendering.md](engine/rendering.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, GLSL `#include`, 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
+| 디퍼드 렌더링 시험 | `lib/shading/deferred/`, `DeferredRenderer`, G버퍼 채널 배치, `deferrable`, `?deferred` | [lib/deferred.md](lib/deferred.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid` | [lib/culling.md](lib/culling.md) |
 | 프로파일러 | `lib/profiler/`, FPS 표시, `?profile`, CPU·GPU 시간, 메모리, 그리기 호출·정점·폴리곤 | [lib/profiler.md](lib/profiler.md) |
 | 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳, `spawnLayout` | [lib/sceneObjects.md](lib/sceneObjects.md) |

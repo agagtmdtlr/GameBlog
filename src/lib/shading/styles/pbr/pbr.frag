@@ -21,6 +21,8 @@
 // 빛 가림 그림·그림자를 그대로 받으므로, 뒤가 창인 자리만 밝고 벽인 자리는 어둡다.
 // 해진 느낌(uHasWear 1)은 긁힘·손자국·올·닳음 네 채널 그림을 물체 자체 좌표(미터)에 세 축으로 깔아 읽고(트라이플래너),
 // 채널마다의 무게(uWearWeights)와 모서리(굽은 정도) 몫(uWearEdge)을 거칠기에 더한다 (음수면 반들반들해진다). 무늬·그림이 정한 거칠기 뒤에 더한다.
+// 디퍼드 경로(lib/shading/deferred, docs/lib/deferred.md)는 이 원문을 두 번 더 쓴다. PBR_GBUFFER면 재질 값까지만 구해 G버퍼에 쓰고(pbrWriteGBuffer),
+// PBR_LIGHTING_PASS면 화면을 덮는 한 번의 그리기에서 G버퍼를 읽어(pbrReadGBuffer) 아래 빛 계산만 한다. 두 함수와 그 uniform·출력은 디퍼드 모듈이 앞에 붙인다.
 
 #include <shading/color>
 #include <shading/pbr>
@@ -83,23 +85,27 @@ uniform float uWearTile;
 uniform float uWearStrength;
 uniform float uWearUvScale;
 
+#ifndef PBR_LIGHTING_PASS
 in vec3 vNormal;
 in vec3 vWorldPos;
 in vec3 vBaseColor;
 in vec3 vLocalPos;
 in vec3 vLocalNormal;
 in vec2 vUv;
+#endif
 
+#ifndef PBR_GBUFFER
 out vec4 fragColor;
+#endif
 
 // 화면 빛을 모두 더한 직사광 (위 설명). base를 검게 주면 반사만 남는다.
-vec3 pbrScreenLights(vec3 n, vec3 v, vec3 base, float metallic, float roughness) {
+vec3 pbrScreenLights(vec3 n, vec3 v, vec3 worldPos, vec3 base, float metallic, float roughness) {
   vec3 sum = vec3(0.0);
   // 반사만 따로 구할 때(바탕색 검정)는 보풀 광택을 넣지 않는다.
   bool hasSheen = dot(uSheen, uSheen) > 0.0 && dot(base, base) > 0.0;
   for (int i = 0; i < PBR_SCREEN_LIGHTS; i++) {
     if (float(i) >= uScreenLightCount) break;
-    vec3 toLight = uScreenLightPos[i] - vWorldPos;
+    vec3 toLight = uScreenLightPos[i] - worldPos;
     float d2 = dot(toLight, toLight);
     vec3 l = toLight * inversesqrt(max(d2, 1e-6));
     float facing = max(dot(-l, normalize(uScreenLightNormal[i])), 0.0);
@@ -177,13 +183,36 @@ float pbrWearEdge(vec3 n, vec3 pos) {
 }
 
 void main() {
-  vec3 n = normalize(vNormal);
-  vec3 v = normalize(cameraPosition - vWorldPos);
+  vec3 worldPos;
+  vec3 n;
+  vec3 v;
+  vec3 geometryNormal;
+  vec3 base;
+  float metallic;
+  float roughness;
+  vec3 emissive = uEmissive;
+  float envIntensity = uEnvIntensity;
+  bool useShadow = uHasShadow > 0.5;
+  bool useLightMask = uHasLightMask > 0.5;
+  bool useScreenLights = uScreenLightCount > 0.0;
+#ifdef PBR_LIGHTING_PASS
+  // 디퍼드 조명 패스: 재질 값은 G버퍼에서 읽는다. 그림자·빛 가림 그림·화면 빛은 이 재질이 가진 것을 픽셀의 표시가 켠 곳에만 쓴다.
+  float flags;
+  if (!pbrReadGBuffer(worldPos, n, base, roughness, metallic, emissive, envIntensity, flags)) discard;
+  geometryNormal = n;
+  useShadow = useShadow && gbufferFlag(flags, 0);
+  useLightMask = useLightMask && gbufferFlag(flags, 1);
+  useScreenLights = useScreenLights && gbufferFlag(flags, 2);
+  v = normalize(cameraPosition - worldPos);
+#else
+  worldPos = vWorldPos;
+  n = normalize(vNormal);
+  v = normalize(cameraPosition - vWorldPos);
   if (!gl_FrontFacing) n = -n;
-  vec3 geometryNormal = n;
-  vec3 base = vBaseColor;
-  float metallic = uMetallic;
-  float roughness = uRoughness;
+  geometryNormal = n;
+  base = vBaseColor;
+  metallic = uMetallic;
+  roughness = uRoughness;
   if (uHasMap > 0.5) {
     vec4 mapTexel = texture(uMap, vUv);
     if (uAlphaTest > 0.0 && mapTexel.a < uAlphaTest) discard;
@@ -220,43 +249,48 @@ void main() {
     float edge = pbrWearEdge(geometryNormal, vWorldPos) * clamp(0.45 + wear.a + wear.r, 0.0, 1.0);
     roughness = clamp(roughness + (dot(uWearWeights, wear) + uWearEdge * edge) * uWearStrength, 0.04, 1.0);
   }
+#endif
+#ifdef PBR_GBUFFER
+  // 디퍼드 G버퍼: 빛은 조명 패스가 화면 픽셀마다 한 번만 계산한다.
+  pbrWriteGBuffer(base, n, roughness, metallic, emissive, envIntensity, gbufferFlags(useShadow, useLightMask, useScreenLights));
+#else
   vec3 l = normalize(uLightDir);
   vec3 lightColor = uLightColor;
-  if (uHasLightMask > 0.5) {
-    vec2 maskUv = (uLightMaskMatrix * vec4(vWorldPos, 1.0)).xy;
+  if (useLightMask) {
+    vec2 maskUv = (uLightMaskMatrix * vec4(worldPos, 1.0)).xy;
     float inside = step(0.0, maskUv.x) * step(maskUv.x, 1.0) * step(0.0, maskUv.y) * step(maskUv.y, 1.0);
     lightColor *= texture(uLightMask, maskUv).r * inside;
   }
-  if (uHasShadow > 0.5) lightColor *= pbrShadow(vWorldPos, geometryNormal);
+  if (useShadow) lightColor *= pbrShadow(worldPos, geometryNormal);
   vec3 direct = pbrDirect(n, v, l, base, metallic, roughness, lightColor);
   bool hasSheen = dot(uSheen, uSheen) > 0.0;
   if (hasSheen) direct += pbrSheen(n, v, l, uSheen, uSheenRoughness, lightColor);
   // 비침: 요철을 넣지 않은 면 법선으로 뒤에서 든 몫을 잰다 (주름마다 빛을 등진 정도가 달라 밝기가 갈린다).
   if (dot(uTranslucency, uTranslucency) > 0.0) direct += base * uTranslucency * lightColor * max(dot(-geometryNormal, l), 0.0);
-  if (uScreenLightCount > 0.0) direct += pbrScreenLights(n, v, base, metallic, roughness);
+  if (useScreenLights) direct += pbrScreenLights(n, v, worldPos, base, metallic, roughness);
   vec3 diffuseLight = vec3(0.0);
   vec3 specularLight = vec3(0.0);
   vec3 ambient;
   // 하늘 가림: 하늘 빛은 보이는 몫만큼, 땅에서 되비친 빛은 그 절반만큼만 줄인다 (가린 곳도 바닥에서 튄 빛은 받는다).
-  float sky = uHasOcclusion > 0.5 ? mix(1.0, pbrSkyVisibility(vWorldPos, geometryNormal), uOcclusionStrength) : 1.0;
-  if (uEnvIntensity > 0.0) {
+  float sky = uHasOcclusion > 0.5 ? mix(1.0, pbrSkyVisibility(worldPos, geometryNormal), uOcclusionStrength) : 1.0;
+  if (envIntensity > 0.0) {
     float rough = clamp(roughness, 0.04, 1.0);
     vec3 r = reflect(-v, n);
-    specularLight = textureLod(uEnvMap, r, sqrt(rough) * uEnvMaxLod).rgb * uEnvIntensity * sky;
-    diffuseLight = textureLod(uEnvMap, n, max(uEnvMaxLod - 2.0, 0.0)).rgb * uEnvIntensity * sky;
+    specularLight = textureLod(uEnvMap, r, sqrt(rough) * uEnvMaxLod).rgb * envIntensity * sky;
+    diffuseLight = textureLod(uEnvMap, n, max(uEnvMaxLod - 2.0, 0.0)).rgb * envIntensity * sky;
     ambient = pbrAmbientLit(n, v, base, metallic, roughness, diffuseLight, specularLight);
     if (hasSheen) ambient += pbrSheenAmbient(n, v, uSheen, diffuseLight);
   } else {
     ambient = pbrAmbient(n, v, uUp, base, metallic, roughness, uSkyColor * sky, uGroundColor * mix(1.0, sky, 0.5));
     if (hasSheen) ambient += pbrSheenAmbient(n, v, uSheen, mix(uGroundColor * mix(1.0, sky, 0.5), uSkyColor * sky, dot(n, normalize(uUp)) * 0.5 + 0.5));
   }
-  vec3 color = (direct + ambient + uEmissive) * uExposure;
+  vec3 color = (direct + ambient + emissive) * uExposure;
   float alpha = 1.0;
   if (uOpacity < 1.0) {
     // 반사만 따로 구한다: 바탕색이 검으면 유전체는 반사(F0 4%)만 남는다.
     vec3 reflection = pbrDirect(n, v, l, vec3(0.0), 0.0, roughness, lightColor);
-    if (uScreenLightCount > 0.0) reflection += pbrScreenLights(n, v, vec3(0.0), 0.0, roughness);
-    reflection += uEnvIntensity > 0.0
+    if (useScreenLights) reflection += pbrScreenLights(n, v, worldPos, vec3(0.0), 0.0, roughness);
+    reflection += envIntensity > 0.0
       ? pbrAmbientLit(n, v, vec3(0.0), 0.0, roughness, diffuseLight, specularLight)
       : pbrAmbient(n, v, uUp, vec3(0.0), 0.0, roughness, uSkyColor, uGroundColor);
     reflection *= uExposure;
@@ -267,4 +301,5 @@ void main() {
   }
   vec3 mapped = uTone.x > 0.5 ? agxFilm(color * uTone.y, uTone.z) : acesFilm(color);
   fragColor = vec4(linearToSrgb(mapped), alpha);
+#endif
 }

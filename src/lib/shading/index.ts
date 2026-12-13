@@ -16,6 +16,7 @@ export { createOutlineMaterial, type OutlineOptions } from './styles/outline/out
 export { createPbrMaterial, pbrLookSlot, PBR_DEFAULTS, PBR_TONE, TONE_MAPPINGS, PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS, type LightMask, type PbrLookSlot, type PbrOcclusion, type PbrOptions, type PbrScreenLights, type PbrShadow, type PbrWear } from './styles/pbr/pbrMaterial';
 export { createWearTexture, drawWearMap, WEAR_CHANNELS, WEAR_MAP_SIZE } from './wear';
 export { createRoomEnvironment, createSceneEnvironment, type EnvironmentMap } from './environment';
+export { DeferredRenderer, deferrable, isPbrMaterial, GBUFFER_LAYOUT, GBUFFER_FRAGMENT_SHADER, LIGHTING_FRAGMENT_SHADER, LIGHTING_VERTEX_SHADER, type DeferredSplit } from './deferred/deferred';
 
 export interface ShadingStyle {
   /** 무엇을 그리는 스타일인지 */
