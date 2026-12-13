@@ -62,13 +62,13 @@ chain.end(renderer, camera);
 
 - **넣을 수 있는 모듈:** `passChainParam(options, defaults)`의 `options`. 튜닝에는 `options`의 모든 모듈 페이지를 미리 두고, 체인에 없는 페이지는 `setActive(false)`로 꺼짐을 보인다. 목록 값의 `check`가 `passOrderProblem`이라 규칙을 어긴 순서는 저장 파일에서도 받지 않고 기본 순서를 쓴다.
 - **혼자 도는 모듈 (`standalone`):** SSAO, 렌즈 왜곡, 젖은 렌즈, 렌즈 플레어, 블룸, 필름 룩. 튜닝 값만으로 만들고(`standalonePassFactories`), 시각은 `ScreenPassList.tick({ clock, scene })`이 넣는다 (필름 룩 `setClock` ← `clock`, 젖은 렌즈 `setTime` ← `scene`, 없으면 `clock`). 어느 콘텐츠에나 더할 수 있다 (결정 C7).
-- **콘텐츠가 먹이는 모듈:** 피사계 심도(매 프레임 `setFocus`), 빛줄기(만들 때 빛 상자·가림 그림). 콘텐츠가 만드는 함수를 넘기고 `list.get('depthOfField')`로 찾아 값을 넣는다 (빠져 있으면 `undefined`).
+- **콘텐츠가 먹이는 모듈:** 피사계 심도(매 프레임 `setFocus`), 빛줄기(만들 때 빛 상자·가림 그림), 제목 카드(만들 때 제목 그림). 콘텐츠가 만드는 함수를 넘기고 `list.get('depthOfField')`로 찾아 값을 넣는다 (빠져 있으면 `undefined`).
 - **빠진 모듈:** `new ScreenPassList(factories, owns)`의 `owns`가 `true`면 목록이 지우고(체인을 직접 쓰는 메인 페이지), `false`면 잊기만 한다(엔진 `setScreenPasses`가 지움). 다시 들어오면 새로 만든다.
 
 | 콘텐츠 | `options` | 처음 순서 | 자리 |
 |---|---|---|---|
 | 초원 | `lensDistortion`, `wetLens`, `filmLook` | 같음 | `content/meadow/graphics/screenPasses.ts`, 엔진 ([content/meadow.md](../content/meadow.md)) |
-| 메인 페이지 | `ssao`, `depthOfField`, `lightShafts`, `lensDistortion`, `wetLens`, `filmLook` | `ssao`, `depthOfField`, `lightShafts` | `content/home/handheld/graphics/screenPasses.ts`, 체인 직접 ([content/home.md](../content/home.md)) |
+| 메인 페이지 | `ssao`, `depthOfField`, `lightShafts`, `titleCard`, `lensDistortion`, `wetLens`, `filmLook` | `ssao`, `lightShafts`, `titleCard` | `content/home/handheld/graphics/screenPasses.ts`, 체인 직접 ([content/home.md](../content/home.md)) |
 | 홀로그램 들판 | `lensFlare`, `bloom`, `lensDistortion`, `filmLook` | `lensFlare`, `bloom` | `content/spheres/holo/index.ts`, 엔진 ([content/spheres.md](../content/spheres.md)) |
 
 ## 모듈
@@ -82,6 +82,7 @@ chain.end(renderer, camera);
 | `wetLens` | linear, `warps`, `needsMipmaps` | 매 프레임 `setTime` | 흐린 장면 위 빗방울 속은 또렷하게 (Élie Michel의 셰이더를 옮김, CC BY 3.0) |
 | `lensFlare` | linear | 없음 | 밝은 점 그림(Half-float, 밉맵) → 별빛 갈래·고스트·고리 → 더하기. `threshold`로 고른다 |
 | `bloom` | linear | 없음 | 문턱 거르기 → 단마다 반씩 줄이기(13탭, 최대 8단) → 텐트 필터로 키워 더하기. 단 타깃 Half-float. `threshold`로 고른다 |
+| `titleCard` | linear | 만들 때 제목 그림 텍스처 | 캔버스 제목 그림을 화면 위쪽에 덮는다. 뒤 모듈(렌즈 왜곡·필름 룩)이 글자에도 걸린다 ([titleCard.md](titleCard.md)) |
 | `filmLook` | display | 매 프레임 `setClock` | 그레인·주사선·비네트·물빠짐·밝기 떨림·트래킹 띠. 크기 단위 `filmLookUnit` |
 
 각 모듈의 튜닝 조각(`*_PARAMS`)은 콘텐츠 `tuning.ts`가 모듈 이름을 id로 페이지에 넣는다. 표본·걸음 수처럼 `#define`으로 굽는 값은 `apply: 'reload'`다.

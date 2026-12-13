@@ -19,7 +19,7 @@
     "overscan": 0.015
   },
   "post": {
-    "chain": ["ssao", "lightShafts"]
+    "chain": ["ssao", "lightShafts", "titleCard"]
   },
   "ssao": {
     "enabled": true,
@@ -44,6 +44,14 @@
     "floorBoost": 1.3,
     "steps": 40,
     "resolution": 0.5
+  },
+  "titleCard": {
+    "enabled": true,
+    "opacity": 1,
+    "width": 0.86,
+    "top": 0.04,
+    "offsetX": 0,
+    "sceneLight": 0.15
   },
   "lensDistortion": {
     "enabled": true,

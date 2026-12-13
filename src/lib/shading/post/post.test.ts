@@ -14,6 +14,9 @@ import {
   BLOOM_PARAMS,
   createPassMaterial,
   createWetLens,
+  createTitleCard,
+  TITLE_CARD_PARAMS,
+  titleCardRect,
   FILM_LOOK_PARAMS,
   LENS_DISTORTION_PARAMS,
   LENS_FLARE_PARAMS,
@@ -45,6 +48,7 @@ const BLOOM_DEFAULTS = defaults(BLOOM_PARAMS);
 const SSAO_DEFAULTS = defaults(SSAO_PARAMS);
 const DEPTH_OF_FIELD_DEFAULTS = defaults(DEPTH_OF_FIELD_PARAMS);
 const LIGHT_SHAFTS_DEFAULTS = defaults(LIGHT_SHAFTS_PARAMS);
+const TITLE_CARD_DEFAULTS = defaults(TITLE_CARD_PARAMS);
 
 function pass(name: string, options: Partial<ScreenPass> = {}): ScreenPass {
   return { name, kind: 'linear', enabled: true, render() {}, dispose() {}, ...options };
@@ -216,6 +220,7 @@ describe('모듈 성질', () => {
       createLensFlare(LENS_FLARE_DEFAULTS),
       createBloom(BLOOM_DEFAULTS),
       createWetLens(WET_LENS_DEFAULTS),
+      createTitleCard(TITLE_CARD_DEFAULTS, { texture: new Texture() }),
       createFilmLook(FILM_LOOK_DEFAULTS),
     ];
     expect(() => validatePassOrder(passes)).not.toThrow();
@@ -240,6 +245,7 @@ describe('모듈 성질', () => {
       ['linear', false, false, false],
       ['linear', false, false, false],
       ['linear', false, true, true],
+      ['linear', false, false, false],
       ['display', false, false, false],
     ]);
     for (const p of passes) p.dispose();
@@ -321,5 +327,16 @@ describe('스크린 패스 목록', () => {
     list.tick({ clock: 5, scene: 2 });
     list.tick({ clock: 7 });
     expect(seen).toEqual(['clock 5', 'time 2', 'clock 7', 'time 7']);
+  });
+});
+
+describe('제목 카드', () => {
+  it('그림 비율을 지키며 화면 위쪽 가운데에 놓인다', () => {
+    const [x, y, w, h] = titleCardRect({ width: 0.8, top: 0.05, offsetX: 0 }, 4 / 3, 3);
+    expect(x).toBeCloseTo(0.1);
+    expect(w).toBeCloseTo(0.8);
+    // 화면 픽셀로 잰 그림 비율이 3이다
+    expect((w * 4) / (h * 3)).toBeCloseTo(3);
+    expect(y + h).toBeCloseTo(0.95);
   });
 });

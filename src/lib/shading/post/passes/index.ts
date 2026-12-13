@@ -7,4 +7,5 @@ export * from './filmLook';
 export * from './lensFlare';
 export * from './bloom';
 export * from './ssao';
+export * from './titleCard';
 export * from './modules';

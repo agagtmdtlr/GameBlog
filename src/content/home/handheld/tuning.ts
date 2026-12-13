@@ -10,13 +10,14 @@ import { LENS_DISTORTION_PARAMS } from '../../../lib/shading/post/passes/lensDis
 import { WET_LENS_PARAMS } from '../../../lib/shading/post/passes/wetLens/params';
 import { FILM_LOOK_PARAMS } from '../../../lib/shading/post/passes/filmLook/params';
 import { SSAO_PARAMS } from '../../../lib/shading/post/passes/ssao/params';
+import { TITLE_CARD_PARAMS } from '../../../lib/shading/post/passes/titleCard/params';
 import { passChainParam, type PassModuleName } from '../../../lib/shading/post/passes/modules';
 
 /**
  * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/tools/editor.md). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
  * SSAO·렌즈 왜곡·젖은 렌즈·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
  */
-export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['ssao', 'depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'];
+export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['ssao', 'depthOfField', 'lightShafts', 'titleCard', 'lensDistortion', 'wetLens', 'filmLook'];
 
 /** 소품의 PBR 재질 슬롯. 처음 재질이 기본값이라 화면이 바뀌지 않는다 (편집기 오브젝트 모드에서 바꾼다) */
 const pbrSlot = (label: string, help: string): MaterialParam => ({
@@ -75,7 +76,7 @@ export const HOME_TUNING = defineTuning(
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
-        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts']),
+        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts', 'titleCard']),
       },
     },
     ssao: {
@@ -104,6 +105,11 @@ export const HOME_TUNING = defineTuning(
       label: '창 틈새 빛줄기 (스크린 패스)',
       files: ['../../lib/shading/post/passes/lightShafts/lightShafts.frag'],
       params: LIGHT_SHAFTS_PARAMS,
+    },
+    titleCard: {
+      label: '제목 카드 (스크린 패스)',
+      files: ['../../lib/shading/post/passes/titleCard/titleCard.frag'],
+      params: TITLE_CARD_PARAMS,
     },
     lensDistortion: {
       label: '렌즈 왜곡 (스크린 패스)',

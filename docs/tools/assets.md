@@ -54,7 +54,7 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 | `.assets/sources/<이름>/<원래 이름>` | `assets:pull -- --source`로 꺼낸 원본 |
 | `.assets/build/@<브랜치>/<이름>/` | 빌더 중간 파일 |
 
-- 경로가 리소스 이름이다 (`preview/meadow.jpg` → `preview/meadow`). 이름 하나에 파일 하나(확장자가 둘이면 오류). 확장자는 목록과 달라도 되지만 종류(`texture`, `model`, `video`, `audio`)는 같아야 한다.
+- 경로가 리소스 이름이다 (`preview/meadow.jpg` → `preview/meadow`). 이름 하나에 파일 하나(확장자가 둘이면 오류). 확장자는 목록과 달라도 되지만 종류(`texture`, `model`, `video`, `audio`, `font`)는 같아야 한다.
 - 찾는 차례: 브랜치 자리 → 공용 자리 → 캐시 → R2. `main` 서버는 공용 자리만 본다.
 - 공용 자리 파일을 확정하면 그 브랜치 자리로 옮긴다.
 - 임시 파일(`.tmp`)에 쓴 뒤 이름을 바꿔 반쯤 쓴 파일을 내주지 않는다.
@@ -83,7 +83,7 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 - 올리기: 같은 해시 이름이 버킷에 있으면 건너뛴다. 공개 리소스는 `Cache-Control: public, max-age=31536000, immutable`, 원본(`--source`, 확장자 무관)은 `Content-Disposition: attachment`(원래 이름)를 붙인다.
 - `push`는 캐시에는 있는데 버킷에 없는 파일을 올린다. `pull`은 공개 주소에서 받는다.
 - `check`: 남은 초안, 각 파일의 존재·크기·`Content-Type`·배포 출처의 CORS 허용·`immutable` (E8).
-- 실행 리소스 확장자(`FILE_TYPES`): png, jpg, jpeg, webp, avif, gif, svg, ktx2, hdr, exr / glb, gltf, bin / mp4, webm / mp3, ogg, wav.
+- 실행 리소스 확장자(`FILE_TYPES`): png, jpg, jpeg, webp, avif, gif, svg, ktx2, hdr, exr / glb, gltf, bin / mp4, webm / mp3, ogg, wav / woff2.
 
 **빌더** (`BUILDERS`: `inputs`, `sources`, `ext`, `command`). 결과는 브랜치 자리에 쓴다.
 
@@ -147,6 +147,7 @@ R2 공개 주소의 응답. `assets:check`가 확인한다.
 | `handheld/crt-monitor`, `handheld/earphones` (glb) | `home/handheld/graphics/deskMonitor.ts`, `deskEarphones.ts` | 빌더, 직접 |
 | `handheld/desk-mat`, `magazine-cover`, `case-*`, `disc-*` (jpg) | `deskMat.ts`, `deskMagazine.ts`, `deskDiscs.ts` (캔버스에 그려 `crossOrigin`) | 직접 |
 | `preview/<콘텐츠>` (jpg) | `home/contents.json`의 `preview` → `home/previewMedia.ts` | 편집기 미리 보기 찍기 ([home.md](../content/home.md)) |
+| `fonts/fraunces-soft-black`, `fonts/caveat-semibold` (woff2) | `home/handheld/graphics/titleCardImage.ts` (`FontFace`, [titleCard.md](../lib/titleCard.md)) | 직접 (OFL 글꼴을 fontTools로 굳히고 줄임) |
 | `sponza/model` (glb) | `sponza/graphics/sponzaLayer.ts` | 빌더 |
 | 원본 `sponza-source` (zip) | `sponza/model` 빌더 입력 | 직접 |
 
