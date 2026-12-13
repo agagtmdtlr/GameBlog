@@ -29,6 +29,8 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   mug: 0xe8c040,
   phone: 0x8a7fd0,
   fan: 0x6ab0d0,
+  ringsPoster: 0xc9a040,
+  heroPoster: 0xd84a4a,
 };
 const REFERENCE_COLOR = 0xc9c9c9;
 const DESK_COLOR = 0xe9e4da;
