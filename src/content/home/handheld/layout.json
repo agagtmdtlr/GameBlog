@@ -179,6 +179,12 @@
       "kind": "cat",
       "space": "desk",
       "transform": [4.26, 2.53, -0.12, 1, 6.03]
+    },
+    {
+      "id": "radio",
+      "kind": "radio",
+      "space": "desk",
+      "transform": [-1.2, 0.2, 0.1, 1, 4.05]
     }
   ]
 }

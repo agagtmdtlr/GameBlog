@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'cat' | 'gamepad';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'cat' | 'gamepad' | 'radio';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -140,6 +140,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   worldMap: deskKind({
     label: '세계 지도 포스터',
     help: '창문 아래 벽에 테이프로 붙인 학교풍 영문 세계 지도 포스터 (약 54 × 36cm, 그림은 코드로 그린다. 가장자리는 찢어져 있고 방문자 시간대의 도시에 YOU ARE HERE 핀이 꽂히고, 한국에는 손글씨 동그라미와 I\'m here! 낙서가 있다). 창 벽(놓이는 곳 windowWall)에 놓여 x는 벽을 따라 뒤쪽, y는 책상 윗면에서 잰 높이, 높이는 벽에서 띄운 거리, 돌림은 벽 면에서 기울인 각이다. 윗끝은 커튼 끝단보다 낮게 둔다',
+  }),
+  radio: deskKind({
+    label: '나무 탁상 라디오',
+    help: '왼쪽 CRT 모니터 위에 올린 나무 탁상 라디오. 모니터 위에 다섯째 값(4.05)만큼 들어 올려 놓았으므로 모니터를 옮기면 함께 옮긴다. 누르면 배경 음악을 켜고 끄며, 켜면 눈금판에 불이 들어오고 바늘이 방송을 맞춘다',
   }),
 };
 

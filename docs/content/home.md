@@ -93,13 +93,13 @@
 
 ## 음악
 
-`music.ts` (2026-12-13 사용자 요청·결정). 책상 스피커(`speakerLeft`·`speakerRight`, 몸체·그릴·손잡이)를 누르면 Lofi 곡을 틀고 끈다. 보이지 않는 버튼 "배경 음악"(`aria-pressed`)도 같다.
+`music.ts` (2026-12-13 사용자 요청·결정). 책상 스피커(`speakerLeft`·`speakerRight`, 몸체·그릴·손잡이)나 왼쪽 모니터 위 나무 라디오(`radio`, 몸통·그릴·눈금판·손잡이, [radio.md](home/radio.md))를 누르면 Lofi 곡을 틀고 끈다. 보이지 않는 버튼 "배경 음악"(`aria-pressed`)도 같다.
 
 - **곡:** 리소스 `handheld/lofi` = OpenGameArt "Chill lofi inspired"(omfgdude, CC0)의 `ChillLofiR.mp3`(약 2분 3초, 2.7MB). `credits.ts`에 출처가 있다. 처음 켤 때만 받는다.
 - **재생:** `<audio>` 둘을 Web Audio `GainNode`에 물린다. 켜고 끌 때 `FADE_S`(1.2초)에 걸쳐 `MUSIC_VOLUME`(0.35)까지 키우거나 줄이고, 다 줄면 멈춘다. 반복용 곡이 아니라 끝나기 `CROSSFADE_S`(4초) 전에 다른 판을 처음부터 틀어 겹쳐 잇는다. R2에서 받으므로 `crossOrigin`을 건다 (안 걸면 소리가 0이 된다).
 - **멈춤:** 콘텐츠 틀이 덮으면(`suspend`) 줄여 멈추고 돌아오면 이어 튼다. 탭이 가려져도 같다.
-- **처음:** 조용히 연다. 켠 상태는 `localStorage`(`gameblog.music`)에 남고, 다음에 오면 첫 누르기·키 입력에 튼다 (브라우저가 누르기 전 소리를 막는다). 그 누르기가 스피커면 끄지 않고 튼다.
-- **보이는 것:** 켜면 음량 손잡이가 시계 방향으로 `SPEAKER.knobTurn.on`(1.3rad)만큼 스프링으로 돈다. 표시등은 늘 켜 두어 꺼진 모습이 예전과 같다 (미리 보기 다시 찍지 않음).
+- **처음:** 조용히 연다. 켠 상태는 `localStorage`(`gameblog.music`)에 남고, 다음에 오면 첫 누르기·키 입력에 튼다 (브라우저가 누르기 전 소리를 막는다). 그 누르기가 스피커·라디오면 끄지 않고 튼다.
+- **보이는 것:** 켜면 음량 손잡이가 시계 방향으로 `SPEAKER.knobTurn.on`(1.3rad)만큼 스프링으로 돈다. 표시등은 늘 켜 두어 꺼진 모습이 예전과 같다 (미리 보기 다시 찍지 않음). 라디오는 눈금판에 불이 들어오고 바늘이 방송을 맞춘다 ([radio.md](home/radio.md) "움직임").
 
 ## 카메라
 
