@@ -90,6 +90,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 스탠드 종이 달력 (2026-12-11 사용자 요청): 두 모니터 사이. 기기 날짜로 이번 달을 보이고 오늘에 체크 표시를 긋는다.
   // - 투명한 물컵 (2026-12-03 사용자 요청): 시계 곁. 전에는 시계 그룹 안에 고정이었고 2026-12-10부터 따로 옮긴다.
   // - 학생 회전의자 (2026-12-13 사용자 요청): 책상과 한 벌. 방 바닥(놓이는 곳 room)에 놓인 첫 소품이다.
+  // - 커피 머그잔 (2026-12-13 사용자 요청): 키보드 앞. 커피 위로 김이 오른다 (판 한 장, 고르기에는 걸리지 않는다).
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
   const boundsOf = createBounds();
@@ -173,8 +174,8 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
       followTuning(HOME_TUNING, 'objects', deskObjects, kinds, ({ id }) => {
         if (id === 'monitor') refreshBody();
         if (id === 'deskMat') {
-          const keyboard = deskObjects.find((o) => o.kind === 'keyboard');
-          if (keyboard) kinds.keyboard.place(keyboard.instance, keyboard.spot);
+          // 장패드 위에 얹힌 키보드·머그를 다시 놓는다
+          for (const o of deskObjects) if (o.kind === 'keyboard' || o.kind === 'mug') kinds[o.kind].place(o.instance, o.spot);
         }
         if (id === 'magazine' || id === 'handheld') prop('discs').place(spotOf('discs'), spotOf('magazine'), spotOf('handheld'));
       }),
@@ -203,6 +204,8 @@ function createBounds(): (object: Object3D) => () => Bounds | null {
     fromFrame.copy(ownFrame).invert();
     box.makeEmpty();
     object.traverseVisible((child) => {
+      // 고르지 않는 효과(머그 김 판)는 상자에 넣지 않는다
+      if (child.userData.pickable === false) return;
       const geometry = (child as Mesh).geometry;
       if (!geometry) return;
       geometry.boundingBox ?? geometry.computeBoundingBox();

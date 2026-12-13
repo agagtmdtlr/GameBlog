@@ -50,6 +50,19 @@ describe('픽셀 고르기 계획', () => {
     expect(plan.hide).toEqual([glow, dust]);
   });
 
+  it('userData.pickable이 false인 것은 대상 안에 있어도 숨긴다 (김 같은 효과 판)', () => {
+    const root = new Group();
+    const mug = new Group();
+    const body = box();
+    const steam = box(new MeshBasicMaterial({ transparent: true }));
+    steam.userData.pickable = false;
+    mug.add(body, steam);
+    root.add(mug);
+    const plan = planPickPass(root, [{ id: 'mug', object: mug }]);
+    expect(plan.meshes.map((m) => [m.mesh, m.code])).toEqual([[body, 1]]);
+    expect(plan.hide).toEqual([steam]);
+  });
+
   it('면은 재질을 따르고, 여러 재질의 면이 다르면 양면이다', () => {
     const root = new Group();
     const front = box();
