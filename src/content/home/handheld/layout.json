@@ -46,13 +46,13 @@
       "id": "pencil",
       "kind": "pencil",
       "space": "desk",
-      "transform": [-6.5, -2.45, 0.8, 1]
+      "transform": [-6.1, -4.52, 0.05, 1]
     },
     {
       "id": "eraser",
       "kind": "eraser",
       "space": "desk",
-      "transform": [-6.55, -3.8, 0.6, 1]
+      "transform": [-5.05, -4.15, 0.4, 1]
     },
     {
       "id": "earphones",
@@ -184,7 +184,7 @@
       "id": "radio",
       "kind": "radio",
       "space": "desk",
-      "transform": [-1.2, 0.2, 0.1, 1, 4.05]
+      "transform": [-5.85, -2.95, 1.5708, 0.9]
     }
   ]
 }
