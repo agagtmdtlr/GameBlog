@@ -175,7 +175,8 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
       const targets = words.slice(1).filter((word) => !/^(-|\/[a-z]$)/i.test(word));
       const recursive = words.some((word) => /^-[a-z]*r/i.test(word) || /^-recurse$/i.test(word) || /^\/s$/i.test(word)) || name === 'rmdir' || name === 'rd';
       const hit = targets.find((word) => {
-        const rel = relative(home, toPath(word, here));
+        // Windows 꼴 경로(..\GameBlog-wt\x)도 어디서나 같게 본다 (Linux CI에서도 테스트가 돈다)
+        const rel = relative(home, toPath(word.replace(/\\/g, '/'), here));
         return !rel.startsWith('..') && !isAbsolute(rel) && rel.split(/[\\/]/).filter(Boolean).length <= 1;
       });
       if (recursive && hit) return `${hit}를 통째로 지우지 않습니다. ${WORKTREE}`;
