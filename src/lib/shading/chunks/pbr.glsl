@@ -53,3 +53,24 @@ vec3 pbrAmbient(vec3 n, vec3 v, vec3 up, vec3 base, float metallic, float roughn
   specularLight += skyColor * 0.8 * exp(-abs(dot(r, u)) * 7.0) * (1.0 - rough);
   return pbrAmbientLit(n, v, base, metallic, roughness, diffuseLight, specularLight);
 }
+
+// 천의 보풀 광택 (Charlie 분포, Estevez·Kulla 2017과 Neubelt·Pettineo 가림). 면·벨벳처럼 올 끝의 보풀이 비스듬한 빛을 받아
+// 윤곽 쪽이 부옇게 밝다. sheenColor는 광택 색과 세기(선형), sheenRoughness는 0 좁은 띠 ~ 1 넓게 퍼짐이다. pbrDirect와 같은 눈금(PI 곱함).
+vec3 pbrSheen(vec3 n, vec3 v, vec3 l, vec3 sheenColor, float sheenRoughness, vec3 lightColor) {
+  vec3 h = normalize(l + v);
+  float NoL = max(dot(n, l), 0.0);
+  float NoV = max(dot(n, v), 1e-4);
+  float NoH = max(dot(n, h), 0.0);
+  float a = max(sheenRoughness * sheenRoughness, 0.01);
+  float invA = 1.0 / a;
+  float sin2h = max(1.0 - NoH * NoH, 1e-4);
+  float D = (2.0 + invA) * pow(sin2h, invA * 0.5) / (2.0 * 3.14159265);
+  float V = 1.0 / (4.0 * (NoL + NoV - NoL * NoV) + 1e-4);
+  return sheenColor * D * V * lightColor * NoL * 3.14159265;
+}
+
+// 둘레 빛(법선 쪽에서 오는 빛 diffuseLight)이 내는 보풀 광택의 어림값: 정면에서 옅고 윤곽(비스듬히 볼수록)에서 짙다.
+vec3 pbrSheenAmbient(vec3 n, vec3 v, vec3 sheenColor, vec3 diffuseLight) {
+  float NoV = max(dot(n, v), 0.0);
+  return sheenColor * diffuseLight * (0.15 + 0.6 * pow(1.0 - NoV, 3.0));
+}

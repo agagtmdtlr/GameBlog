@@ -9,7 +9,7 @@ import type { DeskClock } from './deskClock';
 import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from './deskObjects';
 import { createHandheldModel, type HandheldModel } from './handheldModel';
 import { createStudentDesk } from './studentDesk';
-import { createDeskRoom } from './deskRoom';
+import { createDeskRoom, type DeskRoom } from './deskRoom';
 import { ROOM } from './windowLight';
 
 export interface DeskSceneOptions {
@@ -29,6 +29,8 @@ export interface DeskScene {
   /** 책상 윗면 높이 (판 좌표 z) */
   readonly floorZ: number;
   readonly desk: Object3D;
+  /** 둘레 방 (벽·창·커튼). `update`로 커튼이 바람에 흔들린다 */
+  readonly room: DeskRoom;
   readonly clock: DeskClock;
   /** 배치 파일로 만든 책상 소품 */
   readonly deskObjects: readonly SpawnedObject<DeskObject>[];
@@ -72,8 +74,8 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // 90년대 학생 책상(`studentDesk.ts`)과 그 둘레 방: 벽·창·커튼·창밖 노을 (`deskRoom.ts`, 2026-12-13)
   const { desk } = createStudentDesk();
   const room = createDeskRoom();
-  desk.position.z = room.position.z = floorZ - 0.001;
-  root.add(desk, room);
+  desk.position.z = room.group.position.z = floorZ - 0.001;
+  root.add(desk, room.group);
 
   // 책상 소품: 배치 파일 `layout.json`의 차례대로 만든다 (`lib/sceneObjects`, 종류는 `deskObjects.ts`). 자리는 튜닝 `objects` 값이다.
   // - 게임기 (2026-12-10 사용자 요청으로 옮길 수 있게): 디스크 무더기 받침이 게임기를 따라간다.
@@ -161,6 +163,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     model,
     floorZ,
     desk,
+    room,
     clock,
     deskObjects,
     kinds,
