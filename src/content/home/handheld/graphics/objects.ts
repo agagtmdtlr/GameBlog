@@ -31,6 +31,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   pencilCup: 0x5fb8a8,
   pencil: 0xf0d060,
   eraser: 0x7fa0e0,
+  powerStrip: 0xe0d8c8,
   fan: 0x6ab0d0,
   ringsPoster: 0xc9a040,
   heroPoster: 0xd84a4a,

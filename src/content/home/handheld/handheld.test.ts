@@ -248,6 +248,40 @@ describe('책상 위 물컵의 얼음', () => {
   });
 });
 
+describe('책상 위 멀티탭·충전기', () => {
+  it('멀티탭은 바닥이 책상에 닿고 크기대로이며, 충전 케이블은 책상 위로 감겨 멀티탭 앞에 놓인다', async () => {
+    const { POWER_STRIP, chargerCablePoints, cordPoints, powerStripGeometry } = await import('./graphics/deskPowerStrip');
+    const { Vector3 } = await import('three');
+    const { strip, cable, cord } = POWER_STRIP;
+    const geometry = powerStripGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    // 멀티탭 전선만 책상 끝을 넘어 바닥까지 내려간다
+    expect(box.min.z).toBeCloseTo(ROOM.floor, 0);
+    expect(box.max.z).toBeLessThan(2);
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i += 7) {
+      expect(uv.getX(i)).toBeGreaterThan(0);
+      expect(uv.getX(i)).toBeLessThan(1);
+    }
+    geometry.dispose();
+    // 케이블은 충전기 위에서 시작하고, 첫 몇 점 뒤로는 책상 윗면 위(반지름 높이 이상)에 있으며 멀티탭 앞쪽에 감긴다
+    const points = chargerCablePoints(new Vector3(-POWER_STRIP.socket.x, 0, 1.1));
+    expect(points[0].z).toBeGreaterThan(strip.lower + strip.upper);
+    for (const p of points) expect(p.z).toBeGreaterThanOrEqual(cable.radius - 1e-9);
+    const coil = points.slice(6);
+    for (const p of coil) {
+      expect(p.y).toBeLessThan(-strip.width / 2);
+      expect(p.z).toBeLessThan(cable.radius + cable.rise * cable.loops + 1e-9);
+    }
+    // 멀티탭 전선은 +x 끝에서 나와 책상 끝을 넘어 바닥에 눕는다
+    const c = cordPoints();
+    expect(c[0].x).toBeGreaterThan(strip.length / 2);
+    expect(Math.max(...c.map((p) => p.x))).toBeGreaterThan(cord.edge);
+    expect(c[c.length - 1].z).toBeCloseTo(ROOM.floor + cord.radius, 6);
+  });
+});
+
 describe('책상 위 필기도구', () => {
   it('연필꽂이 안 막대는 입술 아래에서 컵 벽 안에 있고, 연필은 입술 위로 나온다', async () => {
     const { STATIONERY, CUP_ITEMS, cupItemAxis, cupOuter, pencilCupGeometry, stickLength } = await import('./graphics/deskStationery');
@@ -625,7 +659,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터는 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
