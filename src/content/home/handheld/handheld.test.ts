@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEZEL, BODY, DPAD, FACE_BUTTONS, PILLS, SCREEN, dpadDirection, toModel } from './layout';
+import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING } from './tuning';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
@@ -1435,7 +1435,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesCase', 'businessCard', 'robot', 'webcam'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesCase', 'businessCard', 'stickyPads', 'robot', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
@@ -1563,5 +1563,114 @@ describe('왼쪽 모니터 로파이 반복 그림', () => {
     }
     // 장마다 떨어진다 (같은 장이 두 번 이어지지 않는다)
     expect(dropPositions(1)).not.toEqual(first);
+  });
+});
+
+describe('포스트잇 더미', () => {
+  const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+  /** 그룹 좌표 점 → 책상 판 */
+  const toDesk = (p: { x: number; y: number }) => {
+    const [cx, cy, turn, scale] = spotOf('stickyPads');
+    return { x: cx + scale * (Math.cos(turn) * p.x - Math.sin(turn) * p.y), y: cy + scale * (Math.sin(turn) * p.x + Math.cos(turn) * p.y) };
+  };
+  /** 책상 판 점 → 놓인 물건 제 좌표 (크기로 나눈다) */
+  const toLocal = (id: string, x: number, y: number) => {
+    const [ox, oy, turn, scale] = spotOf(id);
+    const dx = (x - ox) / scale;
+    const dy = (y - oy) / scale;
+    return { x: Math.cos(turn) * dx + Math.sin(turn) * dy, y: -Math.sin(turn) * dx + Math.cos(turn) * dy };
+  };
+  /** 묶음마다 네 귀퉁이와 변 가운데 (책상 판) */
+  const outline = async () => {
+    const { stickyPadLayers } = await import('./graphics/deskStickyPads');
+    return stickyPadLayers().flatMap(({ corners }) =>
+      corners.flatMap((p, i) => {
+        const q = corners[(i + 1) % corners.length];
+        return [toDesk(p), toDesk({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })];
+      }),
+    );
+  };
+
+  it('묶음 셋을 아래부터 쌓은 한 메시(삼각형 36개)이고 바닥이 z 0에 닿으며, 위 묶음은 아래 묶음 윗면 안에 놓인다', async () => {
+    const { STICKY_PADS, stickyPadsGeometry, stickyPadLayers } = await import('./graphics/deskStickyPads');
+    const geometry = stickyPadsGeometry();
+    expect(geometry.getAttribute('position').count / 3).toBe(36);
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.min.z).toBeCloseTo(0, 6);
+    const layers = stickyPadLayers();
+    expect(geometry.boundingBox!.max.z).toBeCloseTo(layers[layers.length - 1].top, 6);
+    // 높이 약 2.9cm
+    expect(layers[layers.length - 1].top * 9).toBeCloseTo(2.9, 1);
+    // 위 묶음의 가운데가 바로 아래 묶음 윗면 안 (넘어지지 않는다)
+    STICKY_PADS.pads.slice(1).forEach((p, i) => {
+      const below = STICKY_PADS.pads[i];
+      const dx = p.at[0] - below.at[0];
+      const dy = p.at[1] - below.at[1];
+      const u = Math.cos(below.turn) * dx + Math.sin(below.turn) * dy;
+      const v = -Math.sin(below.turn) * dx + Math.cos(below.turn) * dy;
+      expect(Math.max(Math.abs(u), Math.abs(v))).toBeLessThan(below.size / 4);
+    });
+  });
+
+  it('낙서는 지어낸 것이고 메일·전화번호가 없다', async () => {
+    const { PAD_DOODLE } = await import('./graphics/deskStickyPads');
+    const all = [PAD_DOODLE.title, ...PAD_DOODLE.lines].join('\n');
+    expect(all).not.toMatch(/@/);
+    expect(all).not.toMatch(/\d{3,}/);
+  });
+
+  it('배치 파일 자리에서 책상 앞 끝 안·장패드 위에 있고, 게임기·물컵·마우스·스마트폰·명함꽂이·멀티탭에 닿지 않는다', async () => {
+    const { GLASS } = await import('./graphics/deskGlass');
+    const { MOUSE } = await import('./graphics/deskMouse');
+    const { PHONE } = await import('./graphics/deskPhone');
+    const { POWER_STRIP } = await import('./graphics/deskPowerStrip');
+    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
+    const { onMat } = await import('./graphics/deskObjects');
+    const [sx, sy] = spotOf('stickyPads');
+    expect(onMat(sx, sy, spotOf('deskMat'))).toBe(true);
+    const card = businessCardFootprint();
+    const margin = 0.05;
+    const handheld = { hw: (BODY.width * MODEL_SCALE) / 2, hd: (BODY.height * MODEL_SCALE) / 2 };
+    for (const { x, y } of await outline()) {
+      const where = `${x.toFixed(2)} ${y.toFixed(2)}`;
+      expect(x, where).toBeGreaterThan(DESK_EDGES.left);
+      expect(x, where).toBeLessThan(DESK_EDGES.right);
+      expect(y, where).toBeGreaterThan(DESK_EDGES.front + margin);
+      const h = toLocal('handheld', x, y);
+      expect(Math.abs(h.x) < handheld.hw + margin && Math.abs(h.y) < handheld.hd + margin, `handheld ${where}`).toBe(false);
+      const g = toLocal('glass', x, y);
+      expect(Math.hypot(g.x, g.y), `glass ${where}`).toBeGreaterThan(GLASS.topRadius + margin);
+      const m = toLocal('mouse', x, y);
+      expect(Math.abs(m.x) < MOUSE.halfWidth * 1.3 + margin && Math.abs(m.y) < MOUSE.halfLength + margin, `mouse ${where}`).toBe(false);
+      const p = toLocal('phone', x, y);
+      expect(Math.abs(p.x) < PHONE.width / 2 + margin && Math.abs(p.y) < PHONE.length / 2 + margin, `phone ${where}`).toBe(false);
+      const c = toLocal('businessCard', x, y);
+      const inCard = c.x > Math.min(...card.map((q) => q.x)) - margin && c.x < Math.max(...card.map((q) => q.x)) + margin && c.y > Math.min(...card.map((q) => q.y)) - margin && c.y < Math.max(...card.map((q) => q.y)) + margin;
+      expect(inCard, `businessCard ${where}`).toBe(false);
+      const s = toLocal('powerStrip', x, y);
+      expect(Math.abs(s.x) < POWER_STRIP.strip.length / 2 + 0.6 && Math.abs(s.y) < POWER_STRIP.strip.width / 2 + 0.3, `powerStrip ${where}`).toBe(false);
+    }
+  });
+
+  it('메인 카메라 화면 안에 보인다', async () => {
+    const { PerspectiveCamera, Vector3: V } = await import('three');
+    const { POSE } = await import('./layout');
+    const { stickyPadLayers } = await import('./graphics/deskStickyPads');
+    const { camera: c } = LAYOUT_DATA as { camera: { fovY: number; position: number[]; target: number[] } };
+    const camera = new PerspectiveCamera(c.fovY, 16 / 9, 0.1, 200);
+    camera.position.set(c.position[0], c.position[1], c.position[2]);
+    camera.lookAt(c.target[0], c.target[1], c.target[2]);
+    camera.updateMatrixWorld();
+    const floorZ = -BODY.depth * MODEL_SCALE - 0.002;
+    const top = stickyPadLayers().at(-1)!;
+    for (const corner of top.corners) {
+      const d = toDesk(corner);
+      // 책상 판 → 월드 (뿌리는 x축으로 −tiltX 돌았다)
+      const z = floorZ + top.top;
+      const world = new V(d.x, d.y * Math.cos(POSE.tiltX) + z * Math.sin(POSE.tiltX), -d.y * Math.sin(POSE.tiltX) + z * Math.cos(POSE.tiltX));
+      const ndc = world.project(camera);
+      expect(Math.abs(ndc.x), `x ${ndc.x.toFixed(2)}`).toBeLessThan(0.95);
+      expect(Math.abs(ndc.y), `y ${ndc.y.toFixed(2)}`).toBeLessThan(0.95);
+    }
   });
 });
