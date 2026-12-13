@@ -166,6 +166,31 @@ describe('책상 위 커피 머그잔', () => {
     expect(MUG.print.z).toBeGreaterThan(0.25);
     expect(MUG.print.z).toBeLessThan(0.75);
   });
+
+  it('옆면 문구는 두 줄로 쌓인 굵은 글자 덩어리로, 바깥 벽 안에 들고 손잡이에 닿지 않는다', async () => {
+    const { GLAZE, MUG, glazeV, printLayout } = await import('./graphics/deskMug');
+    const { glyphs, width, height } = printLayout();
+    expect(glyphs.map((g) => g.char).join('')).toBe(MUG.print.lines.join(''));
+    // 줄마다 바탕선이 하나, 아랫줄이 아래에 있고 글자끼리 겹치지 않는다
+    const baselines = [...new Set(glyphs.map((g) => g.baseline))];
+    expect(baselines).toHaveLength(MUG.print.lines.length);
+    expect(baselines[1]).toBeGreaterThan(baselines[0] + MUG.print.xHeight);
+    for (let i = 1; i < glyphs.length; i++) {
+      if (glyphs[i].baseline === glyphs[i - 1].baseline) {
+        expect(glyphs[i].x).toBeGreaterThan(glyphs[i - 1].x + glyphs[i - 1].width);
+      }
+    }
+    // 덩어리는 바깥 벽(유약 그림 아래 outerTop 몫) 안에 든다
+    const outerPx = GLAZE.outerTop * GLAZE.height;
+    const center = glazeV(MUG.height * MUG.print.z, false) * GLAZE.height;
+    expect(center + height / 2).toBeLessThan(outerPx);
+    expect(center - height / 2).toBeGreaterThan(0);
+    // 크게 찍되 손잡이(둘레 u 0.25) 쪽 끝은 손잡이에서 떨어져 있다
+    expect(height).toBeGreaterThan(outerPx * 0.6);
+    const half = width / 2 / GLAZE.width;
+    expect(half).toBeLessThan(0.17);
+    expect(0.25 - (MUG.print.u + half)).toBeGreaterThan(0.05);
+  });
 });
 
 describe('책상 위 필기도구', () => {

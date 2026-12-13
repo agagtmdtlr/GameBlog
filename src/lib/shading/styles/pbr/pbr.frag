@@ -19,6 +19,8 @@
 // 보풀 광택(uSheen 0보다 큼)은 천의 올 끝이 비스듬한 빛을 받아 윤곽 쪽이 부옇게 밝은 빛이다 (shading/pbr의 pbrSheen).
 // 비침(uTranslucency 0보다 큼)은 얇은 천·종이처럼 뒤에서 든 직사광이 앞으로 배어 나오는 빛이다: 바탕색 × 비침 × 빛 × 뒤에서 든 몫(-N·L).
 // 빛 가림 그림·그림자를 그대로 받으므로, 뒤가 창인 자리만 밝고 벽인 자리는 어둡다.
+// 해진 느낌(uHasWear 1)은 긁힘·손자국·올·닳음 네 채널 그림을 물체 자체 좌표(미터)에 세 축으로 깔아 읽고(트라이플래너),
+// 채널마다의 무게(uWearWeights)와 모서리(굽은 정도) 몫(uWearEdge)을 거칠기에 더한다 (음수면 반들반들해진다). 무늬·그림이 정한 거칠기 뒤에 더한다.
 
 #include <shading/color>
 #include <shading/pbr>
@@ -72,6 +74,13 @@ uniform float uScreenLightSize;
 uniform vec3 uSheen;
 uniform float uSheenRoughness;
 uniform vec3 uTranslucency;
+uniform sampler2D uWearMap;
+uniform float uHasWear;
+uniform vec4 uWearWeights;
+uniform float uWearEdge;
+uniform float uWearTile;
+uniform float uWearStrength;
+uniform float uWearUvScale;
 
 in vec3 vNormal;
 in vec3 vWorldPos;
@@ -150,6 +159,22 @@ float pbrSkyVisibility(vec3 worldPos, vec3 n) {
   return weight > 0.05 ? mix(even, sum / weight, smoothstep(0.05, 0.5, weight / count)) : even;
 }
 
+// 해진 느낌 그림을 물체 자체 좌표(미터)에 세 축으로 깔아 법선 쪽 무게로 섞는다. 축마다 자리를 어긋나게 해 같은 흔적이 겹쳐 보이지 않게 한다.
+vec4 pbrWearSample(vec3 p, vec3 n) {
+  vec3 w = pow(abs(n), vec3(4.0));
+  w /= max(w.x + w.y + w.z, 1e-5);
+  vec3 q = p / uWearTile;
+  return texture(uWearMap, q.zy + vec2(0.37, 0.11)) * w.x + texture(uWearMap, q.xz + vec2(0.73, 0.59)) * w.y + texture(uWearMap, q.xy) * w.z;
+}
+
+// 모서리 몫 (0 평평 ~ 1 둥근 모서리): 화면에서 법선이 도는 빠르기 / 자리가 옮는 빠르기 = 굽은 정도(1/반지름, 미터).
+// 반지름 약 8mm보다 둥글면 오르기 시작해 1.7mm 둘레에서 다 찬다. 면마다 법선이 끊긴 각진 모서리는 잡지 못한다.
+float pbrWearEdge(vec3 n, vec3 pos) {
+  float turn = length(fwidth(n));
+  float move = length(fwidth(pos)) * uMetersPerUnit;
+  return smoothstep(120.0, 600.0, turn / max(move, 1e-7));
+}
+
 void main() {
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorldPos);
@@ -186,6 +211,13 @@ void main() {
     base *= tone;
     // 무늬의 요철 높이는 미터라서 월드 단위로 바꿔 넘긴다.
     n = surfaceBump(n, vWorldPos, height, bump / uMetersPerUnit);
+  }
+  if (uHasWear > 0.5) {
+    // 움직이는 천처럼 정점이 옮겨 다니는 메시는 uv로 읽어 흔적이 천에 붙어 다니게 한다 (uWearUvScale 0보다 큼).
+    vec4 wear = uWearUvScale > 0.0 ? texture(uWearMap, vUv * uWearUvScale) : pbrWearSample(vLocalPos * uMetersPerUnit, normalize(vLocalNormal));
+    // 모서리 닳음은 닳은 자리·긁힘과 겹친 곳에서 더 세어 고르게 띠지 않는다.
+    float edge = pbrWearEdge(geometryNormal, vWorldPos) * clamp(0.45 + wear.a + wear.r, 0.0, 1.0);
+    roughness = clamp(roughness + (dot(uWearWeights, wear) + uWearEdge * edge) * uWearStrength, 0.04, 1.0);
   }
   vec3 l = normalize(uLightDir);
   vec3 lightColor = uLightColor;

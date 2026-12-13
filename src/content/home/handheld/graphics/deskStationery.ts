@@ -22,6 +22,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wear } from './wear';
 
 /**
  * 책상 위 필기도구 (2026-12-13 사용자 요청: 연필·펜·지우개 같은 필기도구와 연필꽂이를 책상 위에).
@@ -390,6 +391,7 @@ function stationeryMaterial(): ShaderMaterial {
     metersPerUnit: 0.09,
     map,
     metalRoughMap,
+    wear: wear('stationery'),
     envMap: ENVIRONMENT.map,
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: roomLight,

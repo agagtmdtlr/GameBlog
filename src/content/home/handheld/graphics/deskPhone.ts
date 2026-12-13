@@ -18,6 +18,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wear } from './wear';
 
 /**
  * 머그잔 옆에 화면이 위로 보이게 눕혀 둔 스마트폰 (2026-12-13 사용자 요청: 스마트폰을 만들어 머그잔 옆에, 화면부가 보이게 눕혀서).
@@ -342,6 +343,7 @@ export function createDeskPhone(): DeskPhone {
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: SURFACE_KINDS.plastic,
+    wear: wear('plasticMatte'),
     metersPerUnit: 0.09,
     envMap: ENVIRONMENT.map,
     envMaxLod: ENVIRONMENT.maxLod,

@@ -1,4 +1,4 @@
-import { FrontSide, GLSL3, Matrix4, ShaderMaterial, Vector3, type Side, type Texture } from 'three';
+import { FrontSide, GLSL3, Matrix4, ShaderMaterial, Vector3, Vector4, type Side, type Texture } from 'three';
 import type { PbrLook } from '../../materialPresets';
 import { resolveShading } from '../../chunks';
 import { floatUniform, vec3Uniform, type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
@@ -33,6 +33,8 @@ export const PBR_DEFAULTS = {
   sheen: [0, 0, 0] as const,
   sheenRoughness: 0.5,
   translucency: [0, 0, 0] as const,
+  wearTile: 0.15,
+  wearStrength: 1,
 };
 
 /** 둘레 빛 가림(`PbrOptions.occlusion`)이 받는 가장 많은 방향 수 (셰이더의 행렬 배열 길이) */
@@ -118,7 +120,32 @@ export interface PbrOptions {
    * 직사광의 빛 가림 그림·그림자를 그대로 받는다. 양면(`DoubleSide`) 판에 쓴다. 기본 0(없음)
    */
   translucency?: Vec3Input;
+  /** 해진 느낌 거칠기 (긁힘·손자국·올·닳음 그림과 모서리 닳음, `createWearTexture`). 기본 없음 */
+  wear?: PbrWear;
   side?: Side;
+}
+
+/**
+ * 해진 느낌 거칠기 (`PbrOptions.wear`, docs/lib/shading.md "해진 느낌"). 그림(`createWearTexture`)의 네 채널
+ * (긁힘, 손자국, 올·섬유, 닳음)을 물체 자체 좌표(미터)에 세 축으로 깔아 읽고, 채널마다 무게를 곱해 거칠기에 더한다.
+ * 음수 무게는 그 흔적이 있는 곳을 반들반들하게 한다 (손때 묻어 번들거리는 무광 플라스틱·천).
+ */
+export interface PbrWear {
+  /** 해진 느낌 그림 (`createWearTexture`, 반복·선형). 공유 uniform이면 나중에 넣어도 된다 */
+  readonly map: Texture | SharedUniform<Texture | null>;
+  /** 채널(긁힘, 손자국, 올, 닳음)마다 거칠기에 더하는 몫. 흔적이 가장 센 곳(1)에서의 값이다 */
+  readonly weights: readonly [number, number, number, number];
+  /** 둥근 모서리에서 거칠기에 더하는 몫 (음수면 모서리가 닳아 반들거린다). 기본 0 */
+  readonly edge?: number;
+  /** 그림 한 장이 덮는 크기 (미터). 작을수록 흔적이 잘다. 기본 0.15 */
+  readonly tile?: number;
+  /**
+   * 0보다 크면 물체 자리 대신 메시 `uv` × 이 값으로 그림을 읽는다 (`tile`은 쓰지 않는다). 정점이 매 프레임 옮겨 가는 천처럼
+   * 자리로 읽으면 흔적이 미끄러져 보이는 메시에 쓴다. 기본 0(물체 자리로 세 축)
+   */
+  readonly uvScale?: number;
+  /** 전체 세기 (0 끔 ~ 1 그대로 ~ 2). 공유 uniform으로 넘기면 여러 재질이 함께 따른다. 기본 1 */
+  readonly strength?: FloatInput;
 }
 
 /**
@@ -241,6 +268,13 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uSheen: vec3Uniform(options.sheen ?? d.sheen),
       uSheenRoughness: floatUniform(options.sheenRoughness ?? d.sheenRoughness),
       uTranslucency: vec3Uniform(options.translucency ?? d.translucency),
+      uWearMap: textureUniform(options.wear?.map),
+      uHasWear: { value: options.wear ? 1 : 0 },
+      uWearWeights: { value: new Vector4(...(options.wear?.weights ?? [0, 0, 0, 0])) },
+      uWearEdge: { value: options.wear?.edge ?? 0 },
+      uWearTile: { value: options.wear?.tile ?? d.wearTile },
+      uWearStrength: floatUniform(options.wear?.strength ?? d.wearStrength),
+      uWearUvScale: { value: options.wear?.uvScale ?? 0 },
     },
   });
 }

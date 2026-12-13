@@ -6,6 +6,7 @@ import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor } from './wear';
 import { paintDeskMatArt } from './deskMatArt';
 
 /**
@@ -96,6 +97,7 @@ function material(options: { color?: number; gain?: number; map?: CanvasTexture;
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: options.surface,
+    wear: wearFor(options.surface),
     metersPerUnit: 0.09,
     map: options.map,
     envMap: ENVIRONMENT.map,

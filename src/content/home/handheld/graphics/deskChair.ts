@@ -34,11 +34,11 @@ export function createDeskChair(): DeskChair {
   const { seat, back, base } = CHAIR;
   // 앞을 보는 면이 창빛을 받지 않아 책상 몸통과 같은 배율로 방 빛을 받는다
   const lit = { boost: DESK.bodyBoost, fill: DESK.fillBoost };
-  const ivory = finish({ color: DESK_COLORS.ivory, roughness: 0.4, surface: SURFACE_KINDS.plastic, ...lit });
+  const ivory = finish({ color: DESK_COLORS.ivory, roughness: 0.4, surface: SURFACE_KINDS.plastic, wear: 'painted', ...lit });
   const pvc = finish({ color: DESK_COLORS.pvc, roughness: 0.32, surface: SURFACE_KINDS.glossyPlastic, ...lit });
   const fabric = finish({ map: textureOf(drawSpeckle(CHAIR.fabric, 0.12, 0.25, 113)), roughness: 0.95, surface: SURFACE_KINDS.fabric, ...lit });
   const dark = finish({ color: CHAIR.dark, roughness: 0.45, surface: SURFACE_KINDS.glossyPlastic, ...lit });
-  const steel = finish({ color: CHAIR.steel, roughness: 0.3, ...lit });
+  const steel = finish({ color: CHAIR.steel, roughness: 0.3, wear: 'metal', ...lit });
 
   const parts = new Parts();
   const group = parts.group;

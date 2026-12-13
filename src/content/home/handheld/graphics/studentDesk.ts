@@ -17,6 +17,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor, type WearKind } from './wear';
 
 /**
  * 90년대 학생 책상 (2026-12-13 사용자 요청: 레트로 샘플 시트에서 5번을 골랐다. 전에는 화면을 덮는 호두나무 판 한 장).
@@ -213,6 +214,8 @@ export interface FinishOptions {
   readonly metallic?: number;
   /** 그림 알파가 이보다 작은 곳은 그리지 않는다 (0이면 끔. 세계 지도 포스터의 찢어진 가장자리) */
   readonly alphaTest?: number;
+  /** 해진 느낌 묶음 (`wear.ts`). 없으면 표면 무늬로 고르고, 무늬도 없으면 넣지 않는다 */
+  readonly wear?: WearKind;
 }
 
 export function finish(o: FinishOptions): Material {
@@ -221,6 +224,7 @@ export function finish(o: FinishOptions): Material {
     roughness: o.roughness,
     metallic: o.metallic,
     surface: o.surface ?? -1,
+    wear: wearFor(o.surface, o.wear),
     lightDir: LIGHT_DIRECTION,
     lightColor: DUSK.sunColor.map((v) => v * o.boost) as [number, number, number],
     skyColor: DUSK.skyColor,
@@ -279,10 +283,10 @@ export interface StudentDesk {
 export function createStudentDesk(): StudentDesk {
   const { left, right, back, front } = DESK_EDGES;
   const { thickness: t, height, pedestal } = DESK;
-  const laminate = finish({ map: textureOf(drawLaminate()), roughness: 0.3, bump: 0.0002, boost: DESK.sunBoost });
-  const sideLaminate = finish({ map: textureOf(drawLaminate(512)), roughness: 0.3, boost: DESK.bodyBoost, fill: DESK.fillBoost });
+  const laminate = finish({ map: textureOf(drawLaminate()), roughness: 0.3, bump: 0.0002, boost: DESK.sunBoost, wear: 'laminate' });
+  const sideLaminate = finish({ map: textureOf(drawLaminate(512)), roughness: 0.3, boost: DESK.bodyBoost, fill: DESK.fillBoost, wear: 'laminate' });
   const pvc = finish({ color: DESK_COLORS.pvc, roughness: 0.32, surface: SURFACE_KINDS.glossyPlastic, boost: DESK.sunBoost, fill: DESK.fillBoost });
-  const ivory = finish({ color: DESK_COLORS.ivory, roughness: 0.4, surface: SURFACE_KINDS.plastic, boost: DESK.bodyBoost, fill: DESK.fillBoost });
+  const ivory = finish({ color: DESK_COLORS.ivory, roughness: 0.4, surface: SURFACE_KINDS.plastic, boost: DESK.bodyBoost, fill: DESK.fillBoost, wear: 'painted' });
   const knob = finish({ color: DESK_COLORS.handle, roughness: 0.25, surface: SURFACE_KINDS.glossyPlastic, boost: DESK.bodyBoost, fill: DESK.fillBoost });
 
   const parts = new Parts();

@@ -21,6 +21,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { wearFor } from './wear';
 
 /**
  * 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 자리는 배치 파일 `layout.json`의 `clock`이고(편집기에서 옮긴다),
@@ -78,6 +79,7 @@ function material(color: number, options: { surface?: number; roughness?: number
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: options.surface,
+    wear: wearFor(options.surface),
     metersPerUnit: 0.09,
     opacity: options.opacity ?? 1,
     envMap: ENVIRONMENT.map,

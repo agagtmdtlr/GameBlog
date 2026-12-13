@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { wear } from './wear';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -24,8 +25,10 @@ import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 키보드 앞에 놓인 커피 머그잔과 그 위로 오르는 김 (2026-12-13 사용자 요청: 커피를 채운 머그잔을 키보드 앞에, 김이 올라오는 효과).
- * 겨자색 유약(제목 카드 글자와 같은 계열) 바깥, 크림색 입술·안쪽의 두꺼운 도자기 머그에 블랙커피가 거의 차 있다. 손잡이는 둥근 D자.
- * 앞쪽 옆면에 크림색으로 "ai slop" 문구가 찍혀 있다 (2026-12-13 사용자 요청).
+ * 아이보리 밀크글라스 같은 두꺼운 머그(바깥 아이보리, 입술·안쪽은 조금 더 밝은 크림색)에 블랙커피가 거의 차 있다. 손잡이는 둥근 D자.
+ * 앞쪽 옆면에 굵은 70년대풍 기하 소문자로 "ai" / "slop" 두 줄을 크게 쌓아 검게 찍었다
+ * (2026-12-13 사용자 요청: "ai slop" 문구, 이어서 참고 사진처럼 디자인해 잘 보이게, 필요하면 아이보리로).
+ * 글자는 글꼴이 아니라 캔버스에 원호·막대로 직접 그린다 (어느 기기에서나 같은 모양).
  * 리소스 없음, 상표 없음.
  *
  * 김은 판 한 장(그리기 호출 하나)이다: 책상 면 법선을 축으로 늘 카메라 쪽을 보게 돌고(원통 빌보드), 셰이더가 시간으로 흐르는 노이즈를
@@ -45,12 +48,24 @@ export const MUG = {
   /** 손잡이: 고리 반지름, 굵기, 납작한 몫(옆에서 본 두께 / 굵기), 고리 가운데 높이 */
   handle: { radius: 0.27, tube: 0.07, flatten: 0.6, z: 0.55 },
   /**
-   * 옆면 문구 (2026-12-13 사용자 요청: 머그 벽에 "ai slop"이라는 유머 문구가 새겨져 있게). 유약 위에 크림색 글자로 찍는다.
-   * `u`는 둘레 자리(0이 돌림 0일 때 앞(−y), 0.25가 손잡이 쪽), `z`는 글자 가운데 높이(머그 높이에 대한 몫), `size`는 글자 높이(px, 유약 그림 기준).
+   * 옆면 문구 (2026-12-13 사용자 요청: 머그 벽에 "ai slop" 유머 문구, 참고 사진처럼 굵은 글자를 두 줄로 쌓아 잘 보이게).
+   * `lines`는 위에서부터 줄, 줄은 왼쪽 맞춤이다. `u`는 글자 덩어리 가운데의 둘레 자리(0이 돌림 0일 때 앞(−y), 0.25가 손잡이 쪽),
+   * `z`는 덩어리 가운데 높이(머그 높이에 대한 몫), `xHeight`는 소문자 몸 높이(px, 유약 그림 기준).
+   * 획 굵기·올림·내림·자간·줄 사이는 `xHeight`에 대한 몫이다.
    */
-  print: { text: 'ai slop', u: 0.03, z: 0.5, size: 92 },
-  /** sRGB 색: 바깥 유약, 입술·안쪽, 커피 가운데·가장자리 */
-  colors: { glaze: 0xd6a03c, inside: 0xf0e7d3, coffee: 0x2b170c, coffeeEdge: 0x6a4223 },
+  print: {
+    lines: ['ai', 'slop'],
+    u: 0.03,
+    z: 0.5,
+    xHeight: 86,
+    stroke: 0.3,
+    ascender: 0.42,
+    descender: 0.38,
+    tracking: 0.08,
+    lineGap: 0.12,
+  },
+  /** sRGB 색: 바깥 유약(아이보리), 입술·안쪽, 문구 잉크, 커피 가운데·가장자리 */
+  colors: { glaze: 0xefe6d2, inside: 0xf6f0e3, ink: 0x1e1915, coffee: 0x2b170c, coffeeEdge: 0x6a4223 },
   /** 유약 거칠기 (반들반들), 커피 거칠기 */
   roughness: 0.22,
   coffeeRoughness: 0.08,
@@ -89,6 +104,7 @@ function material(options: { color?: number; map?: CanvasTexture; roughness: num
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     surface: SURFACE_KINDS.glossyPlastic,
+    wear: wear('ceramic'),
     metersPerUnit: 0.09,
     map: options.map ?? null,
     envMap: ENVIRONMENT.map,
@@ -111,7 +127,106 @@ export function glazeV(z: number, inside: boolean): number {
   return inside ? GLAZE.inside : (GLAZE.outerTop * Math.min(Math.max(z, 0), MUG.height)) / MUG.height;
 }
 
-/** 유약 그림: 겨자색 바탕에 옆면 문구를 크림색으로 찍고, 맨 위 띠는 입술·안쪽 크림색이다 */
+/** 문구 글자 하나의 자리 (덩어리 왼쪽 위가 0, y는 아래로, px) */
+export interface PrintGlyph {
+  readonly char: string;
+  /** 글자 왼쪽 끝 */
+  readonly x: number;
+  /** 줄 바탕선 */
+  readonly baseline: number;
+  readonly width: number;
+}
+
+/** 소문자 너비 (`xHeight`에 대한 몫). 그릴 수 있는 글자만 있다 */
+const GLYPH_WIDTH: Record<string, (x: number, stroke: number) => number> = {
+  a: (x) => x,
+  o: (x) => x,
+  p: (x) => x,
+  s: (x) => x * 0.86,
+  l: (_, w) => w,
+  i: (_, w) => w,
+};
+
+/**
+ * 문구 덩어리의 글자 자리와 크기. 줄은 왼쪽 맞춤, 아랫줄의 올림(l)이 윗줄 바탕선 아래 `lineGap`만큼 떨어지게 쌓는다.
+ * DOM 없이 계산만 한다 (테스트).
+ */
+export function printLayout(): { glyphs: PrintGlyph[]; width: number; height: number } {
+  const { lines, xHeight: X, stroke, ascender, descender, tracking, lineGap } = MUG.print;
+  const w = X * stroke;
+  const asc = X * ascender;
+  const glyphs: PrintGlyph[] = [];
+  let width = 0;
+  let baseline = asc + X;
+  lines.forEach((line, row) => {
+    if (row > 0) baseline += X * lineGap + asc + X;
+    let x = 0;
+    for (const char of line) {
+      const glyphWidth = GLYPH_WIDTH[char](X, w);
+      glyphs.push({ char, x, baseline, width: glyphWidth });
+      x += glyphWidth + X * tracking;
+    }
+    width = Math.max(width, x - X * tracking);
+  });
+  return { glyphs, width, height: baseline + X * descender };
+}
+
+/** 굵은 기하 소문자 하나를 원호·막대 획으로 그린다 (끝은 잘린 듯 평평) */
+function drawGlyph(ctx: CanvasRenderingContext2D, glyph: PrintGlyph, ox: number, oy: number): void {
+  const { xHeight: X, stroke, ascender, descender } = MUG.print;
+  const w = X * stroke;
+  const left = ox + glyph.x;
+  const base = oy + glyph.baseline;
+  const top = base - X;
+  const bowl = (cx: number) => {
+    ctx.beginPath();
+    ctx.arc(cx, base - X / 2, (X - w) / 2, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  const stem = (x: number, from: number, to: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x, from);
+    ctx.lineTo(x, to);
+    ctx.stroke();
+  };
+  switch (glyph.char) {
+    case 'o':
+      bowl(left + X / 2);
+      break;
+    case 'a':
+      bowl(left + X / 2);
+      stem(left + X - w / 2, top, base);
+      break;
+    case 'p':
+      bowl(left + X / 2);
+      stem(left + w / 2, top, base + X * descender);
+      break;
+    case 'l':
+      stem(left + w / 2, top - X * ascender, base);
+      break;
+    case 'i': {
+      stem(left + w / 2, top, base);
+      // 점은 올림 맨 위에 둥글게
+      ctx.beginPath();
+      ctx.arc(left + w / 2, top - X * ascender + w / 2, w / 2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 's': {
+      // 위아래로 쌓인 두 반타원: 위는 오른쪽 위 끝에서 왼쪽으로 돌아 가운데까지, 아래는 가운데에서 오른쪽으로 돌아 왼쪽 아래 끝까지
+      const rx = (glyph.width - w) / 2;
+      const ry = (X - w) / 4;
+      const cx = left + glyph.width / 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, top + w / 2 + ry, rx, ry, 0, -Math.PI / 5, Math.PI / 2, true);
+      ctx.ellipse(cx, top + w / 2 + ry * 3, rx, ry, 0, -Math.PI / 2, (Math.PI * 4) / 5, false);
+      ctx.stroke();
+      break;
+    }
+  }
+}
+
+/** 유약 그림: 아이보리 바탕에 옆면 문구를 검게 찍고, 맨 위 띠는 입술·안쪽 크림색이다 */
 function glazeTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = GLAZE.width;
@@ -125,14 +240,18 @@ function glazeTexture(): CanvasTexture {
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = hex(MUG.colors.inside);
     ctx.fillRect(0, 0, W, H * (1 - GLAZE.creamFrom));
-    // 옆면 문구: 둘레 이음매(u 0 = 1)에 걸칠 수 있어 한 바퀴 옆에도 한 번 더 찍는다
-    const { text, u, z, size } = MUG.print;
-    ctx.font = `800 ${size}px "Arial Rounded MT Bold", "Trebuchet MS", "Helvetica Neue", system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = hex(MUG.colors.inside);
-    const y = H * (1 - glazeV(MUG.height * z, false));
-    for (const x of [u * W - W, u * W, u * W + W]) ctx.fillText(text, x, y);
+    // 옆면 문구: 덩어리 가운데를 (u, z)에. 둘레 이음매(u 0 = 1)에 걸칠 수 있어 한 바퀴 양옆에도 한 번 더 찍는다
+    const { u, z, xHeight, stroke } = MUG.print;
+    const layout = printLayout();
+    const cy = H * (1 - glazeV(MUG.height * z, false));
+    ctx.fillStyle = ctx.strokeStyle = hex(MUG.colors.ink);
+    ctx.lineWidth = xHeight * stroke;
+    ctx.lineCap = 'butt';
+    for (const shift of [-W, 0, W]) {
+      const ox = u * W + shift - layout.width / 2;
+      const oy = cy - layout.height / 2;
+      for (const glyph of layout.glyphs) drawGlyph(ctx, glyph, ox, oy);
+    }
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
