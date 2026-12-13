@@ -53,6 +53,7 @@
 | 구체 들판 | `content/spheres/`, `?content=holo`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
 | Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라 | [content/sponza.md](content/sponza.md) |
 | 초원의 기차 | `content/train/`, `?content=train`, 고정 카메라, 상자 기차, 언덕 지형 | [content/train.md](content/train.md) |
+| 거인의 손 | `content/giant-hand/`, 큐브 배치, 원화 구도, 고정 카메라, 원화 픽셀 좌표 | [content/giantHand.md](content/giantHand.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 되살리기 | [content/removed.md](content/removed.md) |
 
 ## 결정 번호
