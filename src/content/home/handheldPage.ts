@@ -1,7 +1,7 @@
 import { type LinkedContent, type LinkPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from '../../lib/linkMap';
 import { createRansomCanvas } from '../../lib/ransomText';
 import { storageKey } from '../../lib/storage/namespace';
-import { BootCover, NOISE_FRAME_MS, bootTarget, easeProgress, takeBootCover } from './bootCover';
+import { BOOT_TICK_MS, BootCover, StaticVeil, bootTarget, easeProgress, takeBootCover, type Curtain } from './bootCover';
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
@@ -194,13 +194,15 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   let disposed = false;
   /** 콘텐츠 틀이 화면을 덮은 동안 (`suspend`~`resume`): 그리기·영상·입력을 멈춘다. */
   let suspended = false;
-  // 로딩 화면 (2026-12-06 사용자 요청): 3D 모델과 지금 콘텐츠 미리 보기가 준비될 때까지 신호 없는 TV처럼 페이지 전체를
-  // 화이트 노이즈로 덮고 가운데에 LOADING과 진행 막대를 띄운다. 다 되면 신호가 잡히며 노이즈가 걷히고 밑의 3D 장면이 나온다
-  // (`staticScreen.ts`). 카메라는 처음부터 지금 구도에 있다.
+  // 로딩 화면 (2026-12-13 사용자 요청: 노을 표지): 3D 모델, 지금 콘텐츠 미리 보기, 제목 글꼴이 준비될 때까지 노을 하늘에
+  // 블로그 제목과 진행 줄을 띄운 표지로 페이지 전체를 덮는다. 다 되면 표지가 걷히고 밑의 3D 장면이 나온다 (`bootCover.ts`).
+  // 카메라는 처음부터 지금 구도에 있다.
   let booting = true;
-  // 노이즈 덮개: `main.ts`가 실행 틀을 받기 전에 먼저 띄운 것을 이어받는다 (`bootCover.ts`).
+  // 로딩 화면: `main.ts`가 실행 틀을 받기 전에 먼저 띄운 것을 이어받는다.
   const cover = takeBootCover() ?? new BootCover();
-  const staticCanvas = cover.canvas;
+  /** 지금 페이지를 덮은 막: 첫 로딩은 노을 표지, 콘텐츠에서 돌아올 때는 노이즈(`veil`) */
+  let curtain: Curtain = cover;
+  let veil: StaticVeil | null = null;
   const bootStart = cover.start;
   let bootTimer = 0;
   /** 막대가 다 찬 때 */
@@ -210,7 +212,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   let signalTimer = 0;
   let viewSettled = false;
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const paintStatic = (now: number, coverage?: number) => cover.paint(now, coverage);
+  const paintCurtain = (now: number, coverage?: number) => curtain.paint(now, coverage);
 
   const setPixel = (mask: Uint8Array, x: number, y: number, dark: boolean) => {
     if (x >= 0 && x < LCD_WIDTH && y >= 0 && y < LCD_HEIGHT) mask[y * LCD_WIDTH + x] = dark ? 1 : 0;
@@ -351,12 +353,12 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     }
   };
 
-  /** 로딩 중 한 번 (타이머와 준비가 하나 끝날 때마다): 노이즈를 새로 뿌리고 막대를 목표 쪽으로 채운다. 다 차면 잠깐 머문 뒤 신호를 잡는다. */
+  /** 로딩 중 한 번 (타이머와 준비가 하나 끝날 때마다): 진행 줄을 목표 쪽으로 채운다. 다 차면 잠깐 머문 뒤 표지를 걷는다. */
   function bootStep(): void {
     if (disposed || !booting || signalStart) return;
     const now = performance.now();
     const pictureReady = count === 0 || masks.has(index);
-    const target = bootTarget(viewSettled, pictureReady, now - bootStart);
+    const target = bootTarget(viewSettled, pictureReady, cover.fontsReady, now - bootStart);
     cover.shown = easeProgress(cover.shown, target);
     if (target >= 1 && cover.shown >= 0.999) {
       cover.shown = 1;
@@ -366,10 +368,10 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         return;
       }
     }
-    paintStatic(now);
+    paintCurtain(now);
   }
 
-  /** 신호가 잡힌다: 장면은 제자리에 둔 채 노이즈가 알갱이째 성글어져 걷힌다 (움직임 줄이기면 바로 장면). */
+  /** 막을 걷기 시작한다: 장면은 제자리에 둔 채 표지(돌아올 때는 노이즈)가 걷힌다 (움직임 줄이기면 바로 장면). */
   function startSignal(now: number): void {
     window.clearInterval(bootTimer);
     view?.setPaused(suspended);
@@ -378,12 +380,11 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
       return;
     }
     signalStart = now;
-    staticCanvas.style.background = 'transparent';
     // 프레임이 넘어가지 않는 기기에서도 덮개는 반드시 걷는다.
     signalTimer = window.setTimeout(endSignal, SIGNAL_MS + 400);
   }
 
-  /** 신호가 잡히는 중이면 한 프레임: 노이즈를 걷는다 */
+  /** 걷는 중이면 한 프레임: 막을 그만큼 걷는다 */
   function stepSignal(time: number): void {
     if (disposed || !signalStart) return;
     const t = (time - signalStart) / SIGNAL_MS;
@@ -391,16 +392,16 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
       endSignal();
       return;
     }
-    paintStatic(time, signalCoverage(t));
+    paintCurtain(time, signalCoverage(t));
   }
 
-  /** 장면이 자리 잡았다: 덮개를 걷고 입력을 받는다. */
+  /** 장면이 자리 잡았다: 막을 치우고 입력을 받는다. */
   function endSignal(): void {
     if (!booting) return;
     signalStart = 0;
     booting = false;
     window.clearTimeout(signalTimer);
-    staticCanvas.remove();
+    curtain.remove();
   }
 
   const goTo = (next: number) => {
@@ -489,11 +490,11 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   stage.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
 
-  // 로딩이 끝날 때까지 페이지 전체를 노이즈 덮개로 가린다.
-  paintStatic(bootStart);
-  bootTimer = window.setInterval(bootStep, NOISE_FRAME_MS);
+  // 로딩이 끝날 때까지 페이지 전체를 로딩 화면으로 가린다.
+  paintCurtain(bootStart);
+  bootTimer = window.setInterval(bootStep, BOOT_TICK_MS);
 
-  root.replaceChildren(stage, staticCanvas);
+  root.replaceChildren(stage, cover.element);
   root.hidden = false;
   updateLink();
   prepare(index);
@@ -562,10 +563,10 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
       return;
     }
     booting = true;
-    cover.shown = 1;
+    curtain = veil ??= new StaticVeil();
     const now = performance.now();
-    root.append(staticCanvas);
-    paintStatic(now, signalCoverage(0));
+    root.append(curtain.element);
+    paintCurtain(now, signalCoverage(0));
     startSignal(now);
   };
 
@@ -575,6 +576,8 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     window.clearInterval(videoTimer);
     window.clearInterval(bootTimer);
     window.clearTimeout(signalTimer);
+    cover.remove();
+    veil?.remove();
     lcdDirty = false;
     view?.dispose();
     view = null;

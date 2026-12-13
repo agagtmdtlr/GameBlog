@@ -2,7 +2,7 @@
 
 사이트 첫 화면인 진입 콘텐츠 `home`(`src/content/home/`)과, 모든 콘텐츠 작업이 함께 쓰는 콘텐츠 목록·미리 보기 절차를 다룬다.
 
-- **기준:** main `e391414` (2026-12-11)
+- **기준:** main `bf595aa` (2026-12-13)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
 
 보기는 해 질 녘 방(벽으로 감싸고 왼쪽 벽에 창) 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md))이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 수치는 코드 상수와 튜닝이 기준이다.
@@ -11,7 +11,7 @@
 
 ```
 / (?content= 없음)
- └ main.ts: 노이즈 덮개를 먼저 띄운다 (bootCover.ts)
+ └ main.ts: 노을 표지 로딩 화면을 먼저 띄운다 (bootCover.ts)
  └ 실행 틀이 등록부에서 콘텐츠 home만 받아 연다 (씬 코드는 받지 않는다)
     └ handheldPage.ts: 목록·액정·입력. 3D 장면(handheld/graphics/)은 따로 받아 실행 틀의 렌더러로 그린다
  ├ open.content → ?content=<id>: 콘텐츠 틀(iframe)에 띄운다
@@ -32,13 +32,13 @@
 | `index.ts`, `handheldPage.ts` | 콘텐츠 정의 / 목록 순서, 미리 보기 불러오기, 액정, 로딩 진행, 입력, 접근성 링크, 4:3 틀 |
 | `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
-| `bootCover.ts`, `staticScreen.ts` | 로딩 덮개 |
+| `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 three.js 없이) |
 | `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세 ([sceneObjects.md](../lib/sceneObjects.md)) |
 | `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `post`와 패스 값 |
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
-| `handheld/graphics/deskRoom.ts`, `duskRoom.ts`, `windowLight.ts`, `screenLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽·창·커튼·창밖 하늘), 노을 빛·환경 맵·하늘 그림, 창 모양·방 치수·창빛 가림 그림, 모니터 화면 빛, 그림자 깊이 그림, 먼지, 스크린 패스 |
+| `handheld/graphics/deskRoom.ts`, `duskRoom.ts`, `windowLight.ts`, `screenLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽·창·커튼·창밖 하늘), 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림, 모니터 화면 빛, 그림자 깊이 그림, 먼지, 스크린 패스 |
 | 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
@@ -84,9 +84,9 @@
 - **목록:** 오른쪽 모니터에 지금, 왼쪽 모니터에 다음 콘텐츠, 게임기 액정에 지금 콘텐츠. 보던 번호는 `sessionStorage`의 `gameblog.handheldIndex`.
 - **입력:** 3D를 레이캐스트로 누른다. 십자 ←↑·B 이전, →↓ 다음, SELECT 처음, A·START·화면 열기(모니터 버튼도 같다). 화면 좌우 밀기, 화살표·Home·End·Enter, 휠. 보이지 않는 링크·버튼(`.handheld-a11y`)이 스크린 리더와 Tab을 받는다.
 - **4:3 틀:** PC 화면 전용(2026-12-12)이고 늘 4:3 틀(`.handheld-frame`)에 그린다. 다른 비율은 둘레가 어두운 띠다 (좁고 긴 창이면 위아래). 배치는 1024 × 768 같은 4:3에서 본다.
-- **방 (`deskRoom.ts`, 2026-12-13 사용자 요청):** 책상을 뒤·왼쪽·오른쪽·앞 벽, 천장, 바닥이 감싼다. 왼쪽 벽에 창(창틀·가운데 창살·창턱)이 있고 커튼을 반쯤 쳤다(앞 자락이 창 앞쪽을 가리고 뒤 자락은 모아 둠). 창밖은 빛을 받지 않는 노을 하늘 판(`drawSunsetSky`: 그러데이션, 해 번짐, 지붕 실루엣 세 줄)이다. 치수는 `windowLight.ts`의 `ROOM`·`WINDOW`(판 좌표)에 모으고 방·창빛·환경 맵·그림자 범위가 함께 쓴다. 방은 고르지 않고 그림자를 드리우지 않는다.
+- **방 (`deskRoom.ts`, 2026-12-13 사용자 요청):** 책상을 뒤·왼쪽·오른쪽·앞 벽, 천장, 바닥이 감싼다. 왼쪽 벽에 창(창틀·가운데 창살·창턱)이 있고 커튼을 반쯤 쳤다(앞 자락이 창 앞쪽을 가리고 뒤 자락은 모아 둠). 창밖은 빛을 받지 않는 노을 하늘 판(`sunsetSky.ts`의 `drawSunsetSky`: 그러데이션, 해 번짐, 지붕 실루엣 세 줄)이다. 로딩 화면도 같은 그림을 쓴다. 치수는 `windowLight.ts`의 `ROOM`·`WINDOW`(판 좌표)에 모으고 방·창빛·환경 맵·그림자 범위가 함께 쓴다. 방은 고르지 않고 그림자를 드리우지 않는다.
 - **빛 (2026-12-13 사용자 결정: 해 질 녘, 노을과 모니터 화면 빛이 비슷한 몫):** 해(`SUN_ON_DESK`, 판 좌표 왼쪽 앞에서 약 22°)가 노을빛(`DUSK.sunColor`)으로 창을 지나 책상을 오른쪽 뒤로 가로질러 뒤 벽에 닿는다. 창빛 가림 그림(`windowLightMask`)은 창 구멍·창살·커튼(빛 `transmit` 몫만 비침)을 창 면에 그린 것이고, 받는 점을 해 쪽으로 거슬러 창 면에 닿은 자리로 읽는다. 방은 같은 방 상자로 찍은 따뜻한 환경 맵이다. 재질은 공용 PBR([shading.md](../lib/shading.md)). `sunShadow.ts`가 `castShadow` 메시를 깊이 그림(2048²)에 그릴 때마다 다시 그리고, PBR 재질이 `shadow: SUN_SHADOW`로 읽는다. 범위는 `fitSunShadow`가 보이는 책상 면과 방 벽에 맞추고, 깊이 범위는 방 전체를 덮는다.
-- **제목 카드 (2026-12-13 사용자 요청):** 로파이 영상 표지처럼 화면 위쪽에 블로그 제목(Fraunces, 겨자색)과 손글씨 부제 `golden hour`(Caveat)를 얹는다 (`titleCardImage.ts`, [titleCard.md](../lib/titleCard.md)). 자리·크기·불투명도는 튜닝 `titleCard`.
+- **제목 카드 (2026-12-13 사용자 요청):** 로파이 영상 표지처럼 화면 위쪽에 블로그 제목(Fraunces, 겨자색)과 손글씨 부제 `golden hour`(Caveat)를 얹는다 (`titleCardImage.ts`, 글·글꼴은 `titleCardStyle.ts`, [titleCard.md](../lib/titleCard.md)). 자리·크기·불투명도는 튜닝 `titleCard`.
 - **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, lightShafts, titleCard]`, [screenPass.md](../lib/screenPass.md)). 피사계 심도는 2026-12-12에 사용자 요청으로 뺐다. 편집기에서 순서에 `depthOfField`를 다시 넣으면 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 두며, 시계 숫자 창은 늘 선명하다(`keepSharp`).
 - **먼지:** 4000알이 빛줄기 안에서만 반짝인다. 상자는 화면 크기가 바뀔 때 `fit`이 메인 카메라 시야 중 초점(모니터) 깊이 구간을 덮게 맞춘다 (2026-12-12). 움직임 줄이기가 아니면 늘 다시 그린다.
 
@@ -97,11 +97,15 @@
 
 ## 로딩 화면
 
-열 때마다 신호 없는 TV처럼 페이지 전체를 흑백 노이즈로 덮고, 가운데에 `LOADING`과 진행 막대가 알갱이째 비친다 (`staticScreen.ts`).
+열 때마다 로파이 표지 같은 노을 화면으로 페이지 전체를 덮는다 (`bootCover.ts`의 `BootCover`, 2026-12-13 사용자 요청: 메인 페이지 테마에 맞춤). 2026-12-06~12-13에는 신호 없는 TV 노이즈였다.
 
-- 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다.
-- 진행은 3D 0.5, 지금 그림 0.4, 최소 시간(1.2초) 0.1 몫(`bootTarget`). 다 차면 0.95초 동안 노이즈가 성글어지며 장면이 드러난다. 움직임 줄이기면 바로 걷는다. 끝날 때까지 입력을 받지 않는다.
-- **함정:** 덮개가 가린 동안 3D는 첫 장면 한 장만 그리고 멈춘다(`setPaused`). GPU 없는 브라우저(랜딩 스크린샷의 swiftshader)는 가려진 장면을 계속 그리면 프레임이 넘어가지 않아 덮개가 남는다.
+- **모습:** 창밖과 같은 노을 하늘(`drawSunsetSky`, 반 해상도로 그려 키움)에 움직이는 필름 알갱이와 가장자리 그늘. 장면 제목 카드와 같은 자리(`bootTitleBox`: 4:3 틀 안, 튜닝 `titleCard`의 `width`·`top`·`offsetX`)·같은 그림(`drawTitleCard`)으로 블로그 제목과 `golden hour`. 아래 지붕 그늘에 가는 크림색 진행 줄과 손글씨 `loading…`. 색과 크기는 `style.css`의 `.home-boot*`.
+- **글꼴:** 로딩 화면이 제목 글꼴을 먼저 부르고 장면 제목이 같은 것을 쓴다 (`loadTitleCardFonts`가 한 번만 받는다). 글꼴이 오기 전에는 제목과 글을 숨겨 대체 글꼴이 번쩍이지 않게 한다.
+- **진행:** 3D 0.45, 지금 그림 0.35, 제목 글꼴 0.1(늦으면 3초 뒤 채움), 최소 시간(1.2초) 0.1 몫(`bootTarget`). 다 차면 0.95초 동안 진행 줄, 하늘, 제목 순으로 빠지며(`revealOpacity`) 장면이 드러난다. 제목은 밑의 장면 제목과 같은 자리라 그대로 남는 것처럼 보인다. 움직임 줄이기면 바로 걷고 알갱이도 멈춘다. 끝날 때까지 입력을 받지 않는다.
+- 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다. 그래서 `bootCover.ts`와 가져오는 것(`sunsetSky.ts`, `titleCardStyle.ts`, `lib/titleCard`, 제목 카드 `params.ts`)은 three.js를 쓰지 않는다. 첫 화면 번들에 들어간다.
+- **돌아올 때:** 콘텐츠에서 돌아오면 로딩 대신 짧은 노이즈 전환(`StaticVeil`, `staticScreen.ts`, 2026-12-08 사용자 결정)이 0.95초 동안 알갱이째 걷힌다.
+- **함정:** 장면 제목은 뒤 장면 밝기를 조금 따른다(튜닝 `sceneLight`). 그래서 걷힐 때 로딩 화면 제목과 색이 살짝 다를 수 있다. 제목 자리 튜닝을 바꾸면 로딩 화면은 저장된 `tuning.json` 값을 따른다.
+- **함정:** 로딩 화면이 가린 동안 3D는 첫 장면 한 장만 그리고 멈춘다(`setPaused`). GPU 없는 브라우저(랜딩 스크린샷의 swiftshader)는 가려진 장면을 계속 그리면 프레임이 넘어가지 않아 덮개가 남는다.
 
 ## 콘텐츠 틀
 

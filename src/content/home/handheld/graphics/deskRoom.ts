@@ -12,7 +12,8 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { createPbrMaterial } from '../../../../lib/shading';
-import { DUSK, drawSunsetSky } from './duskRoom';
+import { drawSunsetSky } from '../../sunsetSky';
+import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
 import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
