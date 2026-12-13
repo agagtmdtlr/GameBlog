@@ -10,13 +10,13 @@
       "id": "handheld",
       "kind": "handheld",
       "space": "desk",
-      "transform": [-2.6, -3.4, 0.35, 1]
+      "transform": [4.2696, -3.7251, 0.35, 1]
     },
     {
       "id": "magazine",
       "kind": "magazine",
       "space": "desk",
-      "transform": [-4.6, -2.7, 0.4, 1]
+      "transform": [-1.6879, -2.4345, 1.0721, 1]
     },
     {
       "id": "keyboard",
@@ -34,25 +34,25 @@
       "id": "discs",
       "kind": "discs",
       "space": "desk",
-      "transform": [-5.0, -2.2, 0, 1]
+      "transform": [-4.6269, -1.7467, 0, 1]
     },
     {
       "id": "earphones",
       "kind": "earphones",
       "space": "desk",
-      "transform": [-1.2, -4.0, -0.5, 1]
+      "transform": [-1.2, -4, -0.5, 1]
     },
     {
       "id": "clock",
       "kind": "clock",
       "space": "desk",
-      "transform": [7.5, -1.5, -0.35, 0.9]
+      "transform": [-1.8882, -1.9269, 0.3013, 2]
     },
     {
       "id": "glass",
       "kind": "glass",
       "space": "desk",
-      "transform": [7.15, -3.95, 0.3, 0.9]
+      "transform": [6.7947, -3.6788, 0.3, 2]
     },
     {
       "id": "deskMat",
@@ -64,7 +64,7 @@
       "id": "calendar",
       "kind": "calendar",
       "space": "desk",
-      "transform": [-6.0, 1.2, 0.35, 1]
+      "transform": [-6, 1.2, 0.35, 1]
     },
     {
       "id": "monitor",
