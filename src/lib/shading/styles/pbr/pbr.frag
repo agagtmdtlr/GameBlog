@@ -35,6 +35,7 @@ uniform float uMetallic;
 uniform float uRoughness;
 uniform vec3 uEmissive;
 uniform float uExposure;
+uniform vec3 uTone;        // 톤 매핑: 종류(0 ACES, 1 AgX), AgX 노출, AgX 채도 (PBR_TONE)
 uniform float uSurface;
 uniform float uMetersPerUnit;
 uniform float uOpacity;
@@ -284,5 +285,6 @@ void main() {
     // 미리 곱한 알파: 퍼지는 빛은 alpha만큼, 반사는 그대로 더한다 (재질의 premultipliedAlpha).
     color = (color - reflection) * alpha + reflection;
   }
-  fragColor = vec4(linearToSrgb(acesFilm(color)), alpha);
+  vec3 mapped = uTone.x > 0.5 ? agxFilm(color * uTone.y, uTone.z) : acesFilm(color);
+  fragColor = vec4(linearToSrgb(mapped), alpha);
 }

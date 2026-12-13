@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING, withoutRetro } from './tuning';
+import { watchToneMapping } from './graphics/toneMapping';
+import { PBR_TONE, TONE_MAPPINGS } from '../../../lib/shading';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
 import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
@@ -1752,5 +1754,16 @@ describe('레트로 후처리', () => {
     expect(withoutRetro(order, '')).toEqual(order);
     expect(withoutRetro(order, '?profile&retro=off')).toEqual(['ssao', 'lightShafts', 'titleCard']);
     expect(withoutRetro(order, '?retro=on')).toEqual(order);
+  });
+});
+
+describe('톤 매핑', () => {
+  it('메인 페이지는 AgX를 쓰고, 끊으면 ACES로 되돌린다', () => {
+    expect(HOME_TUNING.values.toneMapping.mapping).toBe('agx');
+    const stop = watchToneMapping();
+    expect(PBR_TONE.value.x).toBe(TONE_MAPPINGS.agx);
+    expect(PBR_TONE.value.y).toBe(HOME_TUNING.values.toneMapping.exposure);
+    stop();
+    expect(PBR_TONE.value.toArray()).toEqual([TONE_MAPPINGS.aces, 1, 1]);
   });
 });

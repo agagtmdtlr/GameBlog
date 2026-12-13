@@ -209,6 +209,37 @@ export const HOME_TUNING = defineTuning(
         leafShadow: { type: 'number', default: 0.75, min: 0, max: 1, step: 0.01, label: '잎 그림자 짙기', help: '잎·가지가 창빛을 가리는 몫 (책상·벽에 지는 잎 그림자)', group: '그림자' },
       },
     },
+    toneMapping: {
+      label: '톤 매핑',
+      files: ['../../lib/shading/chunks/color.glsl'],
+      params: {
+        mapping: {
+          type: 'select',
+          default: 'agx',
+          options: ['agx', 'aces'],
+          label: '종류',
+          help: 'PBR 재질이 밝기를 화면 값으로 누르는 곡선. agx는 밝은 노을빛이 필름처럼 하얗게 바래고, aces는 예전 곡선이다 (2026-12-13 사용자 선택: agx)',
+        },
+        exposure: {
+          type: 'number',
+          default: 1.4,
+          min: 0.25,
+          max: 4,
+          step: 0.05,
+          label: 'AgX 노출',
+          help: 'AgX 앞에 곱한다. 1.4면 중간 회색이 예전 ACES와 비슷한 밝기다',
+        },
+        saturation: {
+          type: 'number',
+          default: 1.15,
+          min: 0,
+          max: 2,
+          step: 0.01,
+          label: 'AgX 채도',
+          help: '곡선 뒤 채도 배율. AgX는 밝은 주황을 덜 짙게 내므로 조금 올렸다 (1이면 기본, 1.4가 Blender punchy)',
+        },
+      },
+    },
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
