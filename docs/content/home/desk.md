@@ -25,7 +25,7 @@
 | 디스크 무더기 | `deskDiscs.ts`, `discPile.ts` | 물리 없이 하나씩 떨어뜨려 쌓는다(`dropPile`). 잡지·게임기 위에 걸치므로 셋 중 하나를 옮기면 다시 쌓는다. 디스크 둘·케이스 넷에 실제 Wii 라벨·표지 사진(`handheld/disc-*`, `case-*`) |
 | 잡지 | `deskMagazine.ts` | 실제 잡지 표지 사진 `handheld/magazine-cover`. 마스트헤드는 블로그 제목 |
 | 탁상 시계 | `deskClock.ts`, `../clockFace.ts` | 80년대 LED 시계, 기기 시각 `HH:MM`. 0.5초마다 읽어 바뀔 때만 다시 그린다 |
-| 물컵 | `deskGlass.ts` | 투명 물컵. 시계와 따로 놓인다. 물낯에 얼음 세 조각이 뜬다. [cups.md](cups.md) |
+| 물컵 | `deskGlass.ts` | 투명 물컵. 시계와 따로, 마우스와 달력 사이에 놓인다. 물낯에 얼음 세 조각이 뜬다. [cups.md](cups.md) |
 | 커피 머그잔 | `deskMug.ts` | [cups.md](cups.md). 키보드 앞, 커피 위로 김이 오른다 |
 | 스마트폰 | `deskPhone.ts` | 아래. 머그 옆에 화면이 위로 눕혀 있고 잠금 화면에 기기 시각이 나온다 |
 | 연필꽂이, 연필, 지우개 | `deskStationery.ts` | 아래 "필기도구". 연필꽂이는 창가 왼쪽, 연필·지우개는 책상 왼쪽 앞 |
@@ -39,8 +39,8 @@
 | 라디오 위 화분 | `deskPlant.ts` | [radio.md](radio.md) "라디오 위 화분". 라디오 윗면 높이로 들어 올려 놓는다 |
 | 라디오 위 카세트테이프 | `deskCassettes.ts` | [radio.md](radio.md) "라디오 위 카세트테이프 더미". 화분 옆, 라디오 윗면 높이 |
 | 본체 위 카세트테이프 | `deskCassettes.ts` | [radio.md](radio.md) "본체 위 카세트테이프 더미". 본체 윗면, 큰 모니터 받침 오른쪽 뒤 |
-| 명함꽂이와 내 명함 | `deskBusinessCard.ts` | [businessCard.md](businessCard.md). 마우스와 달력 사이, 명함 앞면이 카메라 쪽 |
-| 포스트잇 더미 | `deskStickyPads.ts` | [stickyPads.md](stickyPads.md). 게임기와 물컵 사이 장패드 위 |
+| 명함꽂이와 내 명함 | `deskBusinessCard.ts` | [businessCard.md](businessCard.md). 마우스 오른쪽·물컵 앞, 명함 앞면이 카메라 쪽 |
+| 포스트잇 더미 | `deskStickyPads.ts` | [stickyPads.md](stickyPads.md). 게임기와 명함꽂이 사이 장패드 위 |
 | 공 모양 웹캠 | `deskWebcam.ts` | [crtMonitor.md](crtMonitor.md) "공 모양 웹캠". 왼쪽 모니터 윗면 높이로 들어 올려 놓는다 |
 | CRT 모니터 | `deskMonitor.ts` | [crtMonitor.md](crtMonitor.md) |
 | 학생 회전의자 | `deskChair.ts` | 아래. 방 바닥(놓이는 곳 `room`)에 놓인다 |
@@ -96,7 +96,7 @@
 
 ## 멀티탭·충전기
 
-책상 오른쪽 앞(물컵 오른쪽, 달력 앞)의 흰 2구 멀티탭과 꽂힌 휴대폰 충전기(`powerStrip`, 2026-12-13 사용자 요청: 보낸 사진처럼 콘센트와 충전기 장비를 만들어 배치), 리소스 없음, 상표·글자 없음.
+책상 오른쪽 앞(명함꽂이 오른쪽, 달력 앞)의 흰 2구 멀티탭과 꽂힌 휴대폰 충전기(`powerStrip`, 2026-12-13 사용자 요청: 보낸 사진처럼 콘센트와 충전기 장비를 만들어 배치), 리소스 없음, 상표·글자 없음.
 
 - **멀티탭 (`POWER_STRIP.strip`, `socket`):** 약 13.5 × 6 × 3.7cm. 아랫단 위에 조금 안으로 들어간 윗단을 얹은 두 단 몸체이고, 윗단을 뚫은 둥근 콘센트 구멍 둘(지름 약 3.6cm) 바닥에 핀 구멍 둘과 앞뒤 벽에 놋쇠 접지 집게가 있다. 몸체는 둥근 네모 판을 돌출한 것이고 구멍은 윗단 모양의 구멍(`Shape.holes`)이다.
 - **충전기 (`charger`):** −x 구멍에 꽂힌 흰 충전기. 홈이 둘린 목이 구멍 바닥에서 올라오고 둥근 머리 위로 케이블 덮개가 나온다.
