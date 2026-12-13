@@ -132,26 +132,26 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
-    // 로봇 얼굴 빛 (`graphics/deskRobot.ts`의 `ROBOT.faceLight`, 2026-12-13 사용자 요청: 로봇 얼굴 쪽을 비추는 작은 포인트 라이트).
-    robotLight: {
-      label: '로봇 얼굴 빛',
+    // 로봇 눈 빛 (`graphics/deskRobot.ts`의 `ROBOT.eyes`, 2026-12-13 사용자 요청: 얼굴 비추는 점 광원 대신 로봇 눈이 약하게 빛나게).
+    robotEyes: {
+      label: '로봇 눈 빛',
       params: {
-        intensity: {
+        glow: {
           type: 'number',
-          default: 2,
+          default: 1,
           min: 0,
-          max: 12,
+          max: 8,
           step: 0.1,
           label: '세기',
-          help: '색에 곱한다. 빛에서 9cm 떨어진 면이 받는 밝기이고 거리 제곱으로 주며, 로봇 크기로 약 28cm에서 꺼진다. 얼굴판은 빛에서 10cm쯤이라 2면 해가 든 자리 밝기(약 2)에 조금 못 미친다. 0이면 끈다',
+          help: '눈동자가 스스로 내는 빛 (색에 곱한다, 톤 매핑 전 선형 밝기). 1이면 해가 든 크림색 면과 비슷하게 은은하고, 3을 넘으면 또렷이 켜진 불처럼 보인다. 0이면 짙은 유리알이다',
           group: '빛',
         },
         color: {
           type: 'color',
-          default: [1, 0.78, 0.55],
+          default: [1, 0.55, 0.15],
           space: 'linear',
           label: '색',
-          help: '빛 색 (선형). 기본은 노을과 어울리는 따뜻한 흰빛',
+          help: '눈 빛 색 (선형). 기본은 옛날 장난감 꼬마전구 같은 호박색',
           group: '빛',
         },
       },

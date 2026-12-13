@@ -7,11 +7,11 @@ import {
   Mesh,
   NearestFilter,
   NoColorSpace,
-  Object3D,
   SphereGeometry,
   SRGBColorSpace,
   type ShaderMaterial,
   TorusGeometry,
+  Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -20,6 +20,7 @@ import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { TUNED } from '../tuning';
 import { wear } from './wear';
 import { windowLightMask } from './windowLight';
 
@@ -30,9 +31,10 @@ import { windowLightMask } from './windowLight';
  * 빨간 네모 몸통·머리, 크림색 얼굴판에 은색 테 동그란 눈과 창살 입, 가슴판에 단추 셋과 계기, 머리 위 노란 구슬 안테나,
  * 청록 다리와 팔, 짙은 발, 등에 놋쇠 태엽 열쇠. 가끔(`ROBOT.walk`) 제자리에서 뒤뚱거리며 걷고 두 팔을 함께 흔들며,
  * 그동안 등의 태엽 열쇠가 풀리며 돈다. 리소스 없음, 상표·글자 없음.
- * 얼굴은 앞에 띄운 작은 점 광원이 비춘다 (`ROBOT.faceLight`, 2026-12-13 사용자 요청).
+ * 눈동자는 은은하게 빛난다 (`ROBOT.eyes`, 튜닝 `robotEyes`).
  *
  * 몸통(다리·발 포함), 두 팔, 태엽 열쇠는 웹캠(`deskWebcam.ts`)과 같은 팔레트 그림 한 장을 쓰는 메시 셋이다 (그리기 3번 + 그림자 3번).
+ * 빛나는 두 눈동자는 따로 한 메시다 (그리기 1번, 그림자 없음).
  *
  * 단위: 실제 장난감 크기의 미터로 만들고 그룹이 `ROBOT.size`배로 키워 월드로 줄인다 (월드 1 = 9cm). 그룹 원점은 두 발 사이 바닥 가운데, x 오른쪽, y 뒤, z 위. 얼굴은 −y(앞)를 본다.
  */
@@ -69,10 +71,10 @@ export const ROBOT = {
   /** 방 빛(환경 맵)을 더 받는 배율 (웹캠과 같은 꾀) */
   roomBoost: 1.8,
   /**
-   * 얼굴을 비추는 작은 점 광원 (2026-12-13 사용자 요청). 얼굴판 가운데에서 오른쪽(메인 카메라 쪽)·앞·위로 띄운 자리(모델 미터)와 닿는 거리(모델 미터).
-   * 빛 모양은 없다. 세기·색은 튜닝 `robotLight`이고 `handheldView`가 매 프레임 `SCREEN_LIGHTS.point`에 넣는다
+   * 눈동자: 반지름, 얼굴 가운데에서 좌우 거리, 얼굴 가운데보다 위 (미터). 짙은 유리알이 스스로 은은하게 빛난다 (2026-12-13 사용자 요청:
+   * 얼굴을 비추던 점 광원을 빼고 눈이 약하게 빛나게). 빛 세기·색은 튜닝 `robotEyes`(편집기 "로봇 눈 빛")
    */
-  faceLight: { x: 0.006, forward: 0.022, up: 0.008, range: 0.07 },
+  eyes: { radius: 0.0028, x: 0.0065, up: 0.0025 },
 } as const;
 
 /** 팔레트 칸: sRGB 색, 거칠기, 금속성. 3 × 3 칸, 왼쪽 위부터 채운다 */
@@ -111,19 +113,6 @@ export function robotLevels(): { legTop: number; torsoTop: number; headBottom: n
   const headBottom = torsoTop + neck;
   const headTop = headBottom + head.height;
   return { legTop, torsoTop, headBottom, headTop, top: headTop + antenna.length + antenna.ball * 2 };
-}
-
-/** 얼굴판 가운데 (그룹 모델 미터, 크기 키우기 전). 얼굴은 −y를 본다 */
-export function robotFaceCenter(): [number, number, number] {
-  const { head } = ROBOT;
-  return [0, -head.depth / 2, robotLevels().headBottom + head.height / 2];
-}
-
-/** 얼굴 빛 자리 (그룹 모델 미터, 크기 키우기 전): 얼굴판 가운데에서 `faceLight`만큼 띄운 곳 */
-export function robotFaceLightPosition(): [number, number, number] {
-  const [x, y, z] = robotFaceCenter();
-  const { faceLight } = ROBOT;
-  return [x + faceLight.x, y - faceLight.forward, z + faceLight.up];
 }
 
 /** 바닥이 닿는 두 발 전체의 앞·뒤 끝(y)과 좌우 반폭 */
@@ -192,9 +181,8 @@ export function robotBodyGeometry(): BufferGeometry {
   parts.push(box(head.width, head.depth, head.height, 0, 0, headZ, 'red', 0.003));
   parts.push(box(0.026, 0.0012, 0.016, 0, face - 0.0004, headZ, 'cream'));
   for (const side of [-1, 1]) {
-    // 눈: 은색 테에 짙은 눈동자
+    // 눈 테: 은색 (빛나는 눈동자는 따로, `robotEyesGeometry`)
     parts.push(disc(0.0052, 0.0012, side * 0.0065, face - 0.0012, headZ + 0.0025, 'silver'));
-    parts.push(disc(0.0028, 0.0014, side * 0.0065, face - 0.0018, headZ + 0.0025, 'dark'));
     // 귀: 옆으로 누운 은색 원기둥
     const ear = new CylinderGeometry(0.0045, 0.0045, 0.004, 16).toNonIndexed();
     ear.rotateZ(Math.PI / 2);
@@ -207,6 +195,14 @@ export function robotBodyGeometry(): BufferGeometry {
   parts.push(post(0.0008, antenna.length + 0.001, 0, 0, headTop - 0.001, 'silver'));
   parts.push(ball(antenna.ball, 0, 0, headTop + antenna.length + antenna.ball * 0.9, 'yellow'));
   return merge(parts);
+}
+
+/** 눈동자 둘: 은색 테 안쪽에 조금 내민 유리알. 스스로 은은하게 빛나서 몸통과 다른 재질의 메시다 (`ROBOT.eyes`) */
+export function robotEyesGeometry(): BufferGeometry {
+  const { head, eyes } = ROBOT;
+  const headZ = robotLevels().headBottom + head.height / 2;
+  const face = -head.depth / 2;
+  return merge([-1, 1].map((side) => disc(eyes.radius, 0.0014, side * eyes.x, face - 0.0018, headZ + eyes.up, 'dark')));
 }
 
 /** 어깨 축 자리 (그룹 좌표): 두 팔이 이 높이의 x축으로 함께 돈다 */
@@ -330,14 +326,34 @@ function robotMaterial(): ShaderMaterial {
   });
 }
 
+/** 눈동자 재질: 짙은 유리알에 스스로 내는 빛(`glow`, 선형 RGB)을 더한다. `glow`는 재질의 `uEmissive`가 함께 참조한다 */
+function eyeMaterial(glow: Vector3): ShaderMaterial {
+  const material = createPbrMaterial({
+    baseColor: [0.02, 0.02, 0.025],
+    roughness: 0.15,
+    metallic: 0,
+    lightDir: LIGHT_DIRECTION,
+    lightColor: DUSK.sunColor,
+    skyColor: DUSK.skyColor,
+    groundColor: DUSK.groundColor,
+    metersPerUnit: 0.09,
+    envMap: ENVIRONMENT.map,
+    envMaxLod: ENVIRONMENT.maxLod,
+    envIntensity: roomLight,
+    lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
+    shadow: SUN_SHADOW,
+  });
+  material.uniforms.uEmissive = { value: glow };
+  return material;
+}
+
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface DeskRobot {
   readonly group: Group;
   /** 몸통·두 팔·태엽 열쇠 메시 (제목 가림 그림을 그릴 때 쓴다, `titleMask.ts`) */
   readonly meshes: readonly Mesh[];
-  /** 얼굴 빛 자리 (`ROBOT.faceLight`). 뒤뚱이는 틀 밖이라 걸어도 움직이지 않는다. 월드 자리·크기로 점 광원을 놓는다 */
-  readonly faceLight: Object3D;
 }
 
 /** 태엽 양철 로봇 하나. 자리는 부르는 쪽이 정한다 (책상 판 위, 주인공 모니터 몸통 윗면 높이로 들어 올린다. `deskObjects.ts`) */
@@ -364,6 +380,11 @@ export function createDeskRobot(): DeskRobot {
     mesh.castShadow = true;
     inner.add(mesh);
   }
+  // 빛나는 눈동자: 세기·색은 튜닝 `robotEyes`이고 그리기 직전에 읽는다 (편집기에서 고치면 바로 따른다)
+  const glow = new Vector3();
+  const eyes = new Mesh(robotEyesGeometry(), eyeMaterial(glow));
+  eyes.castShadow = false;
+  inner.add(eyes);
 
   // 그리기 직전에 시각으로 자세를 정한다 (선풍기 날개처럼 장면 갱신 고리 없이). 움직임을 줄이면 쉬는 자세로 멈춘다.
   const still = reduceMotion();
@@ -379,12 +400,12 @@ export function createDeskRobot(): DeskRobot {
     rig.updateMatrixWorld(true);
   };
   for (const mesh of [torso, arms, key]) mesh.onBeforeRender = pose;
+  eyes.onBeforeRender = () => {
+    const { glow: strength, color } = TUNED.robotEyes;
+    glow.set(color[0], color[1], color[2]).multiplyScalar(strength);
+    pose();
+  };
   pose();
 
-  const faceLight = new Object3D();
-  faceLight.name = 'robot-face-light';
-  faceLight.position.set(...robotFaceLightPosition());
-  body.add(faceLight);
-
-  return { group, meshes: [torso, arms, key], faceLight };
+  return { group, meshes: [torso, arms, key] };
 }
