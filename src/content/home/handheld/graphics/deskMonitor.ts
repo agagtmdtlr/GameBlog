@@ -5,6 +5,7 @@ import {
   Group,
   type Intersection,
   LinearFilter,
+  LinearSRGBColorSpace,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -25,7 +26,7 @@ import type { HandheldControl } from './handheldModel';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
+import { SCREEN_LIGHTS, SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
@@ -315,13 +316,18 @@ function createScreen(): Screen {
   texture.colorSpace = SRGBColorSpace;
   let current: MonitorSource = null;
   const average = new Color(0.3, 0.4, 0.6);
-  const tiny = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  // 평균색: 작은 캔버스로 줄여 그린 뒤 픽셀마다 선형으로 풀어 평균한다 (`screenLight.ts`).
+  // 한 점으로 줄이면 브라우저가 가운데 몇 픽셀만 읽어, 가운데가 어두운 그림은 화면 빛이 거의 꺼졌다.
+  const sample = document.createElement('canvas');
+  sample.width = SCREEN_SAMPLE.width;
+  sample.height = SCREEN_SAMPLE.height;
+  const tiny = sample.getContext('2d', { willReadFrequently: true });
   const measure = () => {
     if (!tiny) return;
-    tiny.drawImage(canvas, 0, 0, 1, 1);
+    tiny.drawImage(canvas, 0, 0, sample.width, sample.height);
     try {
-      const [r, g, b] = tiny.getImageData(0, 0, 1, 1).data;
-      average.setRGB(r / 255, g / 255, b / 255, SRGBColorSpace);
+      const [r, g, b] = averageLinearColor(tiny.getImageData(0, 0, sample.width, sample.height).data);
+      average.setRGB(r, g, b, LinearSRGBColorSpace);
     } catch {
       // 다른 출처 그림이라 읽을 수 없으면 그대로 둔다.
     }

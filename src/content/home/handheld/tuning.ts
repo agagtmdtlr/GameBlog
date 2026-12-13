@@ -73,6 +73,22 @@ export const HOME_TUNING = defineTuning(
         overscan: { type: 'number', default: 0.015, min: 0, max: 0.08, step: 0.005, label: '화면 확대', help: '흔들려도 가장자리가 비지 않게 키우는 몫 (0.015면 1.5%)', group: '화면' },
       },
     },
+    // 모니터 화면 빛 (`graphics/screenLight.ts`). 노을 창빛(세기 약 2)과 함께 소품을 비추게 맞춘 세기 (2026-12-13 사용자 요청).
+    screenLight: {
+      label: '모니터 화면 빛',
+      params: {
+        intensity: {
+          type: 'number',
+          default: 320,
+          min: 0,
+          max: 1200,
+          step: 10,
+          label: '세기',
+          help: '화면 그림의 평균색(선형)에 곱한다. 화면 정면 9cm가 받는 밝기이고 거리 제곱으로 준다. 320이면 보통 미리 보기에서 키보드 윗면이 노을 창빛의 절반쯤을 받는다',
+          group: '빛',
+        },
+      },
+    },
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
