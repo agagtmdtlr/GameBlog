@@ -5,7 +5,7 @@
 - **기준:** main `e391414` (2026-12-11)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
 
-보기는 저녁 방 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md))이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 수치는 코드 상수와 튜닝이 기준이다.
+보기는 해 질 녘 방(벽으로 감싸고 왼쪽 벽에 창) 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md))이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 수치는 코드 상수와 튜닝이 기준이다.
 
 ## 흐름
 
@@ -38,7 +38,7 @@
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `post`와 패스 값 |
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
-| `handheld/graphics/duskRoom.ts`, `windowLight.ts`, `screenLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 저녁 방 조명·환경 맵, 창 틈새 빛 무늬, 모니터 화면 빛, 그림자 깊이 그림, 먼지, 스크린 패스 |
+| `handheld/graphics/deskRoom.ts`, `duskRoom.ts`, `windowLight.ts`, `screenLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽·창·커튼·창밖 하늘), 노을 빛·환경 맵·하늘 그림, 창 모양·방 치수·창빛 가림 그림, 모니터 화면 빛, 그림자 깊이 그림, 먼지, 스크린 패스 |
 | 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
@@ -84,7 +84,8 @@
 - **목록:** 오른쪽 모니터에 지금, 왼쪽 모니터에 다음 콘텐츠, 게임기 액정에 지금 콘텐츠. 보던 번호는 `sessionStorage`의 `gameblog.handheldIndex`.
 - **입력:** 3D를 레이캐스트로 누른다. 십자 ←↑·B 이전, →↓ 다음, SELECT 처음, A·START·화면 열기(모니터 버튼도 같다). 화면 좌우 밀기, 화살표·Home·End·Enter, 휠. 보이지 않는 링크·버튼(`.handheld-a11y`)이 스크린 리더와 Tab을 받는다.
 - **4:3 틀:** PC 화면 전용(2026-12-12)이고 늘 4:3 틀(`.handheld-frame`)에 그린다. 다른 비율은 둘레가 어두운 띠다 (좁고 긴 창이면 위아래). 배치는 1024 × 768 같은 4:3에서 본다.
-- **빛:** 창 틈새로 옅은 저녁빛이 줄무늬로 들고(`DUSK`, `windowLight.ts`) 방은 남색 환경 맵이다. 재질은 공용 PBR([shading.md](../lib/shading.md)). `sunShadow.ts`가 `castShadow` 메시를 깊이 그림(2048²)에 그릴 때마다 다시 그리고, PBR 재질이 `shadow: SUN_SHADOW`로 읽는다. 범위는 `fitSunShadow`가 보이는 책상 면에 맞춘다.
+- **방 (`deskRoom.ts`, 2026-12-13 사용자 요청):** 책상을 뒤·왼쪽·오른쪽·앞 벽, 천장, 바닥이 감싼다. 왼쪽 벽에 창(창틀·가운데 창살·창턱)이 있고 커튼을 반쯤 쳤다(앞 자락이 창 앞쪽을 가리고 뒤 자락은 모아 둠). 창밖은 빛을 받지 않는 노을 하늘 판(`drawSunsetSky`: 그러데이션, 해 번짐, 지붕 실루엣 세 줄)이다. 치수는 `windowLight.ts`의 `ROOM`·`WINDOW`(판 좌표)에 모으고 방·창빛·환경 맵·그림자 범위가 함께 쓴다. 방은 고르지 않고 그림자를 드리우지 않는다.
+- **빛 (2026-12-13 사용자 결정: 해 질 녘, 노을과 모니터 화면 빛이 비슷한 몫):** 해(`SUN_ON_DESK`, 판 좌표 왼쪽 앞에서 약 22°)가 노을빛(`DUSK.sunColor`)으로 창을 지나 책상을 오른쪽 뒤로 가로질러 뒤 벽에 닿는다. 창빛 가림 그림(`windowLightMask`)은 창 구멍·창살·커튼(빛 `transmit` 몫만 비침)을 창 면에 그린 것이고, 받는 점을 해 쪽으로 거슬러 창 면에 닿은 자리로 읽는다. 방은 같은 방 상자로 찍은 따뜻한 환경 맵이다. 재질은 공용 PBR([shading.md](../lib/shading.md)). `sunShadow.ts`가 `castShadow` 메시를 깊이 그림(2048²)에 그릴 때마다 다시 그리고, PBR 재질이 `shadow: SUN_SHADOW`로 읽는다. 범위는 `fitSunShadow`가 보이는 책상 면과 방 벽에 맞추고, 깊이 범위는 방 전체를 덮는다.
 - **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, lightShafts]`, [screenPass.md](../lib/screenPass.md)). 피사계 심도는 2026-12-12에 사용자 요청으로 뺐다. 편집기에서 순서에 `depthOfField`를 다시 넣으면 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 두며, 시계 숫자 창은 늘 선명하다(`keepSharp`).
 - **먼지:** 4000알이 빛줄기 안에서만 반짝인다. 상자는 화면 크기가 바뀔 때 `fit`이 메인 카메라 시야 중 초점(모니터) 깊이 구간을 덮게 맞춘다 (2026-12-12). 움직임 줄이기가 아니면 늘 다시 그린다.
 
@@ -122,5 +123,6 @@
 
 ## 남은 일
 
-- 창 틈새 빛줄기 상자(`LIGHT_SHAFT_BOX`)와 둘레 반사띠 방향은 아직 게임기 둘레 기준이다.
+- 둘레 반사띠 방향은 아직 게임기 둘레 기준이다. 빛줄기 상자(`LIGHT_SHAFT_BOX`)는 창 벽에서 뒤 벽까지 덮는다.
+- 방에 소품(포스터·선반 같은)을 놓을 자리(`space: "room"`)는 아직 없다. 소품이 정해지면 더한다 (2026-12-13 사용자 결정: 벽·창 먼저).
 - `screenPasses.ts`·`handheldView.ts`의 피사계 심도 주석은 아직 "액정·게임기 몸체"라고 적혀 있다 (실제 초점은 모니터).

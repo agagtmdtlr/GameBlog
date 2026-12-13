@@ -1,79 +1,153 @@
-import { CanvasTexture, LinearFilter, Matrix4, Vector3 } from 'three';
+import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, Vector3 } from 'three';
 import type { LightMask } from '../../../../lib/shading';
-import { DUSK } from './duskRoom';
+import { POSE } from '../layout';
 
 /**
- * 창 틈새로만 드는 햇빛 (2026-11-30 사용자 요청): 커튼이 조금 벌어진 창의 블라인드 틈으로 노을빛이 들어와
- * 게임기와 책상 위에 사선 빛줄기를 드리운다. 나머지는 해가 들지 않아 방 빛(환경 맵)만 받는다.
- * 2026-12-11 사용자 요청으로 틈을 넓혀 책상 소품 전체가 블라인드 줄무늬 빛 안에 든다.
+ * 왼쪽 벽 창으로 드는 노을빛 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽의 창으로 빛이 든다. 반쯤 친 커튼).
+ * 전에는 창 없이 블라인드 줄무늬 그림을 해 방향으로 비췄다 (2026-11-30~12-13).
  *
- * 빛 가림 그림을 해 방향으로 곧게 비춘다 (직사광이라 창에서 멀어져도 무늬 크기가 같다).
- * 그림 자리 u는 해 방향에 수직인 가로, v는 그에 수직인 세로이고, 한 변이 `field` 월드 단위다.
+ * 빛 가림 그림은 창 구멍(창틀·가운데 창살·커튼)을 창 면에서 그린 것이다. 책상 판 좌표의 한 점을 해 쪽으로 곧게 거슬러
+ * 창 면(`wallX`)에 닿은 자리로 그림을 읽으므로, 방 안 어디에 닿는 빛이든 실제 창 모양을 따른다 (해가 멀어 빛이 나란하다).
+ * 커튼은 빛을 조금 비쳐(`transmit`) 커튼 그늘도 아주 검지는 않다. 소품끼리의 그림자는 따로 깊이 그림(`sunShadow.ts`)이 맡는다.
+ * 판 좌표: x 오른쪽, y 안쪽(벽 쪽), z 위, 책상 윗면 z = 0. 월드 1 = 9cm.
  */
-export const WINDOW_LIGHT = {
-  /** 빛 가림 그림 한 변이 덮는 월드 길이 (게임기 너비 1) */
-  field: 12,
-  /** 무늬를 해 방향 둘레로 돌리는 각 (라디안). 빛줄기가 게임기를 비스듬히 가로지르게 한다. */
-  turn: 0.32,
-  /** 그림 가운데가 지나는 월드 자리 (게임기 화면 근처) */
-  center: new Vector3(-0.05, 0.05, 0),
-  /** 커튼 사이 틈 (그림 u 자리, 0~1). 책상 소품 전체를 덮도록 넓게 연다 (2026-12-11 사용자 요청). */
-  gap: { from: 0.12, to: 0.88 },
-  /** 블라인드 날개 사이 틈: 한 주기(그림 v 길이)와 그중 열린 몫 */
-  slat: { period: 0.03, open: 0.55 },
-  /** 창살 (그림 u 자리와 굵기) */
-  mullion: { at: 0.5175, width: 0.004 },
-  /** 무늬 가장자리 흐림 (그림 픽셀, 1024 기준). 창이 멀어 반그림자가 진다. */
-  blur: 3,
+export const WINDOW = {
+  /** 왼쪽 벽 안쪽 면 x, 벽 두께 */
+  wallX: -8.6,
+  thickness: 1.8,
+  /** 창 구멍 (판 좌표 y 앞뒤, z 아래위). 약 120 × 117cm, 창턱은 책상 윗면보다 13cm 위 */
+  y: [-11, 2.5],
+  z: [1.5, 14.5],
+  /** 창틀 굵기, 가운데 창살 굵기 */
+  frame: 0.45,
+  mullion: 0.35,
+  /**
+   * 커튼 (반쯤 친): 봉 높이, 아랫단 높이, 걸린 자리 x(벽에서 띄움), 폭 자락들(y 범위, 주름 간격·깊이).
+   * 앞쪽 자락은 창의 앞 절반쯤을 가리고, 뒤 자락은 창 뒤 끝에 모아 둔다.
+   */
+  curtain: {
+    rodZ: 15.6,
+    hemZ: 0.6,
+    x: -7.95,
+    panels: [
+      { y: [-11.8, -5.6], fold: 1.4, depth: 0.32 },
+      { y: [1.0, 3.6], fold: 0.7, depth: 0.38 },
+    ],
+    /** 커튼을 지나는 빛의 몫 (0 다 가림 ~ 1 다 통과) */
+    transmit: 0.1,
+  },
+  /** 빛 무늬 가장자리 흐림 (그림 픽셀, 1024 기준). 해가 원판이라 창틀 그림자 가장자리가 조금 번진다 */
+  blur: 4,
 } as const;
 
+/**
+ * 방 안쪽 면 (판 좌표). 왼쪽은 창 벽, 뒤는 책상이 붙은 벽, 바닥은 책상 다리 끝(`studentDesk.ts`의 `DESK.height`).
+ * 약 2.8 × 2.7m, 천장 높이 2.4m. 앞 벽은 메인 카메라 뒤에 있다.
+ */
+export const ROOM = {
+  left: WINDOW.wallX,
+  right: 19.5,
+  back: 4.25,
+  front: -26,
+  floor: -8.3,
+  ceiling: 18.4,
+} as const;
+
+/**
+ * 해가 있는 쪽 (판 좌표, 정규화). 왼쪽 앞에서 낮게(약 22°) 들어와 빛이 책상을 오른쪽 뒤로 비스듬히 가로질러 뒤 벽에 닿는다.
+ * 월드 방향은 `duskRoom.ts`의 `DUSK.sunDirection`이다.
+ */
+export const SUN_ON_DESK = new Vector3(-0.871, -0.317, 0.375).normalize();
+
+/** 그림이 덮는 창 면 범위: 창 구멍 둘레에 여백을 두어 커튼 자락이 다 들어오게 한다 */
+const MARGIN = 1.5;
+const AREA = {
+  y: [WINDOW.y[0] - MARGIN, WINDOW.y[1] + MARGIN],
+  z: [WINDOW.z[0] - MARGIN, WINDOW.z[1] + MARGIN],
+} as const;
 const SIZE = 1024;
+
+/** 판 좌표 한 점을 해 쪽으로 거슬러 창 면(x = wallX)에 닿은 y·z */
+export function toWindowPlane(point: Vector3, sun: Vector3 = SUN_ON_DESK): [number, number] {
+  const s = (WINDOW.wallX - point.x) / sun.x;
+  return [point.y + s * sun.y, point.z + s * sun.z];
+}
 
 function drawWindowMask(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
   const ctx = canvas.getContext('2d')!;
+  // 창 면 y·z → 그림 픽셀 (z가 위: 캔버스는 아래로 자라고 텍스처가 뒤집어 읽는다)
+  const px = (y: number) => ((y - AREA.y[0]) / (AREA.y[1] - AREA.y[0])) * SIZE;
+  const pz = (z: number) => (1 - (z - AREA.z[0]) / (AREA.z[1] - AREA.z[0])) * SIZE;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.filter = `blur(${WINDOW_LIGHT.blur}px)`;
+  ctx.filter = `blur(${WINDOW.blur}px)`;
+
+  // 창틀 안쪽 구멍
+  const { frame, mullion, curtain } = WINDOW;
+  const y0 = WINDOW.y[0] + frame;
+  const y1 = WINDOW.y[1] - frame;
+  const z0 = WINDOW.z[0] + frame;
+  const z1 = WINDOW.z[1] - frame;
   ctx.fillStyle = '#fff';
-  const { gap, slat, mullion } = WINDOW_LIGHT;
-  const x0 = gap.from * SIZE;
-  const x1 = gap.to * SIZE;
-  const period = slat.period * SIZE;
-  for (let y = 0; y < SIZE; y += period) ctx.fillRect(x0, y, x1 - x0, period * slat.open);
+  ctx.fillRect(px(y0), pz(z1), px(y1) - px(y0), pz(z0) - pz(z1));
+  // 가운데 세로 창살 (미닫이 두 짝이 겹치는 자리)
+  const mid = (WINDOW.y[0] + WINDOW.y[1]) / 2;
   ctx.fillStyle = '#000';
-  ctx.fillRect((mullion.at - mullion.width / 2) * SIZE, 0, mullion.width * SIZE, SIZE);
-  return canvas;
+  ctx.fillRect(px(mid - mullion / 2), 0, px(mid + mullion / 2) - px(mid - mullion / 2), SIZE);
+
+  // 커튼: 벽에서 띄워 걸려 있어 창 면으로 거슬러 옮긴다. 주름마다 빛이 비치는 몫이 조금씩 달라진다.
+  ctx.filter = 'none';
+  const lift = toWindowPlane(new Vector3(curtain.x, 0, 0));
+  const top = pz(curtain.rodZ + lift[1]);
+  const bottom = pz(curtain.hemZ + lift[1]);
+  for (const panel of curtain.panels) {
+    const from = px(panel.y[0] + lift[0]);
+    const to = px(panel.y[1] + lift[0]);
+    const foldPixels = px(panel.fold) - px(0);
+    for (let x = Math.floor(from); x < to; x++) {
+      const k = curtain.transmit * (0.7 + 0.3 * Math.cos(((x - from) / foldPixels) * Math.PI * 2));
+      const g = Math.round(255 * k);
+      ctx.fillStyle = `rgb(${g},${g},${g})`;
+      ctx.fillRect(x, top, 1, bottom - top);
+    }
+  }
+  // 커튼 가장자리도 번지게: 그린 그림을 한 번 더 흐려 얹는다
+  const soft = document.createElement('canvas');
+  soft.width = soft.height = SIZE;
+  const softCtx = soft.getContext('2d')!;
+  softCtx.filter = `blur(${WINDOW.blur}px)`;
+  softCtx.drawImage(canvas, 0, 0);
+  return soft;
 }
 
 let mask: LightMask | null = null;
 
-/** 게임기·책상이 함께 쓰는 창 틈새 빛 가림 그림 (처음 부를 때 만든다). */
+/** 책상 장면이 함께 쓰는 창빛 가림 그림 (처음 부를 때 만든다). 행렬은 월드 자리 → 그림 자리 */
 export function windowLightMask(): LightMask {
   if (mask) return mask;
   const texture = new CanvasTexture(drawWindowMask());
   texture.minFilter = LinearFilter;
+  texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
   texture.generateMipmaps = false;
 
-  // 해 방향에 수직인 두 축을 잡고 해 방향 둘레로 `turn`만큼 돌린다.
-  const d = DUSK.sunDirection.clone().normalize();
-  const across = new Vector3(0, 1, 0).cross(d).normalize();
-  const up = d.clone().cross(across).normalize();
-  const c = Math.cos(WINDOW_LIGHT.turn);
-  const s = Math.sin(WINDOW_LIGHT.turn);
-  const u = across.clone().multiplyScalar(c).addScaledVector(up, s);
-  const v = across.clone().multiplyScalar(-s).addScaledVector(up, c);
-  const k = 1 / WINDOW_LIGHT.field;
-  const o = WINDOW_LIGHT.center;
-  const matrix = new Matrix4().set(
-    u.x * k, u.y * k, u.z * k, 0.5 - u.dot(o) * k,
-    v.x * k, v.y * k, v.z * k, 0.5 - v.dot(o) * k,
+  // 판 좌표 p: 창 면 y = p.y + a (wallX − p.x), z = p.z + b (wallX − p.x) (a = sun.y / sun.x, b = sun.z / sun.x)
+  const sun = SUN_ON_DESK;
+  const a = sun.y / sun.x;
+  const b = sun.z / sun.x;
+  const w = WINDOW.wallX;
+  const ku = 1 / (AREA.y[1] - AREA.y[0]);
+  const kv = 1 / (AREA.z[1] - AREA.z[0]);
+  const onDesk = new Matrix4().set(
+    -a * ku, ku, 0, (a * w - AREA.y[0]) * ku,
+    -b * kv, 0, kv, (b * w - AREA.z[0]) * kv,
     0, 0, 0, 0,
     0, 0, 0, 1,
   );
+  // 월드 → 판 좌표: 책상 판은 x축으로 −tiltX 눕혀 있다 (`deskScene.ts`)
+  const matrix = onDesk.multiply(new Matrix4().makeRotationX(POSE.tiltX));
   mask = { texture, matrix };
   return mask;
 }
-
