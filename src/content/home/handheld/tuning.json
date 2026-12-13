@@ -25,6 +25,10 @@
     "intensity": 60,
     "color": [1, 0.52, 0.22]
   },
+  "robotLight": {
+    "intensity": 2,
+    "color": [1, 0.78, 0.55]
+  },
   "wear": {
     "strength": 1
   },

@@ -113,6 +113,30 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
+    // 로봇 얼굴 빛 (`graphics/deskRobot.ts`의 `ROBOT.faceLight`, 2026-12-13 사용자 요청: 로봇 얼굴 쪽을 비추는 작은 포인트 라이트).
+    robotLight: {
+      label: '로봇 얼굴 빛',
+      params: {
+        intensity: {
+          type: 'number',
+          default: 2,
+          min: 0,
+          max: 12,
+          step: 0.1,
+          label: '세기',
+          help: '색에 곱한다. 빛에서 9cm 떨어진 면이 받는 밝기이고 거리 제곱으로 주며, 로봇 크기로 약 28cm에서 꺼진다. 얼굴판은 빛에서 10cm쯤이라 2면 해가 든 자리 밝기(약 2)에 조금 못 미친다. 0이면 끈다',
+          group: '빛',
+        },
+        color: {
+          type: 'color',
+          default: [1, 0.78, 0.55],
+          space: 'linear',
+          label: '색',
+          help: '빛 색 (선형). 기본은 노을과 어울리는 따뜻한 흰빛',
+          group: '빛',
+        },
+      },
+    },
     // 책상 소품의 해진 느낌 (`graphics/wear.ts`, 2026-12-13 사용자 요청). 긁힘·손자국·올·닳음 그림을 재질 묶음마다 다른 무게로 거칠기에 섞는다.
     wear: {
       label: '해진 느낌',
