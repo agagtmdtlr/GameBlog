@@ -130,7 +130,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     setupResizer(root.querySelector('.te-resizer') as HTMLElement);
     // 배치 앱에 올라간 콘텐츠는 실제 화면 편집기에서 배치 앱으로 넘어갈 수 있다 (배치 앱 쪽은 작업 화면 단추 줄에 반대 단추)
     if (!options.placement && contentId && placedInLayoutApp(contentId)) {
-      panel.addTool('배치 앱으로', '같은 창에서 배치 조정 앱을 연다. 저장 안 한 값은 저장할지 먼저 묻는다', () => void leaveTo(layoutAppHref(contentId)));
+      panel.linkLayoutApp(() => void leaveTo(layoutAppHref(contentId)));
     }
     document.body.append(root);
     document.documentElement.classList.add('is-editing');
