@@ -6,6 +6,7 @@ import LAYOUT_DATA from './layout.json';
  * 튜닝(`tuning.ts`)이 이것으로 오브젝트 배치 페이지를 만들고, 보기(`graphics/deskObjects.ts`)가 만들기·옮기기를 붙여 소품을 만든다.
  * 그래서 튜닝·three.js를 가져오지 않는다. GPU·DOM 없음.
  *
+ * 모든 소품은 x·y·높이·돌림·크기를 다 바꾼다 (2026-12-13 사용자 요청: 크기가 막힌 소품을 풀고 높이도 옮기게).
  * 게임기·탁상 시계·물컵·모니터도 배치 파일에 있어 편집기에서 옮긴다 (2026-12-10 사용자 요청). 모니터를 옮기면 피사계 심도·먼지 초점이 따라간다 (카메라는 그대로, 2026-12-11).
  * 책상은 소품이 놓이는 판이라 넣지 않는다 (편집기에서 고르기만 된다).
  */
@@ -22,8 +23,7 @@ function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSp
 export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, never>>>> = {
   handheld: deskKind({
     label: '게임기',
-    help: '모니터 앞 책상의 휴대용 게임기. 옮기면 디스크 무더기를 다시 쌓는다 (크기는 바꾸지 않는다)',
-    axes: ['x', 'y', 'turn'],
+    help: '모니터 앞 책상의 휴대용 게임기. 옮기면 디스크 무더기를 다시 쌓는다',
   }),
   magazine: deskKind({
     label: '잡지',
@@ -48,8 +48,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   discs: deskKind({
     label: '게임 디스크 무더기',
-    help: '무더기 가운데. 옮기거나 돌리면 잡지·게임기 위로 다시 떨어뜨려 쌓는다 (크기는 바꾸지 않는다)',
-    axes: ['x', 'y', 'turn'],
+    help: '무더기 가운데. 옮기거나 돌리면 잡지·게임기 위로 다시 떨어뜨려 쌓는다',
   }),
   earphones: deskKind({
     label: '유선 이어폰',
@@ -67,7 +66,6 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   deskMat: deskKind({
     label: '장패드',
     help: '키보드 밑에 깐 긴 천 장패드 (그림 저작권 표시는 src/content/home/credits.ts). 키보드가 위에 있으면 두께만큼 들려 놓인다',
-    axes: ['x', 'y', 'turn'],
     materials: [{ key: 'deskMatPrint', label: '인쇄면' }],
   }),
   calendar: deskKind({
@@ -77,13 +75,11 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   monitor: deskKind({
     label: 'CRT 모니터',
-    help: '메인 장치인 17인치급 CRT 모니터. 옮기면 피사계 심도 초점이 따라간다 (카메라는 그대로). 화면은 렌더 타깃을 그대로 입힌다 (크기는 바꾸지 않는다)',
-    axes: ['x', 'y', 'turn'],
+    help: '메인 장치인 17인치급 CRT 모니터. 옮기면 피사계 심도 초점이 따라간다 (카메라는 그대로). 화면은 렌더 타깃을 그대로 입힌다',
   }),
   speaker: deskKind({
     label: '컴퓨터 스피커',
     help: '모니터 곁에 세운 회백색 컴퓨터 스피커 (왼쪽·오른쪽 두 개가 같은 종류). 앞면이 보는 쪽을 조금 향하게 돌려 둔다',
-    axes: ['x', 'y', 'turn'],
   }),
 };
 

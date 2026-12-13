@@ -79,12 +79,14 @@ const FIELDS: Readonly<Record<TransformParam['space'], readonly { label: string;
     { label: 'y', step: 0.01, scale: 1 },
     { label: '돌린 각 (°)', step: 1, scale: DEG },
     { label: '크기', step: 0.01, scale: 1 },
+    { label: '높이 z', step: 0.01, scale: 1 },
   ],
   sphere: [
     { label: '위도 (°)', step: 0.1, scale: 1 },
     { label: '경도 (°)', step: 0.1, scale: 1 },
     { label: '방향 (°)', step: 1, scale: DEG },
     { label: '크기', step: 0.01, scale: 1 },
+    { label: '높이', step: 0.01, scale: 1 },
   ],
 };
 
@@ -146,7 +148,12 @@ interface PlaceDrag {
   readonly grab: SpacePoint;
   point: SpacePoint;
   moved: boolean;
+  /** 높이 화살표(파랑)를 잡았으면: 판 법선 축(월드, 단위)과 그 위 누른 자리, 판 단위 1의 월드 길이 */
+  readonly lift?: { readonly origin: Vec3; readonly axis: Vec3; readonly grabT: number; readonly unit: number };
 }
+
+/** 높이 맞춤 (Shift) */
+const LIFT_SNAP = 0.05;
 
 /**
  * 편집기의 오브젝트 모드 (docs/tools/editor.md): 콘텐츠가 올린 편집 장면(`lib/editable`)의 오브젝트를
@@ -644,6 +651,8 @@ export class ObjectsView {
     const rig = this.rigOf(this.selected);
     if (rig) return this.startRigDrag(rig, clientX, clientY);
     const found = this.placementOf(this.selected);
+    const lift = found && this.tool === 'move' ? this.liftDragAt(found, clientX, clientY) : null;
+    if (lift) return lift;
     if (!found && !this.placement && this.selected !== null && this.downHits.includes(this.selected)) {
       // 배치 앱에 올라간 콘텐츠: 끌어도 움직이지 않는 까닭을 알린다
       if (this.objects().find((o) => o.id === this.selected)?.placement) {
@@ -660,11 +669,66 @@ export class ObjectsView {
     return { kind: 'place', placement: found.link, param: found.param, space, start, grab, point: grab, moved: false };
   }
 
+  /**
+   * 판 위 오브젝트의 높이 화살표(파랑, 판 법선 쪽): 손잡이 그림과 같은 자리·길이. 화면 좌표(canvas px)로 준다.
+   * 판 위가 아니거나 높이를 바꿀 수 없으면 `null`.
+   */
+  private liftHandle(found: { link: EditablePlacement; param: TransformParam }, width: number, height: number) {
+    const value = this.placementValue(found.link);
+    const box = this.selected ? (this.boxes().get(this.selected) ?? null) : null;
+    const viewProjection = this.scene?.viewProjection();
+    const space = placementSpace(found.link);
+    if (!value || !box || !viewProjection || space.kind !== 'plane' || !transformAxisEditable(found.param, 'z')) return null;
+    const frame = placementFrameIn(space, value);
+    const { size } = boxSize(box);
+    const reach = Math.max(0.3, Math.max(size[0], size[1]) * 0.6) * 0.8;
+    const world = (z: number): Vec3 => {
+      const [x, y, w, d] = transform4(frame, [0, 0, z]);
+      return [x / d, y / d, w / d];
+    };
+    const origin = world(0);
+    const tip = world(reach);
+    const unit = Math.hypot(tip[0] - origin[0], tip[1] - origin[1], tip[2] - origin[2]) / reach;
+    if (!(unit > 0)) return null;
+    const axis: Vec3 = [(tip[0] - origin[0]) / (unit * reach), (tip[1] - origin[1]) / (unit * reach), (tip[2] - origin[2]) / (unit * reach)];
+    const a = projectPoint(viewProjection, origin, width, height);
+    const b = projectPoint(viewProjection, tip, width, height);
+    return a && b ? { origin, axis, unit, screen: [a, b] as const } : null;
+  }
+
+  /** 누른 점이 높이 화살표 위면 높이 끌기를 시작한다 */
+  private liftDragAt(found: { link: EditablePlacement; param: TransformParam }, clientX: number, clientY: number): PlaceDrag | null {
+    const canvas = this.scene?.canvas();
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const handle = this.liftHandle(found, rect.width, rect.height);
+    if (!handle) return null;
+    const hit = rigHandleAt([{ handle: 'z', points: [...handle.screen], closed: false }], [clientX - rect.left, clientY - rect.top], HANDLE_SLOP);
+    const ray = this.rayAt(clientX, clientY);
+    const start = this.placementValue(found.link);
+    const grabT = hit && ray ? axisParam(ray, handle.origin, handle.axis) : null;
+    if (grabT === null || !start) return null;
+    const space = placementSpace(found.link);
+    const grab: SpacePoint = [start[0], start[1], 0];
+    return { kind: 'place', placement: found.link, param: found.param, space, start, grab, point: grab, moved: false, lift: { origin: handle.origin, axis: handle.axis, grabT, unit: handle.unit } };
+  }
+
   private moveDrag(drag: Drag, clientX: number, clientY: number, snap: boolean): void {
     const down = this.down;
     if (!drag.moved && down && Math.hypot(clientX - down.x, clientY - down.y) <= CLICK_SLOP) return;
     if (drag.kind === 'rig') {
       this.moveRigDrag(drag, clientX, clientY, snap);
+      return;
+    }
+    if (drag.lift) {
+      const liftRay = this.rayAt(clientX, clientY);
+      const t = liftRay ? axisParam(liftRay, drag.lift.origin, drag.lift.axis) : null;
+      if (t === null) return;
+      drag.moved = true;
+      let lift = drag.start[4] + (t - drag.lift.grabT) / drag.lift.unit;
+      if (snap) lift = Math.round(lift / LIFT_SNAP) * LIFT_SNAP;
+      const [x, y, turn, scale] = drag.start;
+      this.setPlacement(drag.placement, [x, y, turn, scale, lift]);
       return;
     }
     const ray = this.rayAt(clientX, clientY);
@@ -803,7 +867,7 @@ export class ObjectsView {
         const value = this.placementValue(link);
         const number = Number(input.value);
         if (!value || !Number.isFinite(number)) return;
-        const next = [...value] as [number, number, number, number];
+        const next = [...value] as [number, number, number, number, number];
         next[i] = number / meta.scale;
         this.setPlacement(link, next);
       });
@@ -1013,6 +1077,24 @@ export class ObjectsView {
     };
     arrow(reach * 0.8, 0, active('move') ? '#ff6b6b' : 'rgba(255, 107, 107, 0.5)');
     arrow(0, reach * 0.8, active('move') ? '#7ee08a' : 'rgba(126, 224, 138, 0.5)');
+    // 높이(파랑): 판 법선 쪽 화살표. 끌면 들어 올리거나 내린다
+    const lift = this.liftHandle(found, width, height);
+    if (lift) {
+      const [a, b] = lift.screen;
+      const lifting = this.drag?.kind === 'place' && this.drag.lift !== undefined;
+      context.save();
+      context.strokeStyle = active('move') ? '#6aa8ff' : 'rgba(106, 168, 255, 0.5)';
+      context.fillStyle = context.strokeStyle;
+      context.lineWidth = (lifting ? 4 : active('move') ? 2.5 : 1.2) * ratio;
+      context.beginPath();
+      context.moveTo(a[0], a[1]);
+      context.lineTo(b[0], b[1]);
+      context.stroke();
+      context.beginPath();
+      context.arc(b[0], b[1], (active('move') ? 5 : 3.5) * ratio, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
     if (active('scale')) {
       const s = reach * 0.7;
       line([[-s, -s], [s, -s], [s, s], [-s, s]], '#ffcf5a', 1.5, [5, 4], true);

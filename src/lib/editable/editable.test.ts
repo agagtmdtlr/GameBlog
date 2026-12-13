@@ -225,8 +225,8 @@ describe('기준 자리 옮기기', () => {
   });
 
   it('옮기기는 끈 만큼, 돌리기는 자리 둘레 각만큼, 크기는 거리 비만큼 바꾼다', () => {
-    const start = [1, 2, 0.3, 1] as const;
-    expect(dragPlacement('move', start, [1.5, 2.5], [2, 2])).toEqual([1.5, 1.5, 0.3, 1]);
+    const start = [1, 2, 0.3, 1, 0] as const;
+    expect(dragPlacement('move', start, [1.5, 2.5], [2, 2])).toEqual([1.5, 1.5, 0.3, 1, 0]);
     const turned = dragPlacement('turn', start, [2, 2], [1, 3]);
     expect(turned[2]).toBeCloseTo(0.3 + Math.PI / 2, 9);
     expect(dragPlacement('scale', start, [2, 2], [3, 2])[3]).toBeCloseTo(2, 9);
@@ -234,8 +234,17 @@ describe('기준 자리 옮기기', () => {
     expect(dragPlacement('scale', start, [1, 2], [3, 2])).toEqual(start);
   });
 
+  it('높이(다섯째 값)는 끌기에서 그대로 두고, 기준 자리 좌표계를 판 법선 쪽으로 들어 올린다', () => {
+    const start = [1, 2, 0.3, 1, 0.4] as const;
+    expect(dragPlacement('move', start, [1, 2], [2, 2])[4]).toBe(0.4);
+    expect(dragPlacement('turn', start, [2, 2], [1, 3])[4]).toBe(0.4);
+    expect(dragPlacement('scale', start, [2, 2], [3, 2])[4]).toBe(0.4);
+    expect(placementFrame(frame, start).slice(12, 15)).toEqual(placementFrame(frame, [1, 2, 0.3, 1, 0]).slice(12, 15).map((v, i) => v + frame[8 + i] * 0.4));
+    expect(readPlacement([1, 2, 0, 1])).toEqual([1, 2, 0, 1, 0]);
+  });
+
   it('Shift 맞춤은 0.05, 15°, 0.05 칸이다', () => {
-    const start = [0, 0, 0, 1] as const;
+    const start = [0, 0, 0, 1, 0] as const;
     const moved = dragPlacement('move', start, [0, 0], [0.123, -0.071], true);
     expect(moved[0]).toBeCloseTo(0.1, 9);
     expect(moved[1]).toBeCloseTo(-0.05, 9);
@@ -248,13 +257,13 @@ describe('기준 자리 옮기기', () => {
     expect(wrapAngle(Math.PI * 3)).toBeCloseTo(Math.PI, 9);
     expect(wrapAngle(-Math.PI)).toBeCloseTo(Math.PI, 9);
     expect(wrapAngle(-0.5)).toBe(-0.5);
-    expect(roundPlacement([1.234567, -0.00001, 0.1, 1])).toEqual([1.2346, 0, 0.1, 1]);
+    expect(roundPlacement([1.234567, -0.00001, 0.1, 1, 0])).toEqual([1.2346, 0, 0.1, 1, 0]);
   });
 
   it('기준 자리 좌표계는 판 위 자리로 옮기고 돌린 것이다', () => {
     const local = new Matrix4().makeRotationZ(0.7).setPosition(1, -2, 0);
     const expected = new Matrix4().fromArray(frame).multiply(local).elements;
-    placementFrame(frame, [1, -2, 0.7, 3]).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 9));
+    placementFrame(frame, [1, -2, 0.7, 3, 0]).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 9));
   });
 });
 
@@ -280,7 +289,7 @@ describe('구 표면 기준 자리', () => {
     const turned = surfaceAxes(66, 180, Math.PI / 2).front;
     // 위 둘레 오른손 90°: 앞 → 위 × 앞 = -옆
     close(turned, [-side[0], -side[1], -side[2]]);
-    const frame = surfaceFrame(sphere, [66, 180, 0, 1]);
+    const frame = surfaceFrame(sphere, [66, 180, 0, 1, 0]);
     close(frame.slice(12, 15), up.map((c) => c * 18));
   });
 
@@ -290,7 +299,7 @@ describe('구 표면 기준 자리', () => {
   });
 
   it('옮기기: 누른 점을 끈 만큼 표면을 따라 돌려 위도·경도를 바꾼다', () => {
-    const start = [10, 20, 0.3, 1] as const;
+    const start = [10, 20, 0.3, 1, 0] as const;
     const grab = surfaceFrame(sphere, start).slice(12, 15) as unknown as Vec3;
     const target = surfaceDirection(-5, 60).map((c) => c * 18) as unknown as Vec3;
     const moved = dragInSpace(space, 'move', start, grab, target);
@@ -301,19 +310,19 @@ describe('구 표면 기준 자리', () => {
   });
 
   it('돌리기: 기준 자리 접평면에서 돈 각만큼 방향을 더하고 자리는 그대로다', () => {
-    const start = [40, -30, 0, 1] as const;
+    const start = [40, -30, 0, 1, 0] as const;
     const frame = surfaceFrame(sphere, start);
     const at = (x: number, y: number) => framePoints(frame, [[x, y]])[0];
     const turned = dragInSpace(space, 'turn', start, at(2, 0), at(0, 2));
-    close(turned, [40, -30, Math.PI / 2, 1]);
+    close(turned, [40, -30, Math.PI / 2, 1, 0]);
   });
 
   it('공간 묶음: 판은 판 좌표, 구는 월드 점이고 기준 자리 좌표계가 같은 꼴이다', () => {
     const plane = { kind: 'plane', frame: new Matrix4().makeTranslation(1, 2, 3).toArray() } as const;
     close(spaceHit(plane, { origin: [1.5, 2.5, 10], direction: [0, 0, -1] }) ?? [], [0.5, 0.5, 0]);
     close(spacePointToWorld(plane, [0.5, 0.5, 0]), [1.5, 2.5, 3]);
-    close(placementFrameIn(plane, [0.5, 0.5, 0, 1]), placementFrame(plane.frame, [0.5, 0.5, 0, 1]));
-    close(placementFrameIn(space, [10, 20, 0, 1]), surfaceFrame(sphere, [10, 20, 0, 1]));
+    close(placementFrameIn(plane, [0.5, 0.5, 0, 1, 0]), placementFrame(plane.frame, [0.5, 0.5, 0, 1, 0]));
+    close(placementFrameIn(space, [10, 20, 0, 1, 0]), surfaceFrame(sphere, [10, 20, 0, 1, 0]));
     expect(placementSpace({ page: 'objects', key: 'tv', sphere: () => sphere })).toEqual(space);
   });
 });
@@ -321,7 +330,7 @@ describe('구 표면 기준 자리', () => {
 describe('끌기 시작 자리 읽기', () => {
   it('튜닝 배열을 복사해 읽어, 끄는 동안 제자리에서 고쳐 써도 시작 자리가 그대로다 (이동량이 쌓이지 않는다)', () => {
     // 튜닝은 transform 값을 같은 배열에 제자리로 고쳐 쓴다 (Tuning.assign의 splice)
-    const stored = [1, 2, 0, 1];
+    const stored = [1, 2, 0, 1, 0];
     const start = readPlacement(stored)!;
     const grab: [number, number] = [0, 0];
     for (const step of [0.1, 0.2, 0.3]) {
@@ -330,7 +339,7 @@ describe('끌기 시작 자리 읽기', () => {
     }
     // 포인터가 0.3 움직였으면 자리도 0.3 (쌓였으면 0.6)
     expect(stored[0]).toBeCloseTo(1.3, 9);
-    expect(start).toEqual([1, 2, 0, 1]);
+    expect(start).toEqual([1, 2, 0, 1, 0]);
   });
 
   it('네 수가 아니면 null', () => {

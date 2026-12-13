@@ -67,13 +67,21 @@ const DATA: LayoutData = {
 };
 
 describe('배치 파일 읽기', () => {
+  it('판 위 자리는 높이를 다섯째 값으로 읽고, 높이 0은 적지 않는다', () => {
+    const space = planeSpace({ frame: () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], extent: 2 });
+    expect(space.read([1, 2, 0, 1], 'x')).toEqual([1, 2, 0, 1, 0]);
+    expect(space.read([1, 2, 0, 1, 0.3], 'x')).toEqual([1, 2, 0, 1, 0.3]);
+    expect(space.write([1, 2, 0, 1, 0], undefined)).toEqual([1, 2, 0, 1]);
+    expect(space.write([1, 2, 0, 1, 0.3], undefined)).toEqual([1, 2, 0, 1, 0.3]);
+  });
+
   it('놓이는 곳마다 기준 자리 값으로 읽고, 종류가 모양 값을 검사한다', () => {
     const layout = readLayout(DATA, registry);
     expect(layout.objects.map((o) => [o.id, o.spot])).toEqual([
-      ['cup', [0.5, -0.25, 0, 1]],
-      ['flag', [30, 40, 0, 1]],
-      ['pin', [10, 20, Math.PI / 2, 1]],
-      ['pile', [1, 1, 0, 1]],
+      ['cup', [0.5, -0.25, 0, 1, 0]],
+      ['flag', [30, 40, 0, 1, 0]],
+      ['pin', [10, 20, Math.PI / 2, 1, 0]],
+      ['pile', [1, 1, 0, 1, 0]],
     ]);
     expect(layout.objects[0].params).toEqual({ color: 'red' });
     expect(layout.objects.map((o) => o.label)).toEqual([undefined, '깃발', undefined, undefined]);
@@ -139,12 +147,12 @@ describe('튜닝 배치 페이지', () => {
   it('오브젝트마다 놓이는 곳 꼴의 transform 값이고 저장은 배치 파일에 한다', () => {
     expect(page.kind).toBe('objects');
     expect(page.placement).toBe(true);
-    expect(page.params.cup).toEqual({ type: 'transform', space: 'plane', default: [0.5, -0.25, 0, 1], extent: 2, axes: ['x', 'y', 'turn'], label: '물건', help: '도움말' });
-    expect(page.params.flag).toMatchObject({ label: '깃발', space: 'sphere', axes: ['x', 'y', 'turn'], default: [30, 40, 0, 1] });
+    expect(page.params.cup).toEqual({ type: 'transform', space: 'plane', default: [0.5, -0.25, 0, 1, 0], extent: 2, axes: ['x', 'y', 'turn'], label: '물건', help: '도움말' });
+    expect(page.params.flag).toMatchObject({ label: '깃발', space: 'sphere', axes: ['x', 'y', 'turn'], default: [30, 40, 0, 1, 0] });
     expect(page.params.pin).toMatchObject({ label: 'pin', help: '도움말' });
     expect(page.params.pile).toMatchObject({ label: '더미', help: '더미 도움말', axes: ['x', 'y'], extent: 2 });
     expect(page.store?.file).toBe('src/content/t/layout.json');
-    expect(page.store?.saved).toEqual({ cup: [0.5, -0.25, 0, 1], flag: [30, 40, 0, 1], pin: [10, 20, Math.PI / 2, 1], pile: [1, 1, 0, 1] });
+    expect(page.store?.saved).toEqual({ cup: [0.5, -0.25, 0, 1, 0], flag: [30, 40, 0, 1, 0], pin: [10, 20, Math.PI / 2, 1, 0], pile: [1, 1, 0, 1, 0] });
     expect(page.store?.write({ cup: [0, 0, 0, 1] })).toEqual(writeLayout(DATA, { cup: [0, 0, 0, 1] }, registry));
   });
 
@@ -156,9 +164,9 @@ describe('튜닝 배치 페이지', () => {
     const stop = followTuning(tuning, 'objects', objects, kinds, (o) => moved.push(o.id));
     tuning.set('objects', 'cup', [1, 0, 0, 1]);
     const cup = objects[0].instance as Thing;
-    expect(cup.spot).toEqual([1, 0, 0, 1]);
+    expect(cup.spot).toEqual([1, 0, 0, 1, 0]);
     expect(cup.placed).toBe(1);
-    expect(objects[0].spot).toEqual([1, 0, 0, 1]);
+    expect(objects[0].spot).toEqual([1, 0, 0, 1, 0]);
     expect(moved).toEqual(['cup']);
     stop();
     tuning.set('objects', 'cup', [0, 0, 0, 1]);
@@ -171,8 +179,8 @@ describe('만들기와 편집 대상', () => {
 
   it('파일 자리로 만들고, 주어진 자리 값이 있으면 그것을 쓴다', () => {
     const objects = spawnLayout<Thing | string>(layout, kinds, { cup: [1, 1, 0, 1], flag: 'bad' });
-    expect((objects[0].instance as Thing).spot).toEqual([1, 1, 0, 1]);
-    expect((objects[1].instance as Thing).spot).toEqual([30, 40, 0, 1]);
+    expect((objects[0].instance as Thing).spot).toEqual([1, 1, 0, 1, 0]);
+    expect((objects[1].instance as Thing).spot).toEqual([30, 40, 0, 1, 0]);
     expect(objects[2].instance).toBe('pin');
   });
 
@@ -193,7 +201,7 @@ describe('만들기와 편집 대상', () => {
   it('기준이 움직이면 기준 아래 자리도 따라 읽힌다', () => {
     anchor = { latitude: -10, longitude: 5 };
     try {
-      expect(readLayout(DATA, registry).objects[1].spot).toEqual([-10, 5, 0, 1]);
+      expect(readLayout(DATA, registry).objects[1].spot).toEqual([-10, 5, 0, 1, 0]);
     } finally {
       anchor = { latitude: 30, longitude: 40 };
     }

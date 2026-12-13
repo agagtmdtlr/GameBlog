@@ -77,8 +77,8 @@ export interface ListParam extends ParamBase {
   check?: (list: readonly string[]) => string | null;
 }
 
-/** 판 위에 놓인 오브젝트의 기준 자리 축 (`TransformParam`의 값 차례) */
-export const TRANSFORM_AXES = ['x', 'y', 'turn', 'scale'] as const;
+/** 판 위에 놓인 오브젝트의 기준 자리 축 (`TransformParam`의 값 차례). `z`는 판에서 들어 올린 높이 (2026-12-13 사용자 요청 "xyz 다") */
+export const TRANSFORM_AXES = ['x', 'y', 'turn', 'scale', 'z'] as const;
 export type TransformAxis = (typeof TRANSFORM_AXES)[number];
 
 /** 크기 범위의 기본값 */
@@ -95,8 +95,8 @@ const TURN_LIMIT = 2 * Math.PI;
 export interface TransformParam extends ParamBase {
   type: 'transform';
   space: 'plane' | 'sphere';
-  default: readonly [number, number, number, number];
-  /** 바꿀 수 있는 축. 없으면 넷 다. 빠진 축은 늘 기본값이다 */
+  default: readonly [number, number, number, number, number];
+  /** 바꿀 수 있는 축. 없으면 다섯 다. 빠진 축은 늘 기본값이다 */
   axes?: readonly TransformAxis[];
   /** 판 위에서 x·y가 갈 수 있는 거리 (판 가운데에서 ±). 판 위(`plane`)에만 쓰고 꼭 있어야 한다 */
   extent?: number;
@@ -163,7 +163,7 @@ export interface PageStore {
 export type ShaderPages = Record<string, ShaderPage>;
 
 export type ParamValue<P extends Param> = P extends TransformParam
-  ? [number, number, number, number]
+  ? [number, number, number, number, number]
   : P extends ListParam
   ? string[]
   : P extends BoolParam
@@ -233,11 +233,11 @@ export function assertParam(name: string, param: Param): void {
       return;
     case 'transform': {
       if (param.space !== 'plane' && param.space !== 'sphere') fail(`모르는 공간 ${String((param as { space: unknown }).space)}`);
-      if (param.default.length !== 4 || !param.default.every(Number.isFinite)) fail('기본값은 수 4개 [x, y, turn, scale]여야 한다');
+      if (param.default.length !== 5 || !param.default.every(Number.isFinite)) fail('기본값은 수 5개 [x, y, turn, scale, z]여야 한다');
       if (param.space === 'plane' && !((param.extent ?? 0) > 0)) fail('판 위 자리의 extent는 0보다 커야 한다');
       const [lo, hi] = param.scale ?? SCALE_RANGE;
       if (!(lo > 0 && lo < hi)) fail('크기 범위는 0 < 최소 < 최대여야 한다');
-      if (param.axes && (param.axes.length === 0 || param.axes.some((axis) => !TRANSFORM_AXES.includes(axis)))) fail('axes는 x, y, turn, scale 중 하나 이상이다');
+      if (param.axes && (param.axes.length === 0 || param.axes.some((axis) => !TRANSFORM_AXES.includes(axis)))) fail('axes는 x, y, turn, scale, z 중 하나 이상이다');
       if (coerceTransform(param, param.default).problem) fail('기본값이 범위 밖이다');
       return;
     }
@@ -263,11 +263,13 @@ export function listProblem(param: ListParam, list: readonly string[]): string |
 /** 축 하나를 바꿀 수 있는지 */
 export const transformAxisEditable = (param: TransformParam, axis: TransformAxis): boolean => !param.axes || param.axes.includes(axis);
 
-/** 기준 자리 값을 범위에 맞춘다: x·y는 ±extent(구 표면은 위도 ±90·경도 ±180), 돌린 각은 ±2π, 크기는 범위, 바꿀 수 없는 축은 기본값 */
+/** 기준 자리 값을 범위에 맞춘다: x·y·높이는 ±extent(구 표면은 위도 ±90·경도 ±180), 돌린 각은 ±2π, 크기는 범위, 바꿀 수 없는 축은 기본값 */
 function coerceTransform(param: TransformParam, raw: unknown): { value?: Value; problem?: string } {
-  if (!Array.isArray(raw) || raw.length !== 4 || !raw.every((c) => typeof c === 'number' && Number.isFinite(c))) {
-    return { problem: '수 4개 [x, y, turn, scale]가 아니다' };
+  if (!Array.isArray(raw) || (raw.length !== 4 && raw.length !== 5) || !raw.every((c) => typeof c === 'number' && Number.isFinite(c))) {
+    return { problem: '수 5개 [x, y, turn, scale, z]가 아니다' };
   }
+  // 높이를 더하기 전의 값(수 4개)은 높이 0으로 읽는다
+  const given = (raw.length === 4 ? [...raw, 0] : raw) as number[];
   const [lo, hi] = param.scale ?? SCALE_RANGE;
   const extent = param.extent ?? 0;
   const limits: readonly (readonly [number, number])[] = [
@@ -275,11 +277,12 @@ function coerceTransform(param: TransformParam, raw: unknown): { value?: Value; 
     param.space === 'sphere' ? [-180, 180] : [-extent, extent],
     [-TURN_LIMIT, TURN_LIMIT],
     [lo, hi],
+    [-extent, extent],
   ];
   const value = TRANSFORM_AXES.map((axis, i) =>
-    transformAxisEditable(param, axis) ? Math.min(limits[i][1], Math.max(limits[i][0], raw[i] as number)) : param.default[i],
+    transformAxisEditable(param, axis) ? Math.min(limits[i][1], Math.max(limits[i][0], given[i])) : param.default[i],
   );
-  if (value.some((c, i) => c !== raw[i])) return { value, problem: '범위 밖이거나 바꿀 수 없는 축을 맞췄다' };
+  if (value.some((c, i) => c !== given[i])) return { value, problem: '범위 밖이거나 바꿀 수 없는 축을 맞췄다' };
   return { value };
 }
 

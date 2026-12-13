@@ -83,6 +83,9 @@ const PIECES: readonly (PieceKind & { readonly x: number; readonly y: number; re
   { kind: 'disc', art: 'racer', face: 'label', photo: 'handheld/disc-paper', x: 0.45, y: 0.9, turn: 0.9 },
 ];
 
+const scaleShape = (shape: PileShape, size: number): PileShape =>
+  shape.kind === 'box' ? { kind: 'box', width: shape.width * size, depth: shape.depth * size } : { kind: 'disc', radius: shape.radius * size };
+
 function shapeOf(piece: PieceKind): PileShape {
   return piece.kind === 'case'
     ? { kind: 'box', width: DISCS.caseWidth, depth: DISCS.caseDepth }
@@ -91,31 +94,32 @@ function shapeOf(piece: PieceKind): PileShape {
 
 /** 떨어뜨릴 물건 목록 (책상 좌표). 무더기 가운데 `center`의 x·y로 옮기고 그 둘레로 돌린다 */
 export function discPileItems(center: DeskPlacement = deskPlacement('discs')): PileItem[] {
-  const [cx, cy, turn] = center;
+  const [cx, cy, turn, size = 1] = center;
   const c = Math.cos(turn);
   const s = Math.sin(turn);
+  // 크기는 무더기 전체를 키운다: 물건 크기·두께와 가운데에서 떨어진 거리
   return PIECES.map((p) => ({
-    shape: shapeOf(p),
-    thickness: p.kind === 'case' ? DISCS.caseThickness : DISCS.discThickness,
-    x: cx + c * p.x - s * p.y,
-    y: cy + s * p.x + c * p.y,
+    shape: scaleShape(shapeOf(p), size),
+    thickness: (p.kind === 'case' ? DISCS.caseThickness : DISCS.discThickness) * size,
+    x: cx + (c * p.x - s * p.y) * size,
+    y: cy + (s * p.x + c * p.y) * size,
     turn: p.turn + turn,
   }));
 }
 
 /** 게임기의 처음 자리 (책상 가운데, `POSE.turnZ`만큼 돌림) */
-const HANDHELD_HOME: DeskPlacement = [0, 0, POSE.turnZ, 1];
+const HANDHELD_HOME: DeskPlacement = [0, 0, POSE.turnZ, 1, 0];
 
 /**
  * 받침으로 치는 잡지 윗면과 게임기 몸체 윗면 (무더기가 이것들을 뚫지 않고 걸친다). 잡지는 기준 자리 `magazine`에,
- * 게임기는 기준 자리 `handheld`(크기는 바꾸지 않는다)에 있다.
+ * 게임기는 기준 자리 `handheld`에 있다. 둘 다 크기와 들어 올린 높이를 따른다.
  */
 export function pileSupports(magazine: DeskPlacement = deskPlacement('magazine'), handheld: DeskPlacement = HANDHELD_HOME): PileSupport[] {
-  const [x, y, turn, scale] = magazine;
-  const [hx, hy, hturn] = handheld;
+  const [x, y, turn, scale, lift = 0] = magazine;
+  const [hx, hy, hturn, hscale = 1, hlift = 0] = handheld;
   return [
-    { x, y, turn, width: MAGAZINE.width * scale, depth: MAGAZINE.height * scale, top: MAGAZINE.thickness * scale },
-    { x: hx, y: hy, turn: hturn, width: BODY.width * MODEL_SCALE, depth: BODY.height * MODEL_SCALE, top: BODY.depth * MODEL_SCALE },
+    { x, y, turn, width: MAGAZINE.width * scale, depth: MAGAZINE.height * scale, top: lift + MAGAZINE.thickness * scale },
+    { x: hx, y: hy, turn: hturn, width: BODY.width * MODEL_SCALE * hscale, depth: BODY.height * MODEL_SCALE * hscale, top: hlift + BODY.depth * MODEL_SCALE * hscale },
   ];
 }
 
@@ -514,14 +518,16 @@ export function createDeskDiscs(floorZ: number): DeskDiscs {
   const tilt = new Quaternion();
   const turn = new Quaternion();
   const place = (center: DeskPlacement, magazine: DeskPlacement, handheld?: DeskPlacement) => {
+    const [, , , size = 1, lift = 0] = center;
     dropPile(discPileItems(center), pileSupports(magazine, handheld)).forEach((pose, i) => {
       const mesh = meshes[i];
+      mesh.scale.setScalar(size);
       // 바닥 평면 z = c + slopeU·u + slopeV·v 의 법선으로 눕힌 뒤 돌린다
       normal.set(-pose.slopeU, -pose.slopeV, 1).normalize();
       tilt.setFromUnitVectors(up, normal);
       turn.setFromAxisAngle(up, pose.turn);
       mesh.quaternion.copy(turn.multiply(tilt));
-      mesh.position.set(pose.x, pose.y, pose.z);
+      mesh.position.set(pose.x, pose.y, pose.z + lift);
     });
   };
   return { group: root, loaded: Promise.all(loads).then(() => undefined), place };

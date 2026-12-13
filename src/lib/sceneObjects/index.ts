@@ -20,8 +20,14 @@ import type { ShaderPage, TransformAxis, TransformParam } from '../tuning';
 /** 배치 파일 형식 버전. 꼴을 바꾸면 올리고 읽을 때 옮긴다 */
 export const LAYOUT_VERSION = 1;
 
-/** 편집기·튜닝의 기준 자리 값 `[a, b, 돌림 rad, 크기]` (판: x·y, 구 표면: 위도°·경도°) */
-export type Spot = [number, number, number, number];
+/** 편집기·튜닝의 기준 자리 값 `[a, b, 돌림 rad, 크기, 높이]` (판: x·y와 판에서 들어 올린 높이, 구 표면: 위도°·경도°, 높이는 늘 0) */
+export type Spot = [number, number, number, number, number];
+
+/** 수 넷(높이 전) 또는 다섯을 기준 자리로 읽는다. 아니면 `null` */
+export function toSpot(v: unknown): Spot | null {
+  if (!Array.isArray(v) || (v.length !== 4 && v.length !== 5) || !v.every(isNumber)) return null;
+  return [v[0], v[1], v[2], v[3], v[4] ?? 0];
+}
 
 /** 배치 파일의 오브젝트 한 개 (적힌 그대로) */
 export interface LayoutObjectData {
@@ -168,8 +174,9 @@ export function writeLayout(
     ...data,
     objects: data.objects.map((o) => {
       const value = values[o.id];
-      if (!Array.isArray(value) || value.length !== 4 || !value.every(isNumber)) return o;
-      const transform = registry.spaces[o.space].write(value as Spot, o.transform);
+      const spot = toSpot(value);
+      if (!spot) return o;
+      const transform = registry.spaces[o.space].write(spot, o.transform);
       return Object.fromEntries(Object.entries(o).map(([key, v]) => [key, key === 'transform' ? transform : v])) as unknown as LayoutObjectData;
     }),
   };
@@ -252,13 +259,12 @@ export interface SpawnedObject<I = unknown> {
   spot: Spot;
 }
 
-const isSpot = (v: unknown): v is Spot => Array.isArray(v) && v.length === 4 && v.every(isNumber);
 
 /** 배치를 읽은 대로 만든다. `spots`(id → 기준 자리 값, 튜닝 값)가 있으면 파일의 자리 대신 쓴다 */
 export function spawnLayout<I = unknown>(layout: Layout, kinds: Kinds, spots: Readonly<Record<string, unknown>> = {}): SpawnedObject<I>[] {
   return layout.objects.map((o) => {
     const given = spots[o.id];
-    const spot: Spot = isSpot(given) ? [...given] : [...o.spot];
+    const spot: Spot = toSpot(given) ?? [...o.spot];
     return { id: o.id, ...(o.label ? { label: o.label } : {}), kind: o.kind, space: o.space, instance: kinds[o.kind].build({ id: o.id, params: o.params }, spot) as I, spot };
   });
 }
@@ -282,8 +288,9 @@ export function followTuning<I>(
 ): () => void {
   return tuning.onChange(({ key, value }) => {
     const object = objects.find((o) => o.id === key);
-    if (!object || !isSpot(value)) return;
-    placeSpawned(object, kinds, value);
+    const spot = toSpot(value);
+    if (!object || !spot) return;
+    placeSpawned(object, kinds, spot);
     moved(object);
   }, page);
 }
@@ -309,7 +316,7 @@ export function editableObjects<I>(
 
 // ---------- 놓이는 곳 ----------
 
-/** 판 위. 파일의 자리는 기준 자리 값 그대로 `[x, y, 돌림 rad, 크기]`이다 */
+/** 판 위. 파일의 자리는 기준 자리 값 그대로 `[x, y, 돌림 rad, 크기]`, 들어 올렸으면 `[…, 높이]`이다 */
 export function planeSpace({
   frame,
   extent,
@@ -326,11 +333,13 @@ export function planeSpace({
   return {
     type: 'plane',
     read(transform, where) {
-      if (!isSpot(transform)) throw new Error(`${where}: [x, y, 돌림 rad, 크기] 수 넷이어야 한다`);
-      if (transform[3] <= 0) throw new Error(`${where}: 크기는 양수여야 한다`);
-      return [...transform];
+      const spot = toSpot(transform);
+      if (!spot) throw new Error(`${where}: [x, y, 돌림 rad, 크기] 또는 [x, y, 돌림 rad, 크기, 높이] 수여야 한다`);
+      if (spot[3] <= 0) throw new Error(`${where}: 크기는 양수여야 한다`);
+      return spot;
     },
-    write: (spot) => [...spot],
+    // 높이 0은 적지 않는다 (높이를 더하기 전 파일과 같은 꼴)
+    write: (spot) => (spot[4] === 0 ? spot.slice(0, 4) : [...spot]),
     edit: () => ({ frame }),
     param: { extent, ...(axes ? { axes } : {}), ...(scale ? { scale } : {}) },
   };
@@ -374,7 +383,7 @@ export function sphereSpace({
       const heading = transform.heading ?? 0;
       if (!isNumber(heading) || Math.abs(heading) > 360) throw new Error(`${where}.heading: -360~360(도)이어야 한다`);
       const { latitude, longitude } = latLonOf(transform);
-      return [latitude, longitude, heading * DEG, 1];
+      return [latitude, longitude, heading * DEG, 1, 0];
     },
     write([latitude, longitude, heading], previous) {
       const was = isRecord(previous) ? previous : {};
