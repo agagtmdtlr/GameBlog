@@ -4,9 +4,10 @@ import { finish, textureOf } from './studentDesk';
 
 /**
  * 모니터 뒤 벽에 붙인 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤쪽 벽에 반지의 제왕이랑 슈퍼맨 영화 포스터).
- * 실제 포스터 그림·로고·배우 얼굴은 쓰지 않고, 방 분위기(90년대 로파이, 해 질 녘)에 맞춰 그 영화를 떠올리게 하는 팬아트를 그림판에 직접 그린다:
- * - `rings`: 해 질 녘 산맥과 불 뿜는 화산 위에 뜬 금반지
- * - `hero`: 노을 진 하늘을 날아오르는 빨간 망토 실루엣과 도시 지붕 (가슴 문장은 넣지 않는다)
+ * 실제 포스터 그림·로고·배우 얼굴은 쓰지 않고, 그 영화를 떠올리게 하는 팬아트를 그림판에 직접 그린다:
+ * - `rings`: 안개 낀 초록·금빛 골짜기, 햇무리 속 금반지, 능선을 걷는 망토 쓴 일행 아홉
+ * - `hero`: 잿빛 폭풍 하늘과 연기 오르는 유리 빌딩 숲, 빛줄기를 끌며 날아오르는 빨간 망토 실루엣 (가슴 문장은 넣지 않는다)
+ * 색과 분위기는 사용자가 보내 준 두 영화 포스터 사진에서 가져왔다 (2026-12-13). 구도·인물·글씨는 따라 하지 않는다.
  * 둘 다 흰 여백, 접었던 자국, 모서리 테이프, 바랜 종이 결, 읽히지 않는 제작진 글줄, 손글씨 `fan art` 서명을 함께 그린다. 리소스 없음.
  * 영화 제목 글자는 상표라 규칙(docs/rules.md "컨셉": 특정 회사의 이름·상표·로고는 넣지 않는다)대로 기본으로 넣지 않는다 (`POSTER.titles`).
  *
@@ -211,7 +212,10 @@ function age(g: Ctx, W: number, H: number, rand: () => number): void {
   }
 }
 
-/** 반지의 제왕을 떠올리는 포스터: 해 질 녘 산맥, 멀리 불 뿜는 화산, 그 위 하늘에 뜬 금반지 (제목은 `POSTER.titles`일 때 금빛 손글씨) */
+/**
+ * 반지의 제왕을 떠올리는 포스터: 안개 낀 초록·금빛 골짜기. 겹겹의 산등성이와 전나무, 금빛 햇무리 속에 뜬 금반지,
+ * 가까운 능선 위를 한 줄로 걷는 망토 쓴 일행 아홉 (제목은 `POSTER.titles`일 때 금빛 손글씨)
+ */
 export function drawRingsPoster(): HTMLCanvasElement {
   const { canvas, g, W, H, art } = sheet();
   const rand = random(1954);
@@ -221,96 +225,129 @@ export function drawRingsPoster(): HTMLCanvasElement {
   g.rect(x, y, w, h);
   g.clip();
 
-  // 하늘: 위는 짙은 남색, 산 위 지평선은 불그스름한 노을
-  const sky = g.createLinearGradient(0, y, 0, y + h * 0.75);
-  sky.addColorStop(0, '#141a2a');
-  sky.addColorStop(0.45, '#3a2a40');
-  sky.addColorStop(0.8, '#a44a34');
-  sky.addColorStop(1, '#e48a46');
+  // 하늘: 위는 짙은 올리브, 가운데로 금빛 안개, 아래는 초록 잿빛
+  const sky = g.createLinearGradient(0, y, 0, y + h);
+  sky.addColorStop(0, '#1b2015');
+  sky.addColorStop(0.3, '#4a4a2c');
+  sky.addColorStop(0.5, '#b8975a');
+  sky.addColorStop(0.68, '#8a8458');
+  sky.addColorStop(1, '#2c3020');
   g.fillStyle = sky;
   g.fillRect(x, y, w, h);
-  for (let i = 0; i < 70; i++) {
-    g.fillStyle = `rgba(255, 244, 220, ${0.3 + rand() * 0.6})`;
-    const r = 0.6 + rand() * 1.2;
-    g.fillRect(x + rand() * w, y + rand() * h * 0.4, r, r);
-  }
 
-  // 화산 불빛과 연기
-  const peak = { x: x + w * 0.72, y: y + h * 0.56 };
-  const fire = g.createRadialGradient(peak.x, peak.y, 0, peak.x, peak.y, w * 0.35);
-  fire.addColorStop(0, 'rgba(255, 120, 50, 0.7)');
-  fire.addColorStop(1, 'rgba(255, 90, 40, 0)');
-  g.fillStyle = fire;
+  // 금빛 햇무리
+  const sun = { x: x + w * 0.5, y: y + h * 0.4 };
+  const glow = g.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, w * 0.6);
+  glow.addColorStop(0, 'rgba(255, 228, 160, 0.75)');
+  glow.addColorStop(0.35, 'rgba(230, 190, 110, 0.3)');
+  glow.addColorStop(1, 'rgba(230, 190, 110, 0)');
+  g.fillStyle = glow;
   g.fillRect(x, y, w, h);
-  g.fillStyle = 'rgba(40, 24, 30, 0.55)';
-  for (let i = 0; i < 9; i++) {
-    g.beginPath();
-    g.ellipse(peak.x - i * w * 0.03 + (rand() - 0.5) * 8, peak.y - i * h * 0.025, w * (0.03 + i * 0.012), h * 0.018, -0.3, 0, Math.PI * 2);
-    g.fill();
-  }
 
-  // 산맥 세 겹: 먼 산(화산 포함) → 가까운 산 → 앞 언덕
-  const ridge = (base: number, rough: number, color: string, extra?: (px: number) => number) => {
+  // 산등성이 네 겹: 멀수록 안개에 묻혀 밝고 흐리다. 가까운 두 겹에는 전나무
+  const ridge = (base: number, rough: number, color: string, trees: number) => {
+    const points: [number, number][] = [];
+    for (let i = 0; i <= 20; i++) {
+      const px = x + (i / 20) * w;
+      points.push([px, y + h * base + (rand() - 0.5) * rough + Math.sin(i * 0.9 + base * 10) * rough * 0.6]);
+    }
     g.fillStyle = color;
     g.beginPath();
     g.moveTo(x, y + h);
-    for (let i = 0; i <= 24; i++) {
-      const px = x + (i / 24) * w;
-      const jag = (rand() - 0.5) * rough + Math.sin(i * 1.7) * rough * 0.4;
-      g.lineTo(px, y + h * base + jag - (extra ? extra(px) : 0));
-    }
+    for (const [px, py] of points) g.lineTo(px, py);
     g.lineTo(x + w, y + h);
     g.closePath();
     g.fill();
+    for (let t = 0; t < trees; t++) {
+      const u = rand();
+      const i = Math.min(19, Math.floor(u * 20));
+      const f = u * 20 - i;
+      const tx = points[i][0] + (points[i + 1][0] - points[i][0]) * f;
+      const ty = points[i][1] + (points[i + 1][1] - points[i][1]) * f + 2;
+      const th = h * (0.025 + rand() * 0.035);
+      g.beginPath();
+      g.moveTo(tx, ty - th);
+      g.lineTo(tx - th * 0.22, ty);
+      g.lineTo(tx + th * 0.22, ty);
+      g.closePath();
+      g.fill();
+    }
+    return points;
   };
-  ridge(0.66, h * 0.05, '#3c2a36', (px) => Math.max(0, 1 - Math.abs(px - peak.x) / (w * 0.16)) * h * 0.1);
-  // 화산 꼭대기 불
-  g.fillStyle = '#ff7a3a';
-  g.beginPath();
-  g.ellipse(peak.x, peak.y + h * 0.005, w * 0.025, h * 0.008, 0, 0, Math.PI * 2);
-  g.fill();
-  ridge(0.74, h * 0.06, '#231a24');
-  ridge(0.84, h * 0.03, '#120e14');
+  const mist = (top: number, alpha: number) => {
+    g.save();
+    g.filter = 'blur(10px)';
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = `rgba(226, 222, 186, ${alpha * (0.6 + rand() * 0.4)})`;
+      g.beginPath();
+      g.ellipse(x + rand() * w, y + h * (top + rand() * 0.04), w * (0.2 + rand() * 0.2), h * 0.02, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  };
+  ridge(0.55, h * 0.05, '#8d8a62', 0);
+  mist(0.57, 0.5);
+  ridge(0.62, h * 0.05, '#666a48', 6);
+  mist(0.64, 0.45);
+  const walk = ridge(0.71, h * 0.025, '#3f4630', 10);
+  mist(0.74, 0.35);
+  ridge(0.82, h * 0.04, '#1c2116', 14);
 
-  // 금반지: 비스듬히 누운 두꺼운 고리와 금빛 번짐
-  const ring = { x: x + w * 0.5, y: y + h * 0.43, rx: w * 0.2, ry: w * 0.11 };
-  const halo = g.createRadialGradient(ring.x, ring.y, 0, ring.x, ring.y, w * 0.42);
-  halo.addColorStop(0, 'rgba(255, 210, 120, 0.35)');
-  halo.addColorStop(1, 'rgba(255, 210, 120, 0)');
-  g.fillStyle = halo;
-  g.fillRect(x, y, w, h);
+  // 능선 위를 한 줄로 걷는 일행: 망토 쓴 작은 실루엣 아홉, 몇은 지팡이
+  g.fillStyle = '#252a1c';
+  for (let k = 0; k < 9; k++) {
+    const u = 0.28 + k * 0.05;
+    const i = Math.min(19, Math.floor(u * 20));
+    const f = u * 20 - i;
+    const px = walk[i][0] + (walk[i + 1][0] - walk[i][0]) * f;
+    const py = walk[i][1] + (walk[i + 1][1] - walk[i][1]) * f + 1;
+    const ph = h * (k === 0 || k === 8 ? 0.022 : k % 3 === 1 ? 0.016 : 0.02);
+    g.beginPath();
+    g.moveTo(px, py - ph);
+    g.quadraticCurveTo(px + ph * 0.32, py - ph * 0.7, px + ph * 0.24, py);
+    g.lineTo(px - ph * 0.26, py);
+    g.quadraticCurveTo(px - ph * 0.3, py - ph * 0.7, px, py - ph);
+    g.fill();
+    if (k % 4 === 0) g.fillRect(px + ph * 0.28, py - ph * 1.15, 1.2, ph * 1.15);
+  }
+
+  // 금반지: 햇무리 가운데 비스듬히 뜬 두꺼운 고리
+  const ring = { x: sun.x, y: sun.y, rx: w * 0.13, ry: w * 0.075 };
   const gold = g.createLinearGradient(ring.x - ring.rx, ring.y - ring.ry, ring.x + ring.rx, ring.y + ring.ry);
-  gold.addColorStop(0, '#7a5212');
+  gold.addColorStop(0, '#6e4a10');
   gold.addColorStop(0.3, '#f6d27a');
   gold.addColorStop(0.55, '#b8862b');
   gold.addColorStop(0.75, '#fff1b8');
-  gold.addColorStop(1, '#8a5e18');
+  gold.addColorStop(1, '#7e5616');
   g.save();
-  g.shadowColor = 'rgba(255, 200, 90, 0.9)';
-  g.shadowBlur = 24;
-  g.lineWidth = w * 0.055;
+  g.shadowColor = 'rgba(255, 214, 120, 0.95)';
+  g.shadowBlur = 22;
+  g.lineWidth = w * 0.04;
   g.strokeStyle = gold;
   g.beginPath();
-  g.ellipse(ring.x, ring.y, ring.rx, ring.ry, -0.18, 0, Math.PI * 2);
+  g.ellipse(ring.x, ring.y, ring.rx, ring.ry, -0.2, 0, Math.PI * 2);
   g.stroke();
   g.restore();
-  // 안쪽 그늘과 위 반짝임
-  g.lineWidth = w * 0.012;
-  g.strokeStyle = 'rgba(70, 40, 10, 0.6)';
+  g.lineWidth = w * 0.009;
+  g.strokeStyle = 'rgba(70, 40, 10, 0.55)';
   g.beginPath();
-  g.ellipse(ring.x, ring.y + w * 0.012, ring.rx - w * 0.026, ring.ry - w * 0.024, -0.18, Math.PI * 1.05, Math.PI * 1.95);
+  g.ellipse(ring.x, ring.y + w * 0.009, ring.rx - w * 0.018, ring.ry - w * 0.017, -0.2, Math.PI * 1.05, Math.PI * 1.95);
   g.stroke();
   g.strokeStyle = 'rgba(255, 252, 230, 0.85)';
-  g.lineWidth = w * 0.008;
+  g.lineWidth = w * 0.006;
   g.beginPath();
-  g.ellipse(ring.x, ring.y - w * 0.01, ring.rx + w * 0.012, ring.ry + w * 0.01, -0.18, Math.PI * 1.15, Math.PI * 1.5);
+  g.ellipse(ring.x, ring.y - w * 0.007, ring.rx + w * 0.009, ring.ry + w * 0.007, -0.2, Math.PI * 1.15, Math.PI * 1.5);
   g.stroke();
+
+  // 전체에 초록·금빛 바랜 색조
+  g.fillStyle = 'rgba(120, 110, 50, 0.12)';
+  g.fillRect(x, y, w, h);
 
   // 제목: 금빛 손글씨 세리프 두 줄 (`POSTER.titles`일 때만)
   if (POSTER.titles) ringsTitle(g, art, rand);
 
-  billing(g, art, 'rgba(232, 200, 140, 0.55)', rand);
-  signature(g, art, 'rgba(240, 210, 150, 0.7)');
+  billing(g, art, 'rgba(232, 214, 160, 0.55)', rand);
+  signature(g, art, 'rgba(240, 224, 170, 0.7)');
   g.restore();
   age(g, W, H, rand);
   return canvas;
@@ -328,7 +365,10 @@ function ringsTitle(g: Ctx, { x, y, w, h }: { x: number; y: number; w: number; h
   letters(g, 'THE RINGS', x + w / 2, y + h * 0.19, w * 0.15, w * 0.88, serif, rand, paintGold);
 }
 
-/** 슈퍼맨을 떠올리는 포스터: 노을 하늘로 날아오르는 빨간 망토 실루엣, 구름, 아래 도시 지붕 (가슴 문장은 없다. 제목은 `POSTER.titles`일 때 빨강·노랑 손글씨) */
+/**
+ * 슈퍼맨을 떠올리는 포스터: 잿빛 폭풍 하늘과 연기 오르는 유리 빌딩 숲, 흩날리는 파편 사이로 빛줄기를 끌며 날아오르는
+ * 빨간 망토 실루엣 (가슴 문장은 없다. 제목은 `POSTER.titles`일 때 빨강·노랑 손글씨)
+ */
 export function drawHeroPoster(): HTMLCanvasElement {
   const { canvas, g, W, H, art } = sheet();
   const rand = random(1978);
@@ -338,126 +378,138 @@ export function drawHeroPoster(): HTMLCanvasElement {
   g.rect(x, y, w, h);
   g.clip();
 
-  // 하늘: 위는 짙은 파랑, 아래로 노을빛
+  // 하늘: 짙은 잿빛 폭풍, 아래로 누런 잿빛 연무
   const sky = g.createLinearGradient(0, y, 0, y + h);
-  sky.addColorStop(0, '#173f86');
-  sky.addColorStop(0.45, '#3f7fc4');
-  sky.addColorStop(0.78, '#e9b47a');
-  sky.addColorStop(1, '#f2885a');
+  sky.addColorStop(0, '#22262b');
+  sky.addColorStop(0.4, '#4c5258');
+  sky.addColorStop(0.72, '#7d7c72');
+  sky.addColorStop(1, '#3a3a36');
   g.fillStyle = sky;
   g.fillRect(x, y, w, h);
 
-  // 구름: 흐린 흰 덩이 몇 개
+  // 날아오르는 사람이 지나간 빛줄기: 아래 왼쪽에서 위 오른쪽으로 밝게 갈라진 구름
+  const hero = { x: x + w * 0.6, y: y + h * 0.3 };
   g.save();
-  g.filter = 'blur(6px)';
-  for (let i = 0; i < 7; i++) {
-    const cx = x + rand() * w;
-    const cy = y + h * (0.35 + rand() * 0.4);
-    g.fillStyle = `rgba(255, 244, 236, ${0.35 + rand() * 0.25})`;
-    for (let k = 0; k < 4; k++) {
+  g.filter = 'blur(14px)';
+  const beam = g.createLinearGradient(x + w * 0.1, y + h * 0.75, hero.x, hero.y);
+  beam.addColorStop(0, 'rgba(255, 240, 210, 0)');
+  beam.addColorStop(1, 'rgba(255, 244, 220, 0.65)');
+  g.strokeStyle = beam;
+  g.lineWidth = w * 0.12;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x + w * 0.1, y + h * 0.75);
+  g.lineTo(hero.x, hero.y);
+  g.stroke();
+  g.restore();
+
+  // 뒤쪽 빌딩 숲: 흐린 잿빛 덩이
+  const ground = y + h * 0.88;
+  let bx = x - 4;
+  while (bx < x + w) {
+    const bw = w * (0.05 + rand() * 0.07);
+    const bh = h * (0.18 + rand() * 0.22);
+    g.fillStyle = `rgba(70, 76, 82, ${0.65 + rand() * 0.2})`;
+    g.fillRect(bx, ground - bh, bw, y + h - (ground - bh));
+    bx += bw + 2;
+  }
+
+  // 연기: 빌딩 사이에서 피어오르는 흐린 검은 기둥
+  g.save();
+  g.filter = 'blur(9px)';
+  for (let p = 0; p < 4; p++) {
+    let sx = x + w * (0.1 + rand() * 0.8);
+    let sy = ground - h * 0.12;
+    for (let k = 0; k < 9; k++) {
+      g.fillStyle = `rgba(30, 30, 32, ${0.4 - k * 0.03})`;
       g.beginPath();
-      g.ellipse(cx + (k - 1.5) * w * 0.06, cy + (rand() - 0.5) * 10, w * (0.07 + rand() * 0.05), h * 0.025, 0, 0, Math.PI * 2);
+      g.ellipse(sx, sy, w * (0.03 + k * 0.012), h * (0.02 + k * 0.006), 0, 0, Math.PI * 2);
       g.fill();
+      sx += (rand() - 0.3) * w * 0.03;
+      sy -= h * 0.035;
     }
   }
   g.restore();
 
-  // 날아오르는 사람: 오른쪽 위로 비스듬히. 빨간 망토가 아래 왼쪽으로 펄럭이고, 파란 몸, 앞으로 뻗은 팔, 빨간 장화
-  const hero = { x: x + w * 0.56, y: y + h * 0.46 };
-  // 속도 줄
-  g.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-  g.lineWidth = 2;
-  for (let i = 0; i < 9; i++) {
-    const off = (i - 4) * w * 0.035;
-    g.beginPath();
-    g.moveTo(hero.x - w * 0.18 + off, hero.y + h * 0.2 + off * 0.3);
-    g.lineTo(hero.x - w * 0.42 + off, hero.y + h * 0.42 + off * 0.3);
-    g.stroke();
+  // 앞 유리 빌딩 셋: 푸른 잿빛 판에 창 격자, 꼭대기 쪽 하늘 반사
+  const tower = (left: number, width: number, top: number, tone: string) => {
+    const tx = x + w * left;
+    const tw = w * width;
+    const ty = y + h * top;
+    g.fillStyle = tone;
+    g.fillRect(tx, ty, tw, y + h - ty);
+    const shine = g.createLinearGradient(tx, ty, tx + tw, ty + h * 0.3);
+    shine.addColorStop(0, 'rgba(200, 210, 215, 0.22)');
+    shine.addColorStop(1, 'rgba(200, 210, 215, 0)');
+    g.fillStyle = shine;
+    g.fillRect(tx, ty, tw, y + h - ty);
+    g.fillStyle = 'rgba(20, 24, 28, 0.55)';
+    for (let gx = tx + tw / 7; gx < tx + tw - 1; gx += tw / 7) g.fillRect(gx, ty, 1, y + h - ty);
+    for (let gy = ty + 6; gy < y + h; gy += 7) g.fillRect(tx, gy, tw, 1);
+    // 깨진 창 몇 곳
+    for (let k = 0; k < 6; k++) {
+      g.fillStyle = 'rgba(15, 15, 18, 0.8)';
+      g.fillRect(tx + rand() * (tw - 8), ty + rand() * (h * 0.5), 6 + rand() * 6, 5 + rand() * 5);
+    }
+  };
+  tower(0.02, 0.24, 0.36, '#3e4a54');
+  tower(0.74, 0.22, 0.48, '#35414a');
+  tower(0.34, 0.14, 0.62, '#2e383f');
+
+  // 흩날리는 파편: 비스듬한 작은 검은 조각
+  for (let k = 0; k < 40; k++) {
+    g.save();
+    g.translate(x + rand() * w, y + h * (0.2 + rand() * 0.65));
+    g.rotate(rand() * Math.PI);
+    g.fillStyle = `rgba(22, 22, 24, ${0.5 + rand() * 0.4})`;
+    const s = 1.5 + rand() * 5;
+    g.fillRect(-s, -s * 0.4, s * 2, s * 0.8);
+    g.restore();
   }
+
+  // 날아오르는 사람: 위 오른쪽으로 비스듬히, 어두운 몸과 펄럭이는 빨간 망토 (빛줄기 끝)
   g.save();
   g.translate(hero.x, hero.y);
-  g.rotate(-0.62);
-  const s = w * 0.01;
-  // 망토
-  g.fillStyle = '#c4252b';
+  g.rotate(-0.55);
+  const s = w * 0.0085;
+  g.fillStyle = '#b8222a';
   g.beginPath();
   g.moveTo(-4 * s, -9 * s);
-  g.bezierCurveTo(-14 * s, 6 * s, -10 * s, 22 * s, -20 * s, 36 * s);
-  g.bezierCurveTo(-10 * s, 33 * s, -2 * s, 40 * s, 6 * s, 34 * s);
-  g.bezierCurveTo(10 * s, 30 * s, 14 * s, 36 * s, 20 * s, 31 * s);
+  g.bezierCurveTo(-14 * s, 6 * s, -10 * s, 22 * s, -22 * s, 38 * s);
+  g.bezierCurveTo(-10 * s, 34 * s, -2 * s, 42 * s, 6 * s, 35 * s);
+  g.bezierCurveTo(10 * s, 31 * s, 14 * s, 38 * s, 21 * s, 32 * s);
   g.bezierCurveTo(10 * s, 18 * s, 9 * s, 2 * s, 5 * s, -9 * s);
   g.closePath();
   g.fill();
-  g.fillStyle = 'rgba(80, 8, 14, 0.35)';
+  g.fillStyle = 'rgba(60, 6, 12, 0.4)';
   g.beginPath();
   g.moveTo(-2 * s, -4 * s);
-  g.bezierCurveTo(-6 * s, 12 * s, -2 * s, 24 * s, -6 * s, 33 * s);
-  g.lineTo(-1 * s, 34 * s);
+  g.bezierCurveTo(-6 * s, 12 * s, -2 * s, 24 * s, -6 * s, 34 * s);
+  g.lineTo(-1 * s, 35 * s);
   g.bezierCurveTo(2 * s, 22 * s, 1 * s, 10 * s, 1 * s, -4 * s);
   g.fill();
-  // 다리와 장화
-  g.fillStyle = '#1f3c8c';
+  g.fillStyle = '#1b2230';
   g.beginPath();
-  g.roundRect(-3.6 * s, 6 * s, 3.2 * s, 15 * s, 1.4 * s);
-  g.roundRect(0.4 * s, 6 * s, 3.2 * s, 14 * s, 1.4 * s);
-  g.fill();
-  g.fillStyle = '#b81f26';
-  g.beginPath();
-  g.roundRect(-3.8 * s, 17 * s, 3.5 * s, 6 * s, 1.2 * s);
-  g.roundRect(0.3 * s, 16 * s, 3.5 * s, 6 * s, 1.2 * s);
-  g.fill();
-  // 몸과 빨간 허리띠
-  g.fillStyle = '#2348a0';
-  g.beginPath();
+  g.roundRect(-3.6 * s, 6 * s, 3.2 * s, 16 * s, 1.4 * s);
+  g.roundRect(0.4 * s, 6 * s, 3.2 * s, 15 * s, 1.4 * s);
   g.roundRect(-4.5 * s, -9 * s, 9 * s, 17 * s, 3.5 * s);
-  g.fill();
-  g.fillStyle = '#d8b43a';
-  g.fillRect(-4.3 * s, 5 * s, 8.6 * s, 1.4 * s);
-  // 앞으로 뻗은 팔 (주먹은 위로)
-  g.fillStyle = '#2348a0';
-  g.beginPath();
   g.roundRect(-1.6 * s, -24 * s, 3.4 * s, 17 * s, 1.6 * s);
   g.fill();
-  g.fillStyle = '#e3b48e';
   g.beginPath();
   g.arc(0.1 * s, -24.5 * s, 2 * s, 0, Math.PI * 2);
-  g.fill();
-  // 머리 (뒤에서 본 검은 머리)
-  g.fillStyle = '#e3b48e';
-  g.beginPath();
   g.arc(-3.4 * s, -11.5 * s, 3.2 * s, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#16141c';
-  g.beginPath();
-  g.arc(-3.9 * s, -12.2 * s, 3.1 * s, Math.PI * 0.75, Math.PI * 2.05);
   g.fill();
   g.restore();
 
-  // 도시 지붕: 아래 노을 앞 짙은 남색 빌딩, 창마다 노란 불빛
-  const ground = y + h * 0.83;
-  let bx = x - 4;
-  while (bx < x + w) {
-    const bw = w * (0.06 + rand() * 0.08);
-    const bh = h * (0.08 + rand() * 0.16);
-    g.fillStyle = rand() < 0.5 ? '#1c2a44' : '#24334f';
-    g.fillRect(bx, ground - bh, bw, h - (ground - bh - y));
-    if (rand() < 0.3) g.fillRect(bx + bw * 0.45, ground - bh - h * 0.03, bw * 0.08, h * 0.03);
-    for (let wy = ground - bh + 6; wy < y + h - 6; wy += 9) {
-      for (let wx = bx + 4; wx < bx + bw - 4; wx += 7) {
-        if (rand() < 0.35) {
-          g.fillStyle = `rgba(255, 214, 120, ${0.5 + rand() * 0.4})`;
-          g.fillRect(wx, wy, 3, 4);
-        }
-      }
-    }
-    bx += bw + 1;
-  }
+  // 전체를 차갑고 바랜 잿빛으로
+  g.fillStyle = 'rgba(90, 100, 110, 0.12)';
+  g.fillRect(x, y, w, h);
 
   // 제목: 빨강에 노란 테두리, 굵은 손글씨 (`POSTER.titles`일 때만)
   if (POSTER.titles) heroTitle(g, art, rand);
 
-  billing(g, art, 'rgba(255, 240, 220, 0.6)', rand);
-  signature(g, art, 'rgba(255, 245, 230, 0.75)');
+  billing(g, art, 'rgba(220, 224, 226, 0.55)', rand);
+  signature(g, art, 'rgba(230, 232, 234, 0.7)');
   g.restore();
   age(g, W, H, rand);
   return canvas;
