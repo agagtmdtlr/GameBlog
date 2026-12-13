@@ -613,6 +613,89 @@ describe('라디오 위 작은 화분', () => {
   });
 });
 
+describe('라디오 위 카세트테이프 더미', () => {
+  it('셋이 겹치지 않고 차례로 쌓이며, 바닥은 z 0에 닿고 작다', async () => {
+    const { CASSETTES, cassettesGeometry, stackBases, stackHeight } = await import('./graphics/deskCassettes');
+    const geometry = cassettesGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 6);
+    expect(box.max.z).toBeCloseTo(stackHeight(), 6);
+    // 높이 약 4.6cm (월드 1 = 9cm), 두 손바닥 안
+    expect(stackHeight()).toBeLessThan(0.6);
+    const bases = stackBases();
+    CASSETTES.stack.forEach((item, i) => {
+      if (i > 0) expect(bases[i]).toBeCloseTo(bases[i - 1] + CASSETTES[CASSETTES.stack[i - 1].kind].height, 6);
+      // 알맹이 테이프는 케이스보다 작고 맨 위에만 얹힌다
+      if (item.kind === 'tape') expect(i).toBe(CASSETTES.stack.length - 1);
+    });
+    expect(CASSETTES.tape.length).toBeLessThan(CASSETTES.box.length);
+    expect(CASSETTES.tape.width).toBeLessThan(CASSETTES.box.width);
+    // 삼각형 100개 안 (상자 셋, 메시 하나)
+    expect(geometry.attributes.position.count / 3).toBeLessThan(100);
+    geometry.dispose();
+  });
+
+  it('배치 파일 자리에서 라디오 윗면 평평한 곳 안에 있고, 화분 잎·줄기와 닿지 않는다', async () => {
+    const { RADIO } = await import('./graphics/deskRadio');
+    const { plantGeometry } = await import('./graphics/deskPlant');
+    const { CASSETTES, stackBases, stackCorners } = await import('./graphics/deskCassettes');
+    const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+    const [rx, ry, rturn, rscale, rlift = 0] = spotOf('radio');
+    const [cx, cy, cturn, cscale, clift = 0] = spotOf('cassettes');
+    const [px, py, pturn, pscale, plift = 0] = spotOf('plant');
+    expect(cscale).toBe(1);
+    expect(clift).toBeCloseTo(rlift + RADIO.height * rscale, 2);
+    const toDesk = (p: { x: number; y: number }) => ({ x: cx + Math.cos(cturn) * p.x - Math.sin(cturn) * p.y, y: cy + Math.sin(cturn) * p.x + Math.cos(cturn) * p.y });
+    // 귀퉁이마다 라디오 제 좌표 (원점은 몸통 바닥 앞 가장자리 가운데, y는 뒤)에서 둥근 모서리 안쪽 평평한 윗면 안
+    for (const corners of stackCorners()) {
+      for (const corner of corners) {
+        const d = toDesk(corner);
+        const dx = (d.x - rx) / rscale;
+        const dy = (d.y - ry) / rscale;
+        const lx = Math.cos(rturn) * dx + Math.sin(rturn) * dy;
+        const ly = -Math.sin(rturn) * dx + Math.cos(rturn) * dy;
+        expect(Math.abs(lx)).toBeLessThan(RADIO.width / 2 - RADIO.radius);
+        expect(ly).toBeGreaterThan(RADIO.radius);
+        expect(ly).toBeLessThan(RADIO.depth - RADIO.radius);
+      }
+    }
+    // 화분 지오메트리의 모든 점이 쌓인 상자들에서 약 4mm 넘게 떨어져 있다
+    const bases = stackBases();
+    const plant = plantGeometry();
+    const position = plant.attributes.position;
+    let clearance = Infinity;
+    for (let i = 0; i < position.count; i++) {
+      const [x0, y0, z0] = [position.getX(i) * pscale, position.getY(i) * pscale, position.getZ(i) * pscale];
+      const wx = px + Math.cos(pturn) * x0 - Math.sin(pturn) * y0 - cx;
+      const wy = py + Math.sin(pturn) * x0 + Math.cos(pturn) * y0 - cy;
+      const z = plift + z0 - clift;
+      const sx = Math.cos(cturn) * wx + Math.sin(cturn) * wy;
+      const sy = -Math.sin(cturn) * wx + Math.cos(cturn) * wy;
+      CASSETTES.stack.forEach((item, k) => {
+        const size = CASSETTES[item.kind];
+        const qx = sx - item.x;
+        const qy = sy - item.y;
+        const ix = Math.cos(item.turn) * qx + Math.sin(item.turn) * qy;
+        const iy = -Math.sin(item.turn) * qx + Math.cos(item.turn) * qy;
+        const ex = Math.max(Math.abs(ix) - size.length / 2, 0);
+        const ey = Math.max(Math.abs(iy) - size.width / 2, 0);
+        const ez = Math.max(bases[k] - z, z - bases[k] - size.height, 0);
+        clearance = Math.min(clearance, Math.hypot(ex, ey, ez));
+      });
+    }
+    plant.dispose();
+    expect(clearance).toBeGreaterThan(0.04);
+  });
+
+  it('케이스 등이 방 쪽(책상 +x)을 본다', async () => {
+    const spot = DESK_LAYOUT.objects.find((o) => o.id === 'cassettes')!.spot;
+    // 그룹 +y(케이스 등)를 책상으로 돌리면 +x 쪽이다
+    const turn = spot[2];
+    expect(-Math.sin(turn)).toBeGreaterThan(0.95);
+  });
+});
+
 describe('책상 밑 바닥 선풍기', () => {
   it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
     const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
@@ -1025,12 +1108,96 @@ describe('모니터 위 고양이 아크릴 스탠드', () => {
   });
 });
 
+describe('왼쪽 모니터 위 공 모양 웹캠', () => {
+  /** 웹캠 제 좌표 점 (미터) → 왼쪽 모니터 그룹 좌표 (미터) */
+  const toMonitor = async (p: readonly number[]) => {
+    const { MONITOR } = await import('./graphics/deskMonitor');
+    const { WEBCAM } = await import('./graphics/deskWebcam');
+    const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.id === 'webcam')!.spot;
+    const k = WEBCAM.scale * sscale;
+    const x = sx + (p[0] * Math.cos(sturn) - p[1] * Math.sin(sturn)) * k;
+    const y = sy + (p[0] * Math.sin(sturn) + p[1] * Math.cos(sturn)) * k;
+    const z = slift + p[2] * k;
+    const [mx, my, turn, scale, lift = 0] = DESK_LAYOUT.objects.find((o) => o.id === 'monitor2')!.spot;
+    const dx = x - mx;
+    const dy = y - my;
+    const m = 1 / (MONITOR.scale * scale);
+    return { x: (dx * Math.cos(turn) + dy * Math.sin(turn)) * m, y: (-dx * Math.sin(turn) + dy * Math.cos(turn)) * m, z: (z - lift) * m };
+  };
+
+  it('몸통은 받침 바닥(z 0)에서 서고 키 약 8cm, 렌즈 쪽(−y)이 앞이며 삼각형이 적다', async () => {
+    const { WEBCAM, webcamGeometry, webcamHeight, ledPosition } = await import('./graphics/deskWebcam');
+    const geometry = webcamGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    // 바닥 아래로 내려간 것은 모니터 몸통 뒤 끝을 넘어 처진 줄뿐이다
+    expect(box.max.z).toBeCloseTo(webcamHeight(), 3);
+    // 15cm 안이면 링 포스터를 가리지 않는다
+    expect(webcamHeight()).toBeLessThan(0.1);
+    // 받침 옆으로 나온 것은 줄뿐이고, 줄은 모니터 윗면에 눕는다
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      expect(Number.isFinite(x + y + z)).toBe(true);
+      if (Math.hypot(x, y) > WEBCAM.base.bottom + 1e-4 && z < WEBCAM.base.height + 1e-4) expect(y).toBeGreaterThan(0);
+      if (z < -1e-4) expect(y).toBeGreaterThan(WEBCAM.cable.length);
+    }
+    // 표시등은 앞쪽, 공 가운데보다 위
+    const led = ledPosition();
+    expect(led.y).toBeLessThan(-WEBCAM.ball * 0.8);
+    expect(led.x).toBeGreaterThan(0);
+    expect(position.count / 3).toBeLessThan(3000);
+    geometry.dispose();
+  });
+
+  it('받침과 줄이 왼쪽 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
+    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
+    const { WEBCAM } = await import('./graphics/deskWebcam');
+    const { front, back } = MONITOR_TOP;
+    const r = WEBCAM.base.bottom;
+    const rim = Array.from({ length: 16 }, (_, i) => [Math.cos((i / 16) * Math.PI * 2) * r, Math.sin((i / 16) * Math.PI * 2) * r, 0]);
+    const cableEnd = [0, WEBCAM.cable.length, 0];
+    for (const q of [...rim, cableEnd]) {
+      const p = await toMonitor(q);
+      const t = Math.min(Math.max((p.y - front.y) / (back.y - front.y), 0), 1);
+      expect(p.y).toBeGreaterThan(front.y);
+      expect(p.y).toBeLessThan(back.y);
+      expect(Math.abs(p.x)).toBeLessThan(front.halfWidth + (back.halfWidth - front.halfWidth) * t);
+    }
+    // 줄이 처지기 시작하는 곳은 몸통 윗면 뒤 끝을 넘는다
+    expect((await toMonitor([-0.008, WEBCAM.cable.length + 0.03, 0])).y).toBeGreaterThan(back.y);
+    const bottom = await toMonitor([0, 0, 0]);
+    const t = (bottom.y - front.y) / (back.y - front.y);
+    expect(Math.abs(bottom.z - (front.z + (back.z - front.z) * t))).toBeLessThan(0.005);
+  });
+
+  it('표시등은 늘 켜 있다가 주기마다 두 번 짧게 어두워진다', async () => {
+    const { WEBCAM, ledLevel } = await import('./graphics/deskWebcam');
+    const { period, off, gap, dim } = WEBCAM.blink;
+    const steps = 2000;
+    let dark = 0;
+    let falls = 0;
+    let last = ledLevel(-1e-3);
+    for (let i = 0; i < steps; i++) {
+      const level = ledLevel((i / steps) * period);
+      if (level < 1) dark++;
+      if (level < 1 && last === 1) falls++;
+      last = level;
+    }
+    expect(falls).toBe(2);
+    expect(dark / steps).toBeCloseTo((2 * off) / period, 2);
+    expect(ledLevel(off / 2)).toBe(dim);
+    expect(ledLevel((off + gap) / 2)).toBe(1);
+    expect(ledLevel(period / 2)).toBe(1);
+  });
+});
+
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'catStand'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'catStand', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
