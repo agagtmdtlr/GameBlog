@@ -281,7 +281,59 @@ function drawCurtainLayer(canvas: HTMLCanvasElement, panels: readonly CurtainSha
   }
 }
 
-/** 창빛 가림 그림 = 창 구멍 × 흐린 커튼 그늘 (커튼은 창틀보다 앞에 걸려 그늘이 조금 더 번진다) */
+/**
+ * 창밖 나뭇가지·잎 그늘 (`outsideView.ts`, 2026-12-13 사용자 요청: 창밖 나뭇가지의 잎 그림자가 책상·벽에 진다).
+ * 잎은 네 점(꼭짓점 판 좌표 xyz 네 개씩), 가지는 두 점 마디와 굵기다. 커튼 그늘 그림 위에 곱해 그린다.
+ */
+export interface LeafShadow {
+  readonly leaves: ArrayLike<number>;
+  readonly twigs: ArrayLike<number>;
+  readonly twigWidth: ArrayLike<number>;
+  /** 잎·가지가 가리는 빛의 몫 (0 ~ 1) */
+  readonly opacity: number;
+}
+
+/** 잎·가지 점을 해 쪽으로 거슬러 창 면에 옮겨 그늘 그림에 곱해 칠한다 */
+function drawLeafLayer(canvas: HTMLCanvasElement, shadow: LeafShadow): void {
+  const size = canvas.width;
+  const ctx = canvas.getContext('2d')!;
+  const sun = SUN_ON_DESK;
+  const a = sun.y / sun.x;
+  const b = sun.z / sun.x;
+  const at = (list: ArrayLike<number>, i: number): [number, number] => {
+    const s = WINDOW.wallX - list[i];
+    return [pixelU(list[i + 1] + a * s, size), pixelV(list[i + 2] + b * s, size)];
+  };
+  const g = Math.round(255 * (1 - shadow.opacity));
+  const shade = `rgb(${g},${g},${g})`;
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = shade;
+  ctx.strokeStyle = shade;
+  ctx.lineCap = 'round';
+  const unit = size / (AREA.y[1] - AREA.y[0]);
+  for (let i = 0; i < shadow.twigWidth.length; i++) {
+    const [x0, y0] = at(shadow.twigs, i * 6);
+    const [x1, y1] = at(shadow.twigs, i * 6 + 3);
+    ctx.lineWidth = Math.max(1, shadow.twigWidth[i] * unit);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  for (let i = 0; i + 12 <= shadow.leaves.length; i += 12) {
+    ctx.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const [x, y] = at(shadow.leaves, i + k * 3);
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/** 창빛 가림 그림 = 창 구멍 × 흐린 커튼·잎 그늘 (커튼은 창틀보다 앞에 걸려 그늘이 조금 더 번진다) */
 function composeMask(target: HTMLCanvasElement, hole: HTMLCanvasElement, layer: HTMLCanvasElement, blur: number): void {
   const ctx = target.getContext('2d')!;
   ctx.globalCompositeOperation = 'copy';
@@ -299,6 +351,16 @@ let behindCurtain: LightMask | null = null;
 /** 커튼 그늘을 다시 그릴 때 쓰는 창 구멍 그림과 커튼 그림 (처음 다시 그릴 때 만든다) */
 let holeCanvas: HTMLCanvasElement | null = null;
 let layerCanvas: HTMLCanvasElement | null = null;
+/** 마지막으로 그린 커튼 자락과 창밖 잎 (그늘 그림은 둘을 함께 다시 그린다), 잎이 바뀌어 아직 합치지 않았는지 */
+let curtainPanels: readonly CurtainShadow[] | null = null;
+let leafShadow: LeafShadow | null = null;
+let leavesPending = false;
+
+/** 커튼 그늘 그림(흰 바탕) 위에 창밖 잎 그늘을 곱해 그린다 */
+function drawShadowLayer(canvas: HTMLCanvasElement): void {
+  drawCurtainLayer(canvas, curtainPanels ?? restCurtainShadows());
+  if (leafShadow) drawLeafLayer(canvas, leafShadow);
+}
 
 const maskTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
   const texture = new CanvasTexture(canvas);
@@ -320,7 +382,8 @@ export function windowLightMask(): LightMask {
   // 창 구멍은 커튼 그늘과 함께 한 번 더 흐렸던 예전 그림과 같게 √2배 흐린다 (가우스 흐림 두 번 = √2배 한 번)
   holeCanvas = drawWindowHole(SIZE, WINDOW.blur * Math.SQRT2);
   layerCanvas = blankCanvas(SIZE);
-  drawCurtainLayer(layerCanvas, restCurtainShadows());
+  drawShadowLayer(layerCanvas);
+  leavesPending = false;
   const canvas = blankCanvas(SIZE);
   composeMask(canvas, holeCanvas, layerCanvas, WINDOW.blur);
   mask = { texture: maskTexture(canvas), matrix: maskMatrix() };
@@ -332,8 +395,28 @@ export function windowLightMask(): LightMask {
  * 그림을 함께 쓰는 재질·먼지가 다 따라간다. 그림을 아직 안 만들었으면 아무것도 하지 않는다.
  */
 export function animateCurtainShadow(panels: readonly CurtainShadow[]): void {
+  curtainPanels = panels;
+  redrawMask();
+}
+
+/**
+ * 창밖 잎·가지가 움직였다 (`outsideView.ts`). 그림은 `flushWindowMask`나 다음 커튼 그늘과 함께 한 번에 다시 합친다
+ * (커튼과 잎이 한 프레임에 함께 움직여도 그림을 두 번 흐리지 않는다). 그림을 아직 안 만들었으면 만들 때 넣는다.
+ */
+export function animateLeafShadow(shadow: LeafShadow): void {
+  leafShadow = shadow;
+  leavesPending = true;
+}
+
+/** 잎 그늘이 바뀌었으면 창빛 가림 그림을 다시 합친다 */
+export function flushWindowMask(): void {
+  if (leavesPending) redrawMask();
+}
+
+function redrawMask(): void {
   if (!mask || !holeCanvas || !layerCanvas) return;
-  drawCurtainLayer(layerCanvas, panels);
+  drawShadowLayer(layerCanvas);
+  leavesPending = false;
   composeMask(mask.texture.image as HTMLCanvasElement, holeCanvas, layerCanvas, WINDOW.blur);
   mask.texture.needsUpdate = true;
 }

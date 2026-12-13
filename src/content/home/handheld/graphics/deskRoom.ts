@@ -2,12 +2,13 @@ import { CanvasTexture, Color, CylinderGeometry, type Group, Mesh, MeshBasicMate
 import { drawSunsetSky } from '../../sunsetSky';
 import { createDeskCurtain } from './deskCurtain';
 import { createDeskWindow } from './deskWindow';
+import { createOutsideView } from './outsideView';
 import { DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
-import { ROOM, WINDOW } from './windowLight';
+import { ROOM, WINDOW, flushWindowMask } from './windowLight';
 
 /**
  * 책상을 둘러싼 방 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽에 창, 반쯤 친 커튼, 해 질 녘 노을).
- * 뒤 벽·왼쪽 창 벽·오른쪽 벽·앞 벽·천장·바닥과 미닫이 창(`deskWindow.ts`)·커튼·커튼 봉, 창밖 노을 하늘 판을 만든다. 판 좌표(x 오른쪽, y 안쪽, z 위)이고
+ * 뒤 벽·왼쪽 창 벽·오른쪽 벽·앞 벽·천장·바닥과 미닫이 창(`deskWindow.ts`)·커튼·커튼 봉, 창밖 풍경(`outsideView.ts`)과 노을 하늘 판을 만든다. 판 좌표(x 오른쪽, y 안쪽, z 위)이고
  * 상판 윗면이 z = 0이다. 치수는 `windowLight.ts`의 `ROOM`·`WINDOW`이고, 창빛 무늬도 같은 값으로 그린다.
  * 방은 고르지 않고, 그림자를 드리우지 않는다 (창 구멍·커튼이 가리는 빛은 창빛 가림 그림이 맡는다). 커튼 자락은 `deskCurtain.ts`다.
  */
@@ -18,8 +19,13 @@ export const DESK_ROOM = {
   sunBoost: 1,
   /** 방 빛(환경 맵) 배율: 창빛이 닿지 않는 벽이 검게 묻히지 않게 */
   fill: 1.6,
-  /** 창밖 하늘 판: 바깥 벽에서 떨어진 거리, 크기, 밝기 (선형, 그림에 곱한다) */
-  sky: { distance: 6, width: 70, height: 46, centerZ: 11.5, brightness: 1.15 },
+  /**
+   * 창밖 하늘 판: 바깥 벽에서 떨어진 거리, 크기, 가운데 y·z, 밝기 (선형, 그림에 곱한다).
+   * 2026-12-13 창밖 풍경을 넣으며 바깥 벽 6 앞에 있던 판(70 × 46, 가운데 y −4.25·z 11.5)을 메인 카메라 자리를 중심으로
+   * 약 8.2배 늘려 200 밖으로 밀었다. 카메라에서 보이는 그림은 그대로이고, 판 앞에 이웃집·전깃줄이 들어설 자리가 생긴다.
+   * 판은 카메라 먼 면(`handheldView.ts`의 `FAR`) 안에 있어야 한다.
+   */
+  sky: { distance: 200, width: 575, height: 378, centerY: 109.3, centerZ: 18.7, brightness: 1.15 },
   /** 커튼 봉 (짙은 나무). 창틀·창턱 칠은 `deskWindow.ts` */
   rod: 0x4a2e1e,
 } as const;
@@ -29,7 +35,7 @@ const CEILING: Rgb = [226, 222, 212];
 
 export interface DeskRoom {
   readonly group: Group;
-  /** 커튼이 바람에 흔들린다 (초). 부르지 않으면 멈춰 있다 */
+  /** 커튼·창밖 나뭇가지가 바람에 흔들린다 (초). 부르지 않으면 멈춰 있다 */
   update(seconds: number): void;
 }
 
@@ -61,7 +67,6 @@ export function createDeskRoom(): DeskRoom {
 
   // 미닫이 창: 홈 있는 창틀, 창짝 두 개와 유리, 잠금쇠, 몰딩, 창턱 (`deskWindow.ts`)
   room.group.add(createDeskWindow({ boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill }));
-  const mid = (y0 + y1) / 2;
 
   // 커튼 봉과 자락
   const hang = WINDOW.curtain;
@@ -77,11 +82,25 @@ export function createDeskRoom(): DeskRoom {
   texture.colorSpace = SRGBColorSpace;
   const skyMaterial = new MeshBasicMaterial({ map: texture, toneMapped: false, color: new Color(sky.brightness, sky.brightness, sky.brightness) });
   const skyPanel = new Mesh(new PlaneGeometry(sky.width, sky.height), skyMaterial);
-  skyPanel.position.set(outside - sky.distance, mid, sky.centerZ);
+  skyPanel.position.set(outside - sky.distance, sky.centerY, sky.centerZ);
   skyPanel.rotation.set(Math.PI / 2, Math.PI / 2, 0);
   skyPanel.name = 'sky';
   room.group.add(skyPanel);
 
+  // 창밖 이웃 지붕·전깃줄·나뭇가지 (하늘 판 앞)
+  const view = createOutsideView({ texture, mesh: skyPanel, width: sky.width, height: sky.height, brightness: sky.brightness });
+  room.group.add(view.group);
+  // 잎 그늘을 창빛 그림에 넣는다 (그림을 먼저 만들었으면 여기서 다시 합친다)
+  flushWindowMask();
+
   room.group.traverse((mesh) => (mesh.castShadow = false));
-  return { group: room.group, update: curtain.update };
+  return {
+    group: room.group,
+    update(seconds) {
+      view.update(seconds);
+      // 커튼 그늘을 다시 그리면 잎 그늘도 함께 합쳐지고, 아니면 잎 그늘만 합친다
+      curtain.update(seconds);
+      flushWindowMask();
+    },
+  };
 }
