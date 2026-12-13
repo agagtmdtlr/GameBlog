@@ -7,7 +7,6 @@ import {
   Group,
   LatheGeometry,
   Mesh,
-  NearestFilter,
   PlaneGeometry,
   SRGBColorSpace,
   ShaderMaterial,
@@ -26,6 +25,7 @@ import { SUN_SHADOW } from './sunShadow';
 /**
  * 키보드 앞에 놓인 커피 머그잔과 그 위로 오르는 김 (2026-12-13 사용자 요청: 커피를 채운 머그잔을 키보드 앞에, 김이 올라오는 효과).
  * 겨자색 유약(제목 카드 글자와 같은 계열) 바깥, 크림색 입술·안쪽의 두꺼운 도자기 머그에 블랙커피가 거의 차 있다. 손잡이는 둥근 D자.
+ * 앞쪽 옆면에 크림색으로 "ai slop" 문구가 찍혀 있다 (2026-12-13 사용자 요청).
  * 리소스 없음, 상표 없음.
  *
  * 김은 판 한 장(그리기 호출 하나)이다: 책상 면 법선을 축으로 늘 카메라 쪽을 보게 돌고(원통 빌보드), 셰이더가 시간으로 흐르는 노이즈를
@@ -44,6 +44,11 @@ export const MUG = {
   fill: 0.86,
   /** 손잡이: 고리 반지름, 굵기, 납작한 몫(옆에서 본 두께 / 굵기), 고리 가운데 높이 */
   handle: { radius: 0.27, tube: 0.07, flatten: 0.6, z: 0.55 },
+  /**
+   * 옆면 문구 (2026-12-13 사용자 요청: 머그 벽에 "ai slop"이라는 유머 문구가 새겨져 있게). 유약 위에 크림색 글자로 찍는다.
+   * `u`는 둘레 자리(0이 돌림 0일 때 앞(−y), 0.25가 손잡이 쪽), `z`는 글자 가운데 높이(머그 높이에 대한 몫), `size`는 글자 높이(px, 유약 그림 기준).
+   */
+  print: { text: 'ai slop', u: 0.03, z: 0.5, size: 92 },
   /** sRGB 색: 바깥 유약, 입술·안쪽, 커피 가운데·가장자리 */
   colors: { glaze: 0xd6a03c, inside: 0xf0e7d3, coffee: 0x2b170c, coffeeEdge: 0x6a4223 },
   /** 유약 거칠기 (반들반들), 커피 거칠기 */
@@ -95,22 +100,43 @@ function material(options: { color?: number; map?: CanvasTexture; roughness: num
   });
 }
 
-/** 유약 두 색 그림: 아래 줄 바깥 유약, 위 줄 입술·안쪽. uv v 0.25가 바깥, 0.75가 안쪽이다 (`mugBody`) */
+/**
+ * 유약 그림의 크기와 줄. 바깥 벽은 높이를 아래(v 0)부터 `GLAZE.outerTop`까지 펴 깔고, 입술 위쪽과 안쪽은 맨 위 크림색 띠(`GLAZE.inside`)를 쓴다.
+ * 가로는 머그 둘레 한 바퀴다 (LatheGeometry의 u). 1px이 가로·세로로 거의 같은 길이가 되게 정했다 (둘레 약 25cm, 높이 약 12cm).
+ */
+export const GLAZE = { width: 1024, height: 512, outerTop: 0.8, inside: 0.93, creamFrom: 0.86 } as const;
+
+/** 몸통 윤곽 점의 유약 그림 v: 바깥은 높이에 따라, 입술 위쪽·안쪽은 크림색 띠 */
+export function glazeV(z: number, inside: boolean): number {
+  return inside ? GLAZE.inside : (GLAZE.outerTop * Math.min(Math.max(z, 0), MUG.height)) / MUG.height;
+}
+
+/** 유약 그림: 겨자색 바탕에 옆면 문구를 크림색으로 찍고, 맨 위 띠는 입술·안쪽 크림색이다 */
 function glazeTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 2;
+  canvas.width = GLAZE.width;
+  canvas.height = GLAZE.height;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = `#${MUG.colors.inside.toString(16).padStart(6, '0')}`;
-    ctx.fillRect(0, 0, 1, 1);
-    ctx.fillStyle = `#${MUG.colors.glaze.toString(16).padStart(6, '0')}`;
-    ctx.fillRect(0, 1, 1, 1);
+    const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.fillStyle = hex(MUG.colors.glaze);
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = hex(MUG.colors.inside);
+    ctx.fillRect(0, 0, W, H * (1 - GLAZE.creamFrom));
+    // 옆면 문구: 둘레 이음매(u 0 = 1)에 걸칠 수 있어 한 바퀴 옆에도 한 번 더 찍는다
+    const { text, u, z, size } = MUG.print;
+    ctx.font = `800 ${size}px "Arial Rounded MT Bold", "Trebuchet MS", "Helvetica Neue", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = hex(MUG.colors.inside);
+    const y = H * (1 - glazeV(MUG.height * z, false));
+    for (const x of [u * W - W, u * W, u * W + W]) ctx.fillText(text, x, y);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
-  texture.magFilter = texture.minFilter = NearestFilter;
-  texture.generateMipmaps = false;
+  texture.anisotropy = 8;
   return texture;
 }
 
@@ -181,12 +207,15 @@ function outer(z: number): number {
   return MUG.radius * (0.97 + (0.03 * Math.min(z, MUG.height)) / MUG.height);
 }
 
-/** 몸통(돌린 윤곽)과 손잡이를 한 지오메트리로. uv v는 유약 그림의 줄을 고른다 (바깥 0.25, 안쪽 0.75) */
+/** 몸통(돌린 윤곽)과 손잡이를 한 지오메트리로. uv u는 둘레, v는 유약 그림의 높이(`glazeV`)다. 손잡이는 문구 없는 뒤쪽 유약을 쓴다 */
 export function mugBodyGeometry(): BufferGeometry {
   const { points, inside } = mugProfile();
   const body = new LatheGeometry(points, 56);
   const uv = body.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, inside[i % points.length] ? 0.75 : 0.25);
+  for (let i = 0; i < uv.count; i++) {
+    const j = i % points.length;
+    uv.setY(i, glazeV(points[j].y, inside[j] === 1));
+  }
   // 돌림 축(y)을 z로 세운다
   body.rotateX(Math.PI / 2);
 
@@ -198,7 +227,7 @@ export function mugBodyGeometry(): BufferGeometry {
   handle.rotateX(Math.PI / 2);
   handle.translate(MUG.radius - 0.02, 0, z);
   const handleUv = handle.attributes.uv;
-  for (let i = 0; i < handleUv.count; i++) handleUv.setXY(i, 0.5, 0.25);
+  for (let i = 0; i < handleUv.count; i++) handleUv.setXY(i, 0.5, 0.1);
 
   const merged = mergeGeometries([body, handle]);
   body.dispose();

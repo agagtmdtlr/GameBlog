@@ -152,6 +152,20 @@ describe('책상 위 커피 머그잔', () => {
     expect(MUG.height * MUG.fill).toBeLessThan(MUG.height - MUG.wall);
     expect(MUG.height * MUG.fill).toBeGreaterThan(MUG.base);
   });
+
+  it('바깥 벽은 높이대로 유약 그림에 깔리고 안쪽은 크림색 띠, 옆면 문구는 손잡이를 비켜 벽 가운데쯤에 있다', async () => {
+    const { GLAZE, MUG, glazeV } = await import('./graphics/deskMug');
+    expect(glazeV(0, false)).toBe(0);
+    expect(glazeV(MUG.height, false)).toBeCloseTo(GLAZE.outerTop);
+    expect(glazeV(MUG.height / 2, false)).toBeLessThan(glazeV(MUG.height * 0.9, false));
+    expect(glazeV(MUG.height / 2, true)).toBeGreaterThan(GLAZE.creamFrom);
+    expect(GLAZE.outerTop).toBeLessThan(GLAZE.creamFrom);
+    // 손잡이는 둘레 u 0.25에 붙는다: 문구 가운데는 그 둘레에서 충분히 떨어져 있다
+    const fromHandle = Math.abs(((MUG.print.u - 0.25 + 1.5) % 1) - 0.5);
+    expect(fromHandle).toBeGreaterThan(0.15);
+    expect(MUG.print.z).toBeGreaterThan(0.25);
+    expect(MUG.print.z).toBeLessThan(0.75);
+  });
 });
 
 describe('책상 밑 바닥 선풍기', () => {
