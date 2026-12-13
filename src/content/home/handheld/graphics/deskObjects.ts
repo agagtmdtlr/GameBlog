@@ -100,9 +100,9 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     if (object.kind === 'discs') object.prop.place(spot, magazineSpot(), handheldSpot());
   };
   // 게임기 모델 원점은 몸체 앞면 쪽이라 뒷면이 책상 윗면(`floorZ`)에 닿는 높이는 크기 1에서 0이다.
-  const placeHandheld = (object: DeskObject, [x, y, turn, scale]: Spot) => {
-    placeOnDesk(deskGroup(object), [x, y, turn, scale], floorZ);
-    deskGroup(object).position.z = -BODY.depth * MODEL_SCALE * (1 - scale);
+  const placeHandheld = (object: DeskObject, spot: Spot) => {
+    placeOnDesk(deskGroup(object), spot, floorZ);
+    deskGroup(object).position.z = -BODY.depth * MODEL_SCALE * (1 - spot[3]) + spot[4];
   };
   // 키보드 가운데(앞 가장자리에서 반 깊이 뒤)가 장패드 안이면 장패드 윗면에 놓는다
   const placeKeyboard = (object: DeskObject, spot: Spot) => {
@@ -110,7 +110,9 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     if (object.kind !== 'keyboard') return;
     const [x, y, turn, scale] = spot;
     const half = (keyboardSize().depth * scale) / 2;
-    if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, matSpot())) deskGroup(object).position.z += DESK_MAT.thickness;
+    // 장패드 위면 장패드 윗면(들어 올린 높이 + 크기만큼 두께)만큼 올린다
+    const mat = matSpot();
+    if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
   return {
     handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } }), placeHandheld),
@@ -129,7 +131,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
 }
 
 /** 책상 판의 점 (x, y)가 장패드 자리 `mat` 위에 있는지 (장패드 제 좌표로 돌려 잰다) */
-export function onMat(x: number, y: number, [mx, my, turn, scale]: Spot): boolean {
+export function onMat(x: number, y: number, [mx, my, turn, scale]: readonly number[]): boolean {
   const dx = x - mx;
   const dy = y - my;
   const u = dx * Math.cos(turn) + dy * Math.sin(turn);

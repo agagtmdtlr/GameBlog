@@ -5,17 +5,17 @@
  */
 import { invert4, multiply4, transform4, type Ray, type Vec3 } from './pick';
 
-/** 기준 자리 값: 판 좌표 x·y, 판 법선 둘레로 돌린 각(rad, 시계 반대), 고른 크기 */
-export type Placement = readonly [x: number, y: number, turn: number, scale: number];
+/** 기준 자리 값: 판 좌표 x·y, 판 법선 둘레로 돌린 각(rad, 시계 반대), 고른 크기, 판에서 들어 올린 높이(판 좌표 z) */
+export type Placement = readonly [x: number, y: number, turn: number, scale: number, lift: number];
 
 /**
- * 튜닝의 `transform` 값을 기준 자리로 읽는다 (네 수가 아니면 `null`). 새 배열로 복사한다:
+ * 튜닝의 `transform` 값을 기준 자리로 읽는다 (수 넷·다섯이 아니면 `null`, 넷이면 높이 0). 새 배열로 복사한다:
  * 튜닝은 배열 값을 제자리에서 고쳐 쓰므로(uniform이 같은 배열을 쥔다) 끌기 시작 자리처럼 붙잡아 둘 값은 복사해야
  * 끄는 동안 함께 바뀌어 이동량이 쌓이지 않는다 (2026-12-09 배치 앱에서 끌기가 포인터보다 튀던 버그).
  */
 export function readPlacement(value: unknown): Placement | null {
-  if (!Array.isArray(value) || value.length !== 4 || !value.every((v) => typeof v === 'number')) return null;
-  return [value[0], value[1], value[2], value[3]];
+  if (!Array.isArray(value) || (value.length !== 4 && value.length !== 5) || !value.every((v) => typeof v === 'number')) return null;
+  return [value[0], value[1], value[2], value[3], value[4] ?? 0];
 }
 
 /** 끌어서 바꾸는 것 (편집기 단축키 W·E·R) */
@@ -56,20 +56,20 @@ const snapTo = (value: number, step: number) => Math.round(value / step) * step;
  * - 크기: 기준 자리에서 지금 점까지의 거리 ÷ 누른 점까지의 거리를 곱한다.
  */
 export function dragPlacement(tool: PlaceTool, start: Placement, grab: readonly [number, number], point: readonly [number, number], snap = false): Placement {
-  const [x, y, turn, scale] = start;
+  const [x, y, turn, scale, lift] = start;
   switch (tool) {
     case 'move': {
       let nx = x + point[0] - grab[0];
       let ny = y + point[1] - grab[1];
       if (snap) [nx, ny] = [snapTo(nx, SNAP.move), snapTo(ny, SNAP.move)];
-      return [nx, ny, turn, scale];
+      return [nx, ny, turn, scale, lift];
     }
     case 'turn': {
       const from = Math.atan2(grab[1] - y, grab[0] - x);
       const to = Math.atan2(point[1] - y, point[0] - x);
       let next = wrapAngle(turn + to - from);
       if (snap) next = wrapAngle(snapTo(next, SNAP.turn));
-      return [x, y, next, scale];
+      return [x, y, next, scale, lift];
     }
     case 'scale': {
       const from = Math.hypot(grab[0] - x, grab[1] - y);
@@ -77,7 +77,7 @@ export function dragPlacement(tool: PlaceTool, start: Placement, grab: readonly 
       if (from < 1e-6) return start;
       let next = (scale * to) / from;
       if (snap) next = Math.max(SNAP.scale, snapTo(next, SNAP.scale));
-      return [x, y, turn, next];
+      return [x, y, turn, next, lift];
     }
   }
 }
@@ -90,15 +90,15 @@ export function framePoints(frame: readonly number[], points: readonly (readonly
   });
 }
 
-/** 판 위 기준 자리의 좌표계(자리로 옮기고 돌린 판, 크기는 빼고) → 월드 */
+/** 판 위 기준 자리의 좌표계(자리로 옮기고 돌리고 들어 올린 판, 크기는 빼고) → 월드 */
 export function placementFrame(frame: readonly number[], placement: Placement): number[] {
-  const [x, y, turn] = placement;
+  const [x, y, turn, , lift] = placement;
   const c = Math.cos(turn);
   const s = Math.sin(turn);
-  return multiply4(frame, [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, x, y, 0, 1]);
+  return multiply4(frame, [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, x, y, lift, 1]);
 }
 
-/** 저장 파일이 길어지지 않게 자리를 줄인다 (x·y·크기는 0.0001, 각은 0.0001 rad) */
+/** 저장 파일이 길어지지 않게 자리를 줄인다 (x·y·크기·높이는 0.0001, 각은 0.0001 rad) */
 export const roundPlacement = (p: Placement): Placement => p.map((v) => Math.round(v * 1e4) / 1e4 || 0) as unknown as Placement;
 
 /** 구 표면 (단계 5, 행성 표면 객체). 값은 `[위도°, 경도°, 방향 rad, 크기]`다 */
@@ -220,7 +220,7 @@ function rotate(v: Vec3, axis: Vec3, angle: number): Vec3 {
 export function dragInSpace(space: PlacementSpace, tool: PlaceTool, start: Placement, grab: SpacePoint, point: SpacePoint, snap = false): Placement {
   if (space.kind === 'plane') return dragPlacement(tool, start, [grab[0], grab[1]], [point[0], point[1]], snap);
   const { sphere } = space;
-  const [latitude, longitude, heading, scale] = start;
+  const [latitude, longitude, heading, scale, lift] = start;
   if (tool === 'move') {
     const from = unit3(sub3(grab, sphere.center));
     const to = unit3(sub3(point, sphere.center));
@@ -230,7 +230,7 @@ export function dragInSpace(space: PlacementSpace, tool: PlaceTool, start: Place
     const moved = sin > 1e-9 ? rotate(surfaceDirection(latitude, longitude), scale3(axis, 1 / sin), angle) : surfaceDirection(latitude, longitude);
     let [lat, lon] = surfaceLatLon(moved);
     if (snap) [lat, lon] = [snapTo(lat, SURFACE_SNAP), wrapLongitude(snapTo(lon, SURFACE_SNAP))];
-    return [lat, lon, heading, scale];
+    return [lat, lon, heading, scale, lift];
   }
   // 접평면 좌표 (방향 0의 옆·앞 축): 판 위 돌리기·크기와 같은 계산을 기준 자리 (0, 0) 둘레로 한다
   const { up, front, side } = surfaceAxes(latitude, longitude, 0);
@@ -239,6 +239,6 @@ export function dragInSpace(space: PlacementSpace, tool: PlaceTool, start: Place
     const d = sub3(p, origin);
     return [dot3(d, side), dot3(d, front)];
   };
-  const [, , turn, size] = dragPlacement(tool, [0, 0, heading, scale], local(grab), local(point), snap);
-  return [latitude, longitude, turn, size];
+  const [, , turn, size] = dragPlacement(tool, [0, 0, heading, scale, 0], local(grab), local(point), snap);
+  return [latitude, longitude, turn, size, lift];
 }
