@@ -16,12 +16,13 @@ drawTitleCard(canvas, { title, subtitle, titleFont, subtitleFont })  ─ 2048 ×
 - 2026-12-13 사용자 요청 (로파이 영상 표지 참고 그림). 결정: 캔버스로 그려 스크린 패스로 합성(뒤의 렌즈 왜곡·필름 룩이 글자에도 걸림), 둥글고 굵은 글꼴 파일, 부제만(낙서 없음).
 - **그림 (`drawTitleCard.ts`):** 제목을 캔버스 너비의 `fill`만큼 꽉 차게 재어 쓰고(글자 사이 `tracking`), 그 아래 `subtitleX` 자리에 부제를 `subtitleTilt`만큼 기울여 겹친다. 색과 옅은 그림자는 `TITLE_CARD_LOOK`.
 - **모듈 (`lib/shading/post/passes/titleCard/`):** linear, 성질 없음, 콘텐츠가 그림 텍스처를 먹인다(`standalone: false`). 튜닝: `opacity`, `width`(화면 너비 몫), `top`(위 여백), `offsetX`, `sceneLight`(뒤 장면 밝기를 따르는 몫). 자리는 `titleCardRect`(그림 비율 유지)이고 테스트가 본다. 그림이 아직 비었으면(글꼴을 부르는 중) 아무것도 덮지 않는다.
+- **가림 그림 (`TitleCardSource.mask`, 선택):** 콘텐츠가 화면과 같은 자리의 가림 그림(r 1이 가림)을 주면 그 자리의 글자를 지워, 장면 속 물건이 글자를 앞에서 가린 것처럼 보인다. 패스는 매 프레임 `mask()`를 읽기만 하고, 그림은 콘텐츠가 메인 패스 직후 그린다. 화면을 휘는 모듈보다 앞에 있어야 자리가 맞는다 (2026-12-13, 메인 페이지 모니터 위 태엽 로봇).
 
 ## 쓰는 곳
 
 | 콘텐츠 | 제목 · 부제 | 글꼴 리소스 | 자리 |
 |---|---|---|---|
-| 메인 페이지 | 블로그 제목(`contents.json` `title`) · `golden hour` | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` | 글·글꼴 `content/home/titleCardStyle.ts`, 장면 `handheld/graphics/titleCardImage.ts`, 로딩 화면 `bootCover.ts`(같은 그림을 DOM 캔버스로, 같은 자리에) ([content/home.md](../content/home.md)) |
+| 메인 페이지 | 블로그 제목(`contents.json` `title`) · `golden hour` | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` | 글·글꼴 `content/home/titleCardStyle.ts`, 장면 `handheld/graphics/titleCardImage.ts`, 로딩 화면 `bootCover.ts`(같은 그림을 DOM 캔버스로, 같은 자리에), 가림 그림 `handheld/graphics/titleMask.ts`(모니터 위 태엽 로봇) ([content/home.md](../content/home.md)) |
 
 ## 글꼴
 

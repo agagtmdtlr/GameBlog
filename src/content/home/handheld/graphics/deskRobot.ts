@@ -24,18 +24,26 @@ import { windowLightMask } from './windowLight';
 
 /**
  * 주인공 CRT 모니터 위 태엽 양철 로봇 (2026-12-13 사용자 결정: 모니터 위 고양이 스탠드 대신 올릴 후보 다섯 가지 중
- * 미니 아케이드 캐비닛을 골랐다가 같은 날 "태엽 양철 로봇"으로 바꿨다). 높이 약 9.4cm인 옛날 양철 장난감 로봇이다.
+ * 미니 아케이드 캐비닛을 골랐다가 같은 날 "태엽 양철 로봇"으로 바꿨다). 옛날 양철 장난감 로봇을 4배(키 약 38cm)로 키운 것이다 (`ROBOT.size`).
+ * 메인 카메라에서 머리와 몸통이 화면 위 제목 글자 끝 부분을 앞에서 가린다 (`titleMask.ts`).
  * 빨간 네모 몸통·머리, 크림색 얼굴판에 은색 테 동그란 눈과 창살 입, 가슴판에 단추 셋과 계기, 머리 위 노란 구슬 안테나,
  * 청록 다리와 팔, 짙은 발, 등에 놋쇠 태엽 열쇠. 가끔(`ROBOT.walk`) 제자리에서 뒤뚱거리며 걷고 두 팔을 함께 흔들며,
  * 그동안 등의 태엽 열쇠가 풀리며 돈다. 리소스 없음, 상표·글자 없음.
  *
  * 몸통(다리·발 포함), 두 팔, 태엽 열쇠는 웹캠(`deskWebcam.ts`)과 같은 팔레트 그림 한 장을 쓰는 메시 셋이다 (그리기 3번 + 그림자 3번).
  *
- * 단위: 미터로 만들고 그룹이 월드로 줄인다 (월드 1 = 9cm). 그룹 원점은 두 발 사이 바닥 가운데, x 오른쪽, y 뒤, z 위. 얼굴은 −y(앞)를 본다.
+ * 단위: 실제 장난감 크기의 미터로 만들고 그룹이 `ROBOT.size`배로 키워 월드로 줄인다 (월드 1 = 9cm). 그룹 원점은 두 발 사이 바닥 가운데, x 오른쪽, y 뒤, z 위. 얼굴은 −y(앞)를 본다.
  */
 export const ROBOT = {
-  /** 미터 → 월드 */
-  scale: 1 / 0.09,
+  /**
+   * 실제 장난감(키 약 9.5cm) 크기로 만든 모델을 키우는 배수. 2026-12-13 사용자 요청으로 메인 카메라에서 머리가 제목 글자에 닿게 4배(키 약 38cm)로 키웠다
+   * (로봇이 글자를 앞에서 가리는 연출, `titleMask.ts`). 배치 앱의 크기(0.5~2배)는 이 위에 곱한다
+   */
+  size: 4,
+  /** 모델 미터 → 월드 (월드 1 = 9cm), `size` 포함 */
+  get scale(): number {
+    return this.size / 0.09;
+  },
   /** 발: 너비·깊이·높이, 가운데에서 좌우 거리, 앞으로 내민 거리 */
   foot: { width: 0.015, depth: 0.024, height: 0.007, x: 0.0105, forward: 0.002 },
   /** 다리: 너비·깊이·높이 */
@@ -306,6 +314,8 @@ const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(pref
 
 export interface DeskRobot {
   readonly group: Group;
+  /** 몸통·두 팔·태엽 열쇠 메시 (제목 가림 그림을 그릴 때 쓴다, `titleMask.ts`) */
+  readonly meshes: readonly Mesh[];
 }
 
 /** 태엽 양철 로봇 하나. 자리는 부르는 쪽이 정한다 (책상 판 위, 주인공 모니터 몸통 윗면 높이로 들어 올린다. `deskObjects.ts`) */
@@ -349,5 +359,5 @@ export function createDeskRobot(): DeskRobot {
   for (const mesh of [torso, arms, key]) mesh.onBeforeRender = pose;
   pose();
 
-  return { group };
+  return { group, meshes: [torso, arms, key] };
 }
