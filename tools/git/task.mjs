@@ -24,6 +24,7 @@ import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promo
 import { dropRuns, treeWithRuns } from './runLog.mjs';
 import { bottleneckReport, listProgress, progressReport, readRunLog, removeProgress, stepStats } from './progress.mjs';
 import { contentsToRefresh, testPlan } from './scope.mjs';
+import { hotspotNotes, rankingLines } from './hotspots.mjs';
 import {
   BRANCH_PATTERN, LAND_QUEUE, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, leaveQueue, mainRootOf, previewOf,
   readCheck, readJson, readPreview, readPreviewQueue, readQueue, readResults, readTasks, releasePreview, removeCheck, stateDir, topLevel,
@@ -347,6 +348,8 @@ export function checkTask({
   if (local.length > 0 && !allowLocal) {
     fail(`이 브랜치의 리소스 시험 자리에 확정 안 한 파일이 있습니다: ${local.join(', ')}. 사용자에게 확정할지 묻고, 확정(npm run assets:promote)하거나 사용자가 남기기로 하면 --allow-local`);
   }
+  // 핫스팟 알림 (M29, 막지 않는다): 덧붙이기만 해야 할 문서를 고쳤는지, 같은 곳을 고치는 진행 중 작업이 있는지
+  for (const note of hotspotNotesFor(ctx, base, files)) log(`알림: ${note}`);
   const head = revParse('HEAD', ctx.top);
   // reuse: 같은 HEAD·main으로 통과한 기록이 있으면 테스트·빌드를 다시 돌리지 않는다 (랜딩 에이전트가 rebase로 바뀐 것이 없을 때)
   const earlier = reuse ? readCheck(ctx.dir, ctx.branch) : null;
@@ -387,6 +390,18 @@ export function checkTask({
   writeCheck(ctx.dir, ctx.branch, record);
   log(`통과: ${record.head.slice(0, 7)} (main ${base.slice(0, 7)} 위)`);
   return record;
+}
+
+/** 이 브랜치의 핫스팟 알림 줄 (hotspots.mjs). 다른 진행 중 브랜치는 각자 main과 갈라진 뒤 바꾼 파일로 본다 */
+function hotspotNotesFor(ctx, base, files) {
+  const removedLines = (file) => {
+    const stat = tryGit(['diff', '--numstat', `${base}...HEAD`, '--', file], ctx.top) ?? '';
+    return Number(stat.split('\t')[1]) || 0;
+  };
+  const others = Object.keys(readTasks(ctx.dir))
+    .filter((branch) => branch !== ctx.branch && revParse(`refs/heads/${branch}`, ctx.top))
+    .map((branch) => ({ branch, files: (tryGit(['diff', '--name-only', `${base}...refs/heads/${branch}`], ctx.top) ?? '').split('\n').filter(Boolean) }));
+  return hotspotNotes({ files, removedLines, others });
 }
 
 // ---------- 병합·push (랜딩 에이전트가 잠금 안에서 부른다) ----------
@@ -775,7 +790,9 @@ export async function watchTask({ cwd = process.cwd(), intervalMs = 2000, log = 
 export function reportTask({ cwd = process.cwd(), last = 0, log = console.log } = {}) {
   const mainRoot = mainRootOf(cwd);
   const entries = readRunLog(mainRoot, stateDir(mainRoot));
-  const lines = bottleneckReport(last > 0 ? entries.slice(-last) : entries);
+  const picked = last > 0 ? entries.slice(-last) : entries;
+  // 자주 부딪힌 파일 (M29): sync 충돌 기록과 랜딩 충돌
+  const lines = [...bottleneckReport(picked), ...rankingLines(stateDir(mainRoot), picked)];
   log(lines.join('\n'));
   return lines;
 }

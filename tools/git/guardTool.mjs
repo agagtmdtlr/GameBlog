@@ -21,6 +21,10 @@ const MAIN_GIT = new Set(['checkout', 'switch', 'restore', 'merge', 'rebase', 'r
 const NPM_CHANGE = new Set(['install', 'i', 'add', 'ci', 'uninstall', 'remove', 'rm', 'un', 'update', 'up', 'upgrade']);
 const START = '작업은 작업 브랜치 워크트리에서 합니다: npm run task:start <feature|fix|docs/주제> (docs/dev/workflow.md)';
 const ENQUEUE = 'main 반영은 랜딩 에이전트가 합니다: 작업 워크트리에서 npm run task:enqueue (docs/dev/workflow.md "랜딩 에이전트")';
+const WORKTREE = '워크트리는 도구로만 만들고 지웁니다: 만들기 npm run task:start <feature|fix|docs/주제>, 버리기 npm run task:drop, 반영 뒤 정리는 반영 명령이 한다. 손으로 하면 node_modules 연결·작업 목록·리소스 자리가 어긋나고, 지울 때는 원래 폴더의 패키지가 지워질 수 있다 (docs/rules.md "병렬 작업")';
+const MERGE_BY_TOOL = 'PR 병합은 CI(.github/workflows/pr.yml)가 최신 main과 합친 꼴로 검사한 뒤 하나씩 한다. 손으로 병합하지 않는다 (docs/rules.md "병렬 작업")';
+/** 통째로 지우는 명령: rm -r, Remove-Item -Recurse, rmdir /s, rd /s */
+const REMOVE_COMMANDS = new Set(['rm', 'remove-item', 'ri', 'del', 'erase', 'rmdir', 'rd']);
 const CLOUD_PR = '클라우드 세션은 main에 push하지 않고 작업 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합합니다 (docs/dev/cloud.md)';
 
 /** 클라우드 세션(Claude Code on the web)인지 */
@@ -134,6 +138,8 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
   let here = cwd;
   for (let words of splitCommand(command)) {
     while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words = words.slice(1);
+    // cmd /c <명령>은 안의 명령으로 본다
+    while (words.length > 2 && /^cmd(\.exe)?$/i.test(words[0]) && /^\/[ck]$/i.test(words[1])) words = words.slice(2);
     const [head] = words;
     if (!head) continue;
     const name = head.replace(/\.(exe|cmd)$/i, '').toLowerCase();
@@ -153,13 +159,26 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
       if (sub === 'push' && pushTargetsMain(rest) && env.LANDING_AGENT !== '1') {
         return cloud ? `${CLOUD_PR} (git push ${rest.join(' ')})` : `기능 워크트리 세션은 main에 push하지 않습니다 (git push ${rest.join(' ')}). ${ENQUEUE}`;
       }
-      if (sub === 'worktree' && rest[0] === 'remove') {
+      if (sub === 'worktree' && ['add', 'move', 'remove'].includes(rest[0]) && !cloud) {
         const target = rest.slice(1).find((word) => !word.startsWith('-'));
-        if (target && isJunction(join(toPath(target, dir), 'node_modules'))) {
-          return 'node_modules가 원래 폴더의 연결이라 git worktree remove가 원래 폴더의 패키지를 지웁니다. npm run task:drop으로 정리합니다';
+        if (rest[0] === 'remove' && target && isJunction(join(toPath(target, dir), 'node_modules'))) {
+          return `node_modules가 원래 폴더의 연결이라 git worktree remove가 원래 폴더의 패키지를 지웁니다. ${WORKTREE}`;
         }
+        return `git worktree ${rest[0]}: ${WORKTREE}`;
       }
       continue;
+    }
+    if (name === 'gh' && words[1] === 'pr' && words[2] === 'merge') return `gh pr merge: ${MERGE_BY_TOOL}`;
+    if (REMOVE_COMMANDS.has(name) && mainRoot && !cloud) {
+      // 워크트리 폴더나 -wt 폴더를 통째로 지우는 것 (안의 파일·폴더를 지우는 것은 둔다)
+      const home = `${resolve(mainRoot)}-wt`;
+      const targets = words.slice(1).filter((word) => !/^(-|\/[a-z]$)/i.test(word));
+      const recursive = words.some((word) => /^-[a-z]*r/i.test(word) || /^-recurse$/i.test(word) || /^\/s$/i.test(word)) || name === 'rmdir' || name === 'rd';
+      const hit = targets.find((word) => {
+        const rel = relative(home, toPath(word, here));
+        return !rel.startsWith('..') && !isAbsolute(rel) && rel.split(/[\\/]/).filter(Boolean).length <= 1;
+      });
+      if (recursive && hit) return `${hit}를 통째로 지우지 않습니다. ${WORKTREE}`;
     }
     if (name === 'npm' || name === 'pnpm' || name === 'yarn') {
       const sub = words.slice(1).find((word) => !word.startsWith('-'));

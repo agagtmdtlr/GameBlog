@@ -26,6 +26,7 @@ three.js로 그래픽스 작업을 플레이하는 공간으로 보여 주는 �
 - 바꾼 곳의 테스트(`npm run test:only <이름>`, 여러 곳이면 `npm test`)와 `npm run build`를 통과시킨다.
 - README에는 씬·콘텐츠 묘사를 넣지 않는다 ([docs/rules.md](docs/rules.md) "문서").
 - 도구가 "사용자에게 알린다"며 멈추면 손대지 말고 사용자에게 알린다.
+- 여러 세션이 함께 일할 때: 워크트리는 `task:*` 도구로만 만들고 지우고, 핫스팟(문서 색인·`contents.json`·handheld·값 파일)은 정한 쓰는 법을 따르고, 병합은 끝나는 대로 도구에 맡긴다 ([docs/rules.md](docs/rules.md) "병렬 작업").
 
 ## 콘텐츠·리소스
 

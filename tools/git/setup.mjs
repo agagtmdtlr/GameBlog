@@ -1,6 +1,7 @@
 // 이 저장소의 git 설정 (npm install·npm ci의 prepare가 돌린다. 여러 번 돌려도 같다).
 // - assets/manifest.json 병합 드라이버 (.gitattributes, tools/assets/mergeManifest.mjs, docs/tools/assets.md E7)
 // - .claude/launch.json 병합 드라이버 (설정 이름별, tools/git/mergeLaunch.mjs, docs/dev/workflow.md M10)
+// - 문서(.md) 덧붙이기 병합 드라이버, contents.json 콘텐츠별 병합 드라이버 (tools/git/mergeDocs.mjs·mergeContents.mjs, M29)
 // - git 훅 폴더 .githooks (main은 병합 대기열만 바꾼다, docs/dev/workflow.md "훅"). 상대 경로라 워크트리마다 자기 .githooks를 쓴다
 // 설정은 .git/config에 들어가 워크트리들도 함께 쓴다. git이 없거나 저장소가 아니면 조용히 넘어간다.
 import { execFileSync } from 'node:child_process';
@@ -12,6 +13,12 @@ export const GIT_CONFIG = {
   'merge.asset-manifest.driver': 'node tools/assets/mergeManifest.mjs %O %A %B',
   'merge.launch-config.name': '.claude/launch.json을 설정 이름별로 병합',
   'merge.launch-config.driver': 'node tools/git/mergeLaunch.mjs %O %A %B',
+  // 문서는 덧붙이기끼리의 충돌을 둘 다 살려 푼다 (tools/git/mergeDocs.mjs, docs/dev/workflow.md M29)
+  'merge.docs-append.name': '문서(.md)에서 같은 자리 덧붙이기끼리는 둘 다 살려 병합',
+  'merge.docs-append.driver': 'node tools/git/mergeDocs.mjs %O %A %B %L %P',
+  // 메인 페이지 콘텐츠 목록은 콘텐츠별로 병합하고 updated는 늦은 시각을 쓴다 (tools/git/mergeContents.mjs, M29)
+  'merge.home-contents.name': 'contents.json을 콘텐츠별로 병합',
+  'merge.home-contents.driver': 'node tools/git/mergeContents.mjs %O %A %B',
   'core.hooksPath': '.githooks',
 };
 
