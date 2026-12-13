@@ -7,7 +7,7 @@ import LAYOUT_DATA from './layout.json';
  * 그래서 튜닝·three.js를 가져오지 않는다. GPU·DOM 없음.
  *
  * 게임기·탁상 시계·물컵·모니터도 배치 파일에 있어 편집기에서 옮긴다 (2026-12-10 사용자 요청). 모니터를 옮기면 피사계 심도·먼지 초점이 따라간다 (카메라는 그대로, 2026-12-11).
- * 나무 책상은 소품이 놓이는 판이라 넣지 않는다 (편집기에서 고르기만 된다).
+ * 책상은 소품이 놓이는 판이라 넣지 않는다 (편집기에서 고르기만 된다).
  */
 
 /** 책상 소품 종류 이름 */
@@ -90,10 +90,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 
 /**
- * 책상 판: 게임기 가운데 기준 눕힌 책상 판의 x·y(판 좌표 z = 0이 책상 윗면), 돌린 각, 크기. 책상(16 × 16) 안쪽.
+ * 책상 판: 눕힌 책상 판의 x·y(판 좌표 z = 0이 책상 윗면), 돌린 각, 크기. 범위 ±10은 학생 책상(`studentDesk.ts`의 `DESK_EDGES`, x −7.15~9.55)을 덮는다.
  * `frame`(판 좌표 → 월드)은 보기가 준다. 튜닝 페이지에는 쓰이지 않아 기본값은 단위 행렬이다.
  */
-export const deskSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 7, scale: [0.5, 2] });
+export const deskSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 10, scale: [0.5, 2] });
 
 /** 책상 소품이 놓이는 곳 */
 export const DESK_SPACES = { desk: deskSpace() };

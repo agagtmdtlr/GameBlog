@@ -8,7 +8,7 @@ import { HOME_TUNING, TUNED } from '../tuning';
 import type { DeskClock } from './deskClock';
 import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from './deskObjects';
 import { createHandheldModel, type HandheldModel } from './handheldModel';
-import { createWoodDesk } from './woodDesk';
+import { createStudentDesk } from './studentDesk';
 
 export interface DeskSceneOptions {
   /** 액정 그림 */
@@ -19,7 +19,7 @@ export interface DeskSceneOptions {
   readonly title: string;
 }
 
-/** 메인 페이지의 책상 장면: 눕힌 책상 판 위의 게임기·나무 책상·소품·시계 */
+/** 메인 페이지의 책상 장면: 눕힌 책상 판 위의 게임기·학생 책상·소품·시계 */
 export interface DeskScene {
   /** 장면에 넣을 뿌리 (눕힌 책상 판. 판 좌표 z = `floorZ`가 책상 윗면) */
   readonly root: Group;
@@ -37,7 +37,7 @@ export interface DeskScene {
   readonly screenCenter: Vector3;
   /** 편집기에서 고를 수 있는 것 (게임기·소품·시계·물컵은 옮기고, 책상은 고르기만) */
   readonly editables: readonly EditableObject[];
-  /** 편집기 픽셀 고르기의 대상: 편집 대상 id와 그 뿌리 (소품 무리, 나무 책상). `editables`와 id가 같다 */
+  /** 편집기 픽셀 고르기의 대상: 편집 대상 id와 그 뿌리 (소품 무리, 책상). `editables`와 id가 같다 */
   readonly pickTargets: readonly PickTarget[];
   /** 피사계 심도 초점 구간을 잴 모니터 윤곽 (월드 xyz를 이어 붙인 배열). 모니터를 옮기면 같은 배열의 값이 바뀐다 (`follow`) */
   readonly focusOutline: readonly number[];
@@ -67,10 +67,10 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // 책상 윗면 높이 (게임기 뒷면 바로 아래)
   const floorZ = -BODY.depth * MODEL_SCALE - 0.002;
 
-  // 나무 책상
-  const desk = createWoodDesk();
-  desk.position.z = floorZ - 0.001;
-  root.add(desk);
+  // 90년대 학생 책상과 그 뒤 벽·아래 바닥 (`studentDesk.ts`)
+  const { desk, room } = createStudentDesk();
+  desk.position.z = room.position.z = floorZ - 0.001;
+  root.add(desk, room);
 
   // 책상 소품: 배치 파일 `layout.json`의 차례대로 만든다 (`lib/sceneObjects`, 종류는 `deskObjects.ts`). 자리는 튜닝 `objects` 값이다.
   // - 게임기 (2026-12-10 사용자 요청으로 옮길 수 있게): 디스크 무더기 받침이 게임기를 따라간다.
@@ -134,7 +134,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   };
   const editables: EditableObject[] = [
     ...editableObjects(deskObjects, { kinds, spaces: deskSpaces, page: 'objects', group: '책상 소품', materialsPage: 'materials' }),
-    { id: 'desk', label: '나무 책상', group: '바닥', bounds: boundsOf(desk) },
+    { id: 'desk', label: '책상', group: '바닥', bounds: boundsOf(desk) },
   ];
   // 픽셀 고르기: 소품은 그 무리 아래 메시 전부(외곽선 껍데기 포함), 책상은 책상 메시다. 게임기 몸체도 게임기 무리 안에 있다.
   const editableIds = new Set(editables.map((o) => o.id));
