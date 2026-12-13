@@ -219,15 +219,16 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
     }
   });
 
-  it('게임기는 크기를 바꾸지 않는다', () => {
-    expect(HOME_TUNING.page('objects').params.handheld).toMatchObject({ axes: ['x', 'y', 'turn'], label: '게임기' });
+  it('모든 소품은 x·y·높이·돌림·크기를 다 바꾼다 (막힌 축이 없다)', () => {
+    for (const param of Object.values(HOME_TUNING.page('objects').params)) expect(param).not.toHaveProperty('axes');
+    expect(HOME_TUNING.page('objects').params.handheld).toMatchObject({ label: '게임기' });
   });
 
-  it('오브젝트 배치 페이지는 배치 파일에 저장하고, 무더기는 크기를 바꾸지 않는다', () => {
+  it('오브젝트 배치 페이지는 배치 파일에 저장한다 (높이 0은 적지 않아 파일 꼴이 그대로다)', () => {
     const page = HOME_TUNING.page('objects');
     expect(page.kind).toBe('objects');
     expect(page.store?.file).toBe('src/content/home/handheld/layout.json');
-    expect(page.params.discs).toMatchObject({ space: 'plane', extent: 10, scale: [0.5, 2], axes: ['x', 'y', 'turn'], label: '게임 디스크 무더기' });
+    expect(page.params.discs).toMatchObject({ space: 'plane', extent: 10, scale: [0.5, 2], label: '게임 디스크 무더기' });
     expect(page.params.magazine).toMatchObject({ label: '잡지' });
     expect(page.store?.write(page.store.saved as never)).toEqual(LAYOUT_DATA);
   });

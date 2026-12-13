@@ -45,7 +45,7 @@
 }
 ```
 
-- **판 (`planeSpace`):** `transform`은 기준 자리 값 그대로 `[x, y, 돌림 rad, 크기]`. `frame()`(판 좌표 → 월드), `extent`, `axes`, `scale`을 콘텐츠가 준다.
+- **판 (`planeSpace`):** `transform`은 기준 자리 값 그대로 `[x, y, 돌림 rad, 크기]`, 판에서 들어 올렸으면 다섯째에 높이를 더한 `[x, y, 돌림 rad, 크기, 높이]`. 읽을 때 넷이면 높이 0이고(`toSpot`), 쓸 때 높이 0은 적지 않아 파일 꼴이 그대로다. 기준 자리 값(`Spot`)은 늘 다섯 수다. `frame()`(판 좌표 → 월드), `extent`, `axes`, `scale`을 콘텐츠가 준다.
 - **구 표면 (`sphereSpace`):** `transform`은 `{ latitude, longitude, heading? }`(도) 또는 `{ under: <기준>, heading? }`. 기준(`anchors`)은 콘텐츠가 이름 → 지금 위도·경도로 준다. 기준 아래였던 것은 옮기지 않으면 `under`로 남고, 옮기면 위도·경도로 적는다. 방향 0은 적지 않는다. 크기는 늘 1이다.
 - 재질은 넣지 않는다. 셰이딩이라 튜닝의 따로 된 페이지(메인 페이지 `materials`)에 두고, 종류의 `materials`가 키를 가리킨다 (L4). 저장(`store`)이 페이지 단위라 자리 페이지와 섞지 않는다.
 - 파일 꼴: 2칸 들여쓰기, 수 배열과 값 4개 이하의 작은 객체는 한 줄 (`formatLayout`). 손으로 고쳐도 같은 꼴로 둔다.

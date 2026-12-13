@@ -239,30 +239,30 @@ describe('기준 자리 값', () => {
       label: '배치',
       kind: 'objects',
       params: {
-        box: { type: 'transform', space: 'plane', default: [1, 2, 0.5, 1], extent: 5 },
-        pile: { type: 'transform', space: 'plane', default: [0, 0, 0, 1], extent: 5, axes: ['x', 'y', 'turn'] },
+        box: { type: 'transform', space: 'plane', default: [1, 2, 0.5, 1, 0], extent: 5 },
+        pile: { type: 'transform', space: 'plane', default: [0, 0, 0, 1, 0], extent: 5, axes: ['x', 'y', 'turn'] },
       },
     },
   } as const satisfies ShaderPages;
 
   it('수 넷을 읽고 범위에 맞추며, 바꿀 수 없는 축은 기본값으로 둔다', () => {
-    const tuning = new Tuning('t-transform', 'x.json', pages, { objects: { box: [9, -1, 7, 0.1], pile: [1, 1, 0.2, 3] } });
-    expect(tuning.values.objects.box).toEqual([5, -1, 2 * Math.PI, 0.25]);
-    expect(tuning.values.objects.pile).toEqual([1, 1, 0.2, 1]);
+    const tuning = new Tuning('t-transform', 'x.json', pages, { objects: { box: [9, -1, 7, 0.1, 0], pile: [1, 1, 0.2, 3, 0] } });
+    expect(tuning.values.objects.box).toEqual([5, -1, 2 * Math.PI, 0.25, 0]);
+    expect(tuning.values.objects.pile).toEqual([1, 1, 0.2, 1, 0]);
     expect(tuning.problems).toHaveLength(2);
-    tuning.set('objects', 'box', [2, 3, 0.1, 1.5]);
-    expect(tuning.values.objects.box).toEqual([2, 3, 0.1, 1.5]);
-    expect(tuning.toJSON().objects.box).toEqual([2, 3, 0.1, 1.5]);
+    tuning.set('objects', 'box', [2, 3, 0.1, 1.5, 0]);
+    expect(tuning.values.objects.box).toEqual([2, 3, 0.1, 1.5, 0]);
+    expect(tuning.toJSON().objects.box).toEqual([2, 3, 0.1, 1.5, 0]);
   });
 
   it('틀린 꼴은 받지 않는다', () => {
     const tuning = new Tuning('t-transform-bad', 'x.json', pages, { objects: { box: [1, 2, 3] } });
-    expect(tuning.values.objects.box).toEqual([1, 2, 0.5, 1]);
-    expect(tuning.problems[0]).toContain('수 4개');
+    expect(tuning.values.objects.box).toEqual([1, 2, 0.5, 1, 0]);
+    expect(tuning.problems[0]).toContain('수 5개');
     expect(
       () =>
         new Tuning('t-transform-schema', 'x.json', {
-          objects: { label: '배치', params: { a: { type: 'transform', space: 'plane', default: [9, 0, 0, 1], extent: 5 } } },
+          objects: { label: '배치', params: { a: { type: 'transform', space: 'plane', default: [9, 0, 0, 1, 0], extent: 5 } } },
         }, {}),
     ).toThrow('범위 밖');
   });
@@ -296,21 +296,21 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
       kind: 'objects',
       store: {
         file: 'src/content/t/layout.json',
-        saved: { tv: [66, 180, 0, 1] },
+        saved: { tv: [66, 180, 0, 1, 0] },
         write: (values: Readonly<Record<string, unknown>>) => {
           written.push(values);
           return { objects: [{ id: 'tv', at: values.tv }] };
         },
       },
-      params: { tv: { type: 'transform', space: 'sphere', default: [10, 20, 0, 1], axes: ['x', 'y', 'turn'] } },
+      params: { tv: { type: 'transform', space: 'sphere', default: [10, 20, 0, 1, 0], axes: ['x', 'y', 'turn'] } },
     },
   } as const satisfies ShaderPages;
 
   it('구 표면 값은 위도 ±90·경도 ±180으로 맞추고 extent가 없어도 된다', () => {
     const tuning = new Tuning('t-sphere', 'x.json', pages, { environment: { fog: 1 } });
-    tuning.set('objects', 'tv', [95, -200, 0.5, 1]);
-    expect(tuning.values.objects.tv).toEqual([90, -180, 0.5, 1]);
-    expect(() => new Tuning('t-plane-extent', 'x.json', { o: { label: 'o', params: { a: { type: 'transform', space: 'plane', default: [0, 0, 0, 1] } } } }, {})).toThrow(
+    tuning.set('objects', 'tv', [95, -200, 0.5, 1, 0]);
+    expect(tuning.values.objects.tv).toEqual([90, -180, 0.5, 1, 0]);
+    expect(() => new Tuning('t-plane-extent', 'x.json', { o: { label: 'o', params: { a: { type: 'transform', space: 'plane', default: [0, 0, 0, 1, 0] } } } }, {})).toThrow(
       'extent',
     );
   });
@@ -319,16 +319,16 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
     written.length = 0;
     const tuning = new Tuning('t-store', 'src/content/t/tuning.json', pages, { environment: { fog: 1 } });
     expect(tuning.problems).toEqual([]);
-    expect(tuning.values.objects.tv).toEqual([66, 180, 0, 1]);
+    expect(tuning.values.objects.tv).toEqual([66, 180, 0, 1, 0]);
     expect(tuning.saveFiles()).toEqual([{ file: 'src/content/t/tuning.json', values: { environment: { fog: 1 } } }]);
-    tuning.set('objects', 'tv', [60, 170, 0.25, 1]);
+    tuning.set('objects', 'tv', [60, 170, 0.25, 1, 0]);
     expect(tuning.saveFiles()).toEqual([
       { file: 'src/content/t/tuning.json', values: { environment: { fog: 1 } } },
-      { file: 'src/content/t/layout.json', values: { objects: [{ id: 'tv', at: [60, 170, 0.25, 1] }] } },
+      { file: 'src/content/t/layout.json', values: { objects: [{ id: 'tv', at: [60, 170, 0.25, 1, 0] }] } },
     ]);
     tuning.markSaved();
     expect(tuning.saveFiles()).toHaveLength(1);
-    expect(tuning.toJSON().objects.tv).toEqual([60, 170, 0.25, 1]);
+    expect(tuning.toJSON().objects.tv).toEqual([60, 170, 0.25, 1, 0]);
   });
 
   it('같은 파일을 쓰는 페이지들은 하나만 바뀌어도 모든 페이지의 지금 값을 한 내용에 넣는다', () => {
@@ -337,8 +337,8 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
       objects: {
         label: '배치',
         kind: 'objects',
-        store: { file, saved: { tv: [1, 2, 0, 1] }, write: (values: object, base?: unknown) => ({ ...(base as object), objects: values }) },
-        params: { tv: { type: 'transform', space: 'plane', extent: 5, default: [0, 0, 0, 1] } },
+        store: { file, saved: { tv: [1, 2, 0, 1, 0] }, write: (values: object, base?: unknown) => ({ ...(base as object), objects: values }) },
+        params: { tv: { type: 'transform', space: 'plane', extent: 5, default: [0, 0, 0, 1, 0] } },
       },
       camera: {
         label: '카메라',
@@ -349,12 +349,12 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
     const tuning = new Tuning('t-store-shared', 'src/content/t/tuning.json', shared, {});
     expect(tuning.saveFiles()).toHaveLength(1);
     tuning.set('camera', 'fov', 40);
-    expect(tuning.saveFiles()[1]).toEqual({ file, values: { objects: { tv: [1, 2, 0, 1] }, camera: { fov: 40 } } });
+    expect(tuning.saveFiles()[1]).toEqual({ file, values: { objects: { tv: [1, 2, 0, 1, 0] }, camera: { fov: 40 } } });
   });
 
   it('tuning.json에 따로 두는 페이지가 있으면 문제로 적는다', () => {
-    const tuning = new Tuning('t-store-dup', 'x.json', pages, { environment: { fog: 1 }, objects: { tv: [0, 0, 0, 1] } });
+    const tuning = new Tuning('t-store-dup', 'x.json', pages, { environment: { fog: 1 }, objects: { tv: [0, 0, 0, 1, 0] } });
     expect(tuning.problems).toEqual(['objects: 값은 src/content/t/layout.json에 둔다']);
-    expect(tuning.values.objects.tv).toEqual([66, 180, 0, 1]);
+    expect(tuning.values.objects.tv).toEqual([66, 180, 0, 1, 0]);
   });
 });
