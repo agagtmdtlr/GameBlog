@@ -570,6 +570,49 @@ describe('책상 위 나무 라디오', () => {
   });
 });
 
+describe('라디오 위 작은 화분', () => {
+  it('화분 바닥은 z 0에 닿고, 잎과 줄기는 흙보다 위·화분 테두리 바깥 또는 위에 있으며 작다', async () => {
+    const { PLANT, plantGeometry, potOuter, potHeight } = await import('./graphics/deskPlant');
+    const geometry = plantGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 6);
+    // 화분 바닥은 바닥 반지름 안이다
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const r = Math.hypot(x, y);
+      if (z < 0.01) expect(r).toBeLessThanOrEqual(PLANT.pot.bottom + 1e-6);
+      // 화분 벽 높이 아래에서는 바깥 벽 밖으로 나온 점은 잎이고, 그래도 바닥(z 0)에 닿지 않는다
+      if (r > potOuter(z) + 1e-3 && z < potHeight()) expect(z).toBeGreaterThan(0.2);
+    }
+    // 키 약 11cm 안, 잎 퍼짐 지름 약 12cm 안 (월드 1 = 9cm)
+    expect(box.max.z).toBeLessThan(1.4);
+    expect(Math.max(-box.min.x, box.max.x, -box.min.y, box.max.y)).toBeLessThan(0.75);
+    // 삼각형 2천 개 안 (메시 하나)
+    expect(position.count / 3).toBeLessThan(2000);
+    geometry.dispose();
+  });
+
+  it('배치 파일 자리에서 라디오 윗면 높이로 들려 있고, 화분 바닥이 라디오 윗면 평평한 곳 안에 있다', async () => {
+    const { RADIO } = await import('./graphics/deskRadio');
+    const { PLANT } = await import('./graphics/deskPlant');
+    const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+    const [rx, ry, rturn, rscale, rlift = 0] = spotOf('radio');
+    const [px, py, , pscale, plift] = spotOf('plant');
+    expect(plift).toBeCloseTo(rlift + RADIO.height * rscale, 2);
+    // 화분 가운데를 라디오 제 좌표로 (원점은 몸통 바닥 앞 가장자리 가운데, y는 뒤)
+    const dx = (px - rx) / rscale;
+    const dy = (py - ry) / rscale;
+    const lx = Math.cos(rturn) * dx + Math.sin(rturn) * dy;
+    const ly = -Math.sin(rturn) * dx + Math.cos(rturn) * dy;
+    const r = (PLANT.pot.bottom * pscale) / rscale;
+    expect(Math.abs(lx) + r).toBeLessThan(RADIO.width / 2 - RADIO.radius);
+    expect(ly - r).toBeGreaterThan(RADIO.radius);
+    expect(ly + r).toBeLessThan(RADIO.depth - RADIO.radius);
+  });
+});
+
 describe('책상 밑 바닥 선풍기', () => {
   it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
     const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
@@ -1033,7 +1076,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'cat', 'gamepad', 'radio'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'cat', 'gamepad', 'radio', 'plant'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

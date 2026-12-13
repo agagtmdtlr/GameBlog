@@ -185,6 +185,12 @@
       "kind": "radio",
       "space": "desk",
       "transform": [-5.85, -2.95, 1.5708, 0.9]
+    },
+    {
+      "id": "plant",
+      "kind": "plant",
+      "space": "desk",
+      "transform": [-6.46, -3.54, 0.3, 1, 1.62]
     }
   ]
 }
