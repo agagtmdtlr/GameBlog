@@ -507,7 +507,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (target.kind === 'key') keyboard.hold(target.mesh, true);
     else if (target.kind === 'mouse') mouse.hold(target.mesh, true);
     else if (target.kind === 'speaker') options.onSpeaker();
-    else if (target.kind === 'robot') options.onRobot();
+    else if (target.kind === 'robot') {
+      robot?.blink();
+      options.onRobot();
+    }
     else if (target.kind === 'monitor') {
       if (target.control !== 'screen') options.onPress(target.control);
     } else if (target.control !== 'screen') {
