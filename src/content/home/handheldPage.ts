@@ -286,7 +286,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
 
   /**
    * CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 컬러 그대로 띄운다 (아직 안 왔으면 온 뒤에).
-   * 왼쪽 옆 모니터에는 다음 콘텐츠를 띄운다 (2026-12-11, 마지막이면 꺼진 화면).
+   * 왼쪽 옆 모니터는 2026-12-13부터 위 웹캠이 비추는 방을 띄운다 (`webcamFeed.ts`, 사용자 요청). 전에는 다음 콘텐츠였다.
    */
   const showOnMonitor = () => {
     const shown = index;
@@ -295,12 +295,6 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     else
       void loading.then((source) => {
         if (!disposed && shown === index) view?.showOnMonitor(source);
-      });
-    const next = sources.get(shown + 1);
-    if (shown + 1 >= count || !next) view?.showOnSideMonitor(null);
-    else
-      void next.then((source) => {
-        if (!disposed && shown === index) view?.showOnSideMonitor(source);
       });
   };
 
