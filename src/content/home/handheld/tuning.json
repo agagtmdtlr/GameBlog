@@ -86,9 +86,9 @@
   "titleCard": {
     "enabled": true,
     "opacity": 1,
-    "width": 0.86,
-    "top": 0.04,
-    "offsetX": 0,
+    "width": 0.93,
+    "top": 0.02,
+    "offsetX": -0.05,
     "sceneLight": 0.15
   },
   "lensDistortion": {

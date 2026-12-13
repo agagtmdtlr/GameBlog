@@ -17,6 +17,11 @@
       "bytes": 10616,
       "kind": "font"
     },
+    "fonts/ultra-regular": {
+      "file": "256fe62c725b87b019cf55607b395194879c8da4543321e024ef326a64da111a.woff2",
+      "bytes": 8128,
+      "kind": "font"
+    },
     "handheld/case-galaxy": {
       "file": "f77d67aca2fc7f9083b9c879f26747330de613d630cce5b3215977ceaa575baa.jpg",
       "bytes": 158041,
