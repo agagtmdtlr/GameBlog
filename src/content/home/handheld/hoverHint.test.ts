@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { hintFor, placeHint, type HintTarget } from './hoverHint';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HIDE_DELAY_MS, SHOW_DELAY_MS, SHOW_FOR_MS, createHintTiming, hintFor, placeHint, type HintTarget } from './hoverHint';
 import type { HandheldControl } from './graphics/handheldModel';
 
 const CONTROLS: HandheldControl[] = ['left', 'right', 'up', 'down', 'a', 'b', 'select', 'start', 'screen'];
@@ -84,5 +84,87 @@ describe('placeHint', () => {
       expect(spot.left + 200).toBeLessThanOrEqual(W);
       expect(spot.top + 50).toBeLessThanOrEqual(H);
     }
+  });
+});
+
+describe('createHintTiming', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const radio: HintTarget = { kind: 'speaker' };
+  const next: HintTarget = { kind: 'handheld', control: 'right' };
+  const setup = () => {
+    const log: string[] = [];
+    const timing = createHintTiming({
+      show: (target) => log.push(`show ${target.kind}`),
+      move: () => log.push('move'),
+      hide: () => log.push('hide'),
+    });
+    return { log, timing };
+  };
+
+  it('머물면 잠깐 보였다가 저절로 사라진다', () => {
+    const { log, timing } = setup();
+    timing.hover(radio);
+    vi.advanceTimersByTime(SHOW_DELAY_MS - 1);
+    expect(timing.shown).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(timing.shown).toEqual(radio);
+    vi.advanceTimersByTime(SHOW_FOR_MS);
+    expect(timing.shown).toBeNull();
+    expect(log).toEqual(['show speaker', 'hide']);
+  });
+
+  it('사라진 뒤에는 떠났다 다시 올 때까지 다시 띄우지 않는다', () => {
+    const { timing } = setup();
+    timing.hover(radio);
+    vi.advanceTimersByTime(SHOW_DELAY_MS + SHOW_FOR_MS);
+    for (let i = 0; i < 20; i++) {
+      timing.hover(radio);
+      vi.advanceTimersByTime(100);
+    }
+    expect(timing.shown).toBeNull();
+    timing.hover(null);
+    timing.hover(radio);
+    vi.advanceTimersByTime(SHOW_DELAY_MS);
+    expect(timing.shown).toEqual(radio);
+  });
+
+  it('훑고 지나가면 띄우지 않는다', () => {
+    const { timing } = setup();
+    timing.hover(radio);
+    vi.advanceTimersByTime(SHOW_DELAY_MS / 2);
+    timing.hover(null);
+    vi.advanceTimersByTime(SHOW_DELAY_MS * 2);
+    expect(timing.shown).toBeNull();
+  });
+
+  it('보이는 동안 다른 것으로 옮기면 그 글로 바꾸고 다시 잰다', () => {
+    const { timing } = setup();
+    timing.hover(radio);
+    vi.advanceTimersByTime(SHOW_DELAY_MS + SHOW_FOR_MS - 100);
+    timing.hover(next);
+    expect(timing.shown).toEqual(next);
+    vi.advanceTimersByTime(SHOW_FOR_MS - 1);
+    expect(timing.shown).toEqual(next);
+    vi.advanceTimersByTime(1);
+    expect(timing.shown).toBeNull();
+  });
+
+  it('보이는 동안 떠나면 잠깐 뒤 숨긴다', () => {
+    const { timing } = setup();
+    timing.hover(radio);
+    vi.advanceTimersByTime(SHOW_DELAY_MS);
+    timing.hover(null);
+    vi.advanceTimersByTime(HIDE_DELAY_MS);
+    expect(timing.shown).toBeNull();
+  });
+
+  it('터치는 바로 보였다가 같은 시간 뒤 사라진다', () => {
+    const { timing } = setup();
+    timing.tap(next);
+    expect(timing.shown).toEqual(next);
+    vi.advanceTimersByTime(SHOW_FOR_MS);
+    expect(timing.shown).toBeNull();
   });
 });

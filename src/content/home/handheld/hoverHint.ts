@@ -84,12 +84,15 @@ export function placeHint(x: number, y: number, width: number, height: number, f
   return { left: clamp(left, frameWidth - width), top: clamp(top, frameHeight - height), below, flipX };
 }
 
-/** 같은 것 위에 이만큼(ms) 머물러야 처음 띄운다 (훑고 지나갈 때 번쩍이지 않게) */
-const SHOW_DELAY_MS = 220;
+/** 같은 것 위에 이만큼(ms) 머물러야 띄운다 (훑고 지나갈 때 번쩍이지 않게) */
+export const SHOW_DELAY_MS = 220;
+/**
+ * 띄운 뒤 이만큼(ms) 보이고 저절로 사라진다 (2026-12-13 사용자 요청: 계속 띄우지 말고 올렸을 때 잠깐만).
+ * 터치로 눌렀을 때도 같다.
+ */
+export const SHOW_FOR_MS = 1800;
 /** 버튼 사이 틈을 지날 때 바로 지우지 않고 기다리는 시간 (ms) */
-const HIDE_DELAY_MS = 140;
-/** 터치로 눌렀을 때 보여 주는 시간 (ms) */
-const TOUCH_SHOW_MS = 1600;
+export const HIDE_DELAY_MS = 140;
 
 export interface HoverHint {
   /** 포인터가 (틀 좌표) `x`, `y`에 있고 그 아래 것이 `target`이다. 없으면 null */
@@ -103,13 +106,113 @@ export interface HoverHint {
   dispose(): void;
 }
 
-const sameTarget = (a: HintTarget | null, b: HintTarget | null): boolean => {
+export const sameTarget = (a: HintTarget | null, b: HintTarget | null): boolean => {
   if (!a || !b) return a === b;
   if (a.kind !== b.kind) return false;
   if (a.kind === 'monitor' && b.kind === 'monitor') return a.control === b.control && a.side === b.side;
   if (a.kind === 'handheld' && b.kind === 'handheld') return a.control === b.control;
   return true;
 };
+
+/** 말풍선을 실제로 보이고 숨기는 쪽 (`createHoverHint`의 DOM, 테스트에서는 기록) */
+export interface HintView {
+  /** `target`의 글로 지금 포인터 자리에 보인다 (이미 보이면 글만 바꾼다) */
+  show(target: HintTarget): void;
+  /** 보이는 동안 포인터를 따라 옮긴다 */
+  move(): void;
+  hide(): void;
+}
+
+export interface HintTiming {
+  hover(target: HintTarget | null): void;
+  tap(target: HintTarget): void;
+  /** 보이는 중인 것 (없으면 null) */
+  readonly shown: HintTarget | null;
+  hide(): void;
+  dispose(): void;
+}
+
+/**
+ * 언제 보이고 숨길지 (DOM 없음). 한 대상 위에 `SHOW_DELAY_MS` 머물면 보이고, `SHOW_FOR_MS` 뒤 저절로 사라진다.
+ * 사라진 뒤에는 포인터가 그 대상을 떠났다 다시 올 때까지 다시 띄우지 않는다. 보이는 동안 다른 대상으로 옮기면 글을 바꾸고 시간을 다시 잰다.
+ */
+export function createHintTiming(view: HintView): HintTiming {
+  /** 포인터 아래 대상 */
+  let under: HintTarget | null = null;
+  /** 보이는 대상 */
+  let shown: HintTarget | null = null;
+  /** 이미 보였다 사라진 대상: 떠날 때까지 다시 띄우지 않는다 */
+  let spent: HintTarget | null = null;
+  let showTimer: ReturnType<typeof setTimeout> | undefined;
+  let lifeTimer: ReturnType<typeof setTimeout> | undefined;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const clear = () => {
+    clearTimeout(showTimer);
+    clearTimeout(lifeTimer);
+    clearTimeout(hideTimer);
+    showTimer = lifeTimer = hideTimer = undefined;
+  };
+  /** 다 보였다: 숨기고 떠날 때까지 다시 띄우지 않는다 */
+  const expire = () => {
+    clear();
+    spent = shown;
+    shown = null;
+    view.hide();
+  };
+  const reveal = (target: HintTarget) => {
+    clear();
+    shown = target;
+    view.show(target);
+    lifeTimer = setTimeout(expire, SHOW_FOR_MS);
+  };
+  const hide = () => {
+    clear();
+    shown = null;
+    under = null;
+    view.hide();
+  };
+
+  return {
+    hover(target) {
+      if (!target) {
+        clearTimeout(showTimer);
+        showTimer = undefined;
+        under = null;
+        spent = null;
+        if (shown && hideTimer === undefined) hideTimer = setTimeout(hide, HIDE_DELAY_MS);
+        return;
+      }
+      clearTimeout(hideTimer);
+      hideTimer = undefined;
+      const changed = !sameTarget(target, under);
+      under = target;
+      if (changed) spent = null;
+      if (shown) {
+        if (changed) reveal(target);
+        else view.move();
+        return;
+      }
+      if (sameTarget(target, spent)) return;
+      if (changed || showTimer === undefined) {
+        clearTimeout(showTimer);
+        showTimer = setTimeout(() => {
+          showTimer = undefined;
+          if (under) reveal(under);
+        }, SHOW_DELAY_MS);
+      }
+    },
+    tap(target) {
+      under = target;
+      reveal(target);
+    },
+    get shown() {
+      return shown;
+    },
+    hide,
+    dispose: clear,
+  };
+}
 
 /**
  * 말풍선 하나를 틀(`container`) 안에 두고 옮긴다. 누르기를 막지 않고(`pointer-events: none`) 스크린 리더에는 숨긴다
@@ -127,22 +230,10 @@ export function createHoverHint(container: HTMLElement): HoverHint {
   bubble.append(main, sub);
   container.append(bubble);
 
-  let current: HintTarget | null = null;
   let shownText = '';
   let musicOn = false;
-  let visible = false;
   let size = { width: 0, height: 0 };
   let last = { x: 0, y: 0 };
-  let showTimer = 0;
-  let hideTimer = 0;
-  let touchTimer = 0;
-
-  const clearTimers = () => {
-    window.clearTimeout(showTimer);
-    window.clearTimeout(hideTimer);
-    window.clearTimeout(touchTimer);
-    showTimer = hideTimer = touchTimer = 0;
-  };
 
   /** 글을 넣고 크기를 잰다 (글이 바뀔 때만) */
   const write = (target: HintTarget) => {
@@ -164,60 +255,38 @@ export function createHoverHint(container: HTMLElement): HoverHint {
     bubble.style.setProperty('--tail', `${Math.round(Math.max(12, Math.min(size.width - 12, last.x - spot.left)))}px`);
   };
 
-  const show = () => {
-    if (!current) return;
-    write(current);
-    place();
-    visible = true;
-    bubble.classList.add('is-visible');
-  };
-
-  const hide = () => {
-    clearTimers();
-    current = null;
-    visible = false;
-    bubble.classList.remove('is-visible');
-  };
+  const timing = createHintTiming({
+    show(target) {
+      write(target);
+      place();
+      bubble.classList.add('is-visible');
+    },
+    move: place,
+    hide() {
+      bubble.classList.remove('is-visible');
+    },
+  });
 
   return {
     hover(target, x, y) {
       last = { x, y };
-      if (!target) {
-        window.clearTimeout(showTimer);
-        showTimer = 0;
-        if (visible && !hideTimer) hideTimer = window.setTimeout(hide, HIDE_DELAY_MS);
-        else if (!visible) current = null;
-        return;
-      }
-      window.clearTimeout(hideTimer);
-      hideTimer = 0;
-      const changed = !sameTarget(target, current);
-      current = target;
-      if (visible) {
-        if (changed) write(target);
-        place();
-      } else if (changed || !showTimer) {
-        window.clearTimeout(showTimer);
-        showTimer = window.setTimeout(show, SHOW_DELAY_MS);
-      }
+      timing.hover(target);
     },
     tap(target, x, y) {
-      clearTimers();
       last = { x, y };
-      current = target;
-      show();
-      touchTimer = window.setTimeout(hide, TOUCH_SHOW_MS);
+      timing.tap(target);
     },
     setMusic(on) {
       musicOn = on;
-      if (visible && current?.kind === 'speaker') {
-        write(current);
+      const shown = timing.shown;
+      if (shown?.kind === 'speaker') {
+        write(shown);
         place();
       }
     },
-    hide,
+    hide: timing.hide,
     dispose() {
-      clearTimers();
+      timing.dispose();
       bubble.remove();
     },
   };
