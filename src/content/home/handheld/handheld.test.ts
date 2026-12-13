@@ -154,30 +154,30 @@ describe('책상 위 커피 머그잔', () => {
   });
 });
 
-describe('책상 밑 스탠드 선풍기', () => {
-  it('날개는 철망 테 안에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
-    const { FAN, rotorGeometry } = await import('./graphics/deskFan');
+describe('책상 밑 바닥 선풍기', () => {
+  it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
+    const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
     const { DESK } = await import('./graphics/studentDesk');
     const rotor = rotorGeometry();
     const position = rotor.attributes.position;
     let reach = 0;
-    let depth = 0;
     for (let i = 0; i < position.count; i++) {
-      reach = Math.max(reach, Math.hypot(position.getX(i), position.getZ(i)));
-      depth = Math.max(depth, Math.abs(position.getY(i)));
+      const r = Math.hypot(position.getX(i), position.getZ(i));
+      const y = FAN.blades.y + position.getY(i);
+      reach = Math.max(reach, r);
+      // 날개 어느 점이든 그 반지름의 앞 철망보다 뒤, 뒤 철망보다 앞에 있다 (철사 굵기만큼 띄운다)
+      expect(y, `vertex ${i} front`).toBeGreaterThan(guardFront(r) + 0.03);
+      expect(y, `vertex ${i} back`).toBeLessThan(guardBack(r) - 0.03);
     }
     // 날개 끝이 철망 테(굵기 포함)에 닿지 않는다
     expect(reach).toBeLessThan(FAN.guard.radius - 0.1);
-    // 날개 면 앞뒤로 철망 사이에 들어간다 (앞 철망은 앞으로, 뒤 철망은 모터 쪽으로 부푼다)
-    expect(FAN.blades.y - depth).toBeGreaterThan(FAN.guard.y - FAN.guard.front);
-    expect(FAN.blades.y + depth * 0.5).toBeLessThan(FAN.guard.y + FAN.guard.back);
-    // 머리 윗끝이 상판 밑면보다 낮다
+    // 젖힌 머리 윗끝이 상판 밑면보다 낮다
     expect(FAN.head.z + FAN.guard.radius + 0.1).toBeLessThan(DESK.height - DESK.thickness);
     rotor.dispose();
   });
 
-  it('책상 밑 구석에 놓으면 머리가 좌우로 돌아도 옆판·뒤 가림판에 닿지 않는다', async () => {
-    const { FAN } = await import('./graphics/deskFan');
+  it('책상 밑에 놓으면 받침은 옆판 안쪽, 머리는 뒤 가림판 앞에 있다', async () => {
+    const { fanOutline } = await import('./graphics/deskFan');
     const { DESK } = await import('./graphics/studentDesk');
     const fan = DESK_LAYOUT.objects.find((o) => o.kind === 'fan');
     expect(fan).toBeDefined();
@@ -185,28 +185,19 @@ describe('책상 밑 스탠드 선풍기', () => {
     // 상판 밑에 들어간 자리만 본다 (책상 앞으로 꺼내 두면 막는 것이 없다)
     if (y < DESK_EDGES.front) return;
     const panelX = DESK_EDGES.left + 0.7;
-    const panelY = DESK.back - 0.6;
-    const { head, guard } = FAN;
-    // 머리 틀에서 가장 멀리 나오는 점: 철망 테 양끝, 모터 뒤 뚜껑 (목 축 기준 x 옆, y 앞뒤)
-    const guardY = head.offset + guard.y;
-    const points: [number, number][] = [
-      [-guard.radius - 0.07, guardY],
-      [guard.radius + 0.07, guardY],
-      [-head.motor, head.offset + head.motorBack],
-      [head.motor, head.offset + head.motorBack],
-      [0, head.offset + head.motorBack + head.motor * 0.92 * 0.55],
-    ];
-    for (let k = 0; k <= 20; k++) {
-      const a = turn + FAN.swing.angle * (k / 10 - 1);
-      for (const [px, py] of points) {
-        const wx = x + (px * Math.cos(a) - py * Math.sin(a)) * scale;
-        const wy = y + (px * Math.sin(a) + py * Math.cos(a)) * scale;
-        expect(wx, `swing ${k}`).toBeGreaterThan(panelX);
-        expect(wy, `swing ${k}`).toBeLessThan(panelY);
-      }
+    const at = ([px, py]: [number, number]) => [x + (px * Math.cos(turn) - py * Math.sin(turn)) * scale, y + (px * Math.sin(turn) + py * Math.cos(turn)) * scale];
+    const { base, head } = fanOutline();
+    // 뒤 가림판은 바닥에서 약 3.7 위부터라 납작한 받침은 그 밑으로 들어가도 되지만 책상 뒤 끝은 넘지 않는다
+    for (const point of base) {
+      const [wx, wy] = at(point);
+      expect(wx).toBeGreaterThan(panelX);
+      expect(wy).toBeLessThan(DESK_EDGES.back);
     }
-    // 받침도 옆판 안쪽에 들어간다
-    expect(x - FAN.base.radius * scale).toBeGreaterThan(panelX);
+    for (const point of head) {
+      const [wx, wy] = at(point);
+      expect(wx).toBeGreaterThan(panelX);
+      expect(wy).toBeLessThan(DESK.back - 0.6);
+    }
   });
 });
 
