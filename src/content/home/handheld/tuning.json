@@ -18,6 +18,9 @@
     "follow": 1,
     "overscan": 0.015
   },
+  "screenLight": {
+    "intensity": 320
+  },
   "post": {
     "chain": ["ssao", "lightShafts", "titleCard"]
   },

@@ -10,7 +10,7 @@ import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
 import { ROOM } from './windowLight';
-import { SCREEN_LIGHT, SCREEN_LIGHTS } from './screenLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { createHandheldScreenPasses } from './screenPasses';
 import { createTitleCardImage } from './titleCardImage';
 import { HOME_TUNING, TUNED } from '../tuning';
@@ -92,7 +92,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
   const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
-  // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색을 모든 소품 재질이 함께 읽는다.
+  // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
+  // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
   const placeScreenLights = () => {
     const lit = monitors.slice(0, SCREEN_LIGHTS.positions.length);
     lit.forEach((each, i) => {
@@ -100,7 +101,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       SCREEN_LIGHTS.positions[i].copy(each.screenCenter).applyMatrix4(each.group.matrixWorld);
       SCREEN_LIGHTS.normals[i].set(0, -1, 0).transformDirection(each.group.matrixWorld);
       const { r, g, b } = each.screen.average;
-      SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(SCREEN_LIGHT.intensity);
+      SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(TUNED.screenLight.intensity);
     });
     SCREEN_LIGHTS.count.value = lit.length;
   };
