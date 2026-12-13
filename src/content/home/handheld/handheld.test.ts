@@ -1059,13 +1059,13 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 });
 
-describe('모니터 위 고양이 아크릴 스탠드', () => {
-  /** 스탠드 제 좌표 점 (미터) → 주인공 모니터 그룹 좌표 (미터) */
+describe('모니터 위 미니 아케이드 캐비닛', () => {
+  /** 캐비닛 제 좌표 점 (미터) → 주인공 모니터 그룹 좌표 (미터) */
   const toMonitor = async (p: readonly number[]) => {
     const { MONITOR } = await import('./graphics/deskMonitor');
-    const { CAT_STAND } = await import('./graphics/deskCatStand');
-    const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.kind === 'catStand')!.spot;
-    const k = CAT_STAND.scale * sscale;
+    const { ARCADE } = await import('./graphics/deskArcade');
+    const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.kind === 'arcade')!.spot;
+    const k = ARCADE.scale * sscale;
     const x = sx + (p[0] * Math.cos(sturn) - p[1] * Math.sin(sturn)) * k;
     const y = sy + (p[0] * Math.sin(sturn) + p[1] * Math.cos(sturn)) * k;
     const z = slift + p[2] * k;
@@ -1076,14 +1076,12 @@ describe('모니터 위 고양이 아크릴 스탠드', () => {
     return { x: (dx * Math.cos(turn) + dy * Math.sin(turn)) * m, y: (-dx * Math.sin(turn) + dy * Math.cos(turn)) * m, z: (z - lift) * m };
   };
 
-  it('받침과 판 아래 끝이 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
+  it('바닥 네 귀가 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
     const { MONITOR_TOP } = await import('./graphics/deskMonitor');
-    const { CAT_STAND, plateOutline } = await import('./graphics/deskCatStand');
+    const { arcadeFootprint } = await import('./graphics/deskArcade');
     const { front, back } = MONITOR_TOP;
-    const { width, depth } = CAT_STAND.base;
-    const corners = [-1, 1].flatMap((ax) => [-1, 1].map((ay) => [(ax * width) / 2, (ay * depth) / 2, 0]));
-    const plateEnds = plateOutline().filter((p) => p.y < 0.005).map((p) => [p.x, 0, 0]);
-    for (const q of [...corners, ...plateEnds]) {
+    const foot = arcadeFootprint();
+    for (const q of [-1, 1].flatMap((ax) => [foot.front, foot.back].map((y) => [ax * foot.halfWidth, y, 0]))) {
       const p = await toMonitor(q);
       const t = Math.min(Math.max((p.y - front.y) / (back.y - front.y), 0), 1);
       expect(p.y).toBeGreaterThan(front.y);
@@ -1094,17 +1092,38 @@ describe('모니터 위 고양이 아크릴 스탠드', () => {
     expect(Math.abs(bottom.z - (front.z + back.z) / 2)).toBeLessThan(0.01);
   });
 
-  it('판 윤곽은 닫힌 다각형이고 그림을 여백째 감싼다 (판 높이 = 윤곽 높이)', async () => {
-    const { CAT_STAND, plateOutline, artRect } = await import('./graphics/deskCatStand');
-    const outline = plateOutline();
-    expect(outline.length).toBeGreaterThan(20);
-    const ys = outline.map((p) => p.y);
-    expect(Math.min(...ys)).toBeCloseTo(0, 6);
-    expect(Math.max(...ys)).toBeCloseTo(CAT_STAND.height, 6);
-    const rect = artRect();
-    // 그림 판은 윤곽보다 조금 크다 (그림 가장자리는 투명)
-    expect(rect.bottom).toBeLessThan(0);
-    expect(rect.bottom + rect.height).toBeGreaterThan(CAT_STAND.height);
+  it('높이는 10cm 안이고 (뒤 포스터를 가리지 않게) 몸통·빛나는 면이 모두 그 안에 든다', async () => {
+    const { arcadeGeometry, arcadeHeight, glowGeometry, ARCADE } = await import('./graphics/deskArcade');
+    expect(arcadeHeight()).toBeLessThanOrEqual(0.1);
+    for (const geometry of [arcadeGeometry(), glowGeometry()]) {
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      expect(box.min.z).toBeGreaterThanOrEqual(-1e-6);
+      expect(box.max.z).toBeLessThanOrEqual(0.1 + 1e-6);
+      expect(box.max.x).toBeLessThanOrEqual(ARCADE.width / 2 + 0.001);
+      expect(box.min.x).toBeGreaterThanOrEqual(-ARCADE.width / 2 - 0.001);
+    }
+  });
+
+  it('화면·간판·동전 구멍은 몸통 앞(−y)에서 바깥을 본다', async () => {
+    const { glowGeometry } = await import('./graphics/deskArcade');
+    const geometry = glowGeometry();
+    const normal = geometry.attributes.normal;
+    for (let i = 0; i < normal.count; i++) expect(normal.getY(i)).toBeLessThan(-0.5);
+  });
+
+  it('화면 데모는 시각만으로 정해지고, 달리는 사람이 장애물을 넘으며 INSERT COIN이 깜빡인다', async () => {
+    const { screenFrame, SCREEN, runnerLift, obstacles, coinTextOn, DEMO } = await import('./graphics/deskArcade');
+    expect(screenFrame(3.3)).toEqual(screenFrame(3.3));
+    expect(screenFrame(0.1).length).toBe(SCREEN.width * SCREEN.height);
+    expect(coinTextOn(0.1)).not.toBe(coinTextOn(0.1 + DEMO.blink * 0.7));
+    // 장애물이 사람 자리를 지날 때는 늘 떠 있다
+    for (let t = 0; t < 10; t += 0.01) {
+      for (const x of obstacles(t)) {
+        const overlap = x + 3 > DEMO.runnerX && x < DEMO.runnerX + 4;
+        if (overlap) expect(runnerLift(t), `t=${t.toFixed(2)}`).toBeGreaterThanOrEqual(4);
+      }
+    }
   });
 });
 
@@ -1252,7 +1271,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'catStand', 'webcam'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'arcade', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

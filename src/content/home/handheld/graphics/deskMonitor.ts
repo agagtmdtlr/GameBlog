@@ -70,7 +70,7 @@ export const MONITOR = {
 
 /**
  * 뒤 몸통 윗면 (미터, 그룹 좌표): 앞·뒤 끝의 y, 그곳의 윗면 높이 z와 반폭. `tools/blender/crtMonitor.py`의 `back` 몸통(`TUBE_*`)과 맞춘다.
- * 위에 고양이 아크릴 스탠드(`deskCatStand.ts`)가 서고, 테스트가 스탠드 자리를 이것으로 잰다
+ * 위에 미니 아케이드 캐비닛(`deskArcade.ts`)이 서고, 테스트가 캐비닛 자리를 이것으로 잰다
  */
 export const MONITOR_TOP = {
   front: { y: 0.116, z: 0.41, halfWidth: 0.15 },

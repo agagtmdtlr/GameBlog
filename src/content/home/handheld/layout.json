@@ -193,8 +193,8 @@
       "transform": [-6.458, -2.4, -1.5708, 1, 1.62]
     },
     {
-      "id": "catStand",
-      "kind": "catStand",
+      "id": "arcade",
+      "kind": "arcade",
       "space": "desk",
       "transform": [4.26, 2.53, -0.12, 1, 6.03]
     },
