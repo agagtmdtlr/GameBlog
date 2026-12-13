@@ -4,7 +4,6 @@ import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskAircon, type DeskAircon } from './deskAircon';
-import { createDeskCat, type DeskCat } from './deskCat';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskChair, type DeskChair } from './deskChair';
 import { createDeskClock, type DeskClock } from './deskClock';
@@ -63,7 +62,6 @@ export type DeskObject =
   | { readonly kind: 'powerStrip'; readonly prop: DeskPowerStrip }
   | { readonly kind: 'worldMap'; readonly prop: DeskWorldMap }
   | { readonly kind: 'aircon'; readonly prop: DeskAircon }
-  | { readonly kind: 'cat'; readonly prop: DeskCat }
   | { readonly kind: 'gamepad'; readonly prop: DeskGamepad }
   | { readonly kind: 'radio'; readonly prop: DeskRadio }
   | { readonly kind: 'plant'; readonly prop: DeskPlant };
@@ -95,7 +93,6 @@ export interface DeskProps {
   powerStrip: DeskPowerStrip;
   worldMap: DeskWorldMap;
   aircon: DeskAircon;
-  cat: DeskCat;
   gamepad: DeskGamepad;
   radio: DeskRadio;
   plant: DeskPlant;
@@ -201,7 +198,6 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     powerStrip: kind('powerStrip', () => ({ kind: 'powerStrip', prop: createDeskPowerStrip() }), placeOnMatTop),
     worldMap: kind('worldMap', () => ({ kind: 'worldMap', prop: createDeskWorldMap() }), placeWindowWall),
     aircon: kind('aircon', () => ({ kind: 'aircon', prop: createDeskAircon() }), placeWall),
-    cat: kind('cat', () => ({ kind: 'cat', prop: createDeskCat() })),
     gamepad: kind('gamepad', () => ({ kind: 'gamepad', prop: createDeskGamepad() }), placeOnMatTop),
     radio: kind('radio', () => ({ kind: 'radio', prop: createDeskRadio() })),
     plant: kind('plant', () => ({ kind: 'plant', prop: createDeskPlant() })),
