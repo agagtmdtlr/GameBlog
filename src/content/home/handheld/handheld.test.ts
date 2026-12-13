@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
-import { HOME_TUNING, withoutRetro } from './tuning';
+import { HOME_TUNING, withoutPost, withoutRetro } from './tuning';
 import { watchToneMapping } from './graphics/toneMapping';
 import { PBR_TONE, TONE_MAPPINGS } from '../../../lib/shading';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
@@ -1754,6 +1754,14 @@ describe('레트로 후처리', () => {
     expect(withoutRetro(order, '')).toEqual(order);
     expect(withoutRetro(order, '?profile&retro=off')).toEqual(['ssao', 'lightShafts', 'titleCard']);
     expect(withoutRetro(order, '?retro=on')).toEqual(order);
+  });
+
+  it('주소 post=off면 제목 카드만 남기고 후처리를 모두 뺀다', () => {
+    const order = HOME_TUNING.values.post.chain;
+    expect(withoutPost(order, '')).toEqual(order);
+    expect(withoutPost(order, '?profile&post=off')).toEqual(['titleCard']);
+    expect(withoutPost(['ssao', 'retro'], '?post=off')).toEqual([]);
+    expect(withoutPost(order, '?post=on')).toEqual(order);
   });
 });
 

@@ -38,6 +38,15 @@ export function withoutRetro(order: readonly string[], search: string): readonly
   return order.filter((name) => !(HOME_RETRO_PASSES as readonly string[]).includes(name));
 }
 
+/**
+ * 주소(`location.search`)가 `post=off`면 체인 순서에서 블로그 제목을 그리는 제목 카드만 남기고 후처리 효과를 모두 뺀다
+ * (2026-12-14 사용자 요청: 후처리를 끈 성능과 비교). 내부 해상도와 MSAA는 그대로다.
+ */
+export function withoutPost(order: readonly string[], search: string): readonly string[] {
+  if (new URLSearchParams(search).get('post') !== 'off') return order;
+  return order.filter((name) => name === 'titleCard');
+}
+
 /** 소품의 PBR 재질 슬롯. 처음 재질이 기본값이라 화면이 바뀌지 않는다 (편집기 오브젝트 모드에서 바꾼다) */
 const pbrSlot = (label: string, help: string): MaterialParam => ({
   type: 'material',

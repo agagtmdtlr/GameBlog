@@ -9,7 +9,7 @@
 ## 쓰는 법
 
 - 메인 페이지 주소에 `?deferred`(또는 `?deferred=1`)를 붙인다. `?deferred=0`·`off`·`false`는 끈다. 판정은 `screenPasses.ts`의 `deferredRequested`.
-- 비교는 `/?profile`과 `/?profile&deferred`의 GPU 시간(모바일은 CPU 시간)을 같은 시점에서 본다.
+- 비교는 `/?profile`과 `/?profile&deferred`의 GPU 시간(모바일은 CPU 시간)을 같은 시점에서 본다. 후처리 몫을 빼고 보려면 둘 다 `&post=off`를 붙인다.
 - WebGL2와 실수 색 버퍼 확장(`EXT_color_buffer_float` 또는 `_half_float`)이 없으면 콘솔에 `[deferred]` 경고를 남기고 포워드로 그린다.
 - 코드: `new DeferredRenderer(빛 재질)` 뒤 프레임마다 `render(renderer, scene, camera, 출력 타깃)`. 메인 페이지는 `materials.ts`의 `deferredLighting()`을 빛 재질로 넘긴다.
 
