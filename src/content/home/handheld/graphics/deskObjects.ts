@@ -4,6 +4,7 @@ import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskAircon, type DeskAircon } from './deskAircon';
+import { createDeskCat, type DeskCat } from './deskCat';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskChair, type DeskChair } from './deskChair';
 import { createDeskClock, type DeskClock } from './deskClock';
@@ -58,7 +59,8 @@ export type DeskObject =
   | { readonly kind: 'eraser'; readonly prop: DeskStationery }
   | { readonly kind: 'powerStrip'; readonly prop: DeskPowerStrip }
   | { readonly kind: 'worldMap'; readonly prop: DeskWorldMap }
-  | { readonly kind: 'aircon'; readonly prop: DeskAircon };
+  | { readonly kind: 'aircon'; readonly prop: DeskAircon }
+  | { readonly kind: 'cat'; readonly prop: DeskCat };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -87,6 +89,7 @@ export interface DeskProps {
   powerStrip: DeskPowerStrip;
   worldMap: DeskWorldMap;
   aircon: DeskAircon;
+  cat: DeskCat;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -189,6 +192,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     powerStrip: kind('powerStrip', () => ({ kind: 'powerStrip', prop: createDeskPowerStrip() }), placeOnMatTop),
     worldMap: kind('worldMap', () => ({ kind: 'worldMap', prop: createDeskWorldMap() }), placeWindowWall),
     aircon: kind('aircon', () => ({ kind: 'aircon', prop: createDeskAircon() }), placeWall),
+    cat: kind('cat', () => ({ kind: 'cat', prop: createDeskCat() })),
   };
 }
 

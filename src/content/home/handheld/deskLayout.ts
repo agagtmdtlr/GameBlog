@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'cat';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -128,6 +128,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   aircon: deskKind({
     label: '벽걸이 에어컨',
     help: '모니터 뒤 벽 위에 단 오래된 크림색 벽걸이 에어컨 (약 86 × 28cm, 상표 없음, 오른쪽 밑에서 흰 배관 호스가 벽을 타고 내려간다). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 몸통 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다. 메인 카메라에서는 화면 맨 위, 제목 글자 뒤에 아랫부분만 보인다',
+  }),
+  cat: deskKind({
+    label: '자는 고양이',
+    help: '주인공 모니터 뒤 몸통 윗면에 식빵 자세로 엎드려 자는 치즈 줄무늬 고양이. 숨 쉬듯 부풀고, 모니터 오른쪽 옆으로 늘어진 꼬리가 천천히 흔들린다. 책상 판 자리를 모니터 몸통 윗면 높이로 들어 올려 놓았으므로 모니터를 옮기면 함께 옮긴다',
   }),
   worldMap: deskKind({
     label: '세계 지도 포스터',
