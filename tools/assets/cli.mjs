@@ -12,6 +12,7 @@ import {
 } from './manifest.mjs';
 import { REPO_ROOT, assertWorkBranch, assetBranch, assetHome, git } from './paths.mjs';
 import { branchSlug } from '../git/state.mjs';
+import { useEnvProxy } from './proxy.mjs';
 import { createR2, r2Config } from './r2.mjs';
 
 /** check가 CORS를 확인할 때 쓰는 출처 (배포 페이지) */
@@ -353,6 +354,7 @@ async function main(argv) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  useEnvProxy(); // 클라우드 세션처럼 프록시로만 나가는 곳에서 r2.dev·R2 API에 닿게 한다 (proxy.mjs)
   main(process.argv.slice(2)).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
