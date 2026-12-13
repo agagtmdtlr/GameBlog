@@ -14,6 +14,7 @@ export const CONTENT_LOADERS: Readonly<Record<string, ContentLoader>> = {
   spheres: () => import('./spheres').then((m) => m.spheresContent),
   sponza: () => import('./sponza').then((m) => m.sponzaContent),
   holo: () => import('./spheres/holo').then((m) => m.holoContent),
+  train: () => import('./train').then((m) => m.trainContent),
 };
 
 /** 등록된 콘텐츠 id */
