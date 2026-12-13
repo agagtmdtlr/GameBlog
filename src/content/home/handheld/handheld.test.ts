@@ -526,6 +526,50 @@ describe('책상 위 필기도구', () => {
   });
 });
 
+describe('책상 위 나무 라디오', () => {
+  it('배치 파일 자리에서 책상 판 위(들어 올림 0), 책상 왼쪽·앞 끝 안에 있고 연필꽂이·디스크 무더기·연필·지우개와 겹치지 않는다', async () => {
+    const { RADIO } = await import('./graphics/deskRadio');
+    const { STATIONERY } = await import('./graphics/deskStationery');
+    const { discPileItems } = await import('./graphics/deskDiscs');
+    const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+    const [rx, ry, turn, scale, lift] = spotOf('radio');
+    expect(lift ?? 0).toBe(0);
+    const inRect = (x: number, y: number, cx: number, cy: number, t: number, hw: number, hd: number) => {
+      const dx = x - cx;
+      const dy = y - cy;
+      return Math.abs(dx * Math.cos(t) + dy * Math.sin(t)) < hw && Math.abs(-dx * Math.sin(t) + dy * Math.cos(t)) < hd;
+    };
+    const pile = discPileItems(spotOf('discs') as [number, number, number, number, number]);
+    const [cx, cy] = spotOf('pencilCup');
+    // 바닥 네모: 원점은 몸통 바닥 앞 가장자리 가운데, 앞(−y)으로 손잡이 두께만큼 더 나온다
+    const { width, depth } = RADIO;
+    const front = -RADIO.knob.length;
+    for (let i = 0; i <= 30; i++)
+      for (let j = 0; j <= 10; j++) {
+        const lx = -width / 2 + (width * i) / 30;
+        const ly = front + ((depth - front) * j) / 10;
+        const x = rx + (Math.cos(turn) * lx - Math.sin(turn) * ly) * scale;
+        const y = ry + (Math.sin(turn) * lx + Math.cos(turn) * ly) * scale;
+        const at = `(${x.toFixed(2)}, ${y.toFixed(2)})`;
+        expect(x, at).toBeGreaterThan(DESK_EDGES.left);
+        expect(y, at).toBeGreaterThan(DESK_EDGES.front);
+        expect(Math.hypot(x - cx, y - cy), `연필꽂이 ${at}`).toBeGreaterThan(STATIONERY.cup.top);
+        for (const item of pile) {
+          const hit =
+            item.shape.kind === 'box'
+              ? inRect(x, y, item.x, item.y, item.turn, item.shape.width / 2, item.shape.depth / 2)
+              : Math.hypot(x - item.x, y - item.y) < item.shape.radius;
+          expect(hit, `디스크 무더기 ${at}`).toBe(false);
+        }
+        // 옮긴 연필(가는 막대라 표본 간격보다 넓게 반 폭 0.1)·지우개와도 겹치지 않는다
+        for (const [id, hw, hd] of [['pencil', STATIONERY.loosePencil / 2, 0.1], ['eraser', STATIONERY.eraser.width / 2, STATIONERY.eraser.depth / 2]] as const) {
+          const [px, py, pturn, pscale] = spotOf(id);
+          expect(inRect(x, y, px, py, pturn, hw * pscale, hd * pscale), `${id} ${at}`).toBe(false);
+        }
+      }
+  });
+});
+
 describe('책상 밑 바닥 선풍기', () => {
   it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
     const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');

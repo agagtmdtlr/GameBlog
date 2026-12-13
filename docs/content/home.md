@@ -93,7 +93,7 @@
 
 ## 음악
 
-`music.ts` (2026-12-13 사용자 요청·결정). 책상 스피커(`speakerLeft`·`speakerRight`, 몸체·그릴·손잡이)나 왼쪽 모니터 위 나무 라디오(`radio`, 몸통·그릴·눈금판·손잡이, [radio.md](home/radio.md))를 누르면 Lofi 곡을 틀고 끈다. 보이지 않는 버튼 "배경 음악"(`aria-pressed`)도 같다.
+`music.ts` (2026-12-13 사용자 요청·결정). 책상 스피커(`speakerLeft`·`speakerRight`, 몸체·그릴·손잡이)나 책상 왼쪽 창가의 나무 라디오(`radio`, 몸통·그릴·눈금판·손잡이, [radio.md](home/radio.md))를 누르면 Lofi 곡을 틀고 끈다. 보이지 않는 버튼 "배경 음악"(`aria-pressed`)도 같다.
 
 - **곡:** 리소스 `handheld/lofi` = OpenGameArt "Chill lofi inspired"(omfgdude, CC0)의 `ChillLofiR.mp3`(약 2분 3초, 2.7MB). `credits.ts`에 출처가 있다. 처음 켤 때만 받는다.
 - **재생:** `<audio>` 둘을 Web Audio `GainNode`에 물린다. 켜고 끌 때 `FADE_S`(1.2초)에 걸쳐 `MUSIC_VOLUME`(0.35)까지 키우거나 줄이고, 다 줄면 멈춘다. 반복용 곡이 아니라 끝나기 `CROSSFADE_S`(4초) 전에 다른 판을 처음부터 틀어 겹쳐 잇는다. R2에서 받으므로 `crossOrigin`을 건다 (안 걸면 소리가 0이 된다).
