@@ -615,7 +615,7 @@ describe('라디오 위 작은 화분', () => {
 
 describe('라디오 위 카세트테이프 더미', () => {
   it('셋이 겹치지 않고 차례로 쌓이며, 바닥은 z 0에 닿고 작다', async () => {
-    const { CASSETTES, cassettesGeometry, stackBases, stackHeight } = await import('./graphics/deskCassettes');
+    const { CASSETTES, CASSETTE_STACKS, cassettesGeometry, stackBases, stackHeight } = await import('./graphics/deskCassettes');
     const geometry = cassettesGeometry();
     geometry.computeBoundingBox();
     const box = geometry.boundingBox!;
@@ -624,10 +624,11 @@ describe('라디오 위 카세트테이프 더미', () => {
     // 높이 약 4.6cm (월드 1 = 9cm), 두 손바닥 안
     expect(stackHeight()).toBeLessThan(0.6);
     const bases = stackBases();
-    CASSETTES.stack.forEach((item, i) => {
-      if (i > 0) expect(bases[i]).toBeCloseTo(bases[i - 1] + CASSETTES[CASSETTES.stack[i - 1].kind].height, 6);
+    const stack = CASSETTE_STACKS.radio;
+    stack.forEach((item, i) => {
+      if (i > 0) expect(bases[i]).toBeCloseTo(bases[i - 1] + CASSETTES[stack[i - 1].kind].height, 6);
       // 알맹이 테이프는 케이스보다 작고 맨 위에만 얹힌다
-      if (item.kind === 'tape') expect(i).toBe(CASSETTES.stack.length - 1);
+      if (item.kind === 'tape') expect(i).toBe(stack.length - 1);
     });
     expect(CASSETTES.tape.length).toBeLessThan(CASSETTES.box.length);
     expect(CASSETTES.tape.width).toBeLessThan(CASSETTES.box.width);
@@ -639,7 +640,7 @@ describe('라디오 위 카세트테이프 더미', () => {
   it('배치 파일 자리에서 라디오 윗면 평평한 곳 안에 있고, 화분 잎·줄기와 닿지 않는다', async () => {
     const { RADIO } = await import('./graphics/deskRadio');
     const { plantGeometry } = await import('./graphics/deskPlant');
-    const { CASSETTES, stackBases, stackCorners } = await import('./graphics/deskCassettes');
+    const { CASSETTES, CASSETTE_STACKS, stackBases, stackCorners } = await import('./graphics/deskCassettes');
     const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
     const [rx, ry, rturn, rscale, rlift = 0] = spotOf('radio');
     const [cx, cy, cturn, cscale, clift = 0] = spotOf('cassettes');
@@ -672,7 +673,7 @@ describe('라디오 위 카세트테이프 더미', () => {
       const z = plift + z0 - clift;
       const sx = Math.cos(cturn) * wx + Math.sin(cturn) * wy;
       const sy = -Math.sin(cturn) * wx + Math.cos(cturn) * wy;
-      CASSETTES.stack.forEach((item, k) => {
+      CASSETTE_STACKS.radio.forEach((item, k) => {
         const size = CASSETTES[item.kind];
         const qx = sx - item.x;
         const qy = sy - item.y;
@@ -693,6 +694,62 @@ describe('라디오 위 카세트테이프 더미', () => {
     // 그룹 +y(케이스 등)를 책상으로 돌리면 +x 쪽이다
     const turn = spot[2];
     expect(-Math.sin(turn)).toBeGreaterThan(0.95);
+  });
+});
+
+describe('왼쪽 모니터와 본체 사이 카세트테이프 더미', () => {
+  /** 책상 판 점 → 놓인 물건 제 좌표 (크기로 나눈다) */
+  const toLocal = (id: string, x: number, y: number) => {
+    const [ox, oy, turn, scale] = DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+    const dx = (x - ox) / scale;
+    const dy = (y - oy) / scale;
+    return { x: Math.cos(turn) * dx + Math.sin(turn) * dy, y: -Math.sin(turn) * dx + Math.cos(turn) * dy };
+  };
+
+  it('책상에 바로 놓여, 왼쪽 모니터 받침·본체·장패드에 닿지 않고 모니터 앞판 밑에 들어간다', async () => {
+    const { MONITOR } = await import('./graphics/deskMonitor');
+    const { COMPUTER } = await import('./graphics/deskComputer');
+    const { DESK_MAT } = await import('./graphics/deskMat');
+    const { stackCorners, stackHeight } = await import('./graphics/deskCassettes');
+    const [cx, cy, cturn, cscale, clift = 0] = DESK_LAYOUT.objects.find((o) => o.id === 'cassettesGap')!.spot;
+    expect(cscale).toBe(1);
+    expect(clift).toBe(0);
+    const margin = 0.05;
+    let underMonitor = false;
+    for (const corners of stackCorners('gap')) {
+      for (const corner of corners) {
+        const x = cx + Math.cos(cturn) * corner.x - Math.sin(cturn) * corner.y;
+        const y = cy + Math.sin(cturn) * corner.x + Math.cos(cturn) * corner.y;
+        // 왼쪽 모니터 (`deskMonitor.ts` 모양의 받침 x ±0.15m, y −0.035~0.215m, 앞판·몸통 x ±0.2025m, y −0.0325~0.4m, 밑 z 0.075m)
+        const m = toLocal('monitor2', x, y);
+        const k = MONITOR.scale;
+        const insideBase = Math.abs(m.x) < 0.15 * k + margin && m.y > -0.035 * k - margin && m.y < 0.215 * k + margin;
+        expect(insideBase, `monitor base ${x.toFixed(2)} ${y.toFixed(2)}`).toBe(false);
+        if (Math.abs(m.x) < 0.2025 * k && m.y > -0.0325 * k && m.y < 0.4 * k) underMonitor = true;
+        // 본체 (원점은 바닥 앞 가장자리 가운데)
+        const c = toLocal('computer', x, y);
+        const insideComputer = Math.abs(c.x) < COMPUTER.width / 2 + margin && c.y > -margin && c.y < COMPUTER.depth + margin;
+        expect(insideComputer, `computer ${x.toFixed(2)} ${y.toFixed(2)}`).toBe(false);
+        // 장패드 (원점은 가운데) 밖: 3mm 판 가장자리에 걸치지 않게
+        const mat = toLocal('deskMat', x, y);
+        const onMat = Math.abs(mat.x) < DESK_MAT.width / 2 + margin && Math.abs(mat.y) < DESK_MAT.depth / 2 + margin;
+        expect(onMat, `desk mat ${x.toFixed(2)} ${y.toFixed(2)}`).toBe(false);
+        // 책상 판 안
+        expect(x).toBeGreaterThan(DESK_EDGES.left);
+        expect(y).toBeGreaterThan(DESK_EDGES.front);
+      }
+    }
+    // 앞판 밑에 걸치면 더미 꼭대기가 앞판 밑면(0.075m)보다 낮다
+    if (underMonitor) expect(stackHeight('gap')).toBeLessThan(0.075 * MONITOR.scale - 0.1);
+    // 틈 안: 더미 가운데의 왼쪽은 모니터, 오른쪽은 본체다
+    expect(toLocal('monitor2', cx, cy).x).toBeGreaterThan(0);
+    expect(toLocal('computer', cx, cy).x).toBeLessThan(-COMPUTER.width / 2);
+  });
+
+  it('두 더미는 같은 재질을 쓰고 그림이 다르다', async () => {
+    const { CASSETTE_STACKS } = await import('./graphics/deskCassettes');
+    const arts = (stack: keyof typeof CASSETTE_STACKS) => CASSETTE_STACKS[stack].map((item) => item.art);
+    for (const art of arts('gap')) expect(arts('radio')).not.toContain(art);
   });
 });
 
@@ -1252,7 +1309,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'catStand', 'webcam'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesGap', 'catStand', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
