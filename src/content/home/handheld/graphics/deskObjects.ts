@@ -4,6 +4,7 @@ import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskAircon, type DeskAircon } from './deskAircon';
+import { createDeskCat, type DeskCat } from './deskCat';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskChair, type DeskChair } from './deskChair';
 import { createDeskClock, type DeskClock } from './deskClock';
@@ -11,6 +12,7 @@ import { createDeskComputer, type DeskComputer } from './deskComputer';
 import { createDeskDiscs, type DeskDiscs } from './deskDiscs';
 import { createDeskEarphones, type DeskEarphones } from './deskEarphones';
 import { createDeskFan, type DeskFan } from './deskFan';
+import { createDeskGamepad, type DeskGamepad } from './deskGamepad';
 import { createDeskGlass } from './deskGlass';
 import { createDeskKeyboard, keyboardSize, type DeskKeyboard } from './deskKeyboard';
 import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
@@ -58,7 +60,9 @@ export type DeskObject =
   | { readonly kind: 'eraser'; readonly prop: DeskStationery }
   | { readonly kind: 'powerStrip'; readonly prop: DeskPowerStrip }
   | { readonly kind: 'worldMap'; readonly prop: DeskWorldMap }
-  | { readonly kind: 'aircon'; readonly prop: DeskAircon };
+  | { readonly kind: 'aircon'; readonly prop: DeskAircon }
+  | { readonly kind: 'cat'; readonly prop: DeskCat }
+  | { readonly kind: 'gamepad'; readonly prop: DeskGamepad };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -87,6 +91,8 @@ export interface DeskProps {
   powerStrip: DeskPowerStrip;
   worldMap: DeskWorldMap;
   aircon: DeskAircon;
+  cat: DeskCat;
+  gamepad: DeskGamepad;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -151,7 +157,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
-  // 머그·스마트폰·필기도구·멀티탭은 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
+  // 머그·스마트폰·필기도구·멀티탭·게임 컨트롤러는 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
   const placeOnMatTop = (object: DeskObject, spot: Spot) => {
     placeGroup(object, spot);
     const mat = matSpot();
@@ -189,6 +195,8 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     powerStrip: kind('powerStrip', () => ({ kind: 'powerStrip', prop: createDeskPowerStrip() }), placeOnMatTop),
     worldMap: kind('worldMap', () => ({ kind: 'worldMap', prop: createDeskWorldMap() }), placeWindowWall),
     aircon: kind('aircon', () => ({ kind: 'aircon', prop: createDeskAircon() }), placeWall),
+    cat: kind('cat', () => ({ kind: 'cat', prop: createDeskCat() })),
+    gamepad: kind('gamepad', () => ({ kind: 'gamepad', prop: createDeskGamepad() }), placeOnMatTop),
   };
 }
 

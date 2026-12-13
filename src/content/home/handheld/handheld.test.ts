@@ -375,6 +375,100 @@ describe('책상 위 멀티탭·충전기', () => {
   });
 });
 
+describe('책상 위 레트로 게임 컨트롤러', () => {
+  it('패드는 바닥이 책상에 닿고 크기대로이며, 버튼은 윗면 판 위에, 팔레트 칸은 서로 다른 uv다', async () => {
+    const { GAMEPAD, gamepadGeometry, gamepadSwatchUv, gamepadTop } = await import('./graphics/deskGamepad');
+    const { width, depth } = GAMEPAD.body;
+    const geometry = gamepadGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 3);
+    // 가장 높은 곳은 십자 버튼 윗면 (몸체 + 판 + 버튼 높이)
+    expect(box.max.z).toBeCloseTo(gamepadTop() + GAMEPAD.panel.thickness + GAMEPAD.dpad.height, 3);
+    // 몸체 높이 아래의 점은 줄·플러그가 아니면 몸체 윤곽 안이다: 몸체 너비·깊이를 넘는 점은 모두 줄 높이(플러그 높이) 안이다
+    const position = geometry.attributes.position;
+    const plugTop = GAMEPAD.plug.grip[2] + 1e-6;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const outside = Math.abs(x) > width / 2 + 1e-6 || Math.abs(y) > depth / 2 + 1e-6;
+      // 줄 꺾임 막이는 위쪽 끝 몸체 높이에서 나온다
+      if (outside && y < depth / 2) expect(z).toBeLessThanOrEqual(plugTop);
+    }
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i += 5) {
+      expect(uv.getX(i)).toBeGreaterThan(0);
+      expect(uv.getX(i)).toBeLessThan(1);
+    }
+    // 그리기 호출 하나에 삼각형은 작게 (프로파일러 값 견적)
+    expect(position.count / 3).toBeLessThan(6000);
+    geometry.dispose();
+    const swatches = ['shellTop', 'shellBottom', 'panel', 'dpad', 'buttonA', 'buttonB', 'rubber', 'cable', 'steel'] as const;
+    const uvs = swatches.map((s) => gamepadSwatchUv(s).join());
+    expect(new Set(uvs).size).toBe(uvs.length);
+  });
+
+  it('줄은 위쪽 끝에서 나와 책상에 눕고, 몸체를 뚫지 않고 둘레를 돈다', async () => {
+    const { GAMEPAD, cableExit, gamepadCablePoints, gamepadTop } = await import('./graphics/deskGamepad');
+    const { CatmullRomCurve3 } = await import('three');
+    const { width, depth, corner } = GAMEPAD.body;
+    const r = GAMEPAD.cable.radius;
+    const points = gamepadCablePoints();
+    expect(points[0].equals(cableExit())).toBe(true);
+    expect(points[0].y).toBeGreaterThan(depth / 2);
+    // 곡선을 따라 고르게 찍은 점: 책상 위이고, 몸체 높이 가운데 아래로 내려온 뒤에는 둥근 몸체 윤곽 밖(줄 반지름만큼 띄움)이다
+    const curve = new CatmullRomCurve3(points, false, 'centripetal');
+    for (const p of curve.getSpacedPoints(200)) {
+      expect(p.z).toBeGreaterThanOrEqual(r - 1e-3);
+      if (p.z > gamepadTop() / 2 - 1e-6) continue;
+      // 둥근 네모 몸체 윤곽까지의 거리 (모서리 반지름 corner)
+      const qx = Math.max(Math.abs(p.x) - (width / 2 - corner), 0);
+      const qy = Math.max(Math.abs(p.y) - (depth / 2 - corner), 0);
+      expect(Math.hypot(qx, qy) - corner, `(${p.x.toFixed(2)}, ${p.y.toFixed(2)})`).toBeGreaterThanOrEqual(r - 1e-3);
+    }
+    // 끝은 패드 앞을 지나 책상에 눕는다
+    const end = points[points.length - 1];
+    expect(end.y).toBeLessThan(-depth / 2);
+    expect(end.z).toBeLessThan(r * 1.5);
+  });
+
+  it('배치 파일 자리에서 책상 앞 끝 안에 있고, 디스크 무더기·이어폰과 겹치지 않는다', async () => {
+    const { gamepadGeometry } = await import('./graphics/deskGamepad');
+    const { discPileItems } = await import('./graphics/deskDiscs');
+    const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+    const [gx, gy, gturn, gscale] = spotOf('gamepad');
+    const toDesk = (x: number, y: number): [number, number] => [
+      gx + (Math.cos(gturn) * x - Math.sin(gturn) * y) * gscale,
+      gy + (Math.sin(gturn) * x + Math.cos(gturn) * y) * gscale,
+    ];
+    // (u, v)가 가운데 (cx, cy), 돌림 turn, 반폭 hw·hd인 네모 안인지
+    const inRect = (x: number, y: number, cx: number, cy: number, turn: number, hw: number, hd: number) => {
+      const dx = x - cx;
+      const dy = y - cy;
+      return Math.abs(dx * Math.cos(turn) + dy * Math.sin(turn)) < hw && Math.abs(-dx * Math.sin(turn) + dy * Math.cos(turn)) < hd;
+    };
+    const pile = discPileItems(spotOf('discs') as [number, number, number, number, number]);
+    // 이어폰은 외부 모델(가로 14.2 × 세로 11.2cm)이라 그 크기의 네모로 본다
+    const [ex, ey, eturn, escale] = spotOf('earphones');
+    const geometry = gamepadGeometry();
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i += 3) {
+      const [x, y] = toDesk(position.getX(i), position.getY(i));
+      expect(x).toBeGreaterThan(DESK_EDGES.left);
+      expect(x).toBeLessThan(DESK_EDGES.right);
+      expect(y).toBeGreaterThan(DESK_EDGES.front);
+      for (const item of pile) {
+        const hit =
+          item.shape.kind === 'box'
+            ? inRect(x, y, item.x, item.y, item.turn, item.shape.width / 2, item.shape.depth / 2)
+            : Math.hypot(x - item.x, y - item.y) < item.shape.radius;
+        expect(hit, `디스크 무더기 (${x.toFixed(2)}, ${y.toFixed(2)})`).toBe(false);
+      }
+      expect(inRect(x, y, ex, ey, eturn, (1.58 / 2) * escale, (1.25 / 2) * escale), `이어폰 (${x.toFixed(2)}, ${y.toFixed(2)})`).toBe(false);
+    }
+    geometry.dispose();
+  });
+});
+
 describe('책상 위 필기도구', () => {
   it('연필꽂이 안 막대는 입술 아래에서 컵 벽 안에 있고, 연필은 입술 위로 나온다', async () => {
     const { STATIONERY, CUP_ITEMS, cupItemAxis, cupOuter, pencilCupGeometry, stickLength } = await import('./graphics/deskStationery');
@@ -795,12 +889,78 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 });
 
+describe('모니터 위 자는 고양이', () => {
+  /** 책상 판 점 → 주인공 모니터 그룹 좌표 (미터) */
+  const toMonitor = async (x: number, y: number, z: number) => {
+    const { MONITOR } = await import('./graphics/deskMonitor');
+    const monitor = DESK_LAYOUT.objects.find((o) => o.id === 'monitor')!;
+    const [mx, my, turn, scale, lift] = monitor.spot;
+    const dx = x - mx;
+    const dy = y - my;
+    const k = 1 / (MONITOR.scale * scale);
+    return { x: (dx * Math.cos(turn) + dy * Math.sin(turn)) * k, y: (-dx * Math.sin(turn) + dy * Math.cos(turn)) * k, z: (z - lift) * k };
+  };
+  /** 고양이 제 좌표 점 → 책상 판 (높이는 책상 윗면에서) */
+  const fromCat = (p: readonly number[]) => {
+    const [x, y, turn, scale, lift] = DESK_LAYOUT.objects.find((o) => o.kind === 'cat')!.spot;
+    return [x + (p[0] * Math.cos(turn) - p[1] * Math.sin(turn)) * scale, y + (p[0] * Math.sin(turn) + p[1] * Math.cos(turn)) * scale, lift + p[2] * scale] as const;
+  };
+
+  it('몸이 모니터 뒤 몸통 윗면 안에 엎드리고 바닥이 윗면 높이에 닿는다', async () => {
+    const { CAT } = await import('./graphics/deskCat');
+    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
+    const { center, radii } = CAT.torso;
+    for (const [px, py] of [
+      [0, center[1] - radii[1]],
+      [0, center[1] + radii[1]],
+      [radii[0], center[1]],
+      [-radii[0], center[1]],
+    ]) {
+      const p = await toMonitor(...fromCat([px, py, 0]));
+      expect(p.y).toBeGreaterThan(MONITOR_TOP.front.y);
+      expect(p.y).toBeLessThan(MONITOR_TOP.back.y);
+      expect(Math.abs(p.x)).toBeLessThan(MONITOR_TOP.back.halfWidth);
+      // 윗면은 앞 0.41 → 뒤 0.40으로 살짝 기운다. 바닥은 그 사이 1cm 안에 닿는다
+      expect(Math.abs(p.z - (MONITOR_TOP.front.z + MONITOR_TOP.back.z) / 2)).toBeLessThan(0.01);
+    }
+  });
+
+  it('몸과 꼬리 끝은 uv가 있는 메시 둘이고 삼각형이 모두 6천 개 안쪽이다', async () => {
+    const { catBodyGeometry, catTailGeometry } = await import('./graphics/deskCat');
+    const geometries = [catBodyGeometry(), catTailGeometry()];
+    let triangles = 0;
+    for (const g of geometries) {
+      expect(g.attributes.uv).toBeDefined();
+      expect(g.attributes.normal).toBeDefined();
+      triangles += g.attributes.position.count / 3;
+    }
+    expect(triangles).toBeLessThan(6000);
+  });
+
+  it('늘어진 꼬리는 모니터 오른쪽 옆면 바깥에서 윗면 아래로 내려간다 (흔들려도 옆면을 뚫지 않는다)', async () => {
+    const { CAT } = await import('./graphics/deskCat');
+    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
+    const { front, back } = MONITOR_TOP;
+    const joint = CAT.tail.top[CAT.tail.top.length - 1];
+    const tip = CAT.tail.hang[CAT.tail.hang.length - 1];
+    for (const q of CAT.tail.hang.slice(1)) {
+      const p = await toMonitor(...fromCat([joint[0] + q[0], joint[1] + q[1], joint[2] + q[2]]));
+      // 흔들림은 꺾인 곳을 지나는 x축 돌림이라 x는 그대로다
+      const t = Math.min(Math.max((p.y - front.y) / (back.y - front.y), 0), 1);
+      const half = front.halfWidth + (back.halfWidth - front.halfWidth) * t;
+      expect(p.x - CAT.tail.radius * 0.09).toBeGreaterThan(half);
+    }
+    const end = await toMonitor(...fromCat([joint[0] + tip[0], joint[1] + tip[1], joint[2] + tip[2]]));
+    expect(end.z).toBeLessThan(back.z - 0.1);
+  });
+});
+
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'cat', 'gamepad'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

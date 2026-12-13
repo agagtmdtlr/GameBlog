@@ -133,6 +133,12 @@
       "transform": [8.3, -3.6, 0, 1]
     },
     {
+      "id": "gamepad",
+      "kind": "gamepad",
+      "space": "desk",
+      "transform": [-2.9, -3.92, 0.06, 1]
+    },
+    {
       "id": "chair",
       "kind": "chair",
       "space": "room",
@@ -167,6 +173,12 @@
       "kind": "aircon",
       "space": "wall",
       "transform": [3.2, 12.55, 0, 1]
+    },
+    {
+      "id": "cat",
+      "kind": "cat",
+      "space": "desk",
+      "transform": [4.26, 2.53, -0.12, 1, 6.03]
     }
   ]
 }

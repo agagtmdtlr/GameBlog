@@ -207,7 +207,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
 }
 
 /** 장패드 위에 놓이면 두께만큼 들리는 종류: 장패드를 옮기면 다시 놓는다 */
-const ON_MAT_KINDS: ReadonlySet<DeskObject['kind']> = new Set(['keyboard', 'mug', 'phone', 'pencilCup', 'pencil', 'eraser', 'powerStrip']);
+const ON_MAT_KINDS: ReadonlySet<DeskObject['kind']> = new Set(['keyboard', 'mug', 'phone', 'pencilCup', 'pencil', 'eraser', 'powerStrip', 'gamepad']);
 
 /**
  * 편집기 고르기 상자. 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.
