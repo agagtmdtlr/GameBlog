@@ -28,10 +28,15 @@ const HALF = 2;
  * 책상 면과 조금 달라 넉넉히 둔다
  */
 const MARGIN = 0.4;
-/** 맞춘 범위 한 변의 최대 (월드 단위). 편집기 자유 카메라처럼 멀리 보면 여기서 자른다 */
-const MAX_SPAN = 9;
-/** 빛 카메라를 놓는 거리 (원점에서 해 쪽으로) */
-const DISTANCE = 4;
+/** 맞춘 범위 한 변의 최대 (월드 단위). 방 벽까지 보이는 구도를 덮고, 편집기 자유 카메라처럼 멀리 보면 여기서 자른다 */
+const MAX_SPAN = 34;
+/**
+ * 빛 카메라를 놓는 거리 (원점에서 해 쪽으로)와 깊이 범위. 방(`windowLight.ts`의 `ROOM`) 안의 그림자를 받는 곳이 다 들어오게 잡는다
+ * (뒤 벽 오른쪽 위처럼 해에서 먼 곳이 범위 밖이면 그림자가 빠진다)
+ */
+const DISTANCE = 30;
+const NEAR = 1;
+const FAR = 70;
 
 /**
  * 깊이 텍스처 하나를 단 렌더 타깃. 비교 함수를 달아 공용 PBR 셰이더가 하드웨어 비교 샘플(sampler2DShadow)로 읽는다.
@@ -45,7 +50,7 @@ const target = (() => {
   return new WebGLRenderTarget(SIZE, SIZE, { depthTexture: depth, depthBuffer: true, format: RedFormat, type: UnsignedByteType });
 })();
 
-const camera = new OrthographicCamera(-HALF, HALF, HALF, -HALF, 1, 8);
+const camera = new OrthographicCamera(-HALF, HALF, HALF, -HALF, NEAR, FAR);
 camera.position.copy(DUSK.sunDirection).normalize().multiplyScalar(DISTANCE);
 camera.lookAt(0, 0, 0);
 camera.updateMatrixWorld(true);
@@ -69,7 +74,7 @@ const toPlane = new Vector3();
  * 빛 쪽에서 보면 그림자를 드리우는 것과 받는 곳이 같은 자리에 겹치므로, 보이는 곳만 덮으면 화면 밖 소품의 그림자도 들어온다.
  * 화면 크기가 바뀌면 다시 부른다. 고정 범위(±2)는 넓은 화면에서 왼쪽 위 키보드 쪽을 덮지 못했다.
  */
-export function fitSunShadow(views: readonly Camera[], deskPoint: Vector3, deskNormal: Vector3): void {
+export function fitSunShadow(views: readonly Camera[], deskPoint: Vector3, deskNormal: Vector3, room?: ShadowRoom): void {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -81,13 +86,17 @@ export function fitSunShadow(views: readonly Camera[], deskPoint: Vector3, deskN
       for (let j = 0; j <= 4; j++) {
         ray.set(-1 + i / 2, -1 + j / 2, 0.5).unproject(view).sub(origin).normalize();
         const facing = ray.dot(deskNormal);
+        const exit = room ? roomExit(room, origin, ray) : MAX_SPAN * 2;
         let distance = facing < -1e-4 ? toPlane.copy(deskPoint).sub(origin).dot(deskNormal) / facing : Infinity;
-        distance = Math.min(distance, MAX_SPAN * 2);
-        hit.copy(origin).addScaledVector(ray, distance).applyMatrix4(camera.matrixWorldInverse);
-        minX = Math.min(minX, hit.x);
-        maxX = Math.max(maxX, hit.x);
-        minY = Math.min(minY, hit.y);
-        maxY = Math.max(maxY, hit.y);
+        distance = Math.min(distance, exit, MAX_SPAN * 2);
+        // 책상 면에 닿는 곳과 (방이 있으면) 그 뒤로 이어 방 벽에 닿는 곳을 함께 덮는다
+        for (const d of room ? [distance, Math.min(exit, MAX_SPAN * 2)] : [distance]) {
+          hit.copy(origin).addScaledVector(ray, d).applyMatrix4(camera.matrixWorldInverse);
+          minX = Math.min(minX, hit.x);
+          maxX = Math.max(maxX, hit.x);
+          minY = Math.min(minY, hit.y);
+          maxY = Math.max(maxY, hit.y);
+        }
       }
     }
   }
@@ -103,6 +112,30 @@ export function fitSunShadow(views: readonly Camera[], deskPoint: Vector3, deskN
   updateMatrix();
 }
 
+/** 그림자를 받는 방 상자: 판 좌표 범위와 월드 → 판 좌표 행렬 */
+export interface ShadowRoom {
+  readonly min: Vector3;
+  readonly max: Vector3;
+  readonly worldToRoom: Matrix4;
+}
+
+const localOrigin = new Vector3();
+const localRay = new Vector3();
+
+/** 상자 안 카메라 자리에서 나간 빛살이 상자 벽에 닿는 거리 (상자 밖이면 무한) */
+function roomExit(room: ShadowRoom, origin: Vector3, ray: Vector3): number {
+  localOrigin.copy(origin).applyMatrix4(room.worldToRoom);
+  localRay.copy(ray).transformDirection(room.worldToRoom);
+  let exit = Infinity;
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const d = localRay[axis];
+    if (Math.abs(d) < 1e-6) continue;
+    const t = ((d > 0 ? room.max[axis] : room.min[axis]) - localOrigin[axis]) / d;
+    if (t >= 0) exit = Math.min(exit, t);
+  }
+  return exit;
+}
+
 /**
  * 메인 페이지의 모든 공용 PBR 재질이 함께 쓰는 햇빛 그림자 (`PbrOptions.shadow`).
  * `drawSunShadow`가 그림을 다시 그리면 모든 재질에 바로 들어간다.
@@ -110,7 +143,8 @@ export function fitSunShadow(views: readonly Camera[], deskPoint: Vector3, deskN
 export const SUN_SHADOW: PbrShadow = {
   texture: target.depthTexture!,
   matrix,
-  bias: 0.0004,
+  // 깊이 비교 여유: 월드 약 0.003 (깊이 범위가 넓어 그림 깊이로는 작다)
+  bias: 0.003 / (FAR - NEAR),
   normalBias: 0.006,
   texel: 1 / SIZE,
 };

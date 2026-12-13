@@ -9,6 +9,7 @@ import type { DeskClock } from './deskClock';
 import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from './deskObjects';
 import { createHandheldModel, type HandheldModel } from './handheldModel';
 import { createStudentDesk } from './studentDesk';
+import { createDeskRoom } from './deskRoom';
 
 export interface DeskSceneOptions {
   /** 액정 그림 */
@@ -67,8 +68,9 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // 책상 윗면 높이 (게임기 뒷면 바로 아래)
   const floorZ = -BODY.depth * MODEL_SCALE - 0.002;
 
-  // 90년대 학생 책상과 그 뒤 벽·아래 바닥 (`studentDesk.ts`)
-  const { desk, room } = createStudentDesk();
+  // 90년대 학생 책상(`studentDesk.ts`)과 그 둘레 방: 벽·창·커튼·창밖 노을 (`deskRoom.ts`, 2026-12-13)
+  const { desk } = createStudentDesk();
+  const room = createDeskRoom();
   desk.position.z = room.position.z = floorZ - 0.001;
   root.add(desk, room);
 

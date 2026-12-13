@@ -18,9 +18,9 @@ import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
- * 90년대 학생 책상과 그 뒤 벽·아래 바닥 (2026-12-13 사용자 요청: 레트로 샘플 시트에서 5번을 골랐다. 전에는 화면을 덮는 호두나무 판 한 장).
+ * 90년대 학생 책상 (2026-12-13 사용자 요청: 레트로 샘플 시트에서 5번을 골랐다. 전에는 화면을 덮는 호두나무 판 한 장).
  * 밝은 참나무 무늬 라미네이트 상판을 둥근 갈색 PVC 테두리가 감싸고, 오른쪽에 아이보리 서랍장, 왼쪽에 아이보리 옆판, 뒤에 가림판이 있다.
- * 책상 뒤는 벽에 붙고, 아래는 장판 바닥이다. 판 좌표(x 오른쪽, y 안쪽, z 위)이고 상판 윗면이 z = 0이다. 월드 1 = 9cm.
+ * 책상 뒤는 벽에 붙는다 (방은 `deskRoom.ts`). 판 좌표(x 오른쪽, y 안쪽, z 위)이고 상판 윗면이 z = 0이다. 월드 1 = 9cm.
  */
 export const DESK = {
   /** 상판 가로·세로 (150 × 80cm) */
@@ -95,7 +95,7 @@ const smooth = (e0: number, e1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 
 function paintCanvas(size: number, pixel: (u: number, v: number) => Rgb): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -150,7 +150,7 @@ export function drawLaminate(size: number = DESK.pixels): HTMLCanvasElement {
 }
 
 /** 고운 점과 큰 얼룩이 섞인 단색 면 (벽지·장판). `stripes`는 세로 줄무늬 세기(벽지) */
-function drawSpeckle(base: Rgb, mottle: number, speckle: number, seed: number, stripes = 0, size = 512): HTMLCanvasElement {
+export function drawSpeckle(base: Rgb, mottle: number, speckle: number, seed: number, stripes = 0, size = 512): HTMLCanvasElement {
   const big = tileNoise(seed, 6, 6);
   const mid = tileNoise(seed + 7, 24, 24);
   const fine = tileNoise(seed + 13, 160, 160);
@@ -164,7 +164,7 @@ function drawSpeckle(base: Rgb, mottle: number, speckle: number, seed: number, s
   });
 }
 
-function textureOf(canvas: HTMLCanvasElement): CanvasTexture {
+export function textureOf(canvas: HTMLCanvasElement): CanvasTexture {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = texture.wrapT = RepeatWrapping;
@@ -195,7 +195,7 @@ const linear = (hex: number): [number, number, number] => {
   return [c.r, c.g, c.b];
 };
 
-interface FinishOptions {
+export interface FinishOptions {
   readonly color?: number;
   readonly map?: CanvasTexture;
   readonly roughness: number;
@@ -206,7 +206,7 @@ interface FinishOptions {
   readonly fill?: number;
 }
 
-function finish(o: FinishOptions): Material {
+export function finish(o: FinishOptions): Material {
   return createPbrMaterial({
     baseColor: o.color === undefined ? [1, 1, 1] : linear(o.color),
     roughness: o.roughness,
@@ -241,7 +241,7 @@ export const DESK_COLORS = {
 
 // ---- 모양 ----
 
-class Parts {
+export class Parts {
   readonly group = new Group();
 
   /** 상자: x·y·z 범위 (판 좌표) */
@@ -261,8 +261,6 @@ class Parts {
 export interface StudentDesk {
   /** 책상 (상판·서랍장·옆판·가림판). 편집기에서 고르는 대상 */
   readonly desk: Group;
-  /** 벽과 바닥 (고르지 않는다) */
-  readonly room: Group;
 }
 
 export function createStudentDesk(): StudentDesk {
@@ -296,12 +294,5 @@ export function createStudentDesk(): StudentDesk {
   parts.box([left + 0.25, left + 0.7], [bodyFront, back - 0.2], [-height, -t], ivory, 0.04);
   parts.box([left + 0.7, px[0]], [back - 0.6, back - 0.45], [-height * 0.55, -t], ivory);
 
-  // 벽과 바닥: 책상 뒤에 붙은 아이보리 줄무늬 벽지, 누런 장판
-  const room = new Parts();
-  room.group.name = 'room';
-  const wall = finish({ map: textureOf(drawSpeckle(DESK_COLORS.wallpaper, 0.04, 0.1, 71, 0.05)), roughness: 0.85, boost: DESK.bodyBoost });
-  const floor = finish({ map: textureOf(drawSpeckle(DESK_COLORS.floor, 0.12, 0.2, 83)), roughness: 0.45, boost: DESK.bodyBoost });
-  room.box([-30, 30], [back + 0.05, back + 0.25], [-height, 30], wall, 0, 8);
-  room.box([-30, 30], [-40, back + 0.05], [-height - 0.1, -height], floor, 0, 6);
-  return { desk: parts.group, room: room.group };
+  return { desk: parts.group };
 }

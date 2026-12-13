@@ -9,6 +9,7 @@ import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials
 import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
+import { ROOM } from './windowLight';
 import { SCREEN_LIGHT, SCREEN_LIGHTS } from './screenLight';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING, TUNED } from '../tuning';
@@ -104,7 +105,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   };
   placeScreenLights();
 
-  // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
+  // 책상 위 공기에 떠다니는 먼지. 창으로 든 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
   // 움직임 줄이기를 켰으면 멈춘 채로 둔다.
   const dust = createDustMotes(floorZ);
   table.add(dust.points);
@@ -247,6 +248,12 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
 
   const deskPoint = table.localToWorld(new Vector3(0, 0, floorZ));
   const deskNormal = new Vector3(0, 0, 1).transformDirection(table.matrixWorld);
+  // 그림자를 받는 방 상자 (책상 판 좌표, 방 높이는 책상 윗면 기준이라 `floorZ`만큼 내린다)
+  const shadowRoom = {
+    min: new Vector3(ROOM.left, ROOM.front, ROOM.floor + floorZ),
+    max: new Vector3(ROOM.right, ROOM.back, ROOM.ceiling + floorZ),
+    worldToRoom: table.matrixWorld.clone().invert(),
+  };
   const resize = () => {
     const width = container.clientWidth;
     const height = container.clientHeight;
@@ -268,7 +275,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     shadowView.copy(camera);
     shadowView.zoom = 0.9;
     shadowView.updateProjectionMatrix();
-    fitSunShadow([shadowView], deskPoint, deskNormal);
+    fitSunShadow([shadowView], deskPoint, deskNormal, shadowRoom);
     placeCamera();
     dust.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
     // 먼지 상자는 쉬는 구도(흔들림 없는 메인 카메라)의 시야 중 초점(모니터) 깊이 구간을 덮는다.

@@ -12,8 +12,11 @@ import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED } from '../tuning';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
 
-/** 창 틈새 빛줄기가 생기는 빛 상자 (책상 판 좌표, 게임기 너비 1). z는 책상 면에서 위로 잰 높이 */
-export const LIGHT_SHAFT_BOX = { x: [-2.6, 2.6], y: [-2.6, 2.6], z: [0, 1.8] } as const;
+/**
+ * 창으로 든 노을이 공기 중에 보이는 빛 상자 (책상 판 좌표, 게임기 너비 1). z는 책상 면에서 위로 잰 높이.
+ * 왼쪽 창 벽에서 책상 위 공간을 지나 뒤 벽까지 덮는다 (2026-12-13, 방과 창을 만들며 게임기 둘레에서 넓혔다).
+ */
+export const LIGHT_SHAFT_BOX = { x: [-8.5, 14], y: [-9, 4.2], z: [0, 15] } as const;
 
 export interface HandheldScreenPasses {
   /**

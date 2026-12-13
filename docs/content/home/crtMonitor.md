@@ -30,12 +30,12 @@
 
 화면을 누르면 열기, 좌우로 밀면 넘기기. 아래 띠의 십자판 왼쪽·오른쪽 반은 이전·다음, 전원 버튼은 열기(`start`), 왼쪽 버튼 줄은 처음(`select`). 케이스는 메시 하나라 누른 자리(그룹 좌표, `SHAPE.buttons`)로 버튼을 가리고, 버튼은 눌려 들어가지 않는다.
 
-## 저녁 방 빛
+## 방 빛
 
-값은 `duskRoom.ts`의 `DUSK`·`ROOM`과 `style.css`의 `.handheld-frame` 벽 그러데이션에 있다.
+값은 `duskRoom.ts`의 `DUSK`·`ROOM_LIGHT`와 `style.css`의 `.handheld-frame` 벽 그러데이션에 있다.
 
-- **주인공 빛은 모니터 화면 (2026-12-13 사용자 요청):** 창빛(`sunColor`)과 방 빛(`ENVIRONMENT_INTENSITY` 0.25)은 윤곽만 보일 만큼 낮췄다. 두 화면은 공용 PBR 화면 빛(`screenLight.ts`의 `SCREEN_LIGHTS`, [lib/shading.md](../../lib/shading.md))으로 앞쪽 소품(키캡 윗면, 받침, 잡지, 책상 광택, 옆 모니터)을 비춘다. `handheldView`가 매 프레임 화면 가운데·앞쪽·평균색 × `SCREEN_LIGHT.intensity`를 넣는다. 새 PBR 소품 재질에도 `screenLights: SCREEN_LIGHTS`를 넣는다.
-- **창빛:** 해는 지고 창 틈새로 아주 옅은 빛(`sunColor`)만 줄무늬로 든다. 빛줄기(`lightShafts`)도 같은 색이다.
+- **모니터 화면 빛 (2026-12-13 사용자 요청):** 노을 창빛과 비슷한 몫으로 방을 밝힌다 (방 빛 `ENVIRONMENT_INTENSITY` 0.25). 두 화면은 공용 PBR 화면 빛(`screenLight.ts`의 `SCREEN_LIGHTS`, [lib/shading.md](../../lib/shading.md))으로 앞쪽 소품(키캡 윗면, 받침, 잡지, 책상 광택, 옆 모니터)을 비춘다. `handheldView`가 매 프레임 화면 가운데·앞쪽·평균색 × `SCREEN_LIGHT.intensity`를 넣는다. 새 PBR 소품 재질에도 `screenLights: SCREEN_LIGHTS`를 넣는다.
+- **창빛:** 왼쪽 벽 창으로 노을빛(`sunColor`)이 든다 ([home.md](../home.md) "게임기와 책상 보기"). 빛줄기(`lightShafts`)도 같은 색이다.
 - **케이스:** 공용 PBR 유광 플라스틱에 방 빛 배수 `roomBoost`와 아주 옅은 중립 자체광 `caseFill`. 앞면은 옆 모니터 화면 빛을 받는다.
 - **화면 빛 번짐 (`MONITOR.glow`):** 장면에서 가장 밝은 것은 화면이다. 모니터 그룹의 더하기 판(`monitor-glow`)이 화면 앞 책상과 장패드를 반타원으로 밝히고, 색은 지금 화면 그림의 평균색 × `strength` + 푸른 바탕빛이다. 책상 면 위 판이라 소품 자체는 밝히지 않는다.
 - **함정:** 베젤 앞면에 세운 둘레 빛 판은 안쪽 유리와 비스듬히 볼 때 어긋나 흰 선이 남는다. 화면 둘레를 밝히려면 셰이더 안에서 한다.
