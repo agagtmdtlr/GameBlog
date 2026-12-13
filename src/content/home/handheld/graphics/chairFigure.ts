@@ -1,4 +1,4 @@
-import { AlwaysDepth, Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from 'three';
+import { AlwaysDepth, Color, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector3 } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 
 /**
@@ -6,8 +6,9 @@ import { assetUrl } from '../../../../lib/assets/assetUrl';
  * 바퀴 달린 사무용 의자에 앉아 오른손에 빨대 꽂힌 음료 컵을 든 사람을 뒤에서 본 그림이라, 카메라가 의자 뒤에서 책상을 보는 지금 구도에 맞는다.
  * 리소스 `handheld/chair-figure` (투명 바탕 png, 895 × 1120).
  *
- * 단위: 월드 1 = 9cm. 자리: 의자 그룹 좌표(원점은 의자 기둥 아래 바닥, x 오른쪽, y 앞(책상 쪽), z 위). 판은 x-z 면에 서서 등 쪽(−y, 카메라 쪽)을 본다.
- * 그림 속 의자 기둥이 그룹 원점에, 바퀴 아래가 바닥(z 0)에 오도록 `FIGURE`로 맞춘다.
+ * 단위: 월드 1 = 9cm. 자리: 의자 그룹 좌표(원점은 의자 기둥 아래 바닥, x 오른쪽, y 앞(책상 쪽), z 위).
+ * 그림 속 바닥 점(의자 기둥 아래, `column`·`floor`)이 그룹 원점에 오고, 판은 그 점을 축으로 그릴 때마다 카메라를 정면으로 본다
+ * (2026-12-13 사용자 요청: 그림 비율이 깨지지 않게. 바닥에 세운 판은 위에서 내려다보는 카메라에 세로로 눌려 보였다). 판의 위는 의자의 위(z) 쪽이라 기울지 않는다.
  * 가장자리는 알파로 부드럽게 섞는다 (`transparent`). 메시 하나(그리기 호출 하나). 빛을 받지 않는 그림 재질이라 그림 색 그대로 읽힌다 (`tint`로 저녁 방에 맞춘다).
  * 그림자는 드리우지도 받지도 않는다 (판 그림자가 네모로 지지 않게).
  */
@@ -37,12 +38,13 @@ export function createChairFigure(): { readonly mesh: Mesh; readonly loaded: Pro
   // `depthTest: false`는 쓰지 않는다: WebGL은 깊이 검사를 끄면 깊이도 쓰지 않아 후처리(빛줄기·피사계 심도)가 그림을 뒤 벽 거리로 보고 뿌옇게 덮는다
   const material = new MeshBasicMaterial({ color: new Color(FIGURE.tint), side: DoubleSide, transparent: true, alphaTest: 0.02, depthFunc: AlwaysDepth, visible: false });
   const geometry = new PlaneGeometry(w * scale, h * scale);
-  // 판(x 오른쪽, y 위, +z를 봄) → 의자 좌표 x-z 면에 세워 −y를 보게
-  geometry.rotateX(Math.PI / 2);
-  geometry.translate((w / 2 - FIGURE.column) * scale, FIGURE.y, (FIGURE.floor - h / 2) * scale);
+  // 판(x 오른쪽, y 위, +z를 봄)의 원점을 그림 속 바닥 점으로 옮긴다
+  geometry.translate((w / 2 - FIGURE.column) * scale, (FIGURE.floor - h / 2) * scale, 0);
   const mesh = new Mesh(geometry, material);
   mesh.name = 'chairFigure';
+  mesh.position.set(0, FIGURE.y, 0);
   mesh.renderOrder = 10;
+  faceCamera(mesh);
   const loaded = new TextureLoader()
     .setCrossOrigin('anonymous')
     .loadAsync(assetUrl('handheld/chair-figure'))
@@ -57,4 +59,31 @@ export function createChairFigure(): { readonly mesh: Mesh; readonly loaded: Pro
       console.warn('의자 그림을 불러오지 못했다', error);
     });
   return { mesh, loaded };
+}
+
+/**
+ * 그릴 때마다 판(+z)이 카메라를 보게 돌린다. 판의 위는 부모(의자 그룹)의 z 쪽으로 두고 카메라 쪽으로만 기운다.
+ * `onBeforeRender`는 모델뷰 행렬을 셈하기 전에 불리므로 여기서 고친 행렬이 그 그리기에 바로 쓰인다. 손떨림 카메라도 따라간다.
+ */
+function faceCamera(mesh: Mesh): void {
+  const eye = new Vector3();
+  const forward = new Vector3();
+  const right = new Vector3();
+  const up = new Vector3();
+  const zUp = new Vector3(0, 0, 1);
+  const basis = new Matrix4();
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    const parent = mesh.parent;
+    if (!parent) return;
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    parent.worldToLocal(eye);
+    forward.subVectors(eye, mesh.position).normalize();
+    right.crossVectors(zUp, forward);
+    if (right.lengthSq() < 1e-8) return;
+    right.normalize();
+    up.crossVectors(forward, right);
+    basis.makeBasis(right, up, forward);
+    mesh.quaternion.setFromRotationMatrix(basis);
+    mesh.updateMatrixWorld();
+  };
 }
