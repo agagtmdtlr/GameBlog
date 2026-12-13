@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING, withoutRetro } from './tuning';
+import { watchToneMapping } from './graphics/toneMapping';
+import { PBR_TONE, TONE_MAPPINGS } from '../../../lib/shading';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
 import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
@@ -1249,22 +1251,6 @@ describe('모니터 위 태엽 양철 로봇', () => {
     return { x: (dx * Math.cos(turn) + dy * Math.sin(turn)) * m, y: (-dx * Math.sin(turn) + dy * Math.cos(turn)) * m, z: (z - lift) * m };
   };
 
-  it('얼굴 빛은 얼굴판 앞에 떠서 얼굴을 가까이 비추고, 닿는 거리가 뒤 벽까지 가지 않는다', async () => {
-    const { ROBOT, robotFaceCenter, robotFaceLightPosition } = await import('./graphics/deskRobot');
-    const { ROOM } = await import('./graphics/windowLight');
-    const face = robotFaceCenter();
-    const light = robotFaceLightPosition();
-    const { range } = ROBOT.faceLight;
-    // 얼굴판(−y) 앞, 얼굴 가까이: 얼굴판이 닿는 거리의 절반 안에 든다
-    expect(light[1]).toBeLessThan(face[1] - 0.01);
-    expect(Math.hypot(light[0] - face[0], light[1] - face[1], light[2] - face[2])).toBeLessThan(range / 2);
-    // 책상 판 좌표로 옮겨 뒤 벽까지의 거리를 잰다 (빛 모양이 없어 벽에 빛 자국만 생기면 어색하다)
-    const [, sy, sturn, sscale] = DESK_LAYOUT.objects.find((o) => o.kind === 'robot')!.spot;
-    const k = ROBOT.scale * sscale;
-    const y = sy + (light[0] * Math.sin(sturn) + light[1] * Math.cos(sturn)) * k;
-    expect(ROOM.back - y).toBeGreaterThan(range * k);
-  });
-
   it('두 발의 네 귀가 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
     const { MONITOR_TOP } = await import('./graphics/deskMonitor');
     const { robotFootprint } = await import('./graphics/deskRobot');
@@ -1297,6 +1283,22 @@ describe('모니터 위 태엽 양철 로봇', () => {
       expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(0.035);
       expect(Math.max(-box.min.y, box.max.y) + Math.abs(at[1])).toBeLessThan(0.03);
     }
+  });
+
+  it('빛나는 눈동자 둘이 은색 눈 테 안, 얼굴판 앞에 있다 (2026-12-13 사용자 요청)', async () => {
+    const { ROBOT, robotEyesGeometry, robotLevels } = await import('./graphics/deskRobot');
+    const geometry = robotEyesGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    const { head, eyes } = ROBOT;
+    const headZ = robotLevels().headBottom + head.height / 2;
+    // 눈 테(반지름 5.2mm) 안
+    expect(eyes.radius).toBeLessThan(0.0052);
+    expect(box.max.x).toBeCloseTo(eyes.x + eyes.radius, 4);
+    expect(box.min.x).toBeCloseTo(-eyes.x - eyes.radius, 4);
+    expect(box.max.z).toBeCloseTo(headZ + eyes.up + eyes.radius, 4);
+    // 얼굴판(앞면 −y) 앞으로 나와 보인다
+    expect(box.min.y).toBeLessThan(-head.depth / 2 - 0.0012);
   });
 
   it('메인 카메라에서 머리와 안테나가 제목 그림 가운데(글자 덩이)보다 위, 제목 그림과 화면 안에 들어 글자를 가린다 (2026-12-13 사용자 요청)', async () => {
@@ -1752,5 +1754,16 @@ describe('레트로 후처리', () => {
     expect(withoutRetro(order, '')).toEqual(order);
     expect(withoutRetro(order, '?profile&retro=off')).toEqual(['ssao', 'lightShafts', 'titleCard']);
     expect(withoutRetro(order, '?retro=on')).toEqual(order);
+  });
+});
+
+describe('톤 매핑', () => {
+  it('메인 페이지는 AgX를 쓰고, 끊으면 ACES로 되돌린다', () => {
+    expect(HOME_TUNING.values.toneMapping.mapping).toBe('agx');
+    const stop = watchToneMapping();
+    expect(PBR_TONE.value.x).toBe(TONE_MAPPINGS.agx);
+    expect(PBR_TONE.value.y).toBe(HOME_TUNING.values.toneMapping.exposure);
+    stop();
+    expect(PBR_TONE.value.toArray()).toEqual([TONE_MAPPINGS.aces, 1, 1]);
   });
 });

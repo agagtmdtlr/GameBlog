@@ -10,7 +10,7 @@ import screenPassGlsl from './chunks/screenPass.glsl?raw';
  * 조각은 함수만 담고 uniform·속성을 선언하지 않는다 (`instancing`은 three.js가 선언하는 것만 읽는다).
  */
 export const SHADING_CHUNKS = {
-  /** `acesFilm`, `linearToSrgb`, `srgbToLinear` */
+  /** `acesFilm`, `agxFilm`, `linearToSrgb`, `srgbToLinear` */
   color: colorGlsl,
   /** `toonShade`(세 단계 음영), `toonRim`(밝은 가장자리 띠) */
   toon: toonGlsl,

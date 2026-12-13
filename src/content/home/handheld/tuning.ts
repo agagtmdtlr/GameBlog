@@ -132,26 +132,26 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
-    // 로봇 얼굴 빛 (`graphics/deskRobot.ts`의 `ROBOT.faceLight`, 2026-12-13 사용자 요청: 로봇 얼굴 쪽을 비추는 작은 포인트 라이트).
-    robotLight: {
-      label: '로봇 얼굴 빛',
+    // 로봇 눈 빛 (`graphics/deskRobot.ts`의 `ROBOT.eyes`, 2026-12-13 사용자 요청: 얼굴 비추는 점 광원 대신 로봇 눈이 약하게 빛나게).
+    robotEyes: {
+      label: '로봇 눈 빛',
       params: {
-        intensity: {
+        glow: {
           type: 'number',
-          default: 2,
+          default: 1,
           min: 0,
-          max: 12,
+          max: 8,
           step: 0.1,
           label: '세기',
-          help: '색에 곱한다. 빛에서 9cm 떨어진 면이 받는 밝기이고 거리 제곱으로 주며, 로봇 크기로 약 28cm에서 꺼진다. 얼굴판은 빛에서 10cm쯤이라 2면 해가 든 자리 밝기(약 2)에 조금 못 미친다. 0이면 끈다',
+          help: '눈동자가 스스로 내는 빛 (색에 곱한다, 톤 매핑 전 선형 밝기). 1이면 해가 든 크림색 면과 비슷하게 은은하고, 3을 넘으면 또렷이 켜진 불처럼 보인다. 0이면 짙은 유리알이다',
           group: '빛',
         },
         color: {
           type: 'color',
-          default: [1, 0.78, 0.55],
+          default: [1, 0.55, 0.15],
           space: 'linear',
           label: '색',
-          help: '빛 색 (선형). 기본은 노을과 어울리는 따뜻한 흰빛',
+          help: '눈 빛 색 (선형). 기본은 옛날 장난감 꼬마전구 같은 호박색',
           group: '빛',
         },
       },
@@ -207,6 +207,37 @@ export const HOME_TUNING = defineTuning(
         sway: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '가지 흔들림', help: '나뭇가지·잎이 바람에 흔들리는 몫 (커튼과 같은 돌풍을 따른다)', group: '바람' },
         wireSway: { type: 'number', default: 0.25, min: 0, max: 2, step: 0.01, label: '전깃줄 출렁임', help: '전깃줄 가운데가 출렁이는 폭 (월드, 1 = 9cm)', group: '바람' },
         leafShadow: { type: 'number', default: 0.75, min: 0, max: 1, step: 0.01, label: '잎 그림자 짙기', help: '잎·가지가 창빛을 가리는 몫 (책상·벽에 지는 잎 그림자)', group: '그림자' },
+      },
+    },
+    toneMapping: {
+      label: '톤 매핑',
+      files: ['../../lib/shading/chunks/color.glsl'],
+      params: {
+        mapping: {
+          type: 'select',
+          default: 'agx',
+          options: ['agx', 'aces'],
+          label: '종류',
+          help: 'PBR 재질이 밝기를 화면 값으로 누르는 곡선. agx는 밝은 노을빛이 필름처럼 하얗게 바래고, aces는 예전 곡선이다 (2026-12-13 사용자 선택: agx)',
+        },
+        exposure: {
+          type: 'number',
+          default: 1.4,
+          min: 0.25,
+          max: 4,
+          step: 0.05,
+          label: 'AgX 노출',
+          help: 'AgX 앞에 곱한다. 1.4면 중간 회색이 예전 ACES와 비슷한 밝기다',
+        },
+        saturation: {
+          type: 'number',
+          default: 1.15,
+          min: 0,
+          max: 2,
+          step: 0.01,
+          label: 'AgX 채도',
+          help: '곡선 뒤 채도 배율. AgX는 밝은 주황을 덜 짙게 내므로 조금 올렸다 (1이면 기본, 1.4가 Blender punchy)',
+        },
       },
     },
     post: {

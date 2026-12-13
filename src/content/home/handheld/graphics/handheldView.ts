@@ -12,7 +12,6 @@ import { createDustMotes } from './dustMotes';
 import { ROOM } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { CEILING_LIGHT_AREA } from './ceilingLight';
-import { ROBOT } from './deskRobot';
 import { createHandheldScreenPasses } from './screenPasses';
 import { createTitleMask } from './titleMask';
 import { createTitleCardImage } from './titleCardImage';
@@ -24,6 +23,7 @@ import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
+import { watchToneMapping } from './toneMapping';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -123,26 +123,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 천장 등 (`ceilingLight.ts`, 2026-12-13 사용자 요청)도 모니터 다음 자리에 아래를 보는 판 광원으로 넣는다. 세기·색은 튜닝 `ceilingLight`이고,
   // 유리 갓은 같은 빛을 갓 넓이로 나눈 밝기로 빛난다. 세기가 0이면 자리를 비운다.
   const ceiling = deskScene.ceilingLight;
-  // 모니터 위 태엽 로봇 (`deskRobot.ts`): 얼굴을 비추는 작은 점 광원(`SCREEN_LIGHTS.point`, 튜닝 `robotLight`)과 제목 가리기(`titleMask.ts`)에 쓴다.
-  const robotObject = deskScene.deskObjects.find((o) => o.instance.kind === 'robot');
-  const robot = robotObject?.instance.kind === 'robot' ? robotObject.instance.prop : null;
-  const faceLightScale = new Vector3();
-  const placeFaceLight = () => {
-    const tuned = TUNED.robotLight;
-    const point = SCREEN_LIGHTS.point;
-    if (!robot || tuned.intensity <= 0) {
-      point.range.value = 0;
-      return;
-    }
-    robot.faceLight.updateWorldMatrix(true, false);
-    robot.faceLight.getWorldPosition(point.position);
-    robot.faceLight.getWorldScale(faceLightScale);
-    point.range.value = ROBOT.faceLight.range * faceLightScale.x;
-    const [r, g, b] = tuned.color;
-    point.color.set(r, g, b).multiplyScalar(tuned.intensity);
-  };
   const placeScreenLights = () => {
-    placeFaceLight();
     const lit = monitors.slice(0, SCREEN_LIGHTS.positions.length - 1);
     lit.forEach((each, i) => {
       each.group.updateWorldMatrix(true, false);
@@ -240,6 +221,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 제목 카드 그림: 글꼴을 다 불러오면 그려지고 다시 그린다
   const titleImage = createTitleCardImage(options.title, () => invalidate());
   // 제목을 앞에서 가리는 모니터 위 태엽 로봇 (2026-12-13 사용자 요청: 로봇을 키워 글자를 가리는 연출). 배치 파일에 없으면 가리지 않는다.
+  const robotObject = deskScene.deskObjects.find((o) => o.instance.kind === 'robot');
+  const robot = robotObject?.instance.kind === 'robot' ? robotObject.instance.prop : null;
   const titleMask = robot ? createTitleMask(robot.group, robot.meshes) : null;
 
   // 스크린 패스: 기본 체인은 SSAO → 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 순서와 값은 `../tuning.json`에 있다.
@@ -404,6 +387,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
   // 소품 자리가 바뀌면 `followTuning`이 옮기고(종류의 `place`), 잡지가 움직이면 무더기도 다시 떨어뜨려 쌓는다.
   const stopFollowing = deskScene.follow();
+  // PBR 재질의 톤 매핑 (튜닝 `toneMapping`, 2026-12-13 사용자 선택: AgX)
+  const stopToneMapping = watchToneMapping();
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
     // 카메라 값이 바뀌면 다시 놓는다 (햇빛 그림자 범위·먼지 크기도 함께). 모니터를 옮겨도 카메라는 그대로다 (초점만 `follow`가 고친다).
@@ -615,6 +600,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       window.removeEventListener('blur', onPageLeave);
       stopFollowing();
       stopTuning();
+      stopToneMapping();
       stopEditing();
       picker.dispose();
       cancelAnimationFrame(hoverFrame);
