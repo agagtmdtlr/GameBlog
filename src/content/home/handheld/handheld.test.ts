@@ -97,7 +97,7 @@ describe('책상 위 옛 키보드', () => {
 describe('책상 위 볼 마우스', () => {
   it('버튼 판은 몸체 윤곽 안, 곡면 위에 있고 옆면이 파인 버튼 자리 밑까지 내려온다', async () => {
     const { MOUSE, buttonGeometry, outlineRadius, surfaceHeight } = await import('./graphics/deskMouse');
-    const { rim, lift, skirt, recess } = MOUSE.buttons;
+    const { rim, lift, skirt, recess, bevel, dish } = MOUSE.buttons;
     expect(skirt).toBeGreaterThan(lift);
     for (const side of [-1, 1] as const) {
       const position = buttonGeometry(side).getAttribute('position');
@@ -105,23 +105,116 @@ describe('책상 위 볼 마우스', () => {
         const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
         expect(outlineRadius(x, y)).toBeLessThanOrEqual(rim + 1e-6);
         expect(Math.sign(x)).toBe(side);
-        // 윗면은 파지 않은 곡면 위, 옆면 밑은 판 아래로
-        expect(z).toBeGreaterThan(surfaceHeight(x, y) - skirt - 1e-6);
+        // 윗면은 파지 않은 곡면 위 lift 아래, 둥근 둘레·손가락 홈만큼 내려와도 파인 바닥 위다. 옆면 밑은 파인 바닥 근처까지
         expect(z).toBeLessThanOrEqual(surfaceHeight(x, y) + lift + 1e-6);
+        expect(z).toBeGreaterThan(surfaceHeight(x, y) + lift - bevel - dish.depth - skirt - 1e-6);
         expect(z).toBeGreaterThan(surfaceHeight(x, y) - recess - skirt);
       }
     }
   });
 
+  it('버튼 윗면은 위를 보고, 둘레는 둥글게 내려가며 손가락 자리가 오목하다', async () => {
+    const { MOUSE, buttonGeometry, buttonEdgeDistance, buttonTopHeight, surfaceHeight } = await import('./graphics/deskMouse');
+    const { bevel, lift, dish } = MOUSE.buttons;
+    for (const side of [-1, 1] as const) {
+      const geometry = buttonGeometry(side, 16, 22);
+      const position = geometry.getAttribute('position');
+      const normal = geometry.getAttribute('normal');
+      // 윗면 격자 점 (17 × 23개) 가운데 둘레에서 떨어진 것
+      for (let i = 0; i < 17 * 23; i++) {
+        const x = Math.abs(position.getX(i));
+        if (buttonEdgeDistance(x, position.getY(i)) > bevel) expect(normal.getZ(i)).toBeGreaterThan(0.5);
+      }
+    }
+    // 둘레에서는 bevel만큼 내려가고, 홈 가운데는 그 둘레 곡면보다 낮다
+    const y = 0.3;
+    expect(buttonTopHeight(MOUSE.buttons.gap, y)).toBeCloseTo(surfaceHeight(MOUSE.buttons.gap, y) + lift - bevel, 4);
+    expect(buttonTopHeight(dish.x, dish.y)).toBeCloseTo(surfaceHeight(dish.x, dish.y) + lift - dish.depth, 4);
+  });
+
   it('끝까지 누른 버튼 앞 끝도 파인 버튼 자리 바닥 위에 있다', async () => {
-    const { MOUSE, surfaceHeight } = await import('./graphics/deskMouse');
-    const { lift, recess, start, rim } = MOUSE.buttons;
-    // 경첩이라 앞 끝(윤곽 몫 rim 위)에서 가장 많이 (travel) 내려간다
+    const { MOUSE, buttonFront, buttonTopHeight, surfaceHeight } = await import('./graphics/deskMouse');
+    const { recess, start } = MOUSE.buttons;
+    // 경첩이라 앞 끝에서 가장 많이 (많아야 travel) 내려간다
     for (const x of [0.02, 0.1, 0.2]) {
-      const y = MOUSE.halfLength * (rim ** MOUSE.outline - (x / MOUSE.halfWidth) ** MOUSE.outline) ** (1 / MOUSE.outline);
-      expect(surfaceHeight(x, y) + lift - MOUSE.press.travel).toBeGreaterThan(surfaceHeight(x, y, true));
+      const y = buttonFront(x);
+      expect(buttonTopHeight(x, y) - MOUSE.press.travel).toBeGreaterThan(surfaceHeight(x, y, true));
     }
     expect(surfaceHeight(0.1, start + 0.2, true)).toBeCloseTo(surfaceHeight(0.1, start + 0.2) - recess, 3);
+  });
+
+  it('윤곽 고리는 윤곽 몫이 맞고, 손바닥 쪽이 넓고 쥐는 자리에 허리가 들어간다', async () => {
+    const { MOUSE, halfWidthAt, outlinePoint, outlineRadius } = await import('./graphics/deskMouse');
+    for (const s of [0.5, 0.86, 0.97, 1]) {
+      for (let k = 0; k < 24; k++) {
+        const [x, y] = outlinePoint((k / 24) * Math.PI * 2 + 0.1, s);
+        expect(outlineRadius(x, y)).toBeCloseTo(s, 4);
+      }
+    }
+    const { waist } = MOUSE.grip;
+    expect(halfWidthAt(-0.4)).toBeGreaterThan(halfWidthAt(0.4));
+    expect(halfWidthAt(waist)).toBeLessThan(halfWidthAt(waist - 0.45));
+    expect(halfWidthAt(waist)).toBeLessThan(halfWidthAt(waist + 0.45));
+  });
+
+  it('위·아래 껍데기 이음선은 옆 벽 안에서 안으로 파인 홈이다', async () => {
+    const { MOUSE, bodyWallProfile } = await import('./graphics/deskMouse');
+    const profile = bodyWallProfile();
+    const { seam } = MOUSE;
+    for (let i = 1; i < profile.length; i++) expect(profile[i][1]).toBeGreaterThan(profile[i - 1][1]);
+    expect(seam.height).toBeGreaterThan(MOUSE.base.height + 0.03);
+    expect(seam.height + seam.width).toBeLessThan(MOUSE.wall);
+    const groove = profile.filter(([s]) => s === seam.groove);
+    expect(groove).toHaveLength(2);
+    expect(seam.groove).toBeLessThan(seam.lower);
+    expect(profile[profile.length - 1]).toEqual([1, MOUSE.wall]);
+  });
+
+  it('선은 몸체 안에서 고무 꼭지로 나오고, 꼭지는 선보다 굵다', async () => {
+    const { MOUSE, bootProfile, cablePoints, outlineRadius, surfaceHeight } = await import('./graphics/deskMouse');
+    const { radius, exitHeight, boot } = MOUSE.cable;
+    const [first] = cablePoints();
+    expect(outlineRadius(first.x, first.y)).toBeLessThan(1);
+    expect(first.z).toBe(exitHeight);
+    expect(exitHeight + boot.rootRadius).toBeLessThan(surfaceHeight(0, first.y));
+    expect(exitHeight - boot.rootRadius).toBeGreaterThan(MOUSE.base.height);
+    const profile = bootProfile();
+    for (let i = 1; i < profile.length; i++) expect(profile[i][0]).toBeGreaterThan(profile[i - 1][0]);
+    for (const [, r] of profile.slice(0, -1)) {
+      expect(r).toBeGreaterThan(radius);
+      expect(r).toBeLessThanOrEqual(boot.rootRadius);
+    }
+    // 꼭지 끝은 선 굵기로 이어진다
+    expect(profile[profile.length - 1][1]).toBe(radius);
+    // 꼭지가 몸체 밖으로 나온다
+    expect(outlineRadius(0, first.y + boot.length)).toBeGreaterThan(1);
+  });
+
+  it('손때는 손바닥·손가락 끝·쥐는 허리에만 있고, 그 자리는 누렇고 반들거린다', async () => {
+    const { MOUSE, grimeAt, grimePixels, halfWidthAt } = await import('./graphics/deskMouse');
+    const { palm, fingers, grip } = MOUSE.grime;
+    expect(grimeAt(0, palm.y)).toBeCloseTo(palm.amount, 2);
+    expect(grimeAt(fingers.x, fingers.y)).toBeCloseTo(fingers.amount, 2);
+    expect(grimeAt(halfWidthAt(grip.y), grip.y)).toBeCloseTo(grip.amount, 2);
+    // 앞 끝 가운데 홈과 뒤 끝 모서리는 거의 깨끗하다
+    expect(grimeAt(0, MOUSE.halfLength)).toBeLessThan(0.05);
+    expect(grimeAt(0.25, -MOUSE.halfLength)).toBeLessThan(0.15);
+
+    const { width, height, color, roughness } = grimePixels();
+    expect(color).toHaveLength(width * height * 4);
+    const texel = (x: number, y: number) => {
+      const i = Math.floor((x / (2.4 * MOUSE.halfWidth) + 0.5) * width);
+      const j = Math.floor((y / (2.2 * MOUSE.halfLength) + 0.5) * height);
+      return (j * width + i) * 4;
+    };
+    const dirty = texel(0, palm.y);
+    const clean = texel(0, MOUSE.halfLength * 0.98);
+    // 손바닥은 파랑이 빨강보다 더 줄어 누렇고, 거칠기는 줄어든다
+    expect(color[clean] - color[dirty]).toBeLessThan(color[clean + 2] - color[dirty + 2]);
+    expect(color[dirty + 2]).toBeLessThan(color[clean + 2]);
+    expect(roughness[dirty + 1]).toBeLessThan(roughness[clean + 1]);
+    expect(roughness[clean + 1]).toBeGreaterThan(245);
+    expect(roughness[dirty + 2]).toBe(0);
   });
 });
 
