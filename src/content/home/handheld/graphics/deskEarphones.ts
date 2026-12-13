@@ -5,6 +5,7 @@ import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 
@@ -50,6 +51,7 @@ function material(map: Texture | null): ShaderMaterial {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: roomLight,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
 }

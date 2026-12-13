@@ -3,6 +3,7 @@ import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
@@ -48,6 +49,7 @@ function material(color: number, opacity: number, roughness: number): ShaderMate
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
 }

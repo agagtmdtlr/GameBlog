@@ -14,6 +14,7 @@ import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
@@ -221,6 +222,7 @@ function finish(o: FinishOptions): Material {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: o.fill ? { get value() { return ENVIRONMENT.intensity.value * o.fill!; } } : ENVIRONMENT.intensity,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
 }

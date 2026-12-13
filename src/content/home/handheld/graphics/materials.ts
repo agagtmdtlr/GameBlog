@@ -2,6 +2,7 @@ import { Color, type ShaderMaterial, type Texture } from 'three';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /** 모든 파츠가 함께 쓰는 빛 방향 (월드 공간, 해 질 녘 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. */
@@ -17,8 +18,8 @@ export const ENVIRONMENT = {
   intensity: { value: 0 },
 };
 
-/** 환경 맵을 넣었을 때의 빛 세기 */
-export const ENVIRONMENT_INTENSITY = 0.8;
+/** 환경 맵을 넣었을 때의 빛 세기 (2026-12-13 사용자 요청으로 0.8에서 줄였다: 방 빛은 바탕만, 주인공 빛은 모니터 화면) */
+export const ENVIRONMENT_INTENSITY = 0.25;
 
 /** 월드 단위 1(몸체 너비)이 실제 몇 미터인지. 표면 결의 크기를 실제 기기(너비 9cm)에 맞춘다. */
 const METERS_PER_UNIT = 0.09;
@@ -75,6 +76,7 @@ export function plastic(options: PlasticOptions): ShaderMaterial {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
 }

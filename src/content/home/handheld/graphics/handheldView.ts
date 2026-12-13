@@ -9,6 +9,7 @@ import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials
 import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
+import { SCREEN_LIGHT, SCREEN_LIGHTS } from './screenLight';
 import { createHandheldScreenPasses } from './screenPasses';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
@@ -89,6 +90,19 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
   const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
+  // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색을 모든 소품 재질이 함께 읽는다.
+  const placeScreenLights = () => {
+    const lit = monitors.slice(0, SCREEN_LIGHTS.positions.length);
+    lit.forEach((each, i) => {
+      each.group.updateWorldMatrix(true, false);
+      SCREEN_LIGHTS.positions[i].copy(each.screenCenter).applyMatrix4(each.group.matrixWorld);
+      SCREEN_LIGHTS.normals[i].set(0, -1, 0).transformDirection(each.group.matrixWorld);
+      const { r, g, b } = each.screen.average;
+      SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(SCREEN_LIGHT.intensity);
+    });
+    SCREEN_LIGHTS.count.value = lit.length;
+  };
+  placeScreenLights();
 
   // 책상 위 공기에 떠다니는 먼지. 창 틈새 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
   // 움직임 줄이기를 켰으면 멈춘 채로 둔다.
@@ -140,6 +154,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     // CRT 모니터 화면: 내용이 바뀌었을 때만 렌더 타깃에 다시 그린다 (`deskMonitor.ts`).
     for (const each of monitors) if (each.render(renderer, now / 1000)) moving = true;
+    placeScreenLights();
     drawSunShadow(renderer, scene);
     screenPasses.render(renderer, scene, camera, 1);
     active = moving && !paused;
