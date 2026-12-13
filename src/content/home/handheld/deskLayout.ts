@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'worldMap';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -104,6 +104,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   eraser: deskKind({
     label: '지우개',
     help: '파란 종이 띠를 두른 흰 지우개. 장패드 위에 있으면 두께만큼 들려 놓인다',
+  }),
+  powerStrip: deskKind({
+    label: '멀티탭·충전기',
+    help: '책상 오른쪽 앞의 흰 2구 멀티탭. 한쪽 구멍에 충전기가 꽂혀 있고 케이블이 앞에 감겨 묶여 있다. 돌림 0이면 멀티탭 전선이 오른쪽으로 나가 책상 끝을 넘어 바닥까지 늘어진다(책상 오른쪽 끝에 둘 때 맞다)',
   }),
   chair: deskKind({
     label: '의자',

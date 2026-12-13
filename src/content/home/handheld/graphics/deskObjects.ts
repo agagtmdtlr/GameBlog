@@ -19,6 +19,7 @@ import { createDeskMouse, type DeskMouse } from './deskMouse';
 import { createDeskMug, type DeskMug } from './deskMug';
 import { createDeskPhone, type DeskPhone } from './deskPhone';
 import { createDeskPoster, type DeskPoster } from './deskPoster';
+import { createDeskPowerStrip, type DeskPowerStrip } from './deskPowerStrip';
 import { placeOnDesk, placeOnWindowWall } from './deskPlacement';
 import { createDeskWorldMap, type DeskWorldMap } from './deskWorldMap';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
@@ -54,6 +55,7 @@ export type DeskObject =
   | { readonly kind: 'pencilCup'; readonly prop: DeskStationery }
   | { readonly kind: 'pencil'; readonly prop: DeskStationery }
   | { readonly kind: 'eraser'; readonly prop: DeskStationery }
+  | { readonly kind: 'powerStrip'; readonly prop: DeskPowerStrip }
   | { readonly kind: 'worldMap'; readonly prop: DeskWorldMap };
 
 /** 종류 이름 → 소품 */
@@ -80,6 +82,7 @@ export interface DeskProps {
   pencilCup: DeskStationery;
   pencil: DeskStationery;
   eraser: DeskStationery;
+  powerStrip: DeskPowerStrip;
   worldMap: DeskWorldMap;
 }
 
@@ -145,7 +148,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
-  // 머그·스마트폰·필기도구는 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
+  // 머그·스마트폰·필기도구·멀티탭은 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
   const placeOnMatTop = (object: DeskObject, spot: Spot) => {
     placeGroup(object, spot);
     const mat = matSpot();
@@ -180,6 +183,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     pencilCup: kind('pencilCup', () => ({ kind: 'pencilCup', prop: createPencilCup() }), placeOnMatTop),
     pencil: kind('pencil', () => ({ kind: 'pencil', prop: createLoosePencil() }), placeOnMatTop),
     eraser: kind('eraser', () => ({ kind: 'eraser', prop: createEraser() }), placeOnMatTop),
+    powerStrip: kind('powerStrip', () => ({ kind: 'powerStrip', prop: createDeskPowerStrip() }), placeOnMatTop),
     worldMap: kind('worldMap', () => ({ kind: 'worldMap', prop: createDeskWorldMap() }), placeWindowWall),
   };
 }
