@@ -218,8 +218,107 @@ kbd {
   visibility: hidden;
 }
 
-/* 로딩 화면 (bootCover.ts, staticScreen.ts): 신호 없는 TV처럼 페이지 전체를 덮는 화이트 노이즈.
-   알갱이가 STATIC_GRAIN 픽셀로 보이게 줄인 캔버스를 화면 크기로 키운다. 신호가 잡히면 opacity를 줄이다 걷는다. */
+/* 로딩 화면 (bootCover.ts, 2026-12-13 사용자 요청): 메인 페이지 노을 테마에 맞춘 로파이 표지.
+   창밖과 같은 노을 하늘(반 해상도 캔버스를 키움)에 필름 알갱이와 가장자리 그늘을 얹고, 장면 제목 카드 자리에 제목 그림,
+   아래 지붕 그늘에 가는 진행 줄과 손글씨 loading…을 둔다. 제목과 글은 글꼴을 다 부른 뒤(.is-ready) 나타난다.
+   걷힐 때는 bootCover.ts가 층마다 opacity를 줄인다. */
+.home-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  overflow: hidden;
+  background: #2e1c28;
+}
+
+.home-boot-backdrop,
+.home-boot-sky,
+.home-boot-vignette {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.home-boot-grain {
+  position: absolute;
+  inset: -128px;
+  opacity: 0.14;
+  mix-blend-mode: overlay;
+  background-repeat: repeat;
+  animation: home-boot-grain 0.5s steps(1) infinite;
+}
+
+@keyframes home-boot-grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-37px, 21px); }
+  40% { transform: translate(18px, -44px); }
+  60% { transform: translate(-61px, -13px); }
+  80% { transform: translate(42px, 33px); }
+}
+
+.home-boot-vignette {
+  background: radial-gradient(ellipse 80% 75% at 50% 45%, transparent 55%, rgb(30 12 24 / 0.55) 100%);
+}
+
+.home-boot-title {
+  position: absolute;
+}
+
+.home-boot-progress {
+  position: absolute;
+  left: 50%;
+  bottom: max(8vh, 32px);
+  width: min(30vw, 360px);
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(255 248 236 / 0.2);
+  transform: translateX(-50%);
+}
+
+.home-boot-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff8ec;
+  box-shadow: 0 0 10px rgb(255 214 140 / 0.6);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.home-boot-label {
+  position: absolute;
+  right: 0;
+  bottom: 10px;
+  color: #fff8ec;
+  font: 600 clamp(18px, 2.2vw, 30px) / 1 'GameBlog Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  text-shadow: 0 2px 8px rgb(40 18 6 / 0.5);
+  transform: rotate(-4deg);
+  transform-origin: right bottom;
+  white-space: nowrap;
+}
+
+.home-boot:not(.is-ready) :is(.home-boot-title, .home-boot-label) {
+  visibility: hidden;
+}
+
+/* 글꼴이 오면 살며시 나타난다. backwards라 끝난 뒤에는 걷힐 때의 opacity를 막지 않는다 */
+.home-boot.is-ready :is(.home-boot-title, .home-boot-label) {
+  animation: home-boot-in 0.6s ease-out backwards;
+}
+
+@keyframes home-boot-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-boot-grain,
+  .home-boot.is-ready :is(.home-boot-title, .home-boot-label) {
+    animation: none;
+  }
+}
+
+/* 콘텐츠에서 돌아올 때의 노이즈 전환 (bootCover.ts StaticVeil, staticScreen.ts, 2026-12-08 사용자 결정): 신호 없는 TV처럼
+   페이지 전체를 덮는 화이트 노이즈. 알갱이가 STATIC_GRAIN 픽셀로 보이게 줄인 캔버스를 화면 크기로 키우고, 알갱이째 걷는다. */
 .handheld-static {
   position: fixed;
   inset: 0;

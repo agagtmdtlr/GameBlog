@@ -2,13 +2,13 @@
 
 장면 위에 로파이 영상 표지처럼 큰 제목과 손글씨 부제를 얹는 그림(`src/lib/titleCard/`)과 그것을 합성하는 스크린 패스 모듈 `titleCard`를 다룬다.
 
-- **기준:** main `5b2abe5` (2026-12-13)
+- **기준:** main `bf595aa` (2026-12-13)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더"(스크린 패스 모듈), "리소스"(글꼴 파일)
 
 ## 한눈에
 
 ```
-loadTitleCardFonts([{ family, url }])  ─ FontFace로 글꼴을 문서에 더함 (실패해도 대체 글꼴로)
+loadTitleCardFonts([{ family, url }])  ─ FontFace로 글꼴을 문서에 더함 (실패해도 대체 글꼴로, 같은 글꼴은 한 번만)
 drawTitleCard(canvas, { title, subtitle, titleFont, subtitleFont })  ─ 2048 × 720 투명 캔버스
    └ CanvasTexture(sRGB) ─▶ createTitleCard(values, { texture }) ─ linear 스크린 패스가 장면 위에 덮음
 ```
@@ -21,7 +21,7 @@ drawTitleCard(canvas, { title, subtitle, titleFont, subtitleFont })  ─ 2048 ×
 
 | 콘텐츠 | 제목 · 부제 | 글꼴 리소스 | 자리 |
 |---|---|---|---|
-| 메인 페이지 | 블로그 제목(`contents.json` `title`) · `golden hour` | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` | `content/home/handheld/graphics/titleCardImage.ts` ([content/home.md](../content/home.md)) |
+| 메인 페이지 | 블로그 제목(`contents.json` `title`) · `golden hour` | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` | 글·글꼴 `content/home/titleCardStyle.ts`, 장면 `handheld/graphics/titleCardImage.ts`, 로딩 화면 `bootCover.ts`(같은 그림을 DOM 캔버스로, 같은 자리에) ([content/home.md](../content/home.md)) |
 
 ## 글꼴
 

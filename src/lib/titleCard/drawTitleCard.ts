@@ -45,9 +45,19 @@ async function loadFont(family: string, url: string): Promise<boolean> {
   }
 }
 
-/** 제목·부제 글꼴을 함께 불러온다. 둘 다 끝나면(성공이든 실패든) 풀린다 */
+/** 이미 불렀거나 부르는 중인 글꼴 (`family` + 주소). 로딩 화면과 장면 제목이 같은 글꼴을 두 번 받지 않게 한다 */
+const loading = new Map<string, Promise<boolean>>();
+
+/** 제목·부제 글꼴을 함께 불러온다. 둘 다 끝나면(성공이든 실패든) 풀린다. 같은 글꼴은 한 번만 받는다 */
 export async function loadTitleCardFonts(fonts: readonly { family: string; url: string }[]): Promise<void> {
-  await Promise.all(fonts.map((f) => loadFont(f.family, f.url)));
+  await Promise.all(
+    fonts.map((f) => {
+      const key = `${f.family}\n${f.url}`;
+      let promise = loading.get(key);
+      if (!promise) loading.set(key, (promise = loadFont(f.family, f.url)));
+      return promise;
+    }),
+  );
 }
 
 /** 캔버스를 지우고 제목 카드를 그린다. 캔버스 크기도 맞춘다 */
