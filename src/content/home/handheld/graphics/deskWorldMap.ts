@@ -1,15 +1,17 @@
 import { Group, Mesh, PlaneGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { finish, textureOf } from './studentDesk';
-import { COMPASS_AT, EUROPE_REGION, LAKES, LAND, MAP_ASPECT, PINS, mapX, mapY, wrappedMapX, type LonLat, type Region } from './worldMap';
+import { COMPASS_AT, EUROPE_REGION, LAKES, LAND, MAP_ASPECT, MAP_LABELS, PINS, browserTimeZone, mapX, mapY, visitorPlace, wrappedMapX, type LonLat, type Region, type VisitorPlace } from './worldMap';
 
 /**
  * 창문 아래 벽에 붙인 세계 지도 포스터 (2026-12-13 사용자 요청: 창문 아래 벽쪽에 세계 지도와 관련된 포스터).
- * 90년대 학생 방에 붙여 둔 학교풍 "세계 지도": 누렇게 바랜 종이에 태평양이 가운데 오는 지도(대륙마다 파스텔 색, 바닷가 물결 띠, 경위선,
+ * 90년대 학생 방에 붙여 둔 학교풍 "WORLD MAP": 누렇게 바랜 종이에 태평양이 가운데 오는 지도(대륙마다 파스텔 색, 바닷가 물결 띠, 경위선,
  * 적도·회귀선 점선), 서울에서 파리·뉴욕으로 가는 빨간 점선과 핀, 남태평양의 나침반, 아래 띠에 제목·축척 막대, 네 귀퉁이 마스킹 테이프.
+ * 글자는 모두 영문이다 (2026-12-13 사용자 요청). 가장자리는 노이즈 맵으로 찢어지고 해졌다 (`tearDepth`, 알파로 잘라 벽이 보인다).
+ * 방문자 시간대의 대표 도시에 "YOU ARE HERE" 핀을 꽂는다 (`visitorPlace`, 기기 안에서만 읽고 보내지 않는다).
  * 그림은 모두 캔버스로 그린다 (땅 모양 `worldMap.ts`, 리소스 없음, 지도 그림을 베끼지 않았다).
  *
- * 메시 하나(판, 그리기 호출 1, 그림자 없음)이고 테이프로 붙인 귀퉁이 사이가 벽에서 살짝 부푼다.
+ * 메시 하나(판, 그리기 호출 1, 그림자 없음, 알파 자르기)이고 테이프로 붙인 귀퉁이 사이가 벽에서 살짝 부푼다.
  * 자리: 그룹 원점은 포스터 가운데, x는 벽을 따라 오른쪽(방 안에서 벽을 볼 때), y는 위, 앞면은 +z(방 쪽)다.
  * 창 벽 놓이는 곳(`windowWall`, `deskObjects.ts`)이 그룹을 벽 면에 세운다. 월드 1 = 9cm.
  */
@@ -22,6 +24,8 @@ export const WORLD_MAP_POSTER = {
   bulge: 0.035,
   /** 그림 크기 (px, 종이 비율) */
   canvas: [1536, 1024] as const,
+  /** 찢어진 가장자리 (px): 종이 끝에서 잘려 나간 깊이 범위, 해져 누렇게 바랜 띠 너비, 알파 자르기 기준 */
+  tear: { min: 4, max: 58, worn: 26, alphaTest: 0.5 },
   /** 종이 거칠기, 방 빛(환경 맵) 배율 (창 아래 벽은 창빛이 닿지 않아 벽과 같은 몫보다 조금 더 받는다) */
   roughness: 0.82,
   fill: 1.9,
@@ -57,6 +61,7 @@ export function createDeskWorldMap(): DeskWorldMap {
     surface: SURFACE_KINDS.paper,
     boost: 1,
     fill: WORLD_MAP_POSTER.fill,
+    alphaTest: WORLD_MAP_POSTER.tear.alphaTest,
   });
   const paper = new Mesh(worldMapGeometry(), material);
   paper.name = 'worldMapPaper';
@@ -101,8 +106,8 @@ function random(seed: number): () => number {
   };
 }
 
-/** 포스터 그림 한 장 */
-export function drawWorldMapPoster(): HTMLCanvasElement {
+/** 포스터 그림 한 장. `timeZone`의 대표 도시에 방문자 핀을 꽂는다 (기본은 이 브라우저의 시간대) */
+export function drawWorldMapPoster(timeZone: string | undefined = browserTimeZone()): HTMLCanvasElement {
   const [W, H] = WORLD_MAP_POSTER.canvas;
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -120,15 +125,16 @@ export function drawWorldMapPoster(): HTMLCanvasElement {
   g.strokeRect(38, 38, W - 76, H - 76);
 
   const rect = worldMapRect();
-  drawMap(g, rect);
+  drawMap(g, rect, visitorPlace(timeZone));
   drawTitleBand(g, rect.y + rect.height);
   drawAging(g, rand);
-  drawTape(g, rand);
   addGrain(g, rand);
+  tearEdges(g);
+  drawTape(g, rand);
   return canvas;
 }
 
-function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; width: number; height: number }): void {
+function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; width: number; height: number }, visitor: VisitorPlace | null): void {
   const { x: left, y: top, width, height } = rect;
   const px = (lon: number, shift = 0) => left + mapX(lon, shift) * width;
   const py = (lat: number) => top + mapY(lat) * height;
@@ -231,7 +237,20 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
     g.stroke();
   }
   g.setLineDash([]);
+
+  // 대륙·바다 이름 (영문, 자간을 벌린 옛 지도 글씨)
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const label of MAP_LABELS) {
+    const [x, y] = at(label.at);
+    g.font = label.kind === 'land' ? 'bold 21px Georgia, "Times New Roman", serif' : 'italic 23px Georgia, "Times New Roman", serif';
+    g.fillStyle = label.kind === 'land' ? 'rgba(46, 56, 72, 0.72)' : 'rgba(40, 84, 100, 0.75)';
+    g.fillText(spaced(label.text), x, y);
+  }
+
   for (const [x, y] of [home, ...away]) drawPin(g, x, y);
+  PINS.forEach((pin, i) => drawCityName(g, pin.name, ...[home, ...away][i]));
+  if (visitor) drawVisitor(g, visitor, at(visitor.at), rect, [home, ...away]);
 
   drawCompass(g, ...at(COMPASS_AT), 58);
   g.restore();
@@ -255,6 +274,92 @@ function drawPin(g: CanvasRenderingContext2D, x: number, y: number): void {
   g.beginPath();
   g.arc(x - 3, y - 6, 3, 0, Math.PI * 2);
   g.fill();
+}
+
+/** 글자 사이를 띄운 글 (옛 지도 글씨) */
+function spaced(text: string): string {
+  return [...text].join('\u2009');
+}
+
+/** 핀 옆 도시 이름: 종이색 테두리를 두른 작은 대문자 */
+function drawCityName(g: CanvasRenderingContext2D, name: string, x: number, y: number): void {
+  g.font = 'bold 17px Georgia, "Times New Roman", serif';
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.lineWidth = 4;
+  g.strokeStyle = 'rgba(238, 225, 195, 0.9)';
+  g.strokeText(name, x + 13, y - 4);
+  g.fillStyle = INK;
+  g.fillText(name, x + 13, y - 4);
+}
+
+/**
+ * 방문자 자리: 금색 별 핀과 "YOU ARE HERE" 꼬리표. 꼬리표는 별의 오른쪽 위·왼쪽 위·오른쪽 아래·왼쪽 아래 중
+ * 지도 틀 안에 들고 다른 핀·도시 이름(`avoid`)을 덮지 않는 첫 자리에 단다.
+ */
+function drawVisitor(
+  g: CanvasRenderingContext2D,
+  place: VisitorPlace,
+  [x, y]: readonly [number, number],
+  rect: { x: number; y: number; width: number; height: number },
+  avoid: readonly (readonly [number, number])[],
+): void {
+  // 별 머리
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = 'rgba(40, 30, 20, 0.35)';
+  g.beginPath();
+  g.ellipse(5, 6, 11, 6, 0.4, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 15 : 6.5;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    g.lineTo(Math.cos(a) * r, Math.sin(a) * r - 4);
+  }
+  g.closePath();
+  g.fillStyle = '#f2b72e';
+  g.fill();
+  g.strokeStyle = '#6a4a12';
+  g.lineWidth = 1.6;
+  g.stroke();
+  g.restore();
+
+  // 꼬리표 크기: 두 줄 (YOU ARE HERE / near 도시)
+  const head = 'YOU ARE HERE';
+  const sub = `near ${place.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}`;
+  g.font = 'italic 15px Georgia, "Times New Roman", serif';
+  const subWidth = g.measureText(sub).width;
+  g.font = 'bold 18px Georgia, "Times New Roman", serif';
+  const width = Math.max(g.measureText(head).width, subWidth) + 20;
+  const height = 46;
+  const boxAt = (dx: number, dy: number) => ({ left: dx < 0 ? x + dx - width : x + dx, top: y + dy - (dy < 0 ? height : 0) });
+  const fits = ({ left, top }: { left: number; top: number }) =>
+    left > rect.x + 4 &&
+    left + width < rect.x + rect.width - 4 &&
+    top > rect.y + 4 &&
+    top + height < rect.y + rect.height - 4 &&
+    avoid.every(([px, py]) => px < left - 16 || px > left + width + 110 || py < top - 22 || py > top + height + 16);
+  const offsets = [[40, -26], [-40, -26], [40, 26], [-40, 26]] as const;
+  const [dx, dy] = offsets.find(([ox, oy]) => fits(boxAt(ox, oy))) ?? offsets[0];
+  const { left, top } = boxAt(dx, dy);
+
+  g.strokeStyle = INK;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(x + Math.sign(dx) * 12, y + Math.sign(dy) * 10 - 4);
+  g.lineTo(dx < 0 ? left + width : left, dy < 0 ? top + height : top);
+  g.stroke();
+  g.fillStyle = 'rgba(250, 241, 214, 0.95)';
+  g.fillRect(left, top, width, height);
+  g.strokeRect(left, top, width, height);
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#b8352c';
+  g.fillText(head, left + 10, top + 14);
+  g.fillStyle = INK;
+  g.font = 'italic 15px Georgia, "Times New Roman", serif';
+  g.fillText(sub, left + 10, top + 34);
 }
 
 /** 여덟 갈래 나침반과 N */
@@ -306,10 +411,10 @@ function drawTitleBand(g: CanvasRenderingContext2D, mapBottom: number): void {
   g.fillStyle = INK;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = 'bold 104px "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", Batang, serif';
-  g.fillText('세계 지도', W / 2, middle - 18);
-  g.font = '28px Georgia, "Times New Roman", serif';
-  g.fillText('T H E   W O R L D', W / 2, middle + 62);
+  g.font = 'bold 96px Georgia, "Times New Roman", serif';
+  g.fillText(spaced('WORLD MAP'), W / 2, middle - 18);
+  g.font = 'italic 26px Georgia, "Times New Roman", serif';
+  g.fillText('Physical & Political  ·  Pacific Edition', W / 2, middle + 58);
 
   // 축척 막대 (왼쪽)와 축척 (오른쪽)
   const barX = 96;
@@ -368,6 +473,97 @@ function drawTape(g: CanvasRenderingContext2D, rand: () => number): void {
     g.fillRect(-95, 26, 190, 4);
     g.restore();
   }
+}
+
+/** 0~1 값 노이즈 (격자 꼭짓점 난수를 부드럽게 잇는다). 같은 씨앗이면 늘 같다 */
+function valueNoise(x: number, y: number, seed: number): number {
+  const hash = (ix: number, iy: number) => {
+    let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(seed, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const top = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * sx;
+  const bottom = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * sx;
+  return top + (bottom - top) * sy;
+}
+
+/** 여러 크기 노이즈를 겹친 노이즈 맵 (0~1) */
+function fbm(x: number, y: number, octaves: number, seed: number): number {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += valueNoise(x, y, seed + i * 31) * amp;
+    norm += amp;
+    amp *= 0.5;
+    x *= 2.03;
+    y *= 2.03;
+  }
+  return sum / norm;
+}
+
+/**
+ * 그림 (x, y) px 자리에서 종이 끝이 찢겨 나간 깊이 (px, `tear.min`~`tear.max`). 노이즈 맵 셋을 겹친다:
+ * 긴 물결(종이 끝이 들쭉날쭉), 드문드문 크게 뜯긴 자국, 잔 톱니(찢긴 섬유).
+ */
+export function tearDepth(x: number, y: number): number {
+  const { min, max } = WORLD_MAP_POSTER.tear;
+  const wave = fbm(x * 0.011, y * 0.011, 4, 11);
+  const bite = Math.max(0, fbm(x * 0.0045, y * 0.0045, 3, 23) - 0.56) * 2.6;
+  const fray = fbm(x * 0.09, y * 0.09, 2, 37);
+  return Math.min(max, min + wave * wave * 36 + bite * 34 + fray * 7);
+}
+
+/**
+ * 가장자리를 노이즈 맵으로 찢는다: 네 변마다 변을 따라 찢긴 깊이(`tearDepth`)를 한 번 재 두고,
+ * 그보다 바깥은 투명(벽이 보인다), 찢긴 끝은 밝은 섬유, 그 안쪽 띠는 해져 누렇게 바랜다.
+ */
+function tearEdges(g: CanvasRenderingContext2D): void {
+  const [W, H] = WORLD_MAP_POSTER.canvas;
+  const { max, worn } = WORLD_MAP_POSTER.tear;
+  const band = max + worn;
+  const along = (length: number, at: (i: number) => number) => Float32Array.from({ length }, (_, i) => at(i));
+  const top = along(W, (x) => tearDepth(x, 0));
+  const bottom = along(W, (x) => tearDepth(x, H - 1));
+  const left = along(H, (y) => tearDepth(0, y));
+  const right = along(H, (y) => tearDepth(W - 1, y));
+  const image = g.getImageData(0, 0, W, H);
+  const data = image.data;
+  for (let y = 0; y < H; y++) {
+    const edgeRow = y < band || y >= H - band;
+    for (let x = 0; x < W; x++) {
+      if (!edgeRow && x === band) x = W - band;
+      // 가장 가까운 찢긴 끝까지 안쪽으로 든 거리 (음수면 찢겨 나간 곳)
+      const into = Math.min(y - top[x], H - 1 - y - bottom[x], x - left[y], W - 1 - x - right[y]);
+      if (into >= worn + 3) continue;
+      const i = (y * W + x) * 4;
+      if (into < 0) {
+        data[i + 3] = 0;
+        continue;
+      }
+      if (into < 3) {
+        // 찢긴 끝: 밝은 종이 섬유가 들쭉날쭉 (절반쯤은 알파 자르기에 걸려 빠진다)
+        data[i] += (246 - data[i]) * 0.7;
+        data[i + 1] += (238 - data[i + 1]) * 0.7;
+        data[i + 2] += (218 - data[i + 2]) * 0.7;
+        if (into < 1.5) data[i + 3] = Math.round(255 * valueNoise(x * 0.7, y * 0.7, 53));
+        continue;
+      }
+      // 해진 띠: 끝에 가까울수록 누렇고 어둡게, 얼룩진 정도도 노이즈로
+      const t = 1 - (into - 3) / worn;
+      const dirt = t * t * (0.18 + 0.22 * valueNoise(x * 0.04, y * 0.04, 71));
+      data[i] = data[i] * (1 - dirt) + 128 * dirt;
+      data[i + 1] = data[i + 1] * (1 - dirt) + 92 * dirt;
+      data[i + 2] = data[i + 2] * (1 - dirt) + 44 * dirt;
+    }
+  }
+  g.putImageData(image, 0, 0);
 }
 
 /** 인쇄 종이 결: 픽셀마다 조금씩 밝기를 흔든다 */
