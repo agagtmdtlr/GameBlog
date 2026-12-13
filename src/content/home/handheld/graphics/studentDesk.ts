@@ -9,6 +9,7 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
   type Side,
+  type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
@@ -199,7 +200,11 @@ const linear = (hex: number): [number, number, number] => {
 
 export interface FinishOptions {
   readonly color?: number;
-  readonly map?: CanvasTexture;
+  readonly map?: Texture;
+  /** 접선 공간 노멀 맵 (선형, 고양이 털 결) */
+  readonly normalMap?: Texture;
+  /** 노멀 맵 세기 (기본 1) */
+  readonly normalScale?: number;
   readonly roughness: number;
   readonly surface?: number;
   readonly bump?: number;
@@ -216,6 +221,9 @@ export interface FinishOptions {
   readonly alphaTest?: number;
   /** 해진 느낌 묶음 (`wear.ts`). 없으면 표면 무늬로 고르고, 무늬도 없으면 넣지 않는다 */
   readonly wear?: WearKind;
+  /** 보풀 광택 세기와 퍼짐 (털·천의 윤곽이 부옇게 밝다). 기본 없음 */
+  readonly sheen?: number;
+  readonly sheenRoughness?: number;
 }
 
 export function finish(o: FinishOptions): Material {
@@ -232,6 +240,10 @@ export function finish(o: FinishOptions): Material {
     metersPerUnit: DESK.metersPerUnit,
     map: o.map ?? null,
     mapBump: o.bump ?? 0,
+    normalMap: o.normalMap ?? null,
+    normalScale: o.normalScale,
+    sheen: o.sheen ? [o.sheen, o.sheen, o.sheen] : undefined,
+    sheenRoughness: o.sheenRoughness,
     envMap: ENVIRONMENT.map,
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: o.fill ? { get value() { return ENVIRONMENT.intensity.value * o.fill!; } } : ENVIRONMENT.intensity,
