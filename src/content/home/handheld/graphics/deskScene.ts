@@ -10,6 +10,7 @@ import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from 
 import { createHandheldModel, type HandheldModel } from './handheldModel';
 import { createStudentDesk } from './studentDesk';
 import { createDeskRoom, type DeskRoom } from './deskRoom';
+import { createCeilingLight, type CeilingLight } from './ceilingLight';
 import { createMonitorDecals } from './deskMonitorDecals';
 import { windowWallBasis } from './deskPlacement';
 import { ROOM, WINDOW } from './windowLight';
@@ -33,6 +34,8 @@ export interface DeskScene {
   readonly desk: Object3D;
   /** 둘레 방 (벽·창·커튼). `update`로 커튼이 바람에 흔들린다 */
   readonly room: DeskRoom;
+  /** 천장 가운데 등 (`ceilingLight.ts`). 방 무리 안에 있고, 빛은 보기 쪽이 화면 빛 자리에 넣는다 */
+  readonly ceilingLight: CeilingLight;
   readonly clock: DeskClock;
   /** 배치 파일로 만든 책상 소품 */
   readonly deskObjects: readonly SpawnedObject<DeskObject>[];
@@ -78,6 +81,9 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   const room = createDeskRoom();
   desk.position.z = room.group.position.z = floorZ - 0.001;
   root.add(desk, room.group);
+  // 천장 등 (2026-12-13 사용자 요청: 천장에서 비추는 조명). 방 천장 가운데에 붙는다
+  const ceilingLight = createCeilingLight();
+  room.group.add(ceilingLight.group);
 
   // 책상 소품: 배치 파일 `layout.json`의 차례대로 만든다 (`lib/sceneObjects`, 종류는 `deskObjects.ts`). 자리는 튜닝 `objects` 값이다.
   // - 게임기 (2026-12-10 사용자 요청으로 옮길 수 있게): 디스크 무더기 받침이 게임기를 따라간다.
@@ -200,6 +206,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     floorZ,
     desk,
     room,
+    ceilingLight,
     clock,
     deskObjects,
     kinds,
