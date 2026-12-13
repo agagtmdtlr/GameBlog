@@ -3,14 +3,15 @@ import type { Bounds, EditableObject } from '../../../../lib/editable';
 import type { PickTarget } from '../../../../lib/editable/graphics/pixelPicker';
 import { editableObjects, followTuning, spawnLayout, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
-import { DESK_LAYOUT, deskSpace, roomSpace, wallSpace } from '../deskLayout';
+import { DESK_LAYOUT, deskSpace, roomSpace, wallSpace, windowWallSpace } from '../deskLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
 import type { DeskClock } from './deskClock';
 import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from './deskObjects';
 import { createHandheldModel, type HandheldModel } from './handheldModel';
 import { createStudentDesk } from './studentDesk';
 import { createDeskRoom, type DeskRoom } from './deskRoom';
-import { ROOM } from './windowLight';
+import { windowWallBasis } from './deskPlacement';
+import { ROOM, WINDOW } from './windowLight';
 
 export interface DeskSceneOptions {
   /** 액정 그림 */
@@ -97,6 +98,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 스마트폰 (2026-12-13 사용자 요청): 머그잔 옆에 화면이 보이게 눕혔다. 잠금 화면에 기기 시각·날짜가 나온다 (시계와 함께 읽는다).
   // - 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤 벽에 반지의 제왕·슈퍼맨): 뒤 벽(놓이는 곳 wall)에 붙인 팬아트. 실제 포스터 그림은 쓰지 않는다.
   // - 필기도구 (2026-12-13 사용자 요청): 창가 왼쪽 빈자리에 연필꽂이(연필·펜을 꽂음), 눕혀 둔 연필, 지우개. 팔레트 재질 하나라 소품마다 그리기 하나.
+  // - 세계 지도 포스터 (2026-12-13 사용자 요청): 창문 아래 벽, 책상 앞쪽에 테이프로 붙였다. 창 벽(놓이는 곳 windowWall)에 놓인 첫 소품이다.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
   const boundsOf = createBounds();
@@ -136,14 +138,17 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   refreshBody();
 
   // 책상 소품의 기준 자리는 튜닝 `objects`(배치 파일)에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
-  // 의자는 방 바닥에 놓인다 (놓이는 곳 room, 판 좌표 z = 0이 장판 윗면). 포스터는 뒤 벽에 붙는다 (놓이는 곳 wall).
+  // 의자는 방 바닥에 놓인다 (놓이는 곳 room, 판 좌표 z = 0이 장판 윗면). 영화 포스터는 뒤 벽(놓이는 곳 wall), 세계 지도 포스터는 창 벽(놓이는 곳 windowWall, 벽 안쪽 면의 책상 윗면 높이가 원점)에 붙는다.
   const deskFrame = new Matrix4();
   const floorLift = new Matrix4().makeTranslation(0, 0, floorZ);
   const roomFrame = new Matrix4();
   const roomLift = new Matrix4().makeTranslation(0, 0, floorZ + ROOM.floor);
-  // 포스터는 뒤 벽에 붙는다 (놓이는 곳 wall): 벽 바탕은 (0, ROOM.back, floorZ)로 옮기고 x축으로 90° 세운 판이다 (`deskObjects.ts`의 `placeOnWall`과 같은 셈)
+  // 영화 포스터는 뒤 벽에 붙는다 (놓이는 곳 wall): 벽 바탕은 (0, ROOM.back, floorZ)로 옮기고 x축으로 90° 세운 판이다 (`deskObjects.ts`의 `placeOnWall`과 같은 셈)
   const wallFrame = new Matrix4();
   const wallLift = new Matrix4().makeTranslation(0, ROOM.back, floorZ).multiply(new Matrix4().makeRotationX(Math.PI / 2));
+  // 세계 지도 포스터는 창 벽에 붙는다 (놓이는 곳 windowWall, `deskPlacement.ts`의 `windowWallBasis`·`placeOnWindowWall`과 같은 셈)
+  const windowWallFrame = new Matrix4();
+  const windowWallLift = new Matrix4().makeTranslation(0, 0, floorZ).multiply(windowWallBasis(WINDOW.wallX));
   const deskSpaces = {
     desk: deskSpace(() => {
       root.updateWorldMatrix(true, false);
@@ -156,6 +161,10 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     wall: wallSpace(() => {
       root.updateWorldMatrix(true, false);
       return wallFrame.multiplyMatrices(root.matrixWorld, wallLift).elements;
+    }),
+    windowWall: windowWallSpace(() => {
+      root.updateWorldMatrix(true, false);
+      return windowWallFrame.multiplyMatrices(root.matrixWorld, windowWallLift).elements;
     }),
   };
   const editables: EditableObject[] = [
