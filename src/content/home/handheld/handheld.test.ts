@@ -7,7 +7,7 @@ import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLay
 import LAYOUT_DATA from './layout.json';
 import { readLayout } from '../../../lib/sceneObjects';
 import { DESK_EDGES } from './graphics/studentDesk';
-import { ROOM } from './graphics/windowLight';
+import { ROOM, WINDOW } from './graphics/windowLight';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
 
 describe('게임기 파츠 배치', () => {
@@ -165,6 +165,63 @@ describe('책상 위 커피 머그잔', () => {
     expect(fromHandle).toBeGreaterThan(0.15);
     expect(MUG.print.z).toBeGreaterThan(0.25);
     expect(MUG.print.z).toBeLessThan(0.75);
+  });
+});
+
+describe('책상 위 필기도구', () => {
+  it('연필꽂이 안 막대는 입술 아래에서 컵 벽 안에 있고, 연필은 입술 위로 나온다', async () => {
+    const { STATIONERY, CUP_ITEMS, cupItemAxis, cupOuter, pencilCupGeometry, stickLength } = await import('./graphics/deskStationery');
+    const { height, wall, base } = STATIONERY.cup;
+    // 막대 축은 바닥에서 입술 높이까지 안 벽 안쪽을 지난다 (막대 반지름만큼 띄움)
+    for (const item of CUP_ITEMS) {
+      const { base: start, direction } = cupItemAxis(item);
+      expect(start.z).toBeCloseTo(base, 6);
+      expect(direction.z).toBeGreaterThan(Math.cos(0.4));
+      for (let t = 0; t <= 1; t += 0.05) {
+        const p = start.clone().addScaledVector(direction, ((height - base) / direction.z) * t);
+        expect(Math.hypot(p.x, p.y) + 0.042).toBeLessThanOrEqual(cupOuter(p.z) - wall + 1e-6);
+      }
+      expect(stickLength(item.kind)).toBeGreaterThan((height - base) / direction.z + 0.3);
+    }
+    // 입술 아래에서는 어떤 점도 컵 바깥 벽 밖으로 나오지 않고, 바닥 밑으로 내려가지 않는다
+    const geometry = pencilCupGeometry();
+    const position = geometry.attributes.position;
+    let top = 0;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      expect(z).toBeGreaterThan(-1e-6);
+      if (z < height - 0.02) expect(Math.hypot(x, y)).toBeLessThanOrEqual(cupOuter(z) + 1e-4);
+      top = Math.max(top, z);
+    }
+    expect(top).toBeGreaterThan(height + 0.5);
+    geometry.dispose();
+  });
+
+  it('막대 길이는 연필·볼펜 치수와 같고 팔레트 칸은 서로 다른 uv다', async () => {
+    const { STATIONERY, stickLength, swatchUv } = await import('./graphics/deskStationery');
+    expect(stickLength('pencil')).toBeCloseTo(STATIONERY.pencil.length, 6);
+    expect(stickLength('redBlue')).toBeCloseTo(STATIONERY.pencil.length, 6);
+    expect(stickLength('pen')).toBeCloseTo(STATIONERY.pen.length, 6);
+    const uvs = (['yellow', 'wood', 'lead', 'ferrule', 'cupGlaze', 'cupCream', 'rubber', 'sleeve'] as const).map((s) => swatchUv(s).join());
+    expect(new Set(uvs).size).toBe(uvs.length);
+    for (const uv of uvs.map((u) => u.split(',').map(Number))) for (const c of uv) expect(c > 0 && c < 1).toBe(true);
+  });
+
+  it('눕힌 연필과 지우개는 책상(z 0)에 닿고, 연필은 육각 면 하나로 눕는다', async () => {
+    const { STATIONERY, loosePencilGeometry, eraserGeometry } = await import('./graphics/deskStationery');
+    const pencil = loosePencilGeometry();
+    pencil.computeBoundingBox();
+    const box = pencil.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 6);
+    expect(box.max.x - box.min.x).toBeCloseTo(STATIONERY.loosePencil, 4);
+    // 면으로 누우면 높이가 맞변 거리(√3 r)이고, 꼭짓점으로 서면 2r이다
+    expect(box.max.z).toBeLessThan(STATIONERY.pencil.radius * 1.85);
+    pencil.dispose();
+    const eraser = eraserGeometry();
+    eraser.computeBoundingBox();
+    expect(eraser.boundingBox!.min.z).toBeCloseTo(0, 6);
+    expect(eraser.boundingBox!.max.x).toBeCloseTo(STATIONERY.eraser.width / 2, 4);
+    eraser.dispose();
   });
 });
 
@@ -388,23 +445,80 @@ describe('메인 페이지 튜닝', () => {
   });
 });
 
+describe('창문 아래 세계 지도 포스터', () => {
+  it('종이는 네 모서리가 벽에 거의 붙고 가운데만 조금 뜬다', async () => {
+    const { WORLD_MAP_POSTER: POSTER, worldMapGeometry, worldMapLift } = await import('./graphics/deskWorldMap');
+    expect(worldMapLift(0, 0)).toBeCloseTo(POSTER.gap, 6);
+    expect(worldMapLift(1, 1)).toBeCloseTo(POSTER.gap, 6);
+    expect(worldMapLift(0.5, 0.5)).toBeCloseTo(POSTER.gap + POSTER.bulge, 6);
+    const geometry = worldMapGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.max.x - box.min.x).toBeCloseTo(POSTER.width, 5);
+    expect(box.max.y - box.min.y).toBeCloseTo(POSTER.height, 5);
+    expect(box.min.z).toBeGreaterThan(0);
+    geometry.dispose();
+  });
+
+  it('창문 아래 벽, 커튼 끝단 아래·바닥 위에 있고 책상 앞쪽이라 책상에 묻히지 않는다', async () => {
+    const { WORLD_MAP_POSTER: POSTER } = await import('./graphics/deskWorldMap');
+    const poster = DESK_LAYOUT.objects.find((o) => o.kind === 'worldMap');
+    expect(poster).toBeDefined();
+    const [x, y, turn, scale] = poster!.spot;
+    // 기울인 종이의 네 모서리 (벽 x = 판 y, 벽 y = 판 z)
+    const corners = [-1, 1].flatMap((sx) => [-1, 1].map((sy) => [(sx * POSTER.width) / 2, (sy * POSTER.height) / 2]));
+    for (const [cx, cy] of corners) {
+      const wallX = x + (cx * Math.cos(turn) - cy * Math.sin(turn)) * scale;
+      const wallY = y + (cx * Math.sin(turn) + cy * Math.cos(turn)) * scale;
+      expect(wallY).toBeLessThan(WINDOW.curtain.hemZ);
+      expect(wallY).toBeGreaterThan(ROOM.floor);
+      expect(wallX).toBeGreaterThan(ROOM.front);
+      expect(wallX).toBeLessThan(DESK_EDGES.front);
+    }
+  });
+
+  it('지도: 도시 핀은 땅 위, 태평양 한가운데는 바다, 카스피해는 땅이 아니다', async () => {
+    const { LAND, MAP, PINS, mapY, millerY, onLand, wrappedMapX } = await import('./graphics/worldMap');
+    for (const pin of PINS) {
+      expect(onLand(pin.at), pin.name).toBe(true);
+      expect(wrappedMapX(pin.at[0])).toBeGreaterThanOrEqual(0);
+      expect(wrappedMapX(pin.at[0])).toBeLessThan(1);
+      expect(mapY(pin.at[1])).toBeGreaterThan(0);
+      expect(mapY(pin.at[1])).toBeLessThan(1);
+    }
+    expect(onLand([20, 0])).toBe(true);
+    expect(onLand([-150, 0])).toBe(false);
+    expect(onLand([-30, 30])).toBe(false);
+    expect(onLand([51, 42])).toBe(false);
+    // 모든 땅은 지도 띠(위도 범위) 안에 보이는 점이 있다 (그린란드 북쪽 끝처럼 띠 밖은 잘린다)
+    for (const shape of LAND) {
+      expect(shape.points.length, shape.name).toBeGreaterThanOrEqual(3);
+      expect(shape.points.some(([, lat]) => lat >= MAP.latitude[0] && lat <= MAP.latitude[1]), shape.name).toBe(true);
+    }
+    expect(millerY(60)).toBeGreaterThan(millerY(30));
+    expect(millerY(-30)).toBeCloseTo(-millerY(30), 6);
+  });
+});
+
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
-  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 포스터는 뒤 벽에 놓인다', () => {
+  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터는 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'phone', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
       expect(spot.every(Number.isFinite), id).toBe(true);
-      // 바닥에 놓이는 종류는 의자·선풍기이고, 방 벽 안에 둔다. 벽에 붙는 종류(포스터)는 뒤 벽의 좌우·바닥~천장 안에 둔다 (y는 책상 윗면에서 잰 높이)
-      expect(space, id).toBe(kind === 'chair' || kind === 'fan' ? 'room' : WALL_KINDS.includes(kind as DeskKind) ? 'wall' : 'desk');
+      // 바닥에 놓이는 종류는 의자·선풍기이고, 방 벽 안에 둔다. 벽에 붙는 종류(영화 포스터)는 뒤 벽의, 세계 지도 포스터는 창 벽(벽 x = 판 y)의 좌우·바닥~천장 안에 둔다 (y는 책상 윗면에서 잰 높이)
+      expect(space, id).toBe(kind === 'chair' || kind === 'fan' ? 'room' : WALL_KINDS.includes(kind as DeskKind) ? 'wall' : kind === 'worldMap' ? 'windowWall' : 'desk');
       const edges =
         space === 'room'
           ? { left: ROOM.left, right: ROOM.right, front: ROOM.front, back: ROOM.back }
           : space === 'wall'
             ? { left: ROOM.left, right: ROOM.right, front: ROOM.floor, back: ROOM.ceiling }
+            : space === 'windowWall'
+              ? { left: ROOM.front, right: ROOM.back, front: ROOM.floor, back: ROOM.ceiling }
             : DESK_EDGES;
       expect(x, id).toBeGreaterThan(edges.left);
       expect(x, id).toBeLessThan(edges.right);

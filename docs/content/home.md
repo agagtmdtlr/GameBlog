@@ -5,7 +5,7 @@
 - **기준:** main `bf595aa` (2026-12-13)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
 
-보기는 해 질 녘 방(벽으로 감싸고 왼쪽 벽에 창) 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md))이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 수치는 코드 상수와 튜닝이 기준이다.
+보기는 해 질 녘 방(벽으로 감싸고 왼쪽 벽에 창) 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md))이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 벽에는 포스터를 붙였다([home/posters.md](home/posters.md)). 수치는 코드 상수와 튜닝이 기준이다.
 
 ## 흐름
 
@@ -33,13 +33,13 @@
 | `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
 | `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 three.js 없이) |
-| `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`, 뒤 벽 `wall`) ([sceneObjects.md](../lib/sceneObjects.md)) |
+| `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`, 뒤 벽 `wall`, 창 벽 `windowWall`) ([sceneObjects.md](../lib/sceneObjects.md)) |
 | `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `post`와 패스 값 |
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
 | `handheld/graphics/deskRoom.ts`, `deskWindow.ts`, `deskCurtain.ts`, `curtainCloth.ts`, `duskRoom.ts`, `windowLight.ts`, `screenLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽·창밖 하늘), 미닫이 창, 커튼 자락, 커튼 천 시뮬레이션, 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림, 모니터 화면 빛, 그림자 깊이 그림, 먼지, 스크린 패스 |
-| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md)) |
+| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [posters.md](home/posters.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
 
@@ -129,5 +129,5 @@
 ## 남은 일
 
 - 둘레 반사띠 방향은 아직 게임기 둘레 기준이다. 빛줄기 상자(`LIGHT_SHAFT_BOX`)는 창 벽에서 뒤 벽까지 덮는다.
-- 방 바닥 자리(`space: "room"`)는 의자와, 뒤 벽 자리(`space: "wall"`)는 영화 포스터와 함께 생겼다 (2026-12-13, [home/desk.md](home/desk.md) "학생 회전의자"·"영화 포스터"). 왼쪽 창 벽·오른쪽 벽에 거는 자리는 아직 없다.
+- 방 바닥 자리(`space: "room"`)는 의자와, 뒤 벽 자리(`space: "wall"`)는 영화 포스터와, 창 벽 자리(`space: "windowWall"`)는 세계 지도 포스터와 함께 생겼다 (2026-12-13, [home/desk.md](home/desk.md) "학생 회전의자", [home/posters.md](home/posters.md)). 오른쪽 벽·앞 벽에 거는 자리는 아직 없다.
 - `screenPasses.ts`·`handheldView.ts`의 피사계 심도 주석은 아직 "액정·게임기 몸체"라고 적혀 있다 (실제 초점은 모니터).
