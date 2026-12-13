@@ -15,7 +15,7 @@
 | 기능 | 키워드 | 문서 |
 |---|---|---|
 | 개발·편집·배포 환경 | 포트 25173·25174·25180·4173, `npm run edit`·`layout` 메뉴, 원래 폴더와 워크트리, 배포 사이트 | [dev/environments.md](dev/environments.md) |
-| 로컬 병합 대기열 | `task:*`, 스킬 `/land`, 랜딩 에이전트, 미리 보기 자리, 훅, 세션별 기록 | [dev/workflow.md](dev/workflow.md) |
+| 로컬 병합 대기열 | `task:*`, 스킬 `/land`, 랜딩 에이전트·진행·병목(`task:watch`·`report`), 미리 보기 자리, 훅, 세션별 기록 | [dev/workflow.md](dev/workflow.md) |
 | 클라우드 세션 | `CLAUDE_CODE_REMOTE`, `claude/` 브랜치, PR 검사·자동 병합(`pr.yml`), 스킬 `/pr` | [dev/cloud.md](dev/cloud.md) |
 
 ## 엔진과 공용 모듈
