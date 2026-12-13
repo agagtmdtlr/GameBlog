@@ -22,12 +22,12 @@ drawTitleCard(canvas, { title, subtitle, titleFont, subtitleFont })  ─ 2048 ×
 
 | 콘텐츠 | 제목 · 부제 | 글꼴 리소스 | 자리 |
 |---|---|---|---|
-| 메인 페이지 | 블로그 제목(`contents.json` `title`) · `stay a while` | `fonts/ultra`, `fonts/caveat-semibold` | 글·글꼴 `content/home/titleCardStyle.ts`, 장면 `handheld/graphics/titleCardImage.ts`, 로딩 화면 `bootCover.ts`(같은 그림을 DOM 캔버스로, 같은 자리에), 가림 그림 `handheld/graphics/titleMask.ts`(모니터 위 태엽 로봇) ([content/home.md](../content/home.md)) |
+| 메인 페이지 | 블로그 제목(`contents.json` `title`) · `stay a while` | `fonts/ultra-regular`, `fonts/caveat-semibold` | 글·글꼴 `content/home/titleCardStyle.ts`, 장면 `handheld/graphics/titleCardImage.ts`, 로딩 화면 `bootCover.ts`(같은 그림을 DOM 캔버스로, 같은 자리에), 가림 그림 `handheld/graphics/titleMask.ts`(모니터 위 태엽 로봇) ([content/home.md](../content/home.md)) |
 
 ## 글꼴
 
 - 글꼴은 리소스(`woff2`, 종류 `font`)로 R2에 둔다 ([tools/assets.md](../tools/assets.md)). 라이선스 표시는 `content/home/credits.ts`.
-- 메인 페이지 제목 글꼴은 Ultra(Apache 2.0)를 대문자로 그린다 (2026-12-13 사용자 선택, 레트로 블록 글자 참고 그림). 빌더 `fonts/ultra`(`tools/fonts/build_ultra.py`)가 Google Fonts 저장소에서 받아 해시를 확인하고 영문(U+0020~007E)만 남긴다. 부제 Caveat는 OFL 1.1 가변 글꼴을 fontTools로 굳히고(`wght=600`) 영문만 남겼다. 한글이나 다른 글자를 쓰려면 다시 만든다. 그 전 제목 글꼴은 Fraunces(`fonts/fraunces-soft-black`, 목록에서 뺐다)였다.
+- 메인 페이지 글꼴은 Google Fonts 저장소의 글꼴을 fontTools로 영문(U+0020~007E)만 남겼다: 제목 Ultra Regular(Apache 2.0, 2026-12-13 사용자 요청으로 Fraunces에서 바꿈), 부제 Caveat(OFL 1.1, 가변 축 `wght=600`으로 굳힘). 한글이나 다른 글자를 쓰려면 다시 만든다. 제목은 대문자로 그린다 (`titleUppercase`, 2026-12-13 사용자 선택, 레트로 블록 글자 참고 그림).
 - 캔버스는 CSS `font-variation-settings`를 못 쓰므로 가변 축은 파일에서 굳힌다.
 
 ## 함정·한계

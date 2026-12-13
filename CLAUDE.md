@@ -10,11 +10,11 @@ three.js로 그래픽스 작업을 플레이하는 공간으로 보여 주는 �
 
 세션이 어디서 도는지에 따라 길이 둘이다. 어느 쪽이든 세션은 main에 직접 push하지 않는다 (훅이 막는다).
 
-**로컬 세션** (사용자 PC): 병합 대기열 도구(`npm run task:*`)로만 작업한다 ([docs/dev/workflow.md](docs/dev/workflow.md)).
+**로컬 세션** (사용자 PC): 작업 도구(`npm run task:*`)로 워크트리에서 일하고 PR로 반영한다 ([docs/dev/workflow.md](docs/dev/workflow.md)).
 
 1. 원래 폴더에서 `npm run task:start -- <feature|fix|docs>/<주제>`. 이후 모든 일은 `../GameBlog-wt/<주제>`에서 한다.
 2. 화면을 볼 때는 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}`. "N번째"로 끝나면 조금 뒤 다시. 끝나면 `preview_stop`.
-3. 다 했으면 스킬 [`/land`](.claude/skills/land/SKILL.md)로 마무리한다 (`npm run task:enqueue`를 백그라운드로 돌리고 결과까지 기다린다). `conflict`·`check-failed`면 워크트리에서 고쳐 다시 넣는다. `task:start`·`task:status`가 최근 배포 실패를 알리면 사용자에게 알린다.
+3. 다 했으면 스킬 [`/land`](.claude/skills/land/SKILL.md)로 마무리한다 (`npm run task:pr`을 백그라운드로 돌린다: 로컬 검사 → push → PR → CI가 main과 합쳐 검사·병합 → 정리). `check-failed`면 워크트리에서 고쳐 다시 친다. GitHub을 쓸 수 없을 때만 예비 길 `npm run task:enqueue`(랜딩 에이전트). `task:start`·`task:status`가 최근 배포 실패를 알리면 사용자에게 알린다.
 
 사용자는 셰이더 편집기·배치 조정 앱으로 원래 폴더에서 값 파일(`tuning.json`·`layout.json`)을 저장하고 편집기의 "main에 반영"으로 바로 넣는다 (M22). 원래 폴더에 보이는 그 변경(`task:status`의 "편집기 반영 대기")은 사용자 것이니 건드리지 않는다.
 
@@ -26,6 +26,7 @@ three.js로 그래픽스 작업을 플레이하는 공간으로 보여 주는 �
 - 바꾼 곳의 테스트(`npm run test:only <이름>`, 여러 곳이면 `npm test`)와 `npm run build`를 통과시킨다.
 - README에는 씬·콘텐츠 묘사를 넣지 않는다 ([docs/rules.md](docs/rules.md) "문서").
 - 도구가 "사용자에게 알린다"며 멈추면 손대지 말고 사용자에게 알린다.
+- 여러 세션이 함께 일할 때: 워크트리는 `task:*` 도구로만 만들고 지우고, 핫스팟(문서 색인·`contents.json`·handheld·값 파일)은 정한 쓰는 법을 따르고, 병합은 끝나는 대로 도구에 맡긴다 ([docs/rules.md](docs/rules.md) "병렬 작업").
 
 ## 콘텐츠·리소스
 

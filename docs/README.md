@@ -7,7 +7,7 @@
 | 문서 | 내용 |
 |---|---|
 | [overview.md](overview.md) | 컨셉, 기술, 명령, 폴더 지도, 테스트 프로젝트, 공용 한계 |
-| [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, three.js, 공용 셰이더, 캐릭터, 리소스, 완료 조건 |
+| [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, three.js, 공용 셰이더, 캐릭터, 리소스, 병렬 작업, 완료 조건 |
 | [plans/assetGuard.md](plans/assetGuard.md) | 진행 중 계획: 리소스 git 유입 막기 (결정 G1~G5 대기) |
 
 ## 개발 흐름
@@ -15,7 +15,7 @@
 | 기능 | 키워드 | 문서 |
 |---|---|---|
 | 개발·편집·배포 환경 | 포트 25173·25174·25180·4173, `npm run edit`·`layout` 메뉴, 원래 폴더와 워크트리, 배포 사이트 | [dev/environments.md](dev/environments.md) |
-| 로컬 병합 대기열 | `task:*`, 스킬 `/land`, 랜딩 에이전트, 미리 보기 자리, 훅, 세션별 기록 | [dev/workflow.md](dev/workflow.md) |
+| 로컬 작업 흐름 | `task:*`, `task:pr`·`pr.yml`, 스킬 `/land`, 랜딩 에이전트·진행(`task:watch`·`report`), 미리 보기 자리, 훅 | [dev/workflow.md](dev/workflow.md) |
 | 클라우드 세션 | `CLAUDE_CODE_REMOTE`, `claude/` 브랜치, PR 검사·자동 병합(`pr.yml`), 스킬 `/pr` | [dev/cloud.md](dev/cloud.md) |
 
 ## 엔진과 공용 모듈
@@ -52,6 +52,8 @@
 | 바람 부는 초원 | `content/meadow/`, 잔디·바람, 비·번개, 하늘 텔레비전(`lib/tv`), 거인, 캠코더 화면 | [content/meadow.md](content/meadow.md) |
 | 구체 들판 | `content/spheres/`, `?content=holo`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
 | Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라 | [content/sponza.md](content/sponza.md) |
+| 초원의 기차 | `content/train/`, `?content=train`, 고정 카메라, 상자 기차, 언덕 지형 | [content/train.md](content/train.md) |
+| 거인의 손 | `content/giant-hand/`, 큐브 배치, 원화 구도, 고정 카메라, 원화 픽셀 좌표 | [content/giantHand.md](content/giantHand.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 되살리기 | [content/removed.md](content/removed.md) |
 
 ## 결정 번호

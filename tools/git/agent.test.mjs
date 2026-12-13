@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAIN_MOVED_TRIES, additionsOnly, enqueueTask, landLogLine } from './agent.mjs';
 import { pendingRuns, runLogFile } from './runLog.mjs';
+import { listProgress } from './progress.mjs';
 import { LAND_QUEUE, readQueue, readResult, stateDir, tryLock } from './state.mjs';
 import { checkTask, dropTask, startTask, syncTask } from './task.mjs';
 
@@ -34,7 +35,8 @@ let runnerStatus;
 const enqueue = (cwd, extra = {}) =>
   enqueueTask({
     cwd,
-    runner: (args, where) => (runs.push({ args, cwd: where }), runnerStatus(args)),
+    // 테스트·빌드가 도는 그때 적힌 랜딩 진행 (M27)
+    runner: (args, where) => (runs.push({ args, cwd: where, progress: listProgress(stateDir(where)).map(({ branch, phase, step, detail }) => ({ branch, phase, step, detail })) }), runnerStatus(args)),
     folders,
     assetsPending: () => [],
     checkPort: async () => false,
@@ -116,6 +118,13 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     // gitflow를 안 돌리면 테스트는 병렬로, 문서만 바꾼 브랜치는 빌드를 건너뛴다.
     // b는 main(a)과 부딪혀 미리 check를 건너뛰고, 에이전트가 문서를 풀어 합친 꼴로 돌린다 (M24)
     expect(runs.map((run) => run.args)).toEqual([['run', 'test:only', 'shared'], ['run', 'test:only', 'snake'], ['run', 'build']]);
+    // 지금 단계가 적힌다: a는 미리 check, b는 에이전트의 check. 끝나면 지운다
+    expect(runs.map((run) => run.progress)).toEqual([
+      [{ branch: 'docs/index-a', phase: 'precheck', step: 'tests', detail: 'npm run test:only shared' }],
+      [{ branch: 'feature/snake-b', phase: 'agent', step: 'check', detail: 'tests: npm run test:only snake' }],
+      [{ branch: 'feature/snake-b', phase: 'agent', step: 'check', detail: 'build: npm run build' }],
+    ]);
+    expect(listProgress(stateDir(mainRoot))).toEqual([]);
     expect(existsSync(a) || existsSync(b)).toBe(false);
     expect(git(['rev-parse', 'main'])).toBe(git(['rev-parse', 'origin/main']));
   });

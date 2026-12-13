@@ -11,7 +11,7 @@
 그래픽스 작업을 글이 아니라 직접 플레이하는 공간으로 보여 주는 개인 사이트다 ([rules.md](rules.md)의 "컨셉").
 
 - **메인 페이지:** 책상 위 휴대용 게임기와 CRT 모니터에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
-- **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
+- **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)), 초원에 멈춘 기차를 내려다보는 배치 단계 씬([content/train.md](content/train.md)), 원화 구도를 큐브로 잡는 거인의 손([content/giantHand.md](content/giantHand.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
 - **새 콘텐츠:** 씬이든 게임이든 실행 틀 위의 콘텐츠 하나로 더한다 ([engine/architecture.md](engine/architecture.md)).
 - **지원 환경:** PC 브라우저 전용, 키보드·마우스 (2026-12-12 사용자 결정. 휴대폰·태블릿은 지원하지 않고 확인하지 않는다, [engine/input.md](engine/input.md)). WebGL2가 없으면 안내 화면.
 
@@ -49,13 +49,13 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 |---|---|
 | `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다(없으면 메인 페이지). 개발 서버에서는 편집기를 붙인다 |
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
-| `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`. 등록부 `index.ts` |
+| `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`, `train/`, `giant-hand/`. 등록부 `index.ts` |
 | `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `profiler/`, `culling/`, `assets/`, `save/`, `storage/`, `ransomText/`, `character/`, `camera/`, `physics/`, `math/`, `tv/`, `linkMap/`, `contentFrame/` |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/`, `layout.html` | 배치 조정 앱, 개발 전용 ([tools/layoutApp.md](tools/layoutApp.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅), `dev/`(edit·layout 메뉴, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/`, `fonts/`(글꼴 빌더) |
+| `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅), `dev/`(edit·layout 메뉴, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/` |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr` ([dev/workflow.md](dev/workflow.md), [dev/cloud.md](dev/cloud.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |
 
@@ -65,7 +65,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
-| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `sponza`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
+| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `sponza`, `train`, `giant-hand`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | `shared` | 콘텐츠·`layers`·`repo`·`gitflow`를 뺀 나머지: `runtime/`, `lib/`, `editor/`, `layout/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `gitflow` | `tools/git/**/*.test.mjs` (임시 저장소에서 git을 많이 돌려 느리다) | `npm run test:only gitflow` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |

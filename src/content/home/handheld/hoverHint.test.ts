@@ -38,6 +38,7 @@ describe('hintFor', () => {
       ...CONTROLS.map((control): HintTarget => ({ kind: 'monitor', control, side: true })),
       { kind: 'key' },
       { kind: 'mouse' },
+      { kind: 'robot' },
       { kind: 'speaker' },
     ];
     for (const target of all)

@@ -47,13 +47,6 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python', 'tools/blender/crtMonitor.py', '--', '--out', out]],
   },
-  // 메인 페이지 제목 카드 글꼴: Ultra를 받아 영문만 남긴 woff2 (docs/lib/titleCard.md)
-  'fonts/ultra': {
-    inputs: ['tools/fonts/build_ultra.py'],
-    sources: [],
-    ext: 'woff2',
-    command: (out) => [python(), ['-I', 'tools/fonts/build_ultra.py', out]],
-  },
   // Sponza 씬 모델: Khronos glTF Sponza 폴더 묶음(zip)의 그림을 줄여 GLB 하나로 (docs/content/sponza.md)
   'sponza/model': {
     inputs: ['tools/sponza/pack_sponza.py'],

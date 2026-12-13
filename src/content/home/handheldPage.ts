@@ -9,6 +9,7 @@ import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
+import { createClickSounds } from './clickSounds';
 import { createLofiMusic } from './music';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
@@ -173,6 +174,8 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   music.onChange(showMusic);
   controls.music.setAttribute('aria-pressed', String(music.on));
   stage.append(a11y);
+  // 책상 위 키보드 키·마우스·게임기·모니터 버튼의 효과음 (2026-12-13 사용자 요청, `clickSounds.ts`)
+  const clickSounds = createClickSounds();
 
   // PC 화면 전용 (2026-12-12 사용자 결정): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 화면은 둘레를 어둡게 둔다.
   const frameBox = document.createElement('div');
@@ -524,6 +527,12 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         onSpeaker: () => {
           if (!booting && !suspended) music.toggle();
         },
+        onRobot: () => {
+          if (!booting && !suspended) clickSounds.playRobot();
+        },
+        onDeskClick: (kind, down) => {
+          if (!booting && !suspended) clickSounds.play(kind, down);
+        },
       });
       view.lcdChanged();
       showMusic();
@@ -595,6 +604,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     view = null;
     pauseVideos();
     music.dispose();
+    clickSounds.dispose();
   };
 
   const update = (now: number) => {

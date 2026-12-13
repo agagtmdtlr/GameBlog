@@ -33,14 +33,15 @@
 | `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
 | `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 three.js 없이) |
-| `music.ts` | 배경 음악: 스피커로 켜고 끄기, 서서히 키우기·줄이기, 반복 잇기 (아래 "음악") |
+| `music.ts` | 배경 음악: 스피커로 켜고 끄기, 서서히 키우기·줄이기, 반복 잇기 ([home/sound.md](home/sound.md)) |
+| `clickSounds.ts` | 책상 키보드 키·마우스·게임기·모니터 버튼의 효과음 ([home/sound.md](home/sound.md)) |
 | `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`, 뒤 벽 `wall`, 창 벽 `windowWall`) ([sceneObjects.md](../lib/sceneObjects.md)) |
 | `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `screenLight`, `post`와 패스 값 |
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
 | `handheld/graphics/deskRoom.ts`, `outsideView.ts`, `deskWindow.ts`, `deskCurtain.ts`, `curtainCloth.ts`, `curtainWeave.ts`, `duskRoom.ts`, `windowLight.ts`, `screenLight.ts`, `ceilingLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락, 커튼 천 시뮬레이션, 커튼 면 결, 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림, 모니터 화면 빛, 천장 등([ceilingLight.md](home/ceilingLight.md)), 그림자 깊이 그림, 먼지, 스크린 패스 |
-| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md)) |
+| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
 
@@ -92,15 +93,9 @@
 - **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, lightShafts, titleCard, retro, filmLook]`, [screenPass.md](../lib/screenPass.md)). 끝 둘은 레트로 느낌(2026-12-13 사용자 요청)이고 `?retro=off`면 뺀다. 피사계 심도는 2026-12-12에 사용자 요청으로 뺐다. 편집기에서 순서에 `depthOfField`를 다시 넣으면 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 두며, 시계 숫자 창은 늘 선명하다(`keepSharp`).
 - **먼지:** 4000알이 빛줄기 안에서만 반짝인다. 상자는 화면 크기가 바뀔 때 `fit`이 메인 카메라 시야 중 초점(모니터) 깊이 구간을 덮게 맞춘다 (2026-12-12). 움직임 줄이기가 아니면 늘 다시 그린다.
 
-## 음악
+## 소리
 
-`music.ts` (2026-12-13 사용자 요청·결정). 책상 스피커(`speakerLeft`·`speakerRight`, 몸체·그릴·손잡이)나 책상 왼쪽 창가의 나무 라디오(`radio`, 몸통·그릴·눈금판·손잡이, [radio.md](home/radio.md))를 누르면 Lofi 곡을 틀고 끈다. 보이지 않는 버튼 "배경 음악"(`aria-pressed`)도 같다.
-
-- **곡:** 리소스 `handheld/lofi` = OpenGameArt "Chill lofi inspired"(omfgdude, CC0)의 `ChillLofiR.mp3`(약 2분 3초, 2.7MB). `credits.ts`에 출처가 있다. 처음 켤 때만 받는다.
-- **재생:** `<audio>` 둘을 Web Audio `GainNode`에 물린다. 켜고 끌 때 `FADE_S`(1.2초)에 걸쳐 `MUSIC_VOLUME`(0.35)까지 키우거나 줄이고, 다 줄면 멈춘다. 반복용 곡이 아니라 끝나기 `CROSSFADE_S`(4초) 전에 다른 판을 처음부터 틀어 겹쳐 잇는다. R2에서 받으므로 `crossOrigin`을 건다 (안 걸면 소리가 0이 된다).
-- **멈춤:** 콘텐츠 틀이 덮으면(`suspend`) 줄여 멈추고 돌아오면 이어 튼다. 탭이 가려져도 같다.
-- **처음:** 조용히 연다. 켠 상태는 `localStorage`(`gameblog.music`)에 남고, 다음에 오면 첫 누르기·키 입력에 튼다 (브라우저가 누르기 전 소리를 막는다). 그 누르기가 스피커·라디오면 끄지 않고 튼다.
-- **보이는 것:** 켜면 음량 손잡이가 시계 방향으로 `SPEAKER.knobTurn.on`(1.3rad)만큼 스프링으로 돈다. 표시등은 늘 켜 두어 꺼진 모습이 예전과 같다 (미리 보기 다시 찍지 않음). 라디오는 눈금판에 불이 들어오고 바늘이 방송을 맞춘다 ([radio.md](home/radio.md) "움직임").
+배경 음악(스피커·라디오)과 책상 키보드·마우스·게임기·모니터 버튼 효과음은 [home/sound.md](home/sound.md).
 
 ## 카메라
 

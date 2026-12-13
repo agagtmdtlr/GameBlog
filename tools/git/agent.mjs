@@ -22,7 +22,12 @@ import {
   readCheck, touchLock, tryGit, tryLock, worktreesHome, writeCheck, writeResult,
 } from './state.mjs';
 import { keepRun, pendingRuns, runEntry, runRecorder } from './runLog.mjs';
+import { progressTracker } from './progress.mjs';
 import { checkCarries } from './scope.mjs';
+import { additionsOnly } from './mergeDocs.mjs';
+
+// 덧붙이기 판정은 문서 병합 드라이버와 함께 쓴다 (M29)
+export { additionsOnly };
 import {
   FETCH_REUSE_MS, MainMovedError, TaskError, changedFiles, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor, landingBase,
   mergeAndPush, portInUse, requireWorktree, revParse, syncMainFolder,
@@ -35,26 +40,6 @@ const short = (sha) => (sha ? sha.slice(0, 7) : '-');
 const runId = () => Math.random().toString(36).slice(2, 10);
 
 // ---------- rebase와 충돌 ----------
-
-/**
- * diff3 꼴 병합 결과에서, 모든 충돌 덩이의 공통 조상(||||||| 아래) 쪽이 비었는지.
- * 비었으면 양쪽이 같은 자리에 줄을 덧붙이기만 한 것이라 둘 다 살리면 된다. 같은 줄을 서로 바꿨으면 false.
- */
-export function additionsOnly(diff3) {
-  let state = null;
-  let hunks = 0;
-  for (const line of diff3.split('\n')) {
-    if (line.startsWith('<<<<<<<')) {
-      state = 'ours';
-      hunks++;
-    } else if (state === 'ours' && line.startsWith('|||||||')) state = 'base';
-    else if (state === 'ours' && line.startsWith('=======')) return false;
-    else if (state === 'base' && line.startsWith('=======')) state = 'theirs';
-    else if (state === 'theirs' && line.startsWith('>>>>>>>')) state = null;
-    else if (state === 'base' && line.trim() !== '') return false;
-  }
-  return hunks > 0 && state === null;
-}
 
 /** 충돌한 파일의 단계(1 조상, 2 main 쪽, 3 브랜치 쪽) 내용. 없으면 '' */
 function stageText(top, stage, file) {
@@ -195,7 +180,7 @@ async function landBranch(branch, options) {
     step('check', 'check (바뀐 곳 테스트, build)', { attempt });
     const carried = carryCheck({ dir, top, branch, before, tip, rebase, folders: options.folders, now, log });
     try {
-      const record = checkTask({ cwd: top, serial: true, reuse: true, fetchMaxAgeMs: FETCH_REUSE_MS, runner: options.runner, folders: options.folders, assetsPending: options.assetsPending, log });
+      const record = checkTask({ cwd: top, serial: true, reuse: true, fetchMaxAgeMs: FETCH_REUSE_MS, runner: options.runner, folders: options.folders, assetsPending: options.assetsPending, onStep: options.substep, log });
       // ran: 여기서 돌림, reused: 같은 HEAD·main 기록, carried: rebase 앞 기록을 이어 씀 (M24)
       note({ mode: carried ? 'carried' : record.reused ? 'reused' : 'ran', plan: planText(record.plan), ...(record.reused ? {} : record.took) });
     } catch (error) {
@@ -284,14 +269,18 @@ async function drainQueue(options, owner) {
     if (owner && readResult(dir, owner) && ticket.wait !== false) return results;
     const { branch } = ticket;
     const recorder = runRecorder(now);
+    // 지금 단계 (M27): enqueue한 세션이 적은 미리 check·대기에 이어 쓴다
+    const progress = progressTracker(dir, branch, { clock: now });
+    const substep = (name, detail) => progress.note(detail ? `${name}: ${detail}` : name);
     const step = (kind, label, detail) => {
       recorder.start(kind, detail);
+      progress.set('agent', kind, label === kind ? null : label);
       touchLock(lockPath, { branch: `agent ${branch}: ${label}` });
       log(`[${branch}] ${label}`);
     };
     let result;
     try {
-      result = await landBranch(branch, { ...options, step, note: recorder.note });
+      result = await landBranch(branch, { ...options, step, substep, note: recorder.note });
     } catch (error) {
       result = { branch, status: error instanceof TaskError ? 'blocked' : 'error', message: error.message, at: now() };
     }
@@ -303,6 +292,7 @@ async function drainQueue(options, owner) {
     // 랜딩 기록 (M25): 다음 랜딩 커밋에 실린다
     keepRun(dir, runEntry({ id: runId(), branch, queuedAt: ticket.since, startedAt: recorder.began, endedAt: now(), result, precheck: ticket.precheck, steps: recorder.steps() }));
     leaveQueue(dir, branch, LAND_QUEUE);
+    progress.clear();
     log(`[${branch}] ${result.status}: ${result.message}`);
     results.push(result);
   }
@@ -345,6 +335,8 @@ export async function enqueueTask({
   const queued = readQueue(ctx.dir, LAND_QUEUE).some((item) => item.branch === ctx.branch);
   // 미리 check가 한 일과 걸린 시간 (랜딩 기록 M25). 대기열 표에 실어 에이전트가 기록에 넣는다
   let prechecked;
+  // 지금 단계 (M27): 이미 줄에 있으면 에이전트가 적고 있을 수 있어 건드리지 않는다
+  const progress = queued ? null : progressTracker(ctx.dir, ctx.branch, { clock: now, fresh: true });
   if (!precheck) prechecked = { mode: 'off' };
   else if (queued) prechecked = { mode: 'skipped', reason: 'queued' };
   else if (!mergesCleanly(ctx)) prechecked = { mode: 'skipped', reason: 'conflict' };
@@ -352,7 +344,7 @@ export async function enqueueTask({
     log('미리 check (잠금 밖, 바뀐 곳 테스트·빌드)');
     const began = now();
     try {
-      const record = checkTask({ cwd: ctx.top, serial: true, reuse: true, runner, folders, assetsPending, log });
+      const record = checkTask({ cwd: ctx.top, serial: true, reuse: true, runner, folders, assetsPending, onStep: (name, detail) => progress.set('precheck', name, detail), log });
       prechecked = { mode: record.reused ? 'reused' : 'ran', plan: planText(record.plan), ms: now() - began, ...(record.reused ? {} : record.took) };
     } catch (error) {
       if (!(error instanceof TaskError)) throw error;
@@ -361,11 +353,14 @@ export async function enqueueTask({
       const result = { branch: ctx.branch, status: 'check-failed', message: error.message, at: ended };
       // 줄에 서지 않았지만 기록은 남긴다: 대기·단계 없이 미리 check만
       keepRun(ctx.dir, runEntry({ id: runId(), branch: ctx.branch, queuedAt: null, startedAt: began, endedAt: ended, result, precheck: failed, steps: [] }));
+      progress.clear();
       log(`결과: 반영하지 않았습니다 (check-failed). ${error.message}`);
       return result;
     }
   }
   removeResult(ctx.dir, ctx.branch);
+  // 번호표보다 먼저 적는다: 번호표를 받자마자 다른 에이전트가 집어 'agent'로 고쳐 쓸 수 있다
+  progress?.set('queue', 'wait');
   const ticket = takeTicket(ctx.dir, ctx.branch, { ...LAND_QUEUE, path: ctx.top, wait, precheck: prechecked, now: now() });
   log(`랜딩 대기열 ${ticket.position + 1}번째에 넣었습니다${ticket.ahead.length > 0 ? ` (앞: ${ticket.ahead.join(', ')})` : ''}`);
   const started = now();

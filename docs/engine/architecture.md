@@ -22,6 +22,8 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 | `meadow` | 바람 부는 초원, 1인칭 걷기. 모르는 id의 대신(`FALLBACK_CONTENT`) | [content/meadow.md](../content/meadow.md) |
 | `spheres`, `holo` (`content/spheres/`, `spheres/holo/`) | 수십만 개 구를 나는 씬과, 같은 배치를 다른 음영으로 그리는 파생 씬 | [content/spheres.md](../content/spheres.md) |
 | `sponza` | glTF Sponza 아트리움을 PBR로 나는 씬 | [content/sponza.md](../content/sponza.md) |
+| `train` | 초원에 멈춘 기차를 고정 카메라로 내려다보는 씬 (조작 없음) | [content/train.md](../content/train.md) |
+| `giant-hand` | 원화 구도를 큐브와 지형으로 잡는 고정 카메라 씬 | [content/giantHand.md](../content/giantHand.md) |
 
 ## 계층과 가져오기 규칙
 

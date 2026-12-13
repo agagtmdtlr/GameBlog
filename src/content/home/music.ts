@@ -2,7 +2,7 @@ import { assetUrl } from '../../lib/assets/assetUrl';
 import { storageKey } from '../../lib/storage/namespace';
 
 /**
- * 메인 페이지의 배경 음악 (2026-12-13 사용자 요청, docs/content/home.md "음악"). 책상 스피커나 나무 라디오를 누르면 Lofi 곡을 서서히 키워 틀고,
+ * 메인 페이지의 배경 음악 (2026-12-13 사용자 요청, docs/content/home/sound.md "음악"). 책상 스피커나 나무 라디오를 누르면 Lofi 곡을 서서히 키워 틀고,
  * 다시 누르면 서서히 줄여 멈춘다. 처음 열면 조용하다 (브라우저도 누르기 전 소리를 막는다).
  *
  * - 곡(`handheld/lofi`, CC0)은 처음 켤 때만 받는다. 반복용 곡이 아니라 끝나기 `CROSSFADE_S` 전에 같은 곡을 하나 더 처음부터 틀어 겹쳐 잇는다.

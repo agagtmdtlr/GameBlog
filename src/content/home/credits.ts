@@ -32,13 +32,13 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CRYENGINE Limited License Agreement', url: 'https://www.cryengine.com/ce-terms' },
     usedAs: 'sponza/model',
   },
-  // 제목 카드 글꼴 (2026-12-13 사용자 요청, `handheld/graphics/titleCardImage.ts`): 영문만 남겨 woff2로 바꿨다 (Caveat는 굵기도 굳힘. 두 라이선스가 허락하는 수정)
+  // 제목 카드 글꼴 (2026-12-13 사용자 요청, `handheld/graphics/titleCardImage.ts`): 영문만 남겨 woff2로 바꿨다 (두 라이선스가 허락하는 수정)
   {
     title: 'Ultra',
-    url: 'https://github.com/google/fonts/tree/main/apache/ultra',
-    author: 'Astigmatic (Brian J. Bonislawsky)',
+    url: 'https://fonts.google.com/specimen/Ultra',
+    author: 'Brian J. Bonislawsky (Astigmatic)',
     license: { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
-    usedAs: 'fonts/ultra',
+    usedAs: 'fonts/ultra-regular',
   },
   {
     title: 'Caveat',

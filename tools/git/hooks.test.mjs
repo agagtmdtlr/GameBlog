@@ -36,8 +36,8 @@ describe('main 참조 훅', { timeout: 30_000 }, () => {
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]);
     git(['remote', 'add', 'origin', remote]);
     git(['push', '-q', 'origin', 'feature/x'], { LANDING_AGENT: '' });
-    expect(() => git(['push', '-q', 'origin', 'feature/x:main'], { LANDING_AGENT: '' })).toThrow(/랜딩 에이전트/);
-    expect(() => git(['push', '-q', '--all', 'origin'], { LANDING_AGENT: '' })).toThrow(/랜딩 에이전트/);
+    expect(() => git(['push', '-q', 'origin', 'feature/x:main'], { LANDING_AGENT: '' })).toThrow(/PR로 바꿉니다/);
+    expect(() => git(['push', '-q', '--all', 'origin'], { LANDING_AGENT: '' })).toThrow(/PR로 바꿉니다/);
     git(['push', '-q', 'origin', 'feature/x:main'], { LANDING_AGENT: '1' });
     expect(git(['rev-parse', 'refs/remotes/origin/main'])).toBe(git(['rev-parse', 'feature/x']));
   });

@@ -30,6 +30,15 @@ describe('도구 가드', () => {
     ['npm install', wt],
     ['npm i -D three', wt],
     [`git worktree remove ${wt}`, mainRoot],
+    ['git worktree remove --force ../GameBlog-wt/other', mainRoot],
+    ['git worktree add ../GameBlog-wt/x -b feature/x main', mainRoot],
+    ['git worktree move ../GameBlog-wt/x ../GameBlog-wt/y', mainRoot],
+    [`rm -rf ${wt}`, mainRoot],
+    ['rm -rf ../GameBlog-wt', mainRoot],
+    ['Remove-Item -Recurse -Force ..\\GameBlog-wt\\topic', mainRoot],
+    ['cmd /c rmdir /s /q ..\\GameBlog-wt\\topic', mainRoot],
+    ['rmdir ../GameBlog-wt/topic', mainRoot],
+    ['gh pr merge 12 --merge', wt],
     ['git push origin HEAD:main', wt],
     ['git push origin feature/x:refs/heads/main', wt],
     ['git push --force origin +main', wt],
@@ -44,7 +53,12 @@ describe('도구 가드', () => {
   it.each([
     ['git status', mainRoot],
     ['git log --oneline -5 && git diff', mainRoot],
-    ['git worktree add ../GameBlog-wt/x -b feature/x main', mainRoot],
+    ['git worktree list', mainRoot],
+    ['git worktree prune', mainRoot],
+    ['rm -rf dist node_modules/.vite', wt],
+    ['Remove-Item -Recurse -Force .vite', wt],
+    ['rm ../GameBlog-wt/topic/a.txt', mainRoot],
+    ['gh pr view 12', wt],
     ['git fetch origin', mainRoot],
     ['git stash list', mainRoot],
     ['git add src/a.ts docs/b.md', wt],
@@ -54,7 +68,6 @@ describe('도구 가드', () => {
     ['npm run task:land', wt],
     ['npm install', mainRoot],
     ['npm test', wt],
-    ['git worktree remove ../GameBlog-wt/other', mainRoot],
     ['echo GAMEBLOG_LANDING', mainRoot],
     ['git push -u origin feature/x', wt],
     ['git push origin feature/main-menu', wt],
@@ -66,9 +79,9 @@ describe('도구 가드', () => {
 
   it('main을 향한 push는 세션 환경에 LANDING_AGENT=1이 있을 때만 둔다', () => {
     const push = { tool_name: 'Bash', tool_input: { command: 'git push origin HEAD:main' }, cwd: wt };
-    expect(checkTool(push, options)).toMatch(/task:enqueue/);
+    expect(checkTool(push, options)).toMatch(/task:pr/);
     expect(checkTool(push, { ...options, env: { LANDING_AGENT: '1' } })).toBeNull();
-    expect(checkTool(push, { ...options, env: { LANDING_AGENT: '0' } })).toMatch(/task:enqueue/);
+    expect(checkTool(push, { ...options, env: { LANDING_AGENT: '0' } })).toMatch(/task:pr/);
   });
 
   it('원래 폴더 안 파일은 고치지 않는다 (리소스 브랜치 자리는 제외)', () => {
