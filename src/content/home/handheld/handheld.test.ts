@@ -154,30 +154,30 @@ describe('책상 위 커피 머그잔', () => {
   });
 });
 
-describe('책상 밑 스탠드 선풍기', () => {
-  it('날개는 철망 테 안에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
-    const { FAN, rotorGeometry } = await import('./graphics/deskFan');
+describe('책상 밑 바닥 선풍기', () => {
+  it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
+    const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
     const { DESK } = await import('./graphics/studentDesk');
     const rotor = rotorGeometry();
     const position = rotor.attributes.position;
     let reach = 0;
-    let depth = 0;
     for (let i = 0; i < position.count; i++) {
-      reach = Math.max(reach, Math.hypot(position.getX(i), position.getZ(i)));
-      depth = Math.max(depth, Math.abs(position.getY(i)));
+      const r = Math.hypot(position.getX(i), position.getZ(i));
+      const y = FAN.blades.y + position.getY(i);
+      reach = Math.max(reach, r);
+      // 날개 어느 점이든 그 반지름의 앞 철망보다 뒤, 뒤 철망보다 앞에 있다 (철사 굵기만큼 띄운다)
+      expect(y, `vertex ${i} front`).toBeGreaterThan(guardFront(r) + 0.03);
+      expect(y, `vertex ${i} back`).toBeLessThan(guardBack(r) - 0.03);
     }
     // 날개 끝이 철망 테(굵기 포함)에 닿지 않는다
     expect(reach).toBeLessThan(FAN.guard.radius - 0.1);
-    // 날개 면 앞뒤로 철망 사이에 들어간다 (앞 철망은 앞으로, 뒤 철망은 모터 쪽으로 부푼다)
-    expect(FAN.blades.y - depth).toBeGreaterThan(FAN.guard.y - FAN.guard.front);
-    expect(FAN.blades.y + depth * 0.5).toBeLessThan(FAN.guard.y + FAN.guard.back);
-    // 머리 윗끝이 상판 밑면보다 낮다
+    // 젖힌 머리 윗끝이 상판 밑면보다 낮다
     expect(FAN.head.z + FAN.guard.radius + 0.1).toBeLessThan(DESK.height - DESK.thickness);
     rotor.dispose();
   });
 
-  it('책상 밑 구석에 놓으면 머리가 좌우로 돌아도 옆판·뒤 가림판에 닿지 않는다', async () => {
-    const { FAN } = await import('./graphics/deskFan');
+  it('책상 밑에 놓으면 받침은 옆판 안쪽, 머리는 뒤 가림판 앞에 있다', async () => {
+    const { fanOutline } = await import('./graphics/deskFan');
     const { DESK } = await import('./graphics/studentDesk');
     const fan = DESK_LAYOUT.objects.find((o) => o.kind === 'fan');
     expect(fan).toBeDefined();
@@ -185,28 +185,59 @@ describe('책상 밑 스탠드 선풍기', () => {
     // 상판 밑에 들어간 자리만 본다 (책상 앞으로 꺼내 두면 막는 것이 없다)
     if (y < DESK_EDGES.front) return;
     const panelX = DESK_EDGES.left + 0.7;
-    const panelY = DESK.back - 0.6;
-    const { head, guard } = FAN;
-    // 머리 틀에서 가장 멀리 나오는 점: 철망 테 양끝, 모터 뒤 뚜껑 (목 축 기준 x 옆, y 앞뒤)
-    const guardY = head.offset + guard.y;
-    const points: [number, number][] = [
-      [-guard.radius - 0.07, guardY],
-      [guard.radius + 0.07, guardY],
-      [-head.motor, head.offset + head.motorBack],
-      [head.motor, head.offset + head.motorBack],
-      [0, head.offset + head.motorBack + head.motor * 0.92 * 0.55],
-    ];
-    for (let k = 0; k <= 20; k++) {
-      const a = turn + FAN.swing.angle * (k / 10 - 1);
-      for (const [px, py] of points) {
-        const wx = x + (px * Math.cos(a) - py * Math.sin(a)) * scale;
-        const wy = y + (px * Math.sin(a) + py * Math.cos(a)) * scale;
-        expect(wx, `swing ${k}`).toBeGreaterThan(panelX);
-        expect(wy, `swing ${k}`).toBeLessThan(panelY);
-      }
+    const at = ([px, py]: [number, number]) => [x + (px * Math.cos(turn) - py * Math.sin(turn)) * scale, y + (px * Math.sin(turn) + py * Math.cos(turn)) * scale];
+    const { base, head } = fanOutline();
+    // 뒤 가림판은 바닥에서 약 3.7 위부터라 납작한 받침은 그 밑으로 들어가도 되지만 책상 뒤 끝은 넘지 않는다
+    for (const point of base) {
+      const [wx, wy] = at(point);
+      expect(wx).toBeGreaterThan(panelX);
+      expect(wy).toBeLessThan(DESK_EDGES.back);
     }
-    // 받침도 옆판 안쪽에 들어간다
-    expect(x - FAN.base.radius * scale).toBeGreaterThan(panelX);
+    for (const point of head) {
+      const [wx, wy] = at(point);
+      expect(wx).toBeGreaterThan(panelX);
+      expect(wy).toBeLessThan(DESK.back - 0.6);
+    }
+  });
+});
+
+describe('책상 위 스마트폰', () => {
+  it('케이스는 폭·길이·두께 안에 바닥이 책상에 닿고, 화면 유리는 케이스 윗면 바로 위 테두리 안에 0~1 uv로 깔린다', async () => {
+    const { PHONE, phoneCaseGeometry, phoneGlass, phoneGlassGeometry } = await import('./graphics/deskPhone');
+    const body = phoneCaseGeometry();
+    body.computeBoundingBox();
+    const box = body.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 5);
+    expect(box.max.z).toBeCloseTo(PHONE.thickness, 5);
+    expect(box.max.y).toBeCloseTo(PHONE.length / 2, 5);
+    expect(box.min.y).toBeCloseTo(-PHONE.length / 2, 5);
+    // 옆 단추만 케이스 옆면 밖으로 조금 나온다
+    expect(box.max.x).toBeGreaterThan(PHONE.width / 2);
+    expect(box.max.x).toBeLessThan(PHONE.width / 2 + 0.02);
+
+    const glass = phoneGlassGeometry();
+    glass.computeBoundingBox();
+    const size = phoneGlass();
+    expect(glass.boundingBox!.max.x).toBeCloseTo(size.width / 2, 5);
+    expect(glass.boundingBox!.max.y).toBeCloseTo(size.length / 2, 5);
+    expect(glass.boundingBox!.min.z).toBeGreaterThan(PHONE.thickness);
+    expect(glass.boundingBox!.max.z).toBeLessThan(PHONE.thickness + 0.01);
+    // 유리는 케이스 윗면(둥글린 가장자리 안쪽 평평한 곳) 안에 있다
+    expect(size.width).toBeLessThan(PHONE.width - PHONE.bevel * 2);
+    expect(size.length).toBeLessThan(PHONE.length - PHONE.bevel * 2);
+    const uv = glass.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      expect(uv.getX(i)).toBeGreaterThanOrEqual(-1e-6);
+      expect(uv.getX(i)).toBeLessThanOrEqual(1 + 1e-6);
+      expect(uv.getY(i)).toBeGreaterThanOrEqual(-1e-6);
+      expect(uv.getY(i)).toBeLessThanOrEqual(1 + 1e-6);
+    }
+  });
+
+  it('잠금 화면 글자는 24시간 HH:MM과 M월 D일 X요일이다', async () => {
+    const { lockText } = await import('./graphics/deskPhone');
+    expect(lockText(new Date(2026, 11, 13, 7, 5))).toEqual({ time: '07:05', date: '12월 13일 일요일' });
+    expect(lockText(new Date(2027, 0, 4, 23, 59))).toEqual({ time: '23:59', date: '1월 4일 월요일' });
   });
 });
 
@@ -348,7 +379,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 포스터는 뒤 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'fan', 'glass', 'handheld', 'heroPoster', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'ringsPoster', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'phone', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

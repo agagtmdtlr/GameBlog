@@ -17,6 +17,7 @@ import { createDeskMat, DESK_MAT, type DeskMat } from './deskMat';
 import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
 import { createDeskMouse, type DeskMouse } from './deskMouse';
 import { createDeskMug, type DeskMug } from './deskMug';
+import { createDeskPhone, type DeskPhone } from './deskPhone';
 import { createDeskPoster, type DeskPoster } from './deskPoster';
 import { placeOnDesk } from './deskPlacement';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
@@ -45,6 +46,7 @@ export type DeskObject =
   | { readonly kind: 'chair'; readonly prop: DeskChair }
   | { readonly kind: 'mug'; readonly prop: DeskMug }
   | { readonly kind: 'fan'; readonly prop: DeskFan }
+  | { readonly kind: 'phone'; readonly prop: DeskPhone }
   | { readonly kind: 'ringsPoster'; readonly prop: DeskPoster }
   | { readonly kind: 'heroPoster'; readonly prop: DeskPoster };
 
@@ -66,6 +68,7 @@ export interface DeskProps {
   chair: DeskChair;
   mug: DeskMug;
   fan: DeskFan;
+  phone: DeskPhone;
   ringsPoster: DeskPoster;
   heroPoster: DeskPoster;
 }
@@ -132,8 +135,8 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
-  // 머그 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
-  const placeMug = (object: DeskObject, spot: Spot) => {
+  // 머그·스마트폰은 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
+  const placeOnMatTop = (object: DeskObject, spot: Spot) => {
     placeGroup(object, spot);
     const mat = matSpot();
     if (onMat(spot[0], spot[1], mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
@@ -157,8 +160,9 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
     computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
     chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
-    mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeMug),
+    mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeOnMatTop),
     fan: kind('fan', () => ({ kind: 'fan', prop: createDeskFan() }), placeOnFloor),
+    phone: kind('phone', () => ({ kind: 'phone', prop: createDeskPhone() }), placeOnMatTop),
     ringsPoster: kind('ringsPoster', () => ({ kind: 'ringsPoster', prop: createDeskPoster('rings') }), placeWall),
     heroPoster: kind('heroPoster', () => ({ kind: 'heroPoster', prop: createDeskPoster('hero') }), placeWall),
   };
