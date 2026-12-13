@@ -1,4 +1,6 @@
-import { CanvasTexture, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector2, type ShaderMaterial } from 'three';
+import { BufferGeometry, CanvasTexture, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector2, type ShaderMaterial, type Texture } from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -12,6 +14,7 @@ import { wear } from './wear';
  * 위가 조금 넓은 원통 유리컵에 물이 반쯤 차 있다. 두께 있는 유리(바깥 벽·입술·안 벽·두꺼운 바닥)를 옆 윤곽 하나로 돌려 만들어,
  * 앞 벽 바깥면과 너머 벽 안쪽면이 함께 비친다. 유리·물은 공용 PBR의 유리 무늬(`glass`)로 반사는 그대로, 퍼지는 빛만 옅게 덮고
  * 비스듬히 볼수록(가장자리) 짙어져 윤곽이 보인다. 그림자는 드리우지 않고, 바닥에 옅은 접지 그늘을 깐다.
+ * 물낯에는 모서리가 둥근 얼음 세 조각이 조금씩 기울어 떠 있다 (2026-12-13 사용자 요청). 아래 `ICE`.
  *
  * 단위: 월드 1 = 9cm (게임기 몸체 너비). 원점은 컵 바닥 가운데, z가 위다.
  */
@@ -34,7 +37,30 @@ export const GLASS = {
   contactShadow: 0.32,
 } as const;
 
-function material(color: number, opacity: number, roughness: number): ShaderMaterial {
+/**
+ * 물낯에 뜬 얼음 (2026-12-13 사용자 요청: 물 위에 얼음도 담겨 있으면). 모서리가 둥근 각얼음 세 조각이 서로 닿지 않게 컵 안에 떠 있다.
+ * 조각마다 [x, y, 한 변, 돌림(z), x 기울기, y 기울기] (컵 좌표, 라디안). 한 변 0.12~0.14 = 1.1~1.3cm.
+ */
+export const ICE = {
+  cubes: [
+    [-0.02, 0.112, 0.14, 0.3, 0.09, -0.05],
+    [-0.1, -0.06, 0.13, 1.05, -0.06, 0.11],
+    [0.105, -0.05, 0.12, -0.42, 0.12, 0.07],
+  ] as readonly (readonly [number, number, number, number, number, number])[],
+  /** 물낯 위로 나온 몫 (한 변에 대한). 실제 얼음(약 0.1)보다 조금 높여 위에서도 얼음인 줄 보이게 한다 */
+  above: 0.26,
+  /** 둥근 모서리 반지름 (한 변에 대한 몫) */
+  round: 0.18,
+  /** 얼음: 바탕색(sRGB), 불투명도, 거칠기, 서리 요철 높이(미터) */
+  color: 0xf4fafc,
+  opacity: 0.2,
+  roughness: 0.16,
+  frostBump: 0.00012,
+  /** 출렁임: 위아래 높이, 컵 축을 도는 각(라디안), 한 번 오르내리는 초 */
+  bob: { height: 0.003, turn: 0.04, period: 5.5 },
+} as const;
+
+function material(color: number, opacity: number, roughness: number, frost?: { map: Texture; bump: number }): ShaderMaterial {
   const c = new Color(color);
   return createPbrMaterial({
     baseColor: [c.r, c.g, c.b],
@@ -43,8 +69,11 @@ function material(color: number, opacity: number, roughness: number): ShaderMate
     lightColor: DUSK.sunColor,
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
-    surface: SURFACE_KINDS.glass,
-    wear: wear('glass'),
+    // 얼음은 유리 무늬 대신 서리 그림의 요철과 제 거칠기를 쓰고, 해진 느낌도 넣지 않는다 (매끈하게 녹는 면)
+    surface: frost ? SURFACE_KINDS.plain : SURFACE_KINDS.glass,
+    map: frost?.map,
+    mapBump: frost?.bump,
+    wear: frost ? undefined : wear('glass'),
     metersPerUnit: 0.09,
     opacity,
     envMap: ENVIRONMENT.map,
@@ -111,6 +140,64 @@ function waterProfile(): Vector2[] {
   ];
 }
 
+/** 물낯 높이 (컵 바닥에서) */
+export function waterLevel(): number {
+  return GLASS.height * GLASS.fill;
+}
+
+/** 얼음 조각들을 한 메시로 묶은 모양 (컵 좌표). 조각 가운데는 물낯에서 `ICE.above`만큼 나오는 높이다 */
+export function iceGeometry(): BufferGeometry {
+  const level = waterLevel();
+  const pieces = ICE.cubes.map(([x, y, size, turn, tiltX, tiltY]) => {
+    const cube = new RoundedBoxGeometry(size, size, size, 2, size * ICE.round);
+    cube.rotateZ(turn);
+    cube.rotateX(tiltX);
+    cube.rotateY(tiltY);
+    cube.translate(x, y, level + size * (ICE.above - 0.5));
+    return cube;
+  });
+  const merged = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  return merged;
+}
+
+/** 얼음 속 그림: 가운데가 뿌옇고(얼 때 갇힌 공기) 가장자리는 맑으며, 잔 기포 점과 서리 결이 있다 (밝기가 요철로도 쓰인다) */
+function drawIceFrost(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  ctx.fillStyle = 'rgb(150, 160, 166)';
+  ctx.fillRect(0, 0, 64, 64);
+  const core = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  core.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+  core.addColorStop(0.55, 'rgba(240, 246, 248, 0.45)');
+  core.addColorStop(1, 'rgba(240, 246, 248, 0)');
+  ctx.fillStyle = core;
+  ctx.fillRect(0, 0, 64, 64);
+  // 정해진 씨앗의 잔 기포와 서리 결 (그릴 때마다 같다)
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 160; i++) {
+    const shade = 200 + Math.floor(random() * 55);
+    ctx.fillStyle = `rgba(${shade}, ${shade}, ${shade}, ${0.25 + random() * 0.4})`;
+    ctx.fillRect(Math.floor(random() * 64), Math.floor(random() * 64), 1, 1);
+  }
+  return canvas;
+}
+
+/** 움직임 줄이기면 얼음은 멈춘 한 자세다 */
+const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** 시각 `t`(초)의 얼음 출렁임: 위아래 높이와 컵 축을 도는 각. 0초에 0이고 `ICE.bob` 안에 있다 */
+export function iceBob(t: number): { lift: number; turn: number } {
+  const { height, turn, period } = ICE.bob;
+  return {
+    lift: height * Math.sin((t / period) * Math.PI * 2),
+    turn: turn * Math.sin((t / (period * 1.7)) * Math.PI * 2),
+  };
+}
+
 /** 바닥 접지 그늘 (가운데가 짙고 둘레로 옅어지는 고리) */
 function drawContactShadow(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -135,7 +222,29 @@ export function createDeskGlass(): Group {
   // 돌림 축(y)을 z로 세운다.
   const upright = <T extends LatheGeometry>(geometry: T): T => geometry.rotateX(Math.PI / 2) as T;
 
-  // 물을 먼저 그리고 유리를 위에 덮는다 (둘 다 깊이를 쓰지 않는 반투명).
+  // 얼음 → 물 → 유리 차례로 그린다. 물·유리는 깊이를 쓰지 않는 반투명이고, 얼음만 깊이를 써서
+  // 물낯 위로 나온 얼음 뒤의 물낯은 가려지고 물에 잠긴 얼음은 그 위로 물낯·유리가 덮인다.
+  const frostTexture = new CanvasTexture(drawIceFrost());
+  frostTexture.colorSpace = SRGBColorSpace;
+  frostTexture.wrapS = frostTexture.wrapT = RepeatWrapping;
+  const iceMaterial = material(ICE.color, ICE.opacity, ICE.roughness, { map: frostTexture, bump: ICE.frostBump });
+  iceMaterial.depthWrite = true;
+  const ice = new Mesh(iceGeometry(), iceMaterial);
+  ice.name = 'glass-ice';
+  ice.renderOrder = 0.5;
+  // 배치 앱에서는 유리가 단색으로 덮어 보이지 않으니 숨긴다 (`objects.ts`)
+  ice.userData.layoutHidden = true;
+  // 컵 축을 따라 아주 느리게 오르내리고 돈다 (머그 김·선풍기처럼 그리기 직전에 시각으로 자세를 정한다)
+  const still = reduceMotion();
+  const pose = () => {
+    const { lift, turn } = iceBob(still ? 0 : performance.now() / 1000);
+    ice.position.z = lift;
+    ice.rotation.z = turn;
+    ice.updateMatrixWorld();
+  };
+  ice.onBeforeRender = pose;
+  group.add(ice);
+
   const water = new Mesh(upright(new LatheGeometry(waterProfile(), 48)), material(GLASS.water.color, GLASS.water.opacity, 0.02));
   water.renderOrder = 1;
   group.add(water);
