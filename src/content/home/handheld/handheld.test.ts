@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
-import { HOME_TUNING } from './tuning';
+import { HOME_TUNING, withoutRetro } from './tuning';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
 import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
@@ -1249,6 +1249,22 @@ describe('모니터 위 태엽 양철 로봇', () => {
     return { x: (dx * Math.cos(turn) + dy * Math.sin(turn)) * m, y: (-dx * Math.sin(turn) + dy * Math.cos(turn)) * m, z: (z - lift) * m };
   };
 
+  it('얼굴 빛은 얼굴판 앞에 떠서 얼굴을 가까이 비추고, 닿는 거리가 뒤 벽까지 가지 않는다', async () => {
+    const { ROBOT, robotFaceCenter, robotFaceLightPosition } = await import('./graphics/deskRobot');
+    const { ROOM } = await import('./graphics/windowLight');
+    const face = robotFaceCenter();
+    const light = robotFaceLightPosition();
+    const { range } = ROBOT.faceLight;
+    // 얼굴판(−y) 앞, 얼굴 가까이: 얼굴판이 닿는 거리의 절반 안에 든다
+    expect(light[1]).toBeLessThan(face[1] - 0.01);
+    expect(Math.hypot(light[0] - face[0], light[1] - face[1], light[2] - face[2])).toBeLessThan(range / 2);
+    // 책상 판 좌표로 옮겨 뒤 벽까지의 거리를 잰다 (빛 모양이 없어 벽에 빛 자국만 생기면 어색하다)
+    const [, sy, sturn, sscale] = DESK_LAYOUT.objects.find((o) => o.kind === 'robot')!.spot;
+    const k = ROBOT.scale * sscale;
+    const y = sy + (light[0] * Math.sin(sturn) + light[1] * Math.cos(sturn)) * k;
+    expect(ROOM.back - y).toBeGreaterThan(range * k);
+  });
+
   it('두 발의 네 귀가 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
     const { MONITOR_TOP } = await import('./graphics/deskMonitor');
     const { robotFootprint } = await import('./graphics/deskRobot');
@@ -1726,5 +1742,15 @@ describe('포스트잇 더미', () => {
       expect(Math.abs(ndc.x), `x ${ndc.x.toFixed(2)}`).toBeLessThan(0.95);
       expect(Math.abs(ndc.y), `y ${ndc.y.toFixed(2)}`).toBeLessThan(0.95);
     }
+  });
+});
+
+describe('레트로 후처리', () => {
+  it('기본 체인 끝에 레트로 열화와 필름 룩이 있고, 주소 retro=off면 뺀다', () => {
+    const order = HOME_TUNING.values.post.chain;
+    expect(order.slice(-2)).toEqual(['retro', 'filmLook']);
+    expect(withoutRetro(order, '')).toEqual(order);
+    expect(withoutRetro(order, '?profile&retro=off')).toEqual(['ssao', 'lightShafts', 'titleCard']);
+    expect(withoutRetro(order, '?retro=on')).toEqual(order);
   });
 });

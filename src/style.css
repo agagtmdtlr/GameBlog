@@ -201,6 +201,92 @@ kbd {
   height: 100%;
 }
 
+/* 누를 수 있는 소품 위 말풍선 안내 (content/home/handheld/hoverHint.ts, 2026-12-13): 크림색 종이에 자두색 손글씨, 꼬리가 포인터를 가리킨다.
+   자리는 코드가 transform으로 옮긴다. 누르기를 막지 않는다. */
+.home-hint {
+  --tail: 18px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  max-width: 260px;
+  padding: 5px 12px 6px;
+  border: 1.5px solid rgb(74 40 58 / 0.85);
+  border-radius: 12px;
+  background: rgb(250 238 214 / 0.94);
+  box-shadow: 0 3px 0 rgb(74 40 58 / 0.25), 0 8px 18px rgb(40 16 30 / 0.3);
+  color: #4a283a;
+  line-height: 1.05;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.14s ease-out, visibility 0s linear 0.14s;
+}
+
+.home-hint.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.14s ease-out;
+}
+
+.home-hint-text {
+  font-size: clamp(17px, 2.6cqh, 23px);
+}
+
+.home-hint-sub {
+  font-size: clamp(13px, 1.9cqh, 17px);
+  color: rgb(74 40 58 / 0.68);
+}
+
+.home-hint-sub[hidden] {
+  display: none;
+}
+
+/* 꼬리: 테두리 색 삼각형 위에 종이 색 삼각형을 겹친다 */
+.home-hint::before,
+.home-hint::after {
+  content: '';
+  position: absolute;
+  left: var(--tail);
+  top: 100%;
+  border: 7px solid transparent;
+  border-bottom: 0;
+  translate: -50% 0;
+}
+
+.home-hint::before {
+  border-top-color: rgb(74 40 58 / 0.85);
+  border-width: 9px 8px 0;
+}
+
+.home-hint::after {
+  border-top-color: rgb(250 238 214);
+  margin-top: -1px;
+}
+
+.home-hint.is-below::before,
+.home-hint.is-below::after {
+  top: auto;
+  bottom: 100%;
+  rotate: 180deg;
+}
+
+.home-hint.is-below::after {
+  margin-top: 0;
+  margin-bottom: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hint,
+  .home-hint.is-visible {
+    transition: none;
+  }
+}
+
 /* 콘텐츠 틀 (lib/contentFrame/overlay.ts): 메인 페이지 위에 씬·미니 게임을 화면 가득 띄운다. 메인 페이지는 그대로 두고 가리기만 한다.
    틀 안 문서에도 왼쪽 위 프레임 표시가 있으므로 바깥 것은 숨긴다. */
 .content-frame {

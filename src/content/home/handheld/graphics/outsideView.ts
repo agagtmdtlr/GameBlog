@@ -51,12 +51,14 @@ export const OUTSIDE = {
     color: [0.04, 0.04, 0.05],
   },
   /**
-   * 나뭇가지: 큰 가지 마디(창 앞 왼쪽 위에서 창 뒤쪽으로), 굵기, 잔가지(큰 가지 위 자리 0~1, 끝까지의 거리), 잔가지 굵기,
-   * 잔가지마다 잎 수, 잎 길이·폭, 칠. 앞쪽 잔가지는 길게 늘어져 커튼·벽 뒤에서 책상 위로 그늘을 진다.
+   * 나뭇가지: 큰 가지 마디(창 앞 왼쪽 위에서 창 뒤쪽으로, 매끈한 곡선으로 잇는다), 밑동 굵기와 끝 굵기 몫, 잔가지(큰 가지 위 자리 0~1, 끝까지의 거리),
+   * 잔가지 굵기, 잔가지마다 곁가지 수·길이 몫, 잔가지·곁가지마다 잎 수, 잎(길이·폭, 가운데 접힘, 끝 처짐, 잎자루 길이), 칠.
+   * 앞쪽 잔가지는 길게 늘어져 커튼·벽 뒤에서 책상 위로 그늘을 진다.
    */
   branch: {
     limb: [[-21, -20, 16], [-17, -9, 13.6], [-14.5, 0, 12.2], [-13, 6, 11.6]],
-    radius: 0.18,
+    radius: 0.2,
+    tipRadius: 0.4,
     twigs: [
       { at: 0.12, reach: [1.2, 0.5, -8.5] },
       { at: 0.2, reach: [0.4, 2.4, -7.8] },
@@ -71,10 +73,14 @@ export const OUTSIDE = {
       { at: 0.96, reach: [0.2, 0.9, -0.8] },
     ],
     twigRadius: 0.07,
-    leaves: 10,
-    leaf: { length: 0.95, width: 0.6 },
+    sprigs: { count: 2, length: 0.4 },
+    leaves: { twig: 12, sprig: 6 },
+    leaf: { length: 0.85, width: 0.52, fold: 0.22, curl: 0.12, stalk: 0.18 },
     bark: [0.12, 0.08, 0.06],
     green: [0.09, 0.15, 0.05],
+    /** 잎마다 빛깔: 노랗게 바랜 잎, 붉게 물든 잎의 몫과 그 칠 */
+    yellow: { share: 0.18, color: [0.2, 0.17, 0.04] },
+    red: { share: 0.06, color: [0.22, 0.07, 0.03] },
   },
 } as const;
 
@@ -88,14 +94,73 @@ class Builder {
   readonly glow: number[] = [];
   readonly leaf: number[] = [];
   readonly sway: number[] = [];
+  /** 잎: 잎자루→끝 0~1, 가운데→가장자리 −1~1. 나무껍질: 길이 쪽 자리와 둘레 몫 + 1 (1 이상이면 껍질). 그 밖은 0 */
+  readonly uv: number[] = [];
 
-  vertex(p: Vec3, n: Vec3, color: Vec3, glow = 0, leaf = 0, sway = 0): void {
+  vertex(p: Vec3, n: Vec3, color: Vec3, glow = 0, leaf = 0, sway = 0, uv: readonly [number, number] = [0, 0]): void {
     this.position.push(...p);
     this.normal.push(...n);
     this.color.push(...color);
     this.glow.push(glow);
     this.leaf.push(leaf);
     this.sway.push(sway);
+    this.uv.push(uv[0], uv[1]);
+  }
+
+  get count(): number {
+    return this.position.length / 3;
+  }
+
+  /**
+   * 굽은 점열을 잇는 매끈한 관: 점마다 굵기·칠이 다르고, 고리 축을 앞 고리에서 이어 받아 비틀리지 않는다.
+   * 나무껍질 무늬 자리(길이, 둘레 + 1)를 uv에 둔다. 각 마디를 `segment`로 알려 준다 (잎 그늘의 가지 마디).
+   */
+  smoothTube(points: readonly Vec3[], radii: readonly number[], sides: number, colors: readonly Vec3[], segment?: (a: Vec3, b: Vec3, width: number) => void): void {
+    const n = points.length;
+    const sub = (a: Vec3, b: Vec3) => new Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const tangents = points.map((_, i) => sub(points[Math.min(n - 1, i + 1)], points[Math.max(0, i - 1)]).normalize());
+    const [s0] = frame(points[0], points[1]);
+    let side = new Vector3(...s0);
+    const rings: { p: Vec3; n: Vec3 }[][] = [];
+    let along = 0;
+    const alongs: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = tangents[i];
+      side = side.sub(t.clone().multiplyScalar(side.dot(t))).normalize();
+      const up = new Vector3().crossVectors(t, side);
+      if (i > 0) along += sub(points[i], points[i - 1]).length();
+      alongs.push(along);
+      const ring: { p: Vec3; n: Vec3 }[] = [];
+      for (let k = 0; k <= sides; k++) {
+        const angle = (2 * Math.PI * k) / sides;
+        const nx = side.x * Math.cos(angle) + up.x * Math.sin(angle);
+        const ny = side.y * Math.cos(angle) + up.y * Math.sin(angle);
+        const nz = side.z * Math.cos(angle) + up.z * Math.sin(angle);
+        const p = points[i];
+        ring.push({ p: [p[0] + nx * radii[i], p[1] + ny * radii[i], p[2] + nz * radii[i]], n: [nx, ny, nz] });
+      }
+      rings.push(ring);
+    }
+    for (let i = 0; i + 1 < n; i++) {
+      segment?.(points[i], points[i + 1], radii[i] + radii[i + 1]);
+      for (let k = 0; k < sides; k++) {
+        const a0 = rings[i][k];
+        const a1 = rings[i][k + 1];
+        const b0 = rings[i + 1][k];
+        const b1 = rings[i + 1][k + 1];
+        const ua = alongs[i] / 0.35;
+        const ub = alongs[i + 1] / 0.35;
+        const c0 = colors[i];
+        const c1 = colors[i + 1];
+        // 바깥을 보는 돌림: (a0, b1, b0), (a0, a1, b1)
+        this.vertex(a0.p, a0.n, c0, 0, 0, 0, [ua, 1 + k / sides]);
+        this.vertex(b1.p, b1.n, c1, 0, 0, 0, [ub, 1 + (k + 1) / sides]);
+        this.vertex(b0.p, b0.n, c1, 0, 0, 0, [ub, 1 + k / sides]);
+        this.vertex(a0.p, a0.n, c0, 0, 0, 0, [ua, 1 + k / sides]);
+        this.vertex(a1.p, a1.n, c0, 0, 0, 0, [ua, 1 + (k + 1) / sides]);
+        this.vertex(b1.p, b1.n, c1, 0, 0, 0, [ub, 1 + (k + 1) / sides]);
+      }
+    }
   }
 
   /** 평평한 삼각형. `inside`를 주면 그 점에서 멀어지는 쪽을 보게 돌림을 맞춘다 */
@@ -164,6 +229,7 @@ class Builder {
     g.setAttribute('aGlow', new BufferAttribute(new Float32Array(this.glow), 1));
     g.setAttribute('aLeaf', new BufferAttribute(new Float32Array(this.leaf), 1));
     g.setAttribute('aSway', new BufferAttribute(new Float32Array(this.sway), 1));
+    g.setAttribute('aUv', new BufferAttribute(new Float32Array(this.uv), 2));
     g.computeBoundingSphere();
     return g;
   }
@@ -285,7 +351,7 @@ export function outsideSolidGeometry(): BufferGeometry {
   return out.geometry();
 }
 
-/** 나뭇가지와 잎: 지오메트리와, 움직일 때 쓸 쉬는 자리·흔들림 몫, 잎 그늘에 쓸 잎 네 점·가지 마디 */
+/** 나뭇가지와 잎: 지오메트리와, 움직일 때 쓸 쉬는 자리·흔들림 몫, 잎 그늘에 쓸 잎 테두리·가지 마디 */
 export interface BranchGeometry {
   readonly geometry: BufferGeometry;
   /** 정점마다 쉬는 자리 (xyz) */
@@ -295,87 +361,229 @@ export interface BranchGeometry {
   /** 정점마다 잎 떨림 몫 (잎자루 0 ~ 잎 끝 1, 잎이 아니면 0)과 잎 시드 */
   readonly flutter: Float32Array;
   readonly leafSeed: Float32Array;
-  /** 잎마다 네 점의 정점 번호 (그늘을 그릴 때 읽는다), 가지 마디 두 점의 판 좌표와 굵기 */
-  readonly leafCorners: Uint32Array;
+  /** 잎마다 테두리 `leafPoints`점의 정점 번호 (잎자루, 한쪽 가장자리, 끝, 다른 쪽 가장자리 차례), 잎 끝 정점 번호 */
+  readonly leafOutline: Uint32Array;
+  readonly leafPoints: number;
+  readonly leafTips: Uint32Array;
+  /** 가지 마디 두 점의 판 좌표와 굵기 (잎 그늘) */
   readonly twigs: Float32Array;
   readonly twigWidth: Float32Array;
 }
 
-/** 큰 가지 위 자리 f (0~1) */
+/** 잎 한 장을 잎자루→끝으로 나눈 칸 수와 칸마다의 자리 (0 잎자루 ~ 1 끝) */
+const LEAF_STEPS = [0, 0.14, 0.32, 0.52, 0.72, 0.88, 1];
+
+/** 잎 폭 꼴: 잎자루 쪽이 둥글게 넓어지고 끝으로 뾰족해진다 (가장 넓은 곳 1) */
+function leafWidth(s: number): number {
+  return Math.pow(Math.sin(Math.PI * Math.pow(s, 0.75)), 0.8) * (1 - 0.15 * s);
+}
+
+/** 큰 가지 곡선 (마디를 잇는 캣멀롬) 위 자리 f (0~1) */
 function alongLimb(f: number): Vec3 {
   const limb = OUTSIDE.branch.limb;
   const n = limb.length - 1;
   const seg = Math.min(n - 1, Math.floor(f * n));
-  const g = f * n - seg;
-  const a = limb[seg];
-  const b = limb[seg + 1];
-  return [a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g, a[2] + (b[2] - a[2]) * g];
+  const t = f * n - seg;
+  const p0 = limb[Math.max(0, seg - 1)];
+  const p1 = limb[seg];
+  const p2 = limb[seg + 1];
+  const p3 = limb[Math.min(n, seg + 2)];
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const out: number[] = [];
+  for (let k = 0; k < 3; k++)
+    out.push(0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3));
+  return out as unknown as Vec3;
+}
+
+/** 세 점 2차 곡선 (가운데 점을 지난다) 위 자리 u와 그 방향 */
+function curveThrough(a: Vec3, mid: Vec3, b: Vec3): (u: number) => { p: Vec3; tangent: Vector3 } {
+  const c: Vec3 = [2 * mid[0] - (a[0] + b[0]) / 2, 2 * mid[1] - (a[1] + b[1]) / 2, 2 * mid[2] - (a[2] + b[2]) / 2];
+  return (u) => {
+    const v = 1 - u;
+    const p: Vec3 = [v * v * a[0] + 2 * v * u * c[0] + u * u * b[0], v * v * a[1] + 2 * v * u * c[1] + u * u * b[1], v * v * a[2] + 2 * v * u * c[2] + u * u * b[2]];
+    const tangent = new Vector3(2 * v * (c[0] - a[0]) + 2 * u * (b[0] - c[0]), 2 * v * (c[1] - a[1]) + 2 * u * (b[1] - c[1]), 2 * v * (c[2] - a[2]) + 2 * u * (b[2] - c[2])).normalize();
+    return { p, tangent };
+  };
 }
 
 export function outsideBranchGeometry(): BranchGeometry {
-  const { limb, radius, twigs, twigRadius, leaves, leaf, bark, green } = OUTSIDE.branch;
+  const { limb, radius, tipRadius, twigs, twigRadius, sprigs, leaves, leaf, bark, green, yellow, red } = OUTSIDE.branch;
   const out = new Builder();
   const random = seeded(11);
   const segments: number[] = [];
   const widths: number[] = [];
-  const addSegment = (a: Vec3, b: Vec3, r: number) => {
-    out.tube([a, b], r, 5, bark);
+  const toShadow = (a: Vec3, b: Vec3, width: number) => {
     segments.push(...a, ...b);
-    widths.push(r * 2);
+    widths.push(width);
   };
-  for (let i = 0; i + 1 < limb.length; i++) addSegment(limb[i], limb[i + 1], radius * (1 - 0.25 * (i / limb.length)));
-  const leafVertexStart: number[] = [];
-  const leafSeeds: number[] = [];
+  const barkTone = (): Vec3 => {
+    const k = 0.8 + 0.4 * random();
+    return [bark[0] * k, bark[1] * k, bark[2] * k];
+  };
+  const tube = (curve: (u: number) => Vec3, steps: number, r0: number, r1: number, sides: number) => {
+    const points: Vec3[] = [];
+    const radii: number[] = [];
+    const colors: Vec3[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      points.push(curve(u));
+      radii.push(r0 + (r1 - r0) * u);
+      colors.push(barkTone());
+    }
+    out.smoothTube(points, radii, sides, colors, toShadow);
+  };
+  // 큰 가지: 마디를 매끈하게 잇고 끝으로 갈수록 가늘어진다
+  tube(alongLimb, (limb.length - 1) * 8, radius, radius * tipRadius, 9);
+
+  const outline: number[] = [];
+  const tips: number[] = [];
+  const leafRanges: [number, number][] = [];
+  const steps = LEAF_STEPS.length - 1;
+  const leafPoints = 2 * steps;
+
+  /** 가지 위 자리 `on`(방향 `tangent`)에 잎자루와 잎 한 장. `size`는 잎 크기 몫, `end`면 가지 끝에서 앞으로 난다 */
+  const addLeaf = (on: Vec3, tangent: Vector3, size: number, end: boolean) => {
+    const pick = random();
+    const shade = 0.75 + 0.45 * random();
+    const special = pick < red.share ? red.color : pick < red.share + yellow.share ? yellow.color : null;
+    const mixAmount = special ? 0.45 + 0.5 * random() : 0;
+    const base: Vec3 = special ? [green[0] + (special[0] - green[0]) * mixAmount, green[1] + (special[1] - green[1]) * mixAmount, green[2] + (special[2] - green[2]) * mixAmount] : [green[0], green[1] * (0.9 + 0.2 * random()), green[2]];
+    const color: Vec3 = [base[0] * shade, base[1] * shade, base[2] * shade];
+    // 잎자루: 가지에 수직인 쪽으로 조금 아래로
+    const angle = random() * 2 * Math.PI;
+    const [s0, t0] = frame([0, 0, 0], [tangent.x, tangent.y, tangent.z]);
+    const perp = new Vector3(s0[0] * Math.cos(angle) + t0[0] * Math.sin(angle), s0[1] * Math.cos(angle) + t0[1] * Math.sin(angle), s0[2] * Math.cos(angle) + t0[2] * Math.sin(angle));
+    const out1 = end ? tangent.clone() : perp.multiplyScalar(0.85).add(tangent.clone().multiplyScalar(0.45));
+    out1.add(new Vector3((random() - 0.5) * 0.3, (random() - 0.5) * 0.3, -0.3 - 0.2 * random())).normalize();
+    const stalk = leaf.stalk * size * (0.7 + 0.6 * random());
+    const stem: Vec3 = [on[0] + out1.x * stalk, on[1] + out1.y * stalk, on[2] + out1.z * stalk];
+    const stalkRadius = 0.022 * size;
+    out.smoothTube([on, stem], [stalkRadius, stalkRadius * 0.8], 3, [color, color]);
+    // 잎 날: 잎자루 방향에서 조금 더 처진다. 잎 면은 대체로 위(하늘)를 보고 잎마다 조금 돌아 있다
+    const dir = out1.clone().add(new Vector3(0, 0, -0.2)).normalize();
+    let side = new Vector3().crossVectors(dir, new Vector3(0, 0, 1));
+    if (side.lengthSq() < 1e-4) side = new Vector3(1, 0, 0);
+    side.normalize().applyAxisAngle(dir, (random() - 0.5) * 1.2);
+    let face = new Vector3().crossVectors(side, dir).normalize();
+    if (face.z < 0) {
+      side.negate();
+      face.negate();
+    }
+    const length = leaf.length * size * (0.8 + 0.4 * random());
+    const half = (leaf.width / 2) * size * (0.85 + 0.3 * random());
+    const fold = leaf.fold * (0.6 + 0.8 * random());
+    const curl = leaf.curl * (0.5 + random());
+    // 잎 위 자리 (s 잎자루→끝, t 가운데 0 → 가장자리 ±1): 가장자리는 접혀 내려가고 끝은 처진다
+    const at = (s: number, t: number): Vec3 => {
+      const w = half * leafWidth(s) * t;
+      const drop = fold * Math.abs(w) + curl * length * s * s;
+      return [stem[0] + dir.x * length * s + side.x * w - face.x * drop, stem[1] + dir.y * length * s + side.y * w - face.y * drop, stem[2] + dir.z * length * s + side.z * w - face.z * drop];
+    };
+    const first = out.count;
+    const indexOf = new Map<string, number>();
+    const tri = (cells: [number, number][]) => {
+      const points = cells.map(([k, t]) => at(LEAF_STEPS[k], t));
+      const n = faceNormal(points[0], points[1], points[2]);
+      // 잎 앞면(하늘 쪽)을 보도록 돌림을 맞춘다
+      const flip = n[0] * face.x + n[1] * face.y + n[2] * face.z < 0;
+      const order = flip ? [0, 2, 1] : [0, 1, 2];
+      const normal: Vec3 = flip ? [-n[0], -n[1], -n[2]] : n;
+      for (const o of order) {
+        const [k, t] = cells[o];
+        const key = k === 0 || k === steps ? `${k}` : `${k}:${t}`;
+        if (!indexOf.has(key)) indexOf.set(key, out.count);
+        out.vertex(points[o], normal, color, 0, 1, 0, [LEAF_STEPS[k], t]);
+      }
+    };
+    for (const sign of [1, -1]) {
+      tri([[0, 0], [1, sign], [1, 0]]);
+      for (let k = 1; k + 1 < steps; k++) {
+        tri([[k, 0], [k, sign], [k + 1, sign]]);
+        tri([[k, 0], [k + 1, sign], [k + 1, 0]]);
+      }
+      tri([[steps - 1, 0], [steps - 1, sign], [steps, 0]]);
+    }
+    // 테두리: 잎자루, 한쪽 가장자리, 끝, 다른 쪽 가장자리 (거꾸로)
+    outline.push(indexOf.get('0')!);
+    for (let k = 1; k < steps; k++) outline.push(indexOf.get(`${k}:1`)!);
+    outline.push(indexOf.get(`${steps}`)!);
+    for (let k = steps - 1; k >= 1; k--) outline.push(indexOf.get(`${k}:-1`)!);
+    tips.push(indexOf.get(`${steps}`)!);
+    leafRanges.push([first, out.count]);
+  };
+
   for (const twig of twigs) {
     const base = alongLimb(twig.at);
-    // 잔가지는 두 마디로 조금 굽는다
+    // 잔가지는 가운데가 조금 솟은 곡선이고 끝으로 갈수록 가늘다
     const mid: Vec3 = [base[0] + twig.reach[0] * 0.5 + 0.3, base[1] + twig.reach[1] * 0.5, base[2] + twig.reach[2] * 0.45];
     const end: Vec3 = [base[0] + twig.reach[0], base[1] + twig.reach[1], base[2] + twig.reach[2]];
-    addSegment(base, mid, twigRadius * 1.3);
-    addSegment(mid, end, twigRadius);
-    for (let k = 0; k < leaves; k++) {
-      // 잎은 잔가지 뒤쪽 절반과 끝에 모인다
-      const f = 0.45 + 0.55 * random();
-      const on: Vec3 = f < 0.5 ? mid : [mid[0] + (end[0] - mid[0]) * (f * 2 - 1), mid[1] + (end[1] - mid[1]) * (f * 2 - 1), mid[2] + (end[2] - mid[2]) * (f * 2 - 1)];
-      const stem: Vec3 = [on[0] + (random() - 0.5) * 1.2, on[1] + (random() - 0.5) * 1.6, on[2] + (random() - 0.6) * 1.2];
+    const twigCurve = curveThrough(base, mid, end);
+    tube((u) => twigCurve(u).p, 6, twigRadius * 1.4, twigRadius * 0.35, 6);
+    const reach = Math.hypot(...twig.reach);
+    // 곁가지: 잔가지 가운데쯤에서 갈라져 나와 조금 처진다
+    const curves: { curve: typeof twigCurve; from: number; count: number }[] = [{ curve: twigCurve, from: 0.45, count: leaves.twig }];
+    for (let c = 0; c < sprigs.count; c++) {
+      const u = 0.45 + (0.35 * (c + random() * 0.6)) / sprigs.count;
+      const { p, tangent } = twigCurve(u);
+      const [s0, t0] = frame([0, 0, 0], [tangent.x, tangent.y, tangent.z]);
       const a = random() * 2 * Math.PI;
-      const dir = new Vector3(0.4 * Math.cos(a), Math.cos(a * 1.3), -0.5 + 0.9 * Math.sin(a)).normalize();
-      const side = new Vector3().crossVectors(dir, new Vector3(1, 0, 0)).normalize();
-      const length = leaf.length * (0.8 + 0.4 * random());
-      const w = (leaf.width / 2) * (0.8 + 0.4 * random());
-      const tip: Vec3 = [stem[0] + dir.x * length, stem[1] + dir.y * length, stem[2] + dir.z * length];
-      const at = (s: number, sw: number): Vec3 => [stem[0] + dir.x * length * s + side.x * sw, stem[1] + dir.y * length * s + side.y * sw, stem[2] + dir.z * length * s + side.z * sw];
-      const shade = 0.8 + 0.4 * random();
-      const color: Vec3 = [green[0] * shade, green[1] * shade * (0.9 + 0.2 * random()), green[2] * shade];
-      leafVertexStart.push(out.position.length / 3);
-      leafSeeds.push(random());
-      // 잎: 잎자루 → 한쪽 → 끝 → 다른 쪽 (삼각형 둘)
-      out.quad(stem, at(0.45, w), tip, at(0.45, -w), color, { leaf: 1 });
+      const dir = new Vector3(s0[0] * Math.cos(a) + t0[0] * Math.sin(a), s0[1] * Math.cos(a) + t0[1] * Math.sin(a), s0[2] * Math.cos(a) + t0[2] * Math.sin(a))
+        .add(tangent.clone().multiplyScalar(0.8))
+        .add(new Vector3(0, 0, -0.25))
+        .normalize();
+      const length = sprigs.length * reach * (0.8 + 0.4 * random());
+      const sprigEnd: Vec3 = [p[0] + dir.x * length, p[1] + dir.y * length, p[2] + dir.z * length];
+      const sprigMid: Vec3 = [p[0] + dir.x * length * 0.5, p[1] + dir.y * length * 0.5, p[2] + dir.z * length * 0.5 + length * 0.06];
+      const sprig = curveThrough(p, sprigMid, sprigEnd);
+      tube((v) => sprig(v).p, 3, twigRadius * 0.6, twigRadius * 0.22, 4);
+      curves.push({ curve: sprig, from: 0.25, count: leaves.sprig });
+    }
+    for (const { curve, from, count } of curves) {
+      for (let k = 0; k < count; k++) {
+        // 마지막 잎은 가지 끝에서 앞으로 나고, 나머지는 뒤쪽에 모인다. 끝 가까운 잎이 조금 작다
+        const last = k === count - 1;
+        const u = last ? 1 : from + (1 - from) * random();
+        const { p, tangent } = curve(u);
+        addLeaf(p, tangent, 1.08 - 0.25 * u, last);
+      }
     }
   }
   const geometry = out.geometry();
   const position = geometry.attributes.position.array as Float32Array;
+  const uv = geometry.attributes.aUv.array as Float32Array;
   const rest = new Float32Array(position);
   const count = position.length / 3;
   const bend = new Float32Array(count);
   const flutter = new Float32Array(count);
   const leafSeed = new Float32Array(count);
   const start = limb[0];
-  const reach = Math.hypot(limb[limb.length - 1][0] - start[0], limb[limb.length - 1][1] - start[1], limb[limb.length - 1][2] - start[2]);
+  const reachAll = Math.hypot(limb[limb.length - 1][0] - start[0], limb[limb.length - 1][1] - start[1], limb[limb.length - 1][2] - start[2]);
   for (let i = 0; i < count; i++) {
     const d = Math.hypot(rest[i * 3] - start[0], rest[i * 3 + 1] - start[1], rest[i * 3 + 2] - start[2]);
-    bend[i] = Math.min(1, d / reach) ** 1.5;
+    bend[i] = Math.min(1, d / reachAll) ** 1.5;
   }
-  // 잎 정점 순서 (quad = 삼각형 둘): 잎자루, 한쪽, 끝 / 잎자루, 끝, 다른 쪽
-  const corners: number[] = [];
-  leafVertexStart.forEach((v, n) => {
-    corners.push(v, v + 1, v + 2, v + 5);
-    for (let k = 0; k < 6; k++) leafSeed[v + k] = leafSeeds[n];
-    flutter[v + 1] = flutter[v + 5] = 0.5;
-    flutter[v + 2] = flutter[v + 4] = 1;
-  });
+  // 잎 떨림: 잎자루는 가만히, 끝과 가장자리가 크게
+  for (const [from, to] of leafRanges) {
+    const seed = random();
+    for (let v = from; v < to; v++) {
+      leafSeed[v] = seed;
+      flutter[v] = Math.min(1, uv[v * 2] + 0.3 * Math.abs(uv[v * 2 + 1]));
+    }
+  }
   (geometry.attributes.position as BufferAttribute).setUsage(DynamicDrawUsage);
-  return { geometry, rest, bend, flutter, leafSeed, leafCorners: new Uint32Array(corners), twigs: new Float32Array(segments), twigWidth: new Float32Array(widths) };
+  return {
+    geometry,
+    rest,
+    bend,
+    flutter,
+    leafSeed,
+    leafOutline: new Uint32Array(outline),
+    leafPoints,
+    leafTips: new Uint32Array(tips),
+    twigs: new Float32Array(segments),
+    twigWidth: new Float32Array(widths),
+  };
 }
 
 /** 나뭇가지가 바람에 흔들린 자리 (판 좌표, `rest`와 같은 꼴). 잎은 따로 조금 떤다 */
@@ -395,15 +603,15 @@ export function swayBranch(branch: BranchGeometry, seconds: number, amount: numb
   }
 }
 
-/** 지금 자리의 잎 네 점과 가지 마디를 잎 그늘 꼴로 (가지 마디는 큰 가지 흔들림만 따른다) */
+/** 지금 자리의 잎 테두리와 가지 마디를 잎 그늘 꼴로 (가지 마디는 큰 가지 흔들림만 따른다) */
 export function leafShadowOf(branch: BranchGeometry, position: ArrayLike<number>, opacity: number): LeafShadow {
-  const leaves = new Float32Array(branch.leafCorners.length * 3);
-  branch.leafCorners.forEach((v, k) => {
+  const leaves = new Float32Array(branch.leafOutline.length * 3);
+  branch.leafOutline.forEach((v, k) => {
     leaves[k * 3] = position[v * 3];
     leaves[k * 3 + 1] = position[v * 3 + 1];
     leaves[k * 3 + 2] = position[v * 3 + 2];
   });
-  return { leaves, twigs: branch.twigs, twigWidth: branch.twigWidth, opacity };
+  return { leaves, leafPoints: branch.leafPoints, twigs: branch.twigs, twigWidth: branch.twigWidth, opacity };
 }
 
 /** 잎 그늘을 다시 그리는 가장 짧은 간격 (초). 커튼 그늘(`deskCurtain.ts`)과 같다 */
@@ -431,6 +639,8 @@ export function createOutsideView(sky: { texture: Texture; mesh: Mesh; width: nu
     uSunLight: HOME_TUNING.uniform('outside', 'sunLight'),
     uShade: HOME_TUNING.uniform('outside', 'shade'),
     uLeafGlow: HOME_TUNING.uniform('outside', 'leafGlow'),
+    uVeins: HOME_TUNING.uniform('outside', 'veins'),
+    uBark: HOME_TUNING.uniform('outside', 'bark'),
     uWindowColor: HOME_TUNING.uniform('outside', 'windowColor'),
     uWindowLight: HOME_TUNING.uniform('outside', 'windowLight'),
     uLit: { value: TUNED.outside.windowsOn },

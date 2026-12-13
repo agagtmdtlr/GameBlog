@@ -61,7 +61,8 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | 반투명 | `opacity`(1) | 1보다 작으면 미리 곱한 알파로 그린다. 몸체 색만 알파를 곱하고 반사는 그대로 더해, 비스듬히 볼수록 불투명하다. 투명한 판은 바탕색을 어둡게 두어야 뿌옇지 않다 |
 | 환경 맵 | `envMap`(공유 uniform 가능), `envIntensity`(0), `envMaxLod`(8) | `envIntensity` > 0이면 반구 앰비언트 대신 큐브 맵을 읽는다. 반사는 반사 방향을 `sqrt(거칠기) × envMaxLod` 밉에서, 퍼지는 빛은 법선 방향을 `envMaxLod - 2` 밉에서 |
 | 바탕 그림 | `map`, `mapBump`(0, 미터) | sRGB 그림을 메시 `uv`로 읽어 바탕색에 곱한다. 텍스처 `repeat`·`offset`은 쓰지 않으니 uv를 직접 늘린다. `mapBump` > 0이면 그림 밝기로 요철을 건다 |
-| 화면 빛 | `screenLights: { count, positions, normals, colors, size }` | 스스로 빛나는 판(모니터 화면)을 앞쪽으로만 퍼지는 작은 면 광원으로 본다. 판 앞쪽 몫(cos) × 1 / (거리² + `size`²). 최대 `PBR_SCREEN_LIGHTS`(2)개, 배열을 함께 참조해 값을 고치면 바로 따른다. 그림자·빛 가림은 받지 않는다 |
+| 화면 빛 | `screenLights: { count, positions, normals, colors, size }` | 스스로 빛나는 판(모니터 화면)을 앞쪽으로만 퍼지는 작은 면 광원으로 본다. 판 앞쪽 몫(cos) × 1 / (거리² + `size`²). 최대 `PBR_SCREEN_LIGHTS`(3)개 (메인 페이지는 모니터 둘과 아래를 보는 천장 등 하나), 배열을 함께 참조해 값을 고치면 바로 따른다. 그림자·빛 가림은 받지 않는다 |
+| 점 광원 | `screenLights.point: { position, color, range, size }` | 사방으로 퍼지는 작은 빛 하나. 색 × 1 / (거리² + `size`²) × (1 − (거리/`range`)⁴)² (`range`에서 0). `range`가 0이면 계산하지 않는다. 화면 빛 객체에 실어 그 객체를 받는 재질은 모두 받는다 (메인 페이지는 로봇 얼굴 빛). 그림자·빛 가림은 받지 않는다 |
 | 빛 가림 그림 | `lightMask: { texture, matrix }` | 월드 자리를 `matrix`로 옮긴 xy(0~1)에서 빨강 값을 직사광에 곱한다(라이트 쿠키). 그림 밖은 가린다. 물체가 스스로 가리는 그림자는 아니다 |
 | glTF 그림 | `normalMap`, `normalScale`(1), `metalRoughMap`, `alphaTest`(0) | 노멀 맵은 접선 속성 없이 위치·uv의 화면 미분으로 틀을 만들고 glTF 방향(초록 뒤집기)으로 읽는다. 금속성·거칠기 그림은 초록 거칠기·파랑 금속성을 곱한다. `alphaTest`는 alphaMode MASK |
 | 그림자 | `shadow: { texture, matrix, bias?, normalBias?, texel }` | 비교 함수 단 `DepthTexture`를 3 × 3 하드웨어 비교로 읽어 직사광을 가린다. 그림 밖은 가리지 않는다. 깊이 그림은 쓰는 쪽이 그린다 |

@@ -11,13 +11,32 @@ import { WET_LENS_PARAMS } from '../../../lib/shading/post/passes/wetLens/params
 import { FILM_LOOK_PARAMS } from '../../../lib/shading/post/passes/filmLook/params';
 import { SSAO_PARAMS } from '../../../lib/shading/post/passes/ssao/params';
 import { TITLE_CARD_PARAMS } from '../../../lib/shading/post/passes/titleCard/params';
+import { RETRO_PARAMS } from '../../../lib/shading/post/passes/retro/params';
 import { passChainParam, type PassModuleName } from '../../../lib/shading/post/passes/modules';
 
 /**
  * 메인 페이지 체인에 넣을 수 있는 스크린 패스 (docs/tools/editor.md). 피사계 심도와 빛줄기는 이 장면이 값을 먹이고,
- * SSAO·렌즈 왜곡·젖은 렌즈·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
+ * SSAO·렌즈 왜곡·젖은 렌즈·레트로 열화·필름 룩은 튜닝 값만으로 돈다. 체인에 없는 모듈의 페이지는 편집기에서 `(꺼짐)`으로 보인다.
  */
-export const HOME_PASS_OPTIONS: readonly PassModuleName[] = ['ssao', 'depthOfField', 'lightShafts', 'titleCard', 'lensDistortion', 'wetLens', 'filmLook'];
+export const HOME_PASS_OPTIONS: readonly PassModuleName[] = [
+  'ssao',
+  'depthOfField',
+  'lightShafts',
+  'titleCard',
+  'lensDistortion',
+  'wetLens',
+  'retro',
+  'filmLook',
+];
+
+/** 레트로 느낌을 내는 모듈 (2026-12-13 사용자 요청). 주소에 `?retro=off`를 붙이면 체인에서 뺀다 (`withoutRetro`) */
+export const HOME_RETRO_PASSES: readonly PassModuleName[] = ['retro', 'filmLook'];
+
+/** 주소(`location.search`)가 `retro=off`면 체인 순서에서 레트로 모듈을 뺀다. */
+export function withoutRetro(order: readonly string[], search: string): readonly string[] {
+  if (new URLSearchParams(search).get('retro') !== 'off') return order;
+  return order.filter((name) => !(HOME_RETRO_PASSES as readonly string[]).includes(name));
+}
 
 /** 소품의 PBR 재질 슬롯. 처음 재질이 기본값이라 화면이 바뀌지 않는다 (편집기 오브젝트 모드에서 바꾼다) */
 const pbrSlot = (label: string, help: string): MaterialParam => ({
@@ -89,6 +108,54 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
+    // 천장 등 (`graphics/ceilingLight.ts`, 2026-12-13 사용자 요청: 천장에서 비추는 조명). 노을·모니터 빛을 덮지 않게 낮게 켠 전구색.
+    ceilingLight: {
+      label: '천장 등',
+      params: {
+        intensity: {
+          type: 'number',
+          default: 60,
+          min: 0,
+          max: 600,
+          step: 5,
+          label: '세기',
+          help: '색에 곱한다. 갓 바로 아래 9cm가 받는 밝기이고 거리 제곱으로 준다. 60이면 책상 윗면이 해가 든 자리 밝기의 8분의 1쯤을 받는다 (그늘이 조금 밝아지는 정도). 0이면 끈다',
+          group: '빛',
+        },
+        color: {
+          type: 'color',
+          default: [1, 0.52, 0.22],
+          space: 'linear',
+          label: '색',
+          help: '빛과 유리 갓의 색 (선형). 기본은 노을보다 조금 덜 붉은 전구색(약 3000K)',
+          group: '빛',
+        },
+      },
+    },
+    // 로봇 얼굴 빛 (`graphics/deskRobot.ts`의 `ROBOT.faceLight`, 2026-12-13 사용자 요청: 로봇 얼굴 쪽을 비추는 작은 포인트 라이트).
+    robotLight: {
+      label: '로봇 얼굴 빛',
+      params: {
+        intensity: {
+          type: 'number',
+          default: 2,
+          min: 0,
+          max: 12,
+          step: 0.1,
+          label: '세기',
+          help: '색에 곱한다. 빛에서 9cm 떨어진 면이 받는 밝기이고 거리 제곱으로 주며, 로봇 크기로 약 28cm에서 꺼진다. 얼굴판은 빛에서 10cm쯤이라 2면 해가 든 자리 밝기(약 2)에 조금 못 미친다. 0이면 끈다',
+          group: '빛',
+        },
+        color: {
+          type: 'color',
+          default: [1, 0.78, 0.55],
+          space: 'linear',
+          label: '색',
+          help: '빛 색 (선형). 기본은 노을과 어울리는 따뜻한 흰빛',
+          group: '빛',
+        },
+      },
+    },
     // 책상 소품의 해진 느낌 (`graphics/wear.ts`, 2026-12-13 사용자 요청). 긁힘·손자국·올·닳음 그림을 재질 묶음마다 다른 무게로 거칠기에 섞는다.
     wear: {
       label: '해진 느낌',
@@ -129,9 +196,11 @@ export const HOME_TUNING = defineTuning(
         sunLight: { type: 'number', default: 0.9, min: 0, max: 3, step: 0.05, label: '노을빛', help: '해를 보는 지붕·벽면이 받는 노을빛 몫', group: '빛' },
         shade: { type: 'number', default: 2.5, min: 0, max: 6, step: 0.05, label: '그늘 밝기', help: '해를 등진 면이 받는 하늘빛 몫 (방 둘레 빛 색에 곱한다)', group: '빛' },
         leafGlow: { type: 'number', default: 0.6, min: 0, max: 3, step: 0.05, label: '잎 비침', help: '해를 등지고 본 잎에 노을이 비쳐 드는 몫', group: '빛' },
-        haze: { type: 'number', default: 0.8, min: 0, max: 1, step: 0.01, label: '먼 곳 옅어짐', help: '아주 먼 것이 뒤 하늘색으로 덮이는 가장 큰 몫', group: '공기' },
-        hazeStart: { type: 'number', default: 2.5, min: 0, max: 20, step: 0.1, label: '옅어지기 시작 (m)', help: '카메라에서 이만큼 떨어진 뒤부터 옅어진다. 창 바깥 면이 약 2~3m', group: '공기' },
-        hazeDistance: { type: 'number', default: 25, min: 1, max: 100, step: 0.5, label: '옅어지는 거리 (m)', help: '이만큼 더 멀어지면 가장 큰 몫의 약 63%까지 옅어진다', group: '공기' },
+        veins: { type: 'number', default: 0.5, min: 0, max: 1.5, step: 0.05, label: '잎맥', help: '잎 가운데 맥과 곁맥이 밝게 비쳐 보이는 몫 (가장자리는 조금 어둡다)', group: '잎·가지' },
+        bark: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.05, label: '나무껍질 결', help: '가지 껍질의 세로 결이 밝고 어둡게 갈리는 몫', group: '잎·가지' },
+        haze: { type: 'number', default: 0.55, min: 0, max: 1, step: 0.01, label: '먼 곳 옅어짐', help: '아주 먼 것이 뒤 하늘색으로 덮이는 가장 큰 몫', group: '공기' },
+        hazeStart: { type: 'number', default: 4, min: 0, max: 20, step: 0.1, label: '옅어지기 시작 (m)', help: '카메라에서 이만큼 떨어진 뒤부터 옅어진다. 창 바깥 면이 약 2~3m', group: '공기' },
+        hazeDistance: { type: 'number', default: 50, min: 1, max: 100, step: 0.5, label: '옅어지는 거리 (m)', help: '이만큼 더 멀어지면 가장 큰 몫의 약 63%까지 옅어진다', group: '공기' },
         windowColor: { type: 'color', default: [1, 0.62, 0.3], space: 'linear', label: '창 불빛 색', group: '창 불빛' },
         windowLight: { type: 'number', default: 1.4, min: 0, max: 4, step: 0.05, label: '창 불빛 세기', group: '창 불빛' },
         windowsOn: { type: 'number', default: 0.45, min: 0, max: 1, step: 0.01, label: '켜진 창 몫', help: '불이 켜진 창의 몫. 4분쯤에 한 번 이보다 0.15 늘었다 준다', group: '창 불빛' },
@@ -143,7 +212,7 @@ export const HOME_TUNING = defineTuning(
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
-        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts', 'titleCard']),
+        chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts', 'titleCard', 'retro', 'filmLook']),
       },
     },
     ssao: {
@@ -187,6 +256,11 @@ export const HOME_TUNING = defineTuning(
       label: '젖은 렌즈 (스크린 패스)',
       files: ['../../lib/shading/post/passes/wetLens/wetLens.frag'],
       params: WET_LENS_PARAMS,
+    },
+    retro: {
+      label: '레트로 열화 (스크린 패스)',
+      files: ['../../lib/shading/post/passes/retro/retro.frag'],
+      params: RETRO_PARAMS,
     },
     filmLook: {
       label: '필름 룩 (스크린 패스)',

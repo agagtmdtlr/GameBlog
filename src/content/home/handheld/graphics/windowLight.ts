@@ -283,10 +283,11 @@ function drawCurtainLayer(canvas: HTMLCanvasElement, panels: readonly CurtainSha
 
 /**
  * 창밖 나뭇가지·잎 그늘 (`outsideView.ts`, 2026-12-13 사용자 요청: 창밖 나뭇가지의 잎 그림자가 책상·벽에 진다).
- * 잎은 네 점(꼭짓점 판 좌표 xyz 네 개씩), 가지는 두 점 마디와 굵기다. 커튼 그늘 그림 위에 곱해 그린다.
+ * 잎은 테두리 `leafPoints`점(꼭짓점 판 좌표 xyz씩), 가지는 두 점 마디와 굵기다. 커튼 그늘 그림 위에 곱해 그린다.
  */
 export interface LeafShadow {
   readonly leaves: ArrayLike<number>;
+  readonly leafPoints: number;
   readonly twigs: ArrayLike<number>;
   readonly twigWidth: ArrayLike<number>;
   /** 잎·가지가 가리는 빛의 몫 (0 ~ 1) */
@@ -320,9 +321,10 @@ function drawLeafLayer(canvas: HTMLCanvasElement, shadow: LeafShadow): void {
     ctx.lineTo(x1, y1);
     ctx.stroke();
   }
-  for (let i = 0; i + 12 <= shadow.leaves.length; i += 12) {
+  const stride = shadow.leafPoints * 3;
+  for (let i = 0; i + stride <= shadow.leaves.length; i += stride) {
     ctx.beginPath();
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < shadow.leafPoints; k++) {
       const [x, y] = at(shadow.leaves, i + k * 3);
       if (k === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);

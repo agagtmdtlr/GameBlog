@@ -76,9 +76,9 @@ export function createDeskRoom(): DeskRoom {
   const curtain = createDeskCurtain();
   room.group.add(curtain.group);
 
-  // 창밖 노을 하늘 (빛을 받지 않는 그림 판)
+  // 창밖 노을 하늘 (빛을 받지 않는 그림 판). 지붕은 3D 집이 그 앞에 서므로 그림 지붕 실루엣은 뺀다
   const { sky } = DESK_ROOM;
-  const texture = new CanvasTexture(drawSunsetSky(1024, 680, 0.3, 0.32));
+  const texture = new CanvasTexture(drawSunsetSky(1024, 680, 0.3, 0.32, false));
   texture.colorSpace = SRGBColorSpace;
   const skyMaterial = new MeshBasicMaterial({ map: texture, toneMapped: false, color: new Color(sky.brightness, sky.brightness, sky.brightness) });
   const skyPanel = new Mesh(new PlaneGeometry(sky.width, sky.height), skyMaterial);

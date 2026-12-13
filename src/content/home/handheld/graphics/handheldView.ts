@@ -11,6 +11,8 @@ import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
 import { ROOM } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
+import { CEILING_LIGHT_AREA } from './ceilingLight';
+import { ROBOT } from './deskRobot';
 import { createHandheldScreenPasses } from './screenPasses';
 import { createTitleMask } from './titleMask';
 import { createTitleCardImage } from './titleCardImage';
@@ -21,6 +23,7 @@ import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from 
 import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
+import { createHoverHint, type HintTarget } from '../hoverHint';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -117,8 +120,30 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const speakers = deskScene.deskObjects.flatMap((o) => (o.instance.kind === 'speaker' || o.instance.kind === 'radio' ? [o.instance.prop] : []));
   // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
   // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
+  // 천장 등 (`ceilingLight.ts`, 2026-12-13 사용자 요청)도 모니터 다음 자리에 아래를 보는 판 광원으로 넣는다. 세기·색은 튜닝 `ceilingLight`이고,
+  // 유리 갓은 같은 빛을 갓 넓이로 나눈 밝기로 빛난다. 세기가 0이면 자리를 비운다.
+  const ceiling = deskScene.ceilingLight;
+  // 모니터 위 태엽 로봇 (`deskRobot.ts`): 얼굴을 비추는 작은 점 광원(`SCREEN_LIGHTS.point`, 튜닝 `robotLight`)과 제목 가리기(`titleMask.ts`)에 쓴다.
+  const robotObject = deskScene.deskObjects.find((o) => o.instance.kind === 'robot');
+  const robot = robotObject?.instance.kind === 'robot' ? robotObject.instance.prop : null;
+  const faceLightScale = new Vector3();
+  const placeFaceLight = () => {
+    const tuned = TUNED.robotLight;
+    const point = SCREEN_LIGHTS.point;
+    if (!robot || tuned.intensity <= 0) {
+      point.range.value = 0;
+      return;
+    }
+    robot.faceLight.updateWorldMatrix(true, false);
+    robot.faceLight.getWorldPosition(point.position);
+    robot.faceLight.getWorldScale(faceLightScale);
+    point.range.value = ROBOT.faceLight.range * faceLightScale.x;
+    const [r, g, b] = tuned.color;
+    point.color.set(r, g, b).multiplyScalar(tuned.intensity);
+  };
   const placeScreenLights = () => {
-    const lit = monitors.slice(0, SCREEN_LIGHTS.positions.length);
+    placeFaceLight();
+    const lit = monitors.slice(0, SCREEN_LIGHTS.positions.length - 1);
     lit.forEach((each, i) => {
       each.group.updateWorldMatrix(true, false);
       SCREEN_LIGHTS.positions[i].copy(each.screenCenter).applyMatrix4(each.group.matrixWorld);
@@ -126,7 +151,20 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       const { r, g, b } = each.screen.average;
       SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(TUNED.screenLight.intensity);
     });
-    SCREEN_LIGHTS.count.value = lit.length;
+    const lamp = TUNED.ceilingLight;
+    const [r, g, b] = lamp.color;
+    ceiling.glow.set(r, g, b).multiplyScalar(lamp.intensity / CEILING_LIGHT_AREA);
+    if (lamp.intensity <= 0) {
+      SCREEN_LIGHTS.count.value = lit.length;
+      return;
+    }
+    const i = lit.length;
+    const parent = ceiling.group.parent ?? table;
+    parent.updateWorldMatrix(true, false);
+    SCREEN_LIGHTS.positions[i].copy(ceiling.center).applyMatrix4(parent.matrixWorld);
+    SCREEN_LIGHTS.normals[i].set(0, 0, -1).transformDirection(parent.matrixWorld);
+    SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(lamp.intensity);
+    SCREEN_LIGHTS.count.value = i + 1;
   };
   placeScreenLights();
 
@@ -202,8 +240,6 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 제목 카드 그림: 글꼴을 다 불러오면 그려지고 다시 그린다
   const titleImage = createTitleCardImage(options.title, () => invalidate());
   // 제목을 앞에서 가리는 모니터 위 태엽 로봇 (2026-12-13 사용자 요청: 로봇을 키워 글자를 가리는 연출). 배치 파일에 없으면 가리지 않는다.
-  const robotObject = deskScene.deskObjects.find((o) => o.instance.kind === 'robot');
-  const robot = robotObject?.instance.kind === 'robot' ? robotObject.instance.prop : null;
   const titleMask = robot ? createTitleMask(robot.group, robot.meshes) : null;
 
   // 스크린 패스: 기본 체인은 SSAO → 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 순서와 값은 `../tuning.json`에 있다.
@@ -445,11 +481,28 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     down = null;
     invalidate();
   };
+  // 말풍선 안내 (`../hoverHint.ts`, 2026-12-13 사용자 요청): 포인터 아래 누를 수 있는 것의 쓰는 법. 편집기 자유 카메라에서는 띄우지 않는다.
+  const hint = createHoverHint(container);
+  const hintTarget = (target: Target | null): HintTarget | null => {
+    if (!target || editorPose || paused) return null;
+    return target.kind === 'key' || target.kind === 'mouse' ? { kind: target.kind } : target;
+  };
+  /** 틀 좌표의 포인터 자리 */
+  const inFrame = (event: PointerEvent) => {
+    const rect = container.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
   const onPointerDown = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
     const target = pick(event);
     if (!target) return;
     event.preventDefault();
+    // 터치는 올려 둘 포인터가 없으니 누른 곳의 안내를 잠깐 보인다. 화면을 누르면 밀 수도 있으니 마우스는 숨긴다.
+    const tapped = hintTarget(target);
+    if (event.pointerType !== 'mouse' && tapped) {
+      const at = inFrame(event);
+      hint.tap(tapped, at.x, at.y);
+    } else if (target.kind !== 'key' && target.kind !== 'mouse' && target.kind !== 'speaker' && target.control === 'screen') hint.hide();
     down = { id: event.pointerId, target, x: event.clientX, y: event.clientY };
     try {
       renderer.domElement.setPointerCapture(event.pointerId);
@@ -482,15 +535,36 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       } else if (!(again.kind === 'monitor' && again.side)) options.onPress('screen');
     }
   };
+  // 올려 두기: 레이캐스트는 프레임마다 한 번만 (움직임 사건을 모아 마지막 자리로 고른다)
+  let hoverEvent: PointerEvent | null = null;
+  let hoverFrame = 0;
+  const hoverStep = () => {
+    hoverFrame = 0;
+    const event = hoverEvent;
+    hoverEvent = null;
+    if (!event || down) return;
+    const target = pick(event);
+    renderer.domElement.style.cursor = target ? 'pointer' : '';
+    const at = inFrame(event);
+    hint.hover(hintTarget(target), at.x, at.y);
+  };
   const onPointerMove = (event: PointerEvent) => {
-    if (down) return;
-    renderer.domElement.style.cursor = pick(event) ? 'pointer' : '';
+    if (down || !event.isPrimary) return;
+    // 터치·펜은 올려 둘 수 없다 (누를 때 `tap`으로 보인다)
+    if (event.pointerType !== 'mouse') return;
+    hoverEvent = event;
+    hoverFrame ||= requestAnimationFrame(hoverStep);
+  };
+  const onPointerLeave = () => {
+    hoverEvent = null;
+    hint.hide();
   };
   const canvas = renderer.domElement;
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerleave', onPointerLeave);
 
   const flashTimers = new Set<number>();
 
@@ -500,7 +574,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     },
     setPaused(value) {
       paused = value;
-      if (!paused) invalidate();
+      if (paused) hint.hide();
+      else invalidate();
     },
     lcdChanged() {
       model.lcdChanged();
@@ -516,6 +591,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     },
     setMusic(on) {
       for (const each of speakers) each.setOn(on);
+      hint.setMusic(on);
       invalidate();
     },
     flash(control) {
@@ -541,6 +617,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       stopTuning();
       stopEditing();
       picker.dispose();
+      cancelAnimationFrame(hoverFrame);
+      hint.dispose();
       window.clearTimeout(clockTimer);
       active = false;
       for (const timer of flashTimers) window.clearTimeout(timer);

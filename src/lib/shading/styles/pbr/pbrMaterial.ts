@@ -40,8 +40,8 @@ export const PBR_DEFAULTS = {
 /** 둘레 빛 가림(`PbrOptions.occlusion`)이 받는 가장 많은 방향 수 (셰이더의 행렬 배열 길이) */
 export const PBR_OCCLUSION_VIEWS = 16;
 
-/** 화면 빛(`PbrOptions.screenLights`)의 가장 많은 수 (셰이더의 배열 길이) */
-export const PBR_SCREEN_LIGHTS = 2;
+/** 화면 빛(`PbrOptions.screenLights`)의 가장 많은 수 (셰이더의 배열 길이). 메인 페이지는 모니터 둘과 천장 등 하나를 넣는다 */
+export const PBR_SCREEN_LIGHTS = 3;
 
 export interface PbrOptions {
   /** 바탕색 (선형 RGB). `InstancedMesh`에 `instanceColor`가 있으면 그 색을 쓴다. */
@@ -194,6 +194,23 @@ export interface PbrScreenLights {
   readonly colors: readonly Vector3[];
   /** 판 크기 (월드). 가까운 곳의 감쇠 1 / (거리² + 크기²)가 끝없이 커지지 않게 한다 */
   readonly size: FloatInput;
+  /** 함께 넣는 작은 점 광원 하나 (`PbrPointLight`). 없으면 계산하지 않는다 */
+  readonly point?: PbrPointLight;
+}
+
+/**
+ * 점 광원 하나 (`PbrScreenLights.point`): 사방으로 퍼지는 작은 빛. 1 / (거리² + `size`²)로 줄고, `range`에서 0이 되게 (1 − (거리/`range`)⁴)²를 곱한다.
+ * 그림자·빛 가림은 받지 않는다. `range`가 0이면 끈다. 객체를 함께 참조하므로 값을 고치면 바로 따른다.
+ */
+export interface PbrPointLight {
+  /** 빛 자리 (월드) */
+  readonly position: Vector3;
+  /** 빛 색과 세기 (선형 RGB). 거리 1에서 빛을 보는 면이 받는 세기다 (`size`·`range`로 줄기 전) */
+  readonly color: Vector3;
+  /** 빛이 닿는 거리 (월드). 0이면 끈다 */
+  readonly range: FloatInput;
+  /** 빛 크기 (월드). 바로 곁이 끝없이 밝지 않게 한다 */
+  readonly size: FloatInput;
 }
 
 const textureUniform = (x: Texture | SharedUniform<Texture | null> | null | undefined) => (x && 'value' in x ? x : { value: x ?? null });
@@ -265,6 +282,10 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uScreenLightNormal: { value: fixedLength(options.screenLights?.normals, () => new Vector3(0, 0, 1), PBR_SCREEN_LIGHTS) },
       uScreenLightColor: { value: fixedLength(options.screenLights?.colors, () => new Vector3(), PBR_SCREEN_LIGHTS) },
       uScreenLightSize: floatUniform(options.screenLights?.size ?? 1),
+      uPointLightPos: { value: options.screenLights?.point?.position ?? new Vector3() },
+      uPointLightColor: { value: options.screenLights?.point?.color ?? new Vector3() },
+      uPointLightRange: floatUniform(options.screenLights?.point?.range ?? 0),
+      uPointLightSize: floatUniform(options.screenLights?.point?.size ?? 0.1),
       uSheen: vec3Uniform(options.sheen ?? d.sheen),
       uSheenRoughness: floatUniform(options.sheenRoughness ?? d.sheenRoughness),
       uTranslucency: vec3Uniform(options.translucency ?? d.translucency),

@@ -7,7 +7,7 @@ import { assetUrl } from '../../lib/assets/assetUrl';
  * 장면 위 제목(`handheld/graphics/titleCardImage.ts`)과 로딩 화면(`bootCover.ts`)이 같은 값을 쓴다. three.js를 가져오지 않는다.
  */
 export const HOME_TITLE_CARD = {
-  subtitle: 'golden hour',
+  subtitle: 'stay a while',
   titleFont: 'GameBlog Title',
   subtitleFont: 'GameBlog Hand',
 } as const;
