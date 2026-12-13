@@ -33,7 +33,7 @@
 | `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
 | `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 three.js 없이) |
-| `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세 ([sceneObjects.md](../lib/sceneObjects.md)) |
+| `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`) ([sceneObjects.md](../lib/sceneObjects.md)) |
 | `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `post`와 패스 값 |
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
@@ -129,5 +129,5 @@
 ## 남은 일
 
 - 둘레 반사띠 방향은 아직 게임기 둘레 기준이다. 빛줄기 상자(`LIGHT_SHAFT_BOX`)는 창 벽에서 뒤 벽까지 덮는다.
-- 방에 소품(포스터·선반 같은)을 놓을 자리(`space: "room"`)는 아직 없다. 소품이 정해지면 더한다 (2026-12-13 사용자 결정: 벽·창 먼저).
+- 방 바닥 자리(`space: "room"`)는 의자와 함께 생겼다 (2026-12-13, [home/desk.md](home/desk.md) "학생 회전의자"). 벽에 거는 소품(포스터·선반 같은)을 놓을 벽 자리는 아직 없다.
 - `screenPasses.ts`·`handheldView.ts`의 피사계 심도 주석은 아직 "액정·게임기 몸체"라고 적혀 있다 (실제 초점은 모니터).

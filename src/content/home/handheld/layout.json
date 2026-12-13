@@ -95,6 +95,12 @@
       "kind": "speaker",
       "space": "desk",
       "transform": [7.45, 0.5, -0.3, 1]
+    },
+    {
+      "id": "chair",
+      "kind": "chair",
+      "space": "room",
+      "transform": [-3.2, -6, 0.25, 1]
     }
   ]
 }

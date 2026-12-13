@@ -1,13 +1,13 @@
 # 책상 소품과 게임기
 
-메인 페이지의 책상과 그 위 소품(게임기, 키보드, 마우스, 장패드, 디스크, 잡지, 시계, 물컵, 달력, 이어폰, 스피커, 컴퓨터 본체)의 모양·리소스·놓임을 다룬다. [home.md](../home.md)에서 나눈 문서다.
+메인 페이지의 책상과 그 위 소품(게임기, 키보드, 마우스, 장패드, 디스크, 잡지, 시계, 물컵, 달력, 이어폰, 스피커, 컴퓨터 본체), 책상 앞 의자의 모양·리소스·놓임을 다룬다. [home.md](../home.md)에서 나눈 문서다.
 
-- **기준:** main `e391414` (2026-12-11)
+- **기준:** main `94e8864` (2026-12-13)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(실제 회사 이름·로고·캐릭터를 쓰지 않음), "리소스"
 
 ## 고칠 곳
 
-- **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 편집기 오브젝트 모드(배치 앱, [layoutApp.md](../../tools/layoutApp.md))에서 옮긴다. 종류 명세(이름, 옮길 축, 재질 슬롯)는 `handheld/deskLayout.ts`, 만들기·옮기기는 `graphics/deskObjects.ts`. 책상(`studentDesk.ts`)은 고르기만 된다. 소품은 책상 끝(`DESK_EDGES`) 안에 둔다 (`handheld.test.ts`가 본다).
+- **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 편집기 오브젝트 모드(배치 앱, [layoutApp.md](../../tools/layoutApp.md))에서 옮긴다. 종류 명세(이름, 옮길 축, 재질 슬롯)는 `handheld/deskLayout.ts`, 만들기·옮기기는 `graphics/deskObjects.ts`. 책상(`studentDesk.ts`)은 고르기만 된다. 소품은 책상 끝(`DESK_EDGES`) 안에, 의자는 방 벽(`ROOM`) 안 바닥에 둔다 (`handheld.test.ts`가 본다).
 - **재질:** 튜닝 `materials`의 슬롯(`<id><슬롯>`, 예 `keyboardKeys`). 그림은 두고 마감만 바꾼다. `original`이 코드의 재질이다.
 - **모양:** 각 파일의 대문자 상수(`KEYBOARD`, `MOUSE`, `DESK_MAT`, `CALENDAR`, `SPEAKER`, `COMPUTER`, `CLOCK`, `DISCS` …). 월드 1 = 9cm(게임기 몸체 너비).
 
@@ -30,6 +30,7 @@
 | 스피커 한 쌍 | `deskSpeaker.ts` | 아래 |
 | 컴퓨터 본체 | `deskComputer.ts` | 아래 |
 | CRT 모니터 | `deskMonitor.ts` | [crtMonitor.md](crtMonitor.md) |
+| 학생 회전의자 | `deskChair.ts` | 아래. 방 바닥(놓이는 곳 `room`)에 놓인다 |
 
 외부 사진·그림·모델은 모두 `credits.ts`의 `CREDITS`에 권리 표시가 있다.
 
@@ -75,4 +76,13 @@
 
 - 케이스는 스피커처럼 모니터 값(`MONITOR.caseColor`·`caseFill`·`roughness`)을 쓴다. 재질 함수는 둘이 함께 쓰는 `caseMaterial.ts`.
 - **모니터와 함께 옮긴다:** 모니터는 `layout.json`에서 본체 높이(`COMPUTER.height`, 1.55)만큼 들어 올린 다섯째 값으로 본체 위에 따로 놓여 있다. 본체를 옮기면 모니터도 같은 만큼 옮긴다. 본체 앞면 바로 앞이 키보드 뒤끝이라 키보드를 뒤로 밀면 본체에 묻힌다.
+
+## 학생 회전의자
+
+책상과 한 벌인 90년대 학생 회전의자(`chair`, 2026-12-13 사용자 요청), 리소스 없음, 팔걸이 없음. 좌판 높이 약 47cm, 등받이 윗끝 약 85cm.
+
+- **모양 (`CHAIR`):** 짙은 플라스틱 다섯 발 받침(발마다 두 겹 바퀴)과 가스 기둥(덮개 위 쇠 기둥), 아이보리 좌판 받침 위 천 쿠션, 좌판 밑에서 뒤로 나와 위로 꺾인 갈색 PVC 등받이 대, 뒤로 조금 젖힌 아이보리 등판(위쪽에 손잡이 홈)과 천 쿠션. 아이보리·PVC 색은 책상 값(`DESK_COLORS`)이고 천은 빛바랜 남청색(`CHAIR.fabric`) 점무늬 그림이다. 원점은 기둥 아래 바닥, 돌림 0이면 앞(+y)이 책상 쪽이다.
+- **빛·그리기:** 재질은 책상의 `finish`를 책상 몸통과 같은 배율(`bodyBoost`·`fillBoost`)로 쓴다. 부품 31개를 재질마다 한 메시로 합쳐(`mergeByMaterial`) 그리기 호출은 5개다 (그림자 깊이 그림에도 같은 수).
+- **놓임:** 방 바닥에 놓이는 첫 소품이라 놓이는 곳이 `room`이다 (`deskLayout.ts`의 `roomSpace`: 책상 판과 같은 x·y 축, 판 좌표 z = 0이 장판 윗면, 범위 ±20). 처음 자리는 책상 앞 왼쪽 무릎 공간에 반쯤 밀어 넣고 창 쪽으로 조금 돌린 자리이고, 메인 카메라에는 화면 왼쪽 아래에 등받이 위쪽만 걸친다. 좌판은 상판 밑으로 들어가도 되지만 등받이(상판보다 약 10cm 높다)는 책상 앞 끝(`DESK_EDGES.front`)보다 앞에 둔다.
+- **주의:** 등받이를 오른쪽으로 옮기면 이어폰·게임기를 가린다. 배치 앱에서 옮긴 뒤 콘텐츠 구도로 본다.
 

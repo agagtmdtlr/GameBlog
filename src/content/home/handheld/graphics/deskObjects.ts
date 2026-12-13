@@ -4,6 +4,7 @@ import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
+import { createDeskChair, type DeskChair } from './deskChair';
 import { createDeskClock, type DeskClock } from './deskClock';
 import { createDeskComputer, type DeskComputer } from './deskComputer';
 import { createDeskDiscs, type DeskDiscs } from './deskDiscs';
@@ -16,6 +17,7 @@ import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
 import { createDeskMouse, type DeskMouse } from './deskMouse';
 import { placeOnDesk } from './deskPlacement';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
+import { ROOM } from './windowLight';
 
 /** 책상 소품 하나 (종류가 만드는 것) */
 /** 그룹 하나뿐인 소품 (게임기를 돌리는 그룹, 물컵) */
@@ -36,7 +38,8 @@ export type DeskObject =
   | { readonly kind: 'deskMat'; readonly prop: DeskMat }
   | { readonly kind: 'calendar'; readonly prop: DeskCalendar }
   | { readonly kind: 'speaker'; readonly prop: DeskSpeaker }
-  | { readonly kind: 'computer'; readonly prop: DeskComputer };
+  | { readonly kind: 'computer'; readonly prop: DeskComputer }
+  | { readonly kind: 'chair'; readonly prop: DeskChair };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -53,6 +56,7 @@ export interface DeskProps {
   calendar: DeskCalendar;
   speaker: DeskSpeaker;
   computer: DeskComputer;
+  chair: DeskChair;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -117,6 +121,8 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
+  // 의자는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
+  const placeOnFloor = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ + ROOM.floor);
   return {
     handheld: kind('handheld', () => ({ kind: 'handheld', prop: { group: handheld } }), placeHandheld),
     magazine: kind('magazine', () => ({ kind: 'magazine', prop: createDeskMagazine(title) })),
@@ -131,6 +137,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     calendar: kind('calendar', () => ({ kind: 'calendar', prop: createDeskCalendar() })),
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
     computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
+    chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
   };
 }
 
