@@ -25,6 +25,7 @@ import { createDeskPoster, type DeskPoster } from './deskPoster';
 import { createDeskPowerStrip, type DeskPowerStrip } from './deskPowerStrip';
 import { placeOnDesk, placeOnWindowWall } from './deskPlacement';
 import { createDeskWorldMap, type DeskWorldMap } from './deskWorldMap';
+import { createDeskRadio, type DeskRadio } from './deskRadio';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 import { createEraser, createLoosePencil, createPencilCup, type DeskStationery } from './deskStationery';
 import { ROOM, WINDOW } from './windowLight';
@@ -62,7 +63,8 @@ export type DeskObject =
   | { readonly kind: 'worldMap'; readonly prop: DeskWorldMap }
   | { readonly kind: 'aircon'; readonly prop: DeskAircon }
   | { readonly kind: 'cat'; readonly prop: DeskCat }
-  | { readonly kind: 'gamepad'; readonly prop: DeskGamepad };
+  | { readonly kind: 'gamepad'; readonly prop: DeskGamepad }
+  | { readonly kind: 'radio'; readonly prop: DeskRadio };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -93,6 +95,7 @@ export interface DeskProps {
   aircon: DeskAircon;
   cat: DeskCat;
   gamepad: DeskGamepad;
+  radio: DeskRadio;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -197,6 +200,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     aircon: kind('aircon', () => ({ kind: 'aircon', prop: createDeskAircon() }), placeWall),
     cat: kind('cat', () => ({ kind: 'cat', prop: createDeskCat() })),
     gamepad: kind('gamepad', () => ({ kind: 'gamepad', prop: createDeskGamepad() }), placeOnMatTop),
+    radio: kind('radio', () => ({ kind: 'radio', prop: createDeskRadio() })),
   };
 }
 

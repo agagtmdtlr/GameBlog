@@ -34,7 +34,7 @@ export interface HandheldViewOptions {
   onSwipe(direction: number): void;
   /** 옆 모니터(`monitor2`) 화면을 눌렀을 때. 옆 모니터는 다음 콘텐츠를 미리 보여 준다 */
   onSideScreen(): void;
-  /** 책상 스피커를 눌렀을 때 (음악 켜고 끄기, `../../music.ts`) */
+  /** 책상 스피커나 라디오를 눌렀을 때 (음악 켜고 끄기, `../../music.ts`) */
   onSpeaker(): void;
 }
 
@@ -46,7 +46,7 @@ export interface HandheldView {
   showOnSideMonitor(source: MonitorSource): void;
   /** 모니터에 띄운 영상의 새 장면을 다시 그린다 */
   monitorFrameChanged(): void;
-  /** 음악이 켜졌는지: 스피커 음량 손잡이가 그쪽으로 돈다 */
+  /** 음악이 켜졌는지: 스피커 음량 손잡이와 라디오 눈금판이 그쪽으로 간다 */
   setMusic(on: boolean): void;
   /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
   flash(control: HandheldControl): void;
@@ -96,8 +96,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
   const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
-  // 스피커 한 쌍 (`speakerLeft`·`speakerRight`): 누르면 음악을 켜고 끄고, 음량 손잡이가 함께 돈다.
-  const speakers = deskScene.deskObjects.flatMap((o) => (o.instance.kind === 'speaker' ? [o.instance.prop] : []));
+  // 음악 기기: 스피커 한 쌍(`speakerLeft`·`speakerRight`)과 나무 라디오(`radio`, 2026-12-13 사용자 결정: 음악을 켜는 곳).
+  // 어느 것을 눌러도 음악을 켜고 끄고, 스피커 음량 손잡이와 라디오 눈금판 불·바늘·손잡이가 함께 움직인다.
+  const speakers = deskScene.deskObjects.flatMap((o) => (o.instance.kind === 'speaker' || o.instance.kind === 'radio' ? [o.instance.prop] : []));
   // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
   // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
   const placeScreenLights = () => {

@@ -164,7 +164,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   a11y.className = 'handheld-a11y';
   a11y.append(heading, screenLink, controls.prev, controls.next, controls.first, controls.music);
 
-  // 배경 음악 (2026-12-13 사용자 요청, `music.ts`): 책상 스피커를 누르면 켜고 끈다. 스피커 음량 손잡이가 켠 쪽으로 돈다.
+  // 배경 음악 (2026-12-13 사용자 요청, `music.ts`): 책상 스피커나 나무 라디오를 누르면 켜고 끈다. 스피커 음량 손잡이가 돌고 라디오 눈금판에 불이 들어온다.
   const music = createLofiMusic();
   const showMusic = () => {
     controls.music.setAttribute('aria-pressed', String(music.on));
