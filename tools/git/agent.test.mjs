@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAIN_MOVED_TRIES, additionsOnly, enqueueTask, landLogLine } from './agent.mjs';
 import { pendingRuns, runLogFile } from './runLog.mjs';
 import { LAND_QUEUE, readQueue, readResult, stateDir, tryLock } from './state.mjs';
-import { checkTask, dropTask, startTask } from './task.mjs';
+import { checkTask, dropTask, startTask, syncTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'agent-')));
 const remote = join(base, 'remote.git');
@@ -222,6 +222,51 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     expect(result).toMatchObject({ status: 'landed', retries: 0 });
     expect(tests).toBe(1);
     expect(originLog().slice(0, 2)).toEqual(["Merge branch 'feature/snake-q'", `Cloud PR ${pushes}`]);
+  });
+
+  /** 원격 main이 브랜치와 같은 파일을 바꿔, task:sync에서 충돌을 풀고 병합 커밋을 지은 워크트리 */
+  const syncedOverConflict = (branch, file) => {
+    const top = start(branch);
+    commit(top, file, 'branch\n', `Change from ${branch}`);
+    pushElsewhere(file);
+    expect(() => syncTask({ cwd: top, log: quiet })).toThrow(/부딪혔습니다/);
+    write(top, file, 'resolved\n');
+    git(['add', '--', file], top);
+    git(['commit', '-q', '--no-edit'], top);
+    return top;
+  };
+
+  it('sync에서 푼 충돌은 main이 또 움직여도 되살아나지 않는다: 병합 커밋을 접어 rebase한다 (M26)', async () => {
+    const file = 'src/content/pond/sync.ts';
+    const u = syncedOverConflict('fix/pond-u', file);
+    let tests = 0;
+    runnerStatus = (args) => {
+      // 미리 check 도중 클라우드 PR(문서)이 병합되어 에이전트가 rebase한다
+      if (args.includes('test:only') && ++tests === 1) pushElsewhere();
+      return 0;
+    };
+    const result = await enqueue(u);
+    expect(result).toMatchObject({ status: 'landed', retries: 0 });
+    expect(git(['show', `origin/main:${file}`])).toBe('resolved');
+    // 브랜치 쪽은 병합 커밋 없이 원래 커밋 하나다 (메시지는 원래 커밋의 것)
+    expect(git(['log', '--format=%s', 'origin/main^1..origin/main^2']).split('\n')).toEqual(['Change from fix/pond-u']);
+    expect(tests).toBe(1);
+  });
+
+  it('접은 브랜치가 그래도 부딪히면 원래 커밋들로 되돌려 둔다 (M26)', async () => {
+    const file = 'src/content/pond/sync2.ts';
+    const v = syncedOverConflict('fix/pond-v', file);
+    const before = git(['rev-parse', 'HEAD'], v);
+    let tests = 0;
+    runnerStatus = (args) => {
+      // 미리 check 도중 main이 같은 파일을 또 바꾼다
+      if (args.includes('test:only') && ++tests === 1) pushElsewhere(file);
+      return 0;
+    };
+    const result = await enqueue(v);
+    expect(result).toMatchObject({ status: 'conflict', files: [file] });
+    expect(git(['rev-parse', 'HEAD'], v)).toBe(before);
+    expect(git(['status', '--porcelain'], v)).toBe('');
   });
 
   it('check하는 동안 원격 main이 움직이면 새 main 위에서 다시 하고 반영한다', async () => {

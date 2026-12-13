@@ -3,7 +3,7 @@
 // 상주 프로세스는 없다 (M1, 2026-12-05 사용자 결정). 기다리는 세션은 자기 결과가 나올 때까지 몇 초마다 본다.
 // 브랜치마다 (잠금 안에서, 하나씩):
 //   1. fetch, 원래 폴더 main 따라잡기
-//   2. 그 브랜치 워크트리에서 main 위로 rebase. .md 파일에서 양쪽이 같은 자리에 줄을 덧붙이기만 한 충돌은 양쪽을 다 살려 풀고,
+//   2. 그 브랜치 워크트리에서 main 위로 rebase (task:sync의 병합 커밋이 있으면 먼저 커밋 하나로 접는다, M26). .md 파일에서 양쪽이 같은 자리에 줄을 덧붙이기만 한 충돌은 양쪽을 다 살려 풀고,
 //      그 밖의 충돌이면 rebase를 되돌리고 양쪽 커밋 요약을 결과에 남긴다 (브랜치는 그대로)
 //   3. check (바뀐 곳 테스트, build). rebase가 아무것도 안 바꿨고 세션이 같은 HEAD·main으로 통과했으면 다시 돌리지 않는다. 실패하면 멈춘다
 //   4. origin/main에 --no-ff 병합 커밋을 원래 폴더 작업 파일 없이 만들어 push (mergeAndPush, M23). 종료 코드를 보고 다음 단계로 간다. 여기서 결과를 쓰고 다음 브랜치로 간다
@@ -102,8 +102,26 @@ const rebaseInProgress = (top) => {
 };
 
 /**
- * 워크트리의 브랜치를 main 위로 rebase 한다.
- * 돌려주는 것: { rebased, resolved: [자동으로 푼 파일] } | { conflict: { files, summary } } (이때 rebase는 되돌려져 브랜치가 그대로다)
+ * `task:sync`로 main을 병합한 브랜치를, 마지막으로 합친 main(merge-base) 위의 커밋 하나로 접는다 (M26). 트리는 그대로다.
+ * rebase는 병합 커밋을 버리고 원래 커밋을 다시 얹어 sync에서 푼 충돌을 되살리지만, 접은 커밋은 푼 결과를 담고 있어
+ * 그 뒤 main이 같은 곳을 또 바꿨을 때만 부딪힌다. 메시지는 병합 아닌 커밋들의 것을 차례로 잇고, 작성자는 마지막 커밋의 것이다.
+ * 병합 커밋이 없으면 null.
+ */
+export function linearizeSyncs(top, mergeBase) {
+  const merges = git(['rev-list', '--merges', `${mergeBase}..HEAD`], top).split('\n').filter(Boolean);
+  if (merges.length === 0) return null;
+  const own = git(['rev-list', '--no-merges', '--reverse', `${mergeBase}..HEAD`], top).split('\n').filter(Boolean);
+  const message = own.map((sha) => git(['log', '-1', '--format=%B', sha], top).trim()).join('\n\n') || 'Sync main';
+  const [name, email, date] = own.length > 0 ? git(['log', '-1', '--format=%an%x00%ae%x00%aI', own.at(-1)], top).split('\0') : [];
+  const author = name ? { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: date } : {};
+  const squashed = git(['commit-tree', 'HEAD^{tree}', '-p', mergeBase, '-F', '-'], top, { input: `${message}\n`, env: author });
+  git(['reset', '--quiet', '--soft', squashed], top);
+  return { merges: merges.length, commits: own.length };
+}
+
+/**
+ * 워크트리의 브랜치를 main 위로 rebase 한다. sync 병합 커밋이 있으면 먼저 커밋 하나로 접는다 (`linearizeSyncs`, M26).
+ * 돌려주는 것: { rebased, resolved: [자동으로 푼 파일], linearized } | { conflict: { files, summary } } (이때 rebase는 되돌려져 브랜치가 그대로다)
  */
 export function rebaseBranch(top, main) {
   const head = revParse('HEAD', top);
@@ -111,6 +129,9 @@ export function rebaseBranch(top, main) {
   const mergeBase = git(['merge-base', main, head], top);
   const env = { GIT_EDITOR: 'true' };
   const resolved = new Set();
+  const linearized = linearizeSyncs(top, mergeBase);
+  // 접은 브랜치는 되돌릴 때 원래 커밋들로 돌려놓는다 (트리가 같아 작업 파일은 그대로다)
+  const restore = () => linearized && git(['reset', '--quiet', '--soft', head], top);
   let done = tryGit(['rebase', '--quiet', '--empty=drop', main], top, { env }) !== null;
   for (let round = 0; !done && round < 500; round++) {
     if (!rebaseInProgress(top)) throw new TaskError(`rebase를 시작하지 못했습니다 (${top})`);
@@ -123,6 +144,7 @@ export function rebaseBranch(top, main) {
     const hard = conflicted.filter((file) => !resolveMarkdown(top, file));
     if (hard.length > 0) {
       tryGit(['rebase', '--abort'], top);
+      restore();
       return { conflict: { files: hard, summary: conflictSummary(top, hard, { mergeBase, main, branch: head }) } };
     }
     for (const file of conflicted) resolved.add(file);
@@ -130,9 +152,10 @@ export function rebaseBranch(top, main) {
   }
   if (!done) {
     tryGit(['rebase', '--abort'], top);
+    restore();
     throw new TaskError('rebase를 마치지 못해 되돌렸습니다');
   }
-  return { rebased: true, resolved: [...resolved] };
+  return { rebased: true, resolved: [...resolved], linearized };
 }
 
 // ---------- 브랜치 하나 ----------
@@ -162,7 +185,8 @@ async function landBranch(branch, options) {
     step('rebase', `main(${short(tip)}) 위로 rebase`, { attempt, base: short(tip) });
     const before = revParse('HEAD', top);
     const rebase = rebaseBranch(top, tip);
-    note({ conflict: Boolean(rebase.conflict), resolved: rebase.resolved?.length ?? 0 });
+    note({ conflict: Boolean(rebase.conflict), resolved: rebase.resolved?.length ?? 0, ...(rebase.linearized ? { linearized: rebase.linearized.merges } : {}) });
+    if (rebase.linearized) log(`[${branch}] sync 병합 커밋 ${rebase.linearized.merges}개가 든 브랜치를 커밋 하나로 접어 rebase했습니다 (M26)`);
     if (rebase.conflict) {
       return result('conflict', `main과 부딪혀 rebase를 되돌렸습니다 (브랜치는 그대로). 이 워크트리에서 npm run task:sync로 풀고 다시 enqueue\n${rebase.conflict.summary}`, { files: rebase.conflict.files, retries });
     }
