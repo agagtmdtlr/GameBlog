@@ -31,6 +31,8 @@ import {
   passOrderProblem,
   PASS_MODULES,
   planChain,
+  scaledSize,
+  scaledStepCount,
   ScreenPassList,
   standalonePassFactories,
   type ScreenPass,
@@ -122,6 +124,23 @@ describe('체인 차례', () => {
       display: [film],
     });
     expect(planChain([pass('dof', { needsDepth: true })], true).needsDepth).toBe(true);
+  });
+});
+
+describe('내부 해상도', () => {
+  it('마지막으로 깊이를 읽는 모듈까지 작은 크기로 돌고 그 뒤에 키운다', () => {
+    const plan = planChain([pass('ssao', { needsDepth: true }), pass('shafts', { needsDepth: true }), pass('title'), pass('retro')], true);
+    expect(scaledStepCount(plan.steps)).toBe(2);
+    expect(scaledStepCount(planChain([pass('title'), pass('retro')], true).steps)).toBe(0);
+    expect(scaledStepCount(planChain([pass('a'), pass('dof', { needsDepth: true })], true).steps)).toBe(2);
+  });
+
+  it('배율을 곱해 반올림하고 0.25~1로 자르며 한 변은 적어도 1이다', () => {
+    expect(scaledSize(1920, 1080, 0.75)).toEqual([1440, 810]);
+    expect(scaledSize(1920, 1080, 1.5)).toEqual([1920, 1080]);
+    expect(scaledSize(1920, 1080, 0.1)).toEqual([480, 270]);
+    expect(scaledSize(1, 1, 0.5)).toEqual([1, 1]);
+    expect(scaledSize(800, 600, Number.NaN)).toEqual([800, 600]);
   });
 });
 

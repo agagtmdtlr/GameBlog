@@ -57,7 +57,9 @@
     "saturation": 1.15
   },
   "post": {
-    "chain": ["ssao", "lightShafts", "titleCard", "retro", "filmLook"]
+    "chain": ["ssao", "lightShafts", "titleCard", "retro", "filmLook"],
+    "renderScale": 0.75,
+    "sharpness": 0.5
   },
   "ssao": {
     "enabled": true,

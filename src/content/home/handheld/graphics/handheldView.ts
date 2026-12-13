@@ -18,6 +18,7 @@ import { createTitleCardImage } from './titleCardImage';
 import { createWebcamFeed } from './webcamFeed';
 import { createLofiLoop } from './lofiLoop';
 import { HOME_TUNING, TUNED } from '../tuning';
+import { scaledSize } from '../../../../lib/shading/post';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
 import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
@@ -340,7 +341,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     shadowView.updateProjectionMatrix();
     fitSunShadow([shadowView], deskPoint, deskNormal, shadowRoom);
     placeCamera();
-    dust.resize(renderer.getDrawingBufferSize(new Vector2()).y, (camera.fov * Math.PI) / 180);
+    // 먼지 크기는 메인 패스를 그리는 크기(내부 해상도, `post.renderScale`) 기준이다.
+    const buffer = renderer.getDrawingBufferSize(new Vector2());
+    dust.resize(scaledSize(buffer.x, buffer.y, TUNED.post.renderScale)[1], (camera.fov * Math.PI) / 180);
     // 먼지 상자는 쉬는 구도(흔들림 없는 메인 카메라)의 시야 중 초점(모니터) 깊이 구간을 덮는다.
     if (!editorPose) {
       table.updateMatrixWorld();
@@ -396,7 +399,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
     // 카메라 값이 바뀌면 다시 놓는다 (햇빛 그림자 범위·먼지 크기도 함께). 모니터를 옮겨도 카메라는 그대로다 (초점만 `follow`가 고친다).
-    if (change.page === 'camera') resize();
+    if (change.page === 'camera' || (change.page === 'post' && change.key === 'renderScale')) resize();
     if (change.page === 'materials') {
       const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);

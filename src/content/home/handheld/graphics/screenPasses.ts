@@ -116,6 +116,9 @@ export function createHandheldScreenPasses(
       depthOfField?.setBlurScale(blurScale);
       list.tick({ clock: still ? 0 : (performance.now() / 1000) % 1000, still });
 
+      // 내부 해상도: 장면과 깊이를 읽는 앞 패스를 작게 그리고 제목 카드 앞에서 키운다 (2026-12-14 사용자 요청: GPU 줄이기).
+      chain.renderScale = TUNED.post.renderScale;
+      chain.upscaleSharpness = TUNED.post.sharpness;
       renderer.setRenderTarget(chain.begin(renderer));
       renderer.render(mainScene, camera);
       if (titleMask && list.get('titleCard')?.enabled) {

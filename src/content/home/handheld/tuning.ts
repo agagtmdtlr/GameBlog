@@ -244,6 +244,25 @@ export const HOME_TUNING = defineTuning(
       label: '후처리 순서 (스크린 패스)',
       params: {
         chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts', 'titleCard', 'retro', 'filmLook']),
+        // 내부 해상도 (2026-12-14 사용자 요청: GPU 줄이기). 장면과 깊이를 읽는 앞 패스를 작게 그리고 제목 카드 앞에서 키운다.
+        renderScale: {
+          type: 'number',
+          default: 0.75,
+          min: 0.5,
+          max: 1,
+          step: 0.05,
+          label: '내부 해상도',
+          help: '장면과 SSAO·빛줄기를 그리는 크기의 화면에 대한 몫. 1이면 화면 크기 그대로, 작을수록 GPU가 덜 들고 흐려진다',
+        },
+        sharpness: {
+          type: 'number',
+          default: 0.5,
+          min: 0,
+          max: 1,
+          step: 0.05,
+          label: '키울 때 선명도',
+          help: '내부 해상도를 화면 크기로 키울 때 이웃 픽셀과 견줘 선명하게 하는 정도. 0이면 쌍선형만',
+        },
       },
     },
     ssao: {
