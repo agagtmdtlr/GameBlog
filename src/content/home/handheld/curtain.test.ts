@@ -42,7 +42,7 @@ describe('창가 커튼', () => {
           expect(z).toBeGreaterThanOrEqual(WINDOW.curtain.hemZ - 1e-6);
           // 창턱 높이 아래, 창턱 앞뒤 범위 안이면 창턱 앞 끝보다 방 쪽이다
           const sillY = y > WINDOW.y[0] - WINDOW.sill.overhang && y < WINDOW.y[1] + WINDOW.sill.overhang;
-          if (sillY && z <= WINDOW.z[0]) expect(x).toBeGreaterThan(WINDOW.wallX + WINDOW.sill.reach);
+          if (sillY && z <= WINDOW.z[0] + WINDOW.sill.rise) expect(x).toBeGreaterThan(WINDOW.wallX + WINDOW.sill.reach);
         }
       });
     });

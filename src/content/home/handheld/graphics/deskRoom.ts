@@ -1,26 +1,26 @@
 import { CanvasTexture, Color, CylinderGeometry, type Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { drawSunsetSky } from '../../sunsetSky';
 import { createDeskCurtain } from './deskCurtain';
+import { createDeskWindow } from './deskWindow';
 import { DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
 import { ROOM, WINDOW } from './windowLight';
 
 /**
  * 책상을 둘러싼 방 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽에 창, 반쯤 친 커튼, 해 질 녘 노을).
- * 뒤 벽·왼쪽 창 벽·오른쪽 벽·앞 벽·천장·바닥과 창틀·창턱·커튼·커튼 봉, 창밖 노을 하늘 판을 만든다. 판 좌표(x 오른쪽, y 안쪽, z 위)이고
+ * 뒤 벽·왼쪽 창 벽·오른쪽 벽·앞 벽·천장·바닥과 미닫이 창(`deskWindow.ts`)·커튼·커튼 봉, 창밖 노을 하늘 판을 만든다. 판 좌표(x 오른쪽, y 안쪽, z 위)이고
  * 상판 윗면이 z = 0이다. 치수는 `windowLight.ts`의 `ROOM`·`WINDOW`이고, 창빛 무늬도 같은 값으로 그린다.
  * 방은 고르지 않고, 그림자를 드리우지 않는다 (창 구멍·커튼이 가리는 빛은 창빛 가림 그림이 맡는다). 커튼 자락은 `deskCurtain.ts`다.
  */
 export const DESK_ROOM = {
   /** 벽 두께 (왼쪽 벽은 `WINDOW.thickness`) */
   wall: 0.2,
-  /** 창빛을 받는 배율: 벽·천장·바닥, 창틀 */
+  /** 창빛을 받는 배율: 벽·천장·바닥, 창 */
   sunBoost: 1,
   /** 방 빛(환경 맵) 배율: 창빛이 닿지 않는 벽이 검게 묻히지 않게 */
   fill: 1.6,
   /** 창밖 하늘 판: 바깥 벽에서 떨어진 거리, 크기, 밝기 (선형, 그림에 곱한다) */
   sky: { distance: 6, width: 70, height: 46, centerZ: 11.5, brightness: 1.15 },
-  /** 창틀·창턱 (흰 칠), 커튼 봉 (짙은 나무) */
-  frame: 0xe8e2d4,
+  /** 커튼 봉 (짙은 나무). 창틀·창턱 칠은 `deskWindow.ts` */
   rod: 0x4a2e1e,
 } as const;
 
@@ -41,7 +41,6 @@ export function createDeskRoom(): DeskRoom {
   const wall = finish({ map: textureOf(drawSpeckle(DESK_COLORS.wallpaper, 0.04, 0.1, 71, 0.05)), roughness: 0.85, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
   const flooring = finish({ map: textureOf(drawSpeckle(DESK_COLORS.floor, 0.12, 0.2, 83)), roughness: 0.45, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
   const top = finish({ map: textureOf(drawSpeckle(CEILING, 0.03, 0.08, 97)), roughness: 0.9, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
-  const paint = finish({ color: DESK_ROOM.frame, roughness: 0.5, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
   const wood = finish({ color: DESK_ROOM.rod, roughness: 0.4, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
 
   const outside = left - WINDOW.thickness;
@@ -60,17 +59,9 @@ export function createDeskRoom(): DeskRoom {
   room.box([outside, left], [front, y0], [z0, z1], wall, 0, 8);
   room.box([outside, left], [y1, back], [z0, z1], wall, 0, 8);
 
-  // 창틀 (벽 두께 가운데쯤), 가운데 창살, 방 쪽으로 나온 창턱
-  const f = WINDOW.frame;
-  const fx: [number, number] = [outside + 0.5, outside + 1.1];
-  room.box(fx, [y0, y1], [z0, z0 + f], paint);
-  room.box(fx, [y0, y1], [z1 - f, z1], paint);
-  room.box(fx, [y0, y0 + f], [z0, z1], paint);
-  room.box(fx, [y1 - f, y1], [z0, z1], paint);
+  // 미닫이 창: 홈 있는 창틀, 창짝 두 개와 유리, 잠금쇠, 몰딩, 창턱 (`deskWindow.ts`)
+  room.group.add(createDeskWindow({ boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill }));
   const mid = (y0 + y1) / 2;
-  room.box([fx[0] - 0.05, fx[1] + 0.05], [mid - WINDOW.mullion / 2, mid + WINDOW.mullion / 2], [z0, z1], paint);
-  const { sill } = WINDOW;
-  room.box([outside + 1.1, left + sill.reach], [y0 - sill.overhang, y1 + sill.overhang], [z0 - sill.height, z0], paint, 0.05);
 
   // 커튼 봉과 자락
   const hang = WINDOW.curtain;

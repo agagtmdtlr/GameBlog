@@ -8,6 +8,7 @@ import {
   Mesh,
   RepeatWrapping,
   SRGBColorSpace,
+  type Side,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
@@ -204,6 +205,10 @@ export interface FinishOptions {
   readonly boost: number;
   /** 방 빛(환경 맵) 배율 */
   readonly fill?: number;
+  /** 불투명도 (1보다 작으면 반투명, 선풍기 날개) */
+  readonly opacity?: number;
+  /** 그리는 면 (얇은 판은 `DoubleSide`) */
+  readonly side?: Side;
 }
 
 export function finish(o: FinishOptions): Material {
@@ -224,6 +229,8 @@ export function finish(o: FinishOptions): Material {
     lightMask: windowLightMask(),
     screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
+    opacity: o.opacity,
+    side: o.side,
   });
 }
 
