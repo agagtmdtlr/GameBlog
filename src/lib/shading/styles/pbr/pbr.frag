@@ -72,10 +72,6 @@ uniform vec3 uScreenLightPos[PBR_SCREEN_LIGHTS];
 uniform vec3 uScreenLightNormal[PBR_SCREEN_LIGHTS];
 uniform vec3 uScreenLightColor[PBR_SCREEN_LIGHTS];
 uniform float uScreenLightSize;
-uniform vec3 uPointLightPos;
-uniform vec3 uPointLightColor;
-uniform float uPointLightRange;
-uniform float uPointLightSize;
 uniform vec3 uSheen;
 uniform float uSheenRoughness;
 uniform vec3 uTranslucency;
@@ -111,20 +107,6 @@ vec3 pbrScreenLights(vec3 n, vec3 v, vec3 base, float metallic, float roughness)
     sum += pbrDirect(n, v, l, base, metallic, roughness, color);
     if (hasSheen) sum += pbrSheen(n, v, l, uSheen, uSheenRoughness, color);
   }
-  return sum;
-}
-
-// 점 광원 하나 (`PbrPointLight`): 1 / (거리² + 크기²)로 줄고 닿는 거리에서 부드럽게 0이 된다. base를 검게 주면 반사만 남는다.
-vec3 pbrPointLight(vec3 n, vec3 v, vec3 base, float metallic, float roughness) {
-  vec3 toLight = uPointLightPos - vWorldPos;
-  float d2 = dot(toLight, toLight);
-  float x = d2 / (uPointLightRange * uPointLightRange);
-  float window = clamp(1.0 - x * x, 0.0, 1.0);
-  if (window <= 0.0) return vec3(0.0);
-  vec3 l = toLight * inversesqrt(max(d2, 1e-6));
-  vec3 color = uPointLightColor * window * window / (d2 + uPointLightSize * uPointLightSize);
-  vec3 sum = pbrDirect(n, v, l, base, metallic, roughness, color);
-  if (dot(uSheen, uSheen) > 0.0 && dot(base, base) > 0.0) sum += pbrSheen(n, v, l, uSheen, uSheenRoughness, color);
   return sum;
 }
 
@@ -252,7 +234,6 @@ void main() {
   // 비침: 요철을 넣지 않은 면 법선으로 뒤에서 든 몫을 잰다 (주름마다 빛을 등진 정도가 달라 밝기가 갈린다).
   if (dot(uTranslucency, uTranslucency) > 0.0) direct += base * uTranslucency * lightColor * max(dot(-geometryNormal, l), 0.0);
   if (uScreenLightCount > 0.0) direct += pbrScreenLights(n, v, base, metallic, roughness);
-  if (uPointLightRange > 0.0) direct += pbrPointLight(n, v, base, metallic, roughness);
   vec3 diffuseLight = vec3(0.0);
   vec3 specularLight = vec3(0.0);
   vec3 ambient;
@@ -275,7 +256,6 @@ void main() {
     // 반사만 따로 구한다: 바탕색이 검으면 유전체는 반사(F0 4%)만 남는다.
     vec3 reflection = pbrDirect(n, v, l, vec3(0.0), 0.0, roughness, lightColor);
     if (uScreenLightCount > 0.0) reflection += pbrScreenLights(n, v, vec3(0.0), 0.0, roughness);
-    if (uPointLightRange > 0.0) reflection += pbrPointLight(n, v, vec3(0.0), 0.0, roughness);
     reflection += uEnvIntensity > 0.0
       ? pbrAmbientLit(n, v, vec3(0.0), 0.0, roughness, diffuseLight, specularLight)
       : pbrAmbient(n, v, uUp, vec3(0.0), 0.0, roughness, uSkyColor, uGroundColor);

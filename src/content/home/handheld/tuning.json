@@ -25,9 +25,9 @@
     "intensity": 60,
     "color": [1, 0.52, 0.22]
   },
-  "robotLight": {
-    "intensity": 2,
-    "color": [1, 0.78, 0.55]
+  "robotEyes": {
+    "glow": 1,
+    "color": [1, 0.55, 0.15]
   },
   "wear": {
     "strength": 1
