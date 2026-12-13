@@ -62,6 +62,15 @@ export const MONITOR = {
   glow: { width: 8, depth: 6, strength: 0.4, base: [0.03, 0.045, 0.08] as const },
 } as const;
 
+/**
+ * 뒤 몸통 윗면 (미터, 그룹 좌표): 앞·뒤 끝의 y, 그곳의 윗면 높이 z와 반폭. `tools/blender/crtMonitor.py`의 `back` 몸통(`TUBE_*`)과 맞춘다.
+ * 위에 고양이 아크릴 스탠드(`deskCatStand.ts`)가 서고, 테스트가 스탠드 자리를 이것으로 잰다
+ */
+export const MONITOR_TOP = {
+  front: { y: 0.116, z: 0.41, halfWidth: 0.15 },
+  back: { y: 0.4, z: 0.4, halfWidth: 0.125 },
+} as const;
+
 /** 모델 모양 (미터, 그룹 좌표 = Blender 좌표). `tools/blender/crtMonitor.py`의 치수와 맞춘다 */
 const SHAPE = {
   /** 보이는 화면 가운데 (유리 곡면의 가운데 쯤) */
