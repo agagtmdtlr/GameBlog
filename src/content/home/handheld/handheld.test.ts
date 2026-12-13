@@ -976,107 +976,12 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 });
 
-describe('모니터 위 자는 고양이', () => {
-  /** 책상 판 점 → 주인공 모니터 그룹 좌표 (미터) */
-  const toMonitor = async (x: number, y: number, z: number) => {
-    const { MONITOR } = await import('./graphics/deskMonitor');
-    const monitor = DESK_LAYOUT.objects.find((o) => o.id === 'monitor')!;
-    const [mx, my, turn, scale, lift] = monitor.spot;
-    const dx = x - mx;
-    const dy = y - my;
-    const k = 1 / (MONITOR.scale * scale);
-    return { x: (dx * Math.cos(turn) + dy * Math.sin(turn)) * k, y: (-dx * Math.sin(turn) + dy * Math.cos(turn)) * k, z: (z - lift) * k };
-  };
-  /** 고양이 제 좌표 점 → 책상 판 (높이는 책상 윗면에서) */
-  const fromCat = (p: readonly number[]) => {
-    const [x, y, turn, scale, lift] = DESK_LAYOUT.objects.find((o) => o.kind === 'cat')!.spot;
-    return [x + (p[0] * Math.cos(turn) - p[1] * Math.sin(turn)) * scale, y + (p[0] * Math.sin(turn) + p[1] * Math.cos(turn)) * scale, lift + p[2] * scale] as const;
-  };
-
-  /** 모니터 몸통 윗면 안인지 (앞 → 뒤로 좁아진다) */
-  const insideTop = async (q: readonly number[]) => {
-    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
-    const { front, back } = MONITOR_TOP;
-    const p = await toMonitor(...fromCat(q));
-    const t = Math.min(Math.max((p.y - front.y) / (back.y - front.y), 0), 1);
-    const half = front.halfWidth + (back.halfWidth - front.halfWidth) * t;
-    return p.y > front.y && p.y < back.y && Math.abs(p.x) < half;
-  };
-
-  it('둥글게 만 몸과 털 끝이 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
-    const { catBodyGeometry, catTailGeometry, catTailJoint, CAT } = await import('./graphics/deskCat');
-    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
-    const joint = catTailJoint();
-    const outside: string[] = [];
-    let lowest = Infinity;
-    for (const [g, offset] of [
-      [catBodyGeometry(), [0, 0, 0]],
-      [catTailGeometry(), [joint.x, joint.y, joint.z]],
-    ] as const) {
-      const p = g.attributes.position;
-      const n = g.attributes.normal;
-      for (let i = 0; i < p.count; i += 7) {
-        // 털 껍질 맨 위 겹까지 (노멀 방향으로 털 길이만큼)
-        const q = [0, 1, 2].map((k) => p.getComponent(i, k) + offset[k] + n.getComponent(i, k) * CAT.fur.length);
-        if (!(await insideTop(q))) outside.push(q.map((v) => v.toFixed(2)).join(','));
-        lowest = Math.min(lowest, p.getZ(i) + offset[2]);
-      }
-    }
-    expect(outside.slice(0, 5)).toEqual([]);
-    expect(lowest).toBeCloseTo(0, 3);
-    // 윗면은 앞 0.41 → 뒤 0.40으로 살짝 기운다. 바닥은 그 사이 1cm 안에 닿는다
-    const bottom = await toMonitor(...fromCat([0, 0, 0]));
-    expect(Math.abs(bottom.z - (MONITOR_TOP.front.z + MONITOR_TOP.back.z) / 2)).toBeLessThan(0.01);
-  });
-
-  it('몸·꼬리 끝과 털 껍질은 uv·노멀이 있고 삼각형이 모두 3만 개 안쪽이다', async () => {
-    const { catBodyGeometry, catTailGeometry, catFurGeometry, furShells } = await import('./graphics/deskCat');
-    const tail = catTailGeometry();
-    const geometries = [catBodyGeometry(), tail, furShells(catFurGeometry()), furShells(tail)];
-    let triangles = 0;
-    for (const g of geometries) {
-      expect(g.attributes.uv).toBeDefined();
-      expect(g.attributes.normal).toBeDefined();
-      triangles += g.attributes.position.count / 3;
-    }
-    expect(triangles).toBeLessThan(30000);
-  });
-
-  it('털 껍질 uv는 겹마다 제 칸(v 0~1을 겹 수로 나눈 띠)에 들어간다', async () => {
-    const { catFurGeometry, furShells, CAT } = await import('./graphics/deskCat');
-    const base = catFurGeometry();
-    const shells = furShells(base);
-    const count = base.attributes.uv.count;
-    for (let k = 0; k < CAT.fur.layers; k++)
-      for (let i = 0; i < count; i += 97) {
-        const v = shells.attributes.uv.getY(k * count + i);
-        expect(v).toBeGreaterThanOrEqual(k / CAT.fur.layers);
-        expect(v).toBeLessThanOrEqual((k + 1) / CAT.fur.layers);
-      }
-  });
-
-  it('까딱이는 꼬리 끝은 흔들려도 윗면 안, 윗면 위에 있다', async () => {
-    const { catTailGeometry, catTailJoint, CAT } = await import('./graphics/deskCat');
-    const joint = catTailJoint();
-    const g = catTailGeometry();
-    const p = g.attributes.position;
-    const reach = CAT.sway.slow[0] + CAT.sway.quick[0];
-    for (const turn of [-reach, reach])
-      for (let i = 0; i < p.count; i += 5) {
-        const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-        const q = [joint.x + x * Math.cos(turn) - y * Math.sin(turn), joint.y + x * Math.sin(turn) + y * Math.cos(turn), joint.z + z];
-        expect(await insideTop(q)).toBe(true);
-        expect(q[2]).toBeGreaterThan(-0.001);
-      }
-  });
-});
-
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'cat', 'gamepad', 'radio', 'plant'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

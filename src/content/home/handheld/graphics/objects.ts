@@ -37,7 +37,6 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   heroPoster: 0xd84a4a,
   worldMap: 0x7cc4a0,
   aircon: 0x9fd3e8,
-  cat: 0xe39a5c,
   gamepad: 0xc65a43,
   radio: 0xc2703a,
   plant: 0x6fbf5a,
