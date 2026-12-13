@@ -3,6 +3,7 @@
 //   start <feature|fix|docs/주제>  원래 폴더에서: 최신 main으로 워크트리·브랜치·node_modules 정션 만들기
 //   sync                          워크트리에서: 최신 main을 브랜치로 병합, 의존성 비교, 겹칠 파일 미리 알림
 //   check [--allow-local]         워크트리에서: sync → 바뀐 곳 테스트 → build → 리소스·기록 확인 → 통과 기록
+//   pr [--draft] [--test] [--no-wait]  워크트리에서: 로컬 검사 → push → main으로 PR → CI가 병합하면 정리 (pr.mjs, M28)
 //   enqueue [--no-wait]           워크트리에서: 랜딩 에이전트 대기열에 넣고, 잠금이 비면 대기열을 끝까지 비운다 (agent.mjs)
 //   land                          enqueue와 같다 (옛 이름)
 //   preview [--release]           워크트리에서: 미리 보기 자리(하나, 포트 25180) 받기·기다리기·돌려주기
@@ -100,7 +101,7 @@ export function fetchOrigin(mainRoot, { maxAgeMs = 0, now = Date.now() } = {}) {
   const key = resolve(mainRoot).toLowerCase();
   if (maxAgeMs > 0 && now - (lastFetch.get(key) ?? -Infinity) < maxAgeMs) return;
   try {
-    git(['fetch', '--quiet', 'origin'], mainRoot);
+    git(['fetch', '--quiet', '--prune', 'origin'], mainRoot);
     lastFetch.set(key, Date.now());
   } catch (error) {
     fail(`git fetch origin에 실패했습니다: ${error.message}`);
@@ -319,6 +320,9 @@ function contentsLists(base, top) {
   return { before: read(base), after: read('HEAD'), idOf: (type, folder) => contentIdOf(type, folder, top) };
 }
 
+const refreshNote = (folder, id) =>
+  `알림: ${folder}(${id})를 바꿨는데 src/content/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/content/home.md "미리 보기 최신화")`;
+
 export function checkTask({
   cwd = process.cwd(),
   allowLocal = false,
@@ -329,6 +333,7 @@ export function checkTask({
   assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
   now = Date.now(),
   fetchMaxAgeMs = 0,
+  tests = true,
   onStep = () => {},
   log = console.log,
 } = {}) {
@@ -348,6 +353,13 @@ export function checkTask({
     fail(`이 브랜치의 리소스 시험 자리에 확정 안 한 파일이 있습니다: ${local.join(', ')}. 사용자에게 확정할지 묻고, 확정(npm run assets:promote)하거나 사용자가 남기기로 하면 --allow-local`);
   }
   const head = revParse('HEAD', ctx.top);
+  // tests: false면 테스트·빌드를 CI(pr.yml)에 맡기고 로컬에서만 되는 검사(위의 기록·리소스, 아래 updated 알림)만 한다 (task:pr, M28).
+  // 통과 기록은 남기지 않는다: 랜딩 에이전트가 테스트를 건너뛴 기록을 쓰지 않게
+  if (!tests) {
+    log(`테스트·빌드: CI(pr.yml)가 main과 합친 꼴로 npm test 전체를 돌립니다 (로컬에서 돌리려면 --test). 범위: ${plan.kind === 'only' ? plan.names.join(', ') : plan.kind}`);
+    for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) log(refreshNote(folder, id));
+    return { branch: ctx.branch, head, main: base, files, plan, tested: false, at: now };
+  }
   // reuse: 같은 HEAD·main으로 통과한 기록이 있으면 테스트·빌드를 다시 돌리지 않는다 (랜딩 에이전트가 rebase로 바뀐 것이 없을 때)
   const earlier = reuse ? readCheck(ctx.dir, ctx.branch) : null;
   if (earlier && earlier.head === head && earlier.main === base) {
@@ -381,7 +393,7 @@ export function checkTask({
     timed('build', ['run', 'build'], '빌드가 실패했습니다');
   }
   for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) {
-    log(`알림: ${folder}(${id})를 바꿨는데 src/content/home/contents.json의 updated가 그대로입니다. 보이는 모습이나 놀이가 바뀌었으면 updated를 지금 시각으로 고치고, 보이는 모습이 바뀌었으면 미리 보기 그림(preview/…)도 다시 찍어 확정합니다 (docs/content/home.md "미리 보기 최신화")`);
+    log(refreshNote(folder, id));
   }
   const record = { branch: ctx.branch, head, main: base, files, plan, took, at: now };
   writeCheck(ctx.dir, ctx.branch, record);
@@ -684,7 +696,7 @@ export function overlayTask({ cwd = process.cwd(), argv = [], log = console.log 
 
 // ---------- status ----------
 
-export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, deploy = latestDeploy, log = console.log } = {}) {
+export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, deploy = latestDeploy, gh, log = console.log } = {}) {
   const mainRoot = mainRootOf(cwd);
   const dir = stateDir(mainRoot);
   const { kept } = sweepWorktrees({ mainRoot, cwd, log });
@@ -708,6 +720,10 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   if (landing.lines.length > 0) log(`랜딩 진행:\n${landing.lines.join('\n')}`);
   if (landing.warnings.length > 0) log(`랜딩 경고 (사용자에게 알린다):\n${landing.warnings.map((line) => `  ${line}`).join('\n')}`);
   const results = readResults(dir).slice(0, 5);
+  // PR로 반영하는 작업 (M28). pr.mjs가 이 파일을 불러 쓰므로 동적으로 부른다
+  const { openPrLines, runGh } = await import('./pr.mjs');
+  const prs = openPrLines(gh ?? runGh, mainRoot);
+  if (prs.length > 0) log(`열린 PR:\n${prs.join('\n')}`);
   if (results.length > 0) log('최근 랜딩 결과:');
   for (const result of results) log(`  ${result.branch}  ${result.status}  ${new Date(result.at).toLocaleString()}  ${result.message}`);
   const line = deployLine(deploy(mainRoot));
@@ -794,6 +810,14 @@ async function main(argv) {
     case 'start': return startTask({ branch: positional[0] });
     case 'sync': return syncTask();
     case 'check': return checkTask({ allowLocal: flag('--allow-local') });
+    case 'pr': {
+      const { prTask } = await import('./pr.mjs');
+      const result = await prTask({ draft: flag('--draft'), test: flag('--test'), wait: !flag('--no-wait') });
+      console.log(`결과: ${result.status}${result.url ? ` ${result.url}` : ''}. ${result.message}`);
+      if (result.status === 'waiting') process.exitCode = EXIT_WAIT;
+      else if (!['landed', 'opened'].includes(result.status)) process.exitCode = 1;
+      return result;
+    }
     case 'land':
     case 'enqueue': {
       // agent.mjs가 이 파일을 불러 쓰므로 여기서는 동적으로 부른다.
@@ -817,7 +841,7 @@ async function main(argv) {
     }
     case 'drop': return dropTask({ branch: positional[0], force: flag('--force') });
     default:
-      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | enqueue [--no-wait] | preview [--release] | overlay … | status | watch | report [--last N] | drop [브랜치] [--force]`);
+      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | pr [--draft] [--test] [--no-wait] | enqueue [--no-wait] | preview [--release] | overlay … | status | watch | report [--last N] | drop [브랜치] [--force]`);
   }
 }
 
