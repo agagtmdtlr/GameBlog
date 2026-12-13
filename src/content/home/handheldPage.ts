@@ -9,6 +9,7 @@ import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
+import { createLofiMusic } from './music';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
 const POSITION_KEY = storageKey('gameblog.handheldIndex');
@@ -157,10 +158,20 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     prev: hiddenButton('이전 콘텐츠'),
     next: hiddenButton('다음 콘텐츠'),
     first: hiddenButton('처음 콘텐츠'),
+    music: hiddenButton('배경 음악'),
   };
   const a11y = document.createElement('div');
   a11y.className = 'handheld-a11y';
-  a11y.append(heading, screenLink, controls.prev, controls.next, controls.first);
+  a11y.append(heading, screenLink, controls.prev, controls.next, controls.first, controls.music);
+
+  // 배경 음악 (2026-12-13 사용자 요청, `music.ts`): 책상 스피커를 누르면 켜고 끈다. 스피커 음량 손잡이가 켠 쪽으로 돈다.
+  const music = createLofiMusic();
+  const showMusic = () => {
+    controls.music.setAttribute('aria-pressed', String(music.on));
+    view?.setMusic(music.on);
+  };
+  music.onChange(showMusic);
+  controls.music.setAttribute('aria-pressed', String(music.on));
   stage.append(a11y);
 
   // PC 화면 전용 (2026-12-12 사용자 결정): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 화면은 둘레를 어둡게 둔다.
@@ -443,6 +454,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     view?.flash('right');
     ACTIONS.right();
   });
+  controls.music.addEventListener('click', () => music.toggle());
   controls.first.addEventListener('click', () => {
     view?.flash('select');
     ACTIONS.select();
@@ -515,8 +527,12 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         onPress: (control) => ACTIONS[control](),
         onSwipe: (direction) => goTo(index - direction),
         onSideScreen: () => goTo(index + 1),
+        onSpeaker: () => {
+          if (!booting && !suspended) music.toggle();
+        },
       });
       view.lcdChanged();
+      showMusic();
       showOnMonitor();
       // 덮개가 다 가린 동안은 첫 장면 한 장만 그리고 멈춘다 (신호가 잡힐 때 다시 그린다).
       view.setPaused(booting || suspended);
@@ -543,6 +559,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   const suspend = () => {
     if (suspended) return;
     suspended = true;
+    music.setCovered(true);
     view?.setPaused(true);
     window.clearInterval(videoTimer);
     videoTimer = 0;
@@ -556,6 +573,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   const resume = () => {
     if (!suspended) return;
     suspended = false;
+    music.setCovered(false);
     playVideo();
     if (booting) {
       // 첫 로딩 중: 덮개가 다 가린 동안은 멈춘 채, 신호가 잡히는 중이면 다시 그린다.
@@ -582,6 +600,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     view?.dispose();
     view = null;
     pauseVideos();
+    music.dispose();
   };
 
   const update = (now: number) => {

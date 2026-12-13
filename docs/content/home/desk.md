@@ -104,7 +104,7 @@
 
 ## 스피커
 
-주인공 모니터 양옆의 90년대 스피커(`speakerLeft`·`speakerRight`, 종류 `speaker`, x·y·돌림만), 약 10 × 12 × 20cm, 리소스 없음. 타공 그릴(캔버스 + `mapBump`), 음량 손잡이, 초록 표시등, 고무 받침. 케이스는 모니터 값(`MONITOR.caseColor`·`caseFill`·`roomBoost`)을 그대로 써서 함께 바뀐다. 모니터·달력을 옮겨도 따라가지 않으므로 함께 옮긴다.
+주인공 모니터 양옆의 90년대 스피커(`speakerLeft`·`speakerRight`, 종류 `speaker`, x·y·돌림만), 약 10 × 12 × 20cm, 리소스 없음. 타공 그릴(캔버스 + `mapBump`), 음량 손잡이, 초록 표시등, 고무 받침. 케이스는 모니터 값(`MONITOR.caseColor`·`caseFill`·`roomBoost`)을 그대로 써서 함께 바뀐다. 모니터·달력을 옮겨도 따라가지 않으므로 함께 옮긴다. 누르면 배경 음악을 켜고 끄며, 켜면 음량 손잡이(`knobPivot`)가 시계 방향으로 돈다 ([home.md](../home.md) "음악").
 
 ## 컴퓨터 본체
 
