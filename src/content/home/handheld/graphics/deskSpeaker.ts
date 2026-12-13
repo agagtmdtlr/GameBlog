@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { caseMaterial as material } from './caseMaterial';
 import { MONITOR } from './deskMonitor';
+import { stepSpring } from '../cameraShake';
 
 /**
  * 모니터 곁에 세운 컴퓨터 스피커 (2026-12-11 사용자 요청). 90년대 멀티미디어 스피커 꼴로, CRT 모니터와 같은 회백색 플라스틱 상자 앞면
@@ -26,6 +27,8 @@ export const SPEAKER = {
   led: 0x5dff6a,
   /** 그릴 구멍 결의 세기 (공용 PBR `mapBump`) */
   grilleBump: 0.6,
+  /** 음악을 켰을 때 음량 손잡이가 도는 각(라디안, 앞에서 보아 시계 방향)과 돌아가는 스프링 */
+  knobTurn: { on: 1.3, frequency: 1.6, damping: 0.8 },
 } as const;
 
 /**
@@ -70,6 +73,12 @@ function drawGrille(width: number, height: number): HTMLCanvasElement {
 
 export interface DeskSpeaker {
   readonly group: Group;
+  /** 누르면 음악을 켜고 끄는 메시 (몸체·그릴·손잡이) */
+  readonly pickables: readonly Mesh[];
+  /** 음악이 켜졌는지: 음량 손잡이가 그쪽으로 돈다 */
+  setOn(on: boolean): void;
+  /** 손잡이를 `dt`초 돌린다. 아직 도는 중이면 `true` */
+  update(dt: number): boolean;
 }
 
 /** 컴퓨터 스피커 하나. 자리는 부르는 쪽이 정한다 (`placeOnDesk`). */
@@ -106,19 +115,41 @@ export function createDeskSpeaker(): DeskSpeaker {
   grilleMesh.position.set(0, -0.005, grilleTop - grilleHeight / 2);
   group.add(grilleMesh);
 
-  // 아래 띠: 음량 손잡이(오른쪽)와 초록 전원 표시등(왼쪽)
+  // 아래 띠: 음량 손잡이(오른쪽)와 초록 전원 표시등(왼쪽). 손잡이는 눈금째 돌 수 있게 가운데를 축으로 묶는다.
   const bandZ = foot + (grilleTop - grilleHeight - foot) / 2;
+  const knobPivot = new Group();
+  knobPivot.position.set(width * 0.22, -0.03, bandZ);
+  group.add(knobPivot);
   const knob = new Mesh(new CylinderGeometry(0.11, 0.12, 0.07, 24), material({ srgb: colors.knob, surface: SURFACE_KINDS.plastic, roughness: 0.55 }));
-  knob.position.set(width * 0.22, -0.03, bandZ);
   knob.castShadow = true;
-  group.add(knob);
+  knobPivot.add(knob);
   const knobMark = new Mesh(new RoundedBoxGeometry(0.018, 0.01, 0.08, 1, 0.004), new MeshBasicMaterial({ color: 0xd8d2c4 }));
-  knobMark.position.set(width * 0.22 - 0.03, -0.067, bandZ + 0.04);
+  knobMark.position.set(-0.03, -0.037, 0.04);
   knobMark.rotation.y = 0.6;
-  group.add(knobMark);
+  knobPivot.add(knobMark);
   const led = new Mesh(new SphereGeometry(0.025, 12, 8), new MeshBasicMaterial({ color: SPEAKER.led, toneMapped: false }));
   led.position.set(-width * 0.25, -0.005, bandZ);
   group.add(led);
 
-  return { group };
+  // 음악을 켜면 손잡이가 오른쪽(시계 방향)으로 돌아가고, 끄면 제자리로 돌아온다 (2026-12-13 사용자 결정: 표시등은 늘 켜 둔다).
+  let on = false;
+  const turn = { x: 0, v: 0 };
+  return {
+    group,
+    pickables: [body, grilleMesh, knob],
+    setOn(value) {
+      on = value;
+    },
+    update(dt) {
+      const goal = on ? SPEAKER.knobTurn.on : 0;
+      if (turn.x === goal && turn.v === 0) return false;
+      stepSpring(turn, goal, dt, SPEAKER.knobTurn.frequency, SPEAKER.knobTurn.damping);
+      if (Math.abs(goal - turn.x) < 1e-3 && Math.abs(turn.v) < 1e-3) {
+        turn.x = goal;
+        turn.v = 0;
+      }
+      knobPivot.rotation.y = turn.x;
+      return true;
+    },
+  };
 }

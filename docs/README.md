@@ -48,7 +48,7 @@
 
 | 기능 | 키워드 | 문서 |
 |---|---|---|
-| 메인 페이지 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도 | [content/home.md](content/home.md) |
+| 메인 페이지 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도, 배경 음악 | [content/home.md](content/home.md) |
 | 바람 부는 초원 | `content/meadow/`, 잔디·바람, 비·번개, 하늘 텔레비전(`lib/tv`), 거인, 캠코더 화면 | [content/meadow.md](content/meadow.md) |
 | 구체 들판 | `content/spheres/`, `?content=holo`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
 | Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라 | [content/sponza.md](content/sponza.md) |

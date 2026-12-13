@@ -34,6 +34,8 @@ export interface HandheldViewOptions {
   onSwipe(direction: number): void;
   /** 옆 모니터(`monitor2`) 화면을 눌렀을 때. 옆 모니터는 다음 콘텐츠를 미리 보여 준다 */
   onSideScreen(): void;
+  /** 책상 스피커를 눌렀을 때 (음악 켜고 끄기, `../../music.ts`) */
+  onSpeaker(): void;
 }
 
 export interface HandheldView {
@@ -44,6 +46,8 @@ export interface HandheldView {
   showOnSideMonitor(source: MonitorSource): void;
   /** 모니터에 띄운 영상의 새 장면을 다시 그린다 */
   monitorFrameChanged(): void;
+  /** 음악이 켜졌는지: 스피커 음량 손잡이가 그쪽으로 돈다 */
+  setMusic(on: boolean): void;
   /** 키보드 등으로 누른 버튼을 잠깐 눌린 모양으로 보여 준다. */
   flash(control: HandheldControl): void;
   /**
@@ -92,6 +96,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
   const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
+  // 스피커 한 쌍 (`speakerLeft`·`speakerRight`): 누르면 음악을 켜고 끄고, 음량 손잡이가 함께 돈다.
+  const speakers = deskScene.deskObjects.flatMap((o) => (o.instance.kind === 'speaker' ? [o.instance.prop] : []));
   // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
   // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
   const placeScreenLights = () => {
@@ -147,6 +153,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     let moving = model.update(dt);
     if (keyboard.update(dt)) moving = true;
     if (mouse.update(dt)) moving = true;
+    for (const each of speakers) if (each.update(dt)) moving = true;
     // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
     if (editorPose) applyEditorPose(editorPose);
     else if (!reduceMotion) holdCamera(now / 1000, dt);
@@ -373,8 +380,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     | { kind: 'handheld'; control: HandheldControl }
     | { kind: 'monitor'; control: HandheldControl; side: boolean }
     | { kind: 'key'; mesh: Mesh }
-    | { kind: 'mouse'; mesh: Mesh };
-  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons];
+    | { kind: 'mouse'; mesh: Mesh }
+    | { kind: 'speaker' };
+  const speakerMeshes = new Set<object>(speakers.flatMap((each) => each.pickables));
+  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons, ...speakerMeshes];
   /** 모니터 메시 → 그 모니터 */
   const monitorMeshes = new Map<object, typeof monitor>();
   for (const each of monitors)
@@ -392,6 +401,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!hit) return null;
     if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
     if (mouseButtons.has(hit.object)) return { kind: 'mouse', mesh: hit.object as Mesh };
+    if (speakerMeshes.has(hit.object)) return { kind: 'speaker' };
     const hitMonitor = monitorMeshes.get(hit.object);
     if (hitMonitor) {
       const pressed = hitMonitor.controlAt(hit);
@@ -422,6 +432,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     }
     if (target.kind === 'key') keyboard.hold(target.mesh, true);
     else if (target.kind === 'mouse') mouse.hold(target.mesh, true);
+    else if (target.kind === 'speaker') options.onSpeaker();
     else if (target.kind === 'monitor') {
       if (target.control !== 'screen') options.onPress(target.control);
     } else if (target.control !== 'screen') {
@@ -434,12 +445,12 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!down || event.pointerId !== down.id) return;
     const { target, x, y } = down;
     release();
-    if (target.kind === 'key' || target.kind === 'mouse' || target.control !== 'screen') return;
+    if (target.kind === 'key' || target.kind === 'mouse' || target.kind === 'speaker' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
     else {
       const again = pick(event);
-      if (!again || again.kind !== target.kind || again.control !== 'screen') return;
+      if (!again || (again.kind !== 'handheld' && again.kind !== 'monitor') || again.kind !== target.kind || again.control !== 'screen') return;
       if (target.kind === 'monitor' && target.side) {
         if (again.kind === 'monitor' && again.side) options.onSideScreen();
       } else if (!(again.kind === 'monitor' && again.side)) options.onPress('screen');
@@ -479,6 +490,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     },
     monitorFrameChanged() {
       monitor.frameChanged();
+      invalidate();
+    },
+    setMusic(on) {
+      for (const each of speakers) each.setOn(on);
       invalidate();
     },
     flash(control) {

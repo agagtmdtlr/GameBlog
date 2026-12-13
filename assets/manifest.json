@@ -57,6 +57,11 @@
       "bytes": 960728,
       "kind": "model"
     },
+    "handheld/lofi": {
+      "file": "1796a480e3db0c02d5e58059b2ae7cfbeab344f95e0443496790da022cbe91b5.mp3",
+      "bytes": 2717205,
+      "kind": "audio"
+    },
     "handheld/magazine-cover": {
       "file": "35554dca36ad1b12d7d2b52b9c75686a3fa81177a1f73c6619e4d89263893d35.jpg",
       "bytes": 175113,

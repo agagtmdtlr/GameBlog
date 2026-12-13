@@ -99,6 +99,14 @@ export const CREDITS: readonly Credit[] = [
     rights: '© RETRO Magazine (readretro.com); Hyper Light Drifter © Heart Machine',
     usedAs: 'handheld/magazine-cover',
   },
+  // 스피커로 트는 배경 음악 (2026-12-13 사용자 요청, `music.ts`). CC0라 표시 의무는 없지만 출처를 남긴다
+  {
+    title: 'Chill lofi inspired',
+    url: 'https://opengameart.org/content/chill-lofi-inspired',
+    author: 'omfgdude',
+    license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+    usedAs: 'handheld/lofi',
+  },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {

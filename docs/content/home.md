@@ -33,6 +33,7 @@
 | `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
 | `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 three.js 없이) |
+| `music.ts` | 배경 음악: 스피커로 켜고 끄기, 서서히 키우기·줄이기, 반복 잇기 (아래 "음악") |
 | `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`, 뒤 벽 `wall`, 창 벽 `windowWall`) ([sceneObjects.md](../lib/sceneObjects.md)) |
 | `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `screenLight`, `post`와 패스 값 |
@@ -89,6 +90,16 @@
 - **제목 카드 (2026-12-13 사용자 요청):** 로파이 영상 표지처럼 화면 위쪽에 블로그 제목(Fraunces, 겨자색)과 손글씨 부제 `golden hour`(Caveat)를 얹는다 (`titleCardImage.ts`, 글·글꼴은 `titleCardStyle.ts`, [titleCard.md](../lib/titleCard.md)). 자리·크기·불투명도는 튜닝 `titleCard`.
 - **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, lightShafts, titleCard]`, [screenPass.md](../lib/screenPass.md)). 피사계 심도는 2026-12-12에 사용자 요청으로 뺐다. 편집기에서 순서에 `depthOfField`를 다시 넣으면 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 두며, 시계 숫자 창은 늘 선명하다(`keepSharp`).
 - **먼지:** 4000알이 빛줄기 안에서만 반짝인다. 상자는 화면 크기가 바뀔 때 `fit`이 메인 카메라 시야 중 초점(모니터) 깊이 구간을 덮게 맞춘다 (2026-12-12). 움직임 줄이기가 아니면 늘 다시 그린다.
+
+## 음악
+
+`music.ts` (2026-12-13 사용자 요청·결정). 책상 스피커(`speakerLeft`·`speakerRight`, 몸체·그릴·손잡이)를 누르면 Lofi 곡을 틀고 끈다. 보이지 않는 버튼 "배경 음악"(`aria-pressed`)도 같다.
+
+- **곡:** 리소스 `handheld/lofi` = OpenGameArt "Chill lofi inspired"(omfgdude, CC0)의 `ChillLofiR.mp3`(약 2분 3초, 2.7MB). `credits.ts`에 출처가 있다. 처음 켤 때만 받는다.
+- **재생:** `<audio>` 둘을 Web Audio `GainNode`에 물린다. 켜고 끌 때 `FADE_S`(1.2초)에 걸쳐 `MUSIC_VOLUME`(0.35)까지 키우거나 줄이고, 다 줄면 멈춘다. 반복용 곡이 아니라 끝나기 `CROSSFADE_S`(4초) 전에 다른 판을 처음부터 틀어 겹쳐 잇는다. R2에서 받으므로 `crossOrigin`을 건다 (안 걸면 소리가 0이 된다).
+- **멈춤:** 콘텐츠 틀이 덮으면(`suspend`) 줄여 멈추고 돌아오면 이어 튼다. 탭이 가려져도 같다.
+- **처음:** 조용히 연다. 켠 상태는 `localStorage`(`gameblog.music`)에 남고, 다음에 오면 첫 누르기·키 입력에 튼다 (브라우저가 누르기 전 소리를 막는다). 그 누르기가 스피커면 끄지 않고 튼다.
+- **보이는 것:** 켜면 음량 손잡이가 시계 방향으로 `SPEAKER.knobTurn.on`(1.3rad)만큼 스프링으로 돈다. 표시등은 늘 켜 두어 꺼진 모습이 예전과 같다 (미리 보기 다시 찍지 않음).
 
 ## 카메라
 
