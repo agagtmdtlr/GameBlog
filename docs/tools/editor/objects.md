@@ -8,7 +8,7 @@
 ## 한눈에
 
 - 오브젝트 탭은 콘텐츠가 편집 장면(`defineEditScene`)을 올렸을 때 쓸모가 있다. 지금 올리는 곳은 메인 페이지 게임기 보기(`handheldView.ts`)와 배치 앱(`src/layout/graphics/layoutView.ts`)이다.
-- 메인 페이지는 배치 앱에 올라간 콘텐츠라, 실제 화면 편집기(`?edit`)에서는 고르기·카메라·**재질**만 된다. 자리 칸·손잡이·끌기와 "메인 카메라" 페이지는 배치 앱(`npm run layout`, [layoutApp.md](../layoutApp.md))에서만 켜진다 (L8, `installEditor`의 `placement`).
+- 메인 페이지는 배치 앱에 올라간 콘텐츠라, 실제 화면 편집기(`?edit`)에서는 고르기·카메라·**재질**만 된다. 자리 칸·손잡이·끌기와 "메인 카메라" 페이지는 배치 앱(`npm run layout`, [layoutApp.md](../layoutApp.md))에서만 켜진다 (L8, `installEditor`의 `placement`). 이때 오브젝트 탭 맨 위에 "재질만 바꾼다, 자리·카메라는 배치 앱에서" 안내와 **배치 앱으로 열기** 단추가 보이고, 고른 것을 끌면 상태 줄이 같은 까닭을 알린다 (`ObjectsView.setLayoutApp`, 2026-12-13 사용자 제보: 오브젝트 탭이 배치 앱과 같은 모양이라 끌어도 안 움직이는 까닭을 몰랐다).
 - 편집기는 콘텐츠의 오브젝트를 직접 건드리지 않는다. 튜닝 값(`transform`·`material`)만 바꾸고, 콘텐츠가 `onChange`로 받아 옮기거나 재질을 바꾼다.
 
 ## 오브젝트 모드
