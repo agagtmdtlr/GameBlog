@@ -44,7 +44,7 @@ Claude Code 클라우드 세션이 병합 대기열 대신 `claude/` 브랜치 P
 ## 함정·한계
 
 - **리소스 확정 불가:** R2 키가 로컬에만 있다 ([../tools/assets.md](../tools/assets.md)). 그림·모델·영상이 드는 작업은 로컬 세션에서 한다.
-- **리소스 받기는 주소 허용이 필요:** 클라우드 세션은 프록시로만 밖에 나가고, 기본 환경은 r2.dev 공개 주소를 허용하지 않는다 (curl은 `403`, `assets:pull`은 `fetch failed`). 클라우드 환경의 네트워크 설정에서 `manifest.json`의 `baseUrl` 호스트를 허용 호스트로 더해야 `assets:pull`·`assets:check`·개발 서버가 리소스를 받는다. 세션은 스스로 허용 범위를 넓힐 수 없다. 받는 도구는 `tools/assets/proxy.mjs`로 프록시를 따른다.
+- **리소스 받기는 주소 허용이 필요:** 클라우드 세션은 프록시로만 밖에 나가고, 기본 환경은 r2.dev 공개 주소를 허용하지 않는다 (curl은 `403`, `assets:pull`은 `fetch failed`·`getaddrinfo ENOTFOUND`). 클라우드 환경의 네트워크 설정(claude.ai/code 환경 설정, 네트워크 접근 Custom)에서 `manifest.json`의 `baseUrl` 호스트를 허용 호스트로 더해야 `assets:pull`·`assets:check`·개발 서버가 리소스를 받는다. 세션은 스스로 허용 범위를 넓힐 수 없다.
 - **화면 확인 불가:** 메인 페이지 미리 보기 그림 다시 찍기와 브라우저 미리 보기가 없다. 보이는 모습이 바뀌는 작업은 로컬 세션에서 하거나, PR에 "로컬에서 미리 보기 확인·그림 최신화 필요"라고 적고 사용자에게 알린다.
 - 병합 뒤 배포가 실패해도 PR 쪽에는 드러나지 않는다. 로컬 `task:status`·`task:start`가 최근 배포 실패를 알린다.
 

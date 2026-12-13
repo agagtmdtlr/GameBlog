@@ -10,7 +10,6 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { isLocalRequest } from '../tuning/save.mjs';
 import { assetStatus, promoteAsset, storeVerified } from './cli.mjs';
 import { branchSlug } from '../git/state.mjs';
-import { useEnvProxy } from './proxy.mjs';
 import { findLocal, findLocalFor, localDir, removeLocal, writeLocal } from './local.mjs';
 import { DEV_PREFIX, FILE_TYPES, ID_PATTERN, MANIFEST_URL, contentTypeOf, extensionOf, isDraft, readManifest } from './manifest.mjs';
 import { REPO_ROOT, assetBranch, assetHome, currentBranch } from './paths.mjs';
@@ -177,7 +176,6 @@ export function assetStore() {
     name: 'gameblog-asset-store',
     apply: 'serve',
     configureServer(server) {
-      useEnvProxy(); // R2에서 받는 fetch가 HTTPS_PROXY를 따르게 한다 (proxy.mjs)
       const home = assetHome();
       const dir = localDir(home);
       const branch = assetBranch();

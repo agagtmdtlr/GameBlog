@@ -37,7 +37,6 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 | `tools/assets/vitePlugin.mjs` | 개발 서버 `/__assets/` (`vite.config.ts`의 `assetStore()`) |
 | `tools/assets/builders.mjs` | 스크립트로 만드는 리소스 `BUILDERS` |
 | `tools/assets/r2.mjs` | 키 파일 찾기·검사, S3 호환 API(`aws4fetch`) |
-| `tools/assets/proxy.mjs` | `useEnvProxy()`: `HTTPS_PROXY`가 있으면 전역 fetch가 프록시를 따르게 한다 (`undici`의 `EnvHttpProxyAgent`). `assets:*` 명령과 개발 서버가 부른다. 프록시 변수가 없는 로컬 PC에서는 아무것도 안 한다 |
 | `tools/assets/gc.mjs`, `mergeManifest.mjs` | 정리 후보 고르기, 목록 병합 드라이버 |
 | `tools/git/setup.mjs` | 병합 드라이버·훅 폴더 등록 (`npm install`·`npm ci`의 `prepare`) |
 | `tools/assets/repo.test.mjs` | 테스트 프로젝트 `repo`(`test:only`도 늘 돈다): git에 리소스 확장자 파일 없음, 남은 초안 없음, `index.html`의 `preconnect`가 `baseUrl` 출처 |
