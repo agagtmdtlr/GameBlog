@@ -2,15 +2,25 @@
 // 콘텐츠 폴더 하나만 → test:only <이름>, 함께 쓰는 코드·폴더 밖 파일 → test:only shared,
 // 여러 곳·테스트 설정 → npm test. 문서만 바꿨으면 폴더 밖 파일이라 shared다.
 // 병합 대기열 도구(tools/git/)는 느린 자기 프로젝트(gitflow)가 있어, 바꾸면 gitflow와 shared를 돌린다.
+// 리소스 목록(assets/manifest.json)은 범위를 넓히지 않는다 (M26): 목록을 보는 검사는 늘 도는 repo와 build의 tsc다.
 
 import { isRunLogFile } from './runLog.mjs';
 
 /** 테스트 설정으로 보는 파일: 바뀌면 전부 돌린다 */
 const TEST_CONFIG = [/^vite\.config\.ts$/, /^tools\/test\//, /^package(-lock)?\.json$/, /^tsconfig[^/]*\.json$/];
 
-/** 파일 하나의 자리: 'docs' | 'log' | 'config' | 'gitflow' | 'shared' | 'content:<이름>'. 'log'는 랜딩 기록(M25): 코드가 읽지 않아 어디에도 닿지 않는다 */
+/** 리소스 목록. 리소스를 확정하면 콘텐츠 코드와 함께 바뀐다 */
+const ASSET_MANIFEST = 'assets/manifest.json';
+
+/**
+ * 파일 하나의 자리: 'docs' | 'log' | 'assets' | 'config' | 'gitflow' | 'shared' | 'content:<이름>'.
+ * 'log'는 랜딩 기록(M25): 코드가 읽지 않아 어디에도 닿지 않는다.
+ * 'assets'는 리소스 목록(M26): 이름을 글로 받는 곳은 저장소 검사 repo(초안·공개 주소)와 홈 미리 보기뿐이고,
+ * 코드의 `assetUrl(이름)`은 목록에서 뽑은 타입이라 build의 tsc가 본다. 확정은 이름을 더하거나 파일만 바꾸고 지우지 않는다
+ */
 export function areaOf(file, { contents }) {
   if (file.startsWith('docs/')) return 'docs';
+  if (file === ASSET_MANIFEST) return 'assets';
   if (isRunLogFile(file)) return 'log';
   if (TEST_CONFIG.some((pattern) => pattern.test(file))) return 'config';
   if (file.startsWith('tools/git/')) return 'gitflow';
@@ -27,7 +37,8 @@ export function testPlan(files, folders) {
   areas.delete('log');
   if (areas.size === 0) return { kind: 'none' };
   if (areas.has('config')) return { kind: 'all' };
-  const code = [...areas].filter((area) => area !== 'docs');
+  // 문서·리소스 목록은 따로 프로젝트를 더하지 않는다. 둘만 바꿨으면 shared(tools/assets·assetUrl 테스트가 든다)
+  const code = [...areas].filter((area) => area !== 'docs' && area !== 'assets');
   if (code.length === 0) return { kind: 'only', names: ['shared'] };
   // tools/git는 리소스 도구(tools/assets)와 서로 불러 쓴다
   if (areas.has('gitflow')) return code.every((area) => area === 'gitflow' || area === 'shared') ? { kind: 'only', names: ['gitflow', 'shared'] } : { kind: 'all' };
@@ -60,7 +71,8 @@ const REACHING = new Set(['shared', 'config']);
  * 세션이 main A 위에서 통과한 check를 rebase로 main B 위에 옮긴 뒤에도 그대로 믿어도 되는지 (M24, 랜딩 에이전트).
  * `branchFiles`는 브랜치가 바꾼 파일, `mainFiles`는 A에서 B 사이 main이 바꾼 파일.
  * 서로 다른 콘텐츠 폴더·문서·병합 대기열 도구처럼 닿지 않는 자리끼리만 바뀌었으면 믿는다:
- * - 같은 자리(같은 콘텐츠 폴더, 둘 다 문서 등)를 양쪽이 바꿨으면 다시 돌린다 (문서 색인 검사처럼 합쳐진 꼴을 봐야 한다)
+ * - 같은 자리(같은 콘텐츠 폴더, 둘 다 문서, 둘 다 리소스 목록 등)를 양쪽이 바꿨으면 다시 돌린다 (문서 색인 검사처럼 합쳐진 꼴을 봐야 한다)
+ * - 한쪽만 리소스 목록을 바꿨으면 닿지 않는다고 본다 (확정은 이름을 지우지 않는다, M26)
  * - main이 함께 쓰는 코드·테스트 설정을 바꿨으면 다시 돌린다 (이 브랜치 코드가 그것을 쓴다)
  * - 브랜치가 함께 쓰는 코드·테스트 설정을 바꿨으면 main 쪽이 문서뿐일 때만 믿는다
  * - main이 병합 대기열 도구를 바꿨으면 브랜치가 그것을 시험하는 프로젝트(gitflow·shared·전체)를 안 돌릴 때만 믿는다

@@ -30,6 +30,17 @@ describe('바뀐 파일의 테스트 범위', () => {
     expect(testPlan(['tools/git/task.mjs', 'src/content/snake/a.ts'], folders)).toEqual({ kind: 'all' });
   });
 
+  it('리소스 목록은 범위를 넓히지 않는다 (M26)', () => {
+    expect(areaOf('assets/manifest.json', folders)).toBe('assets');
+    expect(areaOf('assets/README.md', folders)).toBe('shared');
+    // 리소스를 확정한 콘텐츠 브랜치: 그 콘텐츠만 (repo는 test:only가 늘 함께 돌린다)
+    expect(testPlan(['assets/manifest.json', 'src/content/meadow/scene.ts'], folders)).toEqual({ kind: 'only', names: ['meadow'] });
+    expect(testPlan(['assets/manifest.json', 'src/content/snake/a.ts', 'docs/a.md'], folders)).toEqual({ kind: 'only', names: ['snake'] });
+    expect(testPlan(['assets/manifest.json'], folders)).toEqual({ kind: 'only', names: ['shared'] });
+    expect(testPlan(['assets/manifest.json', 'tools/git/task.mjs'], folders)).toEqual({ kind: 'only', names: ['gitflow', 'shared'] });
+    expect(testPlan(['assets/manifest.json', 'src/content/snake/a.ts', 'src/content/meadow/b.ts'], folders)).toEqual({ kind: 'all' });
+  });
+
   it('updated를 고치지 않은 콘텐츠', () => {
     const list = (snake, meadow) => ({ contents: [{ open: { content: 'snake' }, updated: snake }, { open: { content: 'meadow' }, updated: meadow }] });
     const idOf = (type, folder) => folder;
@@ -50,6 +61,12 @@ describe('checkCarries (M24)', () => {
     expect(checkCarries(snake, ['docs/x.md'], folders)).toBe(true);
     expect(checkCarries(snake, ['tools/git/agent.mjs'], folders)).toBe(true);
     expect(checkCarries(['src/lib/x.ts'], ['docs/x.md'], folders)).toBe(true);
+  });
+  it('한쪽만 리소스 목록을 바꿨으면 이어 쓰고, 양쪽이 바꿨으면 다시 돌린다 (M26)', () => {
+    const withAsset = ['assets/manifest.json', 'src/content/snake/a.ts'];
+    expect(checkCarries(withAsset, ['src/content/meadow/a.ts'], folders)).toBe(true);
+    expect(checkCarries(snake, ['assets/manifest.json', 'src/content/meadow/a.ts'], folders)).toBe(true);
+    expect(checkCarries(withAsset, ['assets/manifest.json', 'src/content/meadow/a.ts'], folders)).toBe(false);
   });
   it('랜딩 기록 파일(M25)은 어디에도 닿지 않는다', () => {
     expect(areaOf('logs/landing/2026-12.jsonl', folders)).toBe('log');
