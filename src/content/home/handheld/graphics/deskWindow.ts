@@ -19,8 +19,8 @@ import { WINDOW, sashGlass, windowLightMask, windowSashes, type Sash } from './w
 export const WINDOW_TRIM = {
   /** 방 쪽 몰딩: 구멍 가장자리에서 바깥으로 너비, 벽에서 나온 두께, 윗 몰딩이 옆 몰딩보다 양옆으로 더 나간 만큼 */
   casing: { width: 0.6, depth: 0.13, headOverhang: 0.06 },
-  /** 창턱: 윗면 높이(구멍 아래 끝 위로), 두께, 벽에서 나온 만큼, 몰딩 밖으로 양옆에 더 나간 만큼. 받침 판 높이 */
-  stool: { rise: 0.12, thickness: 0.24, projection: 0.55, horn: 0.15, apron: 0.45 },
+  /** 창턱 밑 받침 판 높이 (창턱 치수는 `WINDOW.sill`) */
+  apron: 0.45,
   /** 잠금쇠 높이 (창짝 아래 끝에서) */
   lockZ: 6.2,
   /** 칠 (sRGB 0~255, 조금 바랜 흰색), 잠금쇠 (바랜 알루미늄) */
@@ -194,7 +194,8 @@ function paintedParts(): BufferGeometry[] {
   const [y0, y1] = WINDOW.y;
   const [z0, z1] = WINDOW.z;
   const { frame } = WINDOW;
-  const { casing, stool } = WINDOW_TRIM;
+  const { casing, apron: apronHeight } = WINDOW_TRIM;
+  const { sill } = WINDOW;
   const wall = WINDOW.wallX;
   const parts: BufferGeometry[] = [];
 
@@ -211,11 +212,11 @@ function paintedParts(): BufferGeometry[] {
   for (const sash of windowSashes()) parts.push(...sashBars(sash));
 
   // 창턱: 벽 구멍 속 판(창틀 방 쪽 끝부터 벽 면까지)과 방으로 나온 앞이 둥근 판, 그 밑 받침 판
-  const top = z0 + stool.rise;
-  const low = top - stool.thickness;
+  const top = z0 + sill.rise;
+  const low = top - sill.height;
   const xi = wall - frame.depth[0];
   parts.push(sweep([[xi, low], [wall, low], [wall, top], [xi, top]], 0, 2, 1, y0, y1));
-  const p = stool.projection;
+  const p = sill.reach;
   const nose: P2[] = [
     [0, low],
     [p - 0.07, low],
@@ -226,12 +227,11 @@ function paintedParts(): BufferGeometry[] {
     [p - 0.06, top],
     [0, top],
   ];
-  const reach = casing.width + stool.horn;
-  parts.push(sweep(nose.map(([t, z]) => [wall + t, z] as P2), 0, 2, 1, y0 - reach, y1 + reach));
+  parts.push(sweep(nose.map(([t, z]) => [wall + t, z] as P2), 0, 2, 1, y0 - sill.overhang, y1 + sill.overhang));
   const apron: P2[] = [
-    [0, low - stool.apron],
-    [0.07, low - stool.apron],
-    [0.09, low - stool.apron + 0.03],
+    [0, low - apronHeight],
+    [0.07, low - apronHeight],
+    [0.09, low - apronHeight + 0.03],
     [0.09, low],
     [0, low],
   ];

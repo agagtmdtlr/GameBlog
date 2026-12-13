@@ -16,6 +16,9 @@
 // 둘레 빛 가림(uHasOcclusion 1)은 하늘 여러 방향에서 그린 깊이 그림 묶음으로 그 자리에 하늘이 얼마나 보이는지 구해 둘레 빛에 곱한다.
 // 화면 빛(uScreenLightCount 1 이상)은 모니터 화면처럼 스스로 빛나는 판을 앞쪽으로만 퍼지는 작은 면 광원으로 본다:
 // 판 가운데에서 오는 빛을 판 앞쪽 몫(cos)과 거리 감쇠 1 / (거리² + 크기²)로 줄인다. 그림자·빛 가림 그림은 받지 않는다.
+// 보풀 광택(uSheen 0보다 큼)은 천의 올 끝이 비스듬한 빛을 받아 윤곽 쪽이 부옇게 밝은 빛이다 (shading/pbr의 pbrSheen).
+// 비침(uTranslucency 0보다 큼)은 얇은 천·종이처럼 뒤에서 든 직사광이 앞으로 배어 나오는 빛이다: 바탕색 × 비침 × 빛 × 뒤에서 든 몫(-N·L).
+// 빛 가림 그림·그림자를 그대로 받으므로, 뒤가 창인 자리만 밝고 벽인 자리는 어둡다.
 
 #include <shading/color>
 #include <shading/pbr>
@@ -66,6 +69,9 @@ uniform vec3 uScreenLightPos[PBR_SCREEN_LIGHTS];
 uniform vec3 uScreenLightNormal[PBR_SCREEN_LIGHTS];
 uniform vec3 uScreenLightColor[PBR_SCREEN_LIGHTS];
 uniform float uScreenLightSize;
+uniform vec3 uSheen;
+uniform float uSheenRoughness;
+uniform vec3 uTranslucency;
 
 in vec3 vNormal;
 in vec3 vWorldPos;
@@ -79,6 +85,8 @@ out vec4 fragColor;
 // 화면 빛을 모두 더한 직사광 (위 설명). base를 검게 주면 반사만 남는다.
 vec3 pbrScreenLights(vec3 n, vec3 v, vec3 base, float metallic, float roughness) {
   vec3 sum = vec3(0.0);
+  // 반사만 따로 구할 때(바탕색 검정)는 보풀 광택을 넣지 않는다.
+  bool hasSheen = dot(uSheen, uSheen) > 0.0 && dot(base, base) > 0.0;
   for (int i = 0; i < PBR_SCREEN_LIGHTS; i++) {
     if (float(i) >= uScreenLightCount) break;
     vec3 toLight = uScreenLightPos[i] - vWorldPos;
@@ -87,6 +95,7 @@ vec3 pbrScreenLights(vec3 n, vec3 v, vec3 base, float metallic, float roughness)
     float facing = max(dot(-l, normalize(uScreenLightNormal[i])), 0.0);
     vec3 color = uScreenLightColor[i] * facing / (d2 + uScreenLightSize * uScreenLightSize);
     sum += pbrDirect(n, v, l, base, metallic, roughness, color);
+    if (hasSheen) sum += pbrSheen(n, v, l, uSheen, uSheenRoughness, color);
   }
   return sum;
 }
@@ -187,6 +196,10 @@ void main() {
   }
   if (uHasShadow > 0.5) lightColor *= pbrShadow(vWorldPos, geometryNormal);
   vec3 direct = pbrDirect(n, v, l, base, metallic, roughness, lightColor);
+  bool hasSheen = dot(uSheen, uSheen) > 0.0;
+  if (hasSheen) direct += pbrSheen(n, v, l, uSheen, uSheenRoughness, lightColor);
+  // 비침: 요철을 넣지 않은 면 법선으로 뒤에서 든 몫을 잰다 (주름마다 빛을 등진 정도가 달라 밝기가 갈린다).
+  if (dot(uTranslucency, uTranslucency) > 0.0) direct += base * uTranslucency * lightColor * max(dot(-geometryNormal, l), 0.0);
   if (uScreenLightCount > 0.0) direct += pbrScreenLights(n, v, base, metallic, roughness);
   vec3 diffuseLight = vec3(0.0);
   vec3 specularLight = vec3(0.0);
@@ -199,8 +212,10 @@ void main() {
     specularLight = textureLod(uEnvMap, r, sqrt(rough) * uEnvMaxLod).rgb * uEnvIntensity * sky;
     diffuseLight = textureLod(uEnvMap, n, max(uEnvMaxLod - 2.0, 0.0)).rgb * uEnvIntensity * sky;
     ambient = pbrAmbientLit(n, v, base, metallic, roughness, diffuseLight, specularLight);
+    if (hasSheen) ambient += pbrSheenAmbient(n, v, uSheen, diffuseLight);
   } else {
     ambient = pbrAmbient(n, v, uUp, base, metallic, roughness, uSkyColor * sky, uGroundColor * mix(1.0, sky, 0.5));
+    if (hasSheen) ambient += pbrSheenAmbient(n, v, uSheen, mix(uGroundColor * mix(1.0, sky, 0.5), uSkyColor * sky, dot(n, normalize(uUp)) * 0.5 + 0.5));
   }
   vec3 color = (direct + ambient + uEmissive) * uExposure;
   float alpha = 1.0;

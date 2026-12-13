@@ -1,31 +1,15 @@
-import {
-  BufferGeometry,
-  CanvasTexture,
-  Color,
-  CylinderGeometry,
-  DoubleSide,
-  Float32BufferAttribute,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  SRGBColorSpace,
-} from 'three';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { CanvasTexture, Color, CylinderGeometry, type Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { drawSunsetSky } from '../../sunsetSky';
-import { DUSK } from './duskRoom';
+import { createDeskCurtain } from './deskCurtain';
 import { createDeskWindow } from './deskWindow';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { SCREEN_LIGHTS } from './screenLight';
-import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
-import { SUN_SHADOW } from './sunShadow';
+import { DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
 import { ROOM, WINDOW } from './windowLight';
 
 /**
  * 책상을 둘러싼 방 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽에 창, 반쯤 친 커튼, 해 질 녘 노을).
  * 뒤 벽·왼쪽 창 벽·오른쪽 벽·앞 벽·천장·바닥과 미닫이 창(`deskWindow.ts`)·커튼·커튼 봉, 창밖 노을 하늘 판을 만든다. 판 좌표(x 오른쪽, y 안쪽, z 위)이고
  * 상판 윗면이 z = 0이다. 치수는 `windowLight.ts`의 `ROOM`·`WINDOW`이고, 창빛 무늬도 같은 값으로 그린다.
- * 방은 고르지 않고, 그림자를 드리우지 않는다 (창 구멍·커튼이 가리는 빛은 창빛 가림 그림이 맡는다).
+ * 방은 고르지 않고, 그림자를 드리우지 않는다 (창 구멍·커튼이 가리는 빛은 창빛 가림 그림이 맡는다). 커튼 자락은 `deskCurtain.ts`다.
  */
 export const DESK_ROOM = {
   /** 벽 두께 (왼쪽 벽은 `WINDOW.thickness`) */
@@ -36,10 +20,6 @@ export const DESK_ROOM = {
   fill: 1.6,
   /** 창밖 하늘 판: 바깥 벽에서 떨어진 거리, 크기, 밝기 (선형, 그림에 곱한다) */
   sky: { distance: 6, width: 70, height: 46, centerZ: 11.5, brightness: 1.15 },
-  /** 커튼 천 (sRGB), 커튼이 노을을 비쳐 스스로 내는 빛의 몫, 주름 하나를 나누는 칸 */
-  cloth: 0xb58a62,
-  glow: 0.035,
-  foldSegments: 10,
   /** 커튼 봉 (짙은 나무). 창틀·창턱 칠은 `deskWindow.ts` */
   rod: 0x4a2e1e,
 } as const;
@@ -47,7 +27,13 @@ export const DESK_ROOM = {
 /** 고운 점이 박힌 흰 천장 */
 const CEILING: Rgb = [226, 222, 212];
 
-export function createDeskRoom(): Group {
+export interface DeskRoom {
+  readonly group: Group;
+  /** 커튼이 바람에 흔들린다 (초). 부르지 않으면 멈춰 있다 */
+  update(seconds: number): void;
+}
+
+export function createDeskRoom(): DeskRoom {
   const { left, right, back, front, floor, ceiling } = ROOM;
   const w = DESK_ROOM.wall;
   const room = new Parts();
@@ -78,32 +64,12 @@ export function createDeskRoom(): Group {
   const mid = (y0 + y1) / 2;
 
   // 커튼 봉과 자락
-  const { curtain } = WINDOW;
+  const hang = WINDOW.curtain;
   const rod = new Mesh(new CylinderGeometry(0.12, 0.12, back - y0 + 1.2, 12), wood);
-  rod.position.set(curtain.x, (y0 - 1.6 + back) / 2, curtain.rodZ);
+  rod.position.set(hang.x, (y0 - 1.6 + back) / 2, hang.rodZ);
   room.group.add(rod);
-  const cloth = createPbrMaterial({
-    baseColor: linear(DESK_ROOM.cloth),
-    roughness: 0.9,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
-    metersPerUnit: DESK.metersPerUnit,
-    // 노을을 등진 커튼이 비쳐 은은하게 밝다
-    emissive: linear(DESK_ROOM.cloth).map((c, i) => c * DUSK.sunColor[i] * DESK_ROOM.glow) as [number, number, number],
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: ENVIRONMENT.intensity,
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
-    side: DoubleSide,
-  });
-  for (const panel of curtain.panels) {
-    const mesh = new Mesh(curtainGeometry(panel.y[0], panel.y[1], panel.fold, panel.depth), cloth);
-    mesh.position.x = curtain.x;
-    room.group.add(mesh);
-  }
+  const curtain = createDeskCurtain();
+  room.group.add(curtain.group);
 
   // 창밖 노을 하늘 (빛을 받지 않는 그림 판)
   const { sky } = DESK_ROOM;
@@ -116,46 +82,6 @@ export function createDeskRoom(): Group {
   skyPanel.name = 'sky';
   room.group.add(skyPanel);
 
-  for (const mesh of room.group.children) mesh.castShadow = false;
-  return room.group;
-}
-
-function linear(hex: number): [number, number, number] {
-  const c = new Color(hex);
-  return [c.r, c.g, c.b];
-}
-
-/** 커튼 자락: 봉에서 아랫단까지 늘어진 주름 천 (y 범위, 주름 간격, 주름 깊이). x는 0을 가운데로 주름이 앞뒤로 접힌다 */
-function curtainGeometry(from: number, to: number, fold: number, depth: number): BufferGeometry {
-  const { rodZ, hemZ } = WINDOW.curtain;
-  const columns = Math.max(2, Math.round(((to - from) / fold) * DESK_ROOM.foldSegments));
-  const rows = 12;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const index: number[] = [];
-  for (let j = 0; j <= rows; j++) {
-    const t = j / rows;
-    const z = hemZ + (rodZ - hemZ) * t;
-    // 아랫단 쪽 주름이 조금 더 깊다
-    const swing = depth * (1.15 - 0.3 * t);
-    for (let i = 0; i <= columns; i++) {
-      const s = i / columns;
-      const y = from + (to - from) * s;
-      positions.push(Math.sin(((y - from) / fold) * Math.PI * 2) * swing, y, z);
-      uvs.push(s, t);
-    }
-  }
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < columns; i++) {
-      const a = j * (columns + 1) + i;
-      const b = a + columns + 1;
-      index.push(a, a + 1, b, a + 1, b + 1, b);
-    }
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return geometry;
+  room.group.traverse((mesh) => (mesh.castShadow = false));
+  return { group: room.group, update: curtain.update };
 }

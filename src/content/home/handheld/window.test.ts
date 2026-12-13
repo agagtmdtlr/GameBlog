@@ -73,7 +73,9 @@ describe('미닫이 창', () => {
     g.computeBoundingBox();
     const box = g.boundingBox!;
     expect(box.min.x).toBeGreaterThanOrEqual(WINDOW.wallX - WINDOW.thickness);
-    expect(box.max.x).toBeLessThanOrEqual(WINDOW.wallX + WINDOW_TRIM.stool.projection + 1e-6);
+    expect(box.max.x).toBeLessThanOrEqual(WINDOW.wallX + WINDOW.sill.reach + 1e-6);
+    // 창턱 양끝은 몰딩보다 더 나온다
+    expect(WINDOW.sill.overhang).toBeGreaterThan(WINDOW_TRIM.casing.width);
     expect(box.max.z).toBeLessThan(WINDOW.curtain.rodZ - 0.12);
   });
 });
