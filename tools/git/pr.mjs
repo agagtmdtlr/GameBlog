@@ -46,6 +46,16 @@ export function jobState(pr) {
   return 'success';
 }
 
+/** 이 커밋에 대한 pr.yml의 가장 새 실행 { status, conclusion, url }. 없거나 gh가 실패하면 null */
+export function latestRun(gh, cwd, sha) {
+  try {
+    const runs = ghJson(gh, ['run', 'list', '--workflow', 'pr.yml', '--commit', sha, '--limit', '1', '--json', 'status,conclusion,url'], cwd);
+    return runs?.[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** PR 제목과 본문: 브랜치의 병합 아닌 커밋들 */
 export function prText(top, base, branch) {
   const subjects = git(['log', '--no-merges', '--reverse', '--format=%s', `${base}..HEAD`], top).split('\n').filter(Boolean);
@@ -66,6 +76,7 @@ export async function prTask({
   pollMs = 15_000,
   timeoutMs = 45 * 60 * 1000,
   mergeGraceMs = 2 * 60 * 1000,
+  runLookupMs = 60 * 1000,
   gh = runGh,
   runner,
   folders = contentFolders(),
@@ -129,6 +140,13 @@ export async function prTask({
       const state = jobState(pr);
       if (state === 'failure') {
         return result('check-failed', `CI가 실패했습니다. gh run view --log-failed로 원인을 보고(main과 부딪혔으면 npm run task:sync로 풀고) 고쳐 커밋한 뒤 다시 npm run task:pr`, { url: pr.url });
+      }
+      // 작업이 검사 목록에 안 나타나면 워크플로 실행을 직접 본다: 워크플로 파일 오류면 작업 없이 실패로 끝난다 (2026-12-13 첫 시험에서 겪음)
+      if (state === null && now() - started > runLookupMs) {
+        const run = latestRun(gh, ctx.top, head);
+        if (run?.status === 'completed' && run.conclusion !== 'success') {
+          return result('check-failed', `CI 워크플로가 작업을 시작하지 못하고 ${run.conclusion}로 끝났습니다 (워크플로 파일 오류 등). ${run.url}을 보고 사용자에게 알린다`, { url: pr.url });
+        }
       }
       // 통과했는데 병합이 안 되면(그사이 PR에 다른 push, main이 세 번 움직임 등) 오래 기다리지 않는다
       if (state === 'success') passedAt ??= now();

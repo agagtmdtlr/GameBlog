@@ -123,6 +123,18 @@ describe('task:pr', { timeout: 60_000 }, () => {
     expect(existsSync(top)).toBe(true);
   });
 
+  it('검사 작업이 안 나타나고 워크플로 실행이 실패로 끝났으면(워크플로 파일 오류) check-failed', async () => {
+    const top = startTask({ branch: 'fix/pond-e', cwd: mainRoot, log: quiet }).path;
+    commit(top, 'src/content/pond/e.ts', 'e\n');
+    let t = 0;
+    const { gh: prGh } = fakeGh(() => {});
+    const gh = (args) =>
+      args[0] === 'run' ? { status: 0, stdout: JSON.stringify([{ status: 'completed', conclusion: 'failure', url: 'https://example.invalid/run/1' }]), stderr: '' } : prGh(args);
+    const result = await run(top, gh, { now: () => (t += 30_000) });
+    expect(result).toMatchObject({ status: 'check-failed' });
+    expect(result.message).toContain('https://example.invalid/run/1');
+  });
+
   it('통과했는데 병합되지 않으면 오래 기다리지 않는다', async () => {
     const top = startTask({ branch: 'fix/pond-d', cwd: mainRoot, log: quiet }).path;
     commit(top, 'src/content/pond/d.ts', 'd\n');
