@@ -16,7 +16,7 @@
 
 ## 움직임
 
-`setOn`·`update`·`pickables`는 스피커(`deskSpeaker.ts`)와 같은 꼴이다. `handheldView.ts`가 스피커와 라디오를 한 목록(음악 기기)으로 묶어, 어느 것을 눌러도 음악을 켜고 끄고 함께 움직인다 ([home.md](../home.md) "음악").
+`setOn`·`update`·`pickables`는 스피커(`deskSpeaker.ts`)와 같은 꼴이다. `handheldView.ts`가 스피커와 라디오를 한 목록(음악 기기)으로 묶어, 어느 것을 눌러도 음악을 켜고 끄고 함께 움직인다 ([sound.md](sound.md) "음악").
 
 - **켜기:** 눈금판 불이 `RADIO.glowSeconds`(1.2초, 음악 `FADE_S`와 같다)에 걸쳐 들어온다. 불은 눈금판 그림을 더하기 섞기로 한 겹 더 그린 판(`glow`, 색 `RADIO.glow`)이다. 바늘은 스프링(`RADIO.needle`)으로 `off`에서 `on` 자리까지 미끄러지고, 음량 손잡이는 불 밝기만큼, 선국 손잡이는 바늘이 간 만큼 돈다 (`RADIO.knobTurn`).
 - **끄기:** 같은 길로 되돌아간다. 꺼진 눈금판은 방 빛을 받은 크림색이다.
