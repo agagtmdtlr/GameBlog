@@ -22,6 +22,7 @@ import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from 
 import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
+import { createHoverHint, type HintTarget } from '../hoverHint';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -462,11 +463,28 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     down = null;
     invalidate();
   };
+  // 말풍선 안내 (`../hoverHint.ts`, 2026-12-13 사용자 요청): 포인터 아래 누를 수 있는 것의 쓰는 법. 편집기 자유 카메라에서는 띄우지 않는다.
+  const hint = createHoverHint(container);
+  const hintTarget = (target: Target | null): HintTarget | null => {
+    if (!target || editorPose || paused) return null;
+    return target.kind === 'key' || target.kind === 'mouse' ? { kind: target.kind } : target;
+  };
+  /** 틀 좌표의 포인터 자리 */
+  const inFrame = (event: PointerEvent) => {
+    const rect = container.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
   const onPointerDown = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
     const target = pick(event);
     if (!target) return;
     event.preventDefault();
+    // 터치는 올려 둘 포인터가 없으니 누른 곳의 안내를 잠깐 보인다. 화면을 누르면 밀 수도 있으니 마우스는 숨긴다.
+    const tapped = hintTarget(target);
+    if (event.pointerType !== 'mouse' && tapped) {
+      const at = inFrame(event);
+      hint.tap(tapped, at.x, at.y);
+    } else if (target.kind !== 'key' && target.kind !== 'mouse' && target.kind !== 'speaker' && target.control === 'screen') hint.hide();
     down = { id: event.pointerId, target, x: event.clientX, y: event.clientY };
     try {
       renderer.domElement.setPointerCapture(event.pointerId);
@@ -499,15 +517,36 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       } else if (!(again.kind === 'monitor' && again.side)) options.onPress('screen');
     }
   };
+  // 올려 두기: 레이캐스트는 프레임마다 한 번만 (움직임 사건을 모아 마지막 자리로 고른다)
+  let hoverEvent: PointerEvent | null = null;
+  let hoverFrame = 0;
+  const hoverStep = () => {
+    hoverFrame = 0;
+    const event = hoverEvent;
+    hoverEvent = null;
+    if (!event || down) return;
+    const target = pick(event);
+    renderer.domElement.style.cursor = target ? 'pointer' : '';
+    const at = inFrame(event);
+    hint.hover(hintTarget(target), at.x, at.y);
+  };
   const onPointerMove = (event: PointerEvent) => {
-    if (down) return;
-    renderer.domElement.style.cursor = pick(event) ? 'pointer' : '';
+    if (down || !event.isPrimary) return;
+    // 터치·펜은 올려 둘 수 없다 (누를 때 `tap`으로 보인다)
+    if (event.pointerType !== 'mouse') return;
+    hoverEvent = event;
+    hoverFrame ||= requestAnimationFrame(hoverStep);
+  };
+  const onPointerLeave = () => {
+    hoverEvent = null;
+    hint.hide();
   };
   const canvas = renderer.domElement;
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerleave', onPointerLeave);
 
   const flashTimers = new Set<number>();
 
@@ -517,7 +556,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     },
     setPaused(value) {
       paused = value;
-      if (!paused) invalidate();
+      if (paused) hint.hide();
+      else invalidate();
     },
     lcdChanged() {
       model.lcdChanged();
@@ -533,6 +573,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     },
     setMusic(on) {
       for (const each of speakers) each.setOn(on);
+      hint.setMusic(on);
       invalidate();
     },
     flash(control) {
@@ -558,6 +599,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       stopTuning();
       stopEditing();
       picker.dispose();
+      cancelAnimationFrame(hoverFrame);
+      hint.dispose();
       window.clearTimeout(clockTimer);
       active = false;
       for (const timer of flashTimers) window.clearTimeout(timer);
