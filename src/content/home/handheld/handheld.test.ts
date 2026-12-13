@@ -175,6 +175,39 @@ describe('책상 밑 스탠드 선풍기', () => {
     expect(FAN.head.z + FAN.guard.radius + 0.1).toBeLessThan(DESK.height - DESK.thickness);
     rotor.dispose();
   });
+
+  it('책상 밑 구석에 놓으면 머리가 좌우로 돌아도 옆판·뒤 가림판에 닿지 않는다', async () => {
+    const { FAN } = await import('./graphics/deskFan');
+    const { DESK } = await import('./graphics/studentDesk');
+    const fan = DESK_LAYOUT.objects.find((o) => o.kind === 'fan');
+    expect(fan).toBeDefined();
+    const [x, y, turn, scale] = fan!.spot;
+    // 상판 밑에 들어간 자리만 본다 (책상 앞으로 꺼내 두면 막는 것이 없다)
+    if (y < DESK_EDGES.front) return;
+    const panelX = DESK_EDGES.left + 0.7;
+    const panelY = DESK.back - 0.6;
+    const { head, guard } = FAN;
+    // 머리 틀에서 가장 멀리 나오는 점: 철망 테 양끝, 모터 뒤 뚜껑 (목 축 기준 x 옆, y 앞뒤)
+    const guardY = head.offset + guard.y;
+    const points: [number, number][] = [
+      [-guard.radius - 0.07, guardY],
+      [guard.radius + 0.07, guardY],
+      [-head.motor, head.offset + head.motorBack],
+      [head.motor, head.offset + head.motorBack],
+      [0, head.offset + head.motorBack + head.motor * 0.92 * 0.55],
+    ];
+    for (let k = 0; k <= 20; k++) {
+      const a = turn + FAN.swing.angle * (k / 10 - 1);
+      for (const [px, py] of points) {
+        const wx = x + (px * Math.cos(a) - py * Math.sin(a)) * scale;
+        const wy = y + (px * Math.sin(a) + py * Math.cos(a)) * scale;
+        expect(wx, `swing ${k}`).toBeGreaterThan(panelX);
+        expect(wy, `swing ${k}`).toBeLessThan(panelY);
+      }
+    }
+    // 받침도 옆판 안쪽에 들어간다
+    expect(x - FAN.base.radius * scale).toBeGreaterThan(panelX);
+  });
 });
 
 describe('버튼·스피커 구멍', () => {
