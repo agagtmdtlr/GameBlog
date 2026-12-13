@@ -3,13 +3,14 @@ import type { Bounds, EditableObject } from '../../../../lib/editable';
 import type { PickTarget } from '../../../../lib/editable/graphics/pixelPicker';
 import { editableObjects, followTuning, spawnLayout, type Kinds, type SpawnedObject, type Spot } from '../../../../lib/sceneObjects';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
-import { DESK_LAYOUT, deskSpace } from '../deskLayout';
+import { DESK_LAYOUT, deskSpace, roomSpace } from '../deskLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
 import type { DeskClock } from './deskClock';
 import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from './deskObjects';
 import { createHandheldModel, type HandheldModel } from './handheldModel';
 import { createStudentDesk } from './studentDesk';
 import { createDeskRoom } from './deskRoom';
+import { ROOM } from './windowLight';
 
 export interface DeskSceneOptions {
   /** 액정 그림 */
@@ -88,6 +89,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   //   (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
   // - 스탠드 종이 달력 (2026-12-11 사용자 요청): 두 모니터 사이. 기기 날짜로 이번 달을 보이고 오늘에 체크 표시를 긋는다.
   // - 투명한 물컵 (2026-12-03 사용자 요청): 시계 곁. 전에는 시계 그룹 안에 고정이었고 2026-12-10부터 따로 옮긴다.
+  // - 학생 회전의자 (2026-12-13 사용자 요청): 책상과 한 벌. 방 바닥(놓이는 곳 room)에 놓인 첫 소품이다.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
   const boundsOf = createBounds();
@@ -127,12 +129,19 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   refreshBody();
 
   // 책상 소품의 기준 자리는 튜닝 `objects`(배치 파일)에 있고 편집기가 끌어 바꾼다. 놓이는 판은 눕힌 책상 판의 바닥 면이다 (판 좌표 z = 0).
+  // 의자는 방 바닥에 놓인다 (놓이는 곳 room, 판 좌표 z = 0이 장판 윗면).
   const deskFrame = new Matrix4();
   const floorLift = new Matrix4().makeTranslation(0, 0, floorZ);
+  const roomFrame = new Matrix4();
+  const roomLift = new Matrix4().makeTranslation(0, 0, floorZ + ROOM.floor);
   const deskSpaces = {
     desk: deskSpace(() => {
       root.updateWorldMatrix(true, false);
       return deskFrame.multiplyMatrices(root.matrixWorld, floorLift).elements;
+    }),
+    room: roomSpace(() => {
+      root.updateWorldMatrix(true, false);
+      return roomFrame.multiplyMatrices(root.matrixWorld, roomLift).elements;
     }),
   };
   const editables: EditableObject[] = [
