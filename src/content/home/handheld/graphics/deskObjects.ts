@@ -27,6 +27,7 @@ import { createDeskWorldMap, type DeskWorldMap } from './deskWorldMap';
 import { createDeskRadio, type DeskRadio } from './deskRadio';
 import { createDeskPlant, type DeskPlant } from './deskPlant';
 import { createDeskCassettes, type DeskCassettes } from './deskCassettes';
+import { createDeskBusinessCard, type DeskBusinessCard } from './deskBusinessCard';
 import { createDeskCatStand, type DeskCatStand } from './deskCatStand';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 import { createDeskWebcam, type DeskWebcam } from './deskWebcam';
@@ -70,6 +71,7 @@ export type DeskObject =
   | { readonly kind: 'plant'; readonly prop: DeskPlant }
   | { readonly kind: 'cassettes'; readonly prop: DeskCassettes }
   | { readonly kind: 'cassettesGap'; readonly prop: DeskCassettes }
+  | { readonly kind: 'businessCard'; readonly prop: DeskBusinessCard }
   | { readonly kind: 'catStand'; readonly prop: DeskCatStand }
   | { readonly kind: 'webcam'; readonly prop: DeskWebcam };
 
@@ -105,6 +107,7 @@ export interface DeskProps {
   plant: DeskPlant;
   cassettes: DeskCassettes;
   cassettesGap: DeskCassettes;
+  businessCard: DeskBusinessCard;
   catStand: DeskCatStand;
   webcam: DeskWebcam;
 }
@@ -214,6 +217,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     plant: kind('plant', () => ({ kind: 'plant', prop: createDeskPlant() })),
     cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes('radio') })),
     cassettesGap: kind('cassettesGap', () => ({ kind: 'cassettesGap', prop: createDeskCassettes('gap') })),
+    businessCard: kind('businessCard', () => ({ kind: 'businessCard', prop: createDeskBusinessCard() }), placeOnMatTop),
     catStand: kind('catStand', () => ({ kind: 'catStand', prop: createDeskCatStand() })),
     webcam: kind('webcam', () => ({ kind: 'webcam', prop: createDeskWebcam() })),
   };
