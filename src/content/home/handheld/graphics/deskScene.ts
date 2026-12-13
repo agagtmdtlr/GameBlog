@@ -96,6 +96,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 커피 머그잔 (2026-12-13 사용자 요청): 키보드 앞. 커피 위로 김이 오른다 (판 한 장, 고르기에는 걸리지 않는다).
   // - 스마트폰 (2026-12-13 사용자 요청): 머그잔 옆에 화면이 보이게 눕혔다. 잠금 화면에 기기 시각·날짜가 나온다 (시계와 함께 읽는다).
   // - 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤 벽에 반지의 제왕·슈퍼맨): 뒤 벽(놓이는 곳 wall)에 붙인 팬아트. 실제 포스터 그림은 쓰지 않는다.
+  // - 필기도구 (2026-12-13 사용자 요청): 창가 왼쪽 빈자리에 연필꽂이(연필·펜을 꽂음), 눕혀 둔 연필, 지우개. 팔레트 재질 하나라 소품마다 그리기 하나.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
   const boundsOf = createBounds();
@@ -187,13 +188,16 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
       followTuning(HOME_TUNING, 'objects', deskObjects, kinds, ({ id }) => {
         if (id === 'monitor') refreshBody();
         if (id === 'deskMat') {
-          // 장패드 위에 얹힌 키보드·머그·스마트폰을 다시 놓는다
-          for (const o of deskObjects) if (o.kind === 'keyboard' || o.kind === 'mug' || o.kind === 'phone') kinds[o.kind].place(o.instance, o.spot);
+          // 장패드 위에 얹힐 수 있는 키보드·머그·스마트폰·필기도구를 다시 놓는다
+          for (const o of deskObjects) if (ON_MAT_KINDS.has(o.instance.kind)) kinds[o.instance.kind].place(o.instance, o.spot);
         }
         if (id === 'magazine' || id === 'handheld') prop('discs').place(spotOf('discs'), spotOf('magazine'), spotOf('handheld'));
       }),
   };
 }
+
+/** 장패드 위에 놓이면 두께만큼 들리는 종류: 장패드를 옮기면 다시 놓는다 */
+const ON_MAT_KINDS: ReadonlySet<DeskObject['kind']> = new Set(['keyboard', 'mug', 'phone', 'pencilCup', 'pencil', 'eraser']);
 
 /**
  * 편집기 고르기 상자. 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.

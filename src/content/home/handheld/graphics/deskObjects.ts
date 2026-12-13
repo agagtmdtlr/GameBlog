@@ -21,6 +21,7 @@ import { createDeskPhone, type DeskPhone } from './deskPhone';
 import { createDeskPoster, type DeskPoster } from './deskPoster';
 import { placeOnDesk } from './deskPlacement';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
+import { createEraser, createLoosePencil, createPencilCup, type DeskStationery } from './deskStationery';
 import { ROOM } from './windowLight';
 
 /** 책상 소품 하나 (종류가 만드는 것) */
@@ -48,7 +49,10 @@ export type DeskObject =
   | { readonly kind: 'fan'; readonly prop: DeskFan }
   | { readonly kind: 'phone'; readonly prop: DeskPhone }
   | { readonly kind: 'ringsPoster'; readonly prop: DeskPoster }
-  | { readonly kind: 'heroPoster'; readonly prop: DeskPoster };
+  | { readonly kind: 'heroPoster'; readonly prop: DeskPoster }
+  | { readonly kind: 'pencilCup'; readonly prop: DeskStationery }
+  | { readonly kind: 'pencil'; readonly prop: DeskStationery }
+  | { readonly kind: 'eraser'; readonly prop: DeskStationery };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -71,6 +75,9 @@ export interface DeskProps {
   phone: DeskPhone;
   ringsPoster: DeskPoster;
   heroPoster: DeskPoster;
+  pencilCup: DeskStationery;
+  pencil: DeskStationery;
+  eraser: DeskStationery;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -135,7 +142,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
-  // 머그·스마트폰은 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
+  // 머그·스마트폰·필기도구는 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
   const placeOnMatTop = (object: DeskObject, spot: Spot) => {
     placeGroup(object, spot);
     const mat = matSpot();
@@ -165,6 +172,9 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     phone: kind('phone', () => ({ kind: 'phone', prop: createDeskPhone() }), placeOnMatTop),
     ringsPoster: kind('ringsPoster', () => ({ kind: 'ringsPoster', prop: createDeskPoster('rings') }), placeWall),
     heroPoster: kind('heroPoster', () => ({ kind: 'heroPoster', prop: createDeskPoster('hero') }), placeWall),
+    pencilCup: kind('pencilCup', () => ({ kind: 'pencilCup', prop: createPencilCup() }), placeOnMatTop),
+    pencil: kind('pencil', () => ({ kind: 'pencil', prop: createLoosePencil() }), placeOnMatTop),
+    eraser: kind('eraser', () => ({ kind: 'eraser', prop: createEraser() }), placeOnMatTop),
   };
 }
 

@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -92,6 +92,18 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   phone: deskKind({
     label: '스마트폰',
     help: '머그잔 옆에 화면이 위로 보이게 눕혀 둔 스마트폰. 잠금 화면에 기기 시각과 날짜가 나온다. 장패드 위에 있으면 두께만큼 들려 놓인다',
+  }),
+  pencilCup: deskKind({
+    label: '연필꽂이',
+    help: '창가 왼쪽 빈자리의 청록 도자기 연필꽂이. 노란 연필 둘, 빨강·파랑 색연필, 흰 볼펜, 남색 뚜껑 펜이 꽂혀 있다. 돌리면 기댄 방향이 바뀐다',
+  }),
+  pencil: deskKind({
+    label: '연필',
+    help: '책상에 눕혀 둔 쓰던 노란 연필. 돌림 0이면 촉이 오른쪽이다. 장패드 위에 있으면 두께만큼 들려 놓인다',
+  }),
+  eraser: deskKind({
+    label: '지우개',
+    help: '파란 종이 띠를 두른 흰 지우개. 장패드 위에 있으면 두께만큼 들려 놓인다',
   }),
   chair: deskKind({
     label: '의자',

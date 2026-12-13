@@ -168,6 +168,63 @@ describe('책상 위 커피 머그잔', () => {
   });
 });
 
+describe('책상 위 필기도구', () => {
+  it('연필꽂이 안 막대는 입술 아래에서 컵 벽 안에 있고, 연필은 입술 위로 나온다', async () => {
+    const { STATIONERY, CUP_ITEMS, cupItemAxis, cupOuter, pencilCupGeometry, stickLength } = await import('./graphics/deskStationery');
+    const { height, wall, base } = STATIONERY.cup;
+    // 막대 축은 바닥에서 입술 높이까지 안 벽 안쪽을 지난다 (막대 반지름만큼 띄움)
+    for (const item of CUP_ITEMS) {
+      const { base: start, direction } = cupItemAxis(item);
+      expect(start.z).toBeCloseTo(base, 6);
+      expect(direction.z).toBeGreaterThan(Math.cos(0.4));
+      for (let t = 0; t <= 1; t += 0.05) {
+        const p = start.clone().addScaledVector(direction, ((height - base) / direction.z) * t);
+        expect(Math.hypot(p.x, p.y) + 0.042).toBeLessThanOrEqual(cupOuter(p.z) - wall + 1e-6);
+      }
+      expect(stickLength(item.kind)).toBeGreaterThan((height - base) / direction.z + 0.3);
+    }
+    // 입술 아래에서는 어떤 점도 컵 바깥 벽 밖으로 나오지 않고, 바닥 밑으로 내려가지 않는다
+    const geometry = pencilCupGeometry();
+    const position = geometry.attributes.position;
+    let top = 0;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      expect(z).toBeGreaterThan(-1e-6);
+      if (z < height - 0.02) expect(Math.hypot(x, y)).toBeLessThanOrEqual(cupOuter(z) + 1e-4);
+      top = Math.max(top, z);
+    }
+    expect(top).toBeGreaterThan(height + 0.5);
+    geometry.dispose();
+  });
+
+  it('막대 길이는 연필·볼펜 치수와 같고 팔레트 칸은 서로 다른 uv다', async () => {
+    const { STATIONERY, stickLength, swatchUv } = await import('./graphics/deskStationery');
+    expect(stickLength('pencil')).toBeCloseTo(STATIONERY.pencil.length, 6);
+    expect(stickLength('redBlue')).toBeCloseTo(STATIONERY.pencil.length, 6);
+    expect(stickLength('pen')).toBeCloseTo(STATIONERY.pen.length, 6);
+    const uvs = (['yellow', 'wood', 'lead', 'ferrule', 'cupGlaze', 'cupCream', 'rubber', 'sleeve'] as const).map((s) => swatchUv(s).join());
+    expect(new Set(uvs).size).toBe(uvs.length);
+    for (const uv of uvs.map((u) => u.split(',').map(Number))) for (const c of uv) expect(c > 0 && c < 1).toBe(true);
+  });
+
+  it('눕힌 연필과 지우개는 책상(z 0)에 닿고, 연필은 육각 면 하나로 눕는다', async () => {
+    const { STATIONERY, loosePencilGeometry, eraserGeometry } = await import('./graphics/deskStationery');
+    const pencil = loosePencilGeometry();
+    pencil.computeBoundingBox();
+    const box = pencil.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 6);
+    expect(box.max.x - box.min.x).toBeCloseTo(STATIONERY.loosePencil, 4);
+    // 면으로 누우면 높이가 맞변 거리(√3 r)이고, 꼭짓점으로 서면 2r이다
+    expect(box.max.z).toBeLessThan(STATIONERY.pencil.radius * 1.85);
+    pencil.dispose();
+    const eraser = eraserGeometry();
+    eraser.computeBoundingBox();
+    expect(eraser.boundingBox!.min.z).toBeCloseTo(0, 6);
+    expect(eraser.boundingBox!.max.x).toBeCloseTo(STATIONERY.eraser.width / 2, 4);
+    eraser.dispose();
+  });
+});
+
 describe('책상 밑 바닥 선풍기', () => {
   it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
     const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
@@ -393,7 +450,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 포스터는 뒤 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'phone', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
