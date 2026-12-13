@@ -23,8 +23,11 @@ export const WINDOW = {
    * 홈 바닥까지 판 두께, 홈 사이 칸막이·양쪽 턱 두께. 칸막이로 나뉜 두 홈에 창짝이 하나씩 끼워진다.
    */
   frame: { depth: [0.4, 1.6], width: 0.42, base: 0.22, fin: 0.12 },
-  /** 창짝: 두께, 선대(세로)·윗막대·아랫막대 너비, 가운데서 겹치는 선대 너비, 둘레 홈 바닥과의 틈 */
-  sash: { depth: 0.34, stile: 0.4, top: 0.4, bottom: 0.5, meeting: 0.42, tuck: 0.02 },
+  /**
+   * 창짝: 두께, 선대(세로)·윗막대·아랫막대 너비, 가운데서 겹치는 선대 너비, 둘레 홈 바닥과의 틈,
+   * 열린 몫 (0 닫힘 ~ 1 끝까지: 바깥 홈의 앞 짝이 뒤 짝 뒤로 밀려 들어간 몫. 2026-12-13 사용자 요청: 창을 열어 둔다)
+   */
+  sash: { depth: 0.34, stile: 0.4, top: 0.4, bottom: 0.5, meeting: 0.42, tuck: 0.02, open: 1 },
   /**
    * 창턱 (`deskWindow.ts`): 벽 안쪽 면에서 방 쪽으로 나온 길이, 두께, 창 구멍 앞뒤로 더 나온 길이(몰딩 밖으로 조금 더),
    * 윗면이 창 구멍 아래 끝보다 높은 만큼. 커튼이 창턱 앞으로 걸쳐 내려간다.
@@ -90,20 +93,36 @@ export interface Sash {
 }
 
 /**
- * 창짝 두 개: 바깥 홈에 앞(y 작은 쪽) 짝, 안쪽 홈에 뒤 짝. 둘은 창 가운데서 겹치는 선대 너비만큼 겹친다.
+ * 창짝 두 개: 바깥 홈에 앞(y 작은 쪽) 짝, 안쪽 홈에 뒤 짝. 닫히면 둘은 창 가운데서 겹치는 선대 너비만큼 겹친다.
  * 위아래·양옆 끝은 창틀 홈 칸막이 뒤로 들어가 있고, 홈 바닥과는 `tuck`만큼 뜬다.
+ * 앞 짝은 `sash.open`만큼 뒤로 밀려 있다: 끝까지 열면 뒤 짝 바로 뒤(창 밖 쪽)에 포개지고 창 앞 절반이 트인다.
  */
-export function windowSashes(): readonly [Sash, Sash] {
+export function windowSashes(open: number = WINDOW.sash.open): readonly [Sash, Sash] {
   const { frame, sash } = WINDOW;
   const inner = WINDOW.wallX - frame.depth[0];
   const outer = WINDOW.wallX - frame.depth[1];
   const channel = (frame.depth[1] - frame.depth[0] - 3 * frame.fin) / 2;
   const z = [WINDOW.z[0] + frame.base + sash.tuck, WINDOW.z[1] - frame.base - sash.tuck] as const;
   const mid = (WINDOW.y[0] + WINDOW.y[1]) / 2;
+  const front = [WINDOW.y[0] + frame.base + sash.tuck, mid + sash.meeting / 2] as const;
+  const back = [mid - sash.meeting / 2, WINDOW.y[1] - frame.base - sash.tuck] as const;
+  const slide = Math.min(1, Math.max(0, open)) * (back[1] - front[1]);
   return [
-    { x: outer + frame.fin + channel / 2, y: [WINDOW.y[0] + frame.base + sash.tuck, mid + sash.meeting / 2], z, meets: 'back' },
-    { x: inner - frame.fin - channel / 2, y: [mid - sash.meeting / 2, WINDOW.y[1] - frame.base - sash.tuck], z, meets: 'front' },
+    { x: outer + frame.fin + channel / 2, y: [front[0] + slide, front[1] + slide], z, meets: 'back' },
+    { x: inner - frame.fin - channel / 2, y: back, z, meets: 'front' },
   ];
+}
+
+/**
+ * 열린 창의 트인 자리 (판 좌표 y·z): 창틀 안쪽 가장자리부터 밀려 간 앞 짝의 앞 끝까지. 닫혀 있으면 y 범위가 비어 있다(앞 끝 ≤ 뒤 끝).
+ * 바람(`deskCurtain.ts`의 `windAt`)이 이 자리로 든다.
+ */
+export function windowOpening(): { y: [number, number]; z: [number, number] } {
+  const { width } = WINDOW.frame;
+  return {
+    y: [WINDOW.y[0] + width, windowSashes()[0].y[0]],
+    z: [WINDOW.z[0] + width, WINDOW.z[1] - width],
+  };
 }
 
 /** 창짝 유리가 보이는 자리 (막대 안쪽 y·z 범위) */
@@ -125,7 +144,11 @@ export function toWindowPlane(point: Vector3, sun: Vector3 = SUN_ON_DESK): [numb
 const pixelU = (y: number, size: number) => ((y - AREA.y[0]) / (AREA.y[1] - AREA.y[0])) * size;
 const pixelV = (z: number, size: number) => (1 - (z - AREA.z[0]) / (AREA.z[1] - AREA.z[0])) * size;
 
-/** 창 구멍과 창짝 (해 원판만큼 가장자리가 번진다). 커튼 그늘은 따로 그려 곱한다 (`composeMask`) */
+/**
+ * 창 구멍과 창짝 (해 원판만큼 가장자리가 번진다). 커튼 그늘은 따로 그려 곱한다 (`composeMask`).
+ * 창틀 안쪽 트인 자리를 밝게 칠한 뒤 창짝마다 막대 테(바깥 끝 − 유리 자리)를 검게 덮는다. 열린 창은 트인 자리에 막대가 없고,
+ * 포개진 두 짝은 막대가 각자 그늘을 진다.
+ */
 function drawWindowHole(size: number, blur: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -136,23 +159,34 @@ function drawWindowHole(size: number, blur: number): HTMLCanvasElement {
   ctx.fillRect(0, 0, size, size);
   ctx.filter = `blur(${blur}px)`;
 
-  // 창짝 두 개의 유리: 창짝마다 벽 안쪽 면에서 들어간 깊이가 달라 그만큼 창 면으로 거슬러 옮긴다.
-  // 틀·막대·가운데 겹친 선대는 그리지 않은 채(검게) 남는다.
+  // 창틀·창짝마다 벽 안쪽 면에서 들어간 깊이가 달라 그만큼 창 면으로 거슬러 옮긴다
   const rect = (y: readonly [number, number], z: readonly [number, number], [dy, dz]: [number, number]) =>
     [px(y[0] + dy), pz(z[1] + dz), px(y[1] + dy) - px(y[0] + dy), pz(z[0] + dz) - pz(z[1] + dz)] as const;
+  /** 바깥 사각 안, 안쪽 사각 밖을 검게 (안쪽 사각이 없으면 그림 전체가 바깥) */
+  const ring = (outer: Parameters<typeof rect> | null, inner: Parameters<typeof rect>) => {
+    ctx.beginPath();
+    if (outer) ctx.rect(...rect(...outer));
+    else ctx.rect(0, 0, size, size);
+    ctx.rect(...rect(...inner));
+    ctx.fill('evenodd');
+  };
+  // 창틀 안쪽 가장자리 안을 밝게 칠하고 그 밖을 가린다 (창틀 방 쪽 끝과 바깥 끝 둘 다).
+  // 그림 끝까지 덮는 검은 테는 흐림에 가장자리가 비쳐도 바탕이 검어 밝아지지 않는다.
+  const w = WINDOW.frame.width;
+  const clear = { y: [WINDOW.y[0] + w, WINDOW.y[1] - w] as const, z: [WINDOW.z[0] + w, WINDOW.z[1] - w] as const };
+  const frameAt = WINDOW.frame.depth.map((depth) => toWindowPlane(new Vector3(WINDOW.wallX - depth, 0, 0)));
   ctx.fillStyle = '#fff';
+  ctx.fillRect(...rect(clear.y, clear.z, [(frameAt[0][0] + frameAt[1][0]) / 2, (frameAt[0][1] + frameAt[1][1]) / 2]));
+  ctx.fillStyle = '#000';
+  for (const at of frameAt) ring(null, [clear.y, clear.z, at]);
+  // 창짝 막대 (가운데 겹친 선대 포함)
   for (const sash of windowSashes()) {
     const glass = sashGlass(sash);
-    ctx.fillRect(...rect(glass.y, glass.z, toWindowPlane(new Vector3(sash.x, 0, 0))));
+    const at = toWindowPlane(new Vector3(sash.x, 0, 0));
+    ring([sash.y, sash.z, at], [glass.y, glass.z, at]);
   }
   // 빛은 벽 구멍의 방 쪽 면과 바깥 면을 둘 다 지나야 든다: 두 구멍 밖을 가린다
-  ctx.fillStyle = '#000';
-  for (const x of [WINDOW.wallX, WINDOW.wallX - WINDOW.thickness]) {
-    ctx.beginPath();
-    ctx.rect(0, 0, size, size);
-    ctx.rect(...rect(WINDOW.y, WINDOW.z, toWindowPlane(new Vector3(x, 0, 0))));
-    ctx.fill('evenodd');
-  }
+  for (const x of [WINDOW.wallX, WINDOW.wallX - WINDOW.thickness]) ring(null, [WINDOW.y, WINDOW.z, toWindowPlane(new Vector3(x, 0, 0))]);
   ctx.filter = 'none';
   return canvas;
 }
