@@ -121,6 +121,25 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
+    // 창밖 풍경 (`graphics/outsideView.ts`, 2026-12-13 사용자 요청: 창밖 이웃 지붕·전깃줄·나뭇가지를 3D로, 잎 그림자가 책상에 진다).
+    outside: {
+      label: '창밖',
+      files: ['shaders/outside.vert', 'shaders/outside.frag'],
+      params: {
+        sunLight: { type: 'number', default: 0.9, min: 0, max: 3, step: 0.05, label: '노을빛', help: '해를 보는 지붕·벽면이 받는 노을빛 몫', group: '빛' },
+        shade: { type: 'number', default: 2.5, min: 0, max: 6, step: 0.05, label: '그늘 밝기', help: '해를 등진 면이 받는 하늘빛 몫 (방 둘레 빛 색에 곱한다)', group: '빛' },
+        leafGlow: { type: 'number', default: 0.6, min: 0, max: 3, step: 0.05, label: '잎 비침', help: '해를 등지고 본 잎에 노을이 비쳐 드는 몫', group: '빛' },
+        haze: { type: 'number', default: 0.8, min: 0, max: 1, step: 0.01, label: '먼 곳 옅어짐', help: '아주 먼 것이 뒤 하늘색으로 덮이는 가장 큰 몫', group: '공기' },
+        hazeStart: { type: 'number', default: 2.5, min: 0, max: 20, step: 0.1, label: '옅어지기 시작 (m)', help: '카메라에서 이만큼 떨어진 뒤부터 옅어진다. 창 바깥 면이 약 2~3m', group: '공기' },
+        hazeDistance: { type: 'number', default: 25, min: 1, max: 100, step: 0.5, label: '옅어지는 거리 (m)', help: '이만큼 더 멀어지면 가장 큰 몫의 약 63%까지 옅어진다', group: '공기' },
+        windowColor: { type: 'color', default: [1, 0.62, 0.3], space: 'linear', label: '창 불빛 색', group: '창 불빛' },
+        windowLight: { type: 'number', default: 1.4, min: 0, max: 4, step: 0.05, label: '창 불빛 세기', group: '창 불빛' },
+        windowsOn: { type: 'number', default: 0.45, min: 0, max: 1, step: 0.01, label: '켜진 창 몫', help: '불이 켜진 창의 몫. 4분쯤에 한 번 이보다 0.15 늘었다 준다', group: '창 불빛' },
+        sway: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '가지 흔들림', help: '나뭇가지·잎이 바람에 흔들리는 몫 (커튼과 같은 돌풍을 따른다)', group: '바람' },
+        wireSway: { type: 'number', default: 0.25, min: 0, max: 2, step: 0.01, label: '전깃줄 출렁임', help: '전깃줄 가운데가 출렁이는 폭 (월드, 1 = 9cm)', group: '바람' },
+        leafShadow: { type: 'number', default: 0.75, min: 0, max: 1, step: 0.01, label: '잎 그림자 짙기', help: '잎·가지가 창빛을 가리는 몫 (책상·벽에 지는 잎 그림자)', group: '그림자' },
+      },
+    },
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {

@@ -66,10 +66,13 @@ export interface HandheldView {
 
 /** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
 const SWIPE_THRESHOLD = 24;
-/** 카메라가 볼 수 있는 가장 먼 거리. 지금 구도는 모니터 둘레 책상만 본다 (모니터가 커서 카메라가 멀다) */
-const FAR = 60;
+/**
+ * 카메라가 볼 수 있는 가장 먼 거리. 책상과 방은 60 안이지만 창밖 풍경(`outsideView.ts`)의 먼 건물과 뒤 하늘 판(`deskRoom.ts`의 `sky`,
+ * 카메라에서 약 220~340)까지 보이게 400으로 늘렸다 (2026-12-13).
+ */
+const FAR = 400;
 /** 편집기 자유 카메라의 가장 먼 거리: 책상에서 멀리 날아가도 장면이 잘리지 않게 늘린다 */
-const EDITOR_FAR = 200;
+const EDITOR_FAR = 600;
 /** 반사띠 방향을 구할 때 쓰는 카메라 거리 (가로로 넓은 화면에서의 거리. 화면 비율이 바뀌어도 반사 방향은 거의 같다) */
 const NOMINAL_CAMERA_DISTANCE = 4.6;
 

@@ -27,6 +27,20 @@
   "curtain": {
     "weave": 1
   },
+  "outside": {
+    "sunLight": 0.9,
+    "shade": 2.5,
+    "leafGlow": 0.6,
+    "haze": 0.8,
+    "hazeStart": 2.5,
+    "hazeDistance": 25,
+    "windowColor": [1, 0.62, 0.3],
+    "windowLight": 1.4,
+    "windowsOn": 0.45,
+    "sway": 1,
+    "wireSway": 0.25,
+    "leafShadow": 0.75
+  },
   "post": {
     "chain": ["ssao", "lightShafts", "titleCard"]
   },
