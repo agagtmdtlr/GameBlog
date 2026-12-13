@@ -984,6 +984,12 @@ export class EditorPanel {
     );
   }
 
+  /** 배치 앱으로 넘어가는 길을 단다: 바닥 도구 줄 단추와, 오브젝트 탭 맨 위 안내 (자리를 여기서 바꾸지 않는 콘텐츠) */
+  linkLayoutApp(open: () => void): void {
+    this.addTool('배치 앱으로', '같은 창에서 배치 조정 앱을 연다. 저장 안 한 값은 저장할지 먼저 묻는다', open);
+    this.objects.setLayoutApp(open);
+  }
+
   /** 도구 줄에 단추를 더한다 (셰이더 편집기 ↔ 배치 앱 전환, `index.ts`) */
   addTool(label: string, title: string, onClick: () => void): HTMLButtonElement {
     const added = button('te-action te-switch', label, title, onClick);
