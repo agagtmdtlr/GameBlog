@@ -461,7 +461,7 @@ describe('모니터 뒤 벽의 영화 포스터', () => {
   it('두 포스터는 서로 겹치지 않고 책상 윗면 위, 천장 아래, 방 좌우 벽 안에 있다', async () => {
     const { POSTER } = await import('./graphics/deskPoster');
     const rects = DESK_LAYOUT.objects
-      .filter((o) => o.space === 'wall')
+      .filter((o) => o.kind === 'ringsPoster' || o.kind === 'heroPoster')
       .map(({ id, spot: [x, y, turn, scale] }) => {
         // 기운 만큼 넉넉히 덮는 상자
         const c = Math.abs(Math.cos(turn));
@@ -480,6 +480,51 @@ describe('모니터 뒤 벽의 영화 포스터', () => {
     const [a, b] = rects;
     const apart = a.right < b.left || b.right < a.left || a.top < b.bottom || b.top < a.bottom;
     expect(apart).toBe(true);
+  });
+});
+
+describe('벽걸이 에어컨', () => {
+  it('옆모습은 벽(깊이 0)에서 앞판까지, 몸통 높이 안에 있고 앞면이 가운데로 불룩하다', async () => {
+    const { AIRCON, airconFrontZ, airconProfile } = await import('./graphics/deskAircon');
+    const points = airconProfile().getPoints();
+    const h = AIRCON.height / 2;
+    for (const p of points) {
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThanOrEqual(AIRCON.depth);
+      expect(Math.abs(p.y)).toBeLessThanOrEqual(h + 1e-6);
+    }
+    expect(airconFrontZ(0.25)).toBeGreaterThan(airconFrontZ(1.2));
+    expect(airconFrontZ(0.25)).toBeGreaterThan(airconFrontZ(-1));
+    // 바람 날개는 아래 턱보다 앞으로 크게 나오지 않고 몸통 밑면 위아래 가까이에 있다
+    expect(AIRCON.louver.to[0]).toBeLessThan(AIRCON.depth);
+    expect(AIRCON.louver.to[1]).toBeGreaterThan(-h);
+  });
+
+  it('포스터 위, 천장 아래에 있고 몸통·호스가 포스터와 겹치지 않는다', async () => {
+    const { AIRCON, hosePath } = await import('./graphics/deskAircon');
+    const { POSTER } = await import('./graphics/deskPoster');
+    const ac = DESK_LAYOUT.objects.find((o) => o.kind === 'aircon');
+    expect(ac).toBeDefined();
+    const [x, y, turn, scale] = ac!.spot;
+    expect(Math.abs(turn)).toBeLessThan(0.05);
+    const body = { left: x - (AIRCON.width * scale) / 2, right: x + (AIRCON.width * scale) / 2, bottom: y - (AIRCON.height * scale) / 2, top: y + (AIRCON.height * scale) / 2 };
+    expect(body.top).toBeLessThan(ROOM.ceiling);
+    expect(body.left).toBeGreaterThan(ROOM.left);
+    expect(body.right).toBeLessThan(ROOM.right);
+    // 호스는 굵기만큼 넉넉히 잰 점들
+    const hose = hosePath()
+      .getPoints(40)
+      .map((p) => ({ x: x + p.x * scale, y: y + p.y * scale }));
+    const pad = AIRCON.hose.radius * scale;
+    for (const poster of DESK_LAYOUT.objects.filter((o) => o.kind === 'ringsPoster' || o.kind === 'heroPoster')) {
+      const [px, py, , ps] = poster.spot;
+      const r = { left: px - (POSTER.width * ps) / 2 - 0.1, right: px + (POSTER.width * ps) / 2 + 0.1, bottom: py - (POSTER.height * ps) / 2 - 0.1, top: py + (POSTER.height * ps) / 2 + 0.1 };
+      expect(body.bottom, poster.id).toBeGreaterThan(r.top);
+      for (const p of hose) {
+        const inside = p.x + pad > r.left && p.x - pad < r.right && p.y + pad > r.bottom && p.y - pad < r.top;
+        expect(inside, poster.id).toBe(false);
+      }
+    }
   });
 });
 
@@ -659,10 +704,10 @@ describe('창문 아래 세계 지도 포스터', () => {
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
-  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터는 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
+  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

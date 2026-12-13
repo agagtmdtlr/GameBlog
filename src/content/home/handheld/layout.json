@@ -161,6 +161,12 @@
       "kind": "worldMap",
       "space": "windowWall",
       "transform": [-7.95, -2.2, 0.015, 0.9]
+    },
+    {
+      "id": "aircon",
+      "kind": "aircon",
+      "space": "wall",
+      "transform": [3.2, 12.55, 0, 1]
     }
   ]
 }

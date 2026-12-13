@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -125,6 +125,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '슈퍼맨 포스터',
     help: '모니터 뒤 벽에 테이프로 붙인 팬아트 영화 포스터 (하늘을 나는 빨간 망토). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다',
   }),
+  aircon: deskKind({
+    label: '벽걸이 에어컨',
+    help: '모니터 뒤 벽 위에 단 오래된 크림색 벽걸이 에어컨 (약 86 × 28cm, 상표 없음, 오른쪽 밑에서 흰 배관 호스가 벽을 타고 내려간다). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 몸통 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다. 메인 카메라에서는 화면 맨 위, 제목 글자 뒤에 아랫부분만 보인다',
+  }),
   worldMap: deskKind({
     label: '세계 지도 포스터',
     help: '창문 아래 벽에 테이프로 붙인 학교풍 영문 세계 지도 포스터 (약 54 × 36cm, 그림은 코드로 그린다. 가장자리는 찢어져 있고 방문자 시간대의 도시에 YOU ARE HERE 핀이 꽂히고, 한국에는 손글씨 동그라미와 I\'m here! 낙서가 있다). 창 벽(놓이는 곳 windowWall)에 놓여 x는 벽을 따라 뒤쪽, y는 책상 윗면에서 잰 높이, 높이는 벽에서 띄운 거리, 돌림은 벽 면에서 기울인 각이다. 윗끝은 커튼 끝단보다 낮게 둔다',
@@ -151,8 +155,8 @@ export const roomSpace = (frame: () => readonly number[] = () => IDENTITY): Spac
  */
 export const wallSpace = (frame: () => readonly number[] = () => IDENTITY): SpaceDef => planeSpace({ frame, extent: 20, scale: [0.5, 2] });
 
-/** 놓이는 곳이 뒤 벽인 종류 */
-export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster'];
+/** 놓이는 곳이 뒤 벽인 종류 (영화 포스터, 벽걸이 에어컨) */
+export const WALL_KINDS: readonly DeskKind[] = ['ringsPoster', 'heroPoster', 'aircon'];
 
 /**
  * 창 벽 (2026-12-13, 세계 지도 포스터부터): 왼쪽 창 벽(`windowLight.ts`의 `WINDOW.wallX`)의 안쪽 면. 자리 x는 벽을 따라 판 좌표 y(뒤가 +),
