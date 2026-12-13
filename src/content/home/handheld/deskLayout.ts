@@ -115,7 +115,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   chair: deskKind({
     label: '의자',
-    help: '책상과 한 벌인 90년대 학생 회전의자. 방 바닥(놓이는 곳 room)에 놓여 책상 판이 아니라 바닥 위에서 옮긴다. 돌림 0이면 책상 쪽을 본다',
+    help: '의자에 앉은 사람의 뒷모습 2D 일러스트 한 장 (리소스 handheld/chair-figure). 방 바닥(놓이는 곳 room)에 놓여 책상 판이 아니라 바닥 위에서 옮긴다. 돌림 0이면 그림이 책상 앞면과 나란하다',
   }),
   fan: deskKind({
     label: '선풍기',
