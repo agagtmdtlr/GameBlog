@@ -26,9 +26,16 @@ export const TITLE_CARD_LOOK = {
   subtitleX: 0.42,
   subtitleOverlap: 0.06,
   subtitleTilt: -0.05,
-  /** 기본 색: 바랜 겨자색 제목, 흰 부제 */
-  titleColor: '#f4d25a',
+  /** 기본 색: 노란 제목 면, 흰 부제 */
+  titleColor: '#ffc21f',
   subtitleColor: '#fff8ec',
+  /**
+   * 레트로 블록 글자 (2026-12-13 사용자 요청, 80년대 간판 글자 참고 그림): 진한 테두리, 오른쪽 아래로 밀린 빨간 입체 그림자, 가운데가 솟은 아치 줄.
+   * 길이는 모두 제목 글자 크기에 대한 몫이다. `arch`는 줄 가운데가 양 끝보다 솟는 높이로, 양 끝 글자는 제자리에 남는다.
+   */
+  outline: { color: '#2a2433', width: 0.032 },
+  extrude: { color: '#e4543a', x: 0.03, y: 0.1 },
+  arch: 0.16,
   /** 글자 뒤 옅은 그림자 (장면 위에서도 읽히게) */
   shadow: { color: 'rgba(40, 18, 6, 0.35)', blur: 18, offset: 6 },
 } as const;
@@ -78,29 +85,71 @@ export function drawTitleCard(canvas: HTMLCanvasElement, style: TitleCardStyle):
     g.font = titleFont(size);
     return g.measureText(text).width + Math.max(0, text.length - 1) * look.tracking * size;
   };
-  let size = (probe * (canvas.width * look.fill)) / Math.max(1, spacedWidth(style.title, probe));
+  const text = style.title;
+  // 테두리와 입체 그림자가 글자 밖으로 나가는 몫까지 너비에 넣는다
+  const extra = look.outline.width * 2 + look.extrude.x;
+  let size = (canvas.width * look.fill) / Math.max(1e-6, spacedWidth(text, probe) / probe + extra);
   size = Math.min(size, canvas.height * 0.62);
   g.font = titleFont(size);
-  const metrics = g.measureText(style.title);
+  const metrics = g.measureText(text);
   const ascent = metrics.actualBoundingBoxAscent || size * 0.72;
   const descent = metrics.actualBoundingBoxDescent || size * 0.05;
-  const totalWidth = spacedWidth(style.title, size);
+  const totalWidth = spacedWidth(text, size);
+  const outline = look.outline.width * size;
+  const depth = { x: look.extrude.x * size, y: look.extrude.y * size };
+  const lift = look.arch * size;
   const subtitleSize = size * look.subtitleSize;
-  // 제목 글자 덩이와 그 아래 부제 줄을 세로 가운데에 놓는다
-  const block = ascent + descent + (style.subtitle ? subtitleSize * (1 - look.subtitleOverlap * 4) : 0);
-  const baseline = (canvas.height - block) / 2 + ascent;
+  // 제목 글자 덩이(아치로 솟는 몫, 테두리, 입체 그림자 포함)와 그 아래 부제 줄을 세로 가운데에 놓는다
+  const block = lift + outline + ascent + descent + outline + depth.y + (style.subtitle ? subtitleSize * (1 - look.subtitleOverlap * 4) : 0);
+  const baseline = (canvas.height - block) / 2 + lift + outline + ascent;
 
+  // 글자마다 자리와 기울기: 줄을 포물선 아치로 휘고, 글자는 아치의 접선을 따라 돈다
+  const left = (canvas.width - totalWidth - depth.x) / 2;
+  const glyphs: { ch: string; x: number; y: number; angle: number; half: number }[] = [];
+  let x = left;
+  for (const ch of text) {
+    const w = g.measureText(ch).width;
+    const t = (x + w / 2 - left) / Math.max(1, totalWidth) * 2 - 1;
+    glyphs.push({ ch, x: x + w / 2, y: baseline - lift * (1 - t * t), angle: Math.atan((4 * lift * t) / Math.max(1, totalWidth)), half: w / 2 });
+    x += w + look.tracking * size;
+  }
+  const each = (paint: (ch: string, half: number) => void, dx = 0, dy = 0) => {
+    for (const q of glyphs) {
+      g.save();
+      g.translate(q.x + dx, q.y + dy);
+      g.rotate(q.angle);
+      paint(q.ch, q.half);
+      g.restore();
+    }
+  };
+  const steps = Math.max(1, Math.ceil(Math.hypot(depth.x, depth.y)));
+  g.lineJoin = 'round';
+  g.lineWidth = outline * 2;
+
+  // 1) 테두리 색으로 글자 면과 입체 그림자를 합친 덩이 (바깥 테두리). 옅은 그림자는 가장 깊은 한 겹에만 건다
+  const solid = (ch: string, half: number) => {
+    g.strokeText(ch, -half, 0);
+    g.fillText(ch, -half, 0);
+  };
+  g.fillStyle = g.strokeStyle = look.outline.color;
   g.save();
   g.shadowColor = look.shadow.color;
   g.shadowBlur = look.shadow.blur;
   g.shadowOffsetY = look.shadow.offset;
-  g.fillStyle = style.titleColor ?? look.titleColor;
-  let x = (canvas.width - totalWidth) / 2;
-  for (const ch of style.title) {
-    g.fillText(ch, x, baseline);
-    x += g.measureText(ch).width + look.tracking * size;
-  }
+  each(solid, depth.x, depth.y);
   g.restore();
+  for (let i = 0; i < steps; i++) each(solid, (depth.x * i) / steps, (depth.y * i) / steps);
+  // 2) 입체 그림자 면 (빨강)
+  g.fillStyle = look.extrude.color;
+  for (let i = 1; i <= steps; i++) {
+    const k = i / steps;
+    each((ch, half) => g.fillText(ch, -half, 0), depth.x * k, depth.y * k);
+  }
+  // 3) 글자 면 테두리, 4) 글자 면
+  g.strokeStyle = look.outline.color;
+  each((ch, half) => g.strokeText(ch, -half, 0));
+  g.fillStyle = style.titleColor ?? look.titleColor;
+  each((ch, half) => g.fillText(ch, -half, 0));
 
   if (style.subtitle) {
     g.save();
@@ -109,7 +158,7 @@ export function drawTitleCard(canvas: HTMLCanvasElement, style: TitleCardStyle):
     g.shadowColor = look.shadow.color;
     g.shadowBlur = look.shadow.blur * 0.6;
     g.shadowOffsetY = look.shadow.offset * 0.5;
-    g.translate(canvas.width * look.subtitleX, baseline + descent + subtitleSize * (0.75 - look.subtitleOverlap * 4));
+    g.translate(canvas.width * look.subtitleX, baseline + descent + outline + depth.y + subtitleSize * (0.75 - look.subtitleOverlap * 4));
     g.rotate(look.subtitleTilt);
     g.fillText(style.subtitle, 0, 0);
     g.restore();
