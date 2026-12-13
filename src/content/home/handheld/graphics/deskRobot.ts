@@ -7,6 +7,7 @@ import {
   Mesh,
   NearestFilter,
   NoColorSpace,
+  Object3D,
   SphereGeometry,
   SRGBColorSpace,
   type ShaderMaterial,
@@ -29,6 +30,7 @@ import { windowLightMask } from './windowLight';
  * 빨간 네모 몸통·머리, 크림색 얼굴판에 은색 테 동그란 눈과 창살 입, 가슴판에 단추 셋과 계기, 머리 위 노란 구슬 안테나,
  * 청록 다리와 팔, 짙은 발, 등에 놋쇠 태엽 열쇠. 가끔(`ROBOT.walk`) 제자리에서 뒤뚱거리며 걷고 두 팔을 함께 흔들며,
  * 그동안 등의 태엽 열쇠가 풀리며 돈다. 리소스 없음, 상표·글자 없음.
+ * 얼굴은 앞에 띄운 작은 점 광원이 비춘다 (`ROBOT.faceLight`, 2026-12-13 사용자 요청).
  *
  * 몸통(다리·발 포함), 두 팔, 태엽 열쇠는 웹캠(`deskWebcam.ts`)과 같은 팔레트 그림 한 장을 쓰는 메시 셋이다 (그리기 3번 + 그림자 3번).
  *
@@ -66,6 +68,11 @@ export const ROBOT = {
   walk: { period: 7, active: 2.6, steps: 2.2, roll: 0.09, yaw: 0.06, hop: 0.0012, arms: 0.55, key: 2.5, ease: 0.3 },
   /** 방 빛(환경 맵)을 더 받는 배율 (웹캠과 같은 꾀) */
   roomBoost: 1.8,
+  /**
+   * 얼굴을 비추는 작은 점 광원 (2026-12-13 사용자 요청). 얼굴판 가운데에서 오른쪽(메인 카메라 쪽)·앞·위로 띄운 자리(모델 미터)와 닿는 거리(모델 미터).
+   * 빛 모양은 없다. 세기·색은 튜닝 `robotLight`이고 `handheldView`가 매 프레임 `SCREEN_LIGHTS.point`에 넣는다
+   */
+  faceLight: { x: 0.006, forward: 0.022, up: 0.008, range: 0.07 },
 } as const;
 
 /** 팔레트 칸: sRGB 색, 거칠기, 금속성. 3 × 3 칸, 왼쪽 위부터 채운다 */
@@ -104,6 +111,19 @@ export function robotLevels(): { legTop: number; torsoTop: number; headBottom: n
   const headBottom = torsoTop + neck;
   const headTop = headBottom + head.height;
   return { legTop, torsoTop, headBottom, headTop, top: headTop + antenna.length + antenna.ball * 2 };
+}
+
+/** 얼굴판 가운데 (그룹 모델 미터, 크기 키우기 전). 얼굴은 −y를 본다 */
+export function robotFaceCenter(): [number, number, number] {
+  const { head } = ROBOT;
+  return [0, -head.depth / 2, robotLevels().headBottom + head.height / 2];
+}
+
+/** 얼굴 빛 자리 (그룹 모델 미터, 크기 키우기 전): 얼굴판 가운데에서 `faceLight`만큼 띄운 곳 */
+export function robotFaceLightPosition(): [number, number, number] {
+  const [x, y, z] = robotFaceCenter();
+  const { faceLight } = ROBOT;
+  return [x + faceLight.x, y - faceLight.forward, z + faceLight.up];
 }
 
 /** 바닥이 닿는 두 발 전체의 앞·뒤 끝(y)과 좌우 반폭 */
@@ -316,6 +336,8 @@ export interface DeskRobot {
   readonly group: Group;
   /** 몸통·두 팔·태엽 열쇠 메시 (제목 가림 그림을 그릴 때 쓴다, `titleMask.ts`) */
   readonly meshes: readonly Mesh[];
+  /** 얼굴 빛 자리 (`ROBOT.faceLight`). 뒤뚱이는 틀 밖이라 걸어도 움직이지 않는다. 월드 자리·크기로 점 광원을 놓는다 */
+  readonly faceLight: Object3D;
 }
 
 /** 태엽 양철 로봇 하나. 자리는 부르는 쪽이 정한다 (책상 판 위, 주인공 모니터 몸통 윗면 높이로 들어 올린다. `deskObjects.ts`) */
@@ -359,5 +381,10 @@ export function createDeskRobot(): DeskRobot {
   for (const mesh of [torso, arms, key]) mesh.onBeforeRender = pose;
   pose();
 
-  return { group, meshes: [torso, arms, key] };
+  const faceLight = new Object3D();
+  faceLight.name = 'robot-face-light';
+  faceLight.position.set(...robotFaceLightPosition());
+  body.add(faceLight);
+
+  return { group, meshes: [torso, arms, key], faceLight };
 }

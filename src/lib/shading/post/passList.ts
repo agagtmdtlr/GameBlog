@@ -5,6 +5,7 @@ import { createLensFlare, type LensFlareValues } from './passes/lensFlare';
 import { createBloom, type BloomValues } from './passes/bloom';
 import { createSsao, type SsaoValues } from './passes/ssao';
 import { createWetLens, type WetLensValues } from './passes/wetLens';
+import { createRetro, type RetroValues } from './passes/retro';
 import type { PassModuleName } from './passes/modules';
 
 /** 모듈 하나를 만드는 함수. 목록에 처음 들어올 때(빠졌다 다시 들어올 때도) 부른다. */
@@ -18,17 +19,19 @@ export interface StandalonePassValues {
   lensFlare?: LensFlareValues;
   bloom?: BloomValues;
   ssao?: SsaoValues;
+  retro?: RetroValues;
 }
 
 /** 튜닝 값이 있는 혼자 도는 모듈의 만드는 함수. 콘텐츠 튜닝에 그 모듈 페이지가 있으면 값을 넘긴다. */
 export function standalonePassFactories(values: StandalonePassValues): Partial<Record<PassModuleName, PassFactory>> {
   const factories: Partial<Record<PassModuleName, PassFactory>> = {};
-  const { lensDistortion, wetLens, filmLook, lensFlare, bloom, ssao } = values;
+  const { lensDistortion, wetLens, filmLook, lensFlare, bloom, ssao, retro } = values;
   if (lensDistortion) factories.lensDistortion = () => createLensDistortion(lensDistortion);
   if (wetLens) factories.wetLens = () => createWetLens(wetLens);
   if (lensFlare) factories.lensFlare = () => createLensFlare(lensFlare);
   if (bloom) factories.bloom = () => createBloom(bloom);
   if (ssao) factories.ssao = () => createSsao(ssao);
+  if (retro) factories.retro = () => createRetro(retro);
   if (filmLook) factories.filmLook = () => createFilmLook(filmLook);
   return factories;
 }
@@ -39,6 +42,8 @@ export interface PassTime {
   readonly clock: number;
   /** 콘텐츠 시간. 일시 정지하면 멈춘다 (젖은 렌즈의 빗방울). 없으면 `clock` */
   readonly scene?: number;
+  /** 움직임 줄이기 (`prefers-reduced-motion`): 레트로 열화의 줄 흔들림을 멈춘다. 시각은 콘텐츠가 멈춰서 넘긴다 */
+  readonly still?: boolean;
 }
 
 /**
@@ -86,12 +91,17 @@ export class ScreenPassList {
     return this.made.get(name) as T | undefined;
   }
 
-  /** 시각을 따라가는 모듈에 시각을 넣는다 (필름 룩 `setClock`, 젖은 렌즈 `setTime`). */
+  /** 시각을 따라가는 모듈에 시각을 넣는다 (필름 룩·레트로 열화 `setClock`, 젖은 렌즈 `setTime`, 레트로 열화 `setStill`). */
   tick(time: PassTime): void {
     for (const pass of this.made.values()) {
-      const timed = pass as ScreenPass & { setClock?: (seconds: number) => void; setTime?: (seconds: number) => void };
+      const timed = pass as ScreenPass & {
+        setClock?: (seconds: number) => void;
+        setTime?: (seconds: number) => void;
+        setStill?: (still: boolean) => void;
+      };
       timed.setClock?.(time.clock);
       timed.setTime?.(time.scene ?? time.clock);
+      timed.setStill?.(time.still === true);
     }
   }
 
