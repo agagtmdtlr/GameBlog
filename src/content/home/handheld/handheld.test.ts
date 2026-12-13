@@ -193,6 +193,61 @@ describe('책상 위 커피 머그잔', () => {
   });
 });
 
+describe('책상 위 물컵의 얼음', () => {
+  it('얼음 조각은 물낯을 뚫고 떠 있고, 컵 안 벽 안에 들며 바닥에 닿지 않는다', async () => {
+    const { GLASS, ICE, iceGeometry, waterLevel } = await import('./graphics/deskGlass');
+    const level = waterLevel();
+    const inner = (z: number) => GLASS.bottomRadius + ((GLASS.topRadius - GLASS.bottomRadius) * z) / GLASS.height - GLASS.wall;
+    const geometry = iceGeometry();
+    const position = geometry.attributes.position;
+    const count = position.count / ICE.cubes.length;
+    expect(Number.isInteger(count)).toBe(true);
+    for (let c = 0; c < ICE.cubes.length; c++) {
+      let low = Infinity;
+      let high = -Infinity;
+      for (let i = c * count; i < (c + 1) * count; i++) {
+        const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+        low = Math.min(low, z);
+        high = Math.max(high, z);
+        // 출렁여 컵 축을 돌아도 반지름은 같고, 오르내림만큼 안 벽에서 띄운다
+        expect(Math.hypot(x, y)).toBeLessThan(inner(z - ICE.bob.height) - 0.004);
+      }
+      expect(low).toBeLessThan(level - ICE.bob.height);
+      expect(high).toBeGreaterThan(level + ICE.bob.height);
+      expect(low).toBeGreaterThan(GLASS.base + 0.02);
+      // 대부분은 물에 잠긴다
+      expect(level - low).toBeGreaterThan(high - level);
+      expect(high).toBeLessThan(GLASS.height);
+    }
+  });
+
+  it('조각끼리 겹치지 않는다 (가로로 가장 먼 꼭짓점까지의 원이 서로 떨어져 있다)', async () => {
+    const { ICE, iceGeometry } = await import('./graphics/deskGlass');
+    const position = iceGeometry().attributes.position;
+    const count = position.count / ICE.cubes.length;
+    const reach = ICE.cubes.map(([cx, cy], c) => {
+      let r = 0;
+      for (let i = c * count; i < (c + 1) * count; i++) r = Math.max(r, Math.hypot(position.getX(i) - cx, position.getY(i) - cy));
+      return r;
+    });
+    for (let a = 0; a < ICE.cubes.length; a++)
+      for (let b = a + 1; b < ICE.cubes.length; b++) {
+        const gap = Math.hypot(ICE.cubes[a][0] - ICE.cubes[b][0], ICE.cubes[a][1] - ICE.cubes[b][1]);
+        expect(gap).toBeGreaterThan(reach[a] + reach[b]);
+      }
+  });
+
+  it('출렁임은 0초에 멈춘 자세에서 시작하고 정한 높이·각 안에 있다', async () => {
+    const { ICE, iceBob } = await import('./graphics/deskGlass');
+    expect(iceBob(0)).toEqual({ lift: 0, turn: 0 });
+    for (let t = 0; t < 30; t += 0.37) {
+      const { lift, turn } = iceBob(t);
+      expect(Math.abs(lift)).toBeLessThanOrEqual(ICE.bob.height + 1e-9);
+      expect(Math.abs(turn)).toBeLessThanOrEqual(ICE.bob.turn + 1e-9);
+    }
+  });
+});
+
 describe('책상 위 필기도구', () => {
   it('연필꽂이 안 막대는 입술 아래에서 컵 벽 안에 있고, 연필은 입술 위로 나온다', async () => {
     const { STATIONERY, CUP_ITEMS, cupItemAxis, cupOuter, pencilCupGeometry, stickLength } = await import('./graphics/deskStationery');
