@@ -27,7 +27,7 @@ import { createDeskWorldMap, type DeskWorldMap } from './deskWorldMap';
 import { createDeskRadio, type DeskRadio } from './deskRadio';
 import { createDeskPlant, type DeskPlant } from './deskPlant';
 import { createDeskCassettes, type DeskCassettes } from './deskCassettes';
-import { createDeskArcade, type DeskArcade } from './deskArcade';
+import { createDeskRobot, type DeskRobot } from './deskRobot';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 import { createDeskWebcam, type DeskWebcam } from './deskWebcam';
 import { createEraser, createLoosePencil, createPencilCup, type DeskStationery } from './deskStationery';
@@ -70,7 +70,7 @@ export type DeskObject =
   | { readonly kind: 'plant'; readonly prop: DeskPlant }
   | { readonly kind: 'cassettes'; readonly prop: DeskCassettes }
   | { readonly kind: 'cassettesGap'; readonly prop: DeskCassettes }
-  | { readonly kind: 'arcade'; readonly prop: DeskArcade }
+  | { readonly kind: 'robot'; readonly prop: DeskRobot }
   | { readonly kind: 'webcam'; readonly prop: DeskWebcam };
 
 /** 종류 이름 → 소품 */
@@ -105,7 +105,7 @@ export interface DeskProps {
   plant: DeskPlant;
   cassettes: DeskCassettes;
   cassettesGap: DeskCassettes;
-  arcade: DeskArcade;
+  robot: DeskRobot;
   webcam: DeskWebcam;
 }
 
@@ -214,7 +214,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     plant: kind('plant', () => ({ kind: 'plant', prop: createDeskPlant() })),
     cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes('radio') })),
     cassettesGap: kind('cassettesGap', () => ({ kind: 'cassettesGap', prop: createDeskCassettes('gap') })),
-    arcade: kind('arcade', () => ({ kind: 'arcade', prop: createDeskArcade() })),
+    robot: kind('robot', () => ({ kind: 'robot', prop: createDeskRobot() })),
     webcam: kind('webcam', () => ({ kind: 'webcam', prop: createDeskWebcam() })),
   };
 }

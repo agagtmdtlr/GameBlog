@@ -1116,13 +1116,13 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 });
 
-describe('모니터 위 미니 아케이드 캐비닛', () => {
-  /** 캐비닛 제 좌표 점 (미터) → 주인공 모니터 그룹 좌표 (미터) */
+describe('모니터 위 태엽 양철 로봇', () => {
+  /** 로봇 제 좌표 점 (미터) → 주인공 모니터 그룹 좌표 (미터) */
   const toMonitor = async (p: readonly number[]) => {
     const { MONITOR } = await import('./graphics/deskMonitor');
-    const { ARCADE } = await import('./graphics/deskArcade');
-    const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.kind === 'arcade')!.spot;
-    const k = ARCADE.scale * sscale;
+    const { ROBOT } = await import('./graphics/deskRobot');
+    const [sx, sy, sturn, sscale, slift] = DESK_LAYOUT.objects.find((o) => o.kind === 'robot')!.spot;
+    const k = ROBOT.scale * sscale;
     const x = sx + (p[0] * Math.cos(sturn) - p[1] * Math.sin(sturn)) * k;
     const y = sy + (p[0] * Math.sin(sturn) + p[1] * Math.cos(sturn)) * k;
     const z = slift + p[2] * k;
@@ -1133,11 +1133,11 @@ describe('모니터 위 미니 아케이드 캐비닛', () => {
     return { x: (dx * Math.cos(turn) + dy * Math.sin(turn)) * m, y: (-dx * Math.sin(turn) + dy * Math.cos(turn)) * m, z: (z - lift) * m };
   };
 
-  it('바닥 네 귀가 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
+  it('두 발의 네 귀가 모니터 뒤 몸통 윗면 안에 있고 바닥이 윗면 높이에 닿는다', async () => {
     const { MONITOR_TOP } = await import('./graphics/deskMonitor');
-    const { arcadeFootprint } = await import('./graphics/deskArcade');
+    const { robotFootprint } = await import('./graphics/deskRobot');
     const { front, back } = MONITOR_TOP;
-    const foot = arcadeFootprint();
+    const foot = robotFootprint();
     for (const q of [-1, 1].flatMap((ax) => [foot.front, foot.back].map((y) => [ax * foot.halfWidth, y, 0]))) {
       const p = await toMonitor(q);
       const t = Math.min(Math.max((p.y - front.y) / (back.y - front.y), 0), 1);
@@ -1149,38 +1149,48 @@ describe('모니터 위 미니 아케이드 캐비닛', () => {
     expect(Math.abs(bottom.z - (front.z + back.z) / 2)).toBeLessThan(0.01);
   });
 
-  it('높이는 10cm 안이고 (뒤 포스터를 가리지 않게) 몸통·빛나는 면이 모두 그 안에 든다', async () => {
-    const { arcadeGeometry, arcadeHeight, glowGeometry, ARCADE } = await import('./graphics/deskArcade');
-    expect(arcadeHeight()).toBeLessThanOrEqual(0.1);
-    for (const geometry of [arcadeGeometry(), glowGeometry()]) {
+  it('키는 10cm 안이고 (뒤 포스터를 가리지 않게) 몸통·팔·열쇠가 바닥 위에 든다', async () => {
+    const { robotBodyGeometry, robotArmsGeometry, robotKeyGeometry, robotLevels, shoulderPivot, keyPivot } = await import('./graphics/deskRobot');
+    expect(robotLevels().top).toBeLessThanOrEqual(0.1);
+    const parts = [
+      [robotBodyGeometry(), [0, 0, 0]],
+      [robotArmsGeometry(), shoulderPivot()],
+      [robotKeyGeometry(), keyPivot()],
+    ] as const;
+    for (const [geometry, at] of parts) {
       geometry.computeBoundingBox();
       const box = geometry.boundingBox!;
-      expect(box.min.z).toBeGreaterThanOrEqual(-1e-6);
-      expect(box.max.z).toBeLessThanOrEqual(0.1 + 1e-6);
-      expect(box.max.x).toBeLessThanOrEqual(ARCADE.width / 2 + 0.001);
-      expect(box.min.x).toBeGreaterThanOrEqual(-ARCADE.width / 2 - 0.001);
+      expect(box.min.z + at[2]).toBeGreaterThanOrEqual(-1e-6);
+      expect(box.max.z + at[2]).toBeLessThanOrEqual(0.1);
+      expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(0.035);
+      expect(Math.max(-box.min.y, box.max.y) + Math.abs(at[1])).toBeLessThan(0.03);
     }
   });
 
-  it('화면·간판·동전 구멍은 몸통 앞(−y)에서 바깥을 본다', async () => {
-    const { glowGeometry } = await import('./graphics/deskArcade');
-    const geometry = glowGeometry();
-    const normal = geometry.attributes.normal;
-    for (let i = 0; i < normal.count; i++) expect(normal.getY(i)).toBeLessThan(-0.5);
-  });
-
-  it('화면 데모는 시각만으로 정해지고, 달리는 사람이 장애물을 넘으며 INSERT COIN이 깜빡인다', async () => {
-    const { screenFrame, SCREEN, runnerLift, obstacles, coinTextOn, DEMO } = await import('./graphics/deskArcade');
-    expect(screenFrame(3.3)).toEqual(screenFrame(3.3));
-    expect(screenFrame(0.1).length).toBe(SCREEN.width * SCREEN.height);
-    expect(coinTextOn(0.1)).not.toBe(coinTextOn(0.1 + DEMO.blink * 0.7));
-    // 장애물이 사람 자리를 지날 때는 늘 떠 있다
-    for (let t = 0; t < 10; t += 0.01) {
-      for (const x of obstacles(t)) {
-        const overlap = x + 3 > DEMO.runnerX && x < DEMO.runnerX + 4;
-        if (overlap) expect(runnerLift(t), `t=${t.toFixed(2)}`).toBeGreaterThanOrEqual(4);
-      }
+  it('걷기는 시각만으로 정해지고, 쉬는 동안은 똑바로 서며 열쇠가 멈춘다', async () => {
+    const { robotPose, ROBOT } = await import('./graphics/deskRobot');
+    const { period, active, roll, arms } = ROBOT.walk;
+    expect(robotPose(1.3)).toEqual(robotPose(1.3));
+    const rest = robotPose(period - 1);
+    expect(rest.roll).toBeCloseTo(0, 9);
+    expect(rest.arms).toBeCloseTo(0, 9);
+    expect(rest.hop).toBeCloseTo(0, 9);
+    expect(robotPose(period - 0.5).key).toBeCloseTo(rest.key, 9);
+    // 걷는 동안은 뒤뚱이고 팔을 흔들며, 각은 정한 크기를 넘지 않는다
+    let most = 0;
+    let swing = 0;
+    let last = robotPose(0).key;
+    for (let t = 0; t < period * 2; t += 0.01) {
+      const p = robotPose(t);
+      most = Math.max(most, Math.abs(p.roll));
+      swing = Math.max(swing, Math.abs(p.arms));
+      expect(p.key).toBeLessThanOrEqual(last + 1e-9);
+      last = p.key;
     }
+    expect(most).toBeGreaterThan(roll * 0.8);
+    expect(most).toBeLessThanOrEqual(roll);
+    expect(swing).toBeLessThanOrEqual(arms);
+    expect(robotPose(period + active / 2).roll).toBeCloseTo(robotPose(active / 2).roll, 9);
   });
 });
 
@@ -1328,7 +1338,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesGap', 'arcade', 'webcam'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesGap', 'robot', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

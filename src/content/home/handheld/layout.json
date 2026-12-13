@@ -199,8 +199,8 @@
       "transform": [0.95, 0.42, -1.53, 1]
     },
     {
-      "id": "arcade",
-      "kind": "arcade",
+      "id": "robot",
+      "kind": "robot",
       "space": "desk",
       "transform": [4.26, 2.53, -0.12, 1, 6.03]
     },
