@@ -14,6 +14,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
+import { createChairFigure } from './chairFigure';
 import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
 
 /**
@@ -123,7 +124,10 @@ export function createDeskChair(): DeskChair {
   rest.group.rotation.x = back.lean;
   group.add(rest.group);
 
-  return { group: mergeByMaterial(group) };
+  const merged = mergeByMaterial(group);
+  // 의자에 앉은 2D 그림 인물 (`chairFigure.ts`). 합치지 않고 그림자도 드리우지 않는다
+  merged.add(createChairFigure());
+  return { group: merged };
 }
 
 /**
