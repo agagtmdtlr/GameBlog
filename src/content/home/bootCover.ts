@@ -155,7 +155,7 @@ export class BootCover implements Curtain {
     // 제목은 `contents.json`의 `title` (모양은 `contents.test.ts`가 본다). 첫 화면 번들을 작게 두려고 `lib/linkMap`을 거치지 않는다.
     const title = contentsData.title.replace(/\n/g, ' ');
     void loadTitleCardFonts(homeTitleFonts()).then(() => {
-      drawTitleCard(this.title, { title, subtitle: HOME_TITLE_CARD.subtitle, titleFont: HOME_TITLE_CARD.titleFont, subtitleFont: HOME_TITLE_CARD.subtitleFont });
+      drawTitleCard(this.title, { title, titleUppercase: HOME_TITLE_CARD.titleUppercase, subtitle: HOME_TITLE_CARD.subtitle, titleFont: HOME_TITLE_CARD.titleFont, subtitleFont: HOME_TITLE_CARD.subtitleFont });
       this.fontsReady = true;
       this.element.classList.add('is-ready');
     });

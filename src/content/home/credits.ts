@@ -32,13 +32,13 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CRYENGINE Limited License Agreement', url: 'https://www.cryengine.com/ce-terms' },
     usedAs: 'sponza/model',
   },
-  // 제목 카드 글꼴 (2026-12-13 사용자 요청, `handheld/graphics/titleCardImage.ts`): 굵기를 굳히고 영문만 남겨 woff2로 바꿨다 (OFL이 허락하는 수정)
+  // 제목 카드 글꼴 (2026-12-13 사용자 요청, `handheld/graphics/titleCardImage.ts`): 영문만 남겨 woff2로 바꿨다 (Caveat는 굵기도 굳힘. 두 라이선스가 허락하는 수정)
   {
-    title: 'Fraunces',
-    url: 'https://github.com/undercasetype/Fraunces',
-    author: 'The Fraunces Project Authors',
-    license: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org' },
-    usedAs: 'fonts/fraunces-soft-black',
+    title: 'Ultra',
+    url: 'https://github.com/google/fonts/tree/main/apache/ultra',
+    author: 'Astigmatic (Brian J. Bonislawsky)',
+    license: { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
+    usedAs: 'fonts/ultra',
   },
   {
     title: 'Caveat',

@@ -12,10 +12,10 @@
       "bytes": 39880,
       "kind": "font"
     },
-    "fonts/fraunces-soft-black": {
-      "file": "5a5f84250e758851bc15c0d86a42742a0e1373362653ce9ee8b5bdbc1341d1ae.woff2",
-      "bytes": 10616,
-      "kind": "font"
+    "fonts/ultra": {
+      "draft": true,
+      "kind": "font",
+      "ext": "woff2"
     },
     "handheld/case-galaxy": {
       "file": "f77d67aca2fc7f9083b9c879f26747330de613d630cce5b3215977ceaa575baa.jpg",

@@ -7,6 +7,8 @@ export interface TitleCardStyle {
   readonly title: string;
   readonly subtitle?: string;
   /** 제목·부제 글꼴 이름 (CSS font-family). 불러오지 못하면 대체 글꼴로 그린다 */
+  /** 제목을 대문자로 그린다 */
+  readonly titleUppercase?: boolean;
   readonly titleFont: string;
   readonly subtitleFont: string;
   /** CSS 색 */
@@ -20,7 +22,7 @@ export const TITLE_CARD_LOOK = {
   height: 720,
   /** 제목이 캔버스 너비에서 차지하는 몫, 글자 사이 (글자 크기에 대한 몫, 음수면 좁힘) */
   fill: 0.94,
-  tracking: -0.02,
+  tracking: 0.035,
   /** 부제 글자 크기 (제목 글자 크기에 대한 몫), 가로 자리 (캔버스 너비 몫), 제목 아래 끝에서 겹치는 몫, 기울기 (라디안) */
   subtitleSize: 0.34,
   subtitleX: 0.42,
@@ -80,12 +82,12 @@ export function drawTitleCard(canvas: HTMLCanvasElement, style: TitleCardStyle):
 
   // 제목: 큰 글자로 재서 너비에 맞게 크기를 정한다
   const probe = 400;
-  const titleFont = (size: number) => `${size}px "${style.titleFont}", "Cooper Black", Georgia, serif`;
+  const titleFont = (size: number) => `${size}px "${style.titleFont}", "Rockwell Extra Bold", "Cooper Black", Georgia, serif`;
   const spacedWidth = (text: string, size: number) => {
     g.font = titleFont(size);
     return g.measureText(text).width + Math.max(0, text.length - 1) * look.tracking * size;
   };
-  const text = style.title;
+  const text = style.titleUppercase ? style.title.toUpperCase() : style.title;
   // 테두리와 입체 그림자가 글자 밖으로 나가는 몫까지 너비에 넣는다
   const extra = look.outline.width * 2 + look.extrude.x;
   let size = (canvas.width * look.fill) / Math.max(1e-6, spacedWidth(text, probe) / probe + extra);

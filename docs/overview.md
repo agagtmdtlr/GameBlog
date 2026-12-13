@@ -55,7 +55,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/layout/`, `layout.html` | 배치 조정 앱, 개발 전용 ([tools/layoutApp.md](tools/layoutApp.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅), `dev/`(edit·layout 메뉴, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/` |
+| `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅), `dev/`(edit·layout 메뉴, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/`, `fonts/`(글꼴 빌더) |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr` ([dev/workflow.md](dev/workflow.md), [dev/cloud.md](dev/cloud.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |
 
