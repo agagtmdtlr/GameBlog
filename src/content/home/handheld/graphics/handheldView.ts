@@ -365,6 +365,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   };
   tickClock();
   void earphones.loaded.then(invalidate);
+  void deskScene.prop('catStand').loaded.then(invalidate);
   void deskScene.prop('discs').loaded.then(invalidate);
   void magazineProp.loaded.then(invalidate);
   void deskMat.loaded.then(invalidate);

@@ -185,6 +185,12 @@
       "kind": "plant",
       "space": "desk",
       "transform": [-6.46, -3.54, 0.3, 1, 1.62]
+    },
+    {
+      "id": "catStand",
+      "kind": "catStand",
+      "space": "desk",
+      "transform": [4.26, 2.53, -0.12, 1, 6.03]
     }
   ]
 }
