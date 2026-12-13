@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'catStand' | 'plant' | 'cassettes';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'catStand' | 'plant' | 'webcam' | 'cassettes';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -144,6 +144,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   catStand: deskKind({
     label: '고양이 아크릴 스탠드',
     help: '주인공 모니터 뒤 몸통 윗면에 세운 투명 아크릴 스탠드 (높이 약 12cm). 그림 윤곽을 따라 자른 아크릴 판 가운데에 만화풍 치즈 고양이 그림이 인쇄되어 있고, 작은 받침 홈에 꽂혀 있다. 책상 판 자리를 모니터 몸통 윗면 높이로 들어 올려 놓았으므로 모니터를 옮기면 함께 옮긴다',
+  }),
+  webcam: deskKind({
+    label: '공 모양 웹캠',
+    help: '왼쪽 모니터 뒤 몸통 윗면 앞쪽에 올린 90년대 공 모양 웹캠 (높이 약 8cm). 렌즈 오른쪽 위 빨간 표시등이 가끔 두 번 깜빡이고, 줄은 모니터 윗면을 따라 뒤로 간다. 책상 판 자리를 다섯째 값(모니터 몸통 윗면 높이)만큼 들어 올려 놓았으므로 왼쪽 모니터를 옮기면 함께 옮긴다',
   }),
   plant: deskKind({
     label: '라디오 위 화분',
