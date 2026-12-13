@@ -697,7 +697,7 @@ describe('라디오 위 카세트테이프 더미', () => {
   });
 });
 
-describe('왼쪽 모니터와 본체 사이 카세트테이프 더미', () => {
+describe('본체 위 카세트테이프 더미', () => {
   /** 책상 판 점 → 놓인 물건 제 좌표 (크기로 나눈다) */
   const toLocal = (id: string, x: number, y: number) => {
     const [ox, oy, turn, scale] = DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
@@ -706,50 +706,48 @@ describe('왼쪽 모니터와 본체 사이 카세트테이프 더미', () => {
     return { x: Math.cos(turn) * dx + Math.sin(turn) * dy, y: -Math.sin(turn) * dx + Math.cos(turn) * dy };
   };
 
-  it('책상에 바로 놓여, 왼쪽 모니터 받침·본체·장패드에 닿지 않고 모니터 앞판 밑에 들어간다', async () => {
+  it('본체 윗면에 놓여, 큰 모니터 받침·목에 닿지 않고 본체 가장자리 안에 있으며 모니터 앞판 밑보다 낮다', async () => {
     const { MONITOR } = await import('./graphics/deskMonitor');
     const { COMPUTER } = await import('./graphics/deskComputer');
-    const { DESK_MAT } = await import('./graphics/deskMat');
     const { stackCorners, stackHeight } = await import('./graphics/deskCassettes');
-    const [cx, cy, cturn, cscale, clift = 0] = DESK_LAYOUT.objects.find((o) => o.id === 'cassettesGap')!.spot;
+    const [cx, cy, cturn, cscale, clift = 0] = DESK_LAYOUT.objects.find((o) => o.id === 'cassettesCase')!.spot;
+    const [, , , mscale, mlift = 0] = DESK_LAYOUT.objects.find((o) => o.id === 'monitor')!.spot;
     expect(cscale).toBe(1);
-    expect(clift).toBe(0);
+    expect(mscale).toBe(1);
+    // 본체 윗면 높이로 들어 올렸다 (모니터도 같은 높이에 선다)
+    expect(clift).toBeCloseTo(COMPUTER.height, 6);
+    expect(mlift).toBeCloseTo(COMPUTER.height, 6);
     const margin = 0.05;
-    let underMonitor = false;
-    for (const corners of stackCorners('gap')) {
+    const k = MONITOR.scale;
+    for (const corners of stackCorners('case')) {
       for (const corner of corners) {
         const x = cx + Math.cos(cturn) * corner.x - Math.sin(cturn) * corner.y;
         const y = cy + Math.sin(cturn) * corner.x + Math.cos(cturn) * corner.y;
-        // 왼쪽 모니터 (`deskMonitor.ts` 모양의 받침 x ±0.15m, y −0.035~0.215m, 앞판·몸통 x ±0.2025m, y −0.0325~0.4m, 밑 z 0.075m)
-        const m = toLocal('monitor2', x, y);
-        const k = MONITOR.scale;
-        const insideBase = Math.abs(m.x) < 0.15 * k + margin && m.y > -0.035 * k - margin && m.y < 0.215 * k + margin;
-        expect(insideBase, `monitor base ${x.toFixed(2)} ${y.toFixed(2)}`).toBe(false);
-        if (Math.abs(m.x) < 0.2025 * k && m.y > -0.0325 * k && m.y < 0.4 * k) underMonitor = true;
-        // 본체 (원점은 바닥 앞 가장자리 가운데)
+        // 본체 윗면 안 (원점은 바닥 앞 가장자리 가운데)
         const c = toLocal('computer', x, y);
-        const insideComputer = Math.abs(c.x) < COMPUTER.width / 2 + margin && c.y > -margin && c.y < COMPUTER.depth + margin;
-        expect(insideComputer, `computer ${x.toFixed(2)} ${y.toFixed(2)}`).toBe(false);
-        // 장패드 (원점은 가운데) 밖: 3mm 판 가장자리에 걸치지 않게
-        const mat = toLocal('deskMat', x, y);
-        const onMat = Math.abs(mat.x) < DESK_MAT.width / 2 + margin && Math.abs(mat.y) < DESK_MAT.depth / 2 + margin;
-        expect(onMat, `desk mat ${x.toFixed(2)} ${y.toFixed(2)}`).toBe(false);
-        // 책상 판 안
-        expect(x).toBeGreaterThan(DESK_EDGES.left);
-        expect(y).toBeGreaterThan(DESK_EDGES.front);
+        expect(Math.abs(c.x), `computer side ${x.toFixed(2)} ${y.toFixed(2)}`).toBeLessThan(COMPUTER.width / 2 - margin);
+        expect(c.y).toBeGreaterThan(margin);
+        expect(c.y).toBeLessThan(COMPUTER.depth - margin);
+        // 큰 모니터 받침: 타원 (`tools/blender/crtMonitor.py`의 base: 반지름 0.15 × 0.125m, 가운데 y 0.09m) 밖
+        const m = toLocal('monitor', x, y);
+        const ex = m.x / (0.15 * k + margin);
+        const ey = (m.y - 0.09 * k) / (0.125 * k + margin);
+        expect(ex * ex + ey * ey, `monitor base ${x.toFixed(2)} ${y.toFixed(2)}`).toBeGreaterThan(1);
+        // 목 (0.15 × 0.13m 상자, 가운데 y 0.10m) 밖
+        const inNeck = Math.abs(m.x) < 0.075 * k + margin && Math.abs(m.y - 0.1 * k) < 0.065 * k + margin;
+        expect(inNeck).toBe(false);
       }
     }
-    // 앞판 밑에 걸치면 더미 꼭대기가 앞판 밑면(0.075m)보다 낮다
-    if (underMonitor) expect(stackHeight('gap')).toBeLessThan(0.075 * MONITOR.scale - 0.1);
-    // 틈 안: 더미 가운데의 왼쪽은 모니터, 오른쪽은 본체다
-    expect(toLocal('monitor2', cx, cy).x).toBeGreaterThan(0);
-    expect(toLocal('computer', cx, cy).x).toBeLessThan(-COMPUTER.width / 2);
+    // 모니터 앞판·몸통 밑면(0.075m)보다 낮아 그 밑에 들어간다
+    expect(stackHeight('case')).toBeLessThan(0.075 * k - 0.1);
+    // 받침 오른쪽 (카메라에서 보이는 쪽)이다
+    expect(toLocal('monitor', cx, cy).x).toBeGreaterThan(0);
   });
 
   it('두 더미는 같은 재질을 쓰고 그림이 다르다', async () => {
     const { CASSETTE_STACKS } = await import('./graphics/deskCassettes');
     const arts = (stack: keyof typeof CASSETTE_STACKS) => CASSETTE_STACKS[stack].map((item) => item.art);
-    for (const art of arts('gap')) expect(arts('radio')).not.toContain(art);
+    for (const art of arts('case')) expect(arts('radio')).not.toContain(art);
   });
 });
 
@@ -1408,7 +1406,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesGap', 'businessCard', 'catStand', 'webcam'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesCase', 'businessCard', 'catStand', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
