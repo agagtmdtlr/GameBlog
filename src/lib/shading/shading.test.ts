@@ -3,6 +3,8 @@ import { Vector2, Vector3 } from 'three';
 import {
   createOutlineMaterial,
   createPbrMaterial,
+  PBR_TONE,
+  TONE_MAPPINGS,
   MATERIAL_PRESETS,
   materialLabel,
   materialOptions,
@@ -146,5 +148,16 @@ describe('재질 프리셋과 슬롯', () => {
     expect((a.uniforms.uBaseColor.value as Vector3).toArray()).toEqual([0.1, 0.2, 0.3]);
     expect(a.uniforms.uSurface.value).toBe(SURFACE_KINDS.paper);
     expect(a.uniformsNeedUpdate).toBe(true);
+  });
+});
+
+describe('PBR 톤 매핑', () => {
+  it('모든 PBR 재질이 공유 uniform 하나를 읽고, 기본은 ACES다', () => {
+    const a = createPbrMaterial({ lightDir: [0, 1, 0] });
+    const b = createPbrMaterial({ lightDir: [0, 1, 0], exposure: 2 });
+    expect(a.uniforms.uTone).toBe(PBR_TONE);
+    expect(b.uniforms.uTone).toBe(PBR_TONE);
+    expect(PBR_TONE.value.toArray()).toEqual([TONE_MAPPINGS.aces, 1, 1]);
+    expect(a.fragmentShader).toContain('agxFilm(color * uTone.y, uTone.z)');
   });
 });

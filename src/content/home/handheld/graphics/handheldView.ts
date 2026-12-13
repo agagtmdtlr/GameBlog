@@ -23,6 +23,7 @@ import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
+import { watchToneMapping } from './toneMapping';
 
 export type { HandheldControl } from './handheldModel';
 
@@ -386,6 +387,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
   // 소품 자리가 바뀌면 `followTuning`이 옮기고(종류의 `place`), 잡지가 움직이면 무더기도 다시 떨어뜨려 쌓는다.
   const stopFollowing = deskScene.follow();
+  // PBR 재질의 톤 매핑 (튜닝 `toneMapping`, 2026-12-13 사용자 선택: AgX)
+  const stopToneMapping = watchToneMapping();
   const stopTuning = HOME_TUNING.onChange((change) => {
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
     // 카메라 값이 바뀌면 다시 놓는다 (햇빛 그림자 범위·먼지 크기도 함께). 모니터를 옮겨도 카메라는 그대로다 (초점만 `follow`가 고친다).
@@ -597,6 +600,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       window.removeEventListener('blur', onPageLeave);
       stopFollowing();
       stopTuning();
+      stopToneMapping();
       stopEditing();
       picker.dispose();
       cancelAnimationFrame(hoverFrame);

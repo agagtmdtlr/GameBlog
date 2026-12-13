@@ -51,6 +51,11 @@
     "wireSway": 0.25,
     "leafShadow": 0.75
   },
+  "toneMapping": {
+    "mapping": "agx",
+    "exposure": 1.4,
+    "saturation": 1.15
+  },
   "post": {
     "chain": ["ssao", "lightShafts", "titleCard", "retro", "filmLook"]
   },
