@@ -205,7 +205,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'clock', 'deskMat', 'discs', 'earphones', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'speakerLeft', 'speakerRight'].sort(),
     );
     for (const { id, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
