@@ -154,6 +154,29 @@ describe('책상 위 커피 머그잔', () => {
   });
 });
 
+describe('책상 밑 스탠드 선풍기', () => {
+  it('날개는 철망 테 안에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
+    const { FAN, rotorGeometry } = await import('./graphics/deskFan');
+    const { DESK } = await import('./graphics/studentDesk');
+    const rotor = rotorGeometry();
+    const position = rotor.attributes.position;
+    let reach = 0;
+    let depth = 0;
+    for (let i = 0; i < position.count; i++) {
+      reach = Math.max(reach, Math.hypot(position.getX(i), position.getZ(i)));
+      depth = Math.max(depth, Math.abs(position.getY(i)));
+    }
+    // 날개 끝이 철망 테(굵기 포함)에 닿지 않는다
+    expect(reach).toBeLessThan(FAN.guard.radius - 0.1);
+    // 날개 면 앞뒤로 철망 사이에 들어간다 (앞 철망은 앞으로, 뒤 철망은 모터 쪽으로 부푼다)
+    expect(FAN.blades.y - depth).toBeGreaterThan(FAN.guard.y - FAN.guard.front);
+    expect(FAN.blades.y + depth * 0.5).toBeLessThan(FAN.guard.y + FAN.guard.back);
+    // 머리 윗끝이 상판 밑면보다 낮다
+    expect(FAN.head.z + FAN.guard.radius + 0.1).toBeLessThan(DESK.height - DESK.thickness);
+    rotor.dispose();
+  });
+});
+
 describe('버튼·스피커 구멍', () => {
   const inside = (p: Point, poly: readonly Point[]) => {
     let hit = false;
@@ -232,16 +255,16 @@ describe('메인 페이지 튜닝', () => {
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
   // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
-  it('소품이 모두 있고 책상 위에, 의자는 방 바닥에 놓인다', () => {
+  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'speakerLeft', 'speakerRight'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
       expect(spot.every(Number.isFinite), id).toBe(true);
-      // 바닥에 놓이는 종류는 의자뿐이고, 방 벽 안에 둔다
-      expect(space, id).toBe(kind === 'chair' ? 'room' : 'desk');
+      // 바닥에 놓이는 종류는 의자·선풍기이고, 방 벽 안에 둔다
+      expect(space, id).toBe(kind === 'chair' || kind === 'fan' ? 'room' : 'desk');
       const edges = space === 'room' ? { left: ROOM.left, right: ROOM.right, front: ROOM.front, back: ROOM.back } : DESK_EDGES;
       expect(x, id).toBeGreaterThan(edges.left);
       expect(x, id).toBeLessThan(edges.right);
