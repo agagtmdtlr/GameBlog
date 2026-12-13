@@ -205,8 +205,8 @@
       "transform": [6.82, -2.72, 0.2, 1]
     },
     {
-      "id": "catStand",
-      "kind": "catStand",
+      "id": "robot",
+      "kind": "robot",
       "space": "desk",
       "transform": [4.26, 2.53, -0.12, 1, 6.03]
     },

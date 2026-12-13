@@ -28,7 +28,7 @@ import { createDeskRadio, type DeskRadio } from './deskRadio';
 import { createDeskPlant, type DeskPlant } from './deskPlant';
 import { createDeskCassettes, type DeskCassettes } from './deskCassettes';
 import { createDeskBusinessCard, type DeskBusinessCard } from './deskBusinessCard';
-import { createDeskCatStand, type DeskCatStand } from './deskCatStand';
+import { createDeskRobot, type DeskRobot } from './deskRobot';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 import { createDeskWebcam, type DeskWebcam } from './deskWebcam';
 import { createEraser, createLoosePencil, createPencilCup, type DeskStationery } from './deskStationery';
@@ -72,7 +72,7 @@ export type DeskObject =
   | { readonly kind: 'cassettes'; readonly prop: DeskCassettes }
   | { readonly kind: 'cassettesCase'; readonly prop: DeskCassettes }
   | { readonly kind: 'businessCard'; readonly prop: DeskBusinessCard }
-  | { readonly kind: 'catStand'; readonly prop: DeskCatStand }
+  | { readonly kind: 'robot'; readonly prop: DeskRobot }
   | { readonly kind: 'webcam'; readonly prop: DeskWebcam };
 
 /** 종류 이름 → 소품 */
@@ -108,7 +108,7 @@ export interface DeskProps {
   cassettes: DeskCassettes;
   cassettesCase: DeskCassettes;
   businessCard: DeskBusinessCard;
-  catStand: DeskCatStand;
+  robot: DeskRobot;
   webcam: DeskWebcam;
 }
 
@@ -218,7 +218,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes('radio') })),
     cassettesCase: kind('cassettesCase', () => ({ kind: 'cassettesCase', prop: createDeskCassettes('case') })),
     businessCard: kind('businessCard', () => ({ kind: 'businessCard', prop: createDeskBusinessCard() }), placeOnMatTop),
-    catStand: kind('catStand', () => ({ kind: 'catStand', prop: createDeskCatStand() })),
+    robot: kind('robot', () => ({ kind: 'robot', prop: createDeskRobot() })),
     webcam: kind('webcam', () => ({ kind: 'webcam', prop: createDeskWebcam() })),
   };
 }

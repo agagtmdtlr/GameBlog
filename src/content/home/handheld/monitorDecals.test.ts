@@ -84,9 +84,9 @@ describe('모니터 스티커·포스트잇 자리', () => {
     }
   });
 
-  it('윗면 스티커는 환기구와 고양이 스탠드 자리(가운데)를 비킨다', () => {
+  it('윗면 스티커는 환기구와 태엽 로봇 자리(가운데)를 비킨다', () => {
     const { vents, tube } = CRT;
-    // 면 좌표 b는 몸통 앞 모서리에서 뒤로 잰 거리다. 스탠드는 환기구 위 가운데에 선다 (`deskCatStand.ts`)
+    // 면 좌표 b는 몸통 앞 모서리에서 뒤로 잰 거리다. 로봇은 환기구 위 가운데에 선다 (`deskRobot.ts`)
     const keepOut = rect([-vents.halfWidth, vents.halfWidth], [vents.y[0] - tube.front.y, vents.y[1] - tube.front.y]);
     for (const { spot } of allStickers.filter(({ spot }) => spot.face === 'tubeTop')) expect(overlaps(stickerCorners(spot), keepOut), spot.art).toBe(false);
   });
