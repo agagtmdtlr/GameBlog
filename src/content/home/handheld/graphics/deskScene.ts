@@ -93,6 +93,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 라디오 위 작은 화분 (2026-12-13 사용자 요청): 테라코타 화분의 필레아. 라디오 윗면 높이로 들어 올려 놓았으므로 라디오를 옮기면 함께 옮긴다.
   // - 화분 옆 카세트테이프 더미 (2026-12-13 사용자 요청·결정): 케이스 둘과 알맹이 테이프 하나를 비뚤게 쌓았다. 화분처럼 라디오 윗면 높이로 들어 올려 놓았다.
   // - 본체 위 카세트테이프 더미 (2026-12-13 사용자 요청): 컴퓨터 본체 윗면, 큰 모니터 화면 아래 받침 오른쪽 뒤 빈자리. 그림과 재질은 라디오 위 더미와 함께 쓴다.
+  // - 포스트잇 더미 (2026-12-13 사용자 요청): 게임기와 물컵 사이 책상 앞쪽에 묶음 셋을 비뚤게 쌓았다. 맨 위 장의 낙서는 지어낸 것이다.
   // - 명함꽂이와 내 명함 (2026-12-13 사용자 요청·결정): 마우스와 달력 사이. 명함에는 이미 공개된 이름·소개·주소만 적는다 (전화·이메일·집 주소 없음).
   // - 공 모양 웹캠 (2026-12-13 사용자 결정): 왼쪽 CRT 모니터 몸통 윗면 앞쪽. 모니터 윗면 높이로 들어 올려 놓았으므로 왼쪽 모니터를 옮기면 함께 옮긴다. 표시등이 그리기 직전에 시각으로 깜빡인다.
   // - 디지털 탁상 시계 (2026-12-02 사용자 요청): 보는 사람의 기기 시각을 보인다. 화면 크기·방향과 상관없이 배치 파일 자리에 둔다
@@ -221,7 +222,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
 }
 
 /** 장패드 위에 놓이면 두께만큼 들리는 종류: 장패드를 옮기면 다시 놓는다 */
-const ON_MAT_KINDS: ReadonlySet<DeskObject['kind']> = new Set(['keyboard', 'mug', 'phone', 'pencilCup', 'pencil', 'eraser', 'powerStrip', 'gamepad']);
+const ON_MAT_KINDS: ReadonlySet<DeskObject['kind']> = new Set(['keyboard', 'mug', 'phone', 'pencilCup', 'pencil', 'eraser', 'powerStrip', 'gamepad', 'stickyPads']);
 
 /**
  * 편집기 고르기 상자. 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.

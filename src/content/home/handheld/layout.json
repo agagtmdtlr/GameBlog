@@ -205,6 +205,12 @@
       "transform": [6.82, -2.72, 0.2, 1]
     },
     {
+      "id": "stickyPads",
+      "kind": "stickyPads",
+      "space": "desk",
+      "transform": [5.7, -4.0, 0.15, 1]
+    },
+    {
       "id": "robot",
       "kind": "robot",
       "space": "desk",

@@ -28,6 +28,7 @@ import { createDeskRadio, type DeskRadio } from './deskRadio';
 import { createDeskPlant, type DeskPlant } from './deskPlant';
 import { createDeskCassettes, type DeskCassettes } from './deskCassettes';
 import { createDeskBusinessCard, type DeskBusinessCard } from './deskBusinessCard';
+import { createDeskStickyPads, type DeskStickyPads } from './deskStickyPads';
 import { createDeskRobot, type DeskRobot } from './deskRobot';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 import { createDeskWebcam, type DeskWebcam } from './deskWebcam';
@@ -72,6 +73,7 @@ export type DeskObject =
   | { readonly kind: 'cassettes'; readonly prop: DeskCassettes }
   | { readonly kind: 'cassettesCase'; readonly prop: DeskCassettes }
   | { readonly kind: 'businessCard'; readonly prop: DeskBusinessCard }
+  | { readonly kind: 'stickyPads'; readonly prop: DeskStickyPads }
   | { readonly kind: 'robot'; readonly prop: DeskRobot }
   | { readonly kind: 'webcam'; readonly prop: DeskWebcam };
 
@@ -108,6 +110,7 @@ export interface DeskProps {
   cassettes: DeskCassettes;
   cassettesCase: DeskCassettes;
   businessCard: DeskBusinessCard;
+  stickyPads: DeskStickyPads;
   robot: DeskRobot;
   webcam: DeskWebcam;
 }
@@ -218,6 +221,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes('radio') })),
     cassettesCase: kind('cassettesCase', () => ({ kind: 'cassettesCase', prop: createDeskCassettes('case') })),
     businessCard: kind('businessCard', () => ({ kind: 'businessCard', prop: createDeskBusinessCard() }), placeOnMatTop),
+    stickyPads: kind('stickyPads', () => ({ kind: 'stickyPads', prop: createDeskStickyPads() }), placeOnMatTop),
     robot: kind('robot', () => ({ kind: 'robot', prop: createDeskRobot() })),
     webcam: kind('webcam', () => ({ kind: 'webcam', prop: createDeskWebcam() })),
   };

@@ -40,6 +40,7 @@
 | 라디오 위 카세트테이프 | `deskCassettes.ts` | [radio.md](radio.md) "라디오 위 카세트테이프 더미". 화분 옆, 라디오 윗면 높이 |
 | 본체 위 카세트테이프 | `deskCassettes.ts` | [radio.md](radio.md) "본체 위 카세트테이프 더미". 본체 윗면, 큰 모니터 받침 오른쪽 뒤 |
 | 명함꽂이와 내 명함 | `deskBusinessCard.ts` | [businessCard.md](businessCard.md). 마우스와 달력 사이, 명함 앞면이 카메라 쪽 |
+| 포스트잇 더미 | `deskStickyPads.ts` | [stickyPads.md](stickyPads.md). 게임기와 물컵 사이 장패드 위 |
 | 공 모양 웹캠 | `deskWebcam.ts` | [crtMonitor.md](crtMonitor.md) "공 모양 웹캠". 왼쪽 모니터 윗면 높이로 들어 올려 놓는다 |
 | CRT 모니터 | `deskMonitor.ts` | [crtMonitor.md](crtMonitor.md) |
 | 학생 회전의자 | `deskChair.ts` | 아래. 방 바닥(놓이는 곳 `room`)에 놓인다 |
