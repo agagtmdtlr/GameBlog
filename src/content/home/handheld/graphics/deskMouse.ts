@@ -1,4 +1,24 @@
-import { BufferGeometry, CatmullRomCurve3, Color, Float32BufferAttribute, Group, Mesh, TubeGeometry, Vector3, type ShaderMaterial } from 'three';
+import {
+  BufferGeometry,
+  CatmullRomCurve3,
+  Color,
+  DataTexture,
+  Float32BufferAttribute,
+  Group,
+  LatheGeometry,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  NoColorSpace,
+  RGBAFormat,
+  SRGBColorSpace,
+  TubeGeometry,
+  Vector2,
+  Vector3,
+  type ShaderMaterial,
+  type Texture,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -10,19 +30,25 @@ import { wearFor } from './wear';
 
 /**
  * 옛 키보드 오른쪽 곁에 놓인 80년대 볼 마우스 (2026-12-10 사용자 요청: 코드로 모델링, 볼 마우스, 키보드 곁, 클릭하면 버튼 눌림).
- * 키보드와 같은 누렇게 바랜 베이지 플라스틱이고, 버튼 둘(가운데 홈), 휠은 없다. 특정 회사의 모양·상표는 따르지 않는다.
- * 손바닥 쪽이 조금 높은 비누 모양 몸체에 버튼 자리를 얕게 파 두고, 그 위에 같은 곡면을 따르는 버튼 판 둘을 얹었다.
- * 선은 버튼 쪽 끝에서 나와 책상 뒤로 꼬불꼬불 간다.
+ * 키보드와 같은 누렇게 바랜 베이지 플라스틱이고, 버튼 둘(가운데 홈), 휠·옆 버튼은 없다. 특정 회사의 모양·상표는 따르지 않는다.
+ * 손바닥 쪽이 조금 높고 옆 허리가 살짝 들어간 비누 모양 몸체에 위·아래 껍데기 이음선이 돌고, 버튼 자리를 얕게 파 두고,
+ * 그 위에 같은 곡면을 따르며 둘레가 둥글고 손가락 자리가 오목한 버튼 판 둘을 얹었다 (2026-12-13 사용자 요청: 마우스 퀄리티를 더 올리기).
+ * 손바닥·손가락 끝·쥐는 허리는 손때로 조금 누렇고 반들거린다. 선은 버튼 쪽 끝의 고무 꼭지에서 나와 책상 뒤로 꼬불꼬불 간다.
  *
  * 단위: 월드 1 = 9cm (게임기 몸체 너비). 원점은 마우스 바닥 가운데, x는 오른쪽, y는 버튼 쪽(사용자에게서 멀어지는 쪽), z는 위다.
  * 자리는 배치 파일 `layout.json`의 `mouse` (`deskObjects.ts`가 놓는다).
  */
 export const MOUSE = {
-  /** 반너비·반길이 (가로 6.4cm, 세로 11cm) */
+  /** 반너비·반길이 (가로 약 6.4cm, 세로 11cm). 반너비는 가운데 줄 값이고 `grip`이 길이를 따라 바꾼다 */
   halfWidth: 0.36,
   halfLength: 0.61,
   /** 바닥 윤곽(위에서 본 모양)의 둥글기: 2면 타원, 클수록 네모 */
   outline: 3.2,
+  /**
+   * 쥐는 모양: 손바닥 쪽(−y)이 `taper`만큼 넓고 앞이 그만큼 좁으며, `waist`(y)를 가운데로 `spread` 폭에서 `pinch`만큼 허리가 들어간다.
+   * 엄지와 약지가 옆을 잡는 자리다
+   */
+  grip: { taper: 0.05, pinch: 0.05, waist: -0.04, spread: 0.3 },
   /** 옆 벽 높이: 몸체 옆면이 곧게 선 높이. 그 위는 둥글게 휘어 윗면으로 간다 */
   wall: 0.13,
   /** 윗면 높이: 가장 낮은 곳, 가장 높은 곳(손바닥 쪽 봉우리). 봉우리 자리(y)와 폭 */
@@ -32,34 +58,78 @@ export const MOUSE = {
   /** 바닥 판: 두께, 안으로 들인 폭 */
   base: { height: 0.022, inset: 0.03 },
   /**
+   * 위·아래 껍데기 이음선: 높이 `height`에서 아래 껍데기는 윤곽 몫 `lower`로 조금 들어가 있고, 그 위로 `width` 폭의 홈(윤곽 몫 `groove`)이
+   * 돌아간 뒤 위 껍데기가 윤곽(1)까지 나온다. 옛 마우스의 두 쪽 플라스틱이 맞물린 자리다
+   */
+  seam: { height: 0.078, width: 0.012, lower: 0.986, groove: 0.972 },
+  /**
    * 버튼: 앞(버튼 쪽) 끝에서 `start`(y)까지, 가운데 홈 반너비 `gap`, 가장자리 테두리를 남기는 바닥 윤곽 몫 `rim`.
    * 몸체의 버튼 자리는 `recess`만큼 얕게 파여 있고, 버튼은 곡면 위로 `lift`만큼 떠 있으며 `skirt`만큼 내려오는 옆면이 있다.
+   * 판 둘레는 반지름 `bevel`로 둥글게 내려가고, 손가락 끝이 닿는 자리(`dish`: 깊이, 가운데 x·y, 반폭 x·y)가 얕게 오목하다
    */
-  buttons: { start: 0.1, gap: 0.014, rim: 0.86, recess: 0.045, lift: 0.006, skirt: 0.035 },
+  buttons: {
+    start: 0.1,
+    gap: 0.014,
+    rim: 0.86,
+    recess: 0.045,
+    lift: 0.006,
+    skirt: 0.035,
+    bevel: 0.012,
+    dish: { depth: 0.006, x: 0.16, y: 0.4, rx: 0.12, ry: 0.2 },
+  },
   /**
    * 누르기 (키보드의 `press`와 같은 꼴): 버튼은 뒤끝(`buttons.start`)을 축으로 앞 끝이 `travel`(약 2.7mm, 멀리서도 보이게 과장)만큼 내려간다.
    * 뒤끝은 제자리라 몸체의 파인 경계가 드러나지 않는다. 내려갈 때·올라올 때 빠르기(1/초)
    */
   press: { travel: 0.03, downSpeed: 45, upSpeed: 22 },
+  /**
+   * 선: 굵기(반지름), 빠져나오는 높이. 선이 몸체를 나오는 자리에는 고무 꼭지(`boot`: 길이, 몸체 쪽·끝 반지름, 마디 수)가 있다
+   */
+  cable: { radius: 0.018, exitHeight: 0.075, boot: { length: 0.11, rootRadius: 0.034, tipRadius: 0.022, ribs: 3 } },
   /** sRGB 색: 몸체, 버튼, 바닥 판, 선 (몸체는 키보드 케이스와 같다) */
   colors: { body: 0xe3d7bb, button: 0xd9ccad, base: 0x4a443b, cable: 0x3a352f },
   roughness: 0.55,
+  /**
+   * 오래 쓴 자국 (`grimeAt`, 위에서 내려다본 자리마다 색·거칠기에 곱한다): 손바닥이 얹히는 봉우리 뒤쪽(`palm`), 버튼의 손가락 끝(`fingers`),
+   * 옆을 쥐는 허리(`grip`)는 손때로 조금 누렇고 어둡고(`tint`) 반들거린다(`shine`: 거칠기 곱). 그 밖은 햇빛에 바랜 얼룩(`blotch`)만 아주 옅다
+   */
+  grime: {
+    palm: { y: -0.3, rx: 0.3, ry: 0.26, amount: 0.9 },
+    fingers: { x: 0.16, y: 0.4, rx: 0.1, ry: 0.14, amount: 0.55 },
+    grip: { y: -0.04, ry: 0.22, width: 0.06, amount: 0.55 },
+    tint: [0.92, 0.88, 0.8] as const,
+    shine: 0.6,
+    blotch: 0.02,
+  },
+  /** 손때 그림 크기 (가로, 세로 텍셀) */
+  grimeSize: [48, 80] as const,
   /** 방 빛(환경 맵)을 더 받는 배율 (키보드의 `roomBoost`와 같은 꾀: 노을 그늘에 묻히지 않게) */
   roomBoost: 1.9,
 } as const;
 
-/** 바닥 윤곽 위 각 `angle`의 점 (반너비·반길이 둥근 네모, 시계 반대 방향) */
-function outlinePoint(angle: number): [number, number] {
-  const e = 2 / MOUSE.outline;
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  return [MOUSE.halfWidth * Math.sign(c) * Math.abs(c) ** e, MOUSE.halfLength * Math.sign(s) * Math.abs(s) ** e];
+/** 길이 자리 y에서의 반너비: 손바닥 쪽이 조금 넓고 쥐는 자리에서 허리가 들어간다 */
+export function halfWidthAt(y: number): number {
+  const { taper, pinch, waist, spread } = MOUSE.grip;
+  return MOUSE.halfWidth * (1 - taper * (y / MOUSE.halfLength)) * (1 - pinch * Math.exp(-(((y - waist) / spread) ** 2)));
 }
 
-/** 점 (x, y)가 바닥 윤곽 안 어디쯤인지: 가운데 0, 윤곽 위 1 */
+/** 바닥 윤곽을 윤곽 몫 `s`로 줄인 고리 위 각 `angle`의 점 (시계 반대 방향). `outlineRadius`가 정확히 `s`다 */
+export function outlinePoint(angle: number, s = 1): [number, number] {
+  const e = 2 / MOUSE.outline;
+  const c = Math.cos(angle);
+  const sn = Math.sin(angle);
+  const y = s * MOUSE.halfLength * Math.sign(sn) * Math.abs(sn) ** e;
+  return [s * halfWidthAt(y / s) * Math.sign(c) * Math.abs(c) ** e, y];
+}
+
+/** 점 (x, y)가 바닥 윤곽 안 어디쯤인지: 가운데 0, 윤곽 위 1 (y 몫이 같은 윤곽 고리에서 잰다) */
 export function outlineRadius(x: number, y: number): number {
   const n = MOUSE.outline;
-  return (Math.abs(x / MOUSE.halfWidth) ** n + Math.abs(y / MOUSE.halfLength) ** n) ** (1 / n);
+  const ry = Math.abs(y / MOUSE.halfLength);
+  // 윤곽 몫 s의 고리는 원래 윤곽을 s배 한 것이라 반너비가 halfWidthAt(y / s)다. s를 몇 번 고쳐 잡으면 맞는다
+  let s = (Math.abs(x / MOUSE.halfWidth) ** n + ry ** n) ** (1 / n);
+  for (let i = 0; i < 6 && s > 1e-6; i++) s = (Math.abs(x / halfWidthAt(y / s)) ** n + ry ** n) ** (1 / n);
+  return s;
 }
 
 /** 가운데 줄(x = 0)의 윗면 높이: 손바닥 쪽 봉우리에서 양 끝으로 낮아진다 */
@@ -68,13 +138,14 @@ function crestHeight(y: number): number {
   return low + (high - low) * Math.exp(-(((y - peak) / spread) ** 2));
 }
 
+function smooth(a: number, b: number, v: number): number {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
 /** 버튼 자리 안인지 (가운데 홈과 테두리를 뺀 앞쪽) 정도: 1이면 다 파인 곳, 0이면 몸체 그대로 */
 function buttonArea(x: number, y: number): number {
   const { start, rim } = MOUSE.buttons;
-  const smooth = (a: number, b: number, v: number) => {
-    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
   // 뒤쪽은 버튼 판 밑에서만 파서 판의 옆면(skirt)이 파인 경계를 가린다 (버튼은 뒤끝을 축으로 돌아 뒤끝이 내려가지 않는다).
   // 둘레는 판 끝 바깥까지 파서, 끝까지 눌러 가장 많이 내려간 앞 끝도 몸체에 묻히지 않는다 (판 둘레를 도는 얕은 홈이 된다)
   return smooth(start + 0.005, start + 0.035, y) * (1 - smooth(rim + 0.005, rim + 0.05, outlineRadius(x, y)));
@@ -88,32 +159,102 @@ export function surfaceHeight(x: number, y: number, carve = false): number {
   return carve ? z - MOUSE.buttons.recess * buttonArea(x, y) : z;
 }
 
+/** 위에서 내려다본 자리를 손때 그림 자리(0~1)로: 몸체 윤곽을 조금 넉넉히 덮는다 */
+function grimeUv(x: number, y: number): [number, number] {
+  return [x / (2.4 * MOUSE.halfWidth) + 0.5, y / (2.2 * MOUSE.halfLength) + 0.5];
+}
+
+/** 손때 정도 (0 깨끗함 ~ 1 가장 많이 쓴 곳): 손바닥, 버튼 손가락 끝 둘, 양옆 허리 */
+export function grimeAt(x: number, y: number): number {
+  const { palm, fingers, grip } = MOUSE.grime;
+  const blob = (dx: number, dy: number, rx: number, ry: number) => Math.exp(-((dx / rx) ** 2 + (dy / ry) ** 2));
+  const p = palm.amount * blob(x, y - palm.y, palm.rx, palm.ry);
+  const f = fingers.amount * Math.max(blob(x - fingers.x, y - fingers.y, fingers.rx, fingers.ry), blob(x + fingers.x, y - fingers.y, fingers.rx, fingers.ry));
+  const edge = Math.abs(halfWidthAt(y) - Math.abs(x));
+  const g = grip.amount * Math.exp(-((edge / grip.width) ** 2)) * Math.exp(-(((y - grip.y) / grip.ry) ** 2));
+  return Math.min(1, Math.max(p, f, g));
+}
+
+/** 그림을 덮는 낮은 주파수 얼룩 (−1~1, 같은 자리면 같은 값) */
+function blotch(u: number, v: number): number {
+  return 0.5 * Math.sin(u * 7.3 + v * 3.1 + 1.7) * Math.sin(v * 5.9 - u * 2.3) + 0.5 * Math.sin(u * 13.1 + 0.4) * Math.sin(v * 11.7 + 2.2);
+}
+
 /**
- * 몸체: 바닥 윤곽을 따라 각(`segments`)마다, 옆 벽 아래 → 벽 위 → 윗면 둥근 모서리 → 꼭대기 가운데로 가는 고리들로 짠다.
- * 버튼 자리는 얕게 판다. 밑면은 바닥 판이 덮는다.
+ * 손때 그림 둘: 바탕색에 곱하는 색(sRGB)과 거칠기에 곱하는 그림(초록, glTF 규약). 위에서 내려다본 자리(`grimeUv`)로 읽는다.
+ * 텍스처가 아니라 바이트 배열로 돌려줘 테스트가 읽는다
  */
-function bodyGeometry(segments = 128, rings = 44): BufferGeometry {
-  const { wall, base, crown } = MOUSE;
-  const positions: number[] = [];
-  // 고리마다 [윤곽 몫 s, 고정 높이(없으면 윗면)]: 바닥에서 조금 안으로 둥글린 띠, 곧은 벽, 윗면
-  const profile: [number, number | null][] = [
-    [0.965, base.height],
-    [0.99, base.height + 0.012],
-    [1, base.height + 0.035],
+export function grimePixels(): { width: number; height: number; color: Uint8Array; roughness: Uint8Array } {
+  const [width, height] = MOUSE.grimeSize;
+  const { tint, shine } = MOUSE.grime;
+  const color = new Uint8Array(width * height * 4);
+  const roughness = new Uint8Array(width * height * 4);
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const u = (i + 0.5) / width;
+      const v = (j + 0.5) / height;
+      const x = (u - 0.5) * 2.4 * MOUSE.halfWidth;
+      const y = (v - 0.5) * 2.2 * MOUSE.halfLength;
+      const g = grimeAt(x, y);
+      const b = 1 + MOUSE.grime.blotch * blotch(u * 3, v * 3);
+      const k = (j * width + i) * 4;
+      for (let c = 0; c < 3; c++) color[k + c] = Math.round(255 * Math.min(1, b * (1 + (tint[c] - 1) * g)));
+      color[k + 3] = 255;
+      roughness[k] = 255;
+      roughness[k + 1] = Math.round(255 * (1 + (shine - 1) * g));
+      roughness[k + 2] = 0;
+      roughness[k + 3] = 255;
+    }
+  }
+  return { width, height, color, roughness };
+}
+
+/** 위에서 내려다본 손때 그림 자리를 uv로 단다 */
+function setGrimeUv(geometry: BufferGeometry): void {
+  const position = geometry.getAttribute('position');
+  const uv: number[] = [];
+  for (let i = 0; i < position.count; i++) uv.push(...grimeUv(position.getX(i), position.getY(i)));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+}
+
+/** 몸체 옆면의 고리들: [윤곽 몫, 높이]. 바닥에서 안으로 둥글린 띠, 들어간 아래 껍데기, 이음선 홈, 위 껍데기 벽 */
+export function bodyWallProfile(): [number, number][] {
+  const { base, wall, seam } = MOUSE;
+  const h = seam.height;
+  const w = seam.width / 2;
+  return [
+    [0.955 * seam.lower, base.height],
+    [0.98 * seam.lower, base.height + 0.01],
+    [seam.lower, base.height + 0.03],
+    [seam.lower, h - w - 0.004],
+    [seam.groove, h - w],
+    [seam.groove, h + w],
+    // 위 껍데기 아래 끝: 살짝 둥글린 턱
+    [0.994, h + w + 0.003],
+    [1, h + w + 0.01],
     [1, wall],
   ];
+}
+
+/**
+ * 몸체: 바닥 윤곽을 따라 각(`segments`)마다, 옆면 고리(`bodyWallProfile`) → 윗면 둥근 모서리 → 꼭대기 가운데로 가는 고리들로 짠다.
+ * 버튼 자리는 얕게 판다. 밑면은 바닥 판이 덮는다.
+ */
+function bodyGeometry(segments = 120, rings = 40): BufferGeometry {
+  const positions: number[] = [];
+  // 고리마다 [윤곽 몫 s, 고정 높이(없으면 윗면)]
+  const profile: [number, number | null][] = bodyWallProfile();
   for (let k = 1; k <= rings; k++) {
     // 윗면: 윤곽 몫 s = cos(a)^(2/crown)이면 높이 몫이 sin(a)^(2/crown)이라 둥근 모서리에 고리가 몰린다.
     // 그것만으로는 가운데가 성겨 버튼 자리 파기가 버튼 밖으로 번지므로 고른 간격과 반씩 섞는다
     const t = k / rings;
     const a = t * (Math.PI / 2);
-    profile.push([0.5 * Math.cos(a) ** (2 / crown) + 0.5 * (1 - t), null]);
+    profile.push([0.5 * Math.cos(a) ** (2 / MOUSE.crown) + 0.5 * (1 - t), null]);
   }
   for (let j = 0; j < segments; j++) {
-    const [ox, oy] = outlinePoint((j / segments) * Math.PI * 2);
+    const angle = (j / segments) * Math.PI * 2;
     for (const [s, fixed] of profile) {
-      const x = ox * s;
-      const y = oy * s;
+      const [x, y] = outlinePoint(angle, s);
       positions.push(x, y, fixed ?? surfaceHeight(x, y, true));
     }
   }
@@ -128,19 +269,20 @@ function bodyGeometry(segments = 128, rings = 44): BufferGeometry {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
+  setGrimeUv(geometry);
   return geometry;
 }
 
 /** 바닥 판: 윤곽을 `inset`만큼 들인 납작한 판 (책상에 닿는 짙은 밑창) */
-function baseGeometry(segments = 64): BufferGeometry {
+function baseGeometry(segments = 60): BufferGeometry {
   const { height, inset } = MOUSE.base;
   const positions: number[] = [];
   const index: number[] = [];
-  const shrink = 1 - inset / MOUSE.halfWidth;
+  const shrink = MOUSE.seam.lower * 0.955 - inset / MOUSE.halfWidth;
   positions.push(0, 0, height);
   for (let j = 0; j < segments; j++) {
-    const [x, y] = outlinePoint((j / segments) * Math.PI * 2);
-    positions.push(x * shrink, y * shrink, height, x * shrink, y * shrink, 0);
+    const [x, y] = outlinePoint((j / segments) * Math.PI * 2, shrink);
+    positions.push(x, y, height, x, y, 0);
   }
   for (let j = 0; j < segments; j++) {
     const a = 1 + j * 2;
@@ -154,55 +296,128 @@ function baseGeometry(segments = 64): BufferGeometry {
   return geometry;
 }
 
+/** 0~1을 양 끝에 몰리게 고친다 (둥근 모서리를 그릴 점이 판 둘레에 모이게) */
+function clusterEnds(t: number, k = 0.85): number {
+  return t - (k * Math.sin(2 * Math.PI * t)) / (2 * Math.PI);
+}
+
+/** 오른쪽 버튼 판의 앞 끝: 가로 자리 x에서 윤곽 몫 `rim`에 닿는 y (반씩 나눠 찾는다) */
+export function buttonFront(x: number): number {
+  const { start, rim } = MOUSE.buttons;
+  let lo: number = start;
+  let hi: number = MOUSE.halfLength;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (outlineRadius(x, mid) < rim) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** 오른쪽 버튼 판의 바깥 끝: 뒤끝(y = start)에서 윤곽 몫 `rim`에 닿는 x */
+function buttonOuter(): number {
+  const { start, rim, gap } = MOUSE.buttons;
+  let lo: number = gap;
+  let hi = MOUSE.halfWidth * 1.2;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (outlineRadius(mid, start) < rim) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** 오른쪽 버튼 판 위 점 (x, y)에서 판 둘레까지 거리 (가운데 홈, 뒤끝, 윤곽 몫 `rim` 중 가까운 것) */
+export function buttonEdgeDistance(x: number, y: number): number {
+  const { start, gap, rim } = MOUSE.buttons;
+  const h = 1e-4;
+  const r = outlineRadius(x, y);
+  const gx = (outlineRadius(x + h, y) - outlineRadius(x - h, y)) / (2 * h);
+  const gy = (outlineRadius(x, y + h) - outlineRadius(x, y - h)) / (2 * h);
+  return Math.max(0, Math.min(x - gap, y - start, (rim - r) / Math.hypot(gx, gy)));
+}
+
+/** 오른쪽 버튼 판 윗면 높이: 곡면 위 `lift`에서 둘레가 반지름 `bevel`로 둥글게 내려가고, 손가락 자리가 얕게 오목하다 */
+export function buttonTopHeight(x: number, y: number): number {
+  const { lift, bevel, dish } = MOUSE.buttons;
+  const d = Math.min(bevel, buttonEdgeDistance(x, y));
+  const round = bevel - Math.sqrt(Math.max(0, bevel * bevel - (bevel - d) ** 2));
+  const cup = dish.depth * Math.exp(-(((x - dish.x) / dish.rx) ** 2 + ((y - dish.y) / dish.ry) ** 2)) * (d / bevel);
+  return surfaceHeight(x, y) + lift - round - cup;
+}
+
 /**
- * 버튼 판 하나 (`side` −1 왼쪽, 1 오른쪽): 가운데 홈에서 테두리까지, `start`에서 앞 끝까지의 격자를 몸체 곡면 위 `lift`에 얹는다.
- * 테두리 밖으로 나가는 격자 점은 윤곽 몫 `rim` 위로 당겨 판 끝이 윤곽을 따라 휜다. 둘레에서 `skirt`만큼 내려오는 옆면을 단다.
+ * 버튼 판 하나 (`side` −1 왼쪽, 1 오른쪽): 가운데 홈(x = gap)에서 윤곽 몫 `rim`까지, 뒤끝 `start`에서 앞 끝까지를 격자로 덮는다.
+ * 열은 가로 자리, 행은 그 열의 뒤끝에서 앞 끝(`buttonFront`)까지이고, 둘 다 둘레에 몰려 둥근 모서리를 그린다.
+ * 바깥 끝 열은 한 점으로 모인다(판의 바깥 뒤 모서리). 둘레에서 `skirt`만큼 내려오는 옆면을 단다.
  */
-export function buttonGeometry(side: -1 | 1, columns = 14, rows = 18): BufferGeometry {
-  const { start, gap, rim, lift, skirt } = MOUSE.buttons;
+export function buttonGeometry(side: -1 | 1, columns = 16, rows = 22): BufferGeometry {
+  const { start, gap, skirt } = MOUSE.buttons;
+  const outer = buttonOuter();
   const grid: [number, number, number][] = [];
   for (let r = 0; r <= rows; r++) {
     for (let c = 0; c <= columns; c++) {
-      let x = side * (gap + (MOUSE.halfWidth - gap) * (c / columns));
-      let y = start + (MOUSE.halfLength - start) * (r / rows);
-      const d = outlineRadius(x, y);
-      if (d > rim) {
-        // 같은 방향으로 윤곽 몫 rim까지 당긴다
-        x *= rim / d;
-        y *= rim / d;
-      }
-      grid.push([x, y, surfaceHeight(x, y) + lift]);
+      const x = gap + (outer - gap) * clusterEnds(c / columns);
+      const y = start + (buttonFront(x) - start) * clusterEnds(r / rows);
+      grid.push([side * x, y, buttonTopHeight(x, y)]);
     }
   }
   const at = (r: number, c: number) => r * (columns + 1) + c;
   const positions: number[] = grid.flat();
   const index: number[] = [];
-  const quad = (a: number, b: number, c: number, d: number) => {
+  const tri = (a: number, b: number, c: number) => {
     // 오른쪽 판은 x가 바깥으로 갈수록 커지고 왼쪽은 작아진다: 윗면이 위를 보게 감는 방향을 맞춘다
-    if (side > 0) index.push(a, b, c, a, c, d);
-    else index.push(a, c, b, a, d, c);
+    if (side > 0) index.push(a, b, c);
+    else index.push(a, c, b);
   };
-  for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) quad(at(r, c), at(r, c + 1), at(r + 1, c + 1), at(r + 1, c));
-  // 둘레를 한 바퀴 (판 윗면을 위에서 볼 때 오른쪽 판 기준 시계 반대 방향)
+  // 바깥 끝 열은 한 점이라 그 칸은 세모 하나다
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < columns; c++) {
+      tri(at(r, c), at(r, c + 1), at(r + 1, c + 1));
+      if (c < columns - 1) tri(at(r, c), at(r + 1, c + 1), at(r + 1, c));
+      else tri(at(r, c), at(r + 1, c + 1), at(r + 1, c));
+    }
+  }
+  // 둘레를 한 바퀴 (오른쪽 판을 위에서 볼 때 시계 반대 방향): 뒤끝 → 바깥 모서리 → 앞 끝 → 가운데 홈
   const ring: number[] = [];
   for (let c = 0; c <= columns; c++) ring.push(at(0, c));
-  for (let r = 1; r <= rows; r++) ring.push(at(r, columns));
   for (let c = columns - 1; c >= 0; c--) ring.push(at(rows, c));
   for (let r = rows - 1; r >= 1; r--) ring.push(at(r, 0));
-  // 옆면: 둘레 점마다 그 아래 점을 더한다. 옆면은 윗면과 꼭짓점을 나누지 않아 모서리가 또렷하다
+  // 옆면: 둘레 점마다 그 아래 점을 더한다. 옆면은 윗면과 꼭짓점을 나누지 않는다 (둥근 모서리가 이미 내려와 있다)
   const top0 = positions.length / 3;
   for (const i of ring) positions.push(grid[i][0], grid[i][1], grid[i][2]);
   const bottom0 = positions.length / 3;
   for (const i of ring) positions.push(grid[i][0], grid[i][1], grid[i][2] - skirt);
   for (let k = 0; k < ring.length; k++) {
     const n = (k + 1) % ring.length;
-    quad(bottom0 + k, bottom0 + n, top0 + n, top0 + k);
+    tri(bottom0 + k, bottom0 + n, top0 + n);
+    tri(bottom0 + k, top0 + n, top0 + k);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
+  setGrimeUv(geometry);
   return geometry;
+}
+
+/** 선 고무 꼭지의 반지름 윤곽 [축 자리(0 몸체 안 ~ length), 반지름]: 몸체 쪽 굵은 목, 마디 `ribs`개, 끝으로 가늘어진다 */
+export function bootProfile(): [number, number][] {
+  const { length, rootRadius, tipRadius, ribs } = MOUSE.cable.boot;
+  const points: [number, number][] = [
+    [0, rootRadius * 0.6],
+    [0.001, rootRadius],
+    [0.035, rootRadius],
+  ];
+  const ribStart = 0.045;
+  const ribEnd = length - 0.012;
+  for (let i = 0; i < ribs; i++) {
+    const a = ribStart + ((ribEnd - ribStart) * (i + 0.5)) / ribs;
+    const r = rootRadius + (tipRadius - rootRadius) * ((a - ribStart) / (ribEnd - ribStart));
+    points.push([a - 0.008, r * 0.9], [a - 0.004, r], [a + 0.004, r], [a + 0.008, r * 0.9]);
+  }
+  points.push([length, tipRadius * 0.92], [length + 0.004, MOUSE.cable.radius]);
+  return points;
 }
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
@@ -215,7 +430,22 @@ const roomLight = {
   },
 };
 
-function material(color: number, roughness: number = MOUSE.roughness, surface?: number): ShaderMaterial {
+/** 손때 그림 둘 (색, 거칠기). 마우스 하나라 만들 때마다 새로 그린다 */
+function grimeTextures(): { map: Texture; metalRoughMap: Texture } {
+  const { width, height, color, roughness } = grimePixels();
+  const make = (data: Uint8Array, srgb: boolean) => {
+    const texture = new DataTexture(data, width, height, RGBAFormat);
+    texture.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+    texture.magFilter = LinearFilter;
+    texture.minFilter = LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.needsUpdate = true;
+    return texture;
+  };
+  return { map: make(color, true), metalRoughMap: make(roughness, false) };
+}
+
+function material(color: number, roughness: number = MOUSE.roughness, surface?: number, maps?: { map: Texture; metalRoughMap: Texture }): ShaderMaterial {
   const c = new Color(color);
   return createPbrMaterial({
     baseColor: [c.r, c.g, c.b],
@@ -233,7 +463,45 @@ function material(color: number, roughness: number = MOUSE.roughness, surface?: 
     lightMask: windowLightMask(),
     screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
+    map: maps?.map,
+    metalRoughMap: maps?.metalRoughMap,
   });
+}
+
+/**
+ * 선이 지나는 점들: 버튼 쪽 끝 가운데의 고무 꼭지에서 곧게 나와 책상에 내려앉고, 곧 오른쪽(+x)으로 꺾여 꼬불꼬불 책상 뒤로 간다.
+ * 메인 페이지에서는 마우스 바로 뒤에 오른쪽 스피커가 서 있어(`layout.json`의 `speakerRight`) 그 앞을 지나 오른쪽으로 돌아간다
+ */
+export function cablePoints(): Vector3[] {
+  const tip = MOUSE.halfLength;
+  const z = MOUSE.cable.exitHeight;
+  const out = MOUSE.cable.boot.length;
+  return [
+    new Vector3(0, tip - 0.03, z),
+    new Vector3(0, tip + out - 0.03, z - 0.002),
+    new Vector3(0.012, tip + out + 0.04, z - 0.025),
+    new Vector3(0.07, tip + out + 0.08, 0.022),
+    new Vector3(0.25, tip + 0.13, 0.02),
+    new Vector3(0.55, tip + 0.05, 0.02),
+    new Vector3(0.9, tip + 0.14, 0.02),
+    new Vector3(1.05, tip + 0.6, 0.02),
+    new Vector3(1.0, tip + 1.2, 0.02),
+    new Vector3(1.2, tip + 1.9, 0.02),
+    new Vector3(1.05, tip + 2.6, 0.02),
+  ];
+}
+
+/** 선과 고무 꼭지를 한 메시로: 꼭지는 몸체 안에서 시작해 +y로 곧게 나온다 */
+function cableGeometry(): BufferGeometry {
+  const { radius, exitHeight } = MOUSE.cable;
+  const tube = new TubeGeometry(new CatmullRomCurve3(cablePoints()), 96, radius, 10);
+  // LatheGeometry는 y축을 돈다: 반지름 윤곽 [축 자리, 반지름]을 [반지름, 축 자리]로 넘긴다
+  const lathe = new LatheGeometry(
+    bootProfile().map(([a, r]) => new Vector2(r, a)),
+    14,
+  );
+  lathe.translate(0, MOUSE.halfLength - 0.03, exitHeight);
+  return mergeGeometries([tube, lathe])!;
 }
 
 /** 책상 위 볼 마우스와 누를 수 있는 버튼 둘 */
@@ -255,7 +523,8 @@ export function createDeskMouse(): DeskMouse {
   const group = new Group();
   group.name = 'mouse';
 
-  const bodyMaterial = material(colors.body, MOUSE.roughness, SURFACE_KINDS.plastic);
+  const grime = grimeTextures();
+  const bodyMaterial = material(colors.body, MOUSE.roughness, SURFACE_KINDS.plastic, grime);
   const body = new Mesh(bodyGeometry(), bodyMaterial);
   body.castShadow = true;
   group.add(body);
@@ -263,7 +532,7 @@ export function createDeskMouse(): DeskMouse {
   const base = new Mesh(baseGeometry(), material(colors.base, 0.7));
   group.add(base);
 
-  const buttonMaterial = material(colors.button, 0.45, SURFACE_KINDS.plastic);
+  const buttonMaterial = material(colors.button, 0.45, SURFACE_KINDS.plastic, grime);
   const buttons = ([-1, 1] as const).map((side) => {
     const button = new Mesh(buttonGeometry(side), buttonMaterial);
     button.name = side < 0 ? 'mouse:left' : 'mouse:right';
@@ -278,21 +547,7 @@ export function createDeskMouse(): DeskMouse {
     return button;
   });
 
-  // 선: 버튼 쪽 끝 가운데에서 나와 책상에 내려앉고, 곧 오른쪽(+x)으로 꺾여 꼬불꼬불 책상 뒤로 간다.
-  // 메인 페이지에서는 마우스 바로 뒤에 오른쪽 스피커가 서 있어(`layout.json`의 `speakerRight`) 그 앞을 지나 오른쪽으로 돌아간다
-  const tip = MOUSE.halfLength;
-  const points = [
-    new Vector3(0, tip - 0.02, 0.075),
-    new Vector3(0.02, tip + 0.06, 0.04),
-    new Vector3(0.2, tip + 0.08, 0.02),
-    new Vector3(0.55, tip + 0.05, 0.02),
-    new Vector3(0.9, tip + 0.14, 0.02),
-    new Vector3(1.05, tip + 0.6, 0.02),
-    new Vector3(1.0, tip + 1.2, 0.02),
-    new Vector3(1.2, tip + 1.9, 0.02),
-    new Vector3(1.05, tip + 2.6, 0.02),
-  ];
-  const cable = new Mesh(new TubeGeometry(new CatmullRomCurve3(points), 80, 0.018, 10), material(colors.cable, 0.6));
+  const cable = new Mesh(cableGeometry(), material(colors.cable, 0.6));
   cable.castShadow = true;
   group.add(cable);
 
