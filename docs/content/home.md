@@ -5,7 +5,7 @@
 - **기준:** main `bf595aa` (2026-12-13)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
 
-보기는 해 질 녘 방(벽으로 감싸고 왼쪽 벽에 창) 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md), 주인공 모니터 위에 고양이 아크릴 스탠드)이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 벽에는 포스터를 붙이고 모니터 뒤 벽 위에 에어컨을 달았다([home/posters.md](home/posters.md)). 수치는 코드 상수와 튜닝이 기준이다.
+보기는 해 질 녘 방(벽으로 감싸고 왼쪽 벽에 창) 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md), 주인공 모니터 위에 고양이 아크릴 스탠드, 겉면에 스티커·포스트잇)이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 벽에는 포스터를 붙이고 모니터 뒤 벽 위에 에어컨을 달았다([home/posters.md](home/posters.md)). 수치는 코드 상수와 튜닝이 기준이다.
 
 ## 흐름
 
