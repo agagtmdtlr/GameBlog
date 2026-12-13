@@ -48,7 +48,7 @@
     "leafShadow": 0.75
   },
   "post": {
-    "chain": ["ssao", "lightShafts", "titleCard"]
+    "chain": ["ssao", "lightShafts", "titleCard", "retro", "filmLook"]
   },
   "ssao": {
     "enabled": true,
@@ -95,17 +95,28 @@
     "chance": 0.08,
     "refraction": 0.3
   },
+  "retro": {
+    "enabled": true,
+    "aberration": 0.8,
+    "bleed": 1.5,
+    "softness": 0.35,
+    "levels": 32,
+    "dither": 1,
+    "ditherPixels": 1,
+    "jitter": 0.5,
+    "unitHeight": 720
+  },
   "filmLook": {
     "enabled": true,
-    "grain": 0.11,
+    "grain": 0.06,
     "grainPixels": 1.6,
-    "scanline": 0.07,
+    "scanline": 0.05,
     "scanlineHeight": 720,
-    "vignette": 0.55,
+    "vignette": 0.3,
     "washColor": [0.32, 0.29, 0.22],
-    "washAmount": 0.1,
-    "flicker": 0.035,
-    "tracking": 0.06,
+    "washAmount": 0.06,
+    "flicker": 0.015,
+    "tracking": 0.03,
     "trackingSpeed": 0.06
   }
 }

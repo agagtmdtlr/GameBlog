@@ -9,6 +9,7 @@ import { SSAO_PARAMS } from './ssao/params';
 import { LIGHT_SHAFTS_PARAMS } from './lightShafts/params';
 import { WET_LENS_PARAMS } from './wetLens/params';
 import { TITLE_CARD_PARAMS } from './titleCard/params';
+import { RETRO_PARAMS } from './retro/params';
 
 /**
  * 스크린 패스 모듈 목록 (docs/tools/editor.md). 만들지 않고도(GPU 없이) 순서를 검사하고 편집기에 보일 수 있게
@@ -99,6 +100,15 @@ export const PASS_MODULES = {
     params: TITLE_CARD_PARAMS,
     file: 'titleCard/titleCard.frag',
     standalone: false,
+  },
+  retro: {
+    name: 'retro',
+    label: '레트로 열화',
+    kind: 'linear',
+    warps: true,
+    params: RETRO_PARAMS,
+    file: 'retro/retro.frag',
+    standalone: true,
   },
   filmLook: {
     name: 'filmLook',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
-import { HOME_TUNING } from './tuning';
+import { HOME_TUNING, withoutRetro } from './tuning';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
 import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
@@ -1726,5 +1726,15 @@ describe('포스트잇 더미', () => {
       expect(Math.abs(ndc.x), `x ${ndc.x.toFixed(2)}`).toBeLessThan(0.95);
       expect(Math.abs(ndc.y), `y ${ndc.y.toFixed(2)}`).toBeLessThan(0.95);
     }
+  });
+});
+
+describe('레트로 후처리', () => {
+  it('기본 체인 끝에 레트로 열화와 필름 룩이 있고, 주소 retro=off면 뺀다', () => {
+    const order = HOME_TUNING.values.post.chain;
+    expect(order.slice(-2)).toEqual(['retro', 'filmLook']);
+    expect(withoutRetro(order, '')).toEqual(order);
+    expect(withoutRetro(order, '?profile&retro=off')).toEqual(['ssao', 'lightShafts', 'titleCard']);
+    expect(withoutRetro(order, '?retro=on')).toEqual(order);
   });
 });
