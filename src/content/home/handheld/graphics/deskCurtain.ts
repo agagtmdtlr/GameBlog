@@ -3,17 +3,20 @@ import { createPbrMaterial } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
-import { DESK, paintCanvas, smooth, textureOf, tileNoise } from './studentDesk';
+import { DESK, smooth } from './studentDesk';
 import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
 import { type Cloth, type WindField, createCloth } from './curtainCloth';
+import { weaveField, weaveNormalMap, weaveTexture } from './curtainWeave';
+import { HOME_TUNING } from '../tuning';
 import { WINDOW, animateCurtainShadow, curtainLightMask, type CurtainShadow } from './windowLight';
 
 /**
  * 창가 커튼 (2026-12-13 사용자 요청: 부드러운 면 소재로). 봉에 걸린 자락 두 장이 고르지 않은 둥근 주름으로 늘어지고,
  * 아랫단으로 갈수록 주름이 깊고 넓게 퍼지며, 봉 고리 사이가 살짝 처진다. 창틀 아래 창턱에 닿는 자리는 천이 창턱 앞으로 걸쳐 내려간다.
  * 재질은 공용 PBR에 면의 보풀 광택(`sheen`)과 비침(`translucency`)을 더한 것이다: 커튼 뒤가 창인 자리는 노을빛이 천으로 배어 나오고
- * (창틀·창짝 막대 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림은 올·굵은 실 마디·얼룩이 있는 면 결이다.
+ * (창틀·창짝 막대 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림과 노멀 맵은 평직 올·굵은 실 마디·늘어진 잔주름이 있는
+ * 면 결 높이 하나로 만든다 (`curtainWeave.ts`, 2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게).
  * 창으로 든 바람에 천이 휘날린다: 성긴 격자의 천 시뮬레이션(`curtainCloth.ts`)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
  * 바람에 밀린 자리는 천이 모여 주름이 깊어진다. 책상에 비친 커튼 그늘도 따라 움직인다 (`animateCurtainShadow`). 움직임 줄이기면 부르지 않아 멈춰 있다.
  * 자리·폭·주름 간격은 `windowLight.ts`의 `WINDOW.curtain`(창빛 그림과 같은 값), 천의 모습은 아래 `CURTAIN`이다. 판 좌표(x 방 쪽, y 안쪽, z 위).
@@ -26,9 +29,8 @@ export const CURTAIN = {
   sheen: 0.3,
   sheenRoughness: 0.65,
   translucency: 0.32,
-  /** 결 그림 한 장이 덮는 길이 (월드, 약 20cm), 결 요철 높이 (미터) */
+  /** 결 그림·노멀 맵 한 장이 덮는 길이 (월드, 약 20cm. 결 모양은 `curtainWeave.ts`의 `WEAVE`) */
   weaveTile: 2.2,
-  weaveBump: 0.0001,
   /**
    * 늘어진 모양: 주름 하나를 나누는 칸, 높이 칸 수, 주름마다 깊이·간격이 흔들리는 몫, 아랫단 폭이 넓어지는 몫,
    * 봉 고리 사이 처짐 (월드), 아랫단 주름 마루가 들리는 높이 (월드)
@@ -72,7 +74,8 @@ export interface DeskCurtain {
 export function createDeskCurtain(): DeskCurtain {
   const group = new Group();
   group.name = 'curtain';
-  const { map, average } = weaveTexture();
+  const weave = weaveField();
+  const { map, average } = weaveTexture(weave);
   const base = linear(CURTAIN.cloth).map((c) => c / average) as [number, number, number];
   const material = createPbrMaterial({
     baseColor: base,
@@ -83,7 +86,9 @@ export function createDeskCurtain(): DeskCurtain {
     groundColor: DUSK.groundColor,
     metersPerUnit: DESK.metersPerUnit,
     map,
-    mapBump: CURTAIN.weaveBump,
+    // 면 결 요철: 바탕 그림과 같은 높이로 만든 노멀 맵. 세기는 튜닝 `curtain.weave`(편집기 "커튼 → 결 요철 세기")
+    normalMap: weaveNormalMap(CURTAIN.weaveTile * DESK.metersPerUnit, weave),
+    normalScale: HOME_TUNING.uniform('curtain', 'weave'),
     // 천이 바람에 움직여 정점 자리가 옮겨 가므로 결 그림과 같은 uv로 읽는다 (uv 1 = 약 20cm, 그림 한 장 약 6cm)
     wear: wear('fabric', { uvScale: (CURTAIN.weaveTile * DESK.metersPerUnit) / 0.06 }),
     sheen: [CURTAIN.sheen, CURTAIN.sheen, CURTAIN.sheen],
@@ -396,33 +401,4 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
       shape();
     },
   };
-}
-
-/**
- * 면 결 그림 (회색, 되풀이 이음매 없음): 세로 날실·가로 씨실의 굵기 차, 가로로 길쭉한 굵은 실 마디, 큰 얼룩, 평직 올의 잔 체크.
- * 평균 선형 밝기를 함께 돌려준다 (바탕색을 그만큼 나눠 평균 색을 지킨다).
- */
-function weaveTexture(): { map: ReturnType<typeof textureOf>; average: number } {
-  const size = 256;
-  const warp = tileNoise(301, size, 3);
-  const weft = tileNoise(307, 3, size);
-  const slub = tileNoise(311, 10, 128);
-  const mottle = tileNoise(313, 4, 4);
-  let sum = 0;
-  const canvas = paintCanvas(size, (u, v) => {
-    const x = Math.round(u * size);
-    const y = Math.round(v * size);
-    const k =
-      0.955 +
-      0.035 * (warp(u * size, v * 3) - 0.5) +
-      0.045 * (weft(u * 3, v * size) - 0.5) +
-      0.05 * smooth(0.7, 0.92, slub(u * 10, v * 128)) +
-      0.03 * (mottle(u * 4, v * 4) - 0.5) +
-      0.012 * ((x + y) % 2 ? 1 : -1);
-    const g = Math.min(255, Math.max(0, Math.round(255 * k)));
-    const l = g / 255;
-    sum += l <= 0.04045 ? l / 12.92 : Math.pow((l + 0.055) / 1.055, 2.4);
-    return [g, g, g];
-  });
-  return { map: textureOf(canvas), average: sum / (size * size) || 1 };
 }

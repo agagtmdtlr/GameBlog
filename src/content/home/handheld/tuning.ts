@@ -105,6 +105,22 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
+    // 창가 커튼의 면 결 노멀 맵 (`graphics/curtainWeave.ts`, 2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게).
+    curtain: {
+      label: '커튼',
+      params: {
+        weave: {
+          type: 'number',
+          default: 1,
+          min: 0,
+          max: 3,
+          step: 0.05,
+          label: '결 요철 세기',
+          help: '면 결 노멀 맵(평직 올·굵은 실 마디·늘어진 잔주름)이 빛을 기울이는 몫. 0이면 매끈한 천, 1이면 실 높이 약 0.4mm 그대로, 2면 두 배',
+          group: '천',
+        },
+      },
+    },
     post: {
       label: '후처리 순서 (스크린 패스)',
       params: {
