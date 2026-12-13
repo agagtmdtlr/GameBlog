@@ -1,7 +1,7 @@
 // 화면 공간 둘레 빛 가림 모듈 (lib/shading/post). 두 단계:
-// SSAO_GATHER: 깊이에서 뷰 공간 자리와 면 법선을 되살리고, 법선 쪽 반구에 SAMPLES개 표본을 뿌려 다른 표면 뒤에 묻힌 몫을 센다.
+// SSAO_GATHER: 가림 그림 크기(그리기 버퍼보다 작을 수 있다)로 그린다. 깊이에서 뷰 공간 자리와 면 법선을 되살리고, 법선 쪽 반구에 SAMPLES개 표본을 뿌려 다른 표면 뒤에 묻힌 몫을 센다.
 //   표본 무늬는 4 × 4 픽셀마다 돌고(돌리는 각), 합치기 단계의 4 × 4 흐림이 그것을 지운다. 배경(깊이 1)은 가리지 않는다.
-// SSAO_COMPOSITE: 4 × 4 흐림(깊이가 다른 표본은 덜 섞음)으로 가림 값을 고른 뒤 선형 RGB에 곱한다. 알파는 가운데 픽셀 것 그대로다.
+// SSAO_COMPOSITE: 화면 크기로 그린다. 가림 그림의 텍셀 간격으로 4 × 4 흐림(깊이가 다른 표본은 덜 섞음)을 해 무늬를 지우며 키운 뒤 선형 RGB에 곱한다. 알파는 가운데 픽셀 것 그대로다.
 
 uniform sampler2D uDepth;
 uniform mat4 uProjection;
@@ -74,10 +74,11 @@ void main() {
 uniform sampler2D uOcclusion;
 uniform float uIntensity;
 uniform float uBlurDepth;
+uniform vec2 uOcclusionTexel;
 
 void main() {
   vec4 scene = screenRead(vUv);
-  vec2 texel = 1.0 / uResolution;
+  vec2 texel = uOcclusionTexel;
   float centerZ = viewPosition(vUv).z;
   float sum = 0.0;
   float weight = 0.0;
