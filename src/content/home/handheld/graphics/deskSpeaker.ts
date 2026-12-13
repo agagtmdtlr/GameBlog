@@ -1,12 +1,8 @@
-import { CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, SRGBColorSpace, type ShaderMaterial } from 'three';
+import { CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, SRGBColorSpace } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { caseMaterial as material } from './caseMaterial';
 import { MONITOR } from './deskMonitor';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
 
 /**
  * 모니터 곁에 세운 컴퓨터 스피커 (2026-12-11 사용자 요청). 90년대 멀티미디어 스피커 꼴로, CRT 모니터와 같은 회백색 플라스틱 상자 앞면
@@ -31,45 +27,6 @@ export const SPEAKER = {
   /** 그릴 구멍 결의 세기 (공용 PBR `mapBump`) */
   grilleBump: 0.6,
 } as const;
-
-/** 공유 방 빛 세기에 모니터와 같은 배율을 곱한 값 (회백색이 남색 그늘에 묻히지 않게, 모니터 케이스와 같은 밝기로 보이게) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * MONITOR.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
-
-function material(options: { color?: readonly [number, number, number]; srgb?: number; surface: number; roughness: number; emissive?: readonly [number, number, number]; map?: CanvasTexture; bump?: number }): ShaderMaterial {
-  return createPbrMaterial({
-    baseColor: options.color ? [...options.color] : options.srgb !== undefined ? srgbToLinear(options.srgb) : [0.5, 0.5, 0.5],
-    emissive: options.emissive ? [...options.emissive] : [0, 0, 0],
-    roughness: options.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
-    surface: options.surface,
-    metersPerUnit: 0.09,
-    map: options.map ?? null,
-    mapBump: options.bump ?? 0,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
-  });
-}
-
-function srgbToLinear(hex: number): [number, number, number] {
-  return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-}
 
 /**
  * 그릴 그림: 흰 바탕에 엇갈린 줄의 둥근 구멍(어둡게)을 촘촘히 뚫고, 가운데 울림판 둘레가 구멍 너머로 옅게 비친다.

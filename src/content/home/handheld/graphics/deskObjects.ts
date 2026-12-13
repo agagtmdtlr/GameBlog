@@ -5,6 +5,7 @@ import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskClock, type DeskClock } from './deskClock';
+import { createDeskComputer, type DeskComputer } from './deskComputer';
 import { createDeskDiscs, type DeskDiscs } from './deskDiscs';
 import { createDeskEarphones, type DeskEarphones } from './deskEarphones';
 import { createDeskGlass } from './deskGlass';
@@ -34,7 +35,8 @@ export type DeskObject =
   | { readonly kind: 'monitor'; readonly prop: DeskMonitor }
   | { readonly kind: 'deskMat'; readonly prop: DeskMat }
   | { readonly kind: 'calendar'; readonly prop: DeskCalendar }
-  | { readonly kind: 'speaker'; readonly prop: DeskSpeaker };
+  | { readonly kind: 'speaker'; readonly prop: DeskSpeaker }
+  | { readonly kind: 'computer'; readonly prop: DeskComputer };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -50,6 +52,7 @@ export interface DeskProps {
   deskMat: DeskMat;
   calendar: DeskCalendar;
   speaker: DeskSpeaker;
+  computer: DeskComputer;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -127,6 +130,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     deskMat: kind('deskMat', () => ({ kind: 'deskMat', prop: createDeskMat() })),
     calendar: kind('calendar', () => ({ kind: 'calendar', prop: createDeskCalendar() })),
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
+    computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
   };
 }
 
