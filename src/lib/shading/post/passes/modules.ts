@@ -8,6 +8,7 @@ import { BLOOM_PARAMS } from './bloom/params';
 import { SSAO_PARAMS } from './ssao/params';
 import { LIGHT_SHAFTS_PARAMS } from './lightShafts/params';
 import { WET_LENS_PARAMS } from './wetLens/params';
+import { TITLE_CARD_PARAMS } from './titleCard/params';
 
 /**
  * 스크린 패스 모듈 목록 (docs/tools/editor.md). 만들지 않고도(GPU 없이) 순서를 검사하고 편집기에 보일 수 있게
@@ -90,6 +91,14 @@ export const PASS_MODULES = {
     params: BLOOM_PARAMS,
     file: 'bloom/bloom.frag',
     standalone: true,
+  },
+  titleCard: {
+    name: 'titleCard',
+    label: '제목 카드',
+    kind: 'linear',
+    params: TITLE_CARD_PARAMS,
+    file: 'titleCard/titleCard.frag',
+    standalone: false,
   },
   filmLook: {
     name: 'filmLook',

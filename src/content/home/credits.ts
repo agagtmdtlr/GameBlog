@@ -32,6 +32,21 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CRYENGINE Limited License Agreement', url: 'https://www.cryengine.com/ce-terms' },
     usedAs: 'sponza/model',
   },
+  // 제목 카드 글꼴 (2026-12-13 사용자 요청, `handheld/graphics/titleCardImage.ts`): 굵기를 굳히고 영문만 남겨 woff2로 바꿨다 (OFL이 허락하는 수정)
+  {
+    title: 'Fraunces',
+    url: 'https://github.com/undercasetype/Fraunces',
+    author: 'The Fraunces Project Authors',
+    license: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org' },
+    usedAs: 'fonts/fraunces-soft-black',
+  },
+  {
+    title: 'Caveat',
+    url: 'https://github.com/googlefonts/caveat',
+    author: 'The Caveat Project Authors',
+    license: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org' },
+    usedAs: 'fonts/caveat-semibold',
+  },
   // 책상 디스크 라벨 사진 (2026-12-10 사용자 요청, `handheld/graphics/deskDiscs.ts`)
   {
     title: 'Super Mario Galaxy 2 (Wii) disc label',

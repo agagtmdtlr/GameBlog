@@ -1,9 +1,10 @@
-import { type Object3D, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
+import { type Object3D, type PerspectiveCamera, type Scene, type Texture, Vector3, type WebGLRenderer } from 'three';
 import {
   ScreenPassChain,
   ScreenPassList,
   createDepthOfField,
   createLightShafts,
+  createTitleCard,
   standalonePassFactories,
   writeSrgbToTargets,
   type DepthOfFieldPass,
@@ -42,7 +43,8 @@ export function createHandheldScreenPasses(
   floorZ: number,
   focus: Vector3,
   focusPoints: readonly number[],
-  keepSharp?: (target: Vector3) => Vector3,
+  keepSharp: ((target: Vector3) => Vector3) | undefined,
+  titleImage: Texture,
 ): HandheldScreenPasses {
   writeSrgbToTargets(scene);
   const { x, y, z } = LIGHT_SHAFT_BOX;
@@ -59,6 +61,8 @@ export function createHandheldScreenPasses(
           mask: windowLightMask(),
           color: DUSK.sunColor,
         }),
+      // 제목 카드 (2026-12-13 사용자 요청): 블로그 제목과 분위기 부제를 장면 위에 (`titleCardImage.ts`)
+      titleCard: () => createTitleCard(TUNED.titleCard, { texture: titleImage }),
     },
     true,
   );

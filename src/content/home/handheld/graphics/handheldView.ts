@@ -12,6 +12,7 @@ import { createDustMotes } from './dustMotes';
 import { ROOM } from './windowLight';
 import { SCREEN_LIGHT, SCREEN_LIGHTS } from './screenLight';
 import { createHandheldScreenPasses } from './screenPasses';
+import { createTitleCardImage } from './titleCardImage';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
 import { defineEditScene, type CameraPose } from '../../../../lib/editable';
@@ -167,6 +168,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   };
 
   const outline = focusOutline;
+  // 제목 카드 그림: 글꼴을 다 불러오면 그려지고 다시 그린다
+  const titleImage = createTitleCardImage(options.title, () => invalidate());
 
   // 스크린 패스: 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청) →
   // 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 값은 `../tuning.json`에 있다.
@@ -178,6 +181,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     screenCenter,
     outline,
     (target) => clock.display.getWorldPosition(target),
+    titleImage,
   );
 
   // 카메라 자리: 처음부터 지금 구도(rest)에 둔다. 로딩 화면은 페이지 전체를 덮는 노이즈라 카메라는 움직이지 않는다 (2026-12-06 사용자 요청).

@@ -33,6 +33,7 @@ export const FILE_TYPES = {
   mp3: ['audio', 'audio/mpeg'],
   ogg: ['audio', 'audio/ogg'],
   wav: ['audio', 'audio/wav'],
+  woff2: ['font', 'font/woff2'],
 };
 
 /** 원본 파일(공개하지 않는 버킷)은 확장자를 가리지 않는다. */
