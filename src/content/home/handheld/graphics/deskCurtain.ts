@@ -11,7 +11,7 @@ import { WINDOW, curtainLightMask } from './windowLight';
  * 창가 커튼 (2026-12-13 사용자 요청: 부드러운 면 소재로). 봉에 걸린 자락 두 장이 고르지 않은 둥근 주름으로 늘어지고,
  * 아랫단으로 갈수록 주름이 깊고 넓게 퍼지며, 봉 고리 사이가 살짝 처진다. 창틀 아래 창턱에 닿는 자리는 천이 창턱 앞으로 걸쳐 내려간다.
  * 재질은 공용 PBR에 면의 보풀 광택(`sheen`)과 비침(`translucency`)을 더한 것이다: 커튼 뒤가 창인 자리는 노을빛이 천으로 배어 나오고
- * (창틀·창살 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림은 올·굵은 실 마디·얼룩이 있는 면 결이다.
+ * (창틀·창짝 막대 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림은 올·굵은 실 마디·얼룩이 있는 면 결이다.
  * 창으로 든 바람에 아랫단이 방 쪽으로 천천히 밀렸다 돌아온다 (`update`, 움직임 줄이기면 부르지 않아 멈춰 있다).
  * 자리·폭·주름 간격은 `windowLight.ts`의 `WINDOW.curtain`(창빛 그림과 같은 값), 천의 모습은 아래 `CURTAIN`이다. 판 좌표(x 방 쪽, y 안쪽, z 위).
  */
@@ -47,10 +47,10 @@ export const CURTAIN = {
   gatheredSway: 0.45,
 } as const;
 
-/** 창턱 (`WINDOW.sill`, `deskRoom.ts`가 만든다): 방 쪽 앞 끝 x, 윗면 z, y 범위 */
+/** 창턱 (`WINDOW.sill`, `deskWindow.ts`가 만든다): 방 쪽 앞 끝 x, 윗면 z, y 범위 */
 const SILL = {
   front: WINDOW.wallX + WINDOW.sill.reach,
-  top: WINDOW.z[0],
+  top: WINDOW.z[0] + WINDOW.sill.rise,
   y: [WINDOW.y[0] - WINDOW.sill.overhang, WINDOW.y[1] + WINDOW.sill.overhang],
 } as const;
 
