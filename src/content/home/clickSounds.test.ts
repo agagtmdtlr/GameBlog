@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { clickRecipe } from './clickSounds';
 
-describe('책상 키보드·마우스 효과음 (clickSounds.ts)', () => {
+describe('책상 키보드·마우스·게임기 효과음 (clickSounds.ts)', () => {
   it('뗄 때는 누를 때보다 작고 짧다', () => {
-    for (const kind of ['key', 'mouse'] as const) {
+    for (const kind of ['key', 'mouse', 'button'] as const) {
       const down = clickRecipe(kind, true);
       const up = clickRecipe(kind, false);
       expect(up.noise.gain).toBeLessThan(down.noise.gain);

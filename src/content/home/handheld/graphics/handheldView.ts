@@ -45,8 +45,8 @@ export interface HandheldViewOptions {
   onSideScreen(): void;
   /** 책상 스피커나 라디오를 눌렀을 때 (음악 켜고 끄기, `../../music.ts`) */
   onSpeaker(): void;
-  /** 책상 위 키보드 키·마우스 버튼을 누르거나 뗄 때 (효과음, `../../clickSounds.ts`) */
-  onDeskClick(kind: 'key' | 'mouse', down: boolean): void;
+  /** 책상 위 키보드 키·마우스 버튼·게임기 버튼을 누르거나 뗄 때 (효과음, `../../clickSounds.ts`) */
+  onDeskClick(kind: 'key' | 'mouse' | 'button', down: boolean): void;
 }
 
 export interface HandheldView {
@@ -463,6 +463,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   let down: { id: number; target: Target; x: number; y: number } | null = null;
   const release = () => {
     if (down && (down.target.kind === 'key' || down.target.kind === 'mouse')) options.onDeskClick(down.target.kind, false);
+    if (down?.target.kind === 'handheld' && down.target.control !== 'screen') options.onDeskClick('button', false);
     if (down?.target.kind === 'handheld') model.hold(down.target.control, false);
     else if (down?.target.kind === 'key') keyboard.hold(down.target.mesh, false);
     else if (down?.target.kind === 'mouse') mouse.hold(down.target.mesh, false);
@@ -505,6 +506,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (target.control !== 'screen') options.onPress(target.control);
     } else if (target.control !== 'screen') {
       model.hold(target.control, true);
+      if (target.kind === 'handheld') options.onDeskClick('button', true);
       options.onPress(target.control);
     }
     invalidate();
