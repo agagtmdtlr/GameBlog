@@ -21,6 +21,10 @@
   "screenLight": {
     "intensity": 320
   },
+  "ceilingLight": {
+    "intensity": 60,
+    "color": [1, 0.52, 0.22]
+  },
   "wear": {
     "strength": 1
   },

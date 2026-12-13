@@ -89,6 +89,30 @@ export const HOME_TUNING = defineTuning(
         },
       },
     },
+    // 천장 등 (`graphics/ceilingLight.ts`, 2026-12-13 사용자 요청: 천장에서 비추는 조명). 노을·모니터 빛을 덮지 않게 낮게 켠 전구색.
+    ceilingLight: {
+      label: '천장 등',
+      params: {
+        intensity: {
+          type: 'number',
+          default: 60,
+          min: 0,
+          max: 600,
+          step: 5,
+          label: '세기',
+          help: '색에 곱한다. 갓 바로 아래 9cm가 받는 밝기이고 거리 제곱으로 준다. 60이면 책상 윗면이 해가 든 자리 밝기의 8분의 1쯤을 받는다 (그늘이 조금 밝아지는 정도). 0이면 끈다',
+          group: '빛',
+        },
+        color: {
+          type: 'color',
+          default: [1, 0.52, 0.22],
+          space: 'linear',
+          label: '색',
+          help: '빛과 유리 갓의 색 (선형). 기본은 노을보다 조금 덜 붉은 전구색(약 3000K)',
+          group: '빛',
+        },
+      },
+    },
     // 책상 소품의 해진 느낌 (`graphics/wear.ts`, 2026-12-13 사용자 요청). 긁힘·손자국·올·닳음 그림을 재질 묶음마다 다른 무게로 거칠기에 섞는다.
     wear: {
       label: '해진 느낌',
