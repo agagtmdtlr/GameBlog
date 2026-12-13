@@ -95,7 +95,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   fan: deskKind({
     label: '선풍기',
-    help: '책상 밑 바닥의 90년대 아이보리 스탠드 선풍기. 날개가 돌고 머리가 좌우로 천천히 돈다. 방 바닥(놓이는 곳 room)에 놓이고 돌림 0이면 방 쪽(책상 앞)으로 분다',
+    help: '책상 밑 바닥의 낮은 바닥형 선풍기 (짙은 회색 쇠 받침, 크롬 철망, 은색 날개). 머리는 위로 살짝 젖혔고 날개가 돈다. 방 바닥(놓이는 곳 room)에 놓이고 돌림 0이면 방 쪽(책상 앞)으로 분다',
   }),
 };
 
