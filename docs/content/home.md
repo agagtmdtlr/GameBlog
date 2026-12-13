@@ -5,7 +5,7 @@
 - **기준:** main `bf595aa` (2026-12-13)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
 
-보기는 해 질 녘 방(벽으로 감싸고 왼쪽 벽에 창) 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md), 주인공 모니터 위에 고양이 아크릴 스탠드, 왼쪽 모니터 위에 공 모양 웹캠, 왼쪽 모니터 화면은 그 웹캠이 비추는 방, 겉면에 스티커·포스트잇)이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 벽에는 포스터를 붙이고 모니터 뒤 벽 위에 에어컨을 달았다([home/posters.md](home/posters.md)). 수치는 코드 상수와 튜닝이 기준이다.
+보기는 해 질 녘 방(벽으로 감싸고 왼쪽 벽에 창) 책상 위 3D 장면 하나다. 주인공은 CRT 모니터 두 대([home/crtMonitor.md](home/crtMonitor.md), 주인공 모니터 위에 태엽 양철 로봇, 왼쪽 모니터 위에 공 모양 웹캠, 왼쪽 모니터 화면은 그 웹캠이 비추는 방, 겉면에 스티커·포스트잇)이고, 휴대용 게임기와 소품은 책상 위에 있다([home/desk.md](home/desk.md)). 벽에는 포스터를 붙이고 모니터 뒤 벽 위에 에어컨을 달았다([home/posters.md](home/posters.md)). 수치는 코드 상수와 튜닝이 기준이다.
 
 ## 흐름
 
@@ -40,7 +40,7 @@
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
 | `handheld/graphics/deskRoom.ts`, `deskWindow.ts`, `deskCurtain.ts`, `curtainCloth.ts`, `curtainWeave.ts`, `duskRoom.ts`, `windowLight.ts`, `screenLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽·창밖 하늘), 미닫이 창, 커튼 자락, 커튼 천 시뮬레이션, 커튼 면 결, 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림, 모니터 화면 빛, 그림자 깊이 그림, 먼지, 스크린 패스 |
-| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md)) |
+| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
 

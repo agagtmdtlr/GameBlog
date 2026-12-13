@@ -193,10 +193,10 @@
       "transform": [-6.458, -2.4, -1.5708, 1, 1.62]
     },
     {
-      "id": "cassettesGap",
-      "kind": "cassettesGap",
+      "id": "cassettesCase",
+      "kind": "cassettesCase",
       "space": "desk",
-      "transform": [0.95, 0.42, -1.53, 1]
+      "transform": [6.026, 1.808, -1.6908, 1, 1.55]
     },
     {
       "id": "businessCard",
@@ -205,8 +205,14 @@
       "transform": [6.7947, -3.6788, 0.2, 1]
     },
     {
-      "id": "catStand",
-      "kind": "catStand",
+      "id": "stickyPads",
+      "kind": "stickyPads",
+      "space": "desk",
+      "transform": [5.7, -4.0, 0.15, 1]
+    },
+    {
+      "id": "robot",
+      "kind": "robot",
       "space": "desk",
       "transform": [4.26, 2.53, -0.12, 1, 6.03]
     },

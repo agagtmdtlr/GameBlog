@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'catStand' | 'plant' | 'webcam' | 'cassettes' | 'cassettesGap' | 'businessCard';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -141,9 +141,9 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '나무 탁상 라디오',
     help: '책상 왼쪽 창가, 연필꽂이 앞에 둔 나무 탁상 라디오. 돌림 0이면 앞면이 책상 앞(의자 쪽)을 보고, 돌림 약 1.57이면 방 쪽(오른쪽)을 본다. 누르면 배경 음악을 켜고 끄며, 켜면 눈금판에 불이 들어오고 바늘이 방송을 맞춘다',
   }),
-  catStand: deskKind({
-    label: '고양이 아크릴 스탠드',
-    help: '주인공 모니터 뒤 몸통 윗면에 세운 투명 아크릴 스탠드 (높이 약 12cm). 그림 윤곽을 따라 자른 아크릴 판 가운데에 만화풍 치즈 고양이 그림이 인쇄되어 있고, 작은 받침 홈에 꽂혀 있다. 책상 판 자리를 모니터 몸통 윗면 높이로 들어 올려 놓았으므로 모니터를 옮기면 함께 옮긴다',
+  robot: deskKind({
+    label: '태엽 양철 로봇',
+    help: '주인공 모니터 뒤 몸통 윗면에 올린 옛날 양철 장난감 로봇 (키 약 9.4cm). 빨간 몸통과 머리, 크림색 얼굴판에 동그란 눈, 가슴에 단추 셋, 머리 위 노란 구슬 안테나, 등에 놋쇠 태엽 열쇠. 몇 초마다 제자리에서 뒤뚱거리며 걷고 팔을 흔들며 그동안 태엽 열쇠가 돈다. 돌림 값이 모니터와 같으면 얼굴이 정면을 본다. 책상 판 자리를 다섯째 값(모니터 몸통 윗면 높이)만큼 들어 올려 놓았으므로 모니터를 옮기면 함께 옮긴다',
   }),
   webcam: deskKind({
     label: '공 모양 웹캠',
@@ -157,13 +157,17 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '라디오 위 카세트테이프',
     help: '라디오 윗면 화분 옆에 비뚤게 쌓은 카세트테이프 셋 (케이스에 든 둘과 맨 위 알맹이 하나, 높이 약 4.6cm). 돌림 약 −1.57이면 케이스 등의 손글씨 제목이 방 쪽을 본다. 화분처럼 다섯째 값만큼 들어 올려 놓았으므로 라디오를 옮기면 함께 옮긴다',
   }),
-  cassettesGap: deskKind({
-    label: '모니터 옆 카세트테이프',
-    help: '왼쪽 모니터 받침과 컴퓨터 본체 사이 책상에 비뚤게 쌓은 카세트테이프 셋 (케이스에 든 둘과 맨 위 알맹이 하나, 높이 약 4.6cm). 틈이 좁아 긴 쪽이 앞뒤로 눕고, 돌림 약 −1.57이면 윗면 그림이 방 쪽에서 읽힌다. 왼쪽 모니터 앞판 밑에 들어가므로 더 높이 쌓지 않는다',
+  cassettesCase: deskKind({
+    label: '본체 위 카세트테이프',
+    help: '컴퓨터 본체 윗면, 큰 모니터 받침 오른쪽 뒤 빈자리에 비뚤게 쌓은 카세트테이프 셋 (케이스에 든 둘과 맨 위 알맹이 하나, 높이 약 4.6cm). 받침과 본체 옆 가장자리 사이가 좁아 긴 쪽이 앞뒤로 눕고, 돌림이 본체 돌림 − 1.57이면 케이스 등의 제목이 본체 오른쪽 바깥을 본다. 다섯째 값(본체 높이)만큼 들어 올려 놓았으므로 본체를 옮기면 함께 옮긴다. 모니터 앞판 밑에 들어가므로 더 높이 쌓지 않는다',
   }),
   businessCard: deskKind({
     label: '명함꽂이와 내 명함',
     help: '마우스 오른쪽, 물컵 앞 책상에 둔 작은 나무 명함꽂이와 거기 기대 세운 내 명함 (9 × 5.5cm, 아이보리 종이에 픽셀 노을 마크, 영문 이름·소개 한 줄·사이트와 GitHub 주소). 돌림 0이면 명함 앞면이 책상 앞(의자 쪽)을 보고, 기본 자리는 메인 카메라 쪽으로 조금 돌렸다. 바닥 가운데가 장패드 위면 장패드 윗면에 놓인다',
+  }),
+  stickyPads: deskKind({
+    label: '포스트잇 더미',
+    help: '게임기와 명함꽂이 사이 책상 앞쪽에 비뚤게 쌓은 포스트잇 묶음 셋 (노랑·분홍 7.6cm, 맨 위 초록 5.1cm, 높이 약 2.9cm). 맨 위 초록 장에 지어낸 낙서가 있다. 바닥 가운데가 장패드 위면 장패드 윗면에 놓인다',
   }),
 };
 

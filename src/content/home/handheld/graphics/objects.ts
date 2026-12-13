@@ -41,9 +41,10 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   radio: 0xc2703a,
   plant: 0x6fbf5a,
   cassettes: 0xd8734a,
-  cassettesGap: 0x7a4fb0,
+  cassettesCase: 0x7a4fb0,
   businessCard: 0xf38a4c,
-  catStand: 0xe9a15c,
+  stickyPads: 0xf2d64b,
+  robot: 0xc8473b,
   webcam: 0xd8344a,
 };
 const REFERENCE_COLOR = 0xc9c9c9;
@@ -179,12 +180,11 @@ export function createLayoutScene(): LayoutSceneView {
         paintAll();
         redraw();
       });
-      // 이어폰 모델·고양이 스탠드 그림은 따로 불러온다: 다 오면 칠하고 다시 그린다
-      for (const id of ['earphones', 'catStand'] as const)
-        void desk.prop(id).loaded.then(() => {
-          paintAll();
-          redraw();
-        });
+      // 이어폰 모델은 따로 불러온다: 다 오면 칠하고 다시 그린다
+      void desk.prop('earphones').loaded.then(() => {
+        paintAll();
+        redraw();
+      });
       return () => {
         stopObjects();
         stopTuning();
