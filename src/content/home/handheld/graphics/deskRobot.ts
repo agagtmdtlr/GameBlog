@@ -13,6 +13,7 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three';
+import { ROBOT_SECONDS, ROBOT_VOICE } from '../../clickSounds';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPbrMaterial } from '../../../../lib/shading';
@@ -276,6 +277,14 @@ export function robotPose(t: number): RobotPose {
   };
 }
 
+/**
+ * 누른 뒤 `t`(초)의 눈 빛 몫 (1 켜짐, 0 꺼짐). 소리(`ROBOT_VOICE`)가 나는 동안 "위"에 켜지고 "융"에 꺼지며, 끝나면 켜진 채다.
+ */
+export function robotBlink(t: number): 0 | 1 {
+  if (t < 0 || t >= ROBOT_SECONDS) return 1;
+  return (t * ROBOT_VOICE.wobble) % 1 < 0.5 ? 1 : 0;
+}
+
 // ---- 재질 ----
 
 const roomLight = {
@@ -354,6 +363,8 @@ export interface DeskRobot {
   readonly group: Group;
   /** 몸통·두 팔·태엽 열쇠 메시 (제목 가림 그림을 그릴 때 쓴다, `titleMask.ts`) */
   readonly meshes: readonly Mesh[];
+  /** 눌렀을 때 눈을 깜빡인다. 깜빡이는 중에 다시 불러도 처음부터 하지 않고, 움직임을 줄이면 하지 않는다 */
+  blink(): void;
 }
 
 /** 태엽 양철 로봇 하나. 자리는 부르는 쪽이 정한다 (책상 판 위, 주인공 모니터 몸통 윗면 높이로 들어 올린다. `deskObjects.ts`) */
@@ -400,12 +411,17 @@ export function createDeskRobot(): DeskRobot {
     rig.updateMatrixWorld(true);
   };
   for (const mesh of [torso, arms, key]) mesh.onBeforeRender = pose;
+  let blinkStart = Number.NEGATIVE_INFINITY;
+  const blink = () => {
+    const now = performance.now() / 1000;
+    if (!still && now - blinkStart >= ROBOT_SECONDS) blinkStart = now;
+  };
   eyes.onBeforeRender = () => {
     const { glow: strength, color } = TUNED.robotEyes;
-    glow.set(color[0], color[1], color[2]).multiplyScalar(strength);
+    glow.set(color[0], color[1], color[2]).multiplyScalar(strength * robotBlink(performance.now() / 1000 - blinkStart));
     pose();
   };
   pose();
 
-  return { group, meshes: [torso, arms, key] };
+  return { group, meshes: [torso, arms, key], blink };
 }
