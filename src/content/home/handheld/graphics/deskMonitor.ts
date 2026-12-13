@@ -25,6 +25,7 @@ import type { HandheldControl } from './handheldModel';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 
 /**
@@ -51,7 +52,7 @@ export const MONITOR = {
    * 케이스가 스스로 내는 옅은 빛 (선형). 어두운 남색 방 빛만 받으면 회백색이 짙은 파랑으로 보여, 화면에서 새어 나온 빛을
    * 받는 셈으로 중립색을 조금 더한다 (2026-12-11)
    */
-  caseFill: [0.034, 0.032, 0.029] as const,
+  caseFill: [0.012, 0.011, 0.01] as const,
   roughness: 0.45,
   /** 빛줄기 밖에서 묻히지 않게 방 빛에 곱하는 몫 (이어폰의 `roomBoost`와 같은 꾀) */
   roomBoost: 2.4,
@@ -84,6 +85,8 @@ export interface MonitorScreen {
   /** 화면 내용 장면. 카메라는 x −0.5~0.5, y −0.375~0.375(4:3)를 본다 */
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
+  /** 지금 화면 그림의 평균색 (선형). 화면 빛(`screenLight.ts`)의 색이다 */
+  readonly average: Color;
 }
 
 /** 화면에 띄울 미리 보기 (그림이나 영상). 없으면 빈 화면 */
@@ -151,6 +154,7 @@ export function createDeskMonitor(): DeskMonitor {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: roomLight,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
 

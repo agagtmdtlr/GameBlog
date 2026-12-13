@@ -23,8 +23,11 @@ import {
 export const DUSK = {
   /** 해가 비추는 방향 (월드, 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. */
   sunDirection: new Vector3(-0.78, 0.42, 0.46).normalize(),
-  /** 창빛의 색과 세기 (밤: 차고 옅은 가로등·달빛. 해 질 녘에는 [2.1, 0.78, 0.3]) */
-  sunColor: [0.34, 0.42, 0.62] as [number, number, number],
+  /**
+   * 창빛의 색과 세기 (밤: 차고 옅은 가로등·달빛. 해 질 녘에는 [2.1, 0.78, 0.3], 2026-12-12까지 [0.34, 0.42, 0.62]).
+   * 2026-12-13 사용자 요청으로 윤곽만 겨우 보일 만큼 줄였다. 주인공 빛은 모니터 화면 빛(`screenLight.ts`)이다.
+   */
+  sunColor: [0.068, 0.084, 0.124] as [number, number, number],
   /** 환경 맵을 넣기 전의 하늘·땅 반구 앰비언트 (어두운 남색 밤빛) */
   skyColor: [0.03, 0.045, 0.11] as [number, number, number],
   groundColor: [0.01, 0.014, 0.035] as [number, number, number],

@@ -18,6 +18,7 @@ import { DUSK } from './duskRoom';
 import { MAGAZINE } from './deskMagazine';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
+import { SCREEN_LIGHTS } from './screenLight';
 import { dropPile, type PileItem, type PileShape, type PileSupport } from './discPile';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { deskPlacement, type DeskPlacement } from './deskPlacement';
@@ -420,6 +421,7 @@ function pbr(options: {
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
     lightMask: windowLightMask(),
+    screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
 }

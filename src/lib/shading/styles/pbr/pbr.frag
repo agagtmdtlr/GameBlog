@@ -14,6 +14,8 @@
 // 알파 자르기(uAlphaTest 0보다 큼)는 바탕 그림의 알파가 그보다 작은 픽셀을 버린다 (잎, 천 가장자리).
 // 그림자(uHasShadow 1)는 빛 쪽에서 그린 깊이 그림(비교 샘플러)을 uShadowMatrix로 읽어 직사광을 가린다. 그림 밖은 가리지 않는다.
 // 둘레 빛 가림(uHasOcclusion 1)은 하늘 여러 방향에서 그린 깊이 그림 묶음으로 그 자리에 하늘이 얼마나 보이는지 구해 둘레 빛에 곱한다.
+// 화면 빛(uScreenLightCount 1 이상)은 모니터 화면처럼 스스로 빛나는 판을 앞쪽으로만 퍼지는 작은 면 광원으로 본다:
+// 판 가운데에서 오는 빛을 판 앞쪽 몫(cos)과 거리 감쇠 1 / (거리² + 크기²)로 줄인다. 그림자·빛 가림 그림은 받지 않는다.
 
 #include <shading/color>
 #include <shading/pbr>
@@ -59,6 +61,11 @@ uniform float uOcclusionViews;
 uniform float uHasOcclusion;
 uniform float uOcclusionBias;
 uniform float uOcclusionStrength;
+uniform float uScreenLightCount;
+uniform vec3 uScreenLightPos[PBR_SCREEN_LIGHTS];
+uniform vec3 uScreenLightNormal[PBR_SCREEN_LIGHTS];
+uniform vec3 uScreenLightColor[PBR_SCREEN_LIGHTS];
+uniform float uScreenLightSize;
 
 in vec3 vNormal;
 in vec3 vWorldPos;
@@ -68,6 +75,21 @@ in vec3 vLocalNormal;
 in vec2 vUv;
 
 out vec4 fragColor;
+
+// 화면 빛을 모두 더한 직사광 (위 설명). base를 검게 주면 반사만 남는다.
+vec3 pbrScreenLights(vec3 n, vec3 v, vec3 base, float metallic, float roughness) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < PBR_SCREEN_LIGHTS; i++) {
+    if (float(i) >= uScreenLightCount) break;
+    vec3 toLight = uScreenLightPos[i] - vWorldPos;
+    float d2 = dot(toLight, toLight);
+    vec3 l = toLight * inversesqrt(max(d2, 1e-6));
+    float facing = max(dot(-l, normalize(uScreenLightNormal[i])), 0.0);
+    vec3 color = uScreenLightColor[i] * facing / (d2 + uScreenLightSize * uScreenLightSize);
+    sum += pbrDirect(n, v, l, base, metallic, roughness, color);
+  }
+  return sum;
+}
 
 // 접선 공간 법선(mapN)을 화면 미분으로 만든 접선 틀로 돌린다 (Schüler의 cotangent frame). 고른 흐름에서 부른다.
 vec3 pbrPerturbNormal(vec3 n, vec3 pos, vec2 uv, vec3 mapN) {
@@ -165,6 +187,7 @@ void main() {
   }
   if (uHasShadow > 0.5) lightColor *= pbrShadow(vWorldPos, geometryNormal);
   vec3 direct = pbrDirect(n, v, l, base, metallic, roughness, lightColor);
+  if (uScreenLightCount > 0.0) direct += pbrScreenLights(n, v, base, metallic, roughness);
   vec3 diffuseLight = vec3(0.0);
   vec3 specularLight = vec3(0.0);
   vec3 ambient;
@@ -184,6 +207,7 @@ void main() {
   if (uOpacity < 1.0) {
     // 반사만 따로 구한다: 바탕색이 검으면 유전체는 반사(F0 4%)만 남는다.
     vec3 reflection = pbrDirect(n, v, l, vec3(0.0), 0.0, roughness, lightColor);
+    if (uScreenLightCount > 0.0) reflection += pbrScreenLights(n, v, vec3(0.0), 0.0, roughness);
     reflection += uEnvIntensity > 0.0
       ? pbrAmbientLit(n, v, vec3(0.0), 0.0, roughness, diffuseLight, specularLight)
       : pbrAmbient(n, v, uUp, vec3(0.0), 0.0, roughness, uSkyColor, uGroundColor);

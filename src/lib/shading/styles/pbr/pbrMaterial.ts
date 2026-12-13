@@ -35,6 +35,9 @@ export const PBR_DEFAULTS = {
 /** 둘레 빛 가림(`PbrOptions.occlusion`)이 받는 가장 많은 방향 수 (셰이더의 행렬 배열 길이) */
 export const PBR_OCCLUSION_VIEWS = 16;
 
+/** 화면 빛(`PbrOptions.screenLights`)의 가장 많은 수 (셰이더의 배열 길이) */
+export const PBR_SCREEN_LIGHTS = 2;
+
 export interface PbrOptions {
   /** 바탕색 (선형 RGB). `InstancedMesh`에 `instanceColor`가 있으면 그 색을 쓴다. */
   baseColor?: Vec3Input;
@@ -98,6 +101,8 @@ export interface PbrOptions {
   shadow?: PbrShadow;
   /** 둘레 빛 가림 (하늘 여러 방향의 깊이 그림 묶음으로 구한 하늘이 보이는 몫). 기본 없음 */
   occlusion?: PbrOcclusion;
+  /** 스스로 빛나는 화면이 앞을 비추는 빛 (모니터 화면 같은). 기본 없음 */
+  screenLights?: PbrScreenLights;
   side?: Side;
 }
 
@@ -133,6 +138,22 @@ export interface PbrOcclusion {
   readonly strength?: FloatInput;
 }
 
+/**
+ * 화면 빛 (`PbrOptions.screenLights`): 스스로 빛나는 판(모니터 화면)을 앞쪽으로만 퍼지는 작은 면 광원으로 본다.
+ * 배열은 길이 `PBR_SCREEN_LIGHTS`이고 앞 `count`개만 쓴다. 재질이 그 배열·객체를 함께 참조하므로 값을 고쳐 넣으면 바로 따른다.
+ */
+export interface PbrScreenLights {
+  readonly count: FloatInput;
+  /** 판 가운데 (월드) */
+  readonly positions: readonly Vector3[];
+  /** 판이 빛을 내는 앞쪽 (월드, 길이는 상관없다) */
+  readonly normals: readonly Vector3[];
+  /** 빛 색과 세기 (선형 RGB). 판 가운데에서 거리 1일 때 앞을 보는 면이 받는 세기다 */
+  readonly colors: readonly Vector3[];
+  /** 판 크기 (월드). 가까운 곳의 감쇠 1 / (거리² + 크기²)가 끝없이 커지지 않게 한다 */
+  readonly size: FloatInput;
+}
+
 const textureUniform = (x: Texture | SharedUniform<Texture | null> | null | undefined) => (x && 'value' in x ? x : { value: x ?? null });
 
 /** 직사광을 가리는 그림과 그 자리를 정하는 행렬 (`PbrOptions.lightMask`). 행렬은 그 객체를 함께 참조한다. */
@@ -154,7 +175,7 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
     vertexShader: PBR_VERTEX_SHADER,
     fragmentShader: PBR_FRAGMENT_SHADER,
     side: options.side ?? FrontSide,
-    defines: { PBR_OCCLUSION_VIEWS },
+    defines: { PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS },
     uniforms: {
       uBaseColor: vec3Uniform(options.baseColor ?? d.baseColor),
       uMetallic: floatUniform(options.metallic ?? d.metallic),
@@ -197,14 +218,19 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uHasOcclusion: { value: options.occlusion ? 1 : 0 },
       uOcclusionBias: floatUniform(options.occlusion?.bias ?? d.occlusionBias),
       uOcclusionStrength: floatUniform(options.occlusion?.strength ?? d.occlusionStrength),
+      uScreenLightCount: floatUniform(options.screenLights?.count ?? 0),
+      uScreenLightPos: { value: fixedLength(options.screenLights?.positions, () => new Vector3(), PBR_SCREEN_LIGHTS) },
+      uScreenLightNormal: { value: fixedLength(options.screenLights?.normals, () => new Vector3(0, 0, 1), PBR_SCREEN_LIGHTS) },
+      uScreenLightColor: { value: fixedLength(options.screenLights?.colors, () => new Vector3(), PBR_SCREEN_LIGHTS) },
+      uScreenLightSize: floatUniform(options.screenLights?.size ?? 1),
     },
   });
 }
 
-/** 셰이더의 배열 uniform은 길이가 늘 `PBR_OCCLUSION_VIEWS`라야 한다. 받은 배열이 그 길이면 그 배열을 함께 참조한다 */
-function fixedLength<T>(given: readonly T[] | undefined, fill: () => T): T[] {
-  if (given?.length === PBR_OCCLUSION_VIEWS) return given as T[];
-  return Array.from({ length: PBR_OCCLUSION_VIEWS }, (_, i) => given?.[i] ?? fill());
+/** 셰이더의 배열 uniform은 길이가 늘 정한 길이(`PBR_OCCLUSION_VIEWS` 등)라야 한다. 받은 배열이 그 길이면 그 배열을 함께 참조한다 */
+function fixedLength<T>(given: readonly T[] | undefined, fill: () => T, length = PBR_OCCLUSION_VIEWS): T[] {
+  if (given?.length === length) return given as T[];
+  return Array.from({ length }, (_, i) => given?.[i] ?? fill());
 }
 
 /** 재질 슬롯 하나 (편집기의 재질 바꾸기, 결정 C6): 프리셋의 보이는 값을 넣거나 처음 재질로 되돌린다 */
