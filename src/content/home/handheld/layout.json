@@ -37,6 +37,24 @@
       "transform": [-4.6269, -1.7467, 0, 1]
     },
     {
+      "id": "pencilCup",
+      "kind": "pencilCup",
+      "space": "desk",
+      "transform": [-6.45, -0.4, 0.3, 1]
+    },
+    {
+      "id": "pencil",
+      "kind": "pencil",
+      "space": "desk",
+      "transform": [-6.5, -2.45, 0.8, 1]
+    },
+    {
+      "id": "eraser",
+      "kind": "eraser",
+      "space": "desk",
+      "transform": [-6.55, -3.8, 0.6, 1]
+    },
+    {
       "id": "earphones",
       "kind": "earphones",
       "space": "desk",

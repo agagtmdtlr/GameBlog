@@ -27,6 +27,9 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   computer: 0x9a8fd8,
   chair: 0xd9785a,
   mug: 0xe8c040,
+  pencilCup: 0x5fb8a8,
+  pencil: 0xf0d060,
+  eraser: 0x7fa0e0,
   fan: 0x6ab0d0,
 };
 const REFERENCE_COLOR = 0xc9c9c9;

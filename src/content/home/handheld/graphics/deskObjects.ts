@@ -19,6 +19,7 @@ import { createDeskMouse, type DeskMouse } from './deskMouse';
 import { createDeskMug, type DeskMug } from './deskMug';
 import { placeOnDesk } from './deskPlacement';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
+import { createEraser, createLoosePencil, createPencilCup, type DeskStationery } from './deskStationery';
 import { ROOM } from './windowLight';
 
 /** 책상 소품 하나 (종류가 만드는 것) */
@@ -43,7 +44,10 @@ export type DeskObject =
   | { readonly kind: 'computer'; readonly prop: DeskComputer }
   | { readonly kind: 'chair'; readonly prop: DeskChair }
   | { readonly kind: 'mug'; readonly prop: DeskMug }
-  | { readonly kind: 'fan'; readonly prop: DeskFan };
+  | { readonly kind: 'fan'; readonly prop: DeskFan }
+  | { readonly kind: 'pencilCup'; readonly prop: DeskStationery }
+  | { readonly kind: 'pencil'; readonly prop: DeskStationery }
+  | { readonly kind: 'eraser'; readonly prop: DeskStationery };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -63,6 +67,9 @@ export interface DeskProps {
   chair: DeskChair;
   mug: DeskMug;
   fan: DeskFan;
+  pencilCup: DeskStationery;
+  pencil: DeskStationery;
+  eraser: DeskStationery;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -127,7 +134,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
-  // 머그 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
+  // 머그·필기도구는 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
   const placeMug = (object: DeskObject, spot: Spot) => {
     placeGroup(object, spot);
     const mat = matSpot();
@@ -152,6 +159,9 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
     mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeMug),
     fan: kind('fan', () => ({ kind: 'fan', prop: createDeskFan() }), placeOnFloor),
+    pencilCup: kind('pencilCup', () => ({ kind: 'pencilCup', prop: createPencilCup() }), placeMug),
+    pencil: kind('pencil', () => ({ kind: 'pencil', prop: createLoosePencil() }), placeMug),
+    eraser: kind('eraser', () => ({ kind: 'eraser', prop: createEraser() }), placeMug),
   };
 }
 
