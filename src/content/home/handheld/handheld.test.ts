@@ -210,6 +210,46 @@ describe('책상 밑 스탠드 선풍기', () => {
   });
 });
 
+describe('책상 위 스마트폰', () => {
+  it('케이스는 폭·길이·두께 안에 바닥이 책상에 닿고, 화면 유리는 케이스 윗면 바로 위 테두리 안에 0~1 uv로 깔린다', async () => {
+    const { PHONE, phoneCaseGeometry, phoneGlass, phoneGlassGeometry } = await import('./graphics/deskPhone');
+    const body = phoneCaseGeometry();
+    body.computeBoundingBox();
+    const box = body.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 5);
+    expect(box.max.z).toBeCloseTo(PHONE.thickness, 5);
+    expect(box.max.y).toBeCloseTo(PHONE.length / 2, 5);
+    expect(box.min.y).toBeCloseTo(-PHONE.length / 2, 5);
+    // 옆 단추만 케이스 옆면 밖으로 조금 나온다
+    expect(box.max.x).toBeGreaterThan(PHONE.width / 2);
+    expect(box.max.x).toBeLessThan(PHONE.width / 2 + 0.02);
+
+    const glass = phoneGlassGeometry();
+    glass.computeBoundingBox();
+    const size = phoneGlass();
+    expect(glass.boundingBox!.max.x).toBeCloseTo(size.width / 2, 5);
+    expect(glass.boundingBox!.max.y).toBeCloseTo(size.length / 2, 5);
+    expect(glass.boundingBox!.min.z).toBeGreaterThan(PHONE.thickness);
+    expect(glass.boundingBox!.max.z).toBeLessThan(PHONE.thickness + 0.01);
+    // 유리는 케이스 윗면(둥글린 가장자리 안쪽 평평한 곳) 안에 있다
+    expect(size.width).toBeLessThan(PHONE.width - PHONE.bevel * 2);
+    expect(size.length).toBeLessThan(PHONE.length - PHONE.bevel * 2);
+    const uv = glass.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      expect(uv.getX(i)).toBeGreaterThanOrEqual(-1e-6);
+      expect(uv.getX(i)).toBeLessThanOrEqual(1 + 1e-6);
+      expect(uv.getY(i)).toBeGreaterThanOrEqual(-1e-6);
+      expect(uv.getY(i)).toBeLessThanOrEqual(1 + 1e-6);
+    }
+  });
+
+  it('잠금 화면 글자는 24시간 HH:MM과 M월 D일 X요일이다', async () => {
+    const { lockText } = await import('./graphics/deskPhone');
+    expect(lockText(new Date(2026, 11, 13, 7, 5))).toEqual({ time: '07:05', date: '12월 13일 일요일' });
+    expect(lockText(new Date(2027, 0, 4, 23, 59))).toEqual({ time: '23:59', date: '1월 4일 월요일' });
+  });
+});
+
 describe('버튼·스피커 구멍', () => {
   const inside = (p: Point, poly: readonly Point[]) => {
     let hit = false;
@@ -291,7 +331,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'phone', 'speakerLeft', 'speakerRight'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

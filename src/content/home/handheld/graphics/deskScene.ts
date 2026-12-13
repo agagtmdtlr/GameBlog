@@ -94,6 +94,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 학생 회전의자 (2026-12-13 사용자 요청): 책상과 한 벌. 방 바닥(놓이는 곳 room)에 놓인 첫 소품이다.
   // - 스탠드 선풍기 (2026-12-13 사용자 요청): 책상 밑 왼쪽 뒤 구석(옆판과 뒤 가림판 사이). 날개·머리가 그리기 직전에 시각으로 돈다.
   // - 커피 머그잔 (2026-12-13 사용자 요청): 키보드 앞. 커피 위로 김이 오른다 (판 한 장, 고르기에는 걸리지 않는다).
+  // - 스마트폰 (2026-12-13 사용자 요청): 머그잔 옆에 화면이 보이게 눕혔다. 잠금 화면에 기기 시각·날짜가 나온다 (시계와 함께 읽는다).
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
   const boundsOf = createBounds();
@@ -178,8 +179,8 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
       followTuning(HOME_TUNING, 'objects', deskObjects, kinds, ({ id }) => {
         if (id === 'monitor') refreshBody();
         if (id === 'deskMat') {
-          // 장패드 위에 얹힌 키보드·머그를 다시 놓는다
-          for (const o of deskObjects) if (o.kind === 'keyboard' || o.kind === 'mug') kinds[o.kind].place(o.instance, o.spot);
+          // 장패드 위에 얹힌 키보드·머그·스마트폰을 다시 놓는다
+          for (const o of deskObjects) if (o.kind === 'keyboard' || o.kind === 'mug' || o.kind === 'phone') kinds[o.kind].place(o.instance, o.spot);
         }
         if (id === 'magazine' || id === 'handheld') prop('discs').place(spotOf('discs'), spotOf('magazine'), spotOf('handheld'));
       }),
