@@ -92,7 +92,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 스탠드 종이 달력 (2026-12-11 사용자 요청): 두 모니터 사이. 기기 날짜로 이번 달을 보이고 오늘에 체크 표시를 긋는다.
   // - 투명한 물컵 (2026-12-03 사용자 요청): 시계 곁. 전에는 시계 그룹 안에 고정이었고 2026-12-10부터 따로 옮긴다.
   // - 학생 회전의자 (2026-12-13 사용자 요청): 책상과 한 벌. 방 바닥(놓이는 곳 room)에 놓인 첫 소품이다.
-  // - 스탠드 선풍기 (2026-12-13 사용자 요청): 책상 밑 바닥, 의자 오른쪽. 날개·머리가 그리기 직전에 시각으로 돈다.
+  // - 스탠드 선풍기 (2026-12-13 사용자 요청): 책상 밑 왼쪽 뒤 구석(옆판과 뒤 가림판 사이). 날개·머리가 그리기 직전에 시각으로 돈다.
   // - 커피 머그잔 (2026-12-13 사용자 요청): 키보드 앞. 커피 위로 김이 오른다 (판 한 장, 고르기에는 걸리지 않는다).
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
