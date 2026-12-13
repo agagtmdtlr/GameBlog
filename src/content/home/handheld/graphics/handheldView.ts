@@ -376,7 +376,6 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   void deskScene.prop('discs').loaded.then(invalidate);
   void magazineProp.loaded.then(invalidate);
   void deskMat.loaded.then(invalidate);
-  void deskScene.prop('chair').loaded.then(invalidate);
   for (const each of monitors) void each.loaded.then(invalidate);
   const observer = new ResizeObserver(resize);
   observer.observe(container);
