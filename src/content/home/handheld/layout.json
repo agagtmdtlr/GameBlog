@@ -149,6 +149,12 @@
       "kind": "heroPoster",
       "space": "wall",
       "transform": [5.2, 7.6, 0.025, 1]
+    },
+    {
+      "id": "worldMap",
+      "kind": "worldMap",
+      "space": "windowWall",
+      "transform": [-7.95, -2.2, 0.015, 0.9]
     }
   ]
 }
