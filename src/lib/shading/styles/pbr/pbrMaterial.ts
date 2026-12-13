@@ -30,6 +30,9 @@ export const PBR_DEFAULTS = {
   shadowNormalBias: 0.02,
   occlusionBias: 0.05,
   occlusionStrength: 1,
+  sheen: [0, 0, 0] as const,
+  sheenRoughness: 0.5,
+  translucency: [0, 0, 0] as const,
 };
 
 /** 둘레 빛 가림(`PbrOptions.occlusion`)이 받는 가장 많은 방향 수 (셰이더의 행렬 배열 길이) */
@@ -103,6 +106,18 @@ export interface PbrOptions {
   occlusion?: PbrOcclusion;
   /** 스스로 빛나는 화면이 앞을 비추는 빛 (모니터 화면 같은). 기본 없음 */
   screenLights?: PbrScreenLights;
+  /**
+   * 천의 보풀 광택 색과 세기 (선형 RGB, Charlie 분포). 면·벨벳처럼 윤곽 쪽이 부옇게 밝아진다.
+   * 직사광·화면 빛·둘레 빛(어림값)에 더한다. 기본 0(없음)
+   */
+  sheen?: Vec3Input;
+  /** 보풀 광택이 퍼지는 정도 (0 좁은 띠 ~ 1 넓게). 기본 0.5 */
+  sheenRoughness?: FloatInput;
+  /**
+   * 얇은 천·종이의 비침 (선형 RGB, 0 ~ 1 둘레). 뒤에서 든 직사광이 바탕색 × 이 값 × 뒤에서 든 몫(-N·L)만큼 앞으로 배어 나온다.
+   * 직사광의 빛 가림 그림·그림자를 그대로 받는다. 양면(`DoubleSide`) 판에 쓴다. 기본 0(없음)
+   */
+  translucency?: Vec3Input;
   side?: Side;
 }
 
@@ -223,6 +238,9 @@ export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
       uScreenLightNormal: { value: fixedLength(options.screenLights?.normals, () => new Vector3(0, 0, 1), PBR_SCREEN_LIGHTS) },
       uScreenLightColor: { value: fixedLength(options.screenLights?.colors, () => new Vector3(), PBR_SCREEN_LIGHTS) },
       uScreenLightSize: floatUniform(options.screenLights?.size ?? 1),
+      uSheen: vec3Uniform(options.sheen ?? d.sheen),
+      uSheenRoughness: floatUniform(options.sheenRoughness ?? d.sheenRoughness),
+      uTranslucency: vec3Uniform(options.translucency ?? d.translucency),
     },
   });
 }

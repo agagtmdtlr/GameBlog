@@ -68,7 +68,7 @@ export const DESK_EDGES = {
 // ---- 표면 그림 ----
 
 /** 되풀이해도 이음매가 없는 값 노이즈 (격자 주기 가로 `px`, 세로 `py`. 그림 한 장에 넣는 배율과 같게 준다) */
-function tileNoise(seed: number, px: number, py: number) {
+export function tileNoise(seed: number, px: number, py: number) {
   const hash = (x: number, y: number) => {
     const ix = ((x % px) + px) % px;
     const iy = ((y % py) + py) % py;
@@ -90,14 +90,14 @@ function tileNoise(seed: number, px: number, py: number) {
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (e0: number, e1: number, x: number) => {
+export const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
 
 export type Rgb = readonly [number, number, number];
 
-function paintCanvas(size: number, pixel: (u: number, v: number) => Rgb): HTMLCanvasElement {
+export function paintCanvas(size: number, pixel: (u: number, v: number) => Rgb): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
