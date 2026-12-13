@@ -11,6 +11,7 @@ import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
 import { ROOM } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
+import { CEILING_LIGHT_AREA } from './ceilingLight';
 import { createHandheldScreenPasses } from './screenPasses';
 import { createTitleMask } from './titleMask';
 import { createTitleCardImage } from './titleCardImage';
@@ -118,8 +119,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const speakers = deskScene.deskObjects.flatMap((o) => (o.instance.kind === 'speaker' || o.instance.kind === 'radio' ? [o.instance.prop] : []));
   // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
   // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
+  // 천장 등 (`ceilingLight.ts`, 2026-12-13 사용자 요청)도 모니터 다음 자리에 아래를 보는 판 광원으로 넣는다. 세기·색은 튜닝 `ceilingLight`이고,
+  // 유리 갓은 같은 빛을 갓 넓이로 나눈 밝기로 빛난다. 세기가 0이면 자리를 비운다.
+  const ceiling = deskScene.ceilingLight;
   const placeScreenLights = () => {
-    const lit = monitors.slice(0, SCREEN_LIGHTS.positions.length);
+    const lit = monitors.slice(0, SCREEN_LIGHTS.positions.length - 1);
     lit.forEach((each, i) => {
       each.group.updateWorldMatrix(true, false);
       SCREEN_LIGHTS.positions[i].copy(each.screenCenter).applyMatrix4(each.group.matrixWorld);
@@ -127,7 +131,20 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       const { r, g, b } = each.screen.average;
       SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(TUNED.screenLight.intensity);
     });
-    SCREEN_LIGHTS.count.value = lit.length;
+    const lamp = TUNED.ceilingLight;
+    const [r, g, b] = lamp.color;
+    ceiling.glow.set(r, g, b).multiplyScalar(lamp.intensity / CEILING_LIGHT_AREA);
+    if (lamp.intensity <= 0) {
+      SCREEN_LIGHTS.count.value = lit.length;
+      return;
+    }
+    const i = lit.length;
+    const parent = ceiling.group.parent ?? table;
+    parent.updateWorldMatrix(true, false);
+    SCREEN_LIGHTS.positions[i].copy(ceiling.center).applyMatrix4(parent.matrixWorld);
+    SCREEN_LIGHTS.normals[i].set(0, 0, -1).transformDirection(parent.matrixWorld);
+    SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(lamp.intensity);
+    SCREEN_LIGHTS.count.value = i + 1;
   };
   placeScreenLights();
 

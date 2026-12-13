@@ -40,8 +40,8 @@ export const PBR_DEFAULTS = {
 /** 둘레 빛 가림(`PbrOptions.occlusion`)이 받는 가장 많은 방향 수 (셰이더의 행렬 배열 길이) */
 export const PBR_OCCLUSION_VIEWS = 16;
 
-/** 화면 빛(`PbrOptions.screenLights`)의 가장 많은 수 (셰이더의 배열 길이) */
-export const PBR_SCREEN_LIGHTS = 2;
+/** 화면 빛(`PbrOptions.screenLights`)의 가장 많은 수 (셰이더의 배열 길이). 메인 페이지는 모니터 둘과 천장 등 하나를 넣는다 */
+export const PBR_SCREEN_LIGHTS = 3;
 
 export interface PbrOptions {
   /** 바탕색 (선형 RGB). `InstancedMesh`에 `instanceColor`가 있으면 그 색을 쓴다. */
