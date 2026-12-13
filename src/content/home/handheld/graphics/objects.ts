@@ -40,6 +40,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   gamepad: 0xc65a43,
   radio: 0xc2703a,
   plant: 0x6fbf5a,
+  cassettes: 0xd8734a,
   catStand: 0xe9a15c,
 };
 const REFERENCE_COLOR = 0xc9c9c9;

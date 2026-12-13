@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'catStand' | 'plant';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'catStand' | 'plant' | 'cassettes';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -148,6 +148,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   plant: deskKind({
     label: '라디오 위 화분',
     help: '나무 라디오 윗면에 올린 작은 테라코타 화분과 동전 같은 둥근 잎의 필레아. 책상 판 자리를 다섯째 값(라디오 높이 × 라디오 크기)만큼 들어 올려 놓았으므로 라디오를 옮기면 함께 옮긴다',
+  }),
+  cassettes: deskKind({
+    label: '라디오 위 카세트테이프',
+    help: '라디오 윗면 화분 옆에 비뚤게 쌓은 카세트테이프 셋 (케이스에 든 둘과 맨 위 알맹이 하나, 높이 약 4.6cm). 돌림 약 −1.57이면 케이스 등의 손글씨 제목이 방 쪽을 본다. 화분처럼 다섯째 값만큼 들어 올려 놓았으므로 라디오를 옮기면 함께 옮긴다',
   }),
 };
 

@@ -613,6 +613,89 @@ describe('라디오 위 작은 화분', () => {
   });
 });
 
+describe('라디오 위 카세트테이프 더미', () => {
+  it('셋이 겹치지 않고 차례로 쌓이며, 바닥은 z 0에 닿고 작다', async () => {
+    const { CASSETTES, cassettesGeometry, stackBases, stackHeight } = await import('./graphics/deskCassettes');
+    const geometry = cassettesGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.z).toBeCloseTo(0, 6);
+    expect(box.max.z).toBeCloseTo(stackHeight(), 6);
+    // 높이 약 4.6cm (월드 1 = 9cm), 두 손바닥 안
+    expect(stackHeight()).toBeLessThan(0.6);
+    const bases = stackBases();
+    CASSETTES.stack.forEach((item, i) => {
+      if (i > 0) expect(bases[i]).toBeCloseTo(bases[i - 1] + CASSETTES[CASSETTES.stack[i - 1].kind].height, 6);
+      // 알맹이 테이프는 케이스보다 작고 맨 위에만 얹힌다
+      if (item.kind === 'tape') expect(i).toBe(CASSETTES.stack.length - 1);
+    });
+    expect(CASSETTES.tape.length).toBeLessThan(CASSETTES.box.length);
+    expect(CASSETTES.tape.width).toBeLessThan(CASSETTES.box.width);
+    // 삼각형 100개 안 (상자 셋, 메시 하나)
+    expect(geometry.attributes.position.count / 3).toBeLessThan(100);
+    geometry.dispose();
+  });
+
+  it('배치 파일 자리에서 라디오 윗면 평평한 곳 안에 있고, 화분 잎·줄기와 닿지 않는다', async () => {
+    const { RADIO } = await import('./graphics/deskRadio');
+    const { plantGeometry } = await import('./graphics/deskPlant');
+    const { CASSETTES, stackBases, stackCorners } = await import('./graphics/deskCassettes');
+    const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+    const [rx, ry, rturn, rscale, rlift = 0] = spotOf('radio');
+    const [cx, cy, cturn, cscale, clift = 0] = spotOf('cassettes');
+    const [px, py, pturn, pscale, plift = 0] = spotOf('plant');
+    expect(cscale).toBe(1);
+    expect(clift).toBeCloseTo(rlift + RADIO.height * rscale, 2);
+    const toDesk = (p: { x: number; y: number }) => ({ x: cx + Math.cos(cturn) * p.x - Math.sin(cturn) * p.y, y: cy + Math.sin(cturn) * p.x + Math.cos(cturn) * p.y });
+    // 귀퉁이마다 라디오 제 좌표 (원점은 몸통 바닥 앞 가장자리 가운데, y는 뒤)에서 둥근 모서리 안쪽 평평한 윗면 안
+    for (const corners of stackCorners()) {
+      for (const corner of corners) {
+        const d = toDesk(corner);
+        const dx = (d.x - rx) / rscale;
+        const dy = (d.y - ry) / rscale;
+        const lx = Math.cos(rturn) * dx + Math.sin(rturn) * dy;
+        const ly = -Math.sin(rturn) * dx + Math.cos(rturn) * dy;
+        expect(Math.abs(lx)).toBeLessThan(RADIO.width / 2 - RADIO.radius);
+        expect(ly).toBeGreaterThan(RADIO.radius);
+        expect(ly).toBeLessThan(RADIO.depth - RADIO.radius);
+      }
+    }
+    // 화분 지오메트리의 모든 점이 쌓인 상자들에서 약 4mm 넘게 떨어져 있다
+    const bases = stackBases();
+    const plant = plantGeometry();
+    const position = plant.attributes.position;
+    let clearance = Infinity;
+    for (let i = 0; i < position.count; i++) {
+      const [x0, y0, z0] = [position.getX(i) * pscale, position.getY(i) * pscale, position.getZ(i) * pscale];
+      const wx = px + Math.cos(pturn) * x0 - Math.sin(pturn) * y0 - cx;
+      const wy = py + Math.sin(pturn) * x0 + Math.cos(pturn) * y0 - cy;
+      const z = plift + z0 - clift;
+      const sx = Math.cos(cturn) * wx + Math.sin(cturn) * wy;
+      const sy = -Math.sin(cturn) * wx + Math.cos(cturn) * wy;
+      CASSETTES.stack.forEach((item, k) => {
+        const size = CASSETTES[item.kind];
+        const qx = sx - item.x;
+        const qy = sy - item.y;
+        const ix = Math.cos(item.turn) * qx + Math.sin(item.turn) * qy;
+        const iy = -Math.sin(item.turn) * qx + Math.cos(item.turn) * qy;
+        const ex = Math.max(Math.abs(ix) - size.length / 2, 0);
+        const ey = Math.max(Math.abs(iy) - size.width / 2, 0);
+        const ez = Math.max(bases[k] - z, z - bases[k] - size.height, 0);
+        clearance = Math.min(clearance, Math.hypot(ex, ey, ez));
+      });
+    }
+    plant.dispose();
+    expect(clearance).toBeGreaterThan(0.04);
+  });
+
+  it('케이스 등이 방 쪽(책상 +x)을 본다', async () => {
+    const spot = DESK_LAYOUT.objects.find((o) => o.id === 'cassettes')!.spot;
+    // 그룹 +y(케이스 등)를 책상으로 돌리면 +x 쪽이다
+    const turn = spot[2];
+    expect(-Math.sin(turn)).toBeGreaterThan(0.95);
+  });
+});
+
 describe('책상 밑 바닥 선풍기', () => {
   it('날개는 철망 테와 앞뒤 철망 사이에서 돌고, 선풍기는 책상 상판 밑에 들어간다', async () => {
     const { FAN, guardBack, guardFront, rotorGeometry } = await import('./graphics/deskFan');
@@ -1030,7 +1113,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'catStand'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'catStand'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
