@@ -112,6 +112,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 스마트폰 (2026-12-13 사용자 요청): 머그잔 옆에 화면이 보이게 눕혔다. 잠금 화면에 기기 시각·날짜가 나온다 (시계와 함께 읽는다).
   // - 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤 벽에 반지의 제왕·슈퍼맨): 뒤 벽(놓이는 곳 wall)에 붙인 팬아트. 실제 포스터 그림은 쓰지 않는다.
   // - 필기도구 (2026-12-13 사용자 요청): 창가 왼쪽 빈자리에 연필꽂이(연필·펜을 꽂음), 눕혀 둔 연필, 지우개. 팔레트 재질 하나라 소품마다 그리기 하나.
+  // - 포켓 다이어리 (2026-12-13 사용자 요청): 라디오 앞 오른쪽, 책상 앞 끝에 조금 걸친 자줏빛 양장 다이어리. 연필·지우개는 그 표지 위에 놓인다.
   // - 세계 지도 포스터 (2026-12-13 사용자 요청): 창문 아래 벽, 책상 앞쪽에 테이프로 붙였다. 창 벽(놓이는 곳 windowWall)에 놓인 첫 소품이다.
   // - 모니터 스티커·포스트잇 (2026-12-13 사용자 요청): 두 모니터 겉면에 지어낸 캐릭터·카피·로고 스티커, 메인 모니터 앞 테두리에 가짜 값을 적은 포스트잇 넷. 모니터마다 그리기 하나.
   // - 벽걸이 에어컨 (2026-12-13 사용자 요청, 사진 참고): 모니터 뒤 벽 위, 영화 포스터 위쪽(놓이는 곳 wall). 메인 카메라에서는 화면 맨 위에 아랫부분만 보인다.
@@ -125,6 +126,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     handheldSpot: () => spotOf('handheld'),
     magazineSpot: () => spotOf('magazine'),
     matSpot: () => spotOf('deskMat'),
+    diarySpot: () => spotOf('diary'),
     bounds: (object) => boundsOf(object)(),
   });
   deskObjects.push(...spawnLayout<DeskObject>(DESK_LAYOUT, kinds, TUNED.objects));
@@ -223,13 +225,20 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
           // 장패드 위에 얹힐 수 있는 키보드·머그·스마트폰·필기도구를 다시 놓는다
           for (const o of deskObjects) if (ON_MAT_KINDS.has(o.instance.kind)) kinds[o.instance.kind].place(o.instance, o.spot);
         }
+        if (id === 'diary') {
+          // 표지 위에 얹힐 수 있는 연필·지우개를 다시 놓는다
+          for (const o of deskObjects) if (ON_DIARY_KINDS.has(o.instance.kind)) kinds[o.instance.kind].place(o.instance, o.spot);
+        }
         if (id === 'magazine' || id === 'handheld') prop('discs').place(spotOf('discs'), spotOf('magazine'), spotOf('handheld'));
       }),
   };
 }
 
 /** 장패드 위에 놓이면 두께만큼 들리는 종류: 장패드를 옮기면 다시 놓는다 */
-const ON_MAT_KINDS: ReadonlySet<DeskObject['kind']> = new Set(['keyboard', 'mug', 'phone', 'pencilCup', 'pencil', 'eraser', 'powerStrip', 'gamepad', 'stickyPads']);
+const ON_MAT_KINDS: ReadonlySet<DeskObject['kind']> = new Set(['keyboard', 'mug', 'phone', 'pencilCup', 'pencil', 'eraser', 'powerStrip', 'gamepad', 'stickyPads', 'diary']);
+
+/** 다이어리 표지 위에 놓이면 표지 윗면 높이로 들리는 종류: 다이어리를 옮기면 다시 놓는다 */
+const ON_DIARY_KINDS: ReadonlySet<DeskObject['kind']> = new Set(['pencil', 'eraser']);
 
 /**
  * 편집기 고르기 상자. 상자는 오브젝트 제 방향(크기는 뺀 자리·회전) 좌표로 잰다. 월드 축이나 판 축 상자는 기운 판·돌린 소품 때문에 부풀어 몸에 붙지 않는다.

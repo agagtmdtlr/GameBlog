@@ -1505,7 +1505,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesCase', 'businessCard', 'stickyPads', 'robot', 'webcam'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesCase', 'businessCard', 'stickyPads', 'diary', 'robot', 'webcam'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

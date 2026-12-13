@@ -40,7 +40,7 @@
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
 | `handheld/graphics/deskRoom.ts`, `outsideView.ts`, `deskWindow.ts`, `deskCurtain.ts`, `curtainCloth.ts`, `curtainWeave.ts`, `duskRoom.ts`, `windowLight.ts`, `screenLight.ts`, `ceilingLight.ts`, `sunShadow.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락, 커튼 천 시뮬레이션, 커튼 면 결, 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림, 모니터 화면 빛, 천장 등([ceilingLight.md](home/ceilingLight.md)), 그림자 깊이 그림, 먼지, 스크린 패스 |
-| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md)) |
+| 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md)) |
 
 ## 콘텐츠 목록 (`contents.json`)
 

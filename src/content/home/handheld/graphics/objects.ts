@@ -44,6 +44,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   cassettesCase: 0x7a4fb0,
   businessCard: 0xf38a4c,
   stickyPads: 0xf2d64b,
+  diary: 0x9a4a68,
   robot: 0xc8473b,
   webcam: 0xd8344a,
 };

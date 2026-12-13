@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'robot' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard' | 'stickyPads' | 'diary';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -99,11 +99,11 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   pencil: deskKind({
     label: '연필',
-    help: '책상에 눕혀 둔 쓰던 노란 연필. 돌림 0이면 촉이 오른쪽이다. 장패드 위에 있으면 두께만큼 들려 놓인다',
+    help: '책상에 눕혀 둔 쓰던 노란 연필. 돌림 0이면 촉이 오른쪽이다. 다이어리 표지 위에 있으면 표지 윗면에, 장패드 위에 있으면 두께만큼 들려 놓인다',
   }),
   eraser: deskKind({
     label: '지우개',
-    help: '파란 종이 띠를 두른 흰 지우개. 장패드 위에 있으면 두께만큼 들려 놓인다',
+    help: '파란 종이 띠를 두른 흰 지우개. 다이어리 표지 위에 있으면 표지 윗면에, 장패드 위에 있으면 두께만큼 들려 놓인다',
   }),
   powerStrip: deskKind({
     label: '멀티탭·충전기',
@@ -168,6 +168,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   stickyPads: deskKind({
     label: '포스트잇 더미',
     help: '게임기와 명함꽂이 사이 책상 앞쪽에 비뚤게 쌓은 포스트잇 묶음 셋 (노랑·분홍 7.6cm, 맨 위 초록 5.1cm, 높이 약 2.9cm). 맨 위 초록 장에 지어낸 낙서가 있다. 바닥 가운데가 장패드 위면 장패드 윗면에 놓인다',
+  }),
+  diary: deskKind({
+    label: '다이어리',
+    help: '라디오 앞 오른쪽의 자줏빛 천 양장 포켓 다이어리 (약 9 × 12.6 × 1.5cm, 금박 노을 무늬, 검은 고무줄, 겨자색 가름끈). 돌림 0이면 책등이 왼쪽이다. 연필·지우개가 표지 위에 있으면 함께 들린다. 가름끈은 책상 앞 끝 밖으로 늘어지게 앞 끝에 조금 걸쳐 둔다',
   }),
 };
 
