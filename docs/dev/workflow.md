@@ -2,7 +2,7 @@
 
 로컬 세션이 작업 브랜치·워크트리에서 일하고 랜딩 에이전트가 main에 하나씩 반영하는 도구(`npm run task:*`)와 그 결정 M.
 
-- **기준:** main `e391414` (2026-12-11)
+- **기준:** main `2cc96b7` (2026-12-13)
 - **규칙:** [CLAUDE.md](../../CLAUDE.md) "작업 흐름", [rules.md](../rules.md)의 "리소스"
 
 여러 세션이 한 저장소에서 동시에 일한다. main에서 직접 작업하지 않고, 세션마다 브랜치·워크트리를 따로 쓴다. main 반영은 랜딩 에이전트가 잠금 안에서 하나씩 한다: rebase → check → 병합·push. push하면 끝이다 (M19). 상주 프로세스는 없다 (M1). 훅은 이 길 밖으로 나가는 것을 막는다. 클라우드 세션은 이 도구 대신 PR로 반영한다 ([cloud.md](cloud.md), M20).
@@ -41,7 +41,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | 명령 | 하는 일 |
 |---|---|
 | start | `git fetch origin` → 잠금을 잠깐 잡고 원래 폴더 main을 `origin/main`으로 빨리 감기(푸시 안 한 커밋이 있거나 갈라졌으면 멈춤) → 남은 워크트리 치우기 → `git worktree add <-wt>/<주제> -b <브랜치> main` → `node_modules` 정션 → 작업 목록 등록. 최근 배포가 실패면 알린다 |
-| sync | 커밋 안 한 변경이 있으면 멈춤 → fetch → 최신 main(원래 폴더 main이 뒤처졌으면 `origin/main`)을 브랜치로 병합. 부딪히면 그대로 두고 파일을 알리며 `conflicts.log`에 적는다 → 정션 맞추기(M14) → 진행 중인 다른 브랜치와 `merge-tree`로 미리 합쳐 부딪힐 파일을 알린다(막지 않는다) |
+| sync | 커밋 안 한 변경이 있으면 멈춤 → fetch → 최신 main(원래 폴더 main이 뒤처졌으면 `origin/main`)을 브랜치로 병합(에이전트가 rebase 전에 접는다, M26). 부딪히면 그대로 두고 파일을 알리며 `conflicts.log`에 적는다 → 정션 맞추기(M14) → 진행 중인 다른 브랜치와 `merge-tree`로 미리 합쳐 부딪힐 파일을 알린다(막지 않는다) |
 | status | 남은 워크트리 치우기 → 작업마다 상태(`check 전`·`check 통과`·`check 뒤 커밋 있음`·`폴더 없음`), 대기열, 에이전트 단계, 최근 결과 5개, 최근 배포, 자리, 남은 폴더·워크트리와 까닭 |
 | drop | 커밋 안 한 변경이 있으면 멈춤(`--force`면 버림) → "정리" |
 
@@ -66,6 +66,8 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | `tools/git/` (+함께 쓰는 코드·`docs/`) | `test:only gitflow shared` |
 | 여러 콘텐츠, `tools/git/`와 콘텐츠, 테스트 설정(`vite.config.ts`, `tools/test/`, `package(-lock).json`, `tsconfig*.json`) | `npm test` |
 
+리소스 목록 `assets/manifest.json`은 범위를 넓히지 않는다 (자리 `assets`, M26). 리소스를 확정한 콘텐츠 브랜치는 그 콘텐츠만 돌리고, 목록만 바꿨으면 `shared`다. 목록을 읽는 검사는 `test:only`가 늘 함께 돌리는 `repo`(초안·공개 주소)와 홈의 미리 보기 이름 검사이고, 코드의 `assetUrl(이름)`은 목록에서 뽑은 타입이라 빌드의 `tsc`가 본다. 확정은 이름을 더하거나 파일만 바꾸고 지우지 않는다.
+
 `gitflow`(`tools/git/**/*.test.mjs`)는 git을 많이 돌려 느려(수십 초~2분) `shared`에서 뺐다. 에이전트는 이것을 돌릴 때만 `-- --no-file-parallelism`을 붙인다 (M16).
 
 ## 랜딩 에이전트
@@ -80,9 +82,10 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 
 1. **따라잡기:** fetch. 기준은 받아 둔 origin/main이다 (`landingBase`, M23). 원래 폴더 main은 맞춰 보기만 하고(`syncMainFolder`), 사용자의 반영 안 한 값 파일과 겹치는 등으로 안 되면 알리고 그대로 둔다. 이미 main에 든 브랜치면 `already`. 한 시도 안의 check·병합은 이 fetch를 다시 쓴다 (`FETCH_REUSE_MS`).
 2. **rebase:** 그 브랜치 **워크트리에서** `git rebase --empty=drop <origin/main>` (M17). 넣은 뒤 세션은 그 워크트리를 고치지 않는다.
+   - 브랜치에 `task:sync`의 병합 커밋이 있으면 먼저 마지막으로 합친 main(merge-base) 위의 커밋 하나로 접는다 (`linearizeSyncs`, M26). 트리는 같고, 메시지는 병합 아닌 커밋들의 것을 차례로 잇는다. 그래야 sync에서 푼 충돌이 되살아나지 않는다. rebase를 되돌릴 때는 원래 커밋들로 돌려놓는다.
    - 부딪힌 파일이 모두 `.md`이고 충돌 덩이마다 공통 조상 쪽이 비었으면(양쪽이 같은 자리에 줄을 덧붙이기만 함) `git merge-file --union`으로 main 쪽 다음 브랜치 쪽 차례로 둘 다 살려 풀고 이어 간다.
    - 그 밖이면 `rebase --abort`로 브랜치를 그대로 두고, 파일마다 양쪽에서 그 파일을 바꾼 커밋 요약을 결과에 남긴다 (`conflict`).
-3. **check:** `checkTask({ serial: true, reuse: true })`. 같은 `HEAD`·main으로 통과한 기록이 있으면 그것을 쓴다 (M16). rebase 전 HEAD로 통과한 기록(미리 check)이 있고 그사이 main이 이 브랜치와 닿지 않는 곳만 바꿨으면(`checkCarries`) 기록을 새 HEAD·main으로 옮겨 적고 테스트를 다시 돌리지 않는다 (`carryCheck`, M24). 닿는 곳: 같은 콘텐츠 폴더·둘 다 문서, main 쪽 함께 쓰는 코드·테스트 설정, 브랜치 쪽 함께 쓰는 코드(main이 문서 말고 바꿨을 때), main 쪽 병합 대기열 도구(브랜치가 gitflow·shared·전체를 돌릴 때). 덧붙이기 문서를 자동으로 풀었으면 옮기지 않는다. 실패하면 `check-failed`, push하지 않는다.
+3. **check:** `checkTask({ serial: true, reuse: true })`. 같은 `HEAD`·main으로 통과한 기록이 있으면 그것을 쓴다 (M16). rebase 전 HEAD로 통과한 기록(미리 check)이 있고 그사이 main이 이 브랜치와 닿지 않는 곳만 바꿨으면(`checkCarries`) 기록을 새 HEAD·main으로 옮겨 적고 테스트를 다시 돌리지 않는다 (`carryCheck`, M24). 닿는 곳: 같은 콘텐츠 폴더·둘 다 문서, main 쪽 함께 쓰는 코드·테스트 설정, 브랜치 쪽 함께 쓰는 코드(main이 문서 말고 바꿨을 때), main 쪽 병합 대기열 도구(브랜치가 gitflow·shared·전체를 돌릴 때). 리소스 목록은 양쪽이 다 바꿨을 때만 닿는다 (M26). 덧붙이기 문서를 자동으로 풀었으면 옮기지 않는다. 실패하면 `check-failed`, push하지 않는다.
 4. **병합·push:** `mergeAndPush`. check 기록이 지금 `HEAD`·origin/main의 것인지 보고, `merge-tree --write-tree`로 병합 트리를 만들어 `commit-tree`로 두 부모 병합 커밋을 짓고(M2) `git push origin <커밋>:main`. **원래 폴더의 작업 파일·색인·main은 쓰지 않는다** (M23). push한 뒤 원래 폴더 main을 맞춰 본다. 원격이 없는 저장소만 원래 폴더 main을 빨리 감는다.
 5. **main이 움직였을 때 (M21):** check한 main 뒤로 main이 움직였거나(클라우드 PR이 GitHub에서 병합됨) push하는 사이 원격 main이 움직여 거절되면(`MainMovedError`) 1부터 다시 한다. 처음 것까지 `MAIN_MOVED_TRIES`(3)번이고, 그래도 움직이면 `blocked`("조금 뒤 다시 enqueue"). 결과의 `retries`가 다시 한 횟수다.
 
@@ -90,7 +93,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 |---|---|---|
 | `landed` | push까지 끝남 | 보고 (배포는 기다리지 않는다) |
 | `already` | 이미 main에 있음 | 없음 (`landed`로 돌려준다) |
-| `conflict` | rebase 충돌, 브랜치 그대로 | 양쪽 요약을 읽고 `task:sync`로 두 의도를 살려 풀고 커밋한 뒤 다시 넣기 |
+| `conflict` | rebase 충돌, 브랜치 그대로 | 양쪽 요약을 읽고 `task:sync`로 두 의도를 살려 풀고 커밋한 뒤 다시 넣기 (손으로 접지 않아도 된다, M26) |
 | `check-failed` | 테스트·빌드·리소스·기록 실패 | 고쳐 커밋하고 다시. 확정 안 한 리소스면 사용자에게 묻기 |
 | `blocked` | 워크트리 없음·커밋 안 한 변경·원래 폴더 문제, main이 세 번 내리 움직임 등 | "사용자에게 알린다"면 알리기. main이 움직여서면 조금 뒤 다시 넣기. 미리 보기 서버 때문에 정리가 미뤄지면 `preview_stop` 뒤 다시 |
 | `error` | 예상 못 한 예외 | 사용자에게 알리기 |
@@ -145,6 +148,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M25 | 랜딩마다 단계별 기록(대기, 미리 check, fetch·sync·rebase·check·merge·push의 걸린 시간과 한 일, 결과)을 `logs/landing/<YYYY-MM>.jsonl`로 형상에 쌓는다. 따로 커밋하지 않고 다음 랜딩의 병합 커밋에 싣는다 ([internals.md](workflow/internals.md) "랜딩 기록". 2026-12-12 사용자 요청: 랜딩 최적화를 위해 먼저 단계별 자료를 모으고 형상에 포함한다) |
 | M24 | check는 enqueue하는 세션이 잠금 밖에서 미리 돌리고, 에이전트는 그 기록을 rebase 뒤로 이어 써 잠금 안에서는 rebase·병합·push만 한다. 그사이 main이 브랜치와 닿는 곳을 바꿨으면 다시 돌린다. 놓치는 것은 배포 워크플로의 전체 테스트가 막는다 (2026-12-12 사용자 요청 "랜딩 큐가 10배쯤 빨라지면": 에이전트가 브랜치마다 잠금을 쥔 채 테스트를 다시 돌려 뒤 차례가 그만큼 기다렸다. 잠금 안 시간이 check 시간(1~5분)에서 10~20초로 준다) |
 | M23 | 랜딩의 기준은 origin/main이고, 병합 커밋은 원래 폴더 밖에서(`merge-tree`·`commit-tree`) 만들어 push한다. 원래 폴더 main은 맞춰 보기만 하고 안 되면 뒤처진 채 둔다. 훅은 받아 온 origin/main으로 빨리 감기(`git pull`)를 누구에게나 둔다. 랜딩마다 단계별 걸린 시간을 `land.log`에 남긴다 (2026-12-12. 훅이 빨리 감기를 막으면 git이 작업 파일·색인을 이미 바꾼 뒤라 main만 옛 커밋에 남는 반쪽 상태가 생겼고, 원래 폴더의 사용자 변경이 다른 세션의 랜딩을 막았다) |
+| M26 | 리소스 목록 `assets/manifest.json`은 자리 `assets`로 따로 보고 테스트 범위를 넓히지 않는다(`repo`·`tsc`가 본다). 에이전트는 `task:sync`의 병합 커밋이 든 브랜치를 merge-base 위 커밋 하나로 접은 뒤 rebase한다. sync는 병합 그대로 둔다(충돌을 한 번에 푼다) (2026-12-13. 리소스를 더한 홈 브랜치가 `npm test`로 미리 check만 614초 걸렸고, sync에서 푼 충돌이 rebase에서 `conflict`로 되살아나 feature/lofi-music이 두 번 멈췄다. 그동안 세션들이 손으로 `reset --soft`해 접었다) |
 M20(클라우드 세션 PR)은 [cloud.md](cloud.md)에 있다.
 
 ## 남은 일
