@@ -1,17 +1,18 @@
 # 작업 흐름: 브랜치와 병합 대기열
 
-로컬 세션이 작업 브랜치·워크트리에서 일하고 랜딩 에이전트가 main에 하나씩 반영하는 도구(`npm run task:*`)와 그 결정 M.
+로컬 세션이 작업 브랜치·워크트리에서 일하고 PR(또는 예비 길인 랜딩 에이전트)로 main에 반영하는 도구(`npm run task:*`)와 그 결정 M.
 
 - **기준:** main `2cc96b7` (2026-12-13)
 - **규칙:** [CLAUDE.md](../../CLAUDE.md) "작업 흐름", [rules.md](../rules.md)의 "리소스"
 
-여러 세션이 한 저장소에서 동시에 일한다. main에서 직접 작업하지 않고, 세션마다 브랜치·워크트리를 따로 쓴다. main 반영은 랜딩 에이전트가 잠금 안에서 하나씩 한다: rebase → check → 병합·push. push하면 끝이다 (M19). 상주 프로세스는 없다 (M1). 훅은 이 길 밖으로 나가는 것을 막는다. 클라우드 세션은 이 도구 대신 PR로 반영한다 ([cloud.md](cloud.md), M20).
+여러 세션이 한 저장소에서 동시에 일한다. main에서 직접 작업하지 않고, 세션마다 브랜치·워크트리를 따로 쓴다. main 반영은 PR로 한다: `task:pr`이 브랜치를 push해 PR을 열고, CI(`pr.yml`)가 main과 합친 꼴로 검사해 하나씩 병합·배포한다 (M28, [workflow/pr.md](workflow/pr.md)). 랜딩 에이전트(`task:enqueue`: 잠금 안에서 rebase → check → 병합·push, M19)는 GitHub을 쓸 수 없을 때의 예비 길이다. 상주 프로세스는 없다 (M1). 훅은 이 길 밖으로 나가는 것을 막는다. 클라우드 세션은 이 도구 대신 PR로 반영한다 ([cloud.md](cloud.md), M20).
 
 ## 나눈 문서
 
 | 문서 | 담은 절 |
 |---|---|
 | 이 문서 | "쓰는 법", "명령", "check", "랜딩 에이전트", "정리", "결정" |
+| [workflow/pr.md](workflow/pr.md) | "쓰는 법", "task:pr", "pr.yml", "랜딩 에이전트와 다른 점" |
 | [workflow/preview.md](workflow/preview.md) | "미리 보기 자리", "포트 예약" |
 | [workflow/internals.md](workflow/internals.md) | "파일", "상태 폴더", "세션별 로컬 기록", "세션별 자료와 공용 자료", "훅", "켜기", "테스트" |
 
@@ -24,7 +25,8 @@ npm run task:preview -- --release       자리 돌려주기. preview_stop 하면
 npm run task:overlay -- launch --arg …   이 세션의 미리 보기 실행 설정 (launch.json을 고치지 않는다)
 … 워크트리에서 고치고, 바꾼 파일만 경로로 골라 커밋 …
 npm run task:check                       (골라서) sync → 바뀐 곳 테스트 → build → 통과 기록
-npm run task:enqueue                     백그라운드로. 랜딩 대기열에 넣고 결과까지 기다린다
+npm run task:pr                          백그라운드로. 로컬 검사 → push → PR → CI 병합 기다림 → 정리 (workflow/pr.md)
+npm run task:enqueue                     예비 길. 랜딩 대기열에 넣고 결과까지 기다린다
 npm run task:enqueue -- --no-wait        넣기만 한다 (다른 에이전트가 돌고 있으면 바로 끝남, 종료 코드 75)
 npm run task:status                      작업·대기열·랜딩 진행(늦음·멈춤 경고)·최근 결과·최근 배포·자리·남은 폴더
 npm run task:watch                       랜딩 진행을 2초마다 새로 그린다 (Ctrl+C)
@@ -33,7 +35,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 ```
 
 - 브랜치 이름은 `feature|fix|docs/<소문자-숫자>`다. `task:land`는 `task:enqueue`의 옛 이름이다. 명령은 워크트리 안에서 돌린다 (`start`·`status`·`drop`은 원래 폴더에서도 된다).
-- 마무리(커밋 확인 → 시각 변경 확인 → `enqueue` → 보고)는 프로젝트 스킬 [`/land`](../../.claude/skills/land/SKILL.md)가 묶는다. 스킬은 이 도구만 부르고 `git merge`·`push`를 손으로 하지 않는다.
+- 마무리(커밋 확인 → 시각 변경 확인 → `task:pr` → 보고)는 프로젝트 스킬 [`/land`](../../.claude/skills/land/SKILL.md)가 묶는다. 스킬은 이 도구만 부르고 `git merge`·`push`를 손으로 하지 않는다.
 - `updated`·미리 보기 그림·리소스 확정 규칙은 CLAUDE.md "콘텐츠·리소스"다. 확정 안 한 리소스는 `check`가 막고, `updated`를 빠뜨린 콘텐츠는 알린다.
 
 ## 명령
@@ -153,9 +155,11 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M24 | check는 enqueue하는 세션이 잠금 밖에서 미리 돌리고, 에이전트는 그 기록을 rebase 뒤로 이어 써 잠금 안에서는 rebase·병합·push만 한다. 그사이 main이 브랜치와 닿는 곳을 바꿨으면 다시 돌린다. 놓치는 것은 배포 워크플로의 전체 테스트가 막는다 (2026-12-12 사용자 요청 "랜딩 큐가 10배쯤 빨라지면": 에이전트가 브랜치마다 잠금을 쥔 채 테스트를 다시 돌려 뒤 차례가 그만큼 기다렸다. 잠금 안 시간이 check 시간(1~5분)에서 10~20초로 준다) |
 | M23 | 랜딩의 기준은 origin/main이고, 병합 커밋은 원래 폴더 밖에서(`merge-tree`·`commit-tree`) 만들어 push한다. 원래 폴더 main은 맞춰 보기만 하고 안 되면 뒤처진 채 둔다. 훅은 받아 온 origin/main으로 빨리 감기(`git pull`)를 누구에게나 둔다. 랜딩마다 단계별 걸린 시간을 `land.log`에 남긴다 (2026-12-12. 훅이 빨리 감기를 막으면 git이 작업 파일·색인을 이미 바꾼 뒤라 main만 옛 커밋에 남는 반쪽 상태가 생겼고, 원래 폴더의 사용자 변경이 다른 세션의 랜딩을 막았다) |
 | M26 | 리소스 목록 `assets/manifest.json`은 자리 `assets`로 따로 보고 테스트 범위를 넓히지 않는다(`repo`·`tsc`가 본다). 에이전트는 `task:sync`의 병합 커밋이 든 브랜치를 merge-base 위 커밋 하나로 접은 뒤 rebase한다. sync는 병합 그대로 둔다(충돌을 한 번에 푼다) (2026-12-13. 리소스를 더한 홈 브랜치가 `npm test`로 미리 check만 614초 걸렸고, sync에서 푼 충돌이 rebase에서 `conflict`로 되살아나 feature/lofi-music이 두 번 멈췄다. 그동안 세션들이 손으로 `reset --soft`해 접었다) |
+| M28 | 로컬 세션도 PR로 반영한다. `task:pr`은 로컬에서만 되는 검사 뒤 push·PR을 열고 병합을 기다려 정리한다. `pr.yml`은 origin/main에 PR을 `--no-ff`로 합친 커밋을 검사해 강제 아닌 push로 올리고, main이 움직여 거절되면 다시 한다(최대 3번). 테스트는 CI의 `npm test` 전체. 랜딩 에이전트는 예비 길로 남긴다 ([workflow/pr.md](workflow/pr.md). 2026-12-13 사용자 결정: 랜딩 기록에서 시간의 80%가 로컬 테스트(1~11분)였고 CI에서는 같은 테스트가 30초였다) |
 | M27 | 랜딩마다 지금 단계를 상태 폴더 `progress/`에 적고(미리 check·대기·에이전트 단계, 지난 단계), `task:status`·`task:watch`가 형상의 랜딩 기록에서 뽑은 평소 시간과 견줘 늦음·멈춤을 알린다. `task:report`가 단계별 시간과 병목을 모아 보여 준다 ([internals.md](workflow/internals.md) "랜딩 진행". 2026-12-13 사용자 요청: 랜딩이 어느 단계까지 했는지, 어디가 병목인지, 지연되는지 볼 수 있게) |
 M20(클라우드 세션 PR)은 [cloud.md](cloud.md)에 있다.
 
 ## 남은 일
 
+- M28: PR 반영을 몇 건 해 본 뒤 랜딩 에이전트·잠금·대기열·랜딩 기록(M15~M27)을 걷어 낼지 정한다. 편집기 반영(M22)은 랜딩 잠금을 쓰므로 그때 함께 바꾼다.
 - M6: `conflicts.log`가 모이면 자주 부딪히는 파일에 병합 드라이버를 둘지 정한다.

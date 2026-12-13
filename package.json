@@ -17,6 +17,7 @@
     "task:start": "node tools/git/task.mjs start",
     "task:sync": "node tools/git/task.mjs sync",
     "task:check": "node tools/git/task.mjs check",
+    "task:pr": "node tools/git/task.mjs pr",
     "task:enqueue": "node tools/git/task.mjs enqueue",
     "task:land": "node tools/git/task.mjs land",
     "task:preview": "node tools/git/task.mjs preview",

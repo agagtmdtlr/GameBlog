@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url';
 const MAIN_GIT = new Set(['checkout', 'switch', 'restore', 'merge', 'rebase', 'reset', 'commit', 'pull', 'push', 'stash', 'cherry-pick', 'revert']);
 const NPM_CHANGE = new Set(['install', 'i', 'add', 'ci', 'uninstall', 'remove', 'rm', 'un', 'update', 'up', 'upgrade']);
 const START = '작업은 작업 브랜치 워크트리에서 합니다: npm run task:start <feature|fix|docs/주제> (docs/dev/workflow.md)';
-const ENQUEUE = 'main 반영은 랜딩 에이전트가 합니다: 작업 워크트리에서 npm run task:enqueue (docs/dev/workflow.md "랜딩 에이전트")';
+const ENQUEUE = 'main 반영은 PR로 합니다: 작업 워크트리에서 npm run task:pr (docs/dev/workflow.md "PR로 반영")';
 const WORKTREE = '워크트리는 도구로만 만들고 지웁니다: 만들기 npm run task:start <feature|fix|docs/주제>, 버리기 npm run task:drop, 반영 뒤 정리는 반영 명령이 한다. 손으로 하면 node_modules 연결·작업 목록·리소스 자리가 어긋나고, 지울 때는 원래 폴더의 패키지가 지워질 수 있다 (docs/rules.md "병렬 작업")';
 const MERGE_BY_TOOL = 'PR 병합은 CI(.github/workflows/pr.yml)가 최신 main과 합친 꼴로 검사한 뒤 하나씩 한다. 손으로 병합하지 않는다 (docs/rules.md "병렬 작업")';
 /** 통째로 지우는 명령: rm -r, Remove-Item -Recurse, rmdir /s, rd /s */

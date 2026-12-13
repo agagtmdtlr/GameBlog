@@ -79,9 +79,9 @@ describe('도구 가드', () => {
 
   it('main을 향한 push는 세션 환경에 LANDING_AGENT=1이 있을 때만 둔다', () => {
     const push = { tool_name: 'Bash', tool_input: { command: 'git push origin HEAD:main' }, cwd: wt };
-    expect(checkTool(push, options)).toMatch(/task:enqueue/);
+    expect(checkTool(push, options)).toMatch(/task:pr/);
     expect(checkTool(push, { ...options, env: { LANDING_AGENT: '1' } })).toBeNull();
-    expect(checkTool(push, { ...options, env: { LANDING_AGENT: '0' } })).toMatch(/task:enqueue/);
+    expect(checkTool(push, { ...options, env: { LANDING_AGENT: '0' } })).toMatch(/task:pr/);
   });
 
   it('원래 폴더 안 파일은 고치지 않는다 (리소스 브랜치 자리는 제외)', () => {
