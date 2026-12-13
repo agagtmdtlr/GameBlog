@@ -70,7 +70,7 @@ export type DeskObject =
   | { readonly kind: 'radio'; readonly prop: DeskRadio }
   | { readonly kind: 'plant'; readonly prop: DeskPlant }
   | { readonly kind: 'cassettes'; readonly prop: DeskCassettes }
-  | { readonly kind: 'cassettesGap'; readonly prop: DeskCassettes }
+  | { readonly kind: 'cassettesCase'; readonly prop: DeskCassettes }
   | { readonly kind: 'businessCard'; readonly prop: DeskBusinessCard }
   | { readonly kind: 'robot'; readonly prop: DeskRobot }
   | { readonly kind: 'webcam'; readonly prop: DeskWebcam };
@@ -106,7 +106,7 @@ export interface DeskProps {
   radio: DeskRadio;
   plant: DeskPlant;
   cassettes: DeskCassettes;
-  cassettesGap: DeskCassettes;
+  cassettesCase: DeskCassettes;
   businessCard: DeskBusinessCard;
   robot: DeskRobot;
   webcam: DeskWebcam;
@@ -216,7 +216,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     radio: kind('radio', () => ({ kind: 'radio', prop: createDeskRadio() })),
     plant: kind('plant', () => ({ kind: 'plant', prop: createDeskPlant() })),
     cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes('radio') })),
-    cassettesGap: kind('cassettesGap', () => ({ kind: 'cassettesGap', prop: createDeskCassettes('gap') })),
+    cassettesCase: kind('cassettesCase', () => ({ kind: 'cassettesCase', prop: createDeskCassettes('case') })),
     businessCard: kind('businessCard', () => ({ kind: 'businessCard', prop: createDeskBusinessCard() }), placeOnMatTop),
     robot: kind('robot', () => ({ kind: 'robot', prop: createDeskRobot() })),
     webcam: kind('webcam', () => ({ kind: 'webcam', prop: createDeskWebcam() })),
