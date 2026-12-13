@@ -793,18 +793,21 @@ describe('명함꽂이와 내 명함', () => {
     expect(box.min.y).toBeGreaterThanOrEqual(Math.min(...corners.map((c) => c.y)) - 1e-6);
   });
 
-  it('명함에는 이미 공개된 이름·소개·주소만 있고 전화번호·이메일은 없다', async () => {
+  it('명함에는 이미 공개된 이름·소개·주소만 영문으로 있고 전화번호·이메일은 없다', async () => {
     const { CARD_TEXT } = await import('./graphics/deskBusinessCard');
     const all = [CARD_TEXT.brand, CARD_TEXT.name, CARD_TEXT.line, ...CARD_TEXT.links.flatMap((l) => [l.label, l.value])].join('\n');
     expect(all).not.toMatch(/@/);
     expect(all).not.toMatch(/\d{3,}/);
     expect(CARD_TEXT.links.map((l) => l.value)).toEqual(['agagtmdtlr.github.io/GameBlog', 'github.com/agagtmdtlr']);
+    // 모두 영문 (2026-12-13 사용자 요청)
+    expect(all).toMatch(/^[\x20-\x7e\n]+$/);
   });
 
-  it('배치 파일 자리에서 책상 위에 있고, 마우스·마우스 선·물컵·달력에 닿지 않으며 메인 카메라 쪽을 본다', async () => {
+  it('배치 파일 자리에서 책상 위에 있고, 마우스·마우스 선·물컵·달력·멀티탭에 닿지 않으며 메인 카메라 쪽을 본다', async () => {
     const { MOUSE, cablePoints } = await import('./graphics/deskMouse');
     const { GLASS } = await import('./graphics/deskGlass');
     const { CALENDAR } = await import('./graphics/deskCalendar');
+    const { POWER_STRIP } = await import('./graphics/deskPowerStrip');
     const points = await footprint();
     const margin = 0.05;
     for (const { x, y } of points) {
@@ -816,11 +819,27 @@ describe('명함꽂이와 내 명함', () => {
       const m = toLocal('mouse', x, y);
       expect(Math.abs(m.x) < MOUSE.halfWidth * 1.3 + margin && Math.abs(m.y) < MOUSE.halfLength + margin, `mouse ${where}`).toBe(false);
       const g = toLocal('glass', x, y);
-      expect(Math.hypot(g.x, g.y), `glass ${where}`).toBeGreaterThan(GLASS.topRadius + margin);
+      expect(Math.hypot(g.x, g.y) * spotOf('glass')[3], `glass ${where}`).toBeGreaterThan(GLASS.topRadius * spotOf('glass')[3] + margin);
+      // 멀티탭 (원점은 바닥 가운데): 몸통과 왼쪽(−x)에 꽂힌 충전기
+      const p = toLocal('powerStrip', x, y);
+      expect(Math.abs(p.x) < POWER_STRIP.strip.length / 2 + margin && Math.abs(p.y) < POWER_STRIP.strip.width / 2 + margin, `power strip ${where}`).toBe(false);
       // 달력: ㅅ자 판 두 장이 바닥에서 앞뒤로 벌어진 폭 안
       const c = toLocal('calendar', x, y);
       const calendarHalfDepth = CALENDAR.height * Math.sin(CALENDAR.lean) + CALENDAR.stack;
       expect(Math.abs(c.x) < CALENDAR.width / 2 + margin && Math.abs(c.y) < calendarHalfDepth + margin, `calendar ${where}`).toBe(false);
+    }
+    // 물컵 (명함과 자리를 바꿔 마우스와 달력 사이, 2026-12-13 사용자 요청): 바닥 둘레가 마우스·달력에 닿지 않는다
+    const [gx, gy, , gscale] = spotOf('glass');
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const x = gx + Math.cos(a) * GLASS.topRadius * gscale;
+      const y = gy + Math.sin(a) * GLASS.topRadius * gscale;
+      const where = `${x.toFixed(2)} ${y.toFixed(2)}`;
+      const m = toLocal('mouse', x, y);
+      expect(Math.abs(m.x) < MOUSE.halfWidth * 1.3 && Math.abs(m.y) < MOUSE.halfLength, `glass-mouse ${where}`).toBe(false);
+      const c = toLocal('calendar', x, y);
+      const calendarHalfDepth = CALENDAR.height * Math.sin(CALENDAR.lean) + CALENDAR.stack;
+      expect(Math.abs(c.x) < CALENDAR.width / 2 && Math.abs(c.y) < calendarHalfDepth, `glass-calendar ${where}`).toBe(false);
     }
     // 마우스 선 (마우스 제 좌표의 점들): 명함꽂이 바닥 안을 지나지 않는다
     const { businessCardFootprint } = await import('./graphics/deskBusinessCard');

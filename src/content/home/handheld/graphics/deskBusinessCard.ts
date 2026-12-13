@@ -34,13 +34,13 @@ export const BUSINESS_CARD = {
 } as const;
 
 /**
- * 명함에 적는 글 (2026-12-13 사용자 결정: 저장소에 이미 공개된 것만, 직함 없음).
- * 이름은 커밋 작성자 이름, 소개는 사이트 소개 문구(docs/overview.md), 주소 둘은 배포 주소와 GitHub 주소다.
+ * 명함에 적는 글 (2026-12-13 사용자 결정: 저장소에 이미 공개된 것만, 직함 없음. 같은 날 사용자 요청으로 모두 영문).
+ * 이름은 커밋 작성자 이름의 영문 표기, 소개는 사이트 소개 문구(docs/overview.md)를 옮긴 것, 주소 둘은 배포 주소와 GitHub 주소다.
  */
 export const CARD_TEXT = {
   brand: 'GAME BLOG',
-  name: '박승식',
-  line: '그래픽스 작업을 직접 플레이하는 공간',
+  name: 'Seungsik Park',
+  line: 'Graphics work you can play, not just read',
   links: [
     { label: 'site', value: 'agagtmdtlr.github.io/GameBlog' },
     { label: 'github', value: 'github.com/agagtmdtlr' },
@@ -78,7 +78,7 @@ function solidRect(name: Solid): Rect {
 }
 
 const FONTS = {
-  serif: '"Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, Batang, "Times New Roman", serif',
+  serif: 'Georgia, "Times New Roman", Times, serif',
   mono: '"Courier New", Courier, monospace',
 } as const;
 
@@ -153,11 +153,11 @@ function drawFront(ctx: CanvasRenderingContext2D, r: Rect): void {
   spacedText(ctx, CARD_TEXT.brand, mark.x + markSize + 22, mark.y + markSize / 2 + 9, 6);
 
   ctx.fillStyle = INK.name;
-  ctx.font = `bold 92px ${FONTS.serif}`;
+  ctx.font = `bold 80px ${FONTS.serif}`;
   ctx.fillText(CARD_TEXT.name, r.x + 62, r.y + 300);
 
   ctx.fillStyle = INK.line;
-  ctx.font = `32px ${FONTS.serif}`;
+  ctx.font = `italic 32px ${FONTS.serif}`;
   ctx.fillText(CARD_TEXT.line, r.x + 64, r.y + 352);
 
   ctx.fillStyle = INK.accent;

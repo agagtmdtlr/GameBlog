@@ -70,7 +70,7 @@
       "id": "glass",
       "kind": "glass",
       "space": "desk",
-      "transform": [6.7947, -3.6788, 0.3, 2]
+      "transform": [6.82, -2.72, 0.3, 2]
     },
     {
       "id": "deskMat",
@@ -202,7 +202,7 @@
       "id": "businessCard",
       "kind": "businessCard",
       "space": "desk",
-      "transform": [6.82, -2.72, 0.2, 1]
+      "transform": [6.7947, -3.6788, 0.2, 1]
     },
     {
       "id": "catStand",

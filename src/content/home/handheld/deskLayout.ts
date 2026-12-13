@@ -61,7 +61,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   glass: deskKind({
     label: '물컵',
-    help: '시계 곁에 놓인 투명한 물컵',
+    help: '마우스와 달력 사이에 놓인 투명한 물컵',
   }),
   deskMat: deskKind({
     label: '장패드',
@@ -163,7 +163,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   businessCard: deskKind({
     label: '명함꽂이와 내 명함',
-    help: '마우스와 달력 사이 책상에 둔 작은 나무 명함꽂이와 거기 기대 세운 내 명함 (9 × 5.5cm, 아이보리 종이에 픽셀 노을 마크, 이름·소개 한 줄·사이트와 GitHub 주소). 돌림 0이면 명함 앞면이 책상 앞(의자 쪽)을 보고, 기본 자리는 메인 카메라 쪽으로 조금 돌렸다. 바닥 가운데가 장패드 위면 장패드 윗면에 놓인다',
+    help: '마우스 오른쪽, 물컵 앞 책상에 둔 작은 나무 명함꽂이와 거기 기대 세운 내 명함 (9 × 5.5cm, 아이보리 종이에 픽셀 노을 마크, 영문 이름·소개 한 줄·사이트와 GitHub 주소). 돌림 0이면 명함 앞면이 책상 앞(의자 쪽)을 보고, 기본 자리는 메인 카메라 쪽으로 조금 돌렸다. 바닥 가운데가 장패드 위면 장패드 윗면에 놓인다',
   }),
 };
 
