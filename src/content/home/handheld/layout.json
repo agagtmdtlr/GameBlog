@@ -133,6 +133,12 @@
       "transform": [8.3, -3.6, 0, 1]
     },
     {
+      "id": "gamepad",
+      "kind": "gamepad",
+      "space": "desk",
+      "transform": [-2.9, -3.92, 0.06, 1]
+    },
+    {
       "id": "chair",
       "kind": "chair",
       "space": "room",
