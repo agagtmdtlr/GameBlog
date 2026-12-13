@@ -22,6 +22,8 @@
     "task:preview": "node tools/git/task.mjs preview",
     "task:overlay": "node tools/git/task.mjs overlay",
     "task:status": "node tools/git/task.mjs status",
+    "task:watch": "node tools/git/task.mjs watch",
+    "task:report": "node tools/git/task.mjs report",
     "task:drop": "node tools/git/task.mjs drop",
     "assets:add": "node tools/assets/cli.mjs add",
     "assets:draft": "node tools/assets/cli.mjs draft",

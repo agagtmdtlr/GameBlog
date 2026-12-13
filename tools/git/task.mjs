@@ -7,7 +7,9 @@
 //   land                          enqueue와 같다 (옛 이름)
 //   preview [--release]           워크트리에서: 미리 보기 자리(하나, 포트 25180) 받기·기다리기·돌려주기
 //   overlay [대상 --arg … --env K=V --clear | 대상 --promote '<JSON>' | promote]   세션별 로컬 기록
-//   status                        작업·대기·잠금·자리·남은 폴더
+//   status                        작업·대기·잠금·랜딩 진행·자리·남은 폴더
+//   watch                         랜딩 진행을 몇 초마다 새로 그린다 (progress.mjs)
+//   report [--last N]             랜딩 기록(M25)으로 단계별 시간과 병목
 //   drop [브랜치] [--force]         작업 버리기
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs';
@@ -20,6 +22,7 @@ import { contentFolders } from '../test/projects.mjs';
 import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
 import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
 import { dropRuns, treeWithRuns } from './runLog.mjs';
+import { bottleneckReport, listProgress, progressReport, readRunLog, removeProgress, stepStats } from './progress.mjs';
 import { contentsToRefresh, testPlan } from './scope.mjs';
 import {
   BRANCH_PATTERN, LAND_QUEUE, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, leaveQueue, mainRootOf, previewOf,
@@ -326,8 +329,11 @@ export function checkTask({
   assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
   now = Date.now(),
   fetchMaxAgeMs = 0,
+  onStep = () => {},
   log = console.log,
 } = {}) {
+  // onStep(단계, 설명): sync·tests·build로 넘어갈 때 부른다. 랜딩 진행 기록(progress.mjs)이 쓴다
+  onStep('sync');
   const { base } = syncTask({ cwd, fetchMaxAgeMs, log });
   const ctx = context(cwd);
   const files = changedFiles(base, 'HEAD', ctx.top);
@@ -356,6 +362,7 @@ export function checkTask({
   // 걸린 시간은 기록에 남긴다 (랜딩 기록 M25). 실패도 TaskError에 실어 보낸다
   const took = {};
   const timed = (key, args, message) => {
+    onStep(key, `npm ${args.join(' ')}`);
     const began = Date.now();
     const status = runner(args, ctx.top);
     took[key] = Date.now() - began;
@@ -493,6 +500,7 @@ export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = 
   removeOverlay(ctx.dir, ctx.branch);
   removeCheck(ctx.dir, ctx.branch);
   leaveQueue(ctx.dir, ctx.branch, LAND_QUEUE);
+  removeProgress(ctx.dir, ctx.branch);
   // 워크트리가 이미 없어도 되게 원래 폴더 기준으로 본다 (main의 목록·리소스 자리는 원래 폴더에 있다).
   const left = pruneBranchAssets({ root: ctx.mainRoot, home: assetHome({ root: ctx.mainRoot }), branch: ctx.branch });
   if (left.length > 0) log(`리소스 브랜치 자리에 병합 안 된 파일이 남아 지우지 않았습니다: ${left.join(', ')}`);
@@ -696,7 +704,9 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   const queue = readQueue(dir, LAND_QUEUE);
   if (queue.length > 0) log(`랜딩 대기열: ${queue.map((ticket) => ticket.branch).join(' → ')}`);
   const lock = readJson(join(dir, 'lock'), null);
-  if (lock) log(`랜딩 에이전트: ${lock.branch} (pid ${lock.pid}, ${new Date(lock.at).toLocaleTimeString()}에 마지막으로 움직임)`);
+  const landing = landingProgress({ mainRoot, dir, queue, lock });
+  if (landing.lines.length > 0) log(`랜딩 진행:\n${landing.lines.join('\n')}`);
+  if (landing.warnings.length > 0) log(`랜딩 경고 (사용자에게 알린다):\n${landing.warnings.map((line) => `  ${line}`).join('\n')}`);
   const results = readResults(dir).slice(0, 5);
   if (results.length > 0) log('최근 랜딩 결과:');
   for (const result of results) log(`  ${result.branch}  ${result.status}  ${new Date(result.at).toLocaleString()}  ${result.message}`);
@@ -731,7 +741,43 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   const knownSlugs = new Set(Object.keys(tasks).map(branchSlug));
   const strayOverlays = overlaySlugs(dir).filter((slug) => !knownSlugs.has(slug));
   if (strayOverlays.length > 0) log(`작업 없는 세션별 기록: ${strayOverlays.join(', ')}`);
-  return { tasks, queue, lock, leftovers, kept };
+  return { tasks, queue, lock, leftovers, kept, landing };
+}
+
+/** 진행 중인 랜딩과 평소 시간 견주기 (progress.mjs). 대기열에서 빠진 남은 대기 기록은 지운다 */
+export function landingProgress({ mainRoot, dir, queue = readQueue(dir, LAND_QUEUE), lock = readJson(join(dir, 'lock'), null), now = Date.now() }) {
+  const progress = listProgress(dir);
+  const stats = progress.length > 0 ? stepStats(readRunLog(mainRoot, dir)) : {};
+  const report = progressReport({ progress, queue, lock, stats, now });
+  for (const branch of report.stale) removeProgress(dir, branch);
+  return report;
+}
+
+/** npm run task:watch: 랜딩 진행·대기열·최근 결과를 몇 초마다 새로 그린다 (Ctrl+C로 끝) */
+export async function watchTask({ cwd = process.cwd(), intervalMs = 2000, log = console.log } = {}) {
+  const mainRoot = mainRootOf(cwd);
+  const dir = stateDir(mainRoot);
+  for (;;) {
+    const queue = readQueue(dir, LAND_QUEUE);
+    const lock = readJson(join(dir, 'lock'), null);
+    const { lines, warnings } = landingProgress({ mainRoot, dir, queue, lock });
+    const out = [`랜딩 진행 ${new Date().toLocaleTimeString()} (Ctrl+C로 끝)`, ''];
+    out.push(...(lines.length > 0 ? lines : ['  진행 중인 랜딩이 없습니다']));
+    if (warnings.length > 0) out.push('', '경고:', ...warnings.map((line) => `  ${line}`));
+    const results = readResults(dir).slice(0, 5);
+    if (results.length > 0) out.push('', '최근 결과:', ...results.map((r) => `  ${new Date(r.at).toLocaleTimeString()}  ${r.branch}  ${r.status}  ${String(r.message).split('\n')[0]}`));
+    log(`\x1b[2J\x1b[H${out.join('\n')}`);
+    await new Promise((done) => setTimeout(done, intervalMs));
+  }
+}
+
+/** npm run task:report [-- --last N]: 형상의 랜딩 기록으로 단계별 시간과 병목 */
+export function reportTask({ cwd = process.cwd(), last = 0, log = console.log } = {}) {
+  const mainRoot = mainRootOf(cwd);
+  const entries = readRunLog(mainRoot, stateDir(mainRoot));
+  const lines = bottleneckReport(last > 0 ? entries.slice(-last) : entries);
+  log(lines.join('\n'));
+  return lines;
 }
 
 // ---------- 명령 ----------
@@ -764,9 +810,14 @@ async function main(argv) {
     }
     case 'overlay': return overlayTask({ argv: rest });
     case 'status': return statusTask();
+    case 'watch': return watchTask();
+    case 'report': {
+      const at = rest.indexOf('--last');
+      return reportTask({ last: at >= 0 ? Number(rest[at + 1]) || 0 : 0 });
+    }
     case 'drop': return dropTask({ branch: positional[0], force: flag('--force') });
     default:
-      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | enqueue [--no-wait] | preview [--release] | overlay … | status | drop [브랜치] [--force]`);
+      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | enqueue [--no-wait] | preview [--release] | overlay … | status | watch | report [--last N] | drop [브랜치] [--force]`);
   }
 }
 

@@ -8,7 +8,7 @@
 
 ## 파일
 
-`tools/git/`: `task.mjs`(명령, `mergeAndPush`, 정리·치우기, 최근 배포, 클라우드에서 멈추기), `agent.mjs`(랜딩 에이전트), `state.mjs`(경로·잠금·번호표·작업 목록·기록·자리), `scope.mjs`(테스트 범위, `updated` 알림), `overlay.mjs`(세션별 로컬 기록), `mergeLaunch.mjs`(`launch.json` 병합 드라이버, M10), `cleanup.mjs`(떨어진 정리), `guardTool.mjs`·`guardPreview.mjs`(가드), `setup.mjs`(git 설정). 그 밖: `.githooks/`, `.claude/settings.json`(가드 걸기), `.claude/launch.json`(고정 항목 `gameblog`·`gameblog-dev-alt`·`gameblog-production`·`preview`), `tools/dev/`(자리 실행기 `slot.mjs`, 이름 공간 `namespace.mjs`, 편집기 실행기들).
+`tools/git/`: `task.mjs`(명령, `mergeAndPush`, 정리·치우기, 최근 배포, 클라우드에서 멈추기), `agent.mjs`(랜딩 에이전트), `state.mjs`(경로·잠금·번호표·작업 목록·기록·자리), `scope.mjs`(테스트 범위, `updated` 알림), `overlay.mjs`(세션별 로컬 기록), `runLog.mjs`(랜딩 기록, M25), `progress.mjs`(랜딩 진행·병목 보고, M27), `mergeLaunch.mjs`(`launch.json` 병합 드라이버, M10), `cleanup.mjs`(떨어진 정리), `guardTool.mjs`·`guardPreview.mjs`(가드), `setup.mjs`(git 설정). 그 밖: `.githooks/`, `.claude/settings.json`(가드 걸기), `.claude/launch.json`(고정 항목 `gameblog`·`gameblog-dev-alt`·`gameblog-production`·`preview`), `tools/dev/`(자리 실행기 `slot.mjs`, 이름 공간 `namespace.mjs`, 편집기 실행기들).
 
 ## 상태 폴더
 
@@ -20,6 +20,7 @@
 | `land-queue.json` | 랜딩 대기열 `[{ branch, path, wait, since, seen }]`. 시간이 지나도 버리지 않는다 |
 | `results/<브랜치>.json` | 랜딩 결과 `{ branch, status, message, merge, resolved, retries, at }` (브랜치마다 덮어씀) |
 | `land.log` | 랜딩 결과를 한 줄씩 쌓은 기록. 단계별 걸린 시간 `took` 포함 (실패·지연 분석용, M21·M23) |
+| `progress/<브랜치>.json` | 진행 중인 랜딩의 지금 단계와 지난 단계 ("랜딩 진행", M27) |
 | `runs/` | 끝났지만 아직 형상에 안 실린 랜딩 기록, 한 파일에 한 랜딩 ("랜딩 기록", M25) |
 | `tasks.json` | 진행 중인 작업 `{ <브랜치>: { path, startedAt } }` |
 | `checks/<브랜치>.json` | check 통과 기록 `{ head, main, files, plan, at }` |
@@ -51,6 +52,16 @@
 | `files`, `resolved` | 충돌 파일, 자동으로 푼 문서 |
 
 단계별 자세히: `sync`의 `ok`(원래 폴더 main을 맞췄는지), `rebase`의 `base`·`conflict`·`resolved`, `check`의 `mode`(`ran`·`reused`·`carried`)·`plan`·`tests`·`build`·`failed`, `merge`의 `moved`(main이 움직여 다시 함), `push`의 `runs`(함께 실은 기록 수).
+
+## 랜딩 진행
+
+진행 중인 랜딩이 어느 단계에 있고 평소보다 늦은지·멈췄는지 보는 자리 (M27, `tools/git/progress.mjs`).
+
+- **적는 쪽** (`progressTracker`): `enqueue`한 세션이 미리 check(`precheck`: `sync`→`tests`→`build`)와 대기(`queue`: `wait`)를, 에이전트가 이어받아 `agent`: `fetch`→`sync`→`rebase`→`check`→`merge`→`push`를 적는다. 단계를 바꿀 때 앞 단계를 `history`에 닫는다. 에이전트의 check는 `detail`에 지금 도는 명령(`tests: npm run test:only home`)을 적는다 (`checkTask`의 `onStep`). 결과를 쓰면, 미리 check가 실패하면, 정리(`cleanupTask`) 때 지운다. 이미 줄에 선 브랜치를 다시 넣을 때는 에이전트가 적는 중일 수 있어 건드리지 않는다.
+- **꼴:** `{ branch, pid, phase, step, detail, since, began, history: [{ phase, step, ms }] }`.
+- **평소 시간** (`stepStats`): 형상의 랜딩 기록(origin/main의 `logs/landing/`과 아직 안 실린 `runs/`)에서 `단계:세부`마다 건수·중앙값·p90·최대. 미리 check의 `sync`는 `ms - tests - build`다.
+- **경고** (`progressReport`): 늦음은 3건 넘게 모였으면 p90의 두 배와 p90+30초 중 큰 것을 넘을 때, 아니면 10분. 멈춤은 `precheck`·`agent`인데 적던 pid가 죽었을 때. 대기열에 없는데 `queue`라 적힌 기록은 10초가 지나면 남은 것으로 보고 `status`가 지운다 (번호표 받기 직전에 적으므로).
+- **보는 곳:** `task:status`의 "랜딩 진행"·"랜딩 경고", `task:watch`(2초마다 새로 그림), `task:report [-- --last N]`(단계별 건수·중앙값·p90·최대·몫, 세션 시간의 병목, 잠금 안 병목, 오래 걸린 건).
 
 ## 세션별 로컬 기록
 
@@ -115,6 +126,6 @@ git 훅(`.githooks/`, sh, 줄 끝 LF)이 **실제로 강제하는 장치**다. �
 
 ## 테스트
 
-`gitflow` 프로젝트(`tools/git/**/*.test.mjs`, 시간 한도 60초)가 모듈마다 있다. `task`·`agent`·`hooks`는 임시 저장소와 맨 원격으로 실제 git을 돌린다 (start, check, sync 충돌, 자리, drop, 치우기, 문서 충돌 자동 풀기, 코드 충돌 되돌리기, check 재사용, 잠금 넘기기). `guardTool` 테스트는 막을 것·둘 것 사례 표와 클라우드 세션을 본다. `shared`에 드는 것: `tools/dev/*.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`·`publish.test.mjs`(값 파일 반영).
+`gitflow` 프로젝트(`tools/git/**/*.test.mjs`, 시간 한도 60초)가 모듈마다 있다. `task`·`agent`·`hooks`는 임시 저장소와 맨 원격으로 실제 git을 돌린다 (start, check, sync 충돌, 자리, drop, 치우기, 문서 충돌 자동 풀기, 코드 충돌 되돌리기, check 재사용, 잠금 넘기기, 랜딩 진행 기록). `guardTool` 테스트는 막을 것·둘 것 사례 표와 클라우드 세션을 본다. `shared`에 드는 것: `tools/dev/*.test.mjs`, `src/lib/storage/namespace.test.ts`, `tools/tuning/save.test.mjs`·`publish.test.mjs`(값 파일 반영).
 
 **걸리는 시간 (2026-12-12 잼):** git 프로세스 하나가 Windows에서 85~100ms이고 테스트 하나가 150~200개를 띄워, `agent.test.mjs` 약 3분, `task.test.mjs` 약 1분 40초, gitflow 전체 약 3분(파일끼리 병렬)이다. 다른 세션의 랜딩이 테스트를 돌리는 동안은 더 늘어난다. 고치는 동안에는 바꾼 테스트만 `npx vitest run tools/git/<파일> -t "<이름 일부>"`(20~35초)로 돌리고, 전체는 커밋 전에 한 번, 2분을 넘을 수 있으니 백그라운드로 돌린다. 2026-12-12에 전체를 고칠 때마다 되풀이해 한 단계가 15분 걸렸다.

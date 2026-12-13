@@ -26,7 +26,9 @@ npm run task:overlay -- launch --arg …   이 세션의 미리 보기 실행 �
 npm run task:check                       (골라서) sync → 바뀐 곳 테스트 → build → 통과 기록
 npm run task:enqueue                     백그라운드로. 랜딩 대기열에 넣고 결과까지 기다린다
 npm run task:enqueue -- --no-wait        넣기만 한다 (다른 에이전트가 돌고 있으면 바로 끝남, 종료 코드 75)
-npm run task:status                      작업·대기열·에이전트·최근 결과·최근 배포·자리·남은 폴더
+npm run task:status                      작업·대기열·랜딩 진행(늦음·멈춤 경고)·최근 결과·최근 배포·자리·남은 폴더
+npm run task:watch                       랜딩 진행을 2초마다 새로 그린다 (Ctrl+C)
+npm run task:report [-- --last N]        랜딩 기록으로 단계별 시간과 병목
 npm run task:drop -- [브랜치] [--force]  작업 버리기
 ```
 
@@ -42,7 +44,8 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 |---|---|
 | start | `git fetch origin` → 잠금을 잠깐 잡고 원래 폴더 main을 `origin/main`으로 빨리 감기(푸시 안 한 커밋이 있거나 갈라졌으면 멈춤) → 남은 워크트리 치우기 → `git worktree add <-wt>/<주제> -b <브랜치> main` → `node_modules` 정션 → 작업 목록 등록. 최근 배포가 실패면 알린다 |
 | sync | 커밋 안 한 변경이 있으면 멈춤 → fetch → 최신 main(원래 폴더 main이 뒤처졌으면 `origin/main`)을 브랜치로 병합(에이전트가 rebase 전에 접는다, M26). 부딪히면 그대로 두고 파일을 알리며 `conflicts.log`에 적는다 → 정션 맞추기(M14) → 진행 중인 다른 브랜치와 `merge-tree`로 미리 합쳐 부딪힐 파일을 알린다(막지 않는다) |
-| status | 남은 워크트리 치우기 → 작업마다 상태(`check 전`·`check 통과`·`check 뒤 커밋 있음`·`폴더 없음`), 대기열, 에이전트 단계, 최근 결과 5개, 최근 배포, 자리, 남은 폴더·워크트리와 까닭 |
+| status | 남은 워크트리 치우기 → 작업마다 상태(`check 전`·`check 통과`·`check 뒤 커밋 있음`·`폴더 없음`), 대기열, 랜딩 진행(브랜치마다 지금 단계·걸린 시간·평소 시간·지난 단계)과 경고, 최근 결과 5개, 최근 배포, 자리, 남은 폴더·워크트리와 까닭 |
+| watch, report | 랜딩 진행을 계속 보기, 형상의 랜딩 기록으로 병목 보고 ([internals.md](workflow/internals.md) "랜딩 진행") |
 | drop | 커밋 안 한 변경이 있으면 멈춤(`--force`면 버림) → "정리" |
 
 ## check
@@ -98,7 +101,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | `blocked` | 워크트리 없음·커밋 안 한 변경·원래 폴더 문제, main이 세 번 내리 움직임 등 | "사용자에게 알린다"면 알리기. main이 움직여서면 조금 뒤 다시 넣기. 미리 보기 서버 때문에 정리가 미뤄지면 `preview_stop` 뒤 다시 |
 | `error` | 예상 못 한 예외 | 사용자에게 알리기 |
 
-단계별 기록은 형상의 `logs/landing/`에 쌓인다 (M25, [internals.md](workflow/internals.md) "랜딩 기록"). 결과는 브랜치마다 `results/`에 덮어쓰고, 실패를 나중에 모아 보도록 `land.log`에 한 줄씩 쌓는다 (`landLogLine`: 브랜치, 결과, `retries`, `took`, 충돌 파일, 메시지 첫 줄). `took=wait:…,fetch:…,rebase:…,check:…,push:…,total:…`는 단계마다 걸린 초다 (`stepTimer`). 랜딩이 늦으면 먼저 이것을 본다: 보통 `check`가 거의 다이고, `tools/git`을 고친 브랜치는 gitflow 테스트를 파일 하나씩 돌려(M16) 4~5분 걸린다.
+단계별 기록은 형상의 `logs/landing/`에 쌓인다 (M25, [internals.md](workflow/internals.md) "랜딩 기록"). 결과는 브랜치마다 `results/`에 덮어쓰고, 실패를 나중에 모아 보도록 `land.log`에 한 줄씩 쌓는다 (`landLogLine`: 브랜치, 결과, `retries`, `took`, 충돌 파일, 메시지 첫 줄). `took=wait:…,fetch:…,rebase:…,check:…,push:…,total:…`는 단계마다 걸린 초다 (`stepTimer`). 지금 도는 랜딩은 `task:status`·`task:watch`가, 쌓인 기록의 병목은 `task:report`가 보여 준다 (M27). 랜딩이 늦으면 먼저 이것을 본다: 보통 `check`가 거의 다이고, `tools/git`을 고친 브랜치는 gitflow 테스트를 파일 하나씩 돌려(M16) 4~5분 걸린다.
 
 배포 뒤 확인은 두지 않는다 (M19). `task:status`는 main의 가장 새 배포 결론을, `task:start`는 그것이 실패일 때 알린다 (`latestDeploy`, `gh run list`. `gh`가 없거나 원격이 GitHub이 아니면 건너뛴다).
 
@@ -149,6 +152,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M24 | check는 enqueue하는 세션이 잠금 밖에서 미리 돌리고, 에이전트는 그 기록을 rebase 뒤로 이어 써 잠금 안에서는 rebase·병합·push만 한다. 그사이 main이 브랜치와 닿는 곳을 바꿨으면 다시 돌린다. 놓치는 것은 배포 워크플로의 전체 테스트가 막는다 (2026-12-12 사용자 요청 "랜딩 큐가 10배쯤 빨라지면": 에이전트가 브랜치마다 잠금을 쥔 채 테스트를 다시 돌려 뒤 차례가 그만큼 기다렸다. 잠금 안 시간이 check 시간(1~5분)에서 10~20초로 준다) |
 | M23 | 랜딩의 기준은 origin/main이고, 병합 커밋은 원래 폴더 밖에서(`merge-tree`·`commit-tree`) 만들어 push한다. 원래 폴더 main은 맞춰 보기만 하고 안 되면 뒤처진 채 둔다. 훅은 받아 온 origin/main으로 빨리 감기(`git pull`)를 누구에게나 둔다. 랜딩마다 단계별 걸린 시간을 `land.log`에 남긴다 (2026-12-12. 훅이 빨리 감기를 막으면 git이 작업 파일·색인을 이미 바꾼 뒤라 main만 옛 커밋에 남는 반쪽 상태가 생겼고, 원래 폴더의 사용자 변경이 다른 세션의 랜딩을 막았다) |
 | M26 | 리소스 목록 `assets/manifest.json`은 자리 `assets`로 따로 보고 테스트 범위를 넓히지 않는다(`repo`·`tsc`가 본다). 에이전트는 `task:sync`의 병합 커밋이 든 브랜치를 merge-base 위 커밋 하나로 접은 뒤 rebase한다. sync는 병합 그대로 둔다(충돌을 한 번에 푼다) (2026-12-13. 리소스를 더한 홈 브랜치가 `npm test`로 미리 check만 614초 걸렸고, sync에서 푼 충돌이 rebase에서 `conflict`로 되살아나 feature/lofi-music이 두 번 멈췄다. 그동안 세션들이 손으로 `reset --soft`해 접었다) |
+| M27 | 랜딩마다 지금 단계를 상태 폴더 `progress/`에 적고(미리 check·대기·에이전트 단계, 지난 단계), `task:status`·`task:watch`가 형상의 랜딩 기록에서 뽑은 평소 시간과 견줘 늦음·멈춤을 알린다. `task:report`가 단계별 시간과 병목을 모아 보여 준다 ([internals.md](workflow/internals.md) "랜딩 진행". 2026-12-13 사용자 요청: 랜딩이 어느 단계까지 했는지, 어디가 병목인지, 지연되는지 볼 수 있게) |
 M20(클라우드 세션 PR)은 [cloud.md](cloud.md)에 있다.
 
 ## 남은 일
