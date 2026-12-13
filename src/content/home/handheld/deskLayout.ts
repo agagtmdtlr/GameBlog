@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'worldMap' | 'aircon';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -105,6 +105,10 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '지우개',
     help: '파란 종이 띠를 두른 흰 지우개. 장패드 위에 있으면 두께만큼 들려 놓인다',
   }),
+  powerStrip: deskKind({
+    label: '멀티탭·충전기',
+    help: '책상 오른쪽 앞의 흰 2구 멀티탭. 한쪽 구멍에 충전기가 꽂혀 있고 케이블이 앞에 감겨 묶여 있다. 돌림 0이면 멀티탭 전선이 오른쪽으로 나가 책상 끝을 넘어 바닥까지 늘어진다(책상 오른쪽 끝에 둘 때 맞다)',
+  }),
   chair: deskKind({
     label: '의자',
     help: '책상과 한 벌인 90년대 학생 회전의자. 방 바닥(놓이는 곳 room)에 놓여 책상 판이 아니라 바닥 위에서 옮긴다. 돌림 0이면 책상 쪽을 본다',
@@ -127,7 +131,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   worldMap: deskKind({
     label: '세계 지도 포스터',
-    help: '창문 아래 벽에 테이프로 붙인 학교풍 영문 세계 지도 포스터 (약 54 × 36cm, 그림은 코드로 그린다. 가장자리는 찢어져 있고 방문자 시간대의 도시에 YOU ARE HERE 핀이 꽂힌다). 창 벽(놓이는 곳 windowWall)에 놓여 x는 벽을 따라 뒤쪽, y는 책상 윗면에서 잰 높이, 높이는 벽에서 띄운 거리, 돌림은 벽 면에서 기울인 각이다. 윗끝은 커튼 끝단보다 낮게 둔다',
+    help: '창문 아래 벽에 테이프로 붙인 학교풍 영문 세계 지도 포스터 (약 54 × 36cm, 그림은 코드로 그린다. 가장자리는 찢어져 있고 방문자 시간대의 도시에 YOU ARE HERE 핀이 꽂히고, 한국에는 손글씨 동그라미와 I\'m here! 낙서가 있다). 창 벽(놓이는 곳 windowWall)에 놓여 x는 벽을 따라 뒤쪽, y는 책상 윗면에서 잰 높이, 높이는 벽에서 띄운 거리, 돌림은 벽 면에서 기울인 각이다. 윗끝은 커튼 끝단보다 낮게 둔다',
   }),
 };
 

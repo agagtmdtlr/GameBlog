@@ -81,6 +81,9 @@ export const PINS: readonly { readonly name: string; readonly at: LonLat }[] = [
   { name: 'NEW YORK', at: [-74, 40.7] },
 ];
 
+/** 주인이 한국에 손으로 그린 동그라미 낙서의 가운데 (한반도, 2026-12-13 사용자 요청) */
+export const HOME_DOODLE_AT: LonLat = [127.6, 36.4];
+
 /** 지도에 적는 대륙·바다 이름 (영문)과 글자 가운데 자리 */
 export const MAP_LABELS: readonly { readonly text: string; readonly at: LonLat; readonly kind: 'land' | 'sea' }[] = [
   { text: 'ASIA', at: [92, 50], kind: 'land' },
