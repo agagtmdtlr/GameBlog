@@ -65,7 +65,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   deskMat: deskKind({
     label: '장패드',
-    help: '키보드 밑에 깐 긴 천 장패드 (그림 저작권 표시는 src/content/home/credits.ts). 키보드가 위에 있으면 두께만큼 들려 놓인다',
+    help: '키보드 밑에 깐 긴 천 장패드. 코드로 그린 노을 풍경이 인쇄돼 있다. 키보드가 위에 있으면 두께만큼 들려 놓인다',
     materials: [{ key: 'deskMatPrint', label: '인쇄면' }],
   }),
   calendar: deskKind({
