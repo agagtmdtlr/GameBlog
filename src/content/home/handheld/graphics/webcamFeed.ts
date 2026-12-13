@@ -5,6 +5,7 @@ import { type DeskWebcam, WEBCAM } from './deskWebcam';
  * 웹캠 화면 (2026-12-13 사용자 요청: "왼쪽 모니터는 이제 웹캠에서 비추는 화면을 보여줘", docs/content/home/crtMonitor.md "웹캠 화면").
  * 왼쪽 모니터 위 공 모양 웹캠(`deskWebcam.ts`)의 렌즈 자리에서 방을 작은 렌더 타깃에 그리고, 왼쪽 모니터가 그것을 CRT 화면으로 띄운다
  * (`DeskMonitor.showFeed`). 방문자의 실제 카메라는 쓰지 않는다 (장면 속 웹캠의 시점이다).
+ * 2026-12-13부터 왼쪽 모니터는 로파이 반복 그림(`lofiLoop.ts`)을 띄우고, 이것은 `handheldView.ts`의 `SIDE_SCREEN`이 `'webcam'`일 때만 쓴다.
  *
  * 옛 웹캠처럼 작은 화면(`WEBCAM.feed.size`)을 1초에 `feed.fps`장만 그린다. 그릴 때마다 메인 장면을 한 번 더 그리는 셈이라
  * 그리기 호출이 장면만큼 늘지만, 작은 타깃이라 픽셀 일은 적다. 스크린 패스(SSAO·빛줄기)는 거치지 않는다.

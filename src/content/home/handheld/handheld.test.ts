@@ -1349,3 +1349,36 @@ describe('카메라 구도 페이지', () => {
     expect(cameraPage().placement).toBe(true);
   });
 });
+
+describe('왼쪽 모니터 로파이 반복 그림', () => {
+  it('시각을 GIF처럼 장 번호로 나누고 한 바퀴마다 처음으로 돌아간다', async () => {
+    const { LOFI, lofiFrame } = await import('./graphics/lofiLoop');
+    expect(lofiFrame(0)).toBe(0);
+    expect(lofiFrame(1 / LOFI.fps)).toBe(1);
+    expect(lofiFrame(LOFI.frames / LOFI.fps)).toBe(0);
+    expect(lofiFrame(-1 / LOFI.fps)).toBe(LOFI.frames - 1);
+    for (let t = 0; t < 20; t += 0.37) {
+      const f = lofiFrame(t);
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThan(LOFI.frames);
+    }
+    expect(LOFI.size[0] / LOFI.size[1]).toBeCloseTo(4 / 3, 6);
+  });
+
+  it('빗방울은 창 안쪽 0~1에 있고, 한 바퀴 뒤 같은 자리로 이어진다', async () => {
+    const { LOFI, dropPositions } = await import('./graphics/lofiLoop');
+    const first = dropPositions(0);
+    expect(first).toHaveLength(LOFI.drops);
+    expect(dropPositions(LOFI.frames)).toEqual(first);
+    for (let f = 0; f < LOFI.frames; f++) {
+      for (const d of dropPositions(f)) {
+        expect(d.x).toBeGreaterThanOrEqual(0);
+        expect(d.x).toBeLessThan(1);
+        expect(d.y).toBeGreaterThanOrEqual(0);
+        expect(d.y).toBeLessThan(1);
+      }
+    }
+    // 장마다 떨어진다 (같은 장이 두 번 이어지지 않는다)
+    expect(dropPositions(1)).not.toEqual(first);
+  });
+});
