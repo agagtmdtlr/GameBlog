@@ -106,8 +106,8 @@ export interface MonitorScreen {
   readonly average: Color;
 }
 
-/** 화면에 띄울 미리 보기 (그림이나 영상). 없으면 빈 화면 */
-export type MonitorSource = HTMLImageElement | HTMLVideoElement | null;
+/** 화면에 띄울 미리 보기 (그림, 영상, 직접 그리는 캔버스). 없으면 빈 화면. 캔버스는 픽셀 그림이라 키울 때 번지지 않게 그린다 */
+export type MonitorSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null;
 
 export interface DeskMonitor {
   readonly group: Group;
@@ -123,7 +123,7 @@ export interface DeskMonitor {
   controlAt(hit: Intersection): HandheldControl | null;
   /** 화면에 띄울 미리 보기를 바꾼다. 바꿀 때 잠깐 화면이 번쩍인다 */
   show(source: MonitorSource): void;
-  /** 영상 미리 보기의 새 장면을 읽어 다시 그린다 */
+  /** 영상·캔버스 미리 보기의 새 장면을 읽어 다시 그린다 */
   frameChanged(): void;
   /**
    * 화면에 렌더 타깃 그림(웹캠 화면, `webcamFeed.ts`)을 띄운다. 그림에는 sRGB 값이 담겨 있다. `null`이면 다시 미리 보기(`show`)로.
@@ -387,13 +387,15 @@ function createScreen(): Screen {
     context.fillRect(0, 0, width, height);
     const source = current;
     if (source) {
-      const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth || source.width;
-      const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight || source.height;
+      const sw = source instanceof HTMLVideoElement ? source.videoWidth : source instanceof HTMLImageElement ? source.naturalWidth || source.width : source.width;
+      const sh = source instanceof HTMLVideoElement ? source.videoHeight : source instanceof HTMLImageElement ? source.naturalHeight || source.height : source.height;
       if (sw && sh) {
         const scale = Math.max(width / sw, height / sh);
         const w = sw * scale;
         const h = sh * scale;
+        context.imageSmoothingEnabled = !(source instanceof HTMLCanvasElement);
         context.drawImage(source, (width - w) / 2, (height - h) / 2, w, h);
+        context.imageSmoothingEnabled = true;
       }
     }
     texture.needsUpdate = true;

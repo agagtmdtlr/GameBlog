@@ -286,7 +286,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
 
   /**
    * CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 컬러 그대로 띄운다 (아직 안 왔으면 온 뒤에).
-   * 왼쪽 옆 모니터는 2026-12-13부터 위 웹캠이 비추는 방을 띄운다 (`webcamFeed.ts`, 사용자 요청). 전에는 다음 콘텐츠였다.
+   * 왼쪽 옆 모니터는 2026-12-13부터 로파이 반복 그림을 띄운다 (`lofiLoop.ts`, 사용자 요청). 전에는 다음 콘텐츠였다.
    */
   const showOnMonitor = () => {
     const shown = index;
