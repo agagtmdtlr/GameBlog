@@ -35,6 +35,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   ringsPoster: 0xc9a040,
   heroPoster: 0xd84a4a,
   worldMap: 0x7cc4a0,
+  aircon: 0x9fd3e8,
 };
 const REFERENCE_COLOR = 0xc9c9c9;
 const DESK_COLOR = 0xe9e4da;

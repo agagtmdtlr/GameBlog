@@ -3,6 +3,7 @@ import type { Bounds } from '../../../../lib/editable';
 import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
+import { createDeskAircon, type DeskAircon } from './deskAircon';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskChair, type DeskChair } from './deskChair';
 import { createDeskClock, type DeskClock } from './deskClock';
@@ -54,7 +55,8 @@ export type DeskObject =
   | { readonly kind: 'pencilCup'; readonly prop: DeskStationery }
   | { readonly kind: 'pencil'; readonly prop: DeskStationery }
   | { readonly kind: 'eraser'; readonly prop: DeskStationery }
-  | { readonly kind: 'worldMap'; readonly prop: DeskWorldMap };
+  | { readonly kind: 'worldMap'; readonly prop: DeskWorldMap }
+  | { readonly kind: 'aircon'; readonly prop: DeskAircon };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -81,6 +83,7 @@ export interface DeskProps {
   pencil: DeskStationery;
   eraser: DeskStationery;
   worldMap: DeskWorldMap;
+  aircon: DeskAircon;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -153,7 +156,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
   };
   // 의자·선풍기는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
   const placeOnFloor = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ + ROOM.floor);
-  // 포스터는 뒤 벽(놓이는 곳 wall)에 붙인다
+  // 포스터와 벽걸이 에어컨은 뒤 벽(놓이는 곳 wall)에 붙인다
   const placeWall = (object: DeskObject, spot: Spot) => placeOnWall(deskGroup(object), spot, floorZ);
   // 세계 지도 포스터는 창 벽(놓이는 곳 windowWall)에 세운다
   const placeWindowWall = (object: DeskObject, spot: Spot) => placeOnWindowWall(deskGroup(object), spot, floorZ, WINDOW.wallX);
@@ -181,6 +184,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     pencil: kind('pencil', () => ({ kind: 'pencil', prop: createLoosePencil() }), placeOnMatTop),
     eraser: kind('eraser', () => ({ kind: 'eraser', prop: createEraser() }), placeOnMatTop),
     worldMap: kind('worldMap', () => ({ kind: 'worldMap', prop: createDeskWorldMap() }), placeWindowWall),
+    aircon: kind('aircon', () => ({ kind: 'aircon', prop: createDeskAircon() }), placeWall),
   };
 }
 

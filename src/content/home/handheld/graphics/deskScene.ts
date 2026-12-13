@@ -99,6 +99,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤 벽에 반지의 제왕·슈퍼맨): 뒤 벽(놓이는 곳 wall)에 붙인 팬아트. 실제 포스터 그림은 쓰지 않는다.
   // - 필기도구 (2026-12-13 사용자 요청): 창가 왼쪽 빈자리에 연필꽂이(연필·펜을 꽂음), 눕혀 둔 연필, 지우개. 팔레트 재질 하나라 소품마다 그리기 하나.
   // - 세계 지도 포스터 (2026-12-13 사용자 요청): 창문 아래 벽, 책상 앞쪽에 테이프로 붙였다. 창 벽(놓이는 곳 windowWall)에 놓인 첫 소품이다.
+  // - 벽걸이 에어컨 (2026-12-13 사용자 요청, 사진 참고): 모니터 뒤 벽 위, 영화 포스터 위쪽(놓이는 곳 wall). 메인 카메라에서는 화면 맨 위에 아랫부분만 보인다.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
   const boundsOf = createBounds();
