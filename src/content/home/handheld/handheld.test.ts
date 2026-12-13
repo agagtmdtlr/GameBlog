@@ -537,7 +537,10 @@ describe('창문 아래 세계 지도 포스터', () => {
   });
 
   it('지도: 도시 핀은 땅 위, 태평양 한가운데는 바다, 카스피해는 땅이 아니다', async () => {
-    const { LAND, MAP, PINS, mapY, millerY, onLand, wrappedMapX } = await import('./graphics/worldMap');
+    const { HOME_DOODLE_AT, LAND, MAP, PINS, mapY, millerY, onLand, wrappedMapX } = await import('./graphics/worldMap');
+    // 손글씨 동그라미는 한반도(서울 핀 가까이)를 두른다
+    expect(onLand(HOME_DOODLE_AT)).toBe(true);
+    expect(Math.hypot(HOME_DOODLE_AT[0] - PINS[0].at[0], HOME_DOODLE_AT[1] - PINS[0].at[1])).toBeLessThan(3);
     for (const pin of PINS) {
       expect(onLand(pin.at), pin.name).toBe(true);
       expect(wrappedMapX(pin.at[0])).toBeGreaterThanOrEqual(0);
