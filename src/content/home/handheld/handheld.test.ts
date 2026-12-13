@@ -125,6 +125,35 @@ describe('책상 위 볼 마우스', () => {
   });
 });
 
+describe('책상 위 커피 머그잔', () => {
+  it('바깥 벽은 바깥, 안 벽은 안을 보고 손잡이는 벽 밖으로 나오며 커피 면은 입술 아래다', async () => {
+    const { MUG, mugBodyGeometry } = await import('./graphics/deskMug');
+    const geometry = mugBodyGeometry();
+    const position = geometry.attributes.position;
+    const normal = geometry.attributes.normal;
+    let outward = 0;
+    let inward = 0;
+    let handleReach = 0;
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const r = Math.hypot(x, y);
+      if (r > MUG.radius + 0.01) handleReach = Math.max(handleReach, x);
+      // 손잡이 반대쪽 벽 가운데 높이에서 노멀의 바깥쪽 몫을 모은다
+      if (z < 0.3 || z > 0.8 || x > 0) continue;
+      const out = (x * normal.getX(i) + y * normal.getY(i)) / r;
+      if (r > MUG.radius - 0.02) outward += out;
+      else if (r < MUG.radius - MUG.wall + 0.01) inward += out;
+    }
+    expect(outward).toBeGreaterThan(0);
+    expect(inward).toBeLessThan(0);
+    expect(handleReach).toBeGreaterThan(MUG.radius + MUG.handle.radius / 2);
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.max.z).toBeCloseTo(MUG.height, 2);
+    expect(MUG.height * MUG.fill).toBeLessThan(MUG.height - MUG.wall);
+    expect(MUG.height * MUG.fill).toBeGreaterThan(MUG.base);
+  });
+});
+
 describe('버튼·스피커 구멍', () => {
   const inside = (p: Point, poly: readonly Point[]) => {
     let hit = false;
@@ -206,7 +235,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
   it('소품이 모두 있고 책상 위에, 의자는 방 바닥에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'speakerLeft', 'speakerRight'].sort(),
+      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'speakerLeft', 'speakerRight'].sort(),
     );
     for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;

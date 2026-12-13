@@ -15,6 +15,7 @@ import { createDeskMagazine, type DeskMagazine } from './deskMagazine';
 import { createDeskMat, DESK_MAT, type DeskMat } from './deskMat';
 import { createDeskMonitor, type DeskMonitor } from './deskMonitor';
 import { createDeskMouse, type DeskMouse } from './deskMouse';
+import { createDeskMug, type DeskMug } from './deskMug';
 import { placeOnDesk } from './deskPlacement';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
 import { ROOM } from './windowLight';
@@ -39,7 +40,8 @@ export type DeskObject =
   | { readonly kind: 'calendar'; readonly prop: DeskCalendar }
   | { readonly kind: 'speaker'; readonly prop: DeskSpeaker }
   | { readonly kind: 'computer'; readonly prop: DeskComputer }
-  | { readonly kind: 'chair'; readonly prop: DeskChair };
+  | { readonly kind: 'chair'; readonly prop: DeskChair }
+  | { readonly kind: 'mug'; readonly prop: DeskMug };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -57,6 +59,7 @@ export interface DeskProps {
   speaker: DeskSpeaker;
   computer: DeskComputer;
   chair: DeskChair;
+  mug: DeskMug;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -121,6 +124,12 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     const mat = matSpot();
     if (onMat(x - Math.sin(turn) * half, y + Math.cos(turn) * half, mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
   };
+  // 머그 바닥 가운데가 장패드 안이면 장패드 윗면에 놓는다 (키보드와 같다)
+  const placeMug = (object: DeskObject, spot: Spot) => {
+    placeGroup(object, spot);
+    const mat = matSpot();
+    if (onMat(spot[0], spot[1], mat)) deskGroup(object).position.z += mat[4] + DESK_MAT.thickness * mat[3];
+  };
   // 의자는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
   const placeOnFloor = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ + ROOM.floor);
   return {
@@ -138,6 +147,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
     computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
     chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
+    mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeMug),
   };
 }
 

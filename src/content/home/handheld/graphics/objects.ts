@@ -26,6 +26,7 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
   speaker: 0xe0b050,
   computer: 0x9a8fd8,
   chair: 0xd9785a,
+  mug: 0xe8c040,
 };
 const REFERENCE_COLOR = 0xc9c9c9;
 const DESK_COLOR = 0xe9e4da;
@@ -88,6 +89,11 @@ export function createLayoutScene(): LayoutSceneView {
       if (object instanceof Mesh && !object.userData.layoutPainted) meshes.push(object);
     });
     for (const mesh of meshes) {
+      // 김 같은 효과 판은 칠하지 않고 숨긴다 (배치에서는 자리만 본다)
+      if (mesh.userData.layoutHidden) {
+        mesh.visible = false;
+        continue;
+      }
       mesh.userData.layoutPainted = true;
       const old = mesh.material as { dispose(): void } | { dispose(): void }[];
       for (const material of Array.isArray(old) ? old : [old]) replaced.push(material);

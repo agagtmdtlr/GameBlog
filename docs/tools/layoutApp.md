@@ -53,7 +53,7 @@ npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트�
 
 **등록부 (`objects.ts`):** 콘텐츠마다 하나, 앱은 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(창 제목), `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 콘텐츠 카메라 `frame()`, 값 넣기 `setFrame`·`setCamera`, 숫자 페이지 `cameraPage`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `resize`, `follow`, `dispose`)을 낸다.
 
-**가벼운 그리기:** 빛·그림자·후처리·텍스처 없이 `MeshToonMaterial` 단색과 공용 외곽선으로 그린다. 소품은 색을 서로 달리하고, 게임기·시계 같은 기준 모양은 회색, 책상은 옅은 베이지다. 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다. 장면은 게임기 보기와 같은 함수(`createDeskScene`)라 자리·모양이 같다.
+**가벼운 그리기:** 빛·그림자·후처리·텍스처 없이 `MeshToonMaterial` 단색과 공용 외곽선으로 그린다. 소품은 색을 서로 달리하고, 게임기·시계 같은 기준 모양은 회색, 책상은 옅은 베이지다. 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다. `userData.layoutHidden`인 효과 메시(머그 김)는 칠하지 않고 숨긴다. 장면은 게임기 보기와 같은 함수(`createDeskScene`)라 자리·모양이 같다.
 
 테스트: `src/layout/frames.test.ts`, `src/lib/editable/rig.test.ts`(카메라 개체 끌기 계산), `tools/dev/layout.test.mjs`·`menu.test.mjs`, `tools/tuning/save.test.mjs`(`publish`)·`publish.test.mjs`, `src/layers.test.ts`, `sceneObjects.test.ts`·`handheld.test.ts`(앱 콘텐츠 목록, `placement` 페이지).
 

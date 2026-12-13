@@ -107,6 +107,11 @@ export function planPickPass(root: Object3D, targets: readonly PickTarget[]): Pi
   const meshes: { mesh: Mesh; code: number; side: Side }[] = [];
   const hide: Object3D[] = [];
   root.traverseVisible((object) => {
+    // 고르지 않는 효과(김 같은 반투명 판)는 대상 안에 있어도 숨겨 뒤의 것을 고른다
+    if (object.userData.pickable === false && (isMesh(object) || isOtherDrawable(object))) {
+      hide.push(object);
+      return;
+    }
     if (isMesh(object)) {
       const materials = visibleMaterials(object);
       if (materials.length === 0) return;
