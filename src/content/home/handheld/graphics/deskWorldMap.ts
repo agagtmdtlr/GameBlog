@@ -1,7 +1,7 @@
 import { Group, Mesh, PlaneGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { finish, textureOf } from './studentDesk';
-import { COMPASS_AT, EUROPE_REGION, LAKES, LAND, MAP_ASPECT, MAP_LABELS, PINS, browserTimeZone, mapX, mapY, visitorPlace, wrappedMapX, type LonLat, type Region, type VisitorPlace } from './worldMap';
+import { COMPASS_AT, EUROPE_REGION, HOME_DOODLE_AT, LAKES, LAND, MAP_ASPECT, MAP_LABELS, PINS, browserTimeZone, mapX, mapY, visitorPlace, wrappedMapX, type LonLat, type Region, type VisitorPlace } from './worldMap';
 
 /**
  * 창문 아래 벽에 붙인 세계 지도 포스터 (2026-12-13 사용자 요청: 창문 아래 벽쪽에 세계 지도와 관련된 포스터).
@@ -9,6 +9,7 @@ import { COMPASS_AT, EUROPE_REGION, LAKES, LAND, MAP_ASPECT, MAP_LABELS, PINS, b
  * 적도·회귀선 점선), 서울에서 파리·뉴욕으로 가는 빨간 점선과 핀, 남태평양의 나침반, 아래 띠에 제목·축척 막대, 네 귀퉁이 마스킹 테이프.
  * 글자는 모두 영문이다 (2026-12-13 사용자 요청). 가장자리는 노이즈 맵으로 찢어지고 해졌다 (`tearDepth`, 알파로 잘라 벽이 보인다).
  * 방문자 시간대의 대표 도시에 "YOU ARE HERE" 핀을 꽂는다 (`visitorPlace`, 기기 안에서만 읽고 보내지 않는다).
+ * 한국에는 주인이 빨간 사인펜으로 친 손글씨 동그라미와 "I'm here!" 낙서가 있다 (`drawHomeDoodle`).
  * 그림은 모두 캔버스로 그린다 (땅 모양 `worldMap.ts`, 리소스 없음, 지도 그림을 베끼지 않았다).
  *
  * 메시 하나(판, 그리기 호출 1, 그림자 없음, 알파 자르기)이고 테이프로 붙인 귀퉁이 사이가 벽에서 살짝 부푼다.
@@ -250,7 +251,8 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
 
   for (const [x, y] of [home, ...away]) drawPin(g, x, y);
   PINS.forEach((pin, i) => drawCityName(g, pin.name, ...[home, ...away][i]));
-  if (visitor) drawVisitor(g, visitor, at(visitor.at), rect, [home, ...away]);
+  const doodle = drawHomeDoodle(g, ...at(HOME_DOODLE_AT));
+  if (visitor) drawVisitor(g, visitor, at(visitor.at), rect, [home, ...away, ...doodle]);
 
   drawCompass(g, ...at(COMPASS_AT), 58);
   g.restore();
@@ -258,6 +260,104 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
   g.strokeStyle = INK;
   g.lineWidth = 3;
   g.strokeRect(left, top, width, height);
+}
+
+/** 손글씨 낙서 색 (빨간 사인펜) */
+const MARKER = 'rgba(206, 42, 38, 0.9)';
+/** 손글씨 글꼴: 기기에 있는 손글씨체, 없으면 필기체 (글자마다 흔들어 손으로 쓴 맛을 낸다) */
+const HANDWRITING = '"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
+
+/**
+ * 주인이 사인펜으로 한국에 친 동그라미와 "I'm here!" 낙서 (2026-12-13 사용자 요청).
+ * 동그라미는 한 바퀴를 조금 넘겨 겹치고 반지름이 출렁이며, 글은 오른쪽 아래(일본 남쪽 바다)에 비스듬히 쓰고 짧은 화살표로 잇는다.
+ * 방문자 꼬리표가 피해 갈 자리(글·화살표 점들)를 돌려준다.
+ */
+function drawHomeDoodle(g: CanvasRenderingContext2D, x: number, y: number): (readonly [number, number])[] {
+  const rand = random(1213);
+  g.save();
+  g.strokeStyle = MARKER;
+  g.fillStyle = MARKER;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+
+  // 동그라미: 시작점을 살짝 넘겨 끝나는 기운 타원, 반지름이 천천히 출렁인다
+  const rx = 40;
+  const ry = 46;
+  const tilt = -0.35;
+  const start = -2.4;
+  const sweep = Math.PI * 2 + 0.55;
+  const wobble = [rand() * 6, rand() * 6, rand() * 6];
+  g.lineWidth = 4;
+  g.beginPath();
+  for (let i = 0; i <= 90; i++) {
+    const t = i / 90;
+    const a = start + sweep * t;
+    // 끝으로 갈수록 바깥으로 벌어져 겹친 자리가 어긋난다
+    const r = 1 + 0.05 * Math.sin(2 * a + wobble[0]) + 0.03 * Math.sin(3 * a + wobble[1]) + 0.1 * t * t;
+    const ex = Math.cos(a) * rx * r;
+    const ey = Math.sin(a) * ry * r;
+    const px = x + ex * Math.cos(tilt) - ey * Math.sin(tilt);
+    const py = y + ex * Math.sin(tilt) + ey * Math.cos(tilt) + Math.sin(a * 5 + wobble[2]) * 0.8;
+    if (i === 0) g.moveTo(px, py);
+    else g.lineTo(px, py);
+  }
+  g.stroke();
+
+  // 글: 동그라미 오른쪽 아래, 글자마다 크기·기울기·높이를 조금씩 흔든다
+  const text = "I'm here!";
+  const textX = x + 58;
+  const textY = y + 92;
+  const angle = -0.12;
+  g.save();
+  g.translate(textX, textY);
+  g.rotate(angle);
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  let cursor = 0;
+  for (const char of text) {
+    const size = 34 + (rand() - 0.5) * 4;
+    g.font = `bold ${size.toFixed(1)}px ${HANDWRITING}`;
+    g.save();
+    g.translate(cursor, (rand() - 0.5) * 4);
+    g.rotate((rand() - 0.5) * 0.14);
+    g.fillText(char, 0, 0);
+    g.restore();
+    cursor += g.measureText(char).width + 0.5;
+  }
+  // 밑줄 한 번 (출렁이게)
+  g.lineWidth = 2.6;
+  g.beginPath();
+  for (let i = 0; i <= 20; i++) {
+    const u = i / 20;
+    const px = -4 + (cursor + 6) * u;
+    const py = 9 + Math.sin(u * Math.PI * 2.5 + 1) * 1.6 + u * 2;
+    if (i === 0) g.moveTo(px, py);
+    else g.lineTo(px, py);
+  }
+  g.stroke();
+  g.restore();
+
+  // 화살표: 글 머리에서 동그라미 오른쪽 아래로 휘어 올라간다
+  const from = [textX - 6, textY - 30] as const;
+  const to = [x + rx * 0.72, y + ry * 0.78] as const;
+  const bend = [from[0] - 22, (from[1] + to[1]) / 2 + 4] as const;
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(from[0], from[1]);
+  g.quadraticCurveTo(bend[0], bend[1], to[0], to[1]);
+  g.stroke();
+  const back = Math.atan2(to[1] - bend[1], to[0] - bend[0]);
+  g.beginPath();
+  for (const side of [-1, 1]) {
+    g.moveTo(to[0], to[1]);
+    g.lineTo(to[0] - Math.cos(back + side * 0.5) * 13, to[1] - Math.sin(back + side * 0.5) * 13);
+  }
+  g.stroke();
+  g.restore();
+
+  // 꼬리표가 피할 자리: 글을 따라 몇 점, 화살표 가운데
+  const along = (u: number) => [textX + cursor * u * Math.cos(angle), textY - 12 + cursor * u * Math.sin(angle)] as const;
+  return [along(0), along(0.5), along(1), bend];
 }
 
 /** 압정 핀: 바늘 그림자, 빨간 머리, 빛 */
