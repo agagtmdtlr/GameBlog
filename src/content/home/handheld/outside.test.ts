@@ -93,21 +93,19 @@ describe('창밖 풍경', () => {
       if (seenThroughWindow(v)) triangles++;
     }
     expect(triangles / 2).toBeGreaterThanOrEqual(3);
-    const leaves = branch.leafCorners.length / 4;
     let seen = 0;
-    for (let k = 0; k < leaves; k++) {
-      v.fromArray(branch.rest, branch.leafCorners[k * 4 + 2] * 3);
+    for (const tip of branch.leafTips) {
+      v.fromArray(branch.rest, tip * 3);
       if (seenThroughWindow(v)) seen++;
     }
     expect(seen).toBeGreaterThanOrEqual(15);
   });
 
   it('잎 여럿이 창빛이 드는 틈에 그늘을 진다', () => {
-    const leaves = branch.leafCorners.length / 4;
     let shading = 0;
     const v = new Vector3();
-    for (let k = 0; k < leaves; k++) {
-      v.fromArray(branch.rest, branch.leafCorners[k * 4 + 2] * 3);
+    for (const tip of branch.leafTips) {
+      v.fromArray(branch.rest, tip * 3);
       const [y, z] = toWindowPlane(v);
       if (y > OPEN.y[0] && y < OPEN.y[1] && z > WINDOW.z[0] && z < WINDOW.z[1]) shading++;
     }
