@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3, type BufferGeometry } from 'three';
-import { WINDOW, sashGlass, windowSashes } from './graphics/windowLight';
+import { WINDOW, sashGlass, windowOpening, windowSashes } from './graphics/windowLight';
+import { windAt } from './graphics/deskCurtain';
 import { WINDOW_TRIM, sweep, windowGeometries } from './graphics/deskWindow';
 
 /** 모든 삼각형의 돌림(면 법선)이 정점 법선과 같은 쪽을 보는지 */
@@ -50,7 +51,7 @@ describe('미닫이 창', () => {
     }
   });
 
-  it('창짝 둘은 다른 홈에 끼워져 가운데서 겹치고, 유리는 벽 구멍 안에 있다', () => {
+  it('창짝 둘은 다른 홈에 끼워져 닫으면 가운데서 겹치고, 유리는 벽 구멍 안에 있다', () => {
     const [front, back] = windowSashes();
     const h = WINDOW.sash.depth / 2;
     expect(front.x + h).toBeLessThan(back.x - h);
@@ -65,7 +66,32 @@ describe('미닫이 창', () => {
       expect(g.z[1]).toBeLessThan(WINDOW.z[1]);
       expect(g.y[1] - g.y[0]).toBeGreaterThan(4);
     }
-    expect(front.y[1] - back.y[0]).toBeCloseTo(WINDOW.sash.meeting);
+    // 닫으면 가운데서 겹친 선대 너비만큼 겹친다
+    const [closedFront, closedBack] = windowSashes(0);
+    expect(closedFront.y[1] - closedBack.y[0]).toBeCloseTo(WINDOW.sash.meeting);
+    expect(back).toEqual(closedBack);
+  });
+
+  it('열어 둔 창: 앞 짝이 뒤 짝 뒤로 밀려 창틀 안에 있고, 창 앞쪽이 트여 바람이 커튼 앞 자락에 든다', () => {
+    const [front, back] = windowSashes();
+    const [closedFront] = windowSashes(0);
+    expect(front.y[1] - front.y[0]).toBeCloseTo(closedFront.y[1] - closedFront.y[0]);
+    expect(front.y[0]).toBeGreaterThan(closedFront.y[0] + 4);
+    expect(front.y[1]).toBeLessThanOrEqual(WINDOW.y[1] - WINDOW.frame.base + 1e-6);
+    expect(front.y[0]).toBeGreaterThanOrEqual(back.y[0] - 1e-6);
+    // 트인 자리: 창 앞쪽, 커튼 앞 자락 뒤
+    const open = windowOpening();
+    expect(open.y[1] - open.y[0]).toBeGreaterThan(4);
+    expect(open.y[1]).toBeLessThanOrEqual(back.y[0] + 1e-6);
+    const panel = WINDOW.curtain.panels[0];
+    expect(panel.y[0]).toBeLessThan(open.y[0]);
+    expect(panel.y[1]).toBeGreaterThan(open.y[0] + 3);
+    // 트인 자리 앞의 바람이 닫힌 유리 앞보다 세다
+    const out: [number, number, number] = [0, 0, 0];
+    windAt((open.y[0] + open.y[1]) / 2, 8, 3, 1, 1, out);
+    const atOpening = out[0];
+    windAt(back.y[1] - 1, 8, 3, 1, 1, out);
+    expect(atOpening).toBeGreaterThan(out[0] * 2);
   });
 
   it('창은 벽 안팎을 넘지 않고 커튼 봉 아래, 커튼 걸린 자리 안쪽에 있다', () => {

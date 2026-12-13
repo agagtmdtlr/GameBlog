@@ -9,7 +9,7 @@ import { wear } from './wear';
 import { type Cloth, type WindField, createCloth } from './curtainCloth';
 import { weaveField, weaveNormalMap, weaveTexture } from './curtainWeave';
 import { HOME_TUNING } from '../tuning';
-import { WINDOW, animateCurtainShadow, curtainLightMask, type CurtainShadow } from './windowLight';
+import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpening, type CurtainShadow } from './windowLight';
 
 /**
  * 창가 커튼 (2026-12-13 사용자 요청: 부드러운 면 소재로). 봉에 걸린 자락 두 장이 고르지 않은 둥근 주름으로 늘어지고,
@@ -17,7 +17,7 @@ import { WINDOW, animateCurtainShadow, curtainLightMask, type CurtainShadow } fr
  * 재질은 공용 PBR에 면의 보풀 광택(`sheen`)과 비침(`translucency`)을 더한 것이다: 커튼 뒤가 창인 자리는 노을빛이 천으로 배어 나오고
  * (창틀·창짝 막대 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림과 노멀 맵은 평직 올·굵은 실 마디·늘어진 잔주름이 있는
  * 면 결 높이 하나로 만든다 (`curtainWeave.ts`, 2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게).
- * 창으로 든 바람에 천이 휘날린다: 성긴 격자의 천 시뮬레이션(`curtainCloth.ts`)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
+ * 열어 둔 창(앞 절반이 트였다)으로 든 바람에 천이 휘날린다: 성긴 격자의 천 시뮬레이션(`curtainCloth.ts`)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
  * 바람에 밀린 자리는 천이 모여 주름이 깊어진다. 책상에 비친 커튼 그늘도 따라 움직인다 (`animateCurtainShadow`). 움직임 줄이기면 부르지 않아 멈춰 있다.
  * 자리·폭·주름 간격은 `windowLight.ts`의 `WINDOW.curtain`(창빛 그림과 같은 값), 천의 모습은 아래 `CURTAIN`이다. 판 좌표(x 방 쪽, y 안쪽, z 위).
  */
@@ -47,7 +47,7 @@ export const CURTAIN = {
   /**
    * 바람 (2026-12-13 사용자 요청: 바람에 휘날리게, 천 시뮬레이션 `curtainCloth.ts`).
    * 창으로 드는 바람의 빠르기 (판 좌표/s, 약 1.1m/s), 가장 잔잔할 때 남는 몫, 옆으로 쏠리는 몫, 자리·때마다 들쭉날쭉한 몫,
-   * 세졌다 잦아드는 빠르기 (rad/s), 창 구멍 밖(벽 앞)에 닿는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
+   * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
    */
   wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35 },
   gatheredSway: 0.45,
@@ -161,6 +161,9 @@ function linear(hex: number): [number, number, number] {
   return [c.r, c.g, c.b];
 }
 
+/** 바람이 드는 트인 자리 (2026-12-13 사용자 요청: 창을 열어 두어 커튼이 그 바람에 날린다) */
+const OPENING = windowOpening();
+
 /** 바람의 세기 0 ~ 1: 느린 두 물결을 겹쳐 세졌다 잦아든다 */
 export function gust(seconds: number): number {
   const w = CURTAIN.wind.gustSpeed * seconds;
@@ -169,12 +172,13 @@ export function gust(seconds: number): number {
 }
 
 /**
- * 창으로 드는 바람 (판 좌표/s). 방 쪽(+x)으로 불고 옆으로 조금 쏠리며, 창 구멍 앞에서 세고 벽 앞에서 약하다.
+ * 창으로 드는 바람 (판 좌표/s). 방 쪽(+x)으로 불고 옆으로 조금 쏠리며, 열린 창의 트인 자리(`windowOpening`, 창 앞 절반) 앞에서 세고
+ * 닫힌 유리·벽 앞에서 약하다.
  * 세기는 `gust`로 세졌다 잦아들고, 천을 타고 오르는 물결 두 개로 자리마다 들쭉날쭉하다 (천이 펄럭인다).
  */
 export function windAt(y: number, z: number, seconds: number, seed: number, scale: number, out: [number, number, number]): void {
   const { speed, calm, across, turbulence, outside } = CURTAIN.wind;
-  const inside = smooth(WINDOW.y[0] - 1.5, WINDOW.y[0], y) * (1 - smooth(WINDOW.y[1], WINDOW.y[1] + 1.5, y)) * smooth(WINDOW.z[0] - 1.5, WINDOW.z[0], z) * (1 - smooth(WINDOW.z[1], WINDOW.z[1] + 1.5, z));
+  const inside = OPENING.y[1] <= OPENING.y[0] ? 0 : smooth(OPENING.y[0] - 1.5, OPENING.y[0], y) * (1 - smooth(OPENING.y[1], OPENING.y[1] + 1.5, y)) * smooth(OPENING.z[0] - 1.5, OPENING.z[0], z) * (1 - smooth(OPENING.z[1], OPENING.z[1] + 1.5, z));
   const flutter = 1 + turbulence * (0.6 * Math.sin(0.55 * z + 0.35 * y - 2.3 * seconds + seed) + 0.4 * Math.sin(0.3 * y - 0.8 * z - 1.4 * seconds + 2 * seed));
   const v = speed * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter;
   out[0] = v;
