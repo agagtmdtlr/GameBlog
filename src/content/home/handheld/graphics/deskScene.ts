@@ -10,6 +10,7 @@ import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from 
 import { createHandheldModel, type HandheldModel } from './handheldModel';
 import { createStudentDesk } from './studentDesk';
 import { createDeskRoom, type DeskRoom } from './deskRoom';
+import { createMonitorDecals } from './deskMonitorDecals';
 import { windowWallBasis } from './deskPlacement';
 import { ROOM, WINDOW } from './windowLight';
 
@@ -103,6 +104,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤 벽에 반지의 제왕·슈퍼맨): 뒤 벽(놓이는 곳 wall)에 붙인 팬아트. 실제 포스터 그림은 쓰지 않는다.
   // - 필기도구 (2026-12-13 사용자 요청): 창가 왼쪽 빈자리에 연필꽂이(연필·펜을 꽂음), 눕혀 둔 연필, 지우개. 팔레트 재질 하나라 소품마다 그리기 하나.
   // - 세계 지도 포스터 (2026-12-13 사용자 요청): 창문 아래 벽, 책상 앞쪽에 테이프로 붙였다. 창 벽(놓이는 곳 windowWall)에 놓인 첫 소품이다.
+  // - 모니터 스티커·포스트잇 (2026-12-13 사용자 요청): 두 모니터 겉면에 지어낸 캐릭터·카피·로고 스티커, 메인 모니터 앞 테두리에 가짜 값을 적은 포스트잇 넷. 모니터마다 그리기 하나.
   // - 벽걸이 에어컨 (2026-12-13 사용자 요청, 사진 참고): 모니터 뒤 벽 위, 영화 포스터 위쪽(놓이는 곳 wall). 메인 카메라에서는 화면 맨 위에 아랫부분만 보인다.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
@@ -118,6 +120,12 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   });
   deskObjects.push(...spawnLayout<DeskObject>(DESK_LAYOUT, kinds, TUNED.objects));
   for (const { instance } of deskObjects) root.add(deskGroup(instance));
+  // 모니터 겉면 스티커·포스트잇 (2026-12-13 사용자 요청): 모니터 그룹에 붙여 모니터와 함께 움직인다. 지어낸 그림·가짜 값만 쓴다 (`deskMonitorDecals.ts`).
+  for (const { id, instance } of deskObjects) {
+    if (instance.kind !== 'monitor') continue;
+    const decals = createMonitorDecals(id);
+    if (decals) instance.prop.group.add(decals);
+  }
   const prop = <K extends DeskObject['kind']>(kind: K) => deskProp(deskObjects, kind);
   const clock = prop('clock');
 
