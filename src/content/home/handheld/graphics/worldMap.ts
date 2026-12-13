@@ -1,5 +1,5 @@
 /**
- * 세계 지도 포스터(`deskPoster.ts`)가 그리는 지도의 땅 모양과 투영 (2026-12-13 사용자 요청: 창문 아래 벽에 세계 지도 포스터).
+ * 세계 지도 포스터(`deskWorldMap.ts`)가 그리는 지도의 땅 모양과 투영 (2026-12-13 사용자 요청: 창문 아래 벽에 세계 지도 포스터).
  * 대륙·큰 섬의 윤곽은 (경도°, 위도°) 점 몇십 개로 손수 옮긴 성긴 모양이다. 지도 그림을 베끼지 않았고 리소스도 없다.
  * 포스터 한 장이 화면 구석에 작게 보여 몇 도 어긋남은 보이지 않는다. three.js·DOM 없음 (테스트가 읽는다).
  *
@@ -74,12 +74,144 @@ export function onLand(point: LonLat): boolean {
   return LAND.some((shape) => insideShape(point, shape.points) || insideShape([point[0] + 360, point[1]], shape.points));
 }
 
-/** 핀을 꽂은 도시 (가는 길 점선은 서울에서 나간다) */
+/** 핀을 꽂은 도시 (가는 길 점선은 서울에서 나간다). 이름은 지도에 적는 영문 (2026-12-13 사용자 요청: 세계지도는 영문으로) */
 export const PINS: readonly { readonly name: string; readonly at: LonLat }[] = [
-  { name: '서울', at: [127, 37.5] },
-  { name: '파리', at: [2.3, 48.9] },
-  { name: '뉴욕', at: [-74, 40.7] },
+  { name: 'SEOUL', at: [127, 37.5] },
+  { name: 'PARIS', at: [2.3, 48.9] },
+  { name: 'NEW YORK', at: [-74, 40.7] },
 ];
+
+/** 지도에 적는 대륙·바다 이름 (영문)과 글자 가운데 자리 */
+export const MAP_LABELS: readonly { readonly text: string; readonly at: LonLat; readonly kind: 'land' | 'sea' }[] = [
+  { text: 'ASIA', at: [92, 50], kind: 'land' },
+  { text: 'EUROPE', at: [34, 57], kind: 'land' },
+  { text: 'AFRICA', at: [20, 6], kind: 'land' },
+  { text: 'NORTH AMERICA', at: [-102, 50], kind: 'land' },
+  { text: 'S. AMERICA', at: [-60, -12], kind: 'land' },
+  { text: 'AUSTRALIA', at: [134, -25], kind: 'land' },
+  { text: 'PACIFIC OCEAN', at: [-160, 10], kind: 'sea' },
+  { text: 'INDIAN OCEAN', at: [78, -22], kind: 'sea' },
+  { text: 'ATLANTIC', at: [-52, 26], kind: 'sea' },
+];
+
+/** 방문자 자리 핀에 쓰는 곳: 지도에 적는 이름(영문)과 경위도 */
+export interface VisitorPlace {
+  readonly name: string;
+  readonly at: LonLat;
+}
+
+/**
+ * 시간대 → 그 시간대 대표 도시 (2026-12-13 사용자 요청: 지금 접속한 위치 표시).
+ * 브라우저가 이미 아는 시간대 이름(`Intl`)만 쓰므로 위치 권한을 묻지 않고 어디로도 보내지 않는다. 도시 단위로 대략일 뿐이다.
+ * 표에 없는 시간대는 핀을 꽂지 않는다.
+ */
+const ZONE_PLACES: Readonly<Record<string, readonly [name: string, lon: number, lat: number]>> = {
+  'Asia/Seoul': ['SEOUL', 127, 37.5],
+  'Asia/Pyongyang': ['PYONGYANG', 125.7, 39],
+  'Asia/Tokyo': ['TOKYO', 139.7, 35.7],
+  'Asia/Shanghai': ['SHANGHAI', 121.5, 31.2],
+  'Asia/Chongqing': ['CHONGQING', 106.5, 29.6],
+  'Asia/Harbin': ['HARBIN', 126.6, 45.8],
+  'Asia/Urumqi': ['URUMQI', 87.6, 43.8],
+  'Asia/Hong_Kong': ['HONG KONG', 114.2, 22.3],
+  'Asia/Macau': ['MACAU', 113.5, 22.2],
+  'Asia/Taipei': ['TAIPEI', 121.5, 25],
+  'Asia/Manila': ['MANILA', 121, 14.6],
+  'Asia/Ho_Chi_Minh': ['HO CHI MINH', 106.7, 10.8],
+  'Asia/Saigon': ['HO CHI MINH', 106.7, 10.8],
+  'Asia/Bangkok': ['BANGKOK', 100.5, 13.8],
+  'Asia/Jakarta': ['JAKARTA', 106.8, -6.2],
+  'Asia/Kuala_Lumpur': ['KUALA LUMPUR', 101.7, 3.1],
+  'Asia/Singapore': ['SINGAPORE', 103.8, 1.35],
+  'Asia/Yangon': ['YANGON', 96.2, 16.8],
+  'Asia/Dhaka': ['DHAKA', 90.4, 23.8],
+  'Asia/Kathmandu': ['KATHMANDU', 85.3, 27.7],
+  'Asia/Kolkata': ['DELHI', 77.2, 28.6],
+  'Asia/Calcutta': ['DELHI', 77.2, 28.6],
+  'Asia/Karachi': ['KARACHI', 67, 24.9],
+  'Asia/Tashkent': ['TASHKENT', 69.2, 41.3],
+  'Asia/Almaty': ['ALMATY', 76.9, 43.2],
+  'Asia/Ulaanbaatar': ['ULAANBAATAR', 106.9, 47.9],
+  'Asia/Vladivostok': ['VLADIVOSTOK', 131.9, 43.1],
+  'Asia/Novosibirsk': ['NOVOSIBIRSK', 82.9, 55],
+  'Asia/Yekaterinburg': ['YEKATERINBURG', 60.6, 56.8],
+  'Asia/Dubai': ['DUBAI', 55.3, 25.2],
+  'Asia/Riyadh': ['RIYADH', 46.7, 24.7],
+  'Asia/Tehran': ['TEHRAN', 51.4, 35.7],
+  'Asia/Baghdad': ['BAGHDAD', 44.4, 33.3],
+  'Asia/Jerusalem': ['JERUSALEM', 35.2, 31.8],
+  'Europe/Istanbul': ['ISTANBUL', 29, 41],
+  'Europe/Moscow': ['MOSCOW', 37.6, 55.8],
+  'Europe/Kiev': ['KYIV', 30.5, 50.5],
+  'Europe/Kyiv': ['KYIV', 30.5, 50.5],
+  'Europe/Athens': ['ATHENS', 23.7, 38],
+  'Europe/Helsinki': ['HELSINKI', 24.9, 60.2],
+  'Europe/Warsaw': ['WARSAW', 21, 52.2],
+  'Europe/Berlin': ['BERLIN', 13.4, 52.5],
+  'Europe/Paris': ['PARIS', 2.3, 48.9],
+  'Europe/Madrid': ['MADRID', -3.7, 40.4],
+  'Europe/Lisbon': ['LISBON', -9.1, 38.7],
+  'Europe/Rome': ['ROME', 12.5, 41.9],
+  'Europe/Vienna': ['VIENNA', 16.4, 48.2],
+  'Europe/Amsterdam': ['AMSTERDAM', 4.9, 52.4],
+  'Europe/Brussels': ['BRUSSELS', 4.4, 50.8],
+  'Europe/Zurich': ['ZURICH', 8.5, 47.4],
+  'Europe/Stockholm': ['STOCKHOLM', 18.1, 59.3],
+  'Europe/Oslo': ['OSLO', 10.8, 59.9],
+  'Europe/Copenhagen': ['COPENHAGEN', 12.6, 55.7],
+  'Europe/Prague': ['PRAGUE', 14.4, 50.1],
+  'Europe/Budapest': ['BUDAPEST', 19, 47.5],
+  'Europe/London': ['LONDON', -0.1, 51.5],
+  'Europe/Dublin': ['DUBLIN', -6.3, 53.3],
+  'Atlantic/Reykjavik': ['REYKJAVIK', -21.9, 64.1],
+  'Africa/Cairo': ['CAIRO', 31.2, 30],
+  'Africa/Lagos': ['LAGOS', 3.4, 6.5],
+  'Africa/Nairobi': ['NAIROBI', 36.8, -1.3],
+  'Africa/Johannesburg': ['JOHANNESBURG', 28, -26.2],
+  'Africa/Casablanca': ['CASABLANCA', -7.6, 33.6],
+  'America/New_York': ['NEW YORK', -74, 40.7],
+  'America/Toronto': ['TORONTO', -79.4, 43.7],
+  'America/Detroit': ['DETROIT', -83, 42.3],
+  'America/Chicago': ['CHICAGO', -87.6, 41.9],
+  'America/Denver': ['DENVER', -105, 39.7],
+  'America/Phoenix': ['PHOENIX', -112.1, 33.4],
+  'America/Los_Angeles': ['LOS ANGELES', -118.2, 34],
+  'America/Vancouver': ['VANCOUVER', -123.1, 49.3],
+  'America/Anchorage': ['ANCHORAGE', -149.9, 61.2],
+  'America/Mexico_City': ['MEXICO CITY', -99.1, 19.4],
+  'America/Havana': ['HAVANA', -82.4, 23.1],
+  'America/Bogota': ['BOGOTA', -74.1, 4.7],
+  'America/Lima': ['LIMA', -77, -12],
+  'America/Caracas': ['CARACAS', -66.9, 10.5],
+  'America/Santiago': ['SANTIAGO', -70.7, -33.4],
+  'America/Argentina/Buenos_Aires': ['BUENOS AIRES', -58.4, -34.6],
+  'America/Buenos_Aires': ['BUENOS AIRES', -58.4, -34.6],
+  'America/Sao_Paulo': ['SAO PAULO', -46.6, -23.5],
+  'Pacific/Honolulu': ['HONOLULU', -157.9, 21.3],
+  'Pacific/Auckland': ['AUCKLAND', 174.8, -36.8],
+  'Pacific/Guam': ['GUAM', 144.8, 13.4],
+  'Pacific/Fiji': ['SUVA', 178.4, -18.1],
+  'Australia/Sydney': ['SYDNEY', 151.2, -33.9],
+  'Australia/Melbourne': ['MELBOURNE', 145, -37.8],
+  'Australia/Brisbane': ['BRISBANE', 153, -27.5],
+  'Australia/Adelaide': ['ADELAIDE', 138.6, -34.9],
+  'Australia/Perth': ['PERTH', 115.9, -32],
+};
+
+/** 시간대 이름(`Intl.DateTimeFormat().resolvedOptions().timeZone`)이 가리키는 대표 도시. 모르는 시간대면 `null` */
+export function visitorPlace(timeZone: string | undefined): VisitorPlace | null {
+  const place = timeZone ? ZONE_PLACES[timeZone] : undefined;
+  return place ? { name: place[0], at: [place[1], place[2]] } : null;
+}
+
+/** 이 브라우저의 시간대 이름 (읽을 수 없으면 `undefined`). 기기 안에서만 읽는다 */
+export function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
 
 /** 나침반 자리 (남태평양) */
 export const COMPASS_AT: LonLat = [-118, -38];

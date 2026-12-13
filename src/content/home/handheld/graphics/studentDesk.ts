@@ -211,6 +211,8 @@ export interface FinishOptions {
   readonly side?: Side;
   /** 금속성 (0~1, 기본 0. 선풍기 철망·날개) */
   readonly metallic?: number;
+  /** 그림 알파가 이보다 작은 곳은 그리지 않는다 (0이면 끔. 세계 지도 포스터의 찢어진 가장자리) */
+  readonly alphaTest?: number;
 }
 
 export function finish(o: FinishOptions): Material {
@@ -234,6 +236,7 @@ export function finish(o: FinishOptions): Material {
     shadow: SUN_SHADOW,
     opacity: o.opacity,
     side: o.side,
+    alphaTest: o.alphaTest,
   });
 }
 

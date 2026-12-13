@@ -498,6 +498,46 @@ describe('창문 아래 세계 지도 포스터', () => {
     expect(millerY(60)).toBeGreaterThan(millerY(30));
     expect(millerY(-30)).toBeCloseTo(-millerY(30), 6);
   });
+
+  it('방문자 핀: 시간대 이름으로 대표 도시를 고르고, 모르는 시간대면 핀이 없다', async () => {
+    const { MAP, mapY, visitorPlace, wrappedMapX } = await import('./graphics/worldMap');
+    expect(visitorPlace('Asia/Seoul')).toEqual({ name: 'SEOUL', at: [127, 37.5] });
+    expect(visitorPlace('America/Los_Angeles')?.name).toBe('LOS ANGELES');
+    expect(visitorPlace('Etc/UTC')).toBeNull();
+    expect(visitorPlace(undefined)).toBeNull();
+    // 표의 모든 도시가 지도 띠 안에 든다
+    for (const zone of Intl.supportedValuesOf('timeZone')) {
+      const place = visitorPlace(zone);
+      if (!place) continue;
+      expect(place.name, zone).toMatch(/^[A-Z .]+$/);
+      expect(place.at[1], zone).toBeGreaterThan(MAP.latitude[0]);
+      expect(place.at[1], zone).toBeLessThan(MAP.latitude[1]);
+      expect(wrappedMapX(place.at[0]), zone).toBeGreaterThanOrEqual(0);
+      expect(wrappedMapX(place.at[0]), zone).toBeLessThan(1);
+      expect(mapY(place.at[1]), zone).toBeGreaterThan(0);
+    }
+  });
+
+  it('찢긴 가장자리는 정해진 깊이 안이고 지도 틀까지 찢기지 않는다', async () => {
+    const { WORLD_MAP_POSTER: POSTER, tearDepth, worldMapRect } = await import('./graphics/deskWorldMap');
+    const [W, H] = POSTER.canvas;
+    let least = Infinity;
+    let most = 0;
+    for (let i = 0; i <= 400; i++) {
+      for (const [x, y] of [[(i / 400) * W, 0], [(i / 400) * W, H - 1], [0, (i / 400) * H], [W - 1, (i / 400) * H]]) {
+        const depth = tearDepth(x, y);
+        least = Math.min(least, depth);
+        most = Math.max(most, depth);
+      }
+    }
+    expect(least).toBeGreaterThanOrEqual(POSTER.tear.min);
+    expect(most).toBeLessThanOrEqual(POSTER.tear.max);
+    // 들쭉날쭉하다 (한 줄로 곧게 잘리지 않는다)
+    expect(most - least).toBeGreaterThan(15);
+    const rect = worldMapRect();
+    // 찢긴 끝의 섬유(3px)까지 지도 틀 바깥이다 (해진 띠는 틀 가장자리를 조금 물들여도 된다)
+    expect(POSTER.tear.max + 3).toBeLessThan(Math.min(rect.x, rect.y));
+  });
 });
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
