@@ -5,14 +5,16 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
 import { DESK, paintCanvas, smooth, textureOf, tileNoise } from './studentDesk';
 import { SUN_SHADOW } from './sunShadow';
-import { WINDOW, curtainLightMask } from './windowLight';
+import { type Cloth, type WindField, createCloth } from './curtainCloth';
+import { WINDOW, animateCurtainShadow, curtainLightMask, type CurtainShadow } from './windowLight';
 
 /**
  * 창가 커튼 (2026-12-13 사용자 요청: 부드러운 면 소재로). 봉에 걸린 자락 두 장이 고르지 않은 둥근 주름으로 늘어지고,
  * 아랫단으로 갈수록 주름이 깊고 넓게 퍼지며, 봉 고리 사이가 살짝 처진다. 창틀 아래 창턱에 닿는 자리는 천이 창턱 앞으로 걸쳐 내려간다.
  * 재질은 공용 PBR에 면의 보풀 광택(`sheen`)과 비침(`translucency`)을 더한 것이다: 커튼 뒤가 창인 자리는 노을빛이 천으로 배어 나오고
  * (창틀·창살 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림은 올·굵은 실 마디·얼룩이 있는 면 결이다.
- * 창으로 든 바람에 아랫단이 방 쪽으로 천천히 밀렸다 돌아온다 (`update`, 움직임 줄이기면 부르지 않아 멈춰 있다).
+ * 창으로 든 바람에 천이 휘날린다: 성긴 격자의 천 시뮬레이션(`curtainCloth.ts`)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
+ * 바람에 밀린 자리는 천이 모여 주름이 깊어진다. 책상에 비친 커튼 그늘도 따라 움직인다 (`animateCurtainShadow`). 움직임 줄이기면 부르지 않아 멈춰 있다.
  * 자리·폭·주름 간격은 `windowLight.ts`의 `WINDOW.curtain`(창빛 그림과 같은 값), 천의 모습은 아래 `CURTAIN`이다. 판 좌표(x 방 쪽, y 안쪽, z 위).
  */
 export const CURTAIN = {
@@ -40,11 +42,17 @@ export const CURTAIN = {
   sillGap: 0.05,
   sillReach: 0.9,
   /**
-   * 바람 (2026-12-13): 아랫단이 방 쪽으로 밀리는 가장 큰 폭 (월드, 약 2cm), 주름을 따라 오르는 물결 폭, 옆으로 쏠리는 폭,
-   * 바람이 세졌다 잦아드는 빠르기 (rad/s). 모아 둔 뒤 자락은 `gatheredSway`만큼만 움직인다.
+   * 바람 (2026-12-13 사용자 요청: 바람에 휘날리게, 천 시뮬레이션 `curtainCloth.ts`).
+   * 창으로 드는 바람의 빠르기 (판 좌표/s, 약 1.1m/s), 가장 잔잔할 때 남는 몫, 옆으로 쏠리는 몫, 자리·때마다 들쭉날쭉한 몫,
+   * 세졌다 잦아드는 빠르기 (rad/s), 창 구멍 밖(벽 앞)에 닿는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
    */
-  sway: { push: 0.24, ripple: 0.05, drift: 0.06, speed: 0.5 },
+  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35 },
   gatheredSway: 0.45,
+  /**
+   * 시뮬레이션 격자: 점 사이 (월드, 약 6cm), 방 쪽으로 나갈 수 있는 끝 (봉 아래 걸린 자리에서 월드, 약 14cm: 옆 의자 등받이에 닿지 않게),
+   * 벽 쪽 여유 (주름 깊이를 두고 벽에서 띄움), 천이 모이거나 펴질 때 주름 깊이가 따라 바뀌는 몫
+   */
+  sim: { spacing: 0.7, reach: 1.6, wallGap: 0.45, gather: 1.2 },
 } as const;
 
 /** 창턱 (`WINDOW.sill`, `deskRoom.ts`가 만든다): 방 쪽 앞 끝 x, 윗면 z, y 범위 */
@@ -98,16 +106,47 @@ export function createDeskCurtain(): DeskCurtain {
     part.mesh.castShadow = false;
     group.add(part.mesh);
   }
+  // 책상에 비친 커튼 그늘: 천이 눈에 띄게 움직였을 때만, 초에 몇 번만 다시 그린다 (창빛 그림을 새로 올리는 값이 커서)
+  const shadows: CurtainShadow[] = parts.map(({ cloth }, i) => ({
+    columns: cloth.columns,
+    rows: cloth.rows,
+    x: cloth.x,
+    y: cloth.y,
+    z: cloth.z,
+    restY: cloth.restY,
+    from: panels[i].y[0],
+    fold: panels[i].fold,
+  }));
+  const drawnX = parts.map(({ cloth }) => Float32Array.from(cloth.x));
+  const drawnY = parts.map(({ cloth }) => Float32Array.from(cloth.y));
+  const moved = () => {
+    let most = 0;
+    parts.forEach(({ cloth }, p) => {
+      for (let k = 0; k < cloth.x.length; k++) most = Math.max(most, Math.abs(cloth.x[k] - drawnX[p][k]), Math.abs(cloth.y[k] - drawnY[p][k]));
+    });
+    return most > CURTAIN_SHADOW.moved;
+  };
   let last = Number.NaN;
+  let shadowAt = Number.NEGATIVE_INFINITY;
   return {
     group,
     update(seconds) {
       if (seconds === last) return;
       last = seconds;
       for (const part of parts) part.update(seconds);
+      if (Math.abs(seconds - shadowAt) < CURTAIN_SHADOW.interval || !moved()) return;
+      shadowAt = seconds;
+      animateCurtainShadow(shadows);
+      parts.forEach(({ cloth }, p) => {
+        drawnX[p].set(cloth.x);
+        drawnY[p].set(cloth.y);
+      });
     },
   };
 }
+
+/** 커튼 그늘을 다시 그리는 가장 짧은 간격 (초)과, 그만큼은 움직여야 다시 그리는 거리 (월드, 약 3mm) */
+const CURTAIN_SHADOW = { interval: 1 / 12, moved: 0.03 } as const;
 
 function linear(hex: number): [number, number, number] {
   const c = new Color(hex);
@@ -116,9 +155,23 @@ function linear(hex: number): [number, number, number] {
 
 /** 바람의 세기 0 ~ 1: 느린 두 물결을 겹쳐 세졌다 잦아든다 */
 export function gust(seconds: number): number {
-  const w = CURTAIN.sway.speed * seconds;
+  const w = CURTAIN.wind.gustSpeed * seconds;
   const g = 0.5 - 0.5 * Math.cos(w) * (0.65 + 0.35 * Math.cos(w * 0.37 + 1.3));
   return Math.min(1, Math.max(0, g));
+}
+
+/**
+ * 창으로 드는 바람 (판 좌표/s). 방 쪽(+x)으로 불고 옆으로 조금 쏠리며, 창 구멍 앞에서 세고 벽 앞에서 약하다.
+ * 세기는 `gust`로 세졌다 잦아들고, 천을 타고 오르는 물결 두 개로 자리마다 들쭉날쭉하다 (천이 펄럭인다).
+ */
+export function windAt(y: number, z: number, seconds: number, seed: number, scale: number, out: [number, number, number]): void {
+  const { speed, calm, across, turbulence, outside } = CURTAIN.wind;
+  const inside = smooth(WINDOW.y[0] - 1.5, WINDOW.y[0], y) * (1 - smooth(WINDOW.y[1], WINDOW.y[1] + 1.5, y)) * smooth(WINDOW.z[0] - 1.5, WINDOW.z[0], z) * (1 - smooth(WINDOW.z[1], WINDOW.z[1] + 1.5, z));
+  const flutter = 1 + turbulence * (0.6 * Math.sin(0.55 * z + 0.35 * y - 2.3 * seconds + seed) + 0.4 * Math.sin(0.3 * y - 0.8 * z - 1.4 * seconds + 2 * seed));
+  const v = speed * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter;
+  out[0] = v;
+  out[1] = v * across * Math.sin(0.23 * seconds + seed);
+  out[2] = 0;
 }
 
 /** 시드로 정한 느린 물결 두 개의 합 (-1 ~ 1 둘레). 주름마다 깊이·간격을 흔든다 */
@@ -136,12 +189,15 @@ function wobble(seed: number): (s: number) => number {
 
 export interface CurtainPanel {
   readonly mesh: Mesh;
+  /** 움직임을 푸는 성긴 격자 (자락 좌표: x는 `WINDOW.curtain.x`에서 잰다) */
+  readonly cloth: Cloth;
   update(seconds: number): void;
 }
 
 /**
- * 자락 한 장: y 범위(봉 쪽 폭), 주름 간격·깊이. 격자(가로 s, 세로 t: 0 아랫단 ~ 1 봉)의 바람 없는 자리를 미리 구해 두고,
- * `update`는 바람 몫만 더해 자리와 법선(격자 이웃 차분)을 고친다.
+ * 자락 한 장: y 범위(봉 쪽 폭), 주름 간격·깊이. 고운 격자(가로 s, 세로 t: 0 아랫단 ~ 1 봉)에 바람 없는 주름 자리를 미리 구해 두고,
+ * `update`는 성긴 천 시뮬레이션을 시각까지 푼 뒤 그 격자가 옮겨 간 몫을 고운 격자에 나눠 더하고, 천이 모인 만큼 주름을 깊게 한다.
+ * `swayScale`은 이 자락이 받는 바람의 몫이다.
  */
 export function curtainPanel(from: number, to: number, fold: number, depth: number, seed: number, swayScale: number, material: Material): CurtainPanel {
   const { rodZ, hemZ } = WINDOW.curtain;
@@ -157,26 +213,18 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
   const depthJitter = wobble(seed + 1);
   const leanJitter = wobble(seed + 2);
 
-  // 바람 없는 자리와 바람이 미는 몫의 무게
-  const restX = new Float32Array(count);
+  // 바람 없는 자리 (x는 주름 몫 `foldX`)와 창턱 무게
   const restY = new Float32Array(count);
   const restZ = new Float32Array(count);
-  /** 주름 몫 (바람이 세면 주름이 조금 펴진다) */
+  /** 주름 몫 (천이 모이면 깊어진다) */
   const foldX = new Float32Array(count);
   /** 창턱 앞으로 내미는 무게 0 ~ 1 */
   const sillWeight = new Float32Array(count);
   const columnS = new Float32Array(stride);
-  const rowLoose = new Float32Array(rows + 1);
-  const rowSin = new Float32Array(rows + 1);
-  const rowCos = new Float32Array(rows + 1);
   const uvs: number[] = [];
 
   for (let j = 0; j <= rows; j++) {
     const t = j / rows;
-    // 봉에서 멀수록 천이 자유롭다 (바람·주름 펴짐 무게)
-    rowLoose[j] = Math.pow(1 - t, 1.6);
-    rowSin[j] = Math.sin(3 * t);
-    rowCos[j] = Math.cos(3 * t);
     const rowWidth = width * (1 + c.flare * Math.pow(1 - t, 1.5));
     // 봉 가까이는 고리에 잡혀 주름이 얕고 고르며, 아래로 갈수록 깊고 제각각이다
     const settle = smooth(0, 0.35, 1 - t);
@@ -204,7 +252,6 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
       const below = 1 - smooth(SILL.top, SILL.top + c.sillReach, z);
       const inside = smooth(SILL.y[0] - 0.3, SILL.y[0], y) * (1 - smooth(SILL.y[1], SILL.y[1] + 0.3, y));
       sillWeight[k] = below * inside;
-      restX[k] = x;
       if (i > 0) arc += Math.hypot(x - prevX, y - prevY);
       prevX = x;
       prevY = y;
@@ -233,40 +280,70 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
   geometry.setIndex(index);
 
   const sillLocal = SILL.front + c.sillGap - WINDOW.curtain.x;
-  const columnPush = new Float32Array(stride);
-  const columnRippleSin = new Float32Array(stride);
-  const columnRippleCos = new Float32Array(stride);
+  const wallLocal = WINDOW.wallX - WINDOW.curtain.x + c.sim.wallGap;
 
-  /** 바람 세기 g, 시각 w로 자리를 채운다 */
-  const shapeAt = (g: number, w: number) => {
-    const { push, ripple, drift } = c.sway;
+  // 성긴 천: 주름 없이 펴진 자락 (아랫단이 `flare`만큼 넓다). 벽·창턱 뒤로 가지 못하고 방 쪽으로는 `reach`까지만 나간다.
+  const cloth = createCloth({
+    columns: Math.max(3, Math.round((width * (1 + c.flare)) / c.sim.spacing)),
+    rows: Math.max(4, Math.round((rodZ - hemZ) / c.sim.spacing)),
+    rest: (s, t) => [0, center + (s - 0.5) * width * (1 + c.flare * Math.pow(1 - t, 1.5)), hemZ + (rodZ - hemZ) * t],
+    bounds: (y, z) => {
+      const atSill = z < SILL.top + c.sillReach && y > SILL.y[0] - 0.3 && y < SILL.y[1] + 0.3;
+      return [atSill ? Math.max(wallLocal, sillLocal) : wallLocal, c.sim.reach];
+    },
+  });
+  const cs = cloth.columns + 1;
+  // 고운 점마다 성긴 칸의 자리와 무게 (쌍선형)
+  const cell = new Int32Array(count);
+  const cellU = new Float32Array(count);
+  const cellV = new Float32Array(count);
+  for (let j = 0; j <= rows; j++) {
+    const v = (j / rows) * cloth.rows;
+    const j0 = Math.min(Math.floor(v), cloth.rows - 1);
     for (let i = 0; i <= columns; i++) {
-      const s = columnS[i];
-      columnPush[i] = push * swayScale * g * (0.85 + 0.15 * Math.sin(Math.PI * 2 * 0.8 * s + w * 0.7 + seed));
-      const a = Math.PI * 2 * 1.5 * s - w * 1.1;
-      columnRippleSin[i] = Math.sin(a) * ripple * swayScale * g;
-      columnRippleCos[i] = Math.cos(a) * ripple * swayScale * g;
+      const u = columnS[i] * cloth.columns;
+      const i0 = Math.min(Math.floor(u), cloth.columns - 1);
+      const k = j * stride + i;
+      cell[k] = j0 * cs + i0;
+      cellU[k] = u - i0;
+      cellV[k] = v - j0;
     }
-    const side = drift * swayScale * g * Math.sin(w * 0.4 + seed);
-    for (let j = 0; j <= rows; j++) {
-      const loose = rowLoose[j];
-      const open = 1 - 0.1 * g * loose;
-      for (let i = 0; i <= columns; i++) {
-        const k = j * stride + i;
-        // 물결 sin(a + 3t)을 열·행 값으로 나눠 구한다
-        const wave = columnRippleSin[i] * rowCos[j] + columnRippleCos[i] * rowSin[j];
-        let x = foldX[k] * open + (columnPush[i] + wave) * loose;
-        const weight = sillWeight[k];
-        if (weight > 0) {
-          // 부드러운 최댓값: 창턱 앞 끝보다 뒤로 가지 않게 둥글게 밀어낸다
-          const d = x - sillLocal;
-          const lifted = (x + sillLocal + Math.sqrt(d * d + 0.12 * 0.12)) / 2;
-          x += (lifted - x) * weight;
-        }
-        positions[k * 3] = x;
-        positions[k * 3 + 1] = restY[k] + side * loose * loose;
-        positions[k * 3 + 2] = restZ[k];
+  }
+  const gathered = new Float32Array(cs * (cloth.rows + 1));
+  const wind: WindField = (y, z, seconds, out) => windAt(y, z, seconds, seed, swayScale, out);
+
+  /** 성긴 천의 지금 모양으로 고운 자리를 채운다 */
+  const shape = () => {
+    const { x: cx, y: cy, z: cz, restX: rx, restY: ry, restZ: rz } = cloth;
+    cloth.gather(gathered);
+    for (let k = 0; k < count; k++) {
+      const a = cell[k];
+      const b = a + 1;
+      const d = a + cs;
+      const e = d + 1;
+      const u = cellU[k];
+      const v = cellV[k];
+      const wa = (1 - u) * (1 - v);
+      const wb = u * (1 - v);
+      const wd = (1 - u) * v;
+      const we = u * v;
+      const dx = wa * (cx[a] - rx[a]) + wb * (cx[b] - rx[b]) + wd * (cx[d] - rx[d]) + we * (cx[e] - rx[e]);
+      const dy = wa * (cy[a] - ry[a]) + wb * (cy[b] - ry[b]) + wd * (cy[d] - ry[d]) + we * (cy[e] - ry[e]);
+      const dz = wa * (cz[a] - rz[a]) + wb * (cz[b] - rz[b]) + wd * (cz[d] - rz[d]) + we * (cz[e] - rz[e]);
+      // 천이 모이면(1보다 크면) 주름이 깊어지고, 펴지면 얕아진다
+      const g = wa * gathered[a] + wb * gathered[b] + wd * gathered[d] + we * gathered[e];
+      const deepen = Math.min(1.5, Math.max(0.7, 1 + c.sim.gather * (g - 1)));
+      let x = foldX[k] * deepen + dx;
+      const weight = sillWeight[k];
+      if (weight > 0) {
+        // 부드러운 최댓값: 창턱 앞 끝보다 뒤로 가지 않게 둥글게 밀어낸다
+        const off = x - sillLocal;
+        const lifted = (x + sillLocal + Math.sqrt(off * off + 0.12 * 0.12)) / 2;
+        x += (lifted - x) * weight;
       }
+      positions[k * 3] = x;
+      positions[k * 3 + 1] = restY[k] + dy;
+      positions[k * 3 + 2] = restZ[k] + dz;
     }
     // 법선: 격자 이웃 차분 (가로 차분 × 세로 차분, 면 감김 방향과 같다)
     for (let j = 0; j <= rows; j++) {
@@ -302,16 +379,18 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
     normalAttribute.needsUpdate = true;
   };
 
-  shapeAt(0, 0);
+  shape();
   geometry.computeBoundingSphere();
-  // 바람에 밀려도 화면 밖으로 잘려 나가지 않게 경계 구를 넉넉히 둔다
-  if (geometry.boundingSphere) geometry.boundingSphere.radius += c.sway.push + c.sway.ripple + c.sway.drift;
+  // 바람에 밀려도 화면 밖으로 잘려 나가지 않게 경계 구를 방 쪽 끝까지 넉넉히 둔다
+  if (geometry.boundingSphere) geometry.boundingSphere.radius += c.sim.reach + depth;
   const mesh = new Mesh(geometry, material);
   mesh.name = 'curtainPanel';
   return {
     mesh,
+    cloth,
     update(seconds) {
-      shapeAt(gust(seconds), CURTAIN.sway.speed * seconds);
+      cloth.advance(seconds, wind);
+      shape();
     },
   };
 }
