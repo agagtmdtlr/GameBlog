@@ -37,6 +37,11 @@
       "bytes": 178960,
       "kind": "texture"
     },
+    "handheld/cat-stand": {
+      "file": "5e0d8b643604d3c7af77ba505e1015774cc9386f700b1654dae55db7a10f6ebe.png",
+      "bytes": 731283,
+      "kind": "texture"
+    },
     "handheld/chair-figure": {
       "file": "12a974eb2000c34ab9f616b8a49267c0f32c4edddab33cb1d1ed0c378a19d1c5.png",
       "bytes": 1521095,

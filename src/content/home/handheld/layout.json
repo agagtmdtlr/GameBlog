@@ -175,16 +175,34 @@
       "transform": [3.2, 12.55, 0, 1]
     },
     {
-      "id": "cat",
-      "kind": "cat",
-      "space": "desk",
-      "transform": [4.26, 2.53, -0.12, 1, 6.03]
-    },
-    {
       "id": "radio",
       "kind": "radio",
       "space": "desk",
       "transform": [-5.85, -2.95, 1.5708, 0.9]
+    },
+    {
+      "id": "plant",
+      "kind": "plant",
+      "space": "desk",
+      "transform": [-6.46, -3.54, 0.3, 1, 1.62]
+    },
+    {
+      "id": "cassettes",
+      "kind": "cassettes",
+      "space": "desk",
+      "transform": [-6.458, -2.4, -1.5708, 1, 1.62]
+    },
+    {
+      "id": "catStand",
+      "kind": "catStand",
+      "space": "desk",
+      "transform": [4.26, 2.53, -0.12, 1, 6.03]
+    },
+    {
+      "id": "webcam",
+      "kind": "webcam",
+      "space": "desk",
+      "transform": [-1.39, 1.58, 0.35, 1, 4.53]
     }
   ]
 }

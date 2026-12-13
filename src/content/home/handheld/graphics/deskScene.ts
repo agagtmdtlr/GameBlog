@@ -10,6 +10,7 @@ import { deskGroup, deskKinds, deskProp, type DeskObject, type DeskProps } from 
 import { createHandheldModel, type HandheldModel } from './handheldModel';
 import { createStudentDesk } from './studentDesk';
 import { createDeskRoom, type DeskRoom } from './deskRoom';
+import { createMonitorDecals } from './deskMonitorDecals';
 import { windowWallBasis } from './deskPlacement';
 import { ROOM, WINDOW } from './windowLight';
 
@@ -89,6 +90,9 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 컴퓨터 스피커 한 쌍 (2026-12-11 사용자 요청): 주인공 모니터 양옆에 세운 회백색 스피커 (`speakerLeft`·`speakerRight`).
   // - 가로형 컴퓨터 본체 (2026-12-13 사용자 요청): 주인공 모니터 밑. 모니터는 본체 높이만큼 들어 올려 위에 놓는다.
   // - 나무 탁상 라디오 (2026-12-13 사용자 요청): 책상 왼쪽 창가, 연필꽂이 앞 (같은 날 사용자 요청으로 왼쪽 CRT 모니터 위에서 옮김). 누르면 배경 음악을 켜고 끈다.
+  // - 라디오 위 작은 화분 (2026-12-13 사용자 요청): 테라코타 화분의 필레아. 라디오 윗면 높이로 들어 올려 놓았으므로 라디오를 옮기면 함께 옮긴다.
+  // - 화분 옆 카세트테이프 더미 (2026-12-13 사용자 요청·결정): 케이스 둘과 알맹이 테이프 하나를 비뚤게 쌓았다. 화분처럼 라디오 윗면 높이로 들어 올려 놓았다.
+  // - 공 모양 웹캠 (2026-12-13 사용자 결정): 왼쪽 CRT 모니터 몸통 윗면 앞쪽. 모니터 윗면 높이로 들어 올려 놓았으므로 왼쪽 모니터를 옮기면 함께 옮긴다. 표시등이 그리기 직전에 시각으로 깜빡인다.
   // - 디지털 탁상 시계 (2026-12-02 사용자 요청): 보는 사람의 기기 시각을 보인다. 화면 크기·방향과 상관없이 배치 파일 자리에 둔다
   //   (2026-12-06 사용자 요청, 가장자리에 걸치거나 안 보여도 된다).
   // - 스탠드 종이 달력 (2026-12-11 사용자 요청): 두 모니터 사이. 기기 날짜로 이번 달을 보이고 오늘에 체크 표시를 긋는다.
@@ -100,6 +104,7 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   // - 영화 포스터 두 장 (2026-12-13 사용자 요청: 컴퓨터 뒤 벽에 반지의 제왕·슈퍼맨): 뒤 벽(놓이는 곳 wall)에 붙인 팬아트. 실제 포스터 그림은 쓰지 않는다.
   // - 필기도구 (2026-12-13 사용자 요청): 창가 왼쪽 빈자리에 연필꽂이(연필·펜을 꽂음), 눕혀 둔 연필, 지우개. 팔레트 재질 하나라 소품마다 그리기 하나.
   // - 세계 지도 포스터 (2026-12-13 사용자 요청): 창문 아래 벽, 책상 앞쪽에 테이프로 붙였다. 창 벽(놓이는 곳 windowWall)에 놓인 첫 소품이다.
+  // - 모니터 스티커·포스트잇 (2026-12-13 사용자 요청): 두 모니터 겉면에 지어낸 캐릭터·카피·로고 스티커, 메인 모니터 앞 테두리에 가짜 값을 적은 포스트잇 넷. 모니터마다 그리기 하나.
   // - 벽걸이 에어컨 (2026-12-13 사용자 요청, 사진 참고): 모니터 뒤 벽 위, 영화 포스터 위쪽(놓이는 곳 wall). 메인 카메라에서는 화면 맨 위에 아랫부분만 보인다.
   const deskObjects: SpawnedObject<DeskObject>[] = [];
   const spotOf = (id: string): Spot => deskObjects.find((o) => o.id === id)?.spot ?? (TUNED.objects[id as keyof typeof TUNED.objects] as Spot);
@@ -115,6 +120,12 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
   });
   deskObjects.push(...spawnLayout<DeskObject>(DESK_LAYOUT, kinds, TUNED.objects));
   for (const { instance } of deskObjects) root.add(deskGroup(instance));
+  // 모니터 겉면 스티커·포스트잇 (2026-12-13 사용자 요청): 모니터 그룹에 붙여 모니터와 함께 움직인다. 지어낸 그림·가짜 값만 쓴다 (`deskMonitorDecals.ts`).
+  for (const { id, instance } of deskObjects) {
+    if (instance.kind !== 'monitor') continue;
+    const decals = createMonitorDecals(id);
+    if (decals) instance.prop.group.add(decals);
+  }
   const prop = <K extends DeskObject['kind']>(kind: K) => deskProp(deskObjects, kind);
   const clock = prop('clock');
 

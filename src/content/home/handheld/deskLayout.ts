@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'cat' | 'gamepad' | 'radio';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'catStand' | 'plant' | 'webcam' | 'cassettes';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -133,10 +133,6 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '벽걸이 에어컨',
     help: '모니터 뒤 벽 위에 단 오래된 크림색 벽걸이 에어컨 (약 86 × 28cm, 상표 없음, 오른쪽 밑에서 흰 배관 호스가 벽을 타고 내려간다). 뒤 벽(놓이는 곳 wall)에 놓여 x는 좌우, y는 책상 윗면에서 잰 몸통 가운데 높이, 높이 값은 벽에서 띄운 거리, 돌림은 벽면에서 기운 각이다. 메인 카메라에서는 화면 맨 위, 제목 글자 뒤에 아랫부분만 보인다',
   }),
-  cat: deskKind({
-    label: '자는 고양이',
-    help: '주인공 모니터 뒤 몸통 윗면에 식빵 자세로 엎드려 자는 치즈 줄무늬 고양이. 숨 쉬듯 부풀고, 모니터 오른쪽 옆으로 늘어진 꼬리가 천천히 흔들린다. 책상 판 자리를 모니터 몸통 윗면 높이로 들어 올려 놓았으므로 모니터를 옮기면 함께 옮긴다',
-  }),
   worldMap: deskKind({
     label: '세계 지도 포스터',
     help: '창문 아래 벽에 테이프로 붙인 학교풍 영문 세계 지도 포스터 (약 54 × 36cm, 그림은 코드로 그린다. 가장자리는 찢어져 있고 방문자 시간대의 도시에 YOU ARE HERE 핀이 꽂히고, 한국에는 손글씨 동그라미와 I\'m here! 낙서가 있다). 창 벽(놓이는 곳 windowWall)에 놓여 x는 벽을 따라 뒤쪽, y는 책상 윗면에서 잰 높이, 높이는 벽에서 띄운 거리, 돌림은 벽 면에서 기울인 각이다. 윗끝은 커튼 끝단보다 낮게 둔다',
@@ -144,6 +140,22 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   radio: deskKind({
     label: '나무 탁상 라디오',
     help: '책상 왼쪽 창가, 연필꽂이 앞에 둔 나무 탁상 라디오. 돌림 0이면 앞면이 책상 앞(의자 쪽)을 보고, 돌림 약 1.57이면 방 쪽(오른쪽)을 본다. 누르면 배경 음악을 켜고 끄며, 켜면 눈금판에 불이 들어오고 바늘이 방송을 맞춘다',
+  }),
+  catStand: deskKind({
+    label: '고양이 아크릴 스탠드',
+    help: '주인공 모니터 뒤 몸통 윗면에 세운 투명 아크릴 스탠드 (높이 약 12cm). 그림 윤곽을 따라 자른 아크릴 판 가운데에 만화풍 치즈 고양이 그림이 인쇄되어 있고, 작은 받침 홈에 꽂혀 있다. 책상 판 자리를 모니터 몸통 윗면 높이로 들어 올려 놓았으므로 모니터를 옮기면 함께 옮긴다',
+  }),
+  webcam: deskKind({
+    label: '공 모양 웹캠',
+    help: '왼쪽 모니터 뒤 몸통 윗면 앞쪽에 올린 90년대 공 모양 웹캠 (높이 약 8cm). 렌즈 오른쪽 위 빨간 표시등이 가끔 두 번 깜빡이고, 줄은 모니터 윗면을 따라 뒤로 간다. 책상 판 자리를 다섯째 값(모니터 몸통 윗면 높이)만큼 들어 올려 놓았으므로 왼쪽 모니터를 옮기면 함께 옮긴다',
+  }),
+  plant: deskKind({
+    label: '라디오 위 화분',
+    help: '나무 라디오 윗면에 올린 작은 테라코타 화분과 동전 같은 둥근 잎의 필레아. 책상 판 자리를 다섯째 값(라디오 높이 × 라디오 크기)만큼 들어 올려 놓았으므로 라디오를 옮기면 함께 옮긴다',
+  }),
+  cassettes: deskKind({
+    label: '라디오 위 카세트테이프',
+    help: '라디오 윗면 화분 옆에 비뚤게 쌓은 카세트테이프 셋 (케이스에 든 둘과 맨 위 알맹이 하나, 높이 약 4.6cm). 돌림 약 −1.57이면 케이스 등의 손글씨 제목이 방 쪽을 본다. 화분처럼 다섯째 값만큼 들어 올려 놓았으므로 라디오를 옮기면 함께 옮긴다',
   }),
 };
 

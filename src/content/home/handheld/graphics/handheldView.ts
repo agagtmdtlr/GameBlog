@@ -13,6 +13,7 @@ import { ROOM } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { createHandheldScreenPasses } from './screenPasses';
 import { createTitleCardImage } from './titleCardImage';
+import { createWebcamFeed } from './webcamFeed';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
 import { defineEditScene, type CameraPose } from '../../../../lib/editable';
@@ -32,7 +33,7 @@ export interface HandheldViewOptions {
   onPress(control: HandheldControl): void;
   /** 화면을 좌우로 밀었을 때. 오른쪽으로 밀면 +1 */
   onSwipe(direction: number): void;
-  /** 옆 모니터(`monitor2`) 화면을 눌렀을 때. 옆 모니터는 다음 콘텐츠를 미리 보여 준다 */
+  /** 옆 모니터(`monitor2`) 화면을 눌렀을 때 (다음 콘텐츠로 넘어간다). 옆 모니터는 위 웹캠이 비추는 방을 보여 준다 */
   onSideScreen(): void;
   /** 책상 스피커나 라디오를 눌렀을 때 (음악 켜고 끄기, `../../music.ts`) */
   onSpeaker(): void;
@@ -42,8 +43,6 @@ export interface HandheldView {
   lcdChanged(): void;
   /** CRT 모니터 화면에 지금 콘텐츠의 미리 보기를 띄운다 (`deskMonitor.ts`) */
   showOnMonitor(source: MonitorSource): void;
-  /** 옆 모니터 화면에 다음 콘텐츠의 미리 보기를 띄운다 (없으면 `null`: 꺼진 화면) */
-  showOnSideMonitor(source: MonitorSource): void;
   /** 모니터에 띄운 영상의 새 장면을 다시 그린다 */
   monitorFrameChanged(): void;
   /** 음악이 켜졌는지: 스피커 음량 손잡이와 라디오 눈금판이 그쪽으로 간다 */
@@ -96,6 +95,12 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
   const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
+  // 웹캠 화면 (2026-12-13 사용자 요청: 왼쪽 모니터는 웹캠에서 비추는 화면): 옆 모니터 위 공 모양 웹캠 렌즈에서 방을 작게 그려
+  // 옆 모니터에 띄운다 (`webcamFeed.ts`). 웹캠이나 옆 모니터가 배치 파일에 없으면 없다 (옆 모니터는 빈 화면).
+  const webcamObject = deskScene.deskObjects.find((o) => o.instance.kind === 'webcam');
+  const webcam = webcamObject?.instance.kind === 'webcam' ? webcamObject.instance.prop : null;
+  const feed = sideMonitor && webcam ? createWebcamFeed(webcam, [sideMonitor.group]) : null;
+  if (feed) sideMonitor?.showFeed(feed.texture);
   // 음악 기기: 스피커 한 쌍(`speakerLeft`·`speakerRight`)과 나무 라디오(`radio`, 2026-12-13 사용자 결정: 음악을 켜는 곳).
   // 어느 것을 눌러도 음악을 켜고 끄고, 스피커 음량 손잡이와 라디오 눈금판 불·바늘·손잡이가 함께 움직인다.
   const speakers = deskScene.deskObjects.flatMap((o) => (o.instance.kind === 'speaker' || o.instance.kind === 'radio' ? [o.instance.prop] : []));
@@ -165,6 +170,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!reduceMotion) deskScene.room.update(now / 1000);
     if (!reduceMotion) moving = true;
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
+    // 웹캠 화면: 1초에 몇 장만 렌즈 자리에서 방을 그리고, 그린 장마다 옆 모니터 화면을 다시 그린다.
+    if (feed?.update(renderer, scene, now / 1000)) sideMonitor?.feedChanged();
     // CRT 모니터 화면: 내용이 바뀌었을 때만 렌더 타깃에 다시 그린다 (`deskMonitor.ts`).
     for (const each of monitors) if (each.render(renderer, now / 1000)) moving = true;
     placeScreenLights();
@@ -365,6 +372,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   };
   tickClock();
   void earphones.loaded.then(invalidate);
+  void deskScene.prop('catStand').loaded.then(invalidate);
   void deskScene.prop('discs').loaded.then(invalidate);
   void magazineProp.loaded.then(invalidate);
   void deskMat.loaded.then(invalidate);
@@ -486,10 +494,6 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       monitor.show(source);
       invalidate();
     },
-    showOnSideMonitor(source) {
-      sideMonitor?.show(source);
-      invalidate();
-    },
     monitorFrameChanged() {
       monitor.frameChanged();
       invalidate();
@@ -509,6 +513,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       flashTimers.add(timer);
     },
     dispose() {
+      // 옆 모니터를 캔버스 그림으로 돌려 둔 뒤 웹캠 화면 타깃을 버린다 (아래에서 재질 그림을 함께 버린다)
+      sideMonitor?.showFeed(null);
+      feed?.dispose();
       observer.disconnect();
       window.removeEventListener('pointermove', onWindowPointer);
       window.removeEventListener('pointerdown', onWindowPointer);

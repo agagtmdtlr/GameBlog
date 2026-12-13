@@ -201,7 +201,7 @@ const linear = (hex: number): [number, number, number] => {
 export interface FinishOptions {
   readonly color?: number;
   readonly map?: Texture;
-  /** 접선 공간 노멀 맵 (선형, 고양이 털 결) */
+  /** 접선 공간 노멀 맵 (선형, 커튼 면 결) */
   readonly normalMap?: Texture;
   /** 노멀 맵 세기 (기본 1) */
   readonly normalScale?: number;

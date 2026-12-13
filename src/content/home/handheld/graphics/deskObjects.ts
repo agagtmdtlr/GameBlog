@@ -4,7 +4,6 @@ import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskAircon, type DeskAircon } from './deskAircon';
-import { createDeskCat, type DeskCat } from './deskCat';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskChair, type DeskChair } from './deskChair';
 import { createDeskClock, type DeskClock } from './deskClock';
@@ -26,7 +25,11 @@ import { createDeskPowerStrip, type DeskPowerStrip } from './deskPowerStrip';
 import { placeOnDesk, placeOnWindowWall } from './deskPlacement';
 import { createDeskWorldMap, type DeskWorldMap } from './deskWorldMap';
 import { createDeskRadio, type DeskRadio } from './deskRadio';
+import { createDeskPlant, type DeskPlant } from './deskPlant';
+import { createDeskCassettes, type DeskCassettes } from './deskCassettes';
+import { createDeskCatStand, type DeskCatStand } from './deskCatStand';
 import { createDeskSpeaker, type DeskSpeaker } from './deskSpeaker';
+import { createDeskWebcam, type DeskWebcam } from './deskWebcam';
 import { createEraser, createLoosePencil, createPencilCup, type DeskStationery } from './deskStationery';
 import { ROOM, WINDOW } from './windowLight';
 
@@ -62,9 +65,12 @@ export type DeskObject =
   | { readonly kind: 'powerStrip'; readonly prop: DeskPowerStrip }
   | { readonly kind: 'worldMap'; readonly prop: DeskWorldMap }
   | { readonly kind: 'aircon'; readonly prop: DeskAircon }
-  | { readonly kind: 'cat'; readonly prop: DeskCat }
   | { readonly kind: 'gamepad'; readonly prop: DeskGamepad }
-  | { readonly kind: 'radio'; readonly prop: DeskRadio };
+  | { readonly kind: 'radio'; readonly prop: DeskRadio }
+  | { readonly kind: 'plant'; readonly prop: DeskPlant }
+  | { readonly kind: 'cassettes'; readonly prop: DeskCassettes }
+  | { readonly kind: 'catStand'; readonly prop: DeskCatStand }
+  | { readonly kind: 'webcam'; readonly prop: DeskWebcam };
 
 /** 종류 이름 → 소품 */
 export interface DeskProps {
@@ -93,9 +99,12 @@ export interface DeskProps {
   powerStrip: DeskPowerStrip;
   worldMap: DeskWorldMap;
   aircon: DeskAircon;
-  cat: DeskCat;
   gamepad: DeskGamepad;
   radio: DeskRadio;
+  plant: DeskPlant;
+  cassettes: DeskCassettes;
+  catStand: DeskCatStand;
+  webcam: DeskWebcam;
 }
 
 /** 만든 소품들 중 그 종류의 것 */
@@ -198,9 +207,12 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     powerStrip: kind('powerStrip', () => ({ kind: 'powerStrip', prop: createDeskPowerStrip() }), placeOnMatTop),
     worldMap: kind('worldMap', () => ({ kind: 'worldMap', prop: createDeskWorldMap() }), placeWindowWall),
     aircon: kind('aircon', () => ({ kind: 'aircon', prop: createDeskAircon() }), placeWall),
-    cat: kind('cat', () => ({ kind: 'cat', prop: createDeskCat() })),
     gamepad: kind('gamepad', () => ({ kind: 'gamepad', prop: createDeskGamepad() }), placeOnMatTop),
     radio: kind('radio', () => ({ kind: 'radio', prop: createDeskRadio() })),
+    plant: kind('plant', () => ({ kind: 'plant', prop: createDeskPlant() })),
+    cassettes: kind('cassettes', () => ({ kind: 'cassettes', prop: createDeskCassettes() })),
+    catStand: kind('catStand', () => ({ kind: 'catStand', prop: createDeskCatStand() })),
+    webcam: kind('webcam', () => ({ kind: 'webcam', prop: createDeskWebcam() })),
   };
 }
 
