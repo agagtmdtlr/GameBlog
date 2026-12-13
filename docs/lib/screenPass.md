@@ -49,6 +49,7 @@ chain.end(renderer, camera);
 - **display:** 출구 뒤에 캔버스 위에 미리 곱한 덮기(`One`, `OneMinusSrcAlpha`)로 혼합만 한다. 값은 sRGB 기준이고 캔버스 알파는 지킨다.
 - **켜진 linear 모듈이 없으면** `begin`이 `null`을 돌려 메인 패스를 캔버스에 바로 그린다. display 모듈은 그래도 그린다.
 - **순서 (`validatePassOrder`, 켜짐과 상관없이 전체 목록):** 깊이를 읽는 모듈(`needsDepth`)은 화면을 휘는 모듈(`warps`) 뒤에 올 수 없다. display는 맨 뒤에만 오고 `needsDepth`·`needsMipmaps`·`warps`를 가질 수 없다. 같은 이름을 두 번 넣을 수 없다. 어기면 예외다. 성질(`PassTraits`)만 있으면 만든 모듈이 아니어도 검사한다.
+- **내부 해상도 (`renderScale`, 2026-12-14 사용자 요청: GPU 줄이기):** 1보다 작으면(0.25~1, `scaledSize`) 메인 타깃을 그리기 버퍼 × 배율로 만들고, 마지막 `needsDepth` 모듈까지(`scaledStepCount`) 그 크기로 돌린다. 그 모듈들의 `ctx.size`는 작은 크기다. 이어 키우기 단계가 쌍선형으로 그리기 버퍼 크기로 키우며 상하좌우 이웃과 견줘 `upscaleSharpness`만큼 선명하게 하고(이웃 최솟값~최댓값으로 잘라 테 없음), 뒤 모듈과 display는 그리기 버퍼 크기로 돈다. 켜진 linear 모듈이 없으면 배율이 들지 않는다. 메인 패스에 그리는 것 중 픽셀 크기를 쓰는 것(점 크기 등)은 콘텐츠가 작은 크기에 맞춘다. 기본 1이라 엔진은 그대로다.
 - **알파:** linear 모듈은 가운데 픽셀의 알파를 그대로 낸다 (캔버스 알파로 뚫은 구멍을 지킨다).
 - **소유:** 체인은 모듈을 빌려 쓰기만 한다. `ScreenPassChain.dispose`는 자기 타깃과 입구 변환 재질만 지운다. 엔진 `setScreenPasses`로 넘긴 모듈은 엔진이 맡는다 (목록에서 빠질 때와 콘텐츠를 바꿀 때 지운다).
 

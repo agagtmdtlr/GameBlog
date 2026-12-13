@@ -10,7 +10,7 @@ export type PassKind = 'linear' | 'display';
 /** 모듈이 프레임마다 받는 공통 정보 */
 export interface PassContext {
   readonly renderer: WebGLRenderer;
-  /** 그리기 버퍼 픽셀 크기 */
+  /** 이 모듈이 그리는 픽셀 크기. 내부 해상도(`ScreenPassChain.renderScale`)를 쓰면 깊이를 읽는 앞 모듈들은 그리기 버퍼보다 작다 */
   readonly size: Vector2;
   /** 메인 패스의 깊이. 켜진 모듈 중 `needsDepth`가 있을 때만 있다. */
   readonly depth: DepthTexture | null;
@@ -120,4 +120,23 @@ export function planChain(passes: readonly ScreenPass[], hdr: boolean): ChainPla
     };
   });
   return { steps, decode, needsDepth: linear.some((p) => p.needsDepth === true), display };
+}
+
+/**
+ * 내부 해상도로 그릴 때 메인 타깃 크기로 도는 앞 모듈 수 (2026-12-14 사용자 요청: GPU 줄이기).
+ * 마지막 `needsDepth` 모듈까지는 메인 패스(작은 크기)와 같은 크기로 돌고, 그 뒤에 체인이 그리기 버퍼 크기로 키운다.
+ * 깊이를 읽는 모듈이 없으면 0이다 (첫 모듈 앞에서 키운다).
+ */
+export function scaledStepCount(steps: readonly Pick<PassStep, 'pass'>[]): number {
+  let count = 0;
+  steps.forEach((step, i) => {
+    if (step.pass.needsDepth) count = i + 1;
+  });
+  return count;
+}
+
+/** 그리기 버퍼 크기에 내부 해상도 배율을 곱한 메인 타깃 크기. 배율은 0.25~1로 자르고 한 변은 적어도 1이다 */
+export function scaledSize(width: number, height: number, scale: number): [number, number] {
+  const s = Math.min(1, Math.max(0.25, Number.isFinite(scale) ? scale : 1));
+  return [Math.max(1, Math.round(width * s)), Math.max(1, Math.round(height * s))];
 }
