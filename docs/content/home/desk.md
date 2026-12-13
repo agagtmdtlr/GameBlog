@@ -1,13 +1,13 @@
 # 책상 소품과 게임기
 
-메인 페이지 책상 위 소품(게임기, 키보드, 마우스, 장패드, 디스크, 잡지, 시계, 물컵, 달력, 이어폰, 스피커)의 모양·리소스·놓임을 다룬다. [home.md](../home.md)에서 나눈 문서다.
+메인 페이지의 책상과 그 위 소품(게임기, 키보드, 마우스, 장패드, 디스크, 잡지, 시계, 물컵, 달력, 이어폰, 스피커)의 모양·리소스·놓임을 다룬다. [home.md](../home.md)에서 나눈 문서다.
 
 - **기준:** main `e391414` (2026-12-11)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(실제 회사 이름·로고·캐릭터를 쓰지 않음), "리소스"
 
 ## 고칠 곳
 
-- **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 편집기 오브젝트 모드(배치 앱, [layoutApp.md](../../tools/layoutApp.md))에서 옮긴다. 종류 명세(이름, 옮길 축, 재질 슬롯)는 `handheld/deskLayout.ts`, 만들기·옮기기는 `graphics/deskObjects.ts`. 나무 책상(`woodDesk.ts`)은 고르기만 된다.
+- **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 편집기 오브젝트 모드(배치 앱, [layoutApp.md](../../tools/layoutApp.md))에서 옮긴다. 종류 명세(이름, 옮길 축, 재질 슬롯)는 `handheld/deskLayout.ts`, 만들기·옮기기는 `graphics/deskObjects.ts`. 책상(`studentDesk.ts`)은 고르기만 된다. 소품은 책상 끝(`DESK_EDGES`) 안에 둔다 (`handheld.test.ts`가 본다).
 - **재질:** 튜닝 `materials`의 슬롯(`<id><슬롯>`, 예 `keyboardKeys`). 그림은 두고 마감만 바꾼다. `original`이 코드의 재질이다.
 - **모양:** 각 파일의 대문자 상수(`KEYBOARD`, `MOUSE`, `DESK_MAT`, `CALENDAR`, `SPEAKER`, `CLOCK`, `DISCS` …). 월드 1 = 9cm(게임기 몸체 너비).
 
@@ -31,6 +31,15 @@
 | CRT 모니터 | `deskMonitor.ts` | [crtMonitor.md](crtMonitor.md) |
 
 외부 사진·그림·모델은 모두 `credits.ts`의 `CREDITS`에 권리 표시가 있다.
+
+## 책상
+
+90년대 학생 책상 (`studentDesk.ts`, 2026-12-13 사용자 요청: 레트로 샘플 시트 여섯 후보에서 골랐다. 전에는 화면을 덮는 호두나무 판 한 장).
+
+- **모양 (`DESK`):** 150 × 80cm 상판(두께 약 3cm), 높이 75cm. 둥근 갈색 PVC 테두리 상자 위에 참나무 무늬 라미네이트 판을 얹어 윗면 둘레에 PVC 띠가 보인다. 오른쪽 아이보리 서랍장(서랍 셋, 라미네이트 앞판, 갈색 손잡이), 왼쪽 옆판, 뒤 가림판. 뒤 끝은 벽에 붙고 아래는 장판이다 (`room`, 고르지 않음).
+- **구도:** 메인 카메라에 상판 전체와 앞 모서리, 서랍장 윗부분이 걸친다. CRT 깊이(약 40cm)가 커서 모니터는 벽 쪽 뒤 줄에, 키보드·장패드와 작은 소품은 앞 30cm 띠에 모은다.
+- **빛:** 그림(라미네이트·벽지·장판)은 캔버스로 그린다. 창빛 배율은 상판 `sunBoost`, 몸통·벽·바닥 `bodyBoost`. 창빛이 왼쪽 뒤에서 들어 앞을 보는 면에 닿지 않으므로 PVC·서랍·옆판은 방 빛을 `fillBoost`배 받는다.
+- **남은 일:** 벽은 창빛·화면 빛이 닿지 않아 거의 검다. 포스터나 벽 조명을 더할지 정해야 한다.
 
 ## 게임기
 

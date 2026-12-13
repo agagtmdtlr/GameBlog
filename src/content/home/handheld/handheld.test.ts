@@ -6,7 +6,7 @@ import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY } from './deskLayout';
 import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
 import { readLayout } from '../../../lib/sceneObjects';
-import { DESK } from './graphics/woodDesk';
+import { DESK_EDGES } from './graphics/studentDesk';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
 
 describe('게임기 파츠 배치', () => {
@@ -210,7 +210,10 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
     for (const { id, spot } of DESK_LAYOUT.objects) {
       const [x, y, turn, scale] = spot;
       expect(spot.every(Number.isFinite), id).toBe(true);
-      expect(Math.max(Math.abs(x), Math.abs(y)), id).toBeLessThan(DESK.size / 2);
+      expect(x, id).toBeGreaterThan(DESK_EDGES.left);
+      expect(x, id).toBeLessThan(DESK_EDGES.right);
+      expect(y, id).toBeGreaterThan(DESK_EDGES.front);
+      expect(y, id).toBeLessThan(DESK_EDGES.back);
       expect(Math.abs(turn), id).toBeLessThanOrEqual(Math.PI * 2);
       expect(scale, id).toBeGreaterThan(0);
     }
@@ -224,7 +227,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
     const page = HOME_TUNING.page('objects');
     expect(page.kind).toBe('objects');
     expect(page.store?.file).toBe('src/content/home/handheld/layout.json');
-    expect(page.params.discs).toMatchObject({ space: 'plane', extent: 7, scale: [0.5, 2], axes: ['x', 'y', 'turn'], label: '게임 디스크 무더기' });
+    expect(page.params.discs).toMatchObject({ space: 'plane', extent: 10, scale: [0.5, 2], axes: ['x', 'y', 'turn'], label: '게임 디스크 무더기' });
     expect(page.params.magazine).toMatchObject({ label: '잡지' });
     expect(page.store?.write(page.store.saved as never)).toEqual(LAYOUT_DATA);
   });

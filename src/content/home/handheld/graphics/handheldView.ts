@@ -76,7 +76,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const scene = new Scene();
   const camera = new PerspectiveCamera(MAIN_CAMERA.fovY, 1, 0.1, FAR);
 
-  // 책상 장면 (게임기·나무 책상·소품·시계, `deskScene.ts`). 배치 앱도 같은 장면을 만든다.
+  // 책상 장면 (게임기·학생 책상·소품·시계, `deskScene.ts`). 배치 앱도 같은 장면을 만든다.
   const deskScene = createDeskScene(options);
   const { root: table, model, floorZ, clock, focusOutline, screenCenter } = deskScene;
   scene.add(table);
