@@ -527,6 +527,9 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         onSpeaker: () => {
           if (!booting && !suspended) music.toggle();
         },
+        onRobot: () => {
+          if (!booting && !suspended) clickSounds.playRobot();
+        },
         onDeskClick: (kind, down) => {
           if (!booting && !suspended) clickSounds.play(kind, down);
         },

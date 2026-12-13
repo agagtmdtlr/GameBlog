@@ -47,6 +47,8 @@ export interface HandheldViewOptions {
   onSpeaker(): void;
   /** 책상 위 키보드 키·마우스 버튼·게임기 버튼을 누르거나 뗄 때 (효과음, `../../clickSounds.ts`) */
   onDeskClick(kind: 'key' | 'mouse' | 'button', down: boolean): void;
+  /** 모니터 위 태엽 로봇을 눌렀을 때 ("위융위융", `../../clickSounds.ts`) */
+  onRobot(): void;
 }
 
 export interface HandheldView {
@@ -430,9 +432,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     | { kind: 'monitor'; control: HandheldControl; side: boolean }
     | { kind: 'key'; mesh: Mesh }
     | { kind: 'mouse'; mesh: Mesh }
-    | { kind: 'speaker' };
+    | { kind: 'speaker' }
+    | { kind: 'robot' };
   const speakerMeshes = new Set<object>(speakers.flatMap((each) => each.pickables));
-  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons, ...speakerMeshes];
+  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons, ...speakerMeshes, ...(robot?.meshes ?? [])];
   /** 모니터 메시 → 그 모니터 */
   const monitorMeshes = new Map<object, typeof monitor>();
   for (const each of monitors)
@@ -440,6 +443,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       pickables.push(...each.pickables);
       for (const mesh of each.pickables) monitorMeshes.set(mesh, each);
     });
+  const robotMeshes = new Set<object>(robot?.meshes ?? []);
   const keyMeshes = new Set<object>(keyboard.keys);
   const mouseButtons = new Set<object>(mouse.buttons);
   const pick = (event: PointerEvent): Target | null => {
@@ -451,6 +455,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
     if (mouseButtons.has(hit.object)) return { kind: 'mouse', mesh: hit.object as Mesh };
     if (speakerMeshes.has(hit.object)) return { kind: 'speaker' };
+    if (robotMeshes.has(hit.object)) return { kind: 'robot' };
     const hitMonitor = monitorMeshes.get(hit.object);
     if (hitMonitor) {
       const pressed = hitMonitor.controlAt(hit);
@@ -491,7 +496,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (event.pointerType !== 'mouse' && tapped) {
       const at = inFrame(event);
       hint.tap(tapped, at.x, at.y);
-    } else if (target.kind !== 'key' && target.kind !== 'mouse' && target.kind !== 'speaker' && target.control === 'screen') hint.hide();
+    } else if (target.kind !== 'key' && target.kind !== 'mouse' && target.kind !== 'speaker' && target.kind !== 'robot' && target.control === 'screen') hint.hide();
     down = { id: event.pointerId, target, x: event.clientX, y: event.clientY };
     try {
       renderer.domElement.setPointerCapture(event.pointerId);
@@ -502,6 +507,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (target.kind === 'key') keyboard.hold(target.mesh, true);
     else if (target.kind === 'mouse') mouse.hold(target.mesh, true);
     else if (target.kind === 'speaker') options.onSpeaker();
+    else if (target.kind === 'robot') options.onRobot();
     else if (target.kind === 'monitor') {
       if (target.control !== 'screen') options.onPress(target.control);
     } else if (target.control !== 'screen') {
@@ -515,7 +521,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!down || event.pointerId !== down.id) return;
     const { target, x, y } = down;
     release();
-    if (target.kind === 'key' || target.kind === 'mouse' || target.kind === 'speaker' || target.control !== 'screen') return;
+    if (target.kind === 'key' || target.kind === 'mouse' || target.kind === 'speaker' || target.kind === 'robot' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
     else {
