@@ -1,5 +1,5 @@
 // 튜닝 저장 (docs/tools/editor.md). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
-// 경로는 src/content/<이름>/tuning.json, 메인 페이지의 src/content/home/<이름>/tuning.json과
+// 경로는 src/content/<이름>/tuning.json, 한 단계 아래 src/content/<이름>/<이름>/tuning.json(메인 페이지의 home/handheld, 구체 들판의 spheres/holo)과
 // 콘텐츠의 배치 파일 src/content/(home/)<이름>/layout.json(lib/sceneObjects, docs/lib/sceneObjects.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -8,7 +8,8 @@ export const SAVE_PATH = '/__tuning/save';
 export const INFO_PATH = '/__tuning/info';
 export const PENDING_PATH = '/__tuning/pending';
 export const PUBLISH_PATH = '/__tuning/publish';
-export const TUNING_FILE = /^src\/content\/(home\/)?[A-Za-z0-9_-]+\/tuning\.json$/;
+/** 콘텐츠 폴더나 그 한 단계 아래 폴더의 튜닝 파일 (`src/content/home/handheld/`, `src/content/spheres/holo/` 같은 것) */
+export const TUNING_FILE = /^src\/content\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/tuning\.json$/;
 /** 콘텐츠의 배치 파일 (`lib/sceneObjects`, 행성 `layout.json` 같은 것). 편집기는 이미 있는 파일만 고쳐 쓴다 */
 export const LAYOUT_FILE = /^src\/content\/(home\/)?[A-Za-z0-9_-]+\/layout\.json$/;
 const MAX_BODY = 1024 * 1024;

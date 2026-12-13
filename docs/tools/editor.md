@@ -103,7 +103,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `` ` `` 키가 안 먹는다 | 글 입력칸에 포커스가 있다 |
 | "페이지 없음" | 튜닝이 없는 콘텐츠이거나 주소 id가 틀렸다 |
 | 반영하면 "다른 곳에서 같은 파일이 바뀌었습니다" | 편집기를 연 뒤 다른 세션·PR이 같은 값 파일을 바꿨다 (M22). 값을 적어 두고 되돌리기 → 다시 불러오기 뒤 다시 고쳐 반영한다. 다른 폴더 파일이 바뀌었으면 바닥의 저장 폴더를 본다 |
-| 홀로그램 들판 저장이 400 | 저장 경로가 `src/content/spheres/holo/tuning.json`을 받지 않는다 ("남은 일") |
+| 저장이 400 "받지 않는 경로" | 튜닝 파일이 콘텐츠 폴더나 그 한 단계 아래 폴더(`src/content/spheres/holo/` 같은 것)에 있지 않다. `defineTuning`의 경로와 파일 자리를 맞춘다 ([editor/tuning.md](editor/tuning.md) "저장 경로") |
 | 값을 바꿔도 화면이 그대로다 | `reload` 값(초원 너울 세기)이면 저장 뒤 **다시 불러오기**. 아니면 그 셰이더가 지금 안 쓰인다 (`(꺼짐)`) |
 | 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([layoutApp.md](layoutApp.md) "함정·한계"). 셰이더 탭은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
 | 저장이나 저장 뒤 화면이 잠깐 멈춘다 | 저장 경로(`tools/tuning/save.mjs`)는 개발 서버 안에서 동기로 돈다. 브랜치는 반영 단추가 쓰는 `info`·`pending`·`publish`에서만 보고, `currentBranch`(`tools/assets/paths.mjs`)는 `HEAD` 파일을 바로 읽는다(`headBranch`). git을 띄우면 Windows에서 요청마다 0.1~0.2초 서버가 멈췄다 (저장 230ms → 8ms, 2026-12-12). 요청마다 git을 띄우는 경로를 더하지 않는다 |
@@ -138,5 +138,4 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 ## 남은 일
 
-- 저장 경로(`tools/tuning/save.mjs`의 `TUNING_FILE`·`LAYOUT_FILE`)가 `src/content/<이름>/`과 `src/content/home/<이름>/`만 받아 홀로그램 들판(`src/content/spheres/holo/tuning.json`) 저장이 400으로 실패한다. 경로 꼴을 넓히거나 콘텐츠를 옮긴다.
 - 홀로그램 들판 테스트에 `HOLO_TUNING.problems` 검사가 없다.

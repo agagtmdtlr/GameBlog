@@ -8,15 +8,18 @@ import { createTuningMiddleware, formatLayout, formatTuning, isLocalRequest, tun
 const root = mkdtempSync(join(tmpdir(), 'tuning-'));
 mkdirSync(join(root, 'src/content/meadow'), { recursive: true });
 mkdirSync(join(root, 'src/content/home/handheld'), { recursive: true });
+mkdirSync(join(root, 'src/content/spheres/holo'), { recursive: true });
 mkdirSync(join(root, 'src/content/planet'), { recursive: true });
 writeFileSync(join(root, 'src/content/planet/layout.json'), '{ "version": 1, "objects": [] }\n');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('튜닝 저장 경로', () => {
-  it('콘텐츠·메인 페이지 폴더의 tuning.json만 받는다', () => {
+  it('콘텐츠 폴더와 그 한 단계 아래 폴더의 tuning.json만 받는다', () => {
     expect(tuningTarget(root, 'src/content/meadow/tuning.json')).toBe(join(root, 'src/content/meadow/tuning.json'));
     // 메인 페이지의 게임기 보기 (src/content/home/handheld/tuning.json)
     expect(tuningTarget(root, 'src/content/home/handheld/tuning.json')).toBe(join(root, 'src/content/home/handheld/tuning.json'));
+    // 구체 들판 안의 홀로그램 들판 (src/content/spheres/holo/tuning.json)
+    expect(tuningTarget(root, 'src/content/spheres/holo/tuning.json')).toBe(join(root, 'src/content/spheres/holo/tuning.json'));
     for (const bad of [
       'src/content/meadow/other.json',
       'src/content/../../x/tuning.json',
@@ -24,7 +27,8 @@ describe('튜닝 저장 경로', () => {
       'src/games/snake/tuning.json',
       '/etc/tuning.json',
       'src\\content\\meadow\\tuning.json',
-      'src/content/meadow/sub/tuning.json',
+      'src/content/meadow/sub/deeper/tuning.json',
+      'src/content/meadow/../tuning.json',
       42,
     ]) {
       expect(() => tuningTarget(root, bad), String(bad)).toThrow(/받지 않는/);

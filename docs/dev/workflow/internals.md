@@ -28,7 +28,7 @@
 | `conflicts.log` | `sync`에서 부딪힌 파일 (M6) |
 | `cleanup.log` | 떨어진 정리와 치우기의 결과 |
 
-옛 도구가 남긴 `landing/`(배포 사이트 스크린샷)과 `site.json`은 지금 코드가 쓰지 않아 지워도 된다. `queue.json`은 정리(`cleanupTask`)가 아직 고쳐 쓰지만 읽는 곳이 없다 ([../workflow.md](../workflow.md) "남은 일").
+옛 도구가 남긴 `landing/`(배포 사이트 스크린샷)과 `site.json`은 지금 코드가 쓰지 않아 지워도 된다. 옛 `queue.json`도 그렇다 (정리 `cleanupTask`는 `land-queue.json`의 번호표를 지운다).
 
 ## 랜딩 기록
 

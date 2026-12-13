@@ -1,7 +1,7 @@
 /**
  * 원시 입력: 키보드·마우스의 상태를 모은다 (docs/engine/input.md). 조작 방식은 모른다. PC 전용이라 터치는 받지 않는다 (2026-12-12).
  * 누른 키는 여기서 바로 묻고(`isDown`), 포인터 이동은 조작 모듈(`controls/`)이 `listen`으로 받아 제 방식으로 읽는다.
- * `Input`은 DOM 없이 만들 수 있고(테스트), 브라우저 이벤트는 `bindDomInput`이 이어 준다.
+ * `Input`은 DOM 없이 만들 수 있고(테스트), 브라우저 이벤트는 `createDomInput`이 이어 준다.
  */
 
 const PREVENT_DEFAULT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);

@@ -1,6 +1,6 @@
 // 병합 대기열이 모든 워크트리와 함께 보는 상태 (docs/dev/workflow.md).
 // 상태는 <git 공용 폴더>/gameblog/에 있다. git이 보지 않고, 어느 워크트리에서 열어도 같은 곳이다.
-//   lock                 land 잠금            queue.json   대기 번호표
+//   lock                 land 잠금            land-queue.json  랜딩 대기열 번호표
 //   tasks.json           진행 중인 작업        checks/      check 통과 기록
 //   preview/owner.json   미리 보기 자리 주인    overlay/     세션별 로컬 기록
 //   preview-queue.json   미리 보기 대기 번호표
@@ -183,7 +183,7 @@ export function withLock(path, fn, { timeoutMs = 10_000 } = {}) {
 
 /**
  * 번호표를 받거나(이미 있으면 갱신) 내 차례를 본다: { position, ahead } (position 0이 내 차례).
- * `queue`는 줄 이름이다: land는 'queue', 미리 보기 자리는 'preview-queue'.
+ * `queue`는 줄 이름이다: 랜딩 대기열은 'land-queue'(`LAND_QUEUE`), 미리 보기 자리는 'preview-queue'.
  */
 export function takeTicket(dir, branch, { now = Date.now(), expireMs = TICKET_EXPIRE_MS, queue: name = 'queue', ...extra } = {}) {
   return withLock(join(dir, `${name}.lock`), () => {

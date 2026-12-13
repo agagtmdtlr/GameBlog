@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAIN_MOVED_TRIES, additionsOnly, enqueueTask, landLogLine } from './agent.mjs';
 import { pendingRuns, runLogFile } from './runLog.mjs';
 import { LAND_QUEUE, readQueue, readResult, stateDir, tryLock } from './state.mjs';
-import { checkTask, startTask } from './task.mjs';
+import { checkTask, dropTask, startTask } from './task.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'agent-')));
 const remote = join(base, 'remote.git');
@@ -158,6 +158,22 @@ describe('랜딩 에이전트', { timeout: 120_000 }, () => {
     expect(existsSync(e)).toBe(true);
     expect(await enqueue(e)).toMatchObject({ status: 'landed', already: true });
     expect(existsSync(e)).toBe(false);
+  });
+
+  it('대기열에 든 브랜치를 drop하면 번호표도 지운다', async () => {
+    const q = start('feature/meadow-q');
+    commit(q, 'src/content/meadow/q.ts', 'q\n');
+    const dir = stateDir(mainRoot);
+    const other = tryLock(join(dir, 'lock'), { branch: 'agent someone' });
+    try {
+      expect(await enqueue(q, { wait: false })).toEqual({ queued: true });
+      expect(readQueue(dir, LAND_QUEUE).map((ticket) => ticket.branch)).toEqual(['feature/meadow-q']);
+      await dropTask({ branch: 'feature/meadow-q', cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
+      expect(readQueue(dir, LAND_QUEUE)).toEqual([]);
+      expect(existsSync(q)).toBe(false);
+    } finally {
+      other.release();
+    }
   });
 
   it('세션이 통과한 check가 rebase 뒤에도 그대로면 다시 돌리지 않는다', async () => {

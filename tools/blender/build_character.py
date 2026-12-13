@@ -12,7 +12,7 @@
 결과는 스킨 메시 Leg, 뼈 Thigh, Shin, Foot이다.
 
 다리 하나를 오른쪽 다리의 서 있는 자세(기본 자세)로 만든다. 게임은 왼쪽 다리에도 같은 메시를 쓴다.
-기본 자세 규약 (glTF 좌표). 게임의 `game/walker.ts`의 `LEG_REST`와 같아야 한다.
+기본 자세 규약 (glTF 좌표). 게임의 `src/lib/character/walker.ts`의 `LEG_REST`와 같아야 한다.
 - 원점이 엉덩이 관절, +X가 몸 바깥, +Y가 위, 다리는 Z = 0 평면에 놓인다.
 - 무릎 REST_KNEE, 발목 REST_ANKLE. 발바닥은 발목에서 ANKLE_HEIGHT 아래, 발끝은 +X를 향한다.
 Blender는 Z가 위이므로 glTF (x, y, z)를 Blender (x, -z, y)로 옮겨 모델링한다.
