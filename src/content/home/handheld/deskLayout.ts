@@ -12,7 +12,7 @@ import LAYOUT_DATA from './layout.json';
  */
 
 /** 책상 소품 종류 이름 */
-export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'catStand' | 'plant' | 'webcam' | 'cassettes' | 'cassettesGap' | 'businessCard';
+export type DeskKind = 'handheld' | 'magazine' | 'keyboard' | 'mouse' | 'discs' | 'earphones' | 'clock' | 'glass' | 'monitor' | 'deskMat' | 'calendar' | 'speaker' | 'computer' | 'chair' | 'mug' | 'fan' | 'phone' | 'ringsPoster' | 'heroPoster' | 'pencilCup' | 'pencil' | 'eraser' | 'powerStrip' | 'worldMap' | 'aircon' | 'gamepad' | 'radio' | 'catStand' | 'plant' | 'webcam' | 'cassettes' | 'cassettesCase' | 'businessCard';
 
 /** 모양 값이 없는 종류: `params`를 비워 둔다 */
 function deskKind(spec: Omit<KindSpec<Record<string, never>>, 'params'>): KindSpec<Record<string, never>> {
@@ -157,9 +157,9 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
     label: '라디오 위 카세트테이프',
     help: '라디오 윗면 화분 옆에 비뚤게 쌓은 카세트테이프 셋 (케이스에 든 둘과 맨 위 알맹이 하나, 높이 약 4.6cm). 돌림 약 −1.57이면 케이스 등의 손글씨 제목이 방 쪽을 본다. 화분처럼 다섯째 값만큼 들어 올려 놓았으므로 라디오를 옮기면 함께 옮긴다',
   }),
-  cassettesGap: deskKind({
-    label: '모니터 옆 카세트테이프',
-    help: '왼쪽 모니터 받침과 컴퓨터 본체 사이 책상에 비뚤게 쌓은 카세트테이프 셋 (케이스에 든 둘과 맨 위 알맹이 하나, 높이 약 4.6cm). 틈이 좁아 긴 쪽이 앞뒤로 눕고, 돌림 약 −1.57이면 윗면 그림이 방 쪽에서 읽힌다. 왼쪽 모니터 앞판 밑에 들어가므로 더 높이 쌓지 않는다',
+  cassettesCase: deskKind({
+    label: '본체 위 카세트테이프',
+    help: '컴퓨터 본체 윗면, 큰 모니터 받침 오른쪽 뒤 빈자리에 비뚤게 쌓은 카세트테이프 셋 (케이스에 든 둘과 맨 위 알맹이 하나, 높이 약 4.6cm). 받침과 본체 옆 가장자리 사이가 좁아 긴 쪽이 앞뒤로 눕고, 돌림이 본체 돌림 − 1.57이면 케이스 등의 제목이 본체 오른쪽 바깥을 본다. 다섯째 값(본체 높이)만큼 들어 올려 놓았으므로 본체를 옮기면 함께 옮긴다. 모니터 앞판 밑에 들어가므로 더 높이 쌓지 않는다',
   }),
   businessCard: deskKind({
     label: '명함꽂이와 내 명함',
