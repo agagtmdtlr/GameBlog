@@ -297,6 +297,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 재질 슬롯 (튜닝 `materials`의 `material` 값). 바뀌면 그 재질의 uniform을 바꾼다.
   const deskMat = deskScene.prop('deskMat');
   const calendar = deskScene.prop('calendar');
+  const phone = deskScene.prop('phone');
   const slots: DeskSlots = { ...magazineProp.slots, ...keyboard.slots, ...mouse.slots, ...deskMat.slots, ...calendar.slots };
   const editables = deskScene.editables;
   const viewProjection = new Matrix4();
@@ -347,9 +348,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   let clockTimer = 0;
   const tickClock = () => {
     const now = new Date();
-    // 스탠드 달력도 여기서 날짜를 읽어 날이 바뀔 때만 다시 그린다.
+    // 스탠드 달력도 여기서 날짜를 읽어 날이 바뀔 때만, 스마트폰 잠금 화면은 분이 바뀔 때만 다시 그린다.
     const ticked = clock.update(now, !reduceMotion);
-    if (calendar.update(now) || ticked) invalidate();
+    const turned = calendar.update(now);
+    if (phone.update(now) || turned || ticked) invalidate();
     clockTimer = window.setTimeout(tickClock, msUntilNextTick(now) + 5);
   };
   tickClock();
