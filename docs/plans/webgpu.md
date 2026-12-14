@@ -5,11 +5,11 @@
 - **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
 - **상태:** 단계 1·2·3a·3b·4·5 끝남 (4·5는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 6a·6b 끝남. 7a(구체 들판)·7b(초원)·3c 끝남. 다음은 단계 8(8a~8e로 나눔).
-- **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
+- **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md)
 
 ## 요청 (2026-12-14)
 
-"web gpu로 넘어가고 싶어." 메인 페이지에는 이미 `?webgpu` 거울 실험이 있다 ([content/home/webgpu.md](../content/home/webgpu.md)).
+"web gpu로 넘어가고 싶어." 메인 페이지에는 `?webgpu` 거울 실험이 있었다 (단계 8c-2에서 지우고 `?webgpu`가 홈 전체 WebGPU 길이 되었다).
 
 ## 왜 셰이더를 다시 써야 하나
 
@@ -67,9 +67,9 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
    - **8a 재질 길 고르기 (끝남):** `graphics/pbr.ts`(백엔드를 보고 GLSL판·TSL판 PBR을 만드는 `pbr()`와 슬롯 `pbrLook()`, TSL판 모듈은 `usePbrBackend('webgpu')`가 그때 내려받는다)를 두고 소품 파일 26개가 이것을 부른다. `.uniforms`로 `uEmissive`를 바꾸던 두 곳(천장 등 유리·로봇 눈)은 `emissive` 옵션에 `Vector3`를 넘기는 것으로 바꿨다. 기본이 WebGL이라 화면은 그대로다. `?webgpu`를 메인 페이지 백엔드로 잇고 환경 맵(`createNodeRoomEnvironment`)을 쓰는 것은 뷰를 두 렌더러로 일반화하는 8c에서 한다.
    - **8b 직접 짠 재질 (끝남):** 일반 재질인 창밖(`content/home/shaders/outside.ts`)·먼지(`dust.ts`)·머그 김(`steam.ts`)의 TSL판을 GLSL판 옆에 두고 `pbrBackend()`로 고른다 (TSL판 모듈은 `usePbrBackend('webgpu')`가 내려받는다). 먼지는 WebGPU 점이 1px라 알갱이를 화면 크기로 키운 네모 실례로 그린다. 실화면 대조: 창밖은 WebGL2 대체와 1/255 안, 먼지·김은 모양이 같고 선형 혼합이라 김은 조금 더 밝고 따뜻하며 옅은 먼지는 조금 더 어둡다 (사용자 로컬 확인). 렌더 타깃을 그리는 모니터 화면·창 빛 가림(`windowMaskGpu`)·제목 가림은 렌더러와 함께 바뀌어야 해서 8c로 옮겼다. 
    - **8c-1 그림자·창 빛 가림 (끝남):** `sunShadow.ts`가 렌더러를 보고 WebGPU면 `count: 0` 깊이 타깃(`RenderTarget`)에 멈춘 것·움직이는 것을 한꺼번에 다시 그린다 (깊이 복사 없이). `SUN_SHADOW.texture`는 백엔드의 깊이 그림을 주는 getter이고 행렬은 좌표계별(깊이 0~1, y 뒤집기)로 다시 만든다. 창 빛 가림 그림은 `content/home/shaders/windowMask.ts`의 `WindowMaskNodeRenderer`(그늘 층 y 뒤집어 그리기 + 가로·세로 흐림에 창 구멍 곱하기)가 같은 인터페이스로 그린다 (`windowLight.ts`가 백엔드로 고른다). 실화면 대조: 상자·공 그림자는 GLSL과 1/255 안, 가림 그림은 같은 모양.
-   - **8c-2 렌더 타깃·후처리·뷰:** 모니터 화면 타깃(CRT 셰이더)·제목 가림(`titleMask`)·`screenPasses`(TSL 체인)·환경(`createNodeRoomEnvironment`)과 `createHandheldView`를 두 렌더러로 일반화하고 `?webgpu`를 홈 백엔드로 잇는다.
+   - **8c-2 렌더 타깃·후처리·뷰 (끝남):** 모니터 화면 CRT(`shaders/crt.ts`, 타깃은 코어 `RenderTarget`이라 화면 메시 uv를 뒤집지 않는다)·제목 가림(`titleMaskNode.ts`, 가위 없이 화면 크기)·스크린 패스(`shaders/screenPasses.ts`: 기본 체인·초점 계산은 GLSL판과 같고 디퍼드는 뺌)를 WebGPU판으로 만들고, `createHandheldView`가 렌더러 종류를 보고 환경 맵(`createNodeSceneEnvironment`)·패스·마스크를 고른다. 주소 `?webgpu`가 홈의 백엔드를 `'webgpu'`로 고른다 (`index.ts`의 `homeBackend`, 기본은 여전히 WebGL). 거울 실험(`webgpuMirror.ts`·문서·CSS)은 지웠다. 클라우드 실화면(WebGPU 렌더러의 WebGL2 대체): 홈 전체가 열리고 GLSL 화면과 거의 같다. 다른 점: 책상 위 투명 유리잔이 안 보임(8e 확인 항목), 픽셀 고르기는 WebGPU에서 빈 답(8d). 모니터 화면 CRT는 GLSL과 1/255 안.
    - **8d 편집기:** 픽셀 고르기(`pixelPicker.ts`)를 TSL·비동기로, 배치 앱·정적 묶음 확인.
-   - **8e 켜고 지우기:** 메인 페이지 기본을 `'webgpu'`로. `webgpuMirror.ts`·`docs/content/home/webgpu.md`와 `?deferred` 시험(코드·`docs/lib/deferred.md`)을 지운다. 투명 유리·렌즈(반투명 PBR) 확인.
+   - **8e 켜고 지우기:** 메인 페이지 기본을 `'webgpu'`로. `?deferred` 시험(코드·`docs/lib/deferred.md`)을 지운다. 투명 유리·렌즈(반투명 PBR) 확인.
 9. **WebGL 길 지우기:** GLSL 파일·`resolveShading`·GLSL 검사, `WebGLRenderer` 만들기, WebGL 전용 규칙과 함정을 지우고 문서를 정리한다. 이 계획서를 지우고 남길 결정을 [engine/rendering.md](../engine/rendering.md)로 옮긴다.
 
 ## 함정·확인할 것

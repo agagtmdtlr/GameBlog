@@ -16,7 +16,7 @@
 | 층 (`ContentInstance.render`) | 씬 넷 | `Renderer.render`가 배경 → 층 → 후처리 → 덧그리는 층 차례로 그린다. 자동 지우기를 끈다 |
 | 직접 (`ContentInstance.draw`) | 메인 페이지 | 콘텐츠가 `graphics.webgl`(같은 `WebGLRenderer`)로 제 장면을 그린다. three.js 기본값(자동 지우기)이고, 후처리 체인도 직접 쓴다 ([content/home.md](../content/home.md)) |
 
-렌더러는 콘텐츠가 `GraphicsOptions.backend`로 고른다: `'webgl'`(기본, `WebGLRenderer`)이나 `'webgpu'`(`three/webgpu`의 `WebGPURenderer`). 모든 콘텐츠를 `'webgpu'`로 옮기는 중이다 ([plans/webgpu.md](../plans/webgpu.md)). 아래 설명은 따로 적지 않으면 `'webgl'` 길의 것이다. 메인 페이지의 `?webgpu` 거울 실험은 이와 따로 제 렌더러를 만든다 ([content/home/webgpu.md](../content/home/webgpu.md)).
+렌더러는 콘텐츠가 `GraphicsOptions.backend`로 고른다: `'webgl'`(기본, `WebGLRenderer`)이나 `'webgpu'`(`three/webgpu`의 `WebGPURenderer`). 모든 콘텐츠를 `'webgpu'`로 옮기는 중이다 ([plans/webgpu.md](../plans/webgpu.md)). 아래 설명은 따로 적지 않으면 `'webgl'` 길의 것이다. 메인 페이지는 주소에 `?webgpu`가 있으면 `'webgpu'`로 연다 (기본은 `'webgl'`, 단계 8e에서 바뀐다).
 
 ## 구조·파일
 

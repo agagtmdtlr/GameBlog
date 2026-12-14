@@ -18,6 +18,8 @@ interface HomeNodeShaders {
   readonly dust: typeof import('../../shaders/dust');
   readonly steam: typeof import('../../shaders/steam');
   readonly windowMask: typeof import('../../shaders/windowMask');
+  readonly crt: typeof import('../../shaders/crt');
+  readonly screenPasses: typeof import('../../shaders/screenPasses');
 }
 
 let backend: 'webgl' | 'webgpu' = 'webgl';
@@ -31,6 +33,8 @@ export async function usePbrBackend(next: 'webgl' | 'webgpu'): Promise<void> {
     shaderModules ??= { outside: await import('../../shaders/outside'), dust: await import('../../shaders/dust'),
       steam: await import('../../shaders/steam'),
       windowMask: await import('../../shaders/windowMask'),
+      crt: await import('../../shaders/crt'),
+      screenPasses: await import('../../shaders/screenPasses'),
     };
   }
   backend = next;
@@ -64,4 +68,10 @@ export function pbrLook(...materials: PbrMaterial[]): { apply(look: PbrLook | nu
 export function homeNodeShaders(): HomeNodeShaders {
   if (!shaderModules) throw new Error('usePbrBackend(\'webgpu\')를 먼저 기다려야 한다');
   return shaderModules;
+}
+
+/** TSL판 공용 모듈 (`lib/shading/node`, 백엔드가 `'webgpu'`일 때만). `usePbrBackend('webgpu')`를 먼저 기다려야 한다 */
+export function pbrNodeModule(): NodeModule {
+  if (!nodeModule) throw new Error('usePbrBackend(\'webgpu\')를 먼저 기다려야 한다');
+  return nodeModule;
 }
