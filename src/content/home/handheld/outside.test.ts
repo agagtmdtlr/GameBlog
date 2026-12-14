@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3, type BufferGeometry } from 'three';
-import { OUTSIDE, outsideBranchGeometry, outsideSolidGeometry, sagLine, swayBranch } from './graphics/outsideView';
+import { OUTSIDE, outsideBranchGeometry, outsideSolidGeometry, branchSwayAt, sagLine, swayBranch } from './graphics/outsideView';
 import { DESK_ROOM } from './graphics/deskRoom';
 import { WINDOW, toWindowPlane } from './graphics/windowLight';
 
@@ -145,5 +145,31 @@ describe('창밖 풍경', () => {
     const out = new Float32Array(branch.rest.length);
     swayBranch(branch, 12.3, 0, out);
     expect(Array.from(out)).toEqual(Array.from(branch.rest));
+  });
+
+  it('잎 그늘용으로 고른 점만 옮겨도 모든 점을 옮긴 자리와 같다', () => {
+    const all = new Float32Array(branch.rest.length);
+    swayBranch(branch, 7.4, 1, all);
+    const some = new Float32Array(branch.rest);
+    swayBranch(branch, 7.4, 1, some, branch.leafOutline);
+    for (const v of branch.leafOutline) for (let k = 0; k < 3; k++) expect(some[v * 3 + k]).toBe(all[v * 3 + k]);
+  });
+
+  it('셰이더가 받는 흔들림 속성은 CPU 식과 같은 값을 담는다', () => {
+    const attr = (name: string) => Array.from((branch.geometry.getAttribute(name) as { array: Float32Array }).array);
+    expect(attr('aBend')).toEqual(Array.from(branch.bend));
+    expect(attr('aFlutter')).toEqual(Array.from(branch.flutter));
+    expect(attr('aLeafSeed')).toEqual(Array.from(branch.leafSeed));
+    // 정점 셰이더의 식 (`outside.vert` BRANCH_SWAY)을 그대로 옮겨 CPU 결과와 맞춘다
+    const seconds = 21.7;
+    const out = new Float32Array(branch.rest.length);
+    swayBranch(branch, seconds, 0.8, out);
+    const sway = branchSwayAt(seconds, 0.8);
+    for (let i = 0; i < branch.bend.length; i += 97) {
+      const f = branch.flutter[i] * sway.wind * 0.12 * Math.sin(seconds * (3 + 2 * branch.leafSeed[i]) + branch.leafSeed[i] * 40);
+      expect(out[i * 3]).toBeCloseTo(branch.rest[i * 3] + sway.x * branch.bend[i] + f, 4);
+      expect(out[i * 3 + 1]).toBeCloseTo(branch.rest[i * 3 + 1] + sway.y * branch.bend[i] + f * 0.6, 4);
+      expect(out[i * 3 + 2]).toBeCloseTo(branch.rest[i * 3 + 2] + sway.z * branch.bend[i] + f, 4);
+    }
   });
 });
