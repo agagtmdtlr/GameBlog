@@ -1,10 +1,7 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, type Material, Mesh, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
-import outsideVert from '../../shaders/outside.vert?raw';
-import outsideFrag from '../../shaders/outside.frag?raw';
-import { resolveShading } from '../../../../lib/shading';
+import { BufferAttribute, BufferGeometry, Group, Matrix4, type Material, Mesh, Vector2, Vector3, type Texture } from 'three';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { gust } from './deskCurtain';
-import { homeNodeShaders, pbrBackend } from './pbr';
+import { homeNodeShaders, } from './pbr';
 import { DUSK } from './duskRoom';
 import { animateLeafShadow, type LeafShadow } from './windowLight';
 
@@ -572,7 +569,7 @@ export function outsideBranchGeometry(): BranchGeometry {
       flutter[v] = Math.min(1, uv[v * 2] + 0.3 * Math.abs(uv[v * 2 + 1]));
     }
   }
-  // 흔들림은 정점 셰이더가 한다 (`outside.vert`의 `BRANCH_SWAY`, 2026-12-14 사용자 요청: CPU가 매 프레임 정점 2만여 개를 옮기던 것을 GPU로)
+  // 흔들림은 정점 셰이더가 한다 (`outside.ts`의 가지 흔들림, 2026-12-14 사용자 요청: CPU가 매 프레임 정점 2만여 개를 옮기던 것을 GPU로)
   geometry.setAttribute('aBend', new BufferAttribute(bend, 1));
   geometry.setAttribute('aFlutter', new BufferAttribute(flutter, 1));
   geometry.setAttribute('aLeafSeed', new BufferAttribute(leafSeed, 1));
@@ -608,7 +605,7 @@ export function branchSwayAt(seconds: number, amount: number): { wind: number; x
 
 /**
  * 나뭇가지가 바람에 흔들린 자리 (판 좌표, `rest`와 같은 꼴). 잎은 따로 조금 떤다. 화면의 가지는 정점 셰이더가 같은 식으로 옮기고
- * (`outside.vert`), CPU는 잎 그늘에 쓰는 점만 `only`(정점 번호)로 골라 옮긴다. `only`가 없으면 모든 정점을 옮긴다.
+ * (`outside.ts`), CPU는 잎 그늘에 쓰는 점만 `only`(정점 번호)로 골라 옮긴다. `only`가 없으면 모든 정점을 옮긴다.
  */
 export function swayBranch(branch: BranchGeometry, seconds: number, amount: number, out: Float32Array, only?: ArrayLike<number>): void {
   const { rest, bend, flutter, leafSeed } = branch;
@@ -679,28 +676,9 @@ export function createOutsideView(sky: { texture: Texture; mesh: Mesh; width: nu
     uBranchWind: { value: 0 },
     uBranchSway: { value: new Vector3() },
   });
-  let material: Material;
-  let branchMaterial: Material;
-  if (pbrBackend() === 'webgpu') {
-    // WebGPU 길 (단계 8b): 같은 uniform 객체를 TSL 재질이 함께 참조한다
-    const { createOutsideNodeMaterial } = homeNodeShaders().outside;
-    material = createOutsideNodeMaterial(branchUniforms, false);
-    branchMaterial = createOutsideNodeMaterial(branchUniforms, true);
-  } else {
-    material = new ShaderMaterial({
-      vertexShader: resolveShading(outsideVert),
-      fragmentShader: resolveShading(outsideFrag),
-      uniforms,
-      side: DoubleSide,
-    });
-    branchMaterial = new ShaderMaterial({
-      vertexShader: resolveShading(outsideVert),
-      fragmentShader: resolveShading(outsideFrag),
-      uniforms: branchUniforms,
-      defines: { BRANCH_SWAY: '' },
-      side: DoubleSide,
-    });
-  }
+  const { createOutsideNodeMaterial } = homeNodeShaders().outside;
+  const material: Material = createOutsideNodeMaterial(branchUniforms, false);
+  const branchMaterial: Material = createOutsideNodeMaterial(branchUniforms, true);
   const solid = new Mesh(outsideSolidGeometry(), material);
   solid.name = 'outside-town';
   // 하늘 판의 행렬은 방이 놓인 뒤에야 정해진다: 그리기 직전에 맞춘다

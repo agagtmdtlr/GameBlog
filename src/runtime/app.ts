@@ -6,8 +6,8 @@ import { ContentLoop } from './loop';
 import { DEFAULT_FIXED_STEP_SECONDS, FixedStepper, MAX_FRAME_SECONDS } from './physics/fixedStepper';
 import type { Graphics } from './render/graphics';
 import { NoGraphics } from './render/noGraphics';
-import { createWebGLRenderer, createWebGPURenderer, Renderer, webgpuBackendAvailable } from './render/renderer';
-import type { ThreeRenderer } from './render/graphics';
+import { createWebGPURenderer, Renderer, webgpuBackendAvailable } from './render/renderer';
+import type { WebGPURenderer } from 'three/webgpu';
 import { OwnedList } from './owned';
 import { PlaySession } from './session';
 import { showNotice } from './ui/notice';
@@ -31,24 +31,20 @@ export class App {
   private lastTime = performance.now();
 
   /**
-   * 실행 틀을 만들고 첫 콘텐츠를 연다. 렌더러는 콘텐츠가 바라는 대로(`definition.graphics`, 백엔드 포함) 한 번 만든다.
-   * WebGL2(백엔드 `'webgpu'`는 WebGPU나 WebGL2)를 쓸 수 없거나 렌더러를 만들지 못하면 안내를 띄우고 `null`을 돌려준다.
+   * 실행 틀을 만들고 첫 콘텐츠를 연다. 렌더러는 콘텐츠가 바라는 대로(`definition.graphics`) 한 번 만든다.
+   * WebGPU도 WebGL2도 쓸 수 없거나 렌더러를 만들지 못하면 안내를 띄우고 `null`을 돌려준다.
    * 콘텐츠가 그래픽 없이도 열린다고 했으면(`optional`) 안내 없이 `NoGraphics`로 연다.
    * WebGPU 렌더러는 비동기로 준비되므로 이 함수도 비동기다.
    */
   static async create(canvas: HTMLCanvasElement, definition: ContentDefinition): Promise<App | null> {
     const options = definition.graphics ?? {};
-    const backend = options.backend ?? 'webgl';
-    let three: ThreeRenderer | null = null;
+    let three: WebGPURenderer | null = null;
     let app: App | null = null;
     const onFailure = () => app?.showGraphicsFailure();
     const webgl2 = WebGL.isWebGL2Available();
-    if (backend === 'webgpu' ? webgpuBackendAvailable(webgl2) : webgl2) {
+    if (webgpuBackendAvailable(webgl2)) {
       try {
-        three =
-          backend === 'webgpu'
-            ? await createWebGPURenderer(canvas, options, profiler.enabled, onFailure)
-            : createWebGLRenderer(canvas, options, onFailure);
+        three = await createWebGPURenderer(canvas, options, profiler.enabled, onFailure);
       } catch (error) {
         console.error(error);
         if (!options.optional) {
@@ -57,7 +53,7 @@ export class App {
         }
       }
     } else if (!options.optional) {
-      showNotice('WebGL2를 사용할 수 없습니다', '최신 브라우저에서 하드웨어 가속을 켠 뒤 다시 접속해 주세요.');
+      showNotice('WebGPU나 WebGL2를 사용할 수 없습니다', '최신 브라우저에서 하드웨어 가속을 켠 뒤 다시 접속해 주세요.');
       return null;
     }
     app = new App(canvas, three ? await Renderer.create(three) : new NoGraphics(canvas));
@@ -87,13 +83,9 @@ export class App {
 
   /**
    * 콘텐츠를 바꾼다. 지금 콘텐츠와 렌더러에 등록된 것을 지우고, 플레이 중이었으면 멈춘 뒤 새 콘텐츠를 만든다.
-   * 렌더러는 그대로 쓴다 (`definition.graphics`는 처음 연 콘텐츠의 것만 읽는다. 백엔드가 다른 콘텐츠로 바꾸려면 페이지를 새로 연다).
+   * 렌더러는 그대로 쓴다 (`definition.graphics`는 처음 연 콘텐츠의 것만 읽는다).
    */
   load(definition: ContentDefinition): void {
-    const backend = this.renderer instanceof Renderer ? this.renderer.backend : null;
-    if (backend && (definition.graphics?.backend ?? 'webgl') !== backend) {
-      console.warn(`콘텐츠 ${definition.id}는 ${definition.graphics?.backend ?? 'webgl'} 백엔드를 바라지만 지금 렌더러는 ${backend}다. 페이지를 새로 열어야 한다.`);
-    }
     this.content?.dispose?.();
     this.owned.disposeAll();
     if (this.renderer instanceof Renderer) this.renderer.resetContent();
@@ -132,7 +124,6 @@ export class App {
           app: this,
           input: this.input,
           session: this.session,
-          gl: this.renderer instanceof Renderer ? this.renderer.context : null,
           getState: () => this.session.phase,
         },
       });

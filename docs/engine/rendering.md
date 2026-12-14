@@ -14,9 +14,9 @@
 | 길 | 쓰는 곳 | 하는 일 |
 |---|---|---|
 | 층 (`ContentInstance.render`) | 씬 넷 | `Renderer.render`가 배경 → 층 → 후처리 → 덧그리는 층 차례로 그린다. 자동 지우기를 끈다 |
-| 직접 (`ContentInstance.draw`) | 메인 페이지 | 콘텐츠가 `graphics.webgl`(같은 `WebGLRenderer`)로 제 장면을 그린다. three.js 기본값(자동 지우기)이고, 후처리 체인도 직접 쓴다 ([content/home.md](../content/home.md)) |
+| 직접 (`ContentInstance.draw`) | 메인 페이지 | 콘텐츠가 `graphics.webgpu`(같은 `WebGPURenderer`)로 제 장면을 그린다. three.js 기본값(자동 지우기)이고, 후처리 체인도 직접 쓴다 ([content/home.md](../content/home.md)) |
 
-렌더러는 콘텐츠가 `GraphicsOptions.backend`로 고른다: `'webgl'`(기본, `WebGLRenderer`)이나 `'webgpu'`(`three/webgpu`의 `WebGPURenderer`). 모든 콘텐츠를 `'webgpu'`로 옮기는 중이다 ([plans/webgpu.md](../plans/webgpu.md)). 아래 설명은 따로 적지 않으면 `'webgl'` 길의 것이다. 메인 페이지는 기본이 `'webgpu'`이고 주소에 `?webgl`이 있으면 `'webgl'`로 연다 (`content/home/index.ts`의 `homeBackend`, 단계 9에서 `'webgl'` 길을 지운다).
+렌더러는 `three/webgpu`의 `WebGPURenderer` 하나다 ([plans/webgpu.md](../plans/webgpu.md)). 모든 콘텐츠가 이것으로 그리고, WebGPU가 없는 브라우저에서는 three.js가 WebGL2 백엔드로 그린다.
 
 ## 구조·파일
 
@@ -24,7 +24,7 @@
 |---|---|
 | `src/runtime/render/renderer.ts` | `Renderer` (`Graphics` 구현): 밖에서 만든 three.js 렌더러 하나, 하늘 상자 장면, 층마다 장면 하나, `PerspectiveCamera` 하나, `ScreenPassChain`(WebGL만). 렌더러 만들기 `createWebGLRenderer`·`createWebGPURenderer` |
 | `src/runtime/render/graphics.ts` | `Graphics`, `RenderLayer`, `GraphicsOptions`, `GraphicsBackend`, `ThreeRenderer` 타입 |
-| `src/runtime/render/noGraphics.ts` | 렌더러 없이 연 콘텐츠의 빈 창구 (`webgl`은 `null`) |
+| `src/runtime/render/noGraphics.ts` | 렌더러 없이 연 콘텐츠의 빈 창구 (`webgpu`는 `null`) |
 | `src/runtime/app.ts` | WebGL2 확인(`three/addons/capabilities/WebGL.js`의 `isWebGL2Available`, `'webgpu'`는 WebGPU나 WebGL2), 렌더러를 한 번 만들기(비동기 `App.create`), 셰이더 오류·장치 손실 안내 |
 | `src/lib/shading/` | 공용 셰이더 스타일(툰·외곽선·PBR)과 GLSL 조각, 후처리 `post/` ([lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md)) |
 | `src/content/<id>/graphics/`, `shaders/` | 콘텐츠의 층과 GLSL |
@@ -44,8 +44,8 @@
 - 렌더러는 톤 매핑 없이(`NoToneMapping`) sRGB로 낸다 (결정 W2). 렌더러 톤 매핑은 화면 전체에 걸려 재질마다 끌 수 없어서, 빛을 선형으로 계산하는 PBR TSL판은 셰이더에서 톤 매핑한다. 그래서 툰·외곽선·PBR과 지우기 색(배경)이 GLSL 길과 같은 색으로 나온다.
 - 프로파일러는 `info.render`(그리기 호출·삼각형·선·점, 인스턴스·정점 수 없음)를 프레임마다 지우고 읽고, GPU 시간은 `resolveTimestampsAsync`로 잰다. 풀이가 비동기라 몇 프레임을 묶어 나눈다. GPU 대기·WebGL 호출 시간은 없다.
 - 장치를 잃으면(`onDeviceLost`) 실패 안내를 띄운다. 셰이더(노드) 오류는 three.js가 콘솔에 찍는다.
-- `Graphics.webgpu`가 렌더러이고 `webgl`은 `null`이다. 층의 `prepare`는 `ThreeRenderer`(둘 중 하나)를 받는다. `__content.gl`은 `null`이다.
-- 스크린 패스: `setScreenPasses`는 백엔드에 맞는 모듈만 받는다(WebGPU는 `NodeScreenPass`, [screenPass.md](../lib/screenPass.md) "WebGPU판"; 맞지 않으면 예외). 체인은 `Renderer.create`가 만든다. 실행 틀은 렌더러를 한 번만 만들므로 백엔드가 다른 콘텐츠로 `load`하면 경고만 찍는다.
+- `Graphics.webgpu`가 렌더러이고(렌더러 없이 연 콘텐츠는 `null`), 층의 `prepare`는 이것을 받는다.
+- 스크린 패스: `setScreenPasses`는 `NodeScreenPass`를 받는다([screenPass.md](../lib/screenPass.md) "WebGPU판"). 체인은 `Renderer.create`가 만든다.
 
 **그리기 순서 (`Renderer.render`)**
 
@@ -98,7 +98,7 @@
 ## 브라우저로 확인하는 방법
 
 - 서버: 원래 폴더는 `.claude/launch.json`의 `gameblog`(25173). 작업 워크트리의 코드는 워크트리에서 `npm run task:preview` 뒤 `preview`(25180)를 띄운다. `launch.json`은 고치지 않는다 ([dev/environments.md](../dev/environments.md)).
-- 개발 서버에서만 `window.__content`가 있다: `id`, `app`, `input`, `session`, `gl`, `getState()`와 콘텐츠의 `debug`(초원은 `world`, `camera`).
+- 개발 서버에서만 `window.__content`가 있다: `id`, `app`, `input`, `session`, `getState()`와 콘텐츠의 `debug`(초원은 `world`, `camera`).
 
 1. "시작하기"를 누르거나 `__content.session.play()`. `playing`이어야 고정 걸음이 돈다.
 2. 이동은 키 이벤트로 본다. 원시 입력은 `window`에서 받는다.
@@ -108,7 +108,7 @@
    ```
 
 3. 자리를 옮기려면 콘텐츠의 `debug` 상태를 바꾼다 (초원 `__content.world.player`, 나는 씬 `__content.camera.position`).
-4. `__content.gl.getError()`가 0인지, 콘솔 오류가 없는지, 스크린샷을 본다.
+4. 콘솔 오류(셰이더·노드 오류)가 없는지, 스크린샷을 본다.
 
 ## 지운 툰 셰이더
 

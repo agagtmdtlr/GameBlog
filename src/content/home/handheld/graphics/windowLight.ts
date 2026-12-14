@@ -2,8 +2,8 @@ import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, type Texture
 import type { WebGPURenderer } from 'three/webgpu';
 import type { LightMask } from '../../../../lib/shading';
 import { POSE } from '../layout';
-import { homeNodeShaders, pbrBackend } from './pbr';
-import { WindowMaskRenderer, type ShadowTriangles } from './windowMaskGpu';
+import { homeNodeShaders, } from './pbr';
+import { type ShadowTriangles } from './windowMaskGpu';
 
 /**
  * 왼쪽 벽 창으로 드는 노을빛 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽의 창으로 빛이 든다. 반쯤 친 커튼).
@@ -459,10 +459,7 @@ export function windowLightMask(): LightMask {
   // 움직이는 오른쪽 짝 막대는 빼고 그린다 (그늘 층이 그린다)
   const hole = maskTexture(drawWindowHole(SIZE, WINDOW.blur * Math.SQRT2, false));
   const blurPixels = (WINDOW.blur * GPU_SIZE) / SIZE;
-  gpuMask =
-    pbrBackend() === 'webgpu'
-      ? new (homeNodeShaders().windowMask.WindowMaskNodeRenderer)(GPU_SIZE, hole, blurPixels)
-      : new WindowMaskRenderer(GPU_SIZE, hole, blurPixels);
+  gpuMask = new (homeNodeShaders().windowMask.WindowMaskNodeRenderer)(GPU_SIZE, hole, blurPixels);
   mask = { texture: gpuMask.texture, matrix: maskMatrix() };
   return mask;
 }

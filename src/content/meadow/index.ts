@@ -23,7 +23,6 @@ import { MEADOW_GROUND_COLOR, MeadowWorld } from './world';
  */
 export const meadowContent: ContentDefinition = {
   id: 'meadow',
-  graphics: { backend: 'webgpu' },
   create(ctx) {
     return new MeadowContent(ctx);
   },

@@ -55,13 +55,13 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 
 `runtime/app.ts`의 `App`.
 
-- `await App.create(canvas, definition)`: 첫 콘텐츠의 `graphics`(`GraphicsOptions`, 백엔드 포함)대로 렌더러를 한 번 만들고 원시 입력(`createDomInput`)을 잇는다. WebGL2가 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄우고 `null`. `optional`이면 안내 없이 `NoGraphics`(그리지 않음, `webgl`·`webgpu`는 `null`)로 연다. 셰이더 오류(`onShaderError`), WebGPU 장치 손실과 `ctx.onError`도 같은 안내를 띄우고 고리를 멈춘다.
+- `await App.create(canvas, definition)`: 첫 콘텐츠의 `graphics`(`GraphicsOptions`)대로 렌더러를 한 번 만들고 원시 입력(`createDomInput`)을 잇는다. WebGPU도 WebGL2도 없거나 렌더러를 만들지 못하면 실패 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄우고 `null`. `optional`이면 안내 없이 `NoGraphics`(그리지 않음, `webgpu`는 `null`)로 연다. WebGPU 장치 손실과 `ctx.onError`도 같은 안내를 띄우고 고리를 멈춘다.
 - `main.ts`가 캔버스를 고른다: 씬은 페이지 전체의 `#game`, 메인 페이지는 새로 만든 캔버스(제 무대 안에 둔다).
 - **시계:** `FixedStepper`, 기본 `DEFAULT_FIXED_STEP_SECONDS` = 1/120초, 한 프레임 상한 `MAX_FRAME_SECONDS` = 0.1초(넘는 시간은 버린다). 콘텐츠가 `ctx.clock.setFixedStep(초)`로 바꾸고, 콘텐츠를 바꾸면 기본값으로 돌아간다. 느린 박자는 간격을 늦추지 말고 `physics/ticker.ts`의 `Ticker`로 고정 걸음을 센다 (`advance(dt)`가 찬 박자 수, `progress`가 다음 박자까지 비율).
 - **놀이 상태와 입력:** `PlaySession` 하나를 콘텐츠를 바꿔도 계속 쓴다. 실행 틀의 구독이 가장 먼저라, `playing`·`paused`로 갈 때 모듈보다 앞서 `input.clear()`하고 `playing`이면 캔버스에 포커스를 준다. 탭이 가려지면(`visibilitychange`) 멈춘다.
 - **프레임:** rAF마다 `ContentLoop.advance`(아래 차례) 뒤, `render`가 있으면 `resizeToDisplay` → `render(alpha)` → `Renderer.render(view, aspect)`, 없으면 `draw?()`. 공용 프로파일러가 프레임·GPU 시간을 잰다 ([lib/profiler.md](../lib/profiler.md)).
 - `App.load(definition)`: 지금 콘텐츠의 `dispose?()` → 정리 목록(`ctx.own`) 끊기 → `Renderer.resetContent()`(층·후처리·하늘 상자 지움) → 플레이 중이면 멈춤 → 고정 간격 기본값 → 새 콘텐츠 `create`. 렌더러는 그대로 쓴다 (`definition.graphics`는 처음 것만 읽는다). 놀이 상태는 처음 시작한 뒤로 `ready`로 돌아가지 않는다.
-- 개발 서버에서는 `window.__content`에 콘텐츠의 `debug`와 `id`, `app`, `input`, `session`, `gl`, `getState`를 둔다. 다시 올리기: `__content.app.load(await (await import('/src/content/index.ts')).loadContent('meadow'))`.
+- 개발 서버에서는 `window.__content`에 콘텐츠의 `debug`와 `id`, `app`, `input`, `session`, `getState`를 둔다. 다시 올리기: `__content.app.load(await (await import('/src/content/index.ts')).loadContent('meadow'))`.
 - 조작 방식(키 배치, 포인터 잠금)과 시작·멈춤 화면은 모른다 (결정 R4).
 
 ## 실행 틀과 콘텐츠의 약속
@@ -74,7 +74,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
   1. 플레이 중이면 `beforeStep?(seconds)`: 고정 걸음 전에 한 번. 조작 모듈을 읽어 시점을 돌리고 이동 방향을 정한다 (그래야 조작이 한 프레임 늦지 않는다).
   2. 플레이 중이면 `fixedStep?(dt)`를 `clock` 간격으로 여러 번.
   3. `update(seconds, alpha)`: 멈춘 동안에도. 카메라 따라가기, 소리, 패널 같은 프레임 단위 일. 플레이 중인지는 `ctx.session.playing`.
-  4. `render?(alpha)`가 돌려준 `FrameView`를 렌더러가 층에 넘기고 그린다. `render`가 없으면 층을 그리지 않고 `draw?()`를 부른다: 콘텐츠가 `graphics.webgl`로 제 장면을 직접 그린다 (메인 페이지). 움직인 것이 없으면 그리지 않아도 되고, 캔버스에는 마지막 그림이 남는다.
+  4. `render?(alpha)`가 돌려준 `FrameView`를 렌더러가 층에 넘기고 그린다. `render`가 없으면 층을 그리지 않고 `draw?()`를 부른다: 콘텐츠가 `graphics.webgpu`로 제 장면을 직접 그린다 (메인 페이지). 움직인 것이 없으면 그리지 않아도 되고, 캔버스에는 마지막 그림이 남는다.
   - `dispose?()`: 떠날 때. `ctx.own`에 맡기지 않은 것만 끊는다. 맡긴 것은 그다음 실행 틀이 넣은 반대 차례로 끊고(하나가 던져도 나머지를 끊고 첫 오류를 던진다), `graphics`에 등록한 것도 실행 틀이 지운다. 지금 콘텐츠(`home`·`meadow`·`spheres`·`holo`·`sponza`)는 모두 `own`으로 맡겨 `dispose`가 없다.
   - `debug`: 개발 서버의 `window.__content`에 더할 제 상태 (초원은 `world`, `camera`).
 
@@ -117,7 +117,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 | `addLayer(layer)` | `RenderLayer { object, update(view), prepare?(renderer), dispose?, overlay? }`를 배경 다음에 더한 순서대로 그린다. `prepare`는 `update` 다음, 메인 패스 전(제 렌더 타깃을 먼저 그릴 때). `overlay`는 후처리 뒤에 화면에 바로 |
 | `setScreenPasses(passes)` | 화면 전체 후처리 모듈(`lib/shading/post`)을 순서대로. 빈 배열이면 끈다. 빠진 모듈과 콘텐츠를 바꿀 때의 모듈은 렌더러가 `dispose`한다 ([lib/screenPass.md](../lib/screenPass.md)) |
 | `canvas`, `viewProjection()` | 편집기 창구: 그리는 캔버스와 지난 프레임의 투영 × 뷰 행렬(열 우선 16개, 그리기 전 `null`) ([tools/editor.md](../tools/editor.md)) |
-| `webgl` | 직접 그리는 콘텐츠용 three.js 렌더러. `NoGraphics`면 `null` |
+| `webgpu` | 직접 그리는 콘텐츠용 `WebGPURenderer`. `NoGraphics`면 `null` |
 
 ### 카메라와 빛
 

@@ -14,7 +14,7 @@ export const GIANT_HAND_TUNING = defineTuning(
   {
     blockout: {
       label: '큐브 배치',
-      files: ['../../lib/shading/styles/toon/toon.frag'],
+      files: ['../../lib/shading/styles/toon/toonNodeMaterial.ts'],
       params: {
         sky: color('하늘 색', [0.94, 0.93, 0.83]),
         grass: color('풀밭', [0.42, 0.52, 0.22]),

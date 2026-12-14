@@ -5,7 +5,7 @@
 - **기준:** main `82d23b0` (2026-12-14)
 - **규칙:** [rules.md](../../rules.md)의 "컨셉"(실제 회사 이름·로고를 쓰지 않음), 셰이더 보이는 값은 튜닝으로
 
-경로는 `src/content/home/` 기준이다. 코드는 `handheld/graphics/outsideView.ts`(2026-12-13 사용자 요청: 창밖 풍경의 디테일을 3D 오브제로. 다섯 층 계획 중 사용자가 이웃 지붕·전깃줄과 나뭇가지를 골랐다), 셰이더는 `shaders/outside.vert`·`outside.frag`, 튜닝은 `outside`(편집기 "창밖"), 테스트는 `handheld/outside.test.ts`다. 리소스는 없다 (모두 코드로 만든다).
+경로는 `src/content/home/` 기준이다. 코드는 `handheld/graphics/outsideView.ts`(2026-12-13 사용자 요청: 창밖 풍경의 디테일을 3D 오브제로. 다섯 층 계획 중 사용자가 이웃 지붕·전깃줄과 나뭇가지를 골랐다), 셰이더는 `shaders/outside.ts`(TSL), 튜닝은 `outside`(편집기 "창밖"), 테스트는 `handheld/outside.test.ts`다. 리소스는 없다 (모두 코드로 만든다).
 
 ## 보이는 자리
 
@@ -56,6 +56,6 @@
 - **소리:** 열면 바깥 바람·나뭇잎·먼 동네 소리가 열린 몫만큼 커진다 ([sound.md](sound.md) "창밖 소리").
 - 열린 몫은 페이지를 다시 열면 처음 값으로 돌아간다. 실제 브라우저·휴대폰에서 아직 안 봤다 (2026-12-14, 클라우드 세션).
 
-창밖 풍경·먼지·머그 김은 WebGPU 길용 TSL판이 `content/home/shaders/{outside,dust,steam}.ts`에 있다 (단계 8b). `pbrBackend()`가 `'webgpu'`일 때 같은 uniform 객체를 읽는 TSL 재질로 만들고, 그 밖에는 GLSL판이다. 먼지는 점 대신 화면 크기 네모 실례로 그리고, 나뭇가지 굽힘·떨림·잎 씨앗은 꼭짓점 버퍼 한도(8개) 때문에 `aBranch` 한 속성으로 묶어 읽는다.
+창밖 풍경·먼지·머그 김은 WebGPU 길용 TSL판이 `content/home/shaders/{outside,dust,steam}.ts`에 있다 (단계 8b). 같은 uniform 객체를 읽는 TSL 재질로 만든다 (`usePbrBackend()`가 모듈을 미리 받는다). 먼지는 점 대신 화면 크기 네모 실례로 그리고, 나뭇가지 굽힘·떨림·잎 씨앗은 꼭짓점 버퍼 한도(8개) 때문에 `aBranch` 한 속성으로 묶어 읽는다.
 
-창빛 가림 그림과 햇빛 깊이 그림도 WebGPU 길이 있다 (단계 8c-1): `windowMask.ts`의 `WindowMaskNodeRenderer`가 `WindowMaskRenderer`와 같은 쓰임으로 그리고(WebGPU 렌더 타깃은 v=0이 위 행이라 그늘 층 y를 뒤집어 그린다), `sunShadow.ts`는 렌더러가 WebGPU면 `count: 0` 깊이 타깃에 멈춘 것·움직이는 것을 한꺼번에 다시 그린다.
+창빛 가림 그림과 햇빛 깊이 그림도 WebGPU 길이 있다 (단계 8c-1): `windowMask.ts`의 `WindowMaskNodeRenderer`가 그리고(WebGPU 렌더 타깃은 v=0이 위 행이라 그늘 층 y를 뒤집어 그린다), `sunShadow.ts`는 렌더러가 WebGPU면 `count: 0` 깊이 타깃에 멈춘 것·움직이는 것을 한꺼번에 다시 그린다.

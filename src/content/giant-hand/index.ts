@@ -12,7 +12,6 @@ import { TUNED } from './tuning';
 export const giantHandContent: ContentDefinition = {
   id: 'giant-hand',
   // 공용 툰 TSL판으로 그린다 (docs/plans/webgpu.md 단계 4)
-  graphics: { backend: 'webgpu' },
   create(ctx) {
     return new GiantHandContent(ctx);
   },

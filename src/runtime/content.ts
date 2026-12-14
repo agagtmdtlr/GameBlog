@@ -55,7 +55,7 @@ export interface ContentInstance {
    */
   render?(alpha: number): FrameView;
   /**
-   * 4. `render`가 없는 콘텐츠: 프레임마다 부른다 (멈춘 동안에도). 콘텐츠가 제 장면을 `graphics.webgl`로 직접 그린다 (메인 페이지).
+   * 4. `render`가 없는 콘텐츠: 프레임마다 부른다 (멈춘 동안에도). 콘텐츠가 제 장면을 `graphics.webgpu`로 직접 그린다 (메인 페이지).
    * 움직인 것이 없으면 그리지 않아도 된다: 캔버스에는 마지막 그림이 남는다 (docs/engine/architecture.md "실행 틀", 결정 R3).
    */
   draw?(): void;

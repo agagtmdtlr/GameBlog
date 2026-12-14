@@ -12,17 +12,14 @@ import {
   OrthographicCamera,
   PlaneGeometry,
   Scene,
-  ShaderMaterial,
   SRGBColorSpace,
   Vector3,
   RenderTarget,
-  type WebGLRenderer,
-  WebGLRenderTarget,
 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { homeNodeShaders, pbr, pbrBackend } from './pbr';
+import { homeNodeShaders, pbr } from './pbr';
 import { writeSrgbToTarget } from '../../../../lib/shading/post';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
@@ -96,7 +93,7 @@ const SHAPE = {
 
 /** 모니터 화면에 그릴 것: 이 장면을 이 카메라로 `target`에 그린다 (`render`) */
 export interface MonitorScreen {
-  readonly target: WebGLRenderTarget | RenderTarget;
+  readonly target: RenderTarget;
   /** 화면 내용 장면. 카메라는 x −0.5~0.5, y −0.375~0.375(4:3)를 본다 */
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
@@ -126,7 +123,7 @@ export interface DeskMonitor {
   /** 영상·캔버스 미리 보기의 새 장면을 읽어 다시 그린다 */
   frameChanged(): void;
   /** 화면 내용을 렌더 타깃에 다시 그린다. 메인 장면을 그리기 전에 부른다. 바꾸는 중이라 다음 프레임도 그려야 하면 true */
-  render(renderer: WebGLRenderer | WebGPURenderer, seconds: number): boolean;
+  render(renderer: WebGPURenderer, seconds: number): boolean;
 }
 
 const roomLight = {
@@ -188,7 +185,6 @@ export function createDeskMonitor(): DeskMonitor {
       model.traverse((child) => {
         if (!(child instanceof Mesh)) return;
         if (child.name === 'crt_screen') {
-          if (pbrBackend() !== 'webgpu') flipV(child);
           child.material = glass;
           screenMesh = child;
         } else {
@@ -244,79 +240,14 @@ export function createDeskMonitor(): DeskMonitor {
       if (!dirty && !switching) return false;
       dirty = switching;
       screen.setTime(seconds);
-      // 두 렌더러의 `setRenderTarget` 타입이 달라 한쪽으로 맞춘다 (런타임엔 렌더러가 자기 타깃을 안다)
-      const gl = renderer as WebGLRenderer;
-      const previous = gl.getRenderTarget();
-      gl.setRenderTarget(screen.target as WebGLRenderTarget);
-      gl.render(screen.scene, screen.camera);
-      gl.setRenderTarget(previous);
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(screen.target);
+      renderer.render(screen.scene, screen.camera);
+      renderer.setRenderTarget(previous);
       return switching;
     },
   };
 }
-
-/** glTF의 v(위 → 아래)를 렌더 타깃의 v(아래 → 위)로 뒤집는다 */
-function flipV(mesh: Mesh): void {
-  const uv = mesh.geometry.getAttribute('uv');
-  if (!uv) return;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
-  uv.needsUpdate = true;
-}
-
-/**
- * CRT 느낌 (2026-12-10 사용자 결정: 컬러 + CRT 느낌): 미리 보기를 컬러 그대로 깔고, 가로 주사선, 세로 RGB 무늬,
- * 가장자리 어둡게, 밝은 곳이 살짝 번지는 빛을 얹는다. 바꿀 때(`uSwitch` 0 → 1)는 화면이 가운데 가로줄로 접혔다가 번쩍이며 펴진다.
- * 렌더 타깃에는 선형 값을 쓴다 (화면 유리 재질이 sRGB로 바꿔 낸다).
- */
-const CRT_SHADER = {
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D uMap;
-    uniform vec2 uSize;
-    uniform float uTime;
-    uniform float uSwitch;
-    varying vec2 vUv;
-    vec3 sampleMap(vec2 uv) {
-      return texture2D(uMap, uv).rgb;
-    }
-    void main() {
-      vec2 uv = vUv;
-      // 바꾸는 중: 위아래로 접혔다 펴진다
-      float open = smoothstep(0.0, 0.6, uSwitch);
-      float halfHeight = mix(0.004, 0.5, open);
-      if (abs(uv.y - 0.5) > halfHeight) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-      uv.y = 0.5 + (uv.y - 0.5) * 0.5 / halfHeight;
-      vec2 texel = 1.0 / uSize;
-      vec3 color = sampleMap(uv);
-      // 번지는 빛: 둘레 네 점의 밝은 부분만 조금 더한다
-      vec3 glow = sampleMap(uv + vec2(texel.x * 2.0, 0.0)) + sampleMap(uv - vec2(texel.x * 2.0, 0.0))
-                + sampleMap(uv + vec2(0.0, texel.y * 2.0)) + sampleMap(uv - vec2(0.0, texel.y * 2.0));
-      color += max(glow * 0.25 - 0.55, 0.0) * 0.6;
-      // 주사선 (240줄)과 세로 RGB 무늬
-      float line = 0.78 + 0.22 * sin(uv.y * 240.0 * 6.2831853);
-      float column = mod(floor(gl_FragCoord.x), 3.0);
-      vec3 mask = vec3(column == 0.0 ? 1.0 : 0.82, column == 1.0 ? 1.0 : 0.82, column == 2.0 ? 1.0 : 0.82);
-      color *= line * mask * 1.15;
-      // 가장자리 어둡게
-      vec2 edge = vUv * (1.0 - vUv);
-      color *= pow(clamp(edge.x * edge.y * 18.0, 0.0, 1.0), 0.3);
-      // 아주 옅은 깜빡임
-      color *= 0.985 + 0.015 * sin(uTime * 60.0);
-      // 볼록한 유리에 방이 비친 옅은 사선 광택과 위쪽 가장자리 반사 (2026-12-11)
-      float band = dot(vUv - vec2(0.18, 0.86), normalize(vec2(1.0, -0.8)));
-      color += vec3(0.55, 0.62, 0.8) * (exp(-band * band * 60.0) * 0.035 + smoothstep(0.86, 1.0, vUv.y) * 0.025);
-      // 펴질 때 번쩍임
-      color += vec3(0.6, 0.65, 0.7) * (1.0 - smoothstep(0.4, 1.0, uSwitch)) * step(0.001, uSwitch);
-      gl_FragColor = vec4(color, 1.0);
-    }
-  `,
-};
 
 interface Screen extends MonitorScreen {
   /** 지금 화면 그림의 평균색 (선형). 그림을 읽을 수 없으면 옅은 푸른빛 */
@@ -332,11 +263,8 @@ interface Screen extends MonitorScreen {
 
 function createScreen(): Screen {
   const [width, height] = MONITOR.targetSize;
-  // WebGPU 길(단계 8c-2)은 코어 `RenderTarget`에 그린다 (읽을 때 v=0이 위 행이라 화면 메시 uv를 뒤집지 않는다, `flipV`)
-  const target =
-    pbrBackend() === 'webgpu'
-      ? new RenderTarget(width, height, { depthBuffer: false })
-      : new WebGLRenderTarget(width, height, { depthBuffer: false });
+  // 코어 `RenderTarget`에 그린다 (읽을 때 v=0이 위 행이라 화면 메시 uv를 뒤집지 않는다)
+  const target = new RenderTarget(width, height, { depthBuffer: false });
   target.texture.minFilter = LinearFilter;
   target.texture.magFilter = LinearFilter;
   const scene = new Scene();
@@ -398,7 +326,7 @@ function createScreen(): Screen {
     uTime: { value: 0 },
     uSwitch: { value: 1 },
   };
-  const material = pbrBackend() === 'webgpu' ? homeNodeShaders().crt.createCrtNodeMaterial(uniforms) : new ShaderMaterial({ ...CRT_SHADER, uniforms });
+  const material = homeNodeShaders().crt.createCrtNodeMaterial(uniforms);
   scene.add(new Mesh(new PlaneGeometry(1, aspect), material));
   return {
     target,

@@ -31,7 +31,7 @@
 | 손·소녀·새·돌·이끼·바위 결의 자리와 크기 | `objects/composition.ts` |
 | 지형 높이, 풀밭과 산비탈의 경계 | `objects/terrain.ts` (`ROWS`, `MOUNTAIN_Z`) |
 | 색과 빛 방향 | 튜닝 `blockout` (`tuning.json`) |
-| 그리기 (큐브, 모서리 선, 지형 메시) | `graphics/blockoutLayer.ts` (공용 툰 TSL판, WebGPU 렌더러 `graphics: { backend: 'webgpu' }`) |
+| 그리기 (큐브, 모서리 선, 지형 메시) | `graphics/blockoutLayer.ts` (공용 툰 TSL판) |
 
 ## 남은 일
 

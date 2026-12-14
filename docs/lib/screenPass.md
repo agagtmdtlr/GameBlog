@@ -101,7 +101,7 @@ chain.end(renderer, camera);
 
 ## WebGPU판
 
-WebGPU 백엔드(`graphics: { backend: 'webgpu' }`, [plans/webgpu.md](../plans/webgpu.md) 단계 6)는 같은 모듈 성질·순서 규칙·`post.chain` 튜닝을 TSL로 다시 만든 `NodeScreenPass`를 쓴다. 진입점은 `post/node.ts`(`three/webgpu`를 받으므로 `post/index.ts`와 따로), 코드는 `post/node/`.
+후처리 모듈은([plans/webgpu.md](../plans/webgpu.md) 단계 6) 같은 모듈 성질·순서 규칙·`post.chain` 튜닝을 TSL로 다시 만든 `NodeScreenPass`를 쓴다. 진입점은 `post/node.ts`(`three/webgpu`를 받으므로 `post/index.ts`와 따로), 코드는 `post/node/`.
 
 - **체인:** `NodeScreenPassChain`(`begin`·`end`, 내부 해상도 `renderScale`, 키우기, 입구 변환)은 WebGL판 `ScreenPassChain`과 같은 모양이다. 차례는 같은 `planChain`이 정하고(늘 `hdr: true`), 엔진 `setScreenPasses`가 백엔드에 맞는 쪽으로 보낸다 (모듈의 `tsl: true` 표지로 맞는지 본다).
 - **색은 늘 선형:** 메인 패스도 사이 타깃도 Half-float 선형이고 캔버스로 낼 때 렌더러가 sRGB로 바꾼다. 그래서 `inputSrgb`·`outputSrgb`·8비트 대체가 없다. 모듈 안에서 화면 출력값이 필요한 곳(레트로 디더링)은 `linearToSrgb`로 바꿔 읽고 `srgbToLinear`로 되돌려 낸다.

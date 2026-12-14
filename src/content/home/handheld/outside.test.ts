@@ -160,7 +160,7 @@ describe('창밖 풍경', () => {
     expect(attr('aBend')).toEqual(Array.from(branch.bend));
     expect(attr('aFlutter')).toEqual(Array.from(branch.flutter));
     expect(attr('aLeafSeed')).toEqual(Array.from(branch.leafSeed));
-    // 정점 셰이더의 식 (`outside.vert` BRANCH_SWAY)을 그대로 옮겨 CPU 결과와 맞춘다
+    // 정점 셰이더의 식 (`outside.ts` BRANCH_SWAY)을 그대로 옮겨 CPU 결과와 맞춘다
     const seconds = 21.7;
     const out = new Float32Array(branch.rest.length);
     swayBranch(branch, seconds, 0.8, out);

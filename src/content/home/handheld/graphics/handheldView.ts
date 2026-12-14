@@ -1,9 +1,8 @@
-import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type WebGLRenderer } from 'three';
+import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { MAIN_CAMERA, type MainCamera } from '../cameraLayout';
 import type { HandheldControl } from './handheldModel';
 import type { MonitorSource } from './deskMonitor';
-import { createSceneEnvironment } from '../../../../lib/shading';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
 import { createDeskScene } from './deskScene';
 import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
@@ -13,8 +12,6 @@ import { createDustMotes } from './dustMotes';
 import { ROOM, renderWindowMask, windowMaskPending } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { CEILING_LIGHT_AREA } from './ceilingLight';
-import { createHandheldScreenPasses } from './screenPasses';
-import { createTitleMask } from './titleMask';
 import { createTitleCardImage } from './titleCardImage';
 import { createLofiLoop } from './lofiLoop';
 import { screenToSlide, slideToScreen } from './deskMouse';
@@ -24,9 +21,8 @@ import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from 
 import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { StaticBatcher, batchRequested } from '../../../../lib/shading/batching/staticBatcher';
 import { profiler } from '../../../../lib/profiler';
+import { createTitleMask } from './titleMask';
 import { homeNodeShaders, pbrNodeModule } from './pbr';
-import { createTitleMaskNode } from './titleMaskNode';
-import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { RayPicker } from '../../../../lib/editable/graphics/rayPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
@@ -105,9 +101,8 @@ const NOMINAL_CAMERA_DISTANCE = 4.6;
  * 움직일 것이 있을 때만 그린다 (떠다니는 먼지가 있어 움직임 줄이기를 켜지 않았으면 늘 그린다). 버튼·화면 누르기는 레이캐스트로 고른다.
  * 렌더러는 실행 틀이 만든 것을 받는다 (`antialias: false`, `alpha: true`, 메인 페이지 콘텐츠의 `graphics`). 프레임은 실행 틀의 고리가 `draw`로 넘긴다.
  */
-export function createHandheldView(container: HTMLElement, renderer: WebGLRenderer | WebGPURenderer, options: HandheldViewOptions): HandheldView {
-  // 두 렌더러 길 (단계 8c-2): WebGPU 렌더러면 재질·타깃·후처리를 TSL판으로 쓴다. 재질은 `usePbrBackend('webgpu')`를 기다린 뒤 지어진다.
-  const webgpu = 'isWebGPURenderer' in renderer;
+export function createHandheldView(container: HTMLElement, renderer: WebGPURenderer, options: HandheldViewOptions): HandheldView {
+  // 재질·타깃·후처리는 TSL판이다. 재질은 `usePbrBackend()`를 기다린 뒤 지어진다.
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.domElement.className = 'handheld-canvas';
   container.append(renderer.domElement);
@@ -198,7 +193,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const toEye = new Vector3(0, -0.06, NOMINAL_CAMERA_DISTANCE).sub(lcdCenter).normalize();
   const reflected = screenNormal.clone().multiplyScalar(2 * screenNormal.dot(toEye)).sub(toEye);
   const room = createDuskRoom([createReflectionStrip({ direction: reflected, ...REFLECTION_STRIP })]);
-  const environment = webgpu ? pbrNodeModule().createNodeSceneEnvironment(renderer as WebGPURenderer, room) : createSceneEnvironment(renderer as WebGLRenderer, room);
+  const environment = pbrNodeModule().createNodeSceneEnvironment(renderer, room);
   disposeRoom(room);
   ENVIRONMENT.map.value = environment.texture;
   ENVIRONMENT.maxLod.value = environment.maxLod;
@@ -273,7 +268,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     placeScreenLights();
     profiler.time('shadow', () => drawSunShadow(renderer, scene));
     // 장면·제목 가림·후처리는 `screenPasses.ts`가 구간을 나눠 잰다 (scene·mask·post).
-    screenPasses.render(renderer as never, scene, camera, 1);
+    screenPasses.render(renderer, scene, camera, 1);
     active = moving && !paused;
   };
   const invalidate = () => {
@@ -288,7 +283,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 제목을 앞에서 가리는 모니터 위 태엽 로봇 (2026-12-13 사용자 요청: 로봇을 키워 글자를 가리는 연출). 배치 파일에 없으면 가리지 않는다.
   const robotObject = deskScene.deskObjects.find((o) => o.instance.kind === 'robot');
   const robot = robotObject?.instance.kind === 'robot' ? robotObject.instance.prop : null;
-  const titleMask = robot ? (webgpu ? createTitleMaskNode(robot.group, robot.meshes) : createTitleMask(robot.group, robot.meshes)) : null;
+  const titleMask = robot ? createTitleMask(robot.group, robot.meshes) : null;
 
   // 드로우콜 줄이기 (2026-12-14 사용자 요청, docs/lib/batching.md): 오래 멈춘 소품 메시를 재질이 같은 것끼리 한 메시로 이어 그린다.
   // 제목을 가리는 로봇은 가림 그림이 따로 그리므로 묶지 않는다. 편집기가 열려 있어도 묶는다 (2026-12-14: 편집기를 연 채 프로파일러를 보면
@@ -312,26 +307,15 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 스크린 패스: 기본 체인은 SSAO → 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 순서와 값은 `../tuning.json`에 있다.
   // 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청)는 기본 체인에서 뺐고 편집기에서 넣을 수 있다.
   // 넣으면 책상 위 시계의 숫자 창은 초점 구간 밖이어도 읽히게 선명하게 둔다.
-  const screenPasses = webgpu
-    ? homeNodeShaders().screenPasses.createHandheldNodeScreenPasses(
-        table,
-        floorZ,
-        screenCenter,
-        outline,
-        (target) => clock.display.getWorldPosition(target),
-        titleImage,
-        titleMask,
-      )
-    : createHandheldScreenPasses(
-        scene,
-        table,
-        floorZ,
-        screenCenter,
-        outline,
-        (target) => clock.display.getWorldPosition(target),
-        titleImage,
-        titleMask,
-      );
+  const screenPasses = homeNodeShaders().screenPasses.createHandheldNodeScreenPasses(
+    table,
+    floorZ,
+    screenCenter,
+    outline,
+    (target) => clock.display.getWorldPosition(target),
+    titleImage,
+    titleMask,
+  );
 
 
   // 카메라 자리: 처음부터 지금 구도(rest)에 둔다. 로딩 화면은 페이지 전체를 덮는 노이즈라 카메라는 움직이지 않는다 (2026-12-06 사용자 요청).
@@ -453,7 +437,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const viewProjection = new Matrix4();
   // 픽셀 고르기: 책상 장면만 번호 그림으로 그린다 (먼지 점은 빠진다). 지난 프레임을 그린 카메라 그대로 쓴다.
   // 고르기: WebGL은 번호 그림 한 픽셀을 읽고, WebGPU는 동기로 읽을 수 없어 광선을 쏜다 (단계 8d, `rayPicker.ts`).
-  const picker = webgpu ? new RayPicker() : new PixelPicker(renderer as WebGLRenderer);
+  const picker = new RayPicker();
   const stopEditing = defineEditScene({
         content: 'home',
         canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),

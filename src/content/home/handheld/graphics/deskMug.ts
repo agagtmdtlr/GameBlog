@@ -3,20 +3,18 @@ import {
   CanvasTexture,
   CircleGeometry,
   Color,
-  DoubleSide,
   Group,
   LatheGeometry,
   Mesh,
   PlaneGeometry,
   SRGBColorSpace,
-  ShaderMaterial,
   TorusGeometry,
   Vector2,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { homeNodeShaders, pbr, pbrBackend } from './pbr';
+import { homeNodeShaders, pbr, } from './pbr';
 import { wear } from './wear';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -355,65 +353,6 @@ export function mugBodyGeometry(): BufferGeometry {
   return merged;
 }
 
-const steamVertex = /* glsl */ `
-uniform float uTime;
-uniform float uSway;
-varying vec2 vUv;
-
-void main() {
-  vUv = uv;
-  vec3 p = position;
-  float h = uv.y;
-  // 위로 갈수록 크게, 느린 흔들림 둘을 겹쳐 옆·앞뒤로 휜다
-  float bend = h * h;
-  p.x += (sin(uTime * 0.55 + h * 3.0) * 0.6 + sin(uTime * 1.13 + h * 6.5) * 0.3) * uSway * bend;
-  p.y += cos(uTime * 0.47 + h * 4.0) * uSway * 0.5 * bend;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}
-`;
-
-const steamFragment = /* glsl */ `
-uniform float uTime;
-uniform float uRise;
-uniform vec3 uColor;
-uniform float uOpacity;
-varying vec2 vUv;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float fbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 4; i++) {
-    v += a * noise(p);
-    p = p * 2.03 + vec2(1.7, 9.2);
-    a *= 0.5;
-  }
-  return v;
-}
-
-void main() {
-  float h = vUv.y;
-  float t = uTime * uRise;
-  // 줄기 가운데가 천천히 굽이친다 (위로 갈수록 크게)
-  float x = vUv.x - 0.5 - (noise(vec2(h * 2.0 - t * 1.5, 3.1)) - 0.5) * 0.45 * h;
-  // 커피 면에서는 가늘고 위로 퍼진다
-  float width = mix(0.1, 0.42, smoothstep(0.0, 0.75, h));
-  float column = 1.0 - smoothstep(width * 0.35, width, abs(x));
-  // 세로로 늘인 노이즈가 위로 흐르며 가는 김 가닥이 된다
-  float n = fbm(vec2(x * 4.0, h * 2.2 - t * 2.0));
-  float wisps = smoothstep(0.43, 0.78, n);
-  float fade = smoothstep(0.02, 0.16, h) * (1.0 - smoothstep(0.4, 1.0, h));
-  float alpha = wisps * column * fade * uOpacity;
-  if (alpha < 0.004) discard;
-  gl_FragColor = vec4(uColor, alpha);
-}
-`;
 
 /** 움직임 줄이기면 김은 멈춘 한 장면이다 */
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -432,18 +371,7 @@ function createSteam(): Mesh {
     uColor: { value: [...color] as [number, number, number] },
     uOpacity: { value: opacity },
   };
-  // WebGPU 길 (단계 8b)은 TSL판 재질이 같은 uniform 객체를 읽는다
-  const material =
-    pbrBackend() === 'webgpu'
-      ? homeNodeShaders().steam.createSteamNodeMaterial(uniforms)
-      : new ShaderMaterial({
-          vertexShader: steamVertex,
-          fragmentShader: steamFragment,
-          uniforms,
-          transparent: true,
-          depthWrite: false,
-          side: DoubleSide,
-        });
+  const material = homeNodeShaders().steam.createSteamNodeMaterial(uniforms);
   const steam = new Mesh(geometry, material);
   steam.name = 'mug-steam';
   steam.frustumCulled = false;

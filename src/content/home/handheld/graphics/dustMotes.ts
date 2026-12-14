@@ -1,5 +1,5 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Matrix4, Mesh, Points, ShaderMaterial, Vector3, type Camera, type Object3D } from 'three';
-import { homeNodeShaders, pbrBackend } from './pbr';
+import { Color, Matrix4, Mesh, Vector3, type Camera, type Object3D } from 'three';
+import { homeNodeShaders, } from './pbr';
 import { windowLightMask } from './windowLight';
 
 /**
@@ -44,76 +44,6 @@ export const DUST_MOTES = {
    */
   focusFade: { from: 0.05, to: 0.12 },
 } as const;
-
-const vertexShader = /* glsl */ `
-uniform float uTime;
-uniform float uScale;
-uniform float uMinPixels;
-uniform vec3 uBoxMin;
-uniform vec3 uBoxSize;
-uniform vec3 uDrift;
-uniform vec2 uWobble;
-uniform vec2 uTwinkle;
-uniform float uFocus;
-uniform vec2 uFocusFade;
-attribute float aSize;
-attribute vec4 aSeed;
-varying vec3 vWorld;
-varying float vFade;
-varying float vTwinkle;
-
-void main() {
-  float t = uTime;
-  // 먼지마다 다른 빠르기로 흐르고, 세 축으로 느리게 흔들린다.
-  vec3 wobble = vec3(
-    sin(t * uWobble.y * (0.7 + aSeed.x) + aSeed.w * 6.283),
-    cos(t * uWobble.y * (0.6 + aSeed.y) + aSeed.x * 6.283),
-    sin(t * uWobble.y * (0.5 + aSeed.z) + aSeed.y * 6.283)
-  ) * uWobble.x;
-  vec3 local = uBoxMin + position * uBoxSize + uDrift * t * (0.5 + aSeed.xyz) + wobble;
-  // 상자 밖으로 나가면 반대쪽으로 돌아 들어온다.
-  vec3 inBox = mod(local - uBoxMin, uBoxSize);
-  vec3 edge = min(inBox, uBoxSize - inBox) / (uBoxSize * 0.08);
-  vFade = clamp(min(min(edge.x, edge.y), edge.z), 0.0, 1.0);
-  vec4 world = modelMatrix * vec4(uBoxMin + inBox, 1.0);
-  vWorld = world.xyz;
-  vTwinkle = 1.0 - uTwinkle.x * pow(sin(t * uTwinkle.y * (0.5 + aSeed.w) + aSeed.z * 6.283), 2.0);
-  vec4 view = viewMatrix * world;
-  gl_Position = projectionMatrix * view;
-  float pixels = aSize * uScale / -view.z;
-  // 너무 작은 먼지는 최소 크기로 그리고 대신 옅게 한다.
-  vFade *= min(1.0, pixels / uMinPixels);
-  vFade *= 1.0 - smoothstep(uFocusFade.x, uFocusFade.y, abs(1.0 - uFocus / -view.z));
-  gl_PointSize = max(pixels, uMinPixels);
-}
-`;
-
-const fragmentShader = /* glsl */ `
-uniform sampler2D uLightMask;
-uniform mat4 uLightMaskMatrix;
-uniform vec3 uLitColor;
-uniform float uLitIntensity;
-uniform float uShadeIntensity;
-uniform float uMinStrength;
-varying vec3 vWorld;
-varying float vFade;
-varying float vTwinkle;
-
-void main() {
-  vec2 p = gl_PointCoord * 2.0 - 1.0;
-  float r2 = dot(p, p);
-  if (r2 > 1.0) discard;
-  float disc = exp(-r2 * 3.0) * (1.0 - r2);
-  // 창 틈새 빛줄기 안에 있는지: 빛 가림 그림을 해 방향으로 비춘 자리에서 읽는다.
-  vec2 maskUv = (uLightMaskMatrix * vec4(vWorld, 1.0)).xy;
-  float inside = step(0.0, maskUv.x) * step(maskUv.x, 1.0) * step(0.0, maskUv.y) * step(maskUv.y, 1.0);
-  float lit = texture2D(uLightMask, clamp(maskUv, 0.0, 1.0)).r * inside;
-  float strength = mix(uShadeIntensity, uLitIntensity * vTwinkle, lit) * disc * vFade;
-  // 깊이를 쓰므로 거의 보이지 않는 픽셀은 버린다. 남기면 그 자리만 흐림이 빠져 뒤의 흐린 책상·잡지에 점이 박힌다.
-  if (strength < uMinStrength) discard;
-  gl_FragColor = vec4(uLitColor * strength, 1.0);
-}
-`;
 
 export interface DustMotes {
   readonly points: Object3D;
@@ -181,30 +111,9 @@ export function createDustMotes(floorZ: number, random: () => number = Math.rand
     uShadeIntensity: { value: DUST_MOTES.shadeIntensity },
     uMinStrength: { value: DUST_MOTES.minStrength },
   };
-  let points: Object3D;
-  if (pbrBackend() === 'webgpu') {
-    // WebGPU 길 (단계 8b): 점은 1px로만 그려져 알갱이를 화면 크기로 키운 네모(실례)로 그린다. uniform 객체는 같은 것을 함께 참조한다.
-    const { createDustNodeMaterial, createDustQuadGeometry } = homeNodeShaders().dust;
-    points = new Mesh(createDustQuadGeometry(positions, sizes, seeds), createDustNodeMaterial(uniforms));
-  } else {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(positions, 3));
-    geometry.setAttribute('aSize', new BufferAttribute(sizes, 1));
-    geometry.setAttribute('aSeed', new BufferAttribute(seeds, 4));
-    points = new Points(
-      geometry,
-      new ShaderMaterial({
-        vertexShader,
-        fragmentShader,
-        uniforms,
-        blending: AdditiveBlending,
-        transparent: true,
-        // 피사계 심도는 깊이 버퍼로 흐림을 정한다. 깊이를 쓰지 않으면 먼지가 뒤에 보이는 흐린 책상의 깊이로 흐려져
-        // 점박이 원판으로 번진다. 깊이를 써서 먼지 자신의 거리로 흐리게 한다.
-        depthWrite: true,
-      }),
-    );
-  }
+  // WebGPU 점은 1px로만 그려져 알갱이를 화면 크기로 키운 네모(실례)로 그린다
+  const { createDustNodeMaterial, createDustQuadGeometry } = homeNodeShaders().dust;
+  const points: Object3D = new Mesh(createDustQuadGeometry(positions, sizes, seeds), createDustNodeMaterial(uniforms));
   points.name = 'dust-motes';
   // 흔들림·흐름으로 자리가 상자 안 어디로든 가므로 잘라 내지 않는다.
   points.frustumCulled = false;
