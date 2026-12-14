@@ -64,9 +64,8 @@ export async function createWebGPURenderer(
     trackTimestamp,
   });
   await renderer.init();
-  // 결정 W2: 노드 재질은 셰이더마다 톤 매핑·sRGB를 하지 않고 렌더러 출력에서 한 번 한다 (출력 색공간 기본값은 sRGB).
-  // WebGPU 렌더러의 톤 매핑은 재질마다가 아니라 화면 전체에 걸리므로 기본은 끄고(`NoToneMapping`), 빛을 선형으로 계산하는
-  // 콘텐츠(PBR)가 `graphics.webgpu.toneMapping`을 정한다. sRGB 값으로 계산하는 툰·외곽선은 끈 채로 GLSL판과 같은 색이 나온다.
+  // 결정 W2: sRGB 변환은 렌더러 출력에서 한 번 한다 (출력 색공간 기본값). 렌더러 톤 매핑은 화면 전체에 걸려 재질마다 끌 수
+  // 없으므로 끈 채(`NoToneMapping`) 두고, 빛을 선형으로 계산하는 PBR TSL판이 셰이더에서 톤 매핑한다.
   renderer.onDeviceLost = (info) => {
     console.error(`WebGPU 장치를 잃었습니다 (${info.api}): ${info.message}`);
     onFailure();
