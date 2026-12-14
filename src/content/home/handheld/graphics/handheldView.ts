@@ -20,8 +20,9 @@ import { createLofiLoop } from './lofiLoop';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { scaledSize } from '../../../../lib/shading/post';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
-import { defineEditScene, isEditorOpen, type CameraPose } from '../../../../lib/editable';
+import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { StaticBatcher, batchRequested } from '../../../../lib/shading/batching/staticBatcher';
+import { profiler } from '../../../../lib/profiler';
 import { createWebGpuMirror, webgpuRequested, type WebGpuMirror } from './webgpuMirror';
 import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
@@ -206,8 +207,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     // 커튼: 창으로 든 바람에 천천히 흔들린다. 움직임 줄이기면 바람 없이 늘어진 채로 둔다.
     if (!reduceMotion) deskScene.room.update(now / 1000);
     if (!reduceMotion) moving = true;
-    batcher.setEnabled(batchWanted && !isEditorOpen());
-    batcher.update();
+    if (batcher.update() || !batchNote) noteBatches();
     if (gpu) {
       // WebGPU 실험 (`?webgpu`): PBR 소품과 화면 출력만 WebGPU로 그린다. 그림자·모니터 화면·후처리는 그리지 않는다.
       placeScreenLights();
@@ -242,13 +242,23 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const titleMask = robot ? createTitleMask(robot.group, robot.meshes) : null;
 
   // 드로우콜 줄이기 (2026-12-14 사용자 요청, docs/lib/batching.md): 오래 멈춘 소품 메시를 재질이 같은 것끼리 한 메시로 이어 그린다.
-  // 제목을 가리는 로봇은 가림 그림이 따로 그리므로 묶지 않는다. 편집기가 열려 있으면(고르기·상자가 메시마다 본다) 묶지 않는다.
-  // 주소에 `?batch=off`면 끈다 (비교용).
+  // 제목을 가리는 로봇은 가림 그림이 따로 그리므로 묶지 않는다. 편집기가 열려 있어도 묶는다 (2026-12-14: 편집기를 연 채 프로파일러를 보면
+  // 묶음이 꺼져 있어 줄어든 것이 안 보였다). 편집기 픽셀 고르기는 묶음을 잠시 풀고, 고르기 상자는 숨긴 구성원도 본다(`traverseIntended`).
+  // 주소에 `?batch=off`면 끈다 (비교용). 프로파일러(`?profile`)에 지금 묶음 수를 적는다.
   const robotParts = new Set<object>();
   robot?.group.traverse((object) => robotParts.add(object));
   for (const mesh of robot?.meshes ?? []) robotParts.add(mesh);
   const batchWanted = batchRequested(typeof location === 'undefined' ? '' : location.search);
   const batcher = new StaticBatcher(table, { exclude: (mesh) => robotParts.has(mesh) });
+  batcher.setEnabled(batchWanted);
+  let batchNote = '';
+  const noteBatches = () => {
+    const { batches, batched } = batcher.stats;
+    const text = batchWanted ? `${batches}  mesh ${batched}  saved ${batched - batches}` : 'off';
+    if (text === batchNote) return;
+    batchNote = text;
+    profiler.note('BATCH', text);
+  };
 
   // 메인 씬 WebGPU 실험 (2026-12-14 사용자 요청, docs/content/home/webgpu.md): 주소에 `?webgpu`가 있을 때만 켠다. 기본은 WebGL 그대로다.
   // 준비되면 WebGL 캔버스는 비워 두고(누르기만 받는다) 위에 겹친 WebGPU 캔버스에 그린다.
@@ -666,6 +676,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       stopEditing();
       picker.dispose();
       batcher.dispose();
+      profiler.note('BATCH', null);
       disposed = true;
       gpu?.dispose();
       gpu = null;

@@ -11,6 +11,7 @@
 - **콘텐츠·디버그 보기:** 따로 재지 말고 `latestFrameStats()`(프레임 수)나 `latestProfile()`(`ProfileStats`)를 읽는다. 0.25초(`FRAME_WINDOW_SECONDS`)마다 바뀐다. GPU·메모리·그리기 호출·CPU 부담까지 필요하면 `profiler.enable()`을 한 번 부른다 (켜면 끄지 않는다). 예: 구체 들판 `debugPanel.ts`.
 - **실행 틀:** `runtime/app.ts`가 렌더러를 만든 뒤 `profiler.attach(webgl)`(렌더러 없는 콘텐츠는 `null`)을 부르고, 프레임마다 `beginFrame` → (콘텐츠 갱신) → `beginGpu` → (그리기) → `endGpu` → `endFrame`을 부른다. 콘텐츠가 예외를 던져도 `finally`로 닫는다. 콘텐츠는 이것을 부르지 않는다.
 - **표시:** `main.ts`가 `main()` 맨 앞에서 `showFrameCounter()`를 불러 메인 페이지·씬 모두에 붙인다.
+- **콘텐츠 줄:** 콘텐츠는 `profiler.note(이름, 내용)`으로 자세한 표시 맨 아래에 줄 하나를 적을 수 있다(`null`이면 지운다). 값이 바뀔 때만 부른다. 예: 메인 페이지 묶음 수 `BATCH 23  mesh 206  saved 183` ([batching.md](batching.md)).
 
 ```
 60 FPS  16.7 ms

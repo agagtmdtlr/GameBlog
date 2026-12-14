@@ -14,6 +14,7 @@ import { createCeilingLight, type CeilingLight } from './ceilingLight';
 import { createMonitorDecals } from './deskMonitorDecals';
 import { windowWallBasis } from './deskPlacement';
 import { ROOM, WINDOW } from './windowLight';
+import { intendedVisible, traverseIntended } from '../../../../lib/shading/batching/staticBatcher';
 
 export interface DeskSceneOptions {
   /** 액정 그림 */
@@ -255,13 +256,14 @@ function createBounds(): (object: Object3D) => () => Bounds | null {
   const frameScale = new Vector3();
   const unitScale = new Vector3(1, 1, 1);
   return (object) => () => {
-    if (!object.visible) return null;
+    // 그리기 호출을 줄이려 묶은 메시는 숨겨져 있어도(`staticBatcher.ts`) 상자에 넣는다
+    if (!intendedVisible(object)) return null;
     object.updateWorldMatrix(true, true);
     object.matrixWorld.decompose(framePosition, frameRotation, frameScale);
     ownFrame.compose(framePosition, frameRotation, unitScale);
     fromFrame.copy(ownFrame).invert();
     box.makeEmpty();
-    object.traverseVisible((child) => {
+    traverseIntended(object, (child) => {
       // 고르지 않는 효과(머그 김 판)는 상자에 넣지 않는다
       if (child.userData.pickable === false) return;
       const geometry = (child as Mesh).geometry;

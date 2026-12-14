@@ -96,6 +96,16 @@ describe('Profiler', () => {
     expect(stats.jsHeap).toEqual({ usedMB: 40, limitMB: 4096 });
   });
 
+  it('콘텐츠가 적은 줄은 자세히 재기를 켰을 때만 담고, null이면 지운다', () => {
+    const profiler = new Profiler(() => 0, () => null, () => null);
+    profiler.note('BATCH', '23  mesh 206  saved 183');
+    expect(profiler.collect(FRAME).notes).toEqual([]);
+    profiler.enable();
+    expect(profiler.collect(FRAME).notes).toEqual([['BATCH', '23  mesh 206  saved 183']]);
+    profiler.note('BATCH', null);
+    expect(profiler.collect(FRAME).notes).toEqual([]);
+  });
+
   it('렌더러 없이 연 콘텐츠는 GPU를 none으로 둔다', () => {
     const profiler = new Profiler(() => 0, () => null, () => null);
     profiler.attach(null);
@@ -124,6 +134,11 @@ describe('formatProfileLines', () => {
       'DRAW 85  inst 3 (12k)',
       'GEOM vtx 3.6M  tri 1.2M',
     ]);
+  });
+
+  it('콘텐츠가 적은 줄은 맨 뒤에 붙인다', () => {
+    const lines = formatProfileLines({ ...base, notes: [['BATCH', '23  mesh 206  saved 183']] });
+    expect(lines.slice(4)).toEqual(['GEOM vtx 3.6M  tri 1.2M', 'BATCH 23  mesh 206  saved 183']);
   });
 
   it('선·점은 있을 때만 적는다', () => {
