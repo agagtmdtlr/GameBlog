@@ -4,6 +4,7 @@
 
 - **기준:** main `dd1a283` (2026-12-14), 구간 시간(`profiler.time`)·`gl`·구간 단추, 이 변경에서 커튼·창밖을 네 구간으로 나눔
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(화면 글의 예외), "구조"
+- **병목 찾기:** 이 값으로 느린 까닭을 찾아 고치는 절차와 2026-12-14 메인 페이지 모바일 사례는 [profiler/bottlenecks.md](profiler/bottlenecks.md)
 
 ## 쓰는 법
 
