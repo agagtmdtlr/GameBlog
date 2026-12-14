@@ -14,10 +14,10 @@ import { WINDOW, sashGlass, sashSlide, setWindowOpenAmount, windowLightMask, win
  * 왼쪽 벽의 미닫이 창 (2026-12-13 사용자 요청: 평평한 상자뿐이던 창틀에 입체감과 디테일).
  * 흰 칠 나무 창틀(두 홈을 가르는 칸막이와 턱이 있는 단면), 홈마다 끼운 창짝 두 개(안쪽 모서리를 비스듬히 깎은 막대, 가운데서 겹치는 선대, 얇은 유리),
  * 겹친 선대의 잠금쇠, 방 쪽 벽에 두른 몰딩(옆 두 쪽 위에 처마 턱이 있는 윗 몰딩), 앞이 둥근 창턱과 그 밑 받침 판.
- * 창은 열어 두었다 (2026-12-13 사용자 요청): 바깥 홈의 앞 짝이 뒤 짝 뒤로 밀려 들어가 창 앞 절반이 트였다 (`WINDOW.sash.open`).
- * 앞 짝은 끌어 여닫는다 (2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다. 터치도 된다, `DeskWindow`).
+ * 창은 닫혀 있다가 (2026-12-14 사용자 요청, `WINDOW.sash.open`) 바깥 홈의 오른쪽(뒤) 짝을 끌어 앞 짝 뒤로 밀어 연다
+ * (마우스로 끌어 창문을 열고 닫는다. 터치도 된다, `DeskWindow`). 끝까지 열면 창 뒤 절반이 트인다.
  * 칠에는 결 따라 옅은 붓 자국·나뭇결과 작은 얼룩이 있다. 단면을 곧게 밀어 낸 막대를 재질별로 한 메시에 모아 그리기 호출은 셋(칠·유리·쇠)이고,
- * 움직이는 앞 짝은 칠·유리 둘을 따로 그린다 (멈춰 있으면 칠은 묶음이 창틀과 다시 잇는다, docs/lib/batching.md).
+ * 움직이는 오른쪽 짝은 칠·유리 둘을 따로 그린다 (멈춰 있으면 칠은 묶음이 창틀과 다시 잇는다, docs/lib/batching.md).
  * 판 좌표(x 오른쪽, y 안쪽, z 위)이고 치수는 `windowLight.ts`의 `WINDOW`다. 창짝 막대가 만드는 빛 무늬도 같은 값으로 그린다.
  */
 export const WINDOW_TRIM = {
@@ -212,7 +212,7 @@ function paintedParts(): BufferGeometry[] {
     sweep(inward(profile, y1, -1), 0, 1, 2, z0 + frame.base, z1 - frame.base),
   );
 
-  // 뒤 짝 (앞 짝은 움직여서 따로, `windowGeometries`의 `sashPaint`)
+  // 고정된 앞 짝 (움직이는 오른쪽 짝은 따로, `windowGeometries`의 `sashPaint`)
   parts.push(...sashBars(windowSashes()[1]));
 
   // 창턱: 벽 구멍 속 판(창틀 방 쪽 끝부터 벽 면까지)과 방으로 나온 앞이 둥근 판, 그 밑 받침 판
@@ -295,11 +295,11 @@ function glassParts(sashes: readonly Sash[]): BufferGeometry {
   return mergeGeometries(panes);
 }
 
-/** 잠금쇠: 뒤 창짝(안쪽 홈)의 겹친 선대 방 쪽 면에 붙은 둥근 판과 반달 손잡이 */
+/** 잠금쇠: 고정된 앞 창짝(안쪽 홈)의 겹친 선대 방 쪽 면에 붙은 둥근 판과 반달 손잡이 */
 function lockParts(): BufferGeometry {
-  const sash = windowSashes().find((s) => s.meets === 'front')!;
+  const sash = windowSashes()[1];
   const face = sash.x + WINDOW.sash.depth / 2;
-  const y = sash.y[0] + WINDOW.sash.meeting / 2;
+  const y = sash.meets === 'front' ? sash.y[0] + WINDOW.sash.meeting / 2 : sash.y[1] - WINDOW.sash.meeting / 2;
   const z = sash.z[0] + WINDOW_TRIM.lockZ;
   const plate = new RoundedBoxGeometry(0.06, 0.2, 0.62, 1, 0.025).translate(face + 0.03, y, z);
   // 반달 손잡이: 판 앞에 눕힌 반원판 (축 x), 아래로 끝이 늘어진 손잡이 꼭지
@@ -313,16 +313,16 @@ function lockParts(): BufferGeometry {
 
 /**
  * 창 모양 (재질별 하나씩). three.js 모양만 만들어 테스트에서 쓴다.
- * 움직이는 앞 짝(`sashPaint`·`sashGlass`)은 닫힌 자리에서 지어 두고 메시를 판 y로 옮긴다 (`sashSlide`).
+ * 움직이는 오른쪽 짝(`sashPaint`·`sashGlass`)은 닫힌 자리에서 지어 두고 메시를 판 y로 옮긴다 (`sashSlide`).
  */
 export function windowGeometries(): { paint: BufferGeometry; glass: BufferGeometry; metal: BufferGeometry; sashPaint: BufferGeometry; sashGlass: BufferGeometry } {
-  const [front, back] = windowSashes(0);
+  const [moving, fixed] = windowSashes(0);
   return {
     paint: mergeGeometries(paintedParts()),
-    glass: glassParts([back]),
+    glass: glassParts([fixed]),
     metal: lockParts(),
-    sashPaint: mergeGeometries(sashBars(front)),
-    sashGlass: glassParts([front]),
+    sashPaint: mergeGeometries(sashBars(moving)),
+    sashGlass: glassParts([moving]),
   };
 }
 
@@ -423,11 +423,11 @@ export function stepSash(state: SashState, dt: number): boolean {
 export interface DeskWindow {
   readonly group: Group;
   /**
-   * 끌어 여닫을 때 레이캐스트로 고르는 판: 창 구멍 전체를 덮는 보이지 않는 판 (창틀 방 쪽 끝). 창이 열려 앞 짝이 뒤 짝 뒤에 숨어도,
+   * 끌어 여닫을 때 레이캐스트로 고르는 판: 창 구멍 전체를 덮는 보이지 않는 판 (창틀 방 쪽 끝). 창이 열려 오른쪽 짝이 앞 짝 뒤에 숨어도,
    * 커튼 너머여도 창 어디를 눌러도 잡힌다.
    */
   readonly handle: Mesh;
-  /** 앞 짝 가운데가 닫힘(0)·끝까지 열림(1)일 때 자리 (창 그룹 좌표). 끄는 방향을 화면에서 잴 때 쓴다 */
+  /** 움직이는 짝 가운데가 닫힘(0)·끝까지 열림(1)일 때 자리 (창 그룹 좌표). 끄는 방향을 화면에서 잴 때 쓴다 */
   readonly track: readonly [Vector3, Vector3];
   /** 지금 열린 몫 (0 닫힘 ~ 1) */
   readonly open: number;
@@ -468,7 +468,7 @@ export function createDeskWindow(light: { boost: number; fill: number }): DeskWi
   });
   const meshes = [new Mesh(shapes.paint, paint), new Mesh(shapes.metal, metal), new Mesh(shapes.glass, pane)];
   meshes[2].renderOrder = 1;
-  // 움직이는 앞 짝: 닫힌 자리에서 지은 칠·유리를 판 y로 옮긴다
+  // 움직이는 오른쪽 짝: 닫힌 자리에서 지은 칠·유리를 판 y로 옮긴다
   const sash = new Group();
   sash.name = 'window-sash';
   const sashPane = new Mesh(shapes.sashGlass, pane);

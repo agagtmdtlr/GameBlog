@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MeshBasicMaterial } from 'three';
-import { CURTAIN, type CurtainPanel, curtainPanel, gust } from './graphics/deskCurtain';
-import { WINDOW } from './graphics/windowLight';
+import { CURTAIN, type CurtainPanel, curtainPanel, gust, windAt } from './graphics/deskCurtain';
+import { WINDOW, setWindowOpenAmount, windowOpenAmount } from './graphics/windowLight';
 import { drawWeaveNormals, weaveField } from './graphics/curtainWeave';
 import { DESK } from './graphics/studentDesk';
 import { HOME_TUNING } from './tuning';
@@ -26,6 +26,11 @@ function points(i: number, panel: CurtainPanel = panels[i]): [number, number, nu
 }
 
 describe('창가 커튼', () => {
+  // 바람은 창이 열려야 든다 (처음엔 닫혀 있다): 휘날리는 모습은 끝까지 연 창으로 본다
+  const before = windowOpenAmount();
+  beforeAll(() => setWindowOpenAmount(1));
+  afterAll(() => setWindowOpenAmount(before));
+
   it('바람의 세기는 0 ~ 1이다', () => {
     for (let s = 0; s < 120; s += 0.37) {
       expect(gust(s)).toBeGreaterThanOrEqual(0);
@@ -143,5 +148,26 @@ describe('커튼 면 결 노멀 맵', () => {
 
   it('세기를 편집기에서 바꾼다', () => {
     expect(HOME_TUNING.get('curtain', 'weave')).toBe(1);
+  });
+});
+
+describe('닫힌 창 앞 커튼', () => {
+  it('창이 닫혀 있으면 바람이 들지 않아 커튼이 늘어진 채 가만히 있다', () => {
+    const before = windowOpenAmount();
+    setWindowOpenAmount(0);
+    const out: [number, number, number] = [1, 1, 1];
+    for (const y of [-10, -6, -2, 1, 3]) {
+      windAt(y, 8, 3.3, 1, 1, out);
+      expect(out[0]).toBe(0);
+      expect(out[1]).toBe(0);
+    }
+    const [panel] = make();
+    const rest = Float32Array.from(panel.mesh.geometry.attributes.position.array);
+    for (let t = 0; t < 6; t += 1 / 60) panel.update(t);
+    const moved = panel.mesh.geometry.attributes.position.array;
+    let most = 0;
+    for (let k = 0; k < rest.length; k++) most = Math.max(most, Math.abs(moved[k] - rest[k]));
+    expect(most).toBeLessThan(0.02);
+    setWindowOpenAmount(before);
   });
 });
