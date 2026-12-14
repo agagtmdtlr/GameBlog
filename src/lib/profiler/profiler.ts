@@ -52,6 +52,8 @@ export interface ProfileStats {
   readonly jsHeap: JsHeapStats | null;
   /** 그리기 호출·정점·폴리곤 수(인스턴싱 포함)와 three.js의 지오메트리·텍스처 수 */
   readonly renderer: RendererStats | null;
+  /** 콘텐츠가 `note`로 적은 줄 (이름, 내용). 자세히 재기를 켰을 때만 든다 */
+  readonly notes?: readonly (readonly [string, string])[];
 }
 
 /**
@@ -74,6 +76,7 @@ export class Profiler {
   private drawSum: DrawTotals = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
   private renderedFrames = 0;
   private pressure: CpuPressure | null = null;
+  private readonly notes = new Map<string, string>();
   private stopPressure: (() => void) | null = null;
 
   constructor(
@@ -127,6 +130,15 @@ export class Profiler {
   private get sampling(): boolean {
     if (!this.gpuSampler) return false;
     return !this.gpuTimer || this.gpuTimer.state === 'unsupported';
+  }
+
+  /**
+   * 콘텐츠가 자세한 표시에 줄 하나를 적는다 (예: 메인 페이지 묶음 수 `BATCH 23  mesh 206  saved 183`). `null`이면 지운다.
+   * 값이 바뀔 때만 부르면 된다. 자세히 재기를 끄면 보이지 않는다.
+   */
+  note(label: string, text: string | null): void {
+    if (text === null) this.notes.delete(label);
+    else this.notes.set(label, text);
   }
 
   /** 실행 틀 프레임의 처음 (콘텐츠 갱신 전) */
@@ -202,6 +214,7 @@ export class Profiler {
       gpuEstimate: this.detailed && this.sampling ? this.gpuSampler!.estimate : null,
       jsHeap: this.detailed ? this.readHeap() : null,
       renderer: rendererStats,
+      notes: this.detailed ? [...this.notes] : [],
     };
   }
 
@@ -229,7 +242,7 @@ const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ?
 /**
  * 자세한 표시 줄 (프레임 수 줄 밑). 잴 수 없는 값은 `n/a`, 아직 결과가 없으면 `--`로 적는다.
  * GPU를 측정 확장 없이 어림했으면 `GPU  est 4.2-7.9 ms`처럼 `est`와 아래-위 범위로 적는다 (정확한 값이 아니다).
- * 그리기 줄의 수는 한 프레임 평균이고 인스턴스 수를 곱했다. 선·점은 있을 때만 적는다.
+ * 그리기 줄의 수는 한 프레임 평균이고 인스턴스 수를 곱했다. 선·점은 있을 때만 적는다. 콘텐츠가 `note`로 적은 줄은 맨 뒤에 붙인다.
  * 예: `CPU  3.2 ms (max 6.1)  19%  fair` / `GPU  5.1 ms (max 7.0)` / `MEM  JS 48 / 4096 MB  geo 120  tex 34` /
  * `DRAW 85  inst 3 (12k)` / `GEOM vtx 3.6M  tri 1.2M`
  */
@@ -252,5 +265,6 @@ export function formatProfileLines(stats: ProfileStats): string[] {
   const geomParts = r ? [`vtx ${count(r.vertices)}`, `tri ${count(r.triangles)}`] : [missing];
   if (r && r.lines >= 0.5) geomParts.push(`line ${count(r.lines)}`);
   if (r && r.points >= 0.5) geomParts.push(`pt ${count(r.points)}`);
-  return [`CPU  ${cpuParts.join('  ')}`, `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`];
+  const notes = (stats.notes ?? []).map(([label, text]) => `${label.padEnd(4)} ${text}`);
+  return [`CPU  ${cpuParts.join('  ')}`, `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
 }

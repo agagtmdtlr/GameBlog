@@ -21,6 +21,24 @@ export interface StaticBatcherOptions extends BatchPlannerOptions {
   readonly exclude?: (mesh: Mesh) => boolean;
 }
 
+/** 묶음 때문에 숨긴 구성원 → 바깥에서 정한 `visible` 값 (숨긴 동안 들어온 값을 여기 받는다) */
+const intended = new WeakMap<Object3D, { visible: boolean }>();
+
+/** 바깥에서 정한 `visible`. 묶음 때문에 숨긴 구성원은 `visible`이 늘 `false`로 읽히므로, 보일 것인지는 이것으로 본다 */
+export function intendedVisible(object: Object3D): boolean {
+  return intended.get(object)?.visible ?? object.visible;
+}
+
+/**
+ * `traverseVisible`처럼 보이는 것만 내려가되, 묶음 때문에 숨긴 구성원은 보이는 것으로 보고 묶음 메시는 건너뛴다.
+ * 편집기 고르기 상자처럼 소품의 메시마다 보는 일에 쓴다.
+ */
+export function traverseIntended(object: Object3D, visit: (object: Object3D) => void): void {
+  if (!intendedVisible(object) || object.userData.staticBatch === true) return;
+  visit(object);
+  for (const child of object.children) traverseIntended(child, visit);
+}
+
 export interface StaticBatcherStats {
   /** 지금 묶음 수 (그리기 호출 하나씩) */
   readonly batches: number;
@@ -220,8 +238,6 @@ export function mergeIntoRoot(root: Object3D, members: readonly Mesh[], bakeLoca
 export class StaticBatcher {
   private readonly planner: BatchPlanner<Mesh>;
   private readonly batches = new Map<string, Batch>();
-  /** 묶음 때문에 숨긴 구성원 → 바깥에서 정한 `visible` 값 (숨긴 동안 들어온 값을 여기 받는다) */
-  private readonly wanted = new Map<Mesh, { visible: boolean }>();
   private readonly candidates: BatchCandidate<Mesh>[] = [];
   private readonly descriptions = new WeakMap<Mesh, Description>();
   private enabled = true;
@@ -296,7 +312,7 @@ export class StaticBatcher {
   }
 
   private collect(object: Object3D): void {
-    if (!(this.wanted.get(object as Mesh)?.visible ?? object.visible)) return;
+    if (!intendedVisible(object)) return;
     if (object.userData.staticBatch === true) return;
     if (candidateMesh(object) && !this.options.exclude?.(object)) {
       const { key, shape } = this.describe(object);
@@ -385,10 +401,10 @@ export class StaticBatcher {
   private show(batch: Batch, batched: boolean): void {
     batch.mesh.visible = batched;
     for (const member of batch.members) {
-      const state = this.wanted.get(member);
+      const state = intended.get(member);
       if (batched && !state) {
         const own = { visible: member.visible };
-        this.wanted.set(member, own);
+        intended.set(member, own);
         Object.defineProperty(member, 'visible', {
           configurable: true,
           enumerable: true,
@@ -396,7 +412,7 @@ export class StaticBatcher {
           set: (value: boolean) => (own.visible = value),
         });
       } else if (!batched && state) {
-        this.wanted.delete(member);
+        intended.delete(member);
         delete (member as { visible?: boolean }).visible;
         member.visible = state.visible;
       }
