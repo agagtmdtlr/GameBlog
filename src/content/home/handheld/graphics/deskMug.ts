@@ -16,7 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr } from './pbr';
+import { homeNodeShaders, pbr, pbrBackend } from './pbr';
 import { wear } from './wear';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -425,20 +425,25 @@ function createSteam(): Mesh {
   // 판을 x·z 면에 세우고(앞이 −y) 아래 끝을 원점에 둔다
   geometry.rotateX(Math.PI / 2);
   geometry.translate(0, 0, height / 2);
-  const material = new ShaderMaterial({
-    vertexShader: steamVertex,
-    fragmentShader: steamFragment,
-    uniforms: {
-      uTime: { value: 0 },
-      uRise: { value: rise },
-      uSway: { value: sway },
-      uColor: { value: [...color] },
-      uOpacity: { value: opacity },
-    },
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-  });
+  const uniforms = {
+    uTime: { value: 0 },
+    uRise: { value: rise },
+    uSway: { value: sway },
+    uColor: { value: [...color] as [number, number, number] },
+    uOpacity: { value: opacity },
+  };
+  // WebGPU 길 (단계 8b)은 TSL판 재질이 같은 uniform 객체를 읽는다
+  const material =
+    pbrBackend() === 'webgpu'
+      ? homeNodeShaders().steam.createSteamNodeMaterial(uniforms)
+      : new ShaderMaterial({
+          vertexShader: steamVertex,
+          fragmentShader: steamFragment,
+          uniforms,
+          transparent: true,
+          depthWrite: false,
+          side: DoubleSide,
+        });
   const steam = new Mesh(geometry, material);
   steam.name = 'mug-steam';
   steam.frustumCulled = false;
@@ -452,7 +457,7 @@ function createSteam(): Mesh {
   const still = reduceMotion();
   const toCamera = new Vector3();
   steam.onBeforeRender = (_renderer, _scene, camera) => {
-    material.uniforms.uTime.value = still ? 7 : performance.now() / 1000;
+    uniforms.uTime.value = still ? 7 : performance.now() / 1000;
     // 원통 빌보드: 부모(머그) 좌표에서 카메라 쪽 방향으로 판 앞(−y)을 돌린다
     const parent = steam.parent;
     if (!parent) return;

@@ -1,9 +1,10 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, type Material, Mesh, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
 import outsideVert from '../../shaders/outside.vert?raw';
 import outsideFrag from '../../shaders/outside.frag?raw';
 import { resolveShading } from '../../../../lib/shading';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { gust } from './deskCurtain';
+import { homeNodeShaders, pbrBackend } from './pbr';
 import { DUSK } from './duskRoom';
 import { animateLeafShadow, type LeafShadow } from './windowLight';
 
@@ -575,6 +576,10 @@ export function outsideBranchGeometry(): BranchGeometry {
   geometry.setAttribute('aBend', new BufferAttribute(bend, 1));
   geometry.setAttribute('aFlutter', new BufferAttribute(flutter, 1));
   geometry.setAttribute('aLeafSeed', new BufferAttribute(leafSeed, 1));
+  // WebGPU는 한 그리기에 꼭짓점 버퍼 8개까지라 TSL판은 세 값을 묶은 `aBranch`(굽힘, 떨림, 잎 씨앗)를 읽는다 (GLSL판은 위 셋을 따로 읽는다)
+  const packed = new Float32Array(bend.length * 3);
+  for (let i = 0; i < bend.length; i++) packed.set([bend[i], flutter[i], leafSeed[i]], i * 3);
+  geometry.setAttribute('aBranch', new BufferAttribute(packed, 3));
   return {
     geometry,
     rest,
@@ -669,24 +674,33 @@ export function createOutsideView(sky: { texture: Texture; mesh: Mesh; width: nu
     uHazeDistance: HOME_TUNING.uniform('outside', 'hazeDistance'),
     uMetersPerUnit: { value: 0.09 },
   };
-  const material = new ShaderMaterial({
-    vertexShader: resolveShading(outsideVert),
-    fragmentShader: resolveShading(outsideFrag),
-    uniforms,
-    side: DoubleSide,
-  });
   // 나뭇가지는 같은 셰이더에 흔들림(`BRANCH_SWAY`)을 켠 재질로 그린다. 유니폼은 함께 쓴다
   const branchUniforms = Object.assign(uniforms, {
     uBranchWind: { value: 0 },
     uBranchSway: { value: new Vector3() },
   });
-  const branchMaterial = new ShaderMaterial({
-    vertexShader: resolveShading(outsideVert),
-    fragmentShader: resolveShading(outsideFrag),
-    uniforms: branchUniforms,
-    defines: { BRANCH_SWAY: '' },
-    side: DoubleSide,
-  });
+  let material: Material;
+  let branchMaterial: Material;
+  if (pbrBackend() === 'webgpu') {
+    // WebGPU 길 (단계 8b): 같은 uniform 객체를 TSL 재질이 함께 참조한다
+    const { createOutsideNodeMaterial } = homeNodeShaders().outside;
+    material = createOutsideNodeMaterial(branchUniforms, false);
+    branchMaterial = createOutsideNodeMaterial(branchUniforms, true);
+  } else {
+    material = new ShaderMaterial({
+      vertexShader: resolveShading(outsideVert),
+      fragmentShader: resolveShading(outsideFrag),
+      uniforms,
+      side: DoubleSide,
+    });
+    branchMaterial = new ShaderMaterial({
+      vertexShader: resolveShading(outsideVert),
+      fragmentShader: resolveShading(outsideFrag),
+      uniforms: branchUniforms,
+      defines: { BRANCH_SWAY: '' },
+      side: DoubleSide,
+    });
+  }
   const solid = new Mesh(outsideSolidGeometry(), material);
   solid.name = 'outside-town';
   // 하늘 판의 행렬은 방이 놓인 뒤에야 정해진다: 그리기 직전에 맞춘다

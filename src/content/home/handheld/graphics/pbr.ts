@@ -12,12 +12,25 @@ export type PbrMaterial = Material;
 
 type NodeModule = typeof import('../../../../lib/shading/node');
 
+/** 메인 페이지가 직접 짠 TSL 셰이더들 (`../../shaders/*.ts`, 단계 8b). `'webgpu'`로 바꿀 때 함께 내려받는다 */
+interface HomeNodeShaders {
+  readonly outside: typeof import('../../shaders/outside');
+  readonly dust: typeof import('../../shaders/dust');
+  readonly steam: typeof import('../../shaders/steam');
+}
+
 let backend: 'webgl' | 'webgpu' = 'webgl';
 let nodeModule: NodeModule | null = null;
+let shaderModules: HomeNodeShaders | null = null;
 
 /** 이 뒤에 만드는 재질의 백엔드를 정한다. `'webgpu'`면 TSL판 모듈을 내려받은 뒤 돌아온다 */
 export async function usePbrBackend(next: 'webgl' | 'webgpu'): Promise<void> {
-  if (next === 'webgpu') nodeModule ??= await import('../../../../lib/shading/node');
+  if (next === 'webgpu') {
+    nodeModule ??= await import('../../../../lib/shading/node');
+    shaderModules ??= { outside: await import('../../shaders/outside'), dust: await import('../../shaders/dust'),
+      steam: await import('../../shaders/steam'),
+    };
+  }
   backend = next;
 }
 
@@ -43,4 +56,10 @@ export function pbrLook(...materials: PbrMaterial[]): { apply(look: PbrLook | nu
     return nodeModule.pbrNodeLookSlot(...(materials as Parameters<NodeModule['pbrNodeLookSlot']>));
   }
   return pbrLookSlot(...(materials as Parameters<typeof pbrLookSlot>)) satisfies PbrLookSlot;
+}
+
+/** 메인 페이지의 직접 짠 TSL 셰이더 모듈 (백엔드가 `'webgpu'`일 때만). `usePbrBackend('webgpu')`를 먼저 기다려야 한다 */
+export function homeNodeShaders(): HomeNodeShaders {
+  if (!shaderModules) throw new Error('usePbrBackend(\'webgpu\')를 먼저 기다려야 한다');
+  return shaderModules;
 }
