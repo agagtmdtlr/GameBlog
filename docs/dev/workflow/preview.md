@@ -28,7 +28,7 @@ preview_stop                       훅이 자리를 돌려준다 (손으로는 n
 - 워크트리의 설정·플러그인이 쓰이므로 튜닝 저장은 그 워크트리 파일로, 리소스는 그 브랜치 자리로 간다 (M12). 브라우저 저장소는 열쇠에 브랜치 이름 공간이 붙어 섞이지 않는다 (M13).
 - **남의 화면을 보지 않게:** 자리를 넘겨받은 뒤 옛 주인이 `preview_start`만 하면 새 주인 화면이 뜬다. 그래서 `preview_start` 직전에는 늘 `task:preview`를 친다. `PreToolUse` 훅(`guardPreview.mjs`)이 대화 기록(`transcript_path`)에서 이 세션의 마지막 `task:preview`와 그 폴더(`cd`·`Set-Location`을 따라감)를 찾아, 받기가 아니거나 지금 주인의 워크트리가 아니면 `preview_start {name: "preview"}`를 막는다. 다른 이름의 `preview_start`는 두고, 기록을 읽지 못하면 막지 않는다. 빈 자리를 부르면 실행기도 안내하고 끝난다.
 - 개발 서버 모드만이다(리소스를 같은 출처 `/__assets/`로 내주어 R2 CORS가 필요 없다). 빌드 미리 보기는 원래 폴더 4173만 쓴다.
-- `npm run edit`·`layout`도 같은 자리를 받는다 ([../environments.md](../environments.md) "고르기 메뉴"). 클라우드 세션에는 자리가 없다.
+- `npm run edit`(배치 앱 포함)도 같은 자리를 받는다 ([../environments.md](../environments.md) "고르기 메뉴"). 클라우드 세션에는 자리가 없다.
 
 ## 포트 예약
 

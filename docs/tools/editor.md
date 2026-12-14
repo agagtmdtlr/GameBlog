@@ -25,12 +25,13 @@
 값만 고칠 때는 원래 폴더(main) 서버(25173)에서 열어 저장하고 **main에 반영**한다 ([workflow.md](../dev/workflow.md) M22, 아래 "반영"). 코드도 같이 고칠 때만 작업 워크트리의 서버로 연다. 포트와 고르기 메뉴는 [environments.md](../dev/environments.md).
 
 ```powershell
-npm run edit                                 # 번호 메뉴로 콘텐츠를 고른다. 원래 폴더면 원래 폴더 서버로
+npm run edit                                 # 번호 메뉴 하나로 콘텐츠와 셰이더 편집기·배치 앱을 고른다. 원래 폴더면 원래 폴더 서버로
+npm run edit -- home --layout                # 배치 조정 앱을 바로 연다 (layoutApp.md)
 npm run edit -- meadow --topic meadow-grass  # 원래 폴더: feature/meadow-grass 워크트리를 만들거나 찾아 그 서버로 (코드도 고칠 때)
 npm run edit -- meadow                       # 작업 워크트리 안: 미리 보기 자리(25180)를 받아 그 서버로
 ```
 
-- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`와 `home`. 안 주면 터미널에서는 번호 메뉴(`menu.mjs`), 아니면 메인 페이지다.
+- `tools/dev/edit.mjs`. 셰이더 편집기와 배치 앱을 이 명령 하나로 연다 (2026-12-14 사용자 요청 "하나로 합쳐줘", 전에는 배치 앱이 `npm run layout`으로 따로였다. 두 명령은 같은 실행기·서버·저장 경로를 쓰고 여는 주소와 창만 달랐다). 콘텐츠 이름은 `contents.json`의 `open.content`와 `home`. 안 주면 터미널에서는 번호 메뉴(`menu.mjs`), 아니면 메인 페이지의 셰이더 편집기다.
 - 서버가 이미 떠 있으면 주소만 연다. `--no-open`은 주소만 찍는다. 원래 폴더면 main을 origin/main으로 빨리 감고, 작업 워크트리면 최신 main을 받는다. 미리 보기 자리를 다른 브랜치가 쓰면 알리고 멈춘다. 이 명령이 띄운 서버는 Ctrl+C로 끄고 자리도 돌려준다.
 - 손으로 열 때는 작업 워크트리에서 `npm run task:preview` 뒤 앱은 `preview_start {name: "preview"}`, 그 주소에 아래를 붙인다.
 
@@ -107,7 +108,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 값을 바꿔도 화면이 그대로다 | `reload` 값(초원 너울 세기)이면 저장 뒤 **다시 불러오기**. 아니면 그 셰이더가 지금 안 쓰인다 (`(꺼짐)`) |
 | 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([layoutApp.md](layoutApp.md) "함정·한계"). 셰이더 탭은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
 | 저장이나 저장 뒤 화면이 잠깐 멈춘다 | 저장 경로(`tools/tuning/save.mjs`)는 개발 서버 안에서 동기로 돈다. 브랜치는 반영 단추가 쓰는 `info`·`pending`·`publish`에서만 보고, `currentBranch`(`tools/assets/paths.mjs`)는 `HEAD` 파일을 바로 읽는다(`headBranch`). git을 띄우면 Windows에서 요청마다 0.1~0.2초 서버가 멈췄다 (저장 230ms → 8ms, 2026-12-12). 요청마다 git을 띄우는 경로를 더하지 않는다 |
-| 메인 페이지에 자리 칸·메인 카메라 페이지가 없다 | 배치 앱에 올라간 콘텐츠라 재질만 바꾼다 (L8). `npm run layout` |
+| 메인 페이지에 자리 칸·메인 카메라 페이지가 없다 | 배치 앱에 올라간 콘텐츠라 재질만 바꾼다 (L8). `npm run edit -- --layout` |
 
 - 편집기가 열린 동안 콘텐츠는 마우스를 숨기거나 잡지 않는다. 엔진 걷기·날기 조작(`runtime/controls/walkFlyControls.ts`)이 `onEditorOpenChanged`로 열면 포인터 잠금만 풀고, 열린 동안 잠그지 않으며(시점은 왼쪽 끌기), 닫을 때 플레이 중이면 다시 잠근다. 커서를 숨기는 새 콘텐츠도 `isEditorOpen`을 따른다.
 

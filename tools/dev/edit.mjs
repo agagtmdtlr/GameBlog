@@ -1,7 +1,9 @@
-// 편집기 한 줄 실행기: npm run edit -- [콘텐츠] [--topic <주제>] [--no-open]
+// 편집 환경 한 줄 실행기: npm run edit -- [콘텐츠] [--layout] [--topic <주제>] [--no-open]
 // (docs/tools/editor.md "실행하기", docs/dev/environments.md)
-// 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`)로 콘텐츠를 고른다.
-// 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 브라우저에 콘텐츠 편집기 주소(`?content=<id>&edit`)를 연다.
+// 셰이더 편집기와 배치 조정 앱을 이 명령 하나로 연다 (2026-12-14 사용자 요청 "하나로 합쳐줘", 전에는 `npm run layout`이 따로 있었다).
+// 콘텐츠를 주지 않고 터미널에서 돌리면 번호 메뉴(`menu.mjs`) 하나로 콘텐츠와 화면(셰이더 편집기·배치 앱)을 고른다.
+// 개발 서버를 띄우고(이미 떠 있으면 그대로 쓴다) 콘텐츠 편집기 주소(`?content=<id>&edit`)를 브라우저로,
+// `--layout`이나 메뉴에서 배치 앱을 고르면 `layout.html?content=<id>`를 앱 창(`layout.mjs`)으로 연다.
 //   - 원래 폴더에서(기본): 원래 폴더 서버(포트 25173). 값 파일을 저장하고 편집기의 "main에 반영"으로 바로 반영한다 (M22).
 //   - 작업 워크트리에서: 미리 보기 자리(포트 25180)를 받아 그 워크트리의 서버를 띄운다. 저장은 그 워크트리 파일에, 반영은 커밋 뒤 task:enqueue.
 //   - 원래 폴더에서 --topic <주제>: 코드도 같이 고칠 때. 워크트리 `feature/<주제>`를 만들거나(있으면 그대로) 그 워크트리에서 위와 같이.
@@ -13,7 +15,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TaskError, context, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
-import { askChoice, contentChoices } from './menu.mjs';
+import { layoutUrl, openAppWindow } from './layout.mjs';
+import { askChoice, contentChoices, readLayoutIds } from './menu.mjs';
 import { catchUpView, resumeSync } from './resume.mjs';
 import { SlotError, slotCommand } from './slot.mjs';
 
@@ -27,12 +30,13 @@ const fail = (message) => {
   throw new EditError(message);
 };
 
-/** 명령 인자: { id, topic, open }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지) */
+/** 명령 인자: { id, layout, topic, open }. 콘텐츠를 안 주면 id는 null (메뉴로 고르거나 메인 페이지). `layout`은 배치 앱으로 열기 */
 export function parseArgs(argv) {
-  const options = { id: null, topic: null, open: true };
+  const options = { id: null, layout: false, topic: null, open: true };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--no-open') options.open = false;
+    else if (arg === '--layout') options.layout = true;
     else if (arg === '--topic') options.topic = argv[++i] ?? fail('--topic 뒤에 주제를 씁니다 (예: --topic meadow-grass)');
     else if (arg.startsWith('--')) fail(`모르는 옵션: ${arg}`);
     else options.id = arg;
@@ -53,6 +57,12 @@ export function editQuery(contents, id) {
 }
 
 export const editUrl = (port, query) => `http://localhost:${port}/${query}`;
+
+/** 배치 앱에 올라간 콘텐츠인지 본다. 아니면 고를 수 있는 이름과 함께 멈춘다 */
+export function checkLayoutId(ids, id) {
+  if (!ids.includes(id)) fail(`배치 앱에 없는 콘텐츠: ${id}. 배치 앱으로 열 수 있는 이름: ${ids.join(', ')} (다른 콘텐츠는 --layout 없이 편집기로)`);
+  return id;
+}
 
 function readContents(root) {
   return JSON.parse(readFileSync(join(root, 'src/content/home/contents.json'), 'utf8')).contents;
@@ -137,25 +147,32 @@ async function plan(options, log) {
   };
 }
 
-/** 콘텐츠를 안 줬으면 번호 메뉴로 고른다 (터미널이 아니면 메인 페이지) */
-async function chooseMissing(options, kind, interactive) {
+/**
+ * 콘텐츠를 안 줬으면 번호 메뉴 하나로 콘텐츠와 화면을 고른다 (`--layout`이면 배치 앱 콘텐츠만).
+ * 터미널이 아니면 묻지 않고 메인 페이지 (`--layout`이 없으면 셰이더 편집기).
+ */
+async function chooseMissing(options, interactive) {
   if (options.id !== null) return;
-  const items = contentChoices(context(process.cwd()).top, kind).map((item) => ({ ...item, label: `${item.label}  (${item.id})` }));
-  options.id = interactive ? (await askChoice('어느 콘텐츠를 열까요?', items)).id : HOME_ID;
+  if (!interactive) {
+    options.id = HOME_ID;
+    return;
+  }
+  const items = contentChoices(context(process.cwd()).top, options.layout ? 'layout' : 'all').map((item) => ({ ...item, label: `${item.label}  (${item.id})` }));
+  const picked = await askChoice('무엇을 열까요?', items);
+  options.id = picked.id;
+  options.layout = picked.mode === 'layout';
 }
 
-/**
- * 편집기(또는 배치 앱)를 연다. `target`을 주면 주소와 여는 방법을 바꾼다 (배치 앱 `tools/dev/layout.mjs`).
- * `target.url(port, root, id)`: 열 주소, `target.open(url)`: 여는 방법, `target.label`: 알림에 쓸 이름
- */
-export async function editTask({ argv = [], log = console.log, target = null, interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
+/** 셰이더 편집기(브라우저) 또는 배치 앱(앱 창)을 연다 */
+export async function editTask({ argv = [], log = console.log, interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY) } = {}) {
   const options = parseArgs(argv);
-  await chooseMissing(options, target ? 'layout' : 'edit', interactive);
+  await chooseMissing(options, interactive);
+  if (options.layout) checkLayoutId(readLayoutIds(context(process.cwd()).top), options.id);
   const server = await plan(options, log);
-  const url = target ? target.url(server.port, server.root, options.id) : editUrl(server.port, editQuery(readContents(server.root), options.id));
+  const url = options.layout ? layoutUrl(server.port, options.id) : editUrl(server.port, editQuery(readContents(server.root), options.id));
   const open = () => {
-    log(`${target?.label ?? '편집기'} → ${url}`);
-    if (options.open) (target?.open ?? openBrowser)(url);
+    log(`${options.layout ? '배치 앱' : '편집기'} → ${url}`);
+    if (options.open) (options.layout ? (address) => openAppWindow(address, openBrowser) : openBrowser)(url);
   };
 
   if (await portInUse(server.port)) {

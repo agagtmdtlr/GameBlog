@@ -14,7 +14,7 @@ export interface LayoutModule {
 }
 
 /**
- * 이름(`npm run layout -- <이름>`, 주소 `?content=<이름>`) → 등록부. 이름은 콘텐츠 id(`LAYOUT_CONTENT`)와 같고,
+ * 이름(`npm run edit -- <이름> --layout`, 주소 `?content=<이름>`) → 등록부. 이름은 콘텐츠 id(`LAYOUT_CONTENT`)와 같고,
  * `lib/sceneObjects`의 `LAYOUT_APP_CONTENTS`와 같은 목록이어야 한다 (타입이 강제한다).
  */
 export const LAYOUT_CONTENTS: Readonly<Record<LayoutAppContent, () => Promise<LayoutModule>>> = {

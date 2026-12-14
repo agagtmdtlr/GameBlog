@@ -1,7 +1,7 @@
 // 편집 환경 원클릭 실행기: npm run launch (바탕화면·시작 메뉴 바로가기 `GameBlog 편집`이 이것을 부른다)
 // (docs/dev/environments.md "원클릭 실행")
 // 묻지 않고 메인 페이지의 셰이더 편집기를 바로 연다 (2026-12-12 사용자 요청 "질문 없이 바로").
-// 배치 앱은 편집기의 **배치 앱으로**, 다른 콘텐츠는 화면에서 옮겨 가 ⚙로 연다. `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠.
+// 배치 앱은 편집기의 **배치 앱으로**(또는 `npm run launch -- --layout`), 다른 콘텐츠는 화면에서 옮겨 가 ⚙로 연다. `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠.
 // 바로가기 창에서 돌기 때문에, 멈출 일이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않게 한다.
 // `--shortcut`: 바탕화면과 시작 메뉴에 바로가기를 만든다 (Windows만, 원래 폴더의 이 파일을 node로 부른다).
 import { execFileSync } from 'node:child_process';

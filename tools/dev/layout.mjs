@@ -1,17 +1,11 @@
-// 배치 조정 앱 한 줄 실행기: npm run layout -- [콘텐츠] [--topic <주제>] [--no-open]
-// 콘텐츠를 안 주면 편집기 실행기와 같은 번호 메뉴로 고른다 (`menu.mjs`).
-// (docs/tools/layoutApp.md)
-// 편집기 실행기(`edit.mjs`)와 같이 서버를 띄우고(원래 폴더면 원래 폴더 서버로 저장·반영, 작업 워크트리나 --topic이면 미리 보기 자리),
+// 배치 조정 앱 창 열기 (`npm run edit`이 배치 앱을 고르면 쓴다, docs/tools/layoutApp.md)
 // `layout.html?content=<콘텐츠>`를 주소창 없는 앱 창(Edge, 없으면 Chrome의 --app)으로 연다. 둘 다 없으면 기본 브라우저로 연다.
 // 앱 창은 저장소 밖 사용자 폴더의 따로 된 브라우저 프로필로 열어 평소 탭·확장과 섞이지 않고 창 크기를 기억한다.
+// 2026-12-14 사용자 요청("하나로 합쳐줘")으로 `npm run layout`을 없애고 실행은 `edit.mjs` 하나가 맡는다.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { TaskError } from '../git/task.mjs';
-import { EditError, editTask, openBrowser } from './edit.mjs';
-import { SlotError } from './slot.mjs';
 
 export const layoutUrl = (port, id) => `http://localhost:${port}/layout.html?content=${encodeURIComponent(id)}`;
 
@@ -36,24 +30,13 @@ export function appBrowser({ platform = process.platform, env = process.env, exi
 /** 앱 창 명령 인자 */
 export const appArgs = (url, profile) => [`--app=${url}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check'];
 
-function openAppWindow(url) {
+/** 앱 창으로 연다. Edge·Chrome이 없으면 `fallback(url)`(기본 브라우저) */
+export function openAppWindow(url, fallback) {
   const browser = appBrowser();
   if (!browser) {
     console.log('Edge·Chrome을 찾지 못해 기본 브라우저로 엽니다');
-    openBrowser(url);
+    fallback(url);
     return;
   }
   spawn(browser, appArgs(url, appProfile()), { stdio: 'ignore', detached: true }).unref();
-}
-
-export function layoutTask({ argv = [], log = console.log, interactive } = {}) {
-  return editTask({ argv, log, interactive, target: { label: '배치 앱', url: (port, _root, id) => layoutUrl(port, id), open: openAppWindow } });
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  layoutTask({ argv: process.argv.slice(2) }).catch((error) => {
-    const known = error instanceof EditError || error instanceof TaskError || error instanceof SlotError;
-    console.error(known ? error.message : (error.stack ?? error));
-    process.exitCode = 1;
-  });
 }

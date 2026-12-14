@@ -31,8 +31,8 @@
 
 ```bash
 npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
-npm run edit                    # 번호 메뉴로 콘텐츠·작업 자리를 골라 서버(25173)와 편집기를 한 번에
-npm run layout                  # 배치 조정 앱 창 (자리·메인 카메라, 자동 저장)
+npm run edit                    # 번호 메뉴 하나로 콘텐츠와 셰이더 편집기·배치 앱을 골라 서버(25173)와 함께 연다
+npm run edit -- --layout        # 배치 조정 앱 창 바로 (자리·메인 카메라, 자동 저장)
 npm run launch                  # 묻지 않고 메인 페이지 셰이더 편집기 열기 (launch:shortcut은 바탕화면·시작 메뉴 바로가기를 만든다)
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)

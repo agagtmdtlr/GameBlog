@@ -185,7 +185,7 @@ export function writeLayout(
 }
 
 /**
- * 배치 앱(`npm run layout`, `src/layout/contents.ts`)에 올라간 콘텐츠 id. 이 콘텐츠들의 배치는 앱에서만 고치고,
+ * 배치 앱(`npm run edit -- --layout`, `src/layout/contents.ts`)에 올라간 콘텐츠 id. 이 콘텐츠들의 배치는 앱에서만 고치고,
  * 실제 화면 편집기(`?edit`)는 재질만 바꾼다 (결정 L8, docs/tools/layoutApp.md). 앱에 콘텐츠를 올리면 여기에도 더한다.
  */
 export const LAYOUT_APP_CONTENTS = ['home'] as const;

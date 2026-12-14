@@ -10,12 +10,12 @@
 ## 쓰는 법
 
 ```powershell
-npm run layout                         # 원래 폴더: 원래 폴더 서버(25173)로, 저장 뒤 패널의 main에 반영 / 작업 워크트리 안: 미리 보기 자리(25180)로
-npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트리를 만들거나 찾아 그 서버로 (코드도 고칠 때)
+npm run edit -- --layout                        # 원래 폴더: 원래 폴더 서버(25173)로, 저장 뒤 패널의 main에 반영 / 작업 워크트리 안: 미리 보기 자리(25180)로
+npm run edit -- home --layout --topic desk      # 원래 폴더: feature/desk 워크트리를 만들거나 찾아 그 서버로 (코드도 고칠 때)
 ```
 
-- 콘텐츠 이름은 지금 `home`뿐이다. 안 주면 메뉴로 고른다 ([environments.md](../dev/environments.md) "고르기 메뉴"). `--no-open`은 주소만 알린다.
-- 서버는 `npm run edit`과 같은 실행기(`tools/dev/edit.mjs`의 `editTask`)가 띄우고 Ctrl+C로 끈다 ([editor.md](editor.md) "실행하기"). 이미 떠 있으면 그대로 쓰고, 띄우기 전에 최신 main을 받는다.
+- 셰이더 편집기와 같은 명령 `npm run edit`에 `--layout`을 붙이거나, 이름 없이 돌린 번호 메뉴에서 "배치 앱" 줄을 고른다 (2026-12-14 사용자 요청 "하나로 합쳐줘"로 `npm run layout`을 없앰). 콘텐츠 이름은 지금 `home`뿐이다. `--layout`에 다른 이름을 주면 열 수 있는 이름을 알리고 멈춘다 ([environments.md](../dev/environments.md) "고르기 메뉴"). `--no-open`은 주소만 알린다.
+- 서버는 `tools/dev/edit.mjs`의 `editTask`가 띄우고 Ctrl+C로 끈다 ([editor.md](editor.md) "실행하기"). 이미 떠 있으면 그대로 쓰고, 띄우기 전에 최신 main을 받는다.
 - 주소는 `layout.html?content=<이름>`. 주소창 없는 앱 창(Edge, 없으면 Chrome의 `--app`)으로 열고, 둘 다 없으면 기본 브라우저다. 앱 창은 저장소 밖 `~/.gameblog/layout-app` 프로필이라 평소 탭·확장과 섞이지 않고 창 크기를 기억한다.
 
 **화면**
@@ -47,7 +47,7 @@ npm run layout -- home --topic desk    # 원래 폴더: feature/desk 워크트�
 | `src/layout/graphics/cameraRig.ts` | 카메라 개체 모양 (몸체·절두체·겨누는 곳)과 경계 상자 |
 | `src/layout/frames.ts` | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) |
 | `src/layout/layout.css` | 화면 배치 |
-| `tools/dev/layout.mjs` | 실행기: 앱 창 브라우저 고르기(`appBrowser`), 인자(`appArgs`), 프로필(`appProfile`) |
+| `tools/dev/layout.mjs` | 앱 창 열기(`openAppWindow`): 브라우저 고르기(`appBrowser`), 인자(`appArgs`), 프로필(`appProfile`). 실행은 `edit.mjs`가 한다 |
 | `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면, 구도, 튜닝 따라가기 |
 | `src/content/home/handheld/graphics/deskScene.ts` | 책상 장면 (게임기 보기와 앱이 함께 쓴다) |
 

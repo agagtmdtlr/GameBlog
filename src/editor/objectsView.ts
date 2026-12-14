@@ -656,7 +656,7 @@ export class ObjectsView {
     if (!found && !this.placement && this.selected !== null && this.downHits.includes(this.selected)) {
       // 배치 앱에 올라간 콘텐츠: 끌어도 움직이지 않는 까닭을 알린다
       if (this.objects().find((o) => o.id === this.selected)?.placement) {
-        this.setStatus(this.openLayoutApp ? '자리는 배치 앱에서 옮깁니다. 오브젝트 탭 맨 위의 "배치 앱으로 열기"를 누릅니다.' : '자리는 배치 앱(npm run layout)에서 옮깁니다.', true);
+        this.setStatus(this.openLayoutApp ? '자리는 배치 앱에서 옮깁니다. 오브젝트 탭 맨 위의 "배치 앱으로 열기"를 누릅니다.' : '자리는 배치 앱(npm run edit -- --layout)에서 옮깁니다.', true);
       }
       return null;
     }

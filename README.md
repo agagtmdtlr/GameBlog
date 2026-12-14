@@ -53,7 +53,7 @@ flowchart LR
 | `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
 | `src/lib/` | 여러 콘텐츠가 골라 쓰는 모듈: 나는 카메라(`camera/`), 캐릭터 몸·걸음(`character/`), 텔레비전 모양(`tv/`), 수학(`math/`), 충돌(`physics/`), 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
 | `src/editor/` | 개발 전용 셰이더 편집기 (`npm run edit`, 배포본에 없음) |
-| `src/layout/` | 개발 전용 배치 조정 앱 (`npm run layout`, 배포본에 없음) |
+| `src/layout/` | 개발 전용 배치 조정 앱 (`npm run edit -- --layout`, 배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 분석 |
 
 **씬 더하기:** `src/content/<씬>/index.ts`에 `ContentDefinition`을 만들고, `src/content/index.ts`의 `CONTENT_LOADERS`에 더한 뒤, `src/content/home/contents.json`에 콘텐츠 항목(`"open": { "content": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/engine/architecture.md](docs/engine/architecture.md)와 [docs/content/home.md](docs/content/home.md)에 있습니다.
@@ -94,9 +94,9 @@ R2 업로드 키는 저장소 주인의 로컬 PC에서 저장소 밖에만 두�
 | 명령 | 고치는 것 | 저장 |
 |---|---|---|
 | `npm run edit` | 셰이더, 후처리, 재질 값 (콘텐츠 화면 옆 패널) | 저장 단추 → `tuning.json` |
-| `npm run layout` | 오브젝트 위치·회전·크기, 메인 카메라 구도 (따로 된 앱 창, 4:3 메인 페이지 틀·16:9·16:10 비율을 나란히 표시) | 0.5초 뒤 자동 → `layout.json` (저장 단추 대신 마지막 저장 시각 표시) |
+| `npm run edit -- --layout` | 오브젝트 위치·회전·크기, 메인 카메라 구도 (따로 된 앱 창, 4:3 메인 페이지 틀·16:9·16:10 비율을 나란히 표시) | 0.5초 뒤 자동 → `layout.json` (저장 단추 대신 마지막 저장 시각 표시) |
 
-- 이름 없이 실행하면 번호 메뉴로 열 콘텐츠를 고릅니다. `npm run edit -- meadow`처럼 이름을 주면 바로 엽니다.
+- 두 도구 모두 `npm run edit` 하나로 엽니다. 이름 없이 실행하면 번호 메뉴 하나에서 콘텐츠와 셰이더 편집기·배치 앱을 함께 고릅니다. `npm run edit -- meadow`처럼 이름을 주면 셰이더 편집기를, `--layout`을 붙이면 배치 앱을 바로 엽니다.
 - 원클릭: 한 번 `npm run launch:shortcut`을 실행하면 바탕화면과 시작 메뉴에 `GameBlog 편집` 바로가기가 생깁니다. 더블클릭하면 묻지 않고 메인 페이지 셰이더 편집기가 열리고, 배치 앱은 편집기의 **배치 앱으로** 단추로 오갑니다. 창을 닫으면 서버도 꺼집니다.
 - **값만 고칠 때:** 워크트리 없이 원래 폴더(`main`)의 서버에서 저장하고, 편집기 바닥의 **main에 반영**을 누릅니다. 랜딩 잠금 안에서 그 값 파일(`tuning.json`·`layout.json`)만 최신 `origin/main` 위에 커밋해 push하고, 원래 폴더의 작업 파일은 건드리지 않습니다. 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에서 고칩니다. 테스트와 빌드는 배포 워크플로가 돌립니다.
 - **코드도 같이 고칠 때:** `npm run edit -- meadow --topic <주제>`처럼 작업 워크트리의 서버로 열고, 저장된 파일을 다른 변경처럼 커밋해서 PR로 반영합니다(`npm run task:pr`).
