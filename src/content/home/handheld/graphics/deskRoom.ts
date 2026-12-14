@@ -1,7 +1,7 @@
 import { CanvasTexture, Color, CylinderGeometry, type Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { drawSunsetSky } from '../../sunsetSky';
 import { createDeskCurtain } from './deskCurtain';
-import { createDeskWindow } from './deskWindow';
+import { createDeskWindow, type DeskWindow } from './deskWindow';
 import { createOutsideView } from './outsideView';
 import { DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
 import { ROOM, WINDOW, flushWindowMask } from './windowLight';
@@ -36,6 +36,8 @@ const CEILING: Rgb = [226, 222, 212];
 
 export interface DeskRoom {
   readonly group: Group;
+  /** 미닫이 창 (끌어 여닫는다, `deskWindow.ts`) */
+  readonly window: DeskWindow;
   /** 커튼·창밖 나뭇가지가 바람에 흔들린다 (초). 부르지 않으면 멈춰 있다 */
   update(seconds: number): void;
 }
@@ -67,7 +69,8 @@ export function createDeskRoom(): DeskRoom {
   room.box([outside, left], [y1, back], [z0, z1], wall, 0, 8);
 
   // 미닫이 창: 홈 있는 창틀, 창짝 두 개와 유리, 잠금쇠, 몰딩, 창턱 (`deskWindow.ts`)
-  room.group.add(createDeskWindow({ boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill }));
+  const deskWindow = createDeskWindow({ boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
+  room.group.add(deskWindow.group);
 
   // 커튼 봉과 자락
   const hang = WINDOW.curtain;
@@ -97,6 +100,7 @@ export function createDeskRoom(): DeskRoom {
   room.group.traverse((mesh) => (mesh.castShadow = false));
   return {
     group: room.group,
+    window: deskWindow,
     update(seconds) {
       profiler.time('branch', () => view.update(seconds));
       // 커튼 그늘을 다시 그리면 잎 그늘도 함께 합쳐지고, 아니면 잎 그늘만 합친다

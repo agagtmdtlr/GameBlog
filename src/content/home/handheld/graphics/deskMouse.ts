@@ -8,9 +8,12 @@ import {
   LatheGeometry,
   LinearFilter,
   LinearMipmapLinearFilter,
+  Matrix4,
   Mesh,
   NoColorSpace,
+  Plane,
   RGBAFormat,
+  Ray,
   SRGBColorSpace,
   TubeGeometry,
   Vector2,
@@ -18,7 +21,6 @@ import {
   type ShaderMaterial,
   type Texture,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -105,7 +107,45 @@ export const MOUSE = {
   grimeSize: [48, 80] as const,
   /** 방 빛(환경 맵)을 더 받는 배율 (키보드의 `roomBoost`와 같은 꾀: 노을 그늘에 묻히지 않게) */
   roomBoost: 1.9,
+  /**
+   * 끌어 옮기기 (2026-12-14 사용자 요청: 마우스를 잡고 끌면 일정 범위 안에서 움직인다): 놓인 자리에서 마우스 제 좌표로 왼쪽(−x)·오른쪽·앞(−y, 손바닥 쪽)·뒤로
+   * 갈 수 있는 거리. 네 사분면을 반지름이 다른 타원 조각으로 이어 모서리를 깎는다 (`clampSlide`). 왼쪽은 키보드, 오른쪽은 물컵, 앞은 포스트잇,
+   * 뒤는 본체에 닿지 않게 잡았다 (테스트 "끌어 옮기는 범위"). 약 8cm · 2cm · 2cm · 4.5cm다
+   */
+  slide: { left: 0.9, right: 0.25, front: 0.25, back: 0.5 },
+  /**
+   * 끌 때 선: 선의 점마다 마우스를 따라가는 몫 (`cablePoints`의 점과 같은 차례). 꼭지 쪽 점은 마우스와 함께 가고, 책상 뒤로 가는 끝은 제자리에 남아
+   * 그 사이가 늘어나거나 처진다
+   */
+  cableFollow: [1, 1, 1, 1, 0.65, 0.4, 0.2, 0.05, 0, 0, 0],
 } as const;
+
+/**
+ * 끌어 옮긴 자리 (마우스 제 좌표, 놓인 자리에서 비킨 거리)를 범위 안으로 자른다: 사분면마다 반지름이 다른 타원 안이면 그대로, 밖이면 같은 방향의 테두리로
+ */
+export function clampSlide(x: number, y: number): [number, number] {
+  const { left, right, front, back } = MOUSE.slide;
+  const rx = x < 0 ? left : right;
+  const ry = y < 0 ? front : back;
+  const r = Math.hypot(x / rx, y / ry);
+  return r <= 1 ? [x, y] : [x / r, y / r];
+}
+
+/**
+ * 끌어 옮긴 자리를 왼쪽 모니터 포인터 자리(−1~1 네모, x 오른쪽, y 앞 = 화면 위)로 (2026-12-14 사용자 요청: 책상 마우스로 모니터 속 포인터를 움직인다).
+ * 사분면마다 범위 타원의 반지름으로 나눠 단위 원에 놓고, 원을 네모로 펴서 (같은 방향으로 늘린다) 범위 테두리가 화면 가장자리에 닿게 한다.
+ * 놓인 자리(0, 0)는 화면 가운데다
+ */
+export function slideToScreen(x: number, y: number): [number, number] {
+  const [cx, cy] = clampSlide(x, y);
+  const { left, right, front, back } = MOUSE.slide;
+  const u = cx / (cx < 0 ? left : right);
+  const v = cy / (cy < 0 ? front : back);
+  const big = Math.max(Math.abs(u), Math.abs(v));
+  if (big < 1e-9) return [0, 0];
+  const k = Math.min(1, Math.hypot(u, v)) / big;
+  return [Math.max(-1, Math.min(1, u * k)), Math.max(-1, Math.min(1, v * k))];
+}
 
 /** 길이 자리 y에서의 반너비: 손바닥 쪽이 조금 넓고 쥐는 자리에서 허리가 들어간다 */
 export function halfWidthAt(y: number): number {
@@ -470,13 +510,14 @@ function material(color: number, roughness: number = MOUSE.roughness, surface?: 
 
 /**
  * 선이 지나는 점들: 버튼 쪽 끝 가운데의 고무 꼭지에서 곧게 나와 책상에 내려앉고, 곧 오른쪽(+x)으로 꺾여 꼬불꼬불 책상 뒤로 간다.
- * 메인 페이지에서는 마우스 바로 뒤에 오른쪽 스피커가 서 있어(`layout.json`의 `speakerRight`) 그 앞을 지나 오른쪽으로 돌아간다
+ * 메인 페이지에서는 마우스 바로 뒤에 오른쪽 스피커가 서 있어(`layout.json`의 `speakerRight`) 그 앞을 지나 오른쪽으로 돌아간다.
+ * 마우스를 끌어 (x, y)만큼 옮겼으면 점마다 `cableFollow` 몫만큼 따라간다 (끝은 제자리)
  */
-export function cablePoints(): Vector3[] {
+export function cablePoints(x = 0, y = 0): Vector3[] {
   const tip = MOUSE.halfLength;
   const z = MOUSE.cable.exitHeight;
   const out = MOUSE.cable.boot.length;
-  return [
+  const points = [
     new Vector3(0, tip - 0.03, z),
     new Vector3(0, tip + out - 0.03, z - 0.002),
     new Vector3(0.012, tip + out + 0.04, z - 0.025),
@@ -489,19 +530,28 @@ export function cablePoints(): Vector3[] {
     new Vector3(1.2, tip + 1.9, 0.02),
     new Vector3(1.05, tip + 2.6, 0.02),
   ];
+  points.forEach((p, i) => {
+    const follow = MOUSE.cableFollow[i] ?? 0;
+    p.x += x * follow;
+    p.y += y * follow;
+  });
+  return points;
 }
 
-/** 선과 고무 꼭지를 한 메시로: 꼭지는 몸체 안에서 시작해 +y로 곧게 나온다 */
-function cableGeometry(): BufferGeometry {
-  const { radius, exitHeight } = MOUSE.cable;
-  const tube = new TubeGeometry(new CatmullRomCurve3(cablePoints()), 96, radius, 10);
+/** 선 관 (꼭지 없이): 마우스를 끌면 같은 크기로 다시 만들어 정점만 옮겨 담는다 */
+function cableTube(x = 0, y = 0): TubeGeometry {
+  return new TubeGeometry(new CatmullRomCurve3(cablePoints(x, y)), 96, MOUSE.cable.radius, 10);
+}
+
+/** 고무 꼭지: 몸체 안에서 시작해 +y로 곧게 나온다. 마우스 몸체와 함께 움직인다 */
+function bootGeometry(): BufferGeometry {
   // LatheGeometry는 y축을 돈다: 반지름 윤곽 [축 자리, 반지름]을 [반지름, 축 자리]로 넘긴다
   const lathe = new LatheGeometry(
     bootProfile().map(([a, r]) => new Vector2(r, a)),
     14,
   );
-  lathe.translate(0, MOUSE.halfLength - 0.03, exitHeight);
-  return mergeGeometries([tube, lathe])!;
+  lathe.translate(0, MOUSE.halfLength - 0.03, MOUSE.cable.exitHeight);
+  return lathe;
 }
 
 /** 책상 위 볼 마우스와 누를 수 있는 버튼 둘 */
@@ -509,8 +559,18 @@ export interface DeskMouse {
   readonly group: Group;
   /** 누를 수 있는 버튼 메시 (레이캐스트 대상) */
   readonly buttons: readonly Mesh[];
+  /** 잡아 끌 수 있는 메시: 몸체·바닥 판·버튼·꼭지 (레이캐스트 대상, 버튼 포함) */
+  readonly grabbables: readonly Mesh[];
   /** 버튼을 누르고 있는지 정한다. 움직임은 `update`가 따라간다 */
   hold(button: Mesh, held: boolean): void;
+  /** 잡기: 포인터가 마우스에 닿은 자리(월드)를 기억한다. 끄는 동안 그 높이의 책상과 나란한 면 위로 움직인다 */
+  grab(point: Vector3): void;
+  /** 끌기: 잡은 자리에서 광선(월드)이 옮겨 간 만큼 마우스를 옮긴다 (범위 안으로 자른다). 자리가 바뀌었으면 true */
+  drag(ray: Ray): boolean;
+  /** 놓기: 지금 자리에 그대로 둔다 */
+  drop(): void;
+  /** 놓인 자리에서 끌어 옮긴 거리 (마우스 제 좌표 x, y) */
+  readonly slide: Readonly<Vector2>;
   /** 버튼 움직임을 한 프레임 나아간다. 아직 움직이는 중이면 true */
   update(dt: number): boolean;
   /** 재질 슬롯: 몸체와 버튼이 함께 쓴다 */
@@ -522,15 +582,19 @@ export function createDeskMouse(): DeskMouse {
   const { colors } = MOUSE;
   const group = new Group();
   group.name = 'mouse';
+  // 끌어 옮기는 몸: 몸체·바닥 판·버튼·꼭지. 놓인 자리(`group`, 배치 파일·편집기가 옮긴다) 안에서 마우스 제 좌표 x·y로만 움직인다
+  const body = new Group();
+  body.name = 'mouse:slide';
+  group.add(body);
 
   const grime = grimeTextures();
   const bodyMaterial = material(colors.body, MOUSE.roughness, SURFACE_KINDS.plastic, grime);
-  const body = new Mesh(bodyGeometry(), bodyMaterial);
-  body.castShadow = true;
-  group.add(body);
+  const shell = new Mesh(bodyGeometry(), bodyMaterial);
+  shell.castShadow = true;
+  body.add(shell);
 
   const base = new Mesh(baseGeometry(), material(colors.base, 0.7));
-  group.add(base);
+  body.add(base);
 
   const buttonMaterial = material(colors.button, 0.45, SURFACE_KINDS.plastic, grime);
   const buttons = ([-1, 1] as const).map((side) => {
@@ -543,13 +607,39 @@ export function createDeskMouse(): DeskMouse {
     hinge.position.set(0, start, surfaceHeight(0, start));
     button.position.copy(hinge.position).negate();
     hinge.add(button);
-    group.add(hinge);
+    body.add(hinge);
     return button;
   });
 
-  const cable = new Mesh(cableGeometry(), material(colors.cable, 0.6));
+  // 선: 꼭지는 몸체와 함께 움직이고, 관은 놓인 자리에 남아 끌 때마다 정점을 다시 만든다 (`cableFollow`). 둘은 같은 재질이라 멈추면 함께 묶인다
+  const cableMaterial = material(colors.cable, 0.6);
+  const boot = new Mesh(bootGeometry(), cableMaterial);
+  boot.castShadow = true;
+  body.add(boot);
+  const cable = new Mesh(cableTube(), cableMaterial);
   cable.castShadow = true;
   group.add(cable);
+  const reshapeCable = (x: number, y: number) => {
+    const next = cableTube(x, y);
+    for (const name of ['position', 'normal'] as const) {
+      const into = cable.geometry.getAttribute(name);
+      (into.array as Float32Array).set(next.getAttribute(name).array as Float32Array);
+      into.needsUpdate = true;
+    }
+    cable.geometry.boundingSphere = next.boundingSphere ?? (next.computeBoundingSphere(), next.boundingSphere);
+    cable.geometry.boundingBox = null;
+    next.dispose();
+  };
+
+  // 끌기: 잡은 자리를 마우스 놓인 자리(`group`) 좌표로 두고, 그 높이의 면(z = 잡은 높이)과 광선이 만나는 곳까지 옮긴다
+  const slide = new Vector2();
+  const grabAt = new Vector3();
+  const grabSlide = new Vector2();
+  const toLocal = new Matrix4();
+  const localRay = new Ray();
+  const plane = new Plane(new Vector3(0, 0, 1), 0);
+  const hit = new Vector3();
+  let grabbing = false;
 
   const held = new Set<Mesh>();
   const { travel, downSpeed, upSpeed } = MOUSE.press;
@@ -558,10 +648,34 @@ export function createDeskMouse(): DeskMouse {
   return {
     group,
     buttons,
+    grabbables: [shell, base, ...buttons, boot],
+    slide,
     slots: { mouseBody: deskSlot('mouseBody', bodyMaterial, buttonMaterial) },
     hold(button, isHeld) {
       if (isHeld) held.add(button);
       else held.delete(button);
+    },
+    grab(point) {
+      group.updateWorldMatrix(true, false);
+      grabAt.copy(point).applyMatrix4(toLocal.copy(group.matrixWorld).invert());
+      grabSlide.copy(slide);
+      plane.constant = -grabAt.z;
+      grabbing = true;
+    },
+    drag(ray) {
+      if (!grabbing) return false;
+      group.updateWorldMatrix(true, false);
+      localRay.copy(ray).applyMatrix4(toLocal.copy(group.matrixWorld).invert());
+      if (!localRay.intersectPlane(plane, hit)) return false;
+      const [x, y] = clampSlide(grabSlide.x + hit.x - grabAt.x, grabSlide.y + hit.y - grabAt.y);
+      if (x === slide.x && y === slide.y) return false;
+      slide.set(x, y);
+      body.position.set(x, y, 0);
+      reshapeCable(x, y);
+      return true;
+    },
+    drop() {
+      grabbing = false;
     },
     update(dt) {
       let moving = false;

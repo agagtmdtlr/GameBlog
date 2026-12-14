@@ -192,6 +192,116 @@ describe('책상 위 볼 마우스', () => {
     expect(outlineRadius(0, first.y + boot.length)).toBeGreaterThan(1);
   });
 
+  it('끌어 옮긴 자리는 사분면마다 다른 타원 범위 안으로 잘린다', async () => {
+    const { MOUSE, clampSlide } = await import('./graphics/deskMouse');
+    const { left, right, front, back } = MOUSE.slide;
+    expect(clampSlide(0.1, -0.05)).toEqual([0.1, -0.05]);
+    expect(clampSlide(-5, 0)[0]).toBeCloseTo(-left, 6);
+    expect(clampSlide(5, 0)[0]).toBeCloseTo(right, 6);
+    expect(clampSlide(0, -5)[1]).toBeCloseTo(-front, 6);
+    expect(clampSlide(0, 5)[1]).toBeCloseTo(back, 6);
+    const [x, y] = clampSlide(3, 3);
+    expect(Math.hypot(x / right, y / back)).toBeCloseTo(1, 6);
+    expect(Math.atan2(y, x)).toBeCloseTo(Math.PI / 4, 6);
+  });
+
+  it('끌 때 선은 꼭지 쪽이 마우스를 따라가고 책상 뒤 끝은 제자리다', async () => {
+    const { MOUSE, cablePoints, clampSlide, outlineRadius } = await import('./graphics/deskMouse');
+    const rest = cablePoints();
+    const moved = cablePoints(-0.5, 0.3);
+    expect(MOUSE.cableFollow).toHaveLength(rest.length);
+    expect(moved[0].x - rest[0].x).toBeCloseTo(-0.5, 6);
+    expect(moved[3].y - rest[3].y).toBeCloseTo(0.3, 6);
+    expect(moved[moved.length - 1].distanceTo(rest[rest.length - 1])).toBe(0);
+    for (let i = 1; i < MOUSE.cableFollow.length; i++) expect(MOUSE.cableFollow[i]).toBeLessThanOrEqual(MOUSE.cableFollow[i - 1]);
+    // 어디까지 끌어도 꼭지 밖의 선이 마우스 몸체 밑으로 들어가지 않는다
+    const { CatmullRomCurve3 } = await import('three');
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      const [sx, sy] = clampSlide(Math.cos(a) * 9, Math.sin(a) * 9);
+      const curve = new CatmullRomCurve3(cablePoints(sx, sy));
+      for (const p of curve.getSpacedPoints(200)) {
+        if (p.y - sy < MOUSE.halfLength + MOUSE.cable.boot.length) continue;
+        expect(outlineRadius(p.x - sx, p.y - sy), `slide ${sx.toFixed(2)} ${sy.toFixed(2)} at ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).toBeGreaterThan(1.02);
+      }
+    }
+  });
+
+  it('끌어 옮기는 범위: 어디까지 끌어도 키보드·물컵·포스트잇·명함꽂이·본체에 닿지 않고 장패드 위다', async () => {
+    const { MOUSE, clampSlide, outlinePoint, outlineRadius } = await import('./graphics/deskMouse');
+    const { keyboardSize } = await import('./graphics/deskKeyboard');
+    const { GLASS } = await import('./graphics/deskGlass');
+    const { stickyPadLayers } = await import('./graphics/deskStickyPads');
+    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
+    const { COMPUTER } = await import('./graphics/deskComputer');
+    const { DESK_MAT } = await import('./graphics/deskMat');
+    const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+    /** 소품 제 좌표 → 책상 판 좌표 */
+    const toDesk = (id: string, x: number, y: number) => {
+      const [ox, oy, turn, scale] = spotOf(id);
+      return { x: ox + (Math.cos(turn) * x - Math.sin(turn) * y) * scale, y: oy + (Math.sin(turn) * x + Math.cos(turn) * y) * scale };
+    };
+    /** 책상 판 좌표 → 소품 제 좌표 (크기를 뺀다) */
+    const toLocal = (id: string, x: number, y: number) => {
+      const [ox, oy, turn, scale] = spotOf(id);
+      const dx = (x - ox) / scale;
+      const dy = (y - oy) / scale;
+      return { x: Math.cos(turn) * dx + Math.sin(turn) * dy, y: -Math.sin(turn) * dx + Math.cos(turn) * dy };
+    };
+    const inPolygon = (p: { x: number; y: number }, poly: { x: number; y: number }[]) => {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i];
+        const b = poly[j];
+        if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      }
+      return inside;
+    };
+    const margin = 0.03;
+    const keyboard = keyboardSize();
+    // 다른 소품의 바닥 둘레 (책상 판 좌표)
+    const grow = (corners: { x: number; y: number }[]) => {
+      const cx = corners.reduce((sum, p) => sum + p.x, 0) / corners.length;
+      const cy = corners.reduce((sum, p) => sum + p.y, 0) / corners.length;
+      return corners.map((p) => {
+        const d = Math.hypot(p.x - cx, p.y - cy);
+        return { x: p.x + ((p.x - cx) / d) * margin, y: p.y + ((p.y - cy) / d) * margin };
+      });
+    };
+    const others: [string, { x: number; y: number }[]][] = [
+      ['keyboard', grow([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([u, v]) => toDesk('keyboard', (u * keyboard.width) / 2, v * keyboard.depth)))],
+      ['computer', grow([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([u, v]) => toDesk('computer', (u * COMPUTER.width) / 2, v * COMPUTER.depth)))],
+      ['businessCard', grow(businessCardFootprint().map((p) => toDesk('businessCard', p.x, p.y)))],
+      ...stickyPadLayers().map((layer, i): [string, { x: number; y: number }[]] => [`stickyPads ${i}`, grow(layer.corners.map((p) => toDesk('stickyPads', p.x, p.y)))]),
+    ];
+    const [gx, gy, , gscale] = spotOf('glass');
+    const glassRadius = GLASS.topRadius * gscale + margin;
+    for (let k = 0; k < 48; k++) {
+      const a = (k / 48) * Math.PI * 2;
+      const [sx, sy] = clampSlide(Math.cos(a) * 9, Math.sin(a) * 9);
+      const outline: { x: number; y: number }[] = [];
+      for (let j = 0; j < 48; j++) {
+        const [x, y] = outlinePoint((j / 48) * Math.PI * 2, 1);
+        outline.push(toDesk('mouse', x + sx, y + sy));
+      }
+      const where = `slide ${sx.toFixed(2)} ${sy.toFixed(2)}`;
+      for (const p of outline) {
+        expect(Math.hypot(p.x - gx, p.y - gy), `glass ${where}`).toBeGreaterThan(glassRadius);
+        for (const [name, poly] of others) expect(inPolygon(p, poly), `${name} ${where}`).toBe(false);
+        // 장패드 위에 남는다
+        const m = toLocal('deskMat', p.x, p.y);
+        expect(Math.abs(m.x) < DESK_MAT.width / 2 && Math.abs(m.y) < DESK_MAT.depth / 2, `mat ${where}`).toBe(true);
+      }
+      // 다른 소품 귀퉁이가 마우스 윤곽 안으로 들어오지도 않는다
+      for (const [name, poly] of others)
+        for (const p of poly) {
+          const m = toLocal('mouse', p.x, p.y);
+          expect(outlineRadius(m.x - sx, m.y - sy), `${name} corner ${where}`).toBeGreaterThan(1);
+        }
+    }
+    expect(MOUSE.slide.left).toBeGreaterThan(MOUSE.slide.right);
+  });
+
   it('손때는 손바닥·손가락 끝·쥐는 허리에만 있고, 그 자리는 누렇고 반들거린다', async () => {
     const { MOUSE, grimeAt, grimePixels, halfWidthAt } = await import('./graphics/deskMouse');
     const { palm, fingers, grip } = MOUSE.grime;
@@ -933,6 +1043,9 @@ describe('책상 밑 바닥 선풍기', () => {
     expect(fanSpeedStep(0, false, 1 / 30)).toBe(0);
     // 시간이 안 지나면 그대로다 (한 프레임에 여러 번 불려도 같다)
     expect(fanSpeedStep(0.7, true, 0)).toBeCloseTo(0.7, 10);
+    // 바람 소리가 부푸는 날개 수는 실제 날개 수다
+    const { FAN_SPIN } = await import('./fanSpin');
+    expect(FAN_SPIN.blades).toBe(FAN.blades.count);
   });
 });
 
@@ -1653,6 +1766,76 @@ describe('왼쪽 모니터 로파이 반복 그림', () => {
     }
     // 장마다 떨어진다 (같은 장이 두 번 이어지지 않는다)
     expect(dropPositions(1)).not.toEqual(first);
+  });
+
+  it('포인터: 책상 마우스를 끈 범위 테두리가 화면 가장자리에 닿고, 놓인 자리는 가운데다', async () => {
+    const { MOUSE, slideToScreen } = await import('./graphics/deskMouse');
+    const { left, right, front, back } = MOUSE.slide;
+    expect(slideToScreen(0, 0)).toEqual([0, 0]);
+    expect(slideToScreen(-left, 0)[0]).toBeCloseTo(-1, 6);
+    expect(slideToScreen(right, 0)[0]).toBeCloseTo(1, 6);
+    // 앞(손바닥 쪽)으로 당기면 포인터가 내려가고, 뒤로 밀면 올라간다
+    expect(slideToScreen(0, -front)[1]).toBeCloseTo(-1, 6);
+    expect(slideToScreen(0, back)[1]).toBeCloseTo(1, 6);
+    // 범위 밖으로 끌어도 −1~1 안이고, 대각선 테두리는 화면 모서리다
+    for (let a = 0; a < Math.PI * 2; a += 0.1) {
+      const [u, v] = slideToScreen(Math.cos(a) * 9, Math.sin(a) * 9);
+      expect(Math.max(Math.abs(u), Math.abs(v))).toBeCloseTo(1, 6);
+    }
+    const [u, v] = slideToScreen(-left * 5, back * 5);
+    expect(u).toBeCloseTo(-1, 6);
+    expect(v).toBeCloseTo(1, 6);
+  });
+
+  it('머그: 포인터로 집어 옮기고, 공중에서 놓으면 중력으로 떨어져 창턱이나 방 바닥에 내려앉는다', async () => {
+    const { LOFI, LOFI_PLAY, createLofiPlay, mugLanding } = await import('./graphics/lofiLoop');
+    const { sill } = LOFI.window;
+    const play = createLofiPlay();
+    expect(play.mug.y).toBe(sill);
+    // 머그 밖에서 누르면 집지 않는다
+    expect(play.press(true)).toBe(false);
+    play.press(false);
+    // 머그 몸통 가운데를 집어 위로 들어 올린다
+    play.point(play.mug.x + 4, play.mug.y - 4);
+    expect(play.press(true)).toBe(true);
+    expect(play.held).toBe(true);
+    play.point(play.pointer.x - 20, play.pointer.y - 40);
+    expect(play.mug.y).toBeCloseTo(sill - 40, 6);
+    // 창턱 위 공중에서 놓으면 창턱까지 떨어진다
+    play.press(false);
+    expect(play.falling).toBe(true);
+    let t = 0;
+    let lowest = 0;
+    while (play.falling && t < 5) {
+      play.step(1 / 60);
+      lowest = Math.max(lowest, play.mug.y);
+      t += 1 / 60;
+    }
+    expect(play.falling).toBe(false);
+    expect(play.mug.y).toBe(sill);
+    expect(lowest).toBeLessThanOrEqual(sill);
+    // 창턱 아래로 끌어 놓으면 방 바닥까지 떨어진다 (움직임 줄이기면 바로)
+    play.point(play.mug.x + 4, play.mug.y - 4);
+    play.press(true);
+    play.point(play.pointer.x, sill + 12);
+    expect(mugLanding(play.mug.x, play.mug.y)).toBe(LOFI_PLAY.floor);
+    play.press(false);
+    expect(play.step(0.016, true)).toBe(true);
+    expect(play.mug.y).toBe(LOFI_PLAY.floor);
+    expect(play.falling).toBe(false);
+    // 바닥에 놓인 머그는 다시 집을 수 있고, 끄는 동안 화면 밖으로 나가지 않는다
+    play.point(play.mug.x + 4, play.mug.y - 4);
+    expect(play.press(true)).toBe(true);
+    play.point(-50, -50);
+    const [width] = LOFI.size;
+    expect(play.mug.x).toBeGreaterThanOrEqual(0);
+    expect(play.mug.y).toBeGreaterThan(LOFI_PLAY.mug.height);
+    play.point(500, 500);
+    expect(play.mug.x + LOFI_PLAY.mug.reach).toBeLessThanOrEqual(width);
+    expect(play.mug.y).toBeLessThanOrEqual(LOFI_PLAY.floor);
+    // 방 바닥은 캔버스 안, 창턱 아래다
+    expect(LOFI_PLAY.floor).toBeGreaterThan(sill + 9);
+    expect(LOFI_PLAY.floor).toBeLessThan(LOFI.size[1]);
   });
 });
 

@@ -10,7 +10,7 @@ import { type Cloth, type WindField, bindCloth, createCloth, flutter, gust as wi
 import { weaveField, weaveNormalMap, weaveTexture } from './curtainWeave';
 import { HOME_TUNING } from '../tuning';
 import { profiler } from '../../../../lib/profiler';
-import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpening, type CurtainShadow } from './windowLight';
+import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpenAmount, windowOpening, type CurtainShadow } from './windowLight';
 
 /**
  * 창가 커튼 (2026-12-13 사용자 요청: 부드러운 면 소재로). 봉에 걸린 자락 두 장이 고르지 않은 둥근 주름으로 늘어지고,
@@ -48,9 +48,9 @@ export const CURTAIN = {
   /**
    * 바람 (2026-12-13 사용자 요청: 바람에 휘날리게, 공용 천 시뮬레이션 `lib/cloth`).
    * 창으로 드는 바람의 빠르기 (판 좌표/s, 약 1.1m/s), 가장 잔잔할 때 남는 몫, 옆으로 쏠리는 몫, 자리·때마다 들쭉날쭉한 몫,
-   * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
+   * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫, 창을 다 닫았을 때 그 몫에 남는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
    */
-  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35 },
+  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35, closed: 0.1 },
   gatheredSway: 0.45,
   /**
    * 시뮬레이션 격자: 점 사이 (월드, 약 6cm), 방 쪽으로 나갈 수 있는 끝 (봉 아래 걸린 자리에서 월드, 약 14cm: 옆 의자 등받이에 닿지 않게),
@@ -168,22 +168,22 @@ function linear(hex: number): [number, number, number] {
   return [c.r, c.g, c.b];
 }
 
-/** 바람이 드는 트인 자리 (2026-12-13 사용자 요청: 창을 열어 두어 커튼이 그 바람에 날린다) */
-const OPENING = windowOpening();
-
 /** 바람의 세기 0 ~ 1: 느린 두 물결을 겹쳐 세졌다 잦아든다 */
 export function gust(seconds: number): number {
   return windGust(seconds, CURTAIN.wind.gustSpeed);
 }
 
 /**
- * 창으로 드는 바람 (판 좌표/s). 방 쪽(+x)으로 불고 옆으로 조금 쏠리며, 열린 창의 트인 자리(`windowOpening`, 창 앞 절반) 앞에서 세고
- * 닫힌 유리·벽 앞에서 약하다.
+ * 창으로 드는 바람 (판 좌표/s). 방 쪽(+x)으로 불고 옆으로 조금 쏠리며, 열린 창의 트인 자리(`windowOpening`, 끝까지 열면 창 앞 절반) 앞에서 세고
+ * 닫힌 유리·벽 앞에서 약하다. 창을 닫아 가면 트인 자리가 좁아지고, 다 닫으면 남는 바람(`outside`)도 `closed` 몫으로 준다
+ * (2026-12-14 끌어 여닫기: 닫으면 커튼이 가라앉고 커튼 그늘을 다시 그리지 않는다).
  * 세기는 `gust`로 세졌다 잦아들고, 천을 타고 오르는 물결 두 개로 자리마다 들쭉날쭉하다 (천이 펄럭인다).
  */
 export function windAt(y: number, z: number, seconds: number, seed: number, scale: number, out: [number, number, number]): void {
-  const { speed, calm, across, turbulence, outside } = CURTAIN.wind;
-  const inside = OPENING.y[1] <= OPENING.y[0] ? 0 : smooth(OPENING.y[0] - 1.5, OPENING.y[0], y) * (1 - smooth(OPENING.y[1], OPENING.y[1] + 1.5, y)) * smooth(OPENING.z[0] - 1.5, OPENING.z[0], z) * (1 - smooth(OPENING.z[1], OPENING.z[1] + 1.5, z));
+  const { speed, calm, across, turbulence, outside: through, closed } = CURTAIN.wind;
+  const open = windowOpening();
+  const outside = through * (closed + (1 - closed) * smooth(0, 0.2, windowOpenAmount()));
+  const inside = open.y[1] <= open.y[0] ? 0 : smooth(open.y[0] - 1.5, open.y[0], y) * (1 - smooth(open.y[1], open.y[1] + 1.5, y)) * smooth(open.z[0] - 1.5, open.z[0], z) * (1 - smooth(open.z[1], open.z[1] + 1.5, z));
   const v = speed * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter(z, y, seconds, seed, turbulence);
   out[0] = v;
   out[1] = v * across * Math.sin(0.23 * seconds + seed);

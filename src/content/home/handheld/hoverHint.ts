@@ -11,11 +11,13 @@ export type HintTarget =
   | { readonly kind: 'handheld'; readonly control: HandheldControl }
   | { readonly kind: 'monitor'; readonly control: HandheldControl; readonly side: boolean }
   | { readonly kind: 'key' }
-  | { readonly kind: 'mouse' }
+  | { readonly kind: 'mouse'; readonly button: boolean }
   | { readonly kind: 'speaker' }
   | { readonly kind: 'robot' }
   | { readonly kind: 'fan' }
-  | { readonly kind: 'chair' };
+  | { readonly kind: 'chair' }
+  /** 미닫이 창 (끌어 여닫는다). `open`: 반 넘게 열려 있는지 */
+  | { readonly kind: 'window'; readonly open: boolean };
 
 export interface Hint {
   /** 큰 줄: 누르면 일어나는 일 */
@@ -50,11 +52,13 @@ export function hintFor(target: HintTarget, musicOn: boolean, fanOn = true): Hin
     // 의자는 끌어서 돌린다 (2026-12-14, `chairSwivel.ts`)
     case 'chair':
       return { text: 'drag to spin the chair' };
-    // 키보드·마우스는 눌리는 모양만 있고 하는 일은 없다
+    case 'window':
+      return { text: target.open ? 'drag to close the window' : 'drag to open the window' };
+    // 키보드 키는 눌리는 모양만 있다. 마우스를 끌면 왼쪽 모니터 속 포인터가 움직이고, 버튼을 누른 채 끌면 화면 속 머그를 집어 옮긴다 (2026-12-14)
     case 'key':
       return { text: 'click to press a key' };
     case 'mouse':
-      return { text: 'click the mouse button' };
+      return target.button ? { text: 'click the mouse button', sub: 'hold and drag to grab the mug' } : { text: 'drag to move the pointer' };
     case 'monitor':
       if (target.control === 'screen') return target.side ? { text: 'click for the next one', sub: BROWSE } : { text: 'click to open', sub: BROWSE };
       return BUTTON_HINTS[target.control];
@@ -123,6 +127,8 @@ export const sameTarget = (a: HintTarget | null, b: HintTarget | null): boolean 
   if (a.kind !== b.kind) return false;
   if (a.kind === 'monitor' && b.kind === 'monitor') return a.control === b.control && a.side === b.side;
   if (a.kind === 'handheld' && b.kind === 'handheld') return a.control === b.control;
+  if (a.kind === 'mouse' && b.kind === 'mouse') return a.button === b.button;
+  if (a.kind === 'window' && b.kind === 'window') return a.open === b.open;
   return true;
 };
 
