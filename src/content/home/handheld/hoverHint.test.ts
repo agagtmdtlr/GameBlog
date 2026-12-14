@@ -32,6 +32,13 @@ describe('hintFor', () => {
     expect(hintFor(speaker, true).text).toContain('stop');
   });
 
+  it('선풍기 글은 켜졌는지를 따른다', () => {
+    const fan: HintTarget = { kind: 'fan' };
+    expect(hintFor(fan, false, true).text).toContain('off');
+    expect(hintFor(fan, false, false).text).toContain('on');
+    expect(hintFor(fan, false).text).toContain('off');
+  });
+
   it('창은 열려 있으면 닫기, 닫혀 있으면 열기를 끌어서 한다고 알린다', () => {
     expect(hintFor({ kind: 'window', open: true }, false).text).toBe('drag to close the window');
     expect(hintFor({ kind: 'window', open: false }, false).text).toBe('drag to open the window');
@@ -43,6 +50,7 @@ describe('hintFor', () => {
       ...CONTROLS.map((control): HintTarget => ({ kind: 'monitor', control, side: true })),
       { kind: 'key' },
       { kind: 'mouse' },
+      { kind: 'fan' },
       { kind: 'robot' },
       { kind: 'speaker' },
       { kind: 'window', open: true },

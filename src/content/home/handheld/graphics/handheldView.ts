@@ -128,6 +128,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   // 음악 기기: 스피커 한 쌍(`speakerLeft`·`speakerRight`)과 나무 라디오(`radio`, 2026-12-13 사용자 결정: 음악을 켜는 곳).
   // 어느 것을 눌러도 음악을 켜고 끄고, 스피커 음량 손잡이와 라디오 눈금판 불·바늘·손잡이가 함께 움직인다.
   const speakers = deskScene.deskObjects.flatMap((o) => (o.instance.kind === 'speaker' || o.instance.kind === 'radio' ? [o.instance.prop] : []));
+  // 책상 밑 바닥 선풍기: 누르면 켜고 끈다 (2026-12-14 사용자 요청, docs/content/home/fan.md "켜고 끄기")
+  const fanObject = deskScene.deskObjects.find((o) => o.instance.kind === 'fan');
+  const fan = fanObject?.instance.kind === 'fan' ? fanObject.instance.prop : null;
   // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
   // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
   // 천장 등 (`ceilingLight.ts`, 2026-12-13 사용자 요청)도 모니터 다음 자리에 아래를 보는 판 광원으로 넣는다. 세기·색은 튜닝 `ceilingLight`이고,
@@ -508,9 +511,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     | { kind: 'mouse'; mesh: Mesh }
     | { kind: 'speaker' }
     | { kind: 'robot' }
+    | { kind: 'fan' }
     | { kind: 'window' };
   const speakerMeshes = new Set<object>(speakers.flatMap((each) => each.pickables));
-  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons, ...speakerMeshes, ...(robot?.meshes ?? []), deskWindow.handle];
+  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons, ...speakerMeshes, ...(robot?.meshes ?? []), ...(fan?.pickables ?? []), deskWindow.handle];
   /** 모니터 메시 → 그 모니터 */
   const monitorMeshes = new Map<object, typeof monitor>();
   for (const each of monitors)
@@ -519,6 +523,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       for (const mesh of each.pickables) monitorMeshes.set(mesh, each);
     });
   const robotMeshes = new Set<object>(robot?.meshes ?? []);
+  const fanMeshes = new Set<object>(fan?.pickables ?? []);
   const keyMeshes = new Set<object>(keyboard.keys);
   const mouseButtons = new Set<object>(mouse.buttons);
   const pick = (event: PointerEvent): Target | null => {
@@ -531,6 +536,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (mouseButtons.has(hit.object)) return { kind: 'mouse', mesh: hit.object as Mesh };
     if (speakerMeshes.has(hit.object)) return { kind: 'speaker' };
     if (robotMeshes.has(hit.object)) return { kind: 'robot' };
+    if (fanMeshes.has(hit.object)) return { kind: 'fan' };
     if (hit.object === deskWindow.handle) return { kind: 'window' };
     const hitMonitor = monitorMeshes.get(hit.object);
     if (hitMonitor) {
@@ -575,6 +581,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (down && (down.target.kind === 'key' || down.target.kind === 'mouse')) options.onDeskClick(down.target.kind, false);
     if (down?.target.kind === 'handheld' && down.target.control !== 'screen') options.onDeskClick('button', false);
     if (down?.target.kind === 'monitor' && down.target.control !== 'screen') options.onDeskClick('monitor', false);
+    if (down?.target.kind === 'fan') options.onDeskClick('monitor', false);
     if (down?.target.kind === 'handheld') model.hold(down.target.control, false);
     else if (down?.target.kind === 'key') keyboard.hold(down.target.mesh, false);
     else if (down?.target.kind === 'mouse') mouse.hold(down.target.mesh, false);
@@ -604,7 +611,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       const at = inFrame(event);
       hint.tap(tapped, at.x, at.y);
     } else if (target.kind === 'window') hint.hide();
-    else if (target.kind !== 'key' && target.kind !== 'mouse' && target.kind !== 'speaker' && target.kind !== 'robot' && target.control === 'screen') hint.hide();
+    else if (target.kind !== 'key' && target.kind !== 'mouse' && target.kind !== 'speaker' && target.kind !== 'robot' && target.kind !== 'fan' && target.control === 'screen') hint.hide();
     down = { id: event.pointerId, target, x: event.clientX, y: event.clientY, drag: target.kind === 'window' ? windowDrag() : null };
     if (target.kind === 'window') renderer.domElement.style.cursor = 'grabbing';
     try {
@@ -619,6 +626,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     else if (target.kind === 'robot') {
       robot?.blink();
       options.onRobot();
+    } else if (target.kind === 'fan') {
+      // 스위치 딸깍은 모니터 누름 단추 소리를 쓴다
+      options.onDeskClick('monitor', true);
+      if (fan) hint.setFan(fan.toggle());
     } else if (target.kind === 'window') {
       // 누르기만 해서는 움직이지 않는다 (끌어야 여닫힌다)
     }
@@ -638,7 +649,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!down || event.pointerId !== down.id) return;
     const { target, x, y } = down;
     release();
-    if (target.kind === 'key' || target.kind === 'mouse' || target.kind === 'speaker' || target.kind === 'robot' || target.kind === 'window' || target.control !== 'screen') return;
+    if (target.kind === 'key' || target.kind === 'mouse' || target.kind === 'speaker' || target.kind === 'robot' || target.kind === 'fan' || target.kind === 'window' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
     else {
