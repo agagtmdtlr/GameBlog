@@ -1,6 +1,7 @@
-import { AmbientLight, Color, DirectionalLight, Group, Matrix4, PerspectiveCamera, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
+import { AmbientLight, Color, DirectionalLight, Group, Matrix4, PerspectiveCamera, Scene, Vector2, Vector3, Vector4 } from 'three';
+import { WebGPURenderer } from 'three/webgpu';
 import { defineEditScene, type CameraPose, type EditableObject, type EditableRig, type Vec3 } from '../../lib/editable';
-import { PixelPicker } from '../../lib/editable/graphics/pixelPicker';
+import { RayPicker } from '../../lib/editable/graphics/rayPicker';
 import type { LayoutSceneView } from '../contents';
 import { RATIOS, clipToRect, guideLines, planPose, stripCells, type Rect } from '../frames';
 import { createCameraRig } from './cameraRig';
@@ -38,16 +39,19 @@ export interface LayoutViewControls {
  *
  * 빛은 위 앞에서 오는 하나와 고른 둘레빛뿐이다. 손에 든 카메라의 흔들림·확대(overscan)는 넣지 않는다.
  */
-export function createLayoutView(container: HTMLElement, content: string, view: LayoutSceneView): LayoutViewControls {
+export async function createLayoutView(container: HTMLElement, content: string, view: LayoutSceneView): Promise<LayoutViewControls> {
   const work = layer(container, 'layout-work');
   const strip = layer(container, 'layout-strip');
 
-  const renderer = new WebGLRenderer({ antialias: true });
+  const renderer = new WebGPURenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   work.append(renderer.domElement);
-  const stripRenderer = new WebGLRenderer({ antialias: true });
+  const stripRenderer = new WebGPURenderer({ antialias: true });
   stripRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // 칸마다 그리므로 그릴 때 지우지 않는다 (한 번 칠한 바탕을 칸이 덮는다)
+  stripRenderer.autoClear = false;
   strip.append(stripRenderer.domElement);
+  await Promise.all([renderer.init(), stripRenderer.init()]);
   const workGuides = overlay(work);
   const stripGuides = overlay(strip);
 
@@ -236,8 +240,8 @@ export function createLayoutView(container: HTMLElement, content: string, view: 
   const pickTargets = [...view.pickTargets, { id: RIG_IDS.eye, object: rig.body }, { id: RIG_IDS.target, object: rig.marker }];
 
   const viewProjection = new Matrix4();
-  // 픽셀 고르기: 작업 화면 렌더러로 등록부 장면만 번호 그림으로 그린다
-  const picker = new PixelPicker(renderer);
+  // 고르기: 누른 점에서 광선을 쏴 등록부 장면만 훑는다 (WebGPU는 한 픽셀을 동기로 읽을 수 없다)
+  const picker = new RayPicker();
   const stopEditing = defineEditScene({
     content,
     canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),

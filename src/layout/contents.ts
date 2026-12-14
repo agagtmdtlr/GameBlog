@@ -10,6 +10,8 @@ export type { LayoutSceneView };
 export interface LayoutModule {
   readonly LAYOUT_CONTENT: string;
   readonly LAYOUT_LABEL: string;
+  /** 장면을 짓기 전에 기다린다 (재질을 WebGPU판으로 짓는 준비) */
+  ready(): Promise<void>;
   createLayoutScene(): LayoutSceneView;
 }
 

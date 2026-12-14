@@ -43,12 +43,12 @@ npm run edit -- home --layout --topic desk      # 원래 폴더: feature/desk �
 | `layout.html` | 개발 서버 전용 두 번째 입구. 빌드 입구는 `index.html`뿐이라 배포에 들지 않는다 |
 | `src/layout/main.ts` | 등록부를 불러 장면을 만들고, 주소에 `edit`·`mode=objects`를 넣어 편집기를 연다. 단추 줄, 실제 보기 주소(`REAL_VIEWS`) |
 | `src/layout/contents.ts` | 이름 → 등록부 `objects.ts` 불러오기 (`LAYOUT_CONTENTS`) |
-| `src/layout/graphics/layoutView.ts` | 작업 화면·비율 띠 렌더러, 안내선 겹판, 평면도, 편집 장면 올리기, 카메라 개체의 편집 대상(`RIG_IDS`) |
+| `src/layout/graphics/layoutView.ts` | 작업 화면·비율 띠 렌더러(`WebGPURenderer`, 광선 고르기 `RayPicker`), 안내선 겹판, 평면도, 편집 장면 올리기, 카메라 개체의 편집 대상(`RIG_IDS`) |
 | `src/layout/graphics/cameraRig.ts` | 카메라 개체 모양 (몸체·절두체·겨누는 곳)과 경계 상자 |
 | `src/layout/frames.ts` | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) |
 | `src/layout/layout.css` | 화면 배치 |
 | `tools/dev/layout.mjs` | 앱 창 열기(`openAppWindow`): 브라우저 고르기(`appBrowser`), 인자(`appArgs`), 프로필(`appProfile`). 실행은 `edit.mjs`가 한다 |
-| `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면, 구도, 튜닝 따라가기 |
+| `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면, 구도, 튜닝 따라가기. `ready()`가 재질을 TSL판으로 정한다 |
 | `src/content/home/handheld/graphics/deskScene.ts` | 책상 장면 (게임기 보기와 앱이 함께 쓴다) |
 
 **등록부 (`objects.ts`):** 콘텐츠마다 하나, 앱은 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(창 제목), `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 콘텐츠 카메라 `frame()`, 값 넣기 `setFrame`·`setCamera`, 숫자 페이지 `cameraPage`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `resize`, `follow`, `dispose`)을 낸다.
