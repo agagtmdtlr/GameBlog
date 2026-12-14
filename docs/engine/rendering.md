@@ -16,16 +16,16 @@
 | 층 (`ContentInstance.render`) | 씬 넷 | `Renderer.render`가 배경 → 층 → 후처리 → 덧그리는 층 차례로 그린다. 자동 지우기를 끈다 |
 | 직접 (`ContentInstance.draw`) | 메인 페이지 | 콘텐츠가 `graphics.webgl`(같은 `WebGLRenderer`)로 제 장면을 그린다. three.js 기본값(자동 지우기)이고, 후처리 체인도 직접 쓴다 ([content/home.md](../content/home.md)) |
 
-WebGPU(`three/webgpu`의 `WebGPURenderer`)는 메인 페이지의 `?webgpu` 실험 경로에서만 쓴다 ([content/home/webgpu.md](../content/home/webgpu.md)). 나머지는 모두 `WebGLRenderer`다. 전체를 옮기는 계획은 [plans/webgpu.md](../plans/webgpu.md)에 있다.
+렌더러는 콘텐츠가 `GraphicsOptions.backend`로 고른다: `'webgl'`(기본, `WebGLRenderer`)이나 `'webgpu'`(`three/webgpu`의 `WebGPURenderer`). 모든 콘텐츠를 `'webgpu'`로 옮기는 중이다 ([plans/webgpu.md](../plans/webgpu.md)). 아래 설명은 따로 적지 않으면 `'webgl'` 길의 것이다. 메인 페이지의 `?webgpu` 거울 실험은 이와 따로 제 렌더러를 만든다 ([content/home/webgpu.md](../content/home/webgpu.md)).
 
 ## 구조·파일
 
 | 자리 | 하는 일 |
 |---|---|
-| `src/runtime/render/renderer.ts` | `Renderer` (`Graphics` 구현): `WebGLRenderer` 하나, 하늘 상자 장면, 층마다 장면 하나, `PerspectiveCamera` 하나, `ScreenPassChain` |
-| `src/runtime/render/graphics.ts` | `Graphics`, `RenderLayer`, `GraphicsOptions` 타입 |
+| `src/runtime/render/renderer.ts` | `Renderer` (`Graphics` 구현): 밖에서 만든 three.js 렌더러 하나, 하늘 상자 장면, 층마다 장면 하나, `PerspectiveCamera` 하나, `ScreenPassChain`(WebGL만). 렌더러 만들기 `createWebGLRenderer`·`createWebGPURenderer` |
+| `src/runtime/render/graphics.ts` | `Graphics`, `RenderLayer`, `GraphicsOptions`, `GraphicsBackend`, `ThreeRenderer` 타입 |
 | `src/runtime/render/noGraphics.ts` | 렌더러 없이 연 콘텐츠의 빈 창구 (`webgl`은 `null`) |
-| `src/runtime/app.ts` | WebGL2 확인(`three/addons/capabilities/WebGL.js`의 `isWebGL2Available`), 렌더러를 한 번 만들기, 셰이더 오류 안내 |
+| `src/runtime/app.ts` | WebGL2 확인(`three/addons/capabilities/WebGL.js`의 `isWebGL2Available`, `'webgpu'`는 WebGPU나 WebGL2), 렌더러를 한 번 만들기(비동기 `App.create`), 셰이더 오류·장치 손실 안내 |
 | `src/lib/shading/` | 공용 셰이더 스타일(툰·외곽선·PBR)과 GLSL 조각, 후처리 `post/` ([lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md)) |
 | `src/content/<id>/graphics/`, `shaders/` | 콘텐츠의 층과 GLSL |
 
@@ -36,6 +36,16 @@ WebGPU(`three/webgpu`의 `WebGPURenderer`)는 메인 페이지의 `?webgpu` 실�
 - `resizeToDisplay()`: 캔버스 CSS 크기에 그리기 버퍼를 맞추고 픽셀 비율은 `devicePixelRatio`를 최대 2로 자른다.
 - 카메라: `CameraView`로 프레임마다 `fov`·`aspect`·`near`·`far`를 정하고, `lookAt` 전에 `camera.up`을 갱신한다 (위쪽이 자리마다 다를 수 있다).
 - 컨텍스트 손실과 복구는 `WebGLRenderer`가 처리하므로 렌더러는 한 번만 만든다. 셰이더 컴파일·링크 실패는 `renderer.debug.onShaderError`가 로그를 찍고 실패 안내를 띄운다.
+
+**WebGPU 백엔드 (`'webgpu'`)**
+
+- `createWebGPURenderer`가 `three/webgpu`를 그때 동적으로 받아 `WebGPURenderer({ canvas, alpha: true, antialias, powerPreference, trackTimestamp })`를 만들고 `await init()`한다. WebGPU가 없으면 three.js가 WebGL2 백엔드로 그린다 (콘솔 `렌더러: WebGPU` / `렌더러: WebGL2 대체`).
+- `powerPreference: 'default'`는 WebGPU에 없어 힌트를 주지 않는다. `trackTimestamp`는 렌더러를 만들 때 프로파일러가 켜져 있으면(`?profile`) 켠다.
+- `toneMapping = ACESFilmicToneMapping`, 출력 색공간은 기본 sRGB (결정 W2). 지우기 색(배경)도 이 출력을 거친다.
+- 프로파일러는 `info.render`(그리기 호출·삼각형·선·점, 인스턴스·정점 수 없음)를 프레임마다 지우고 읽고, GPU 시간은 `resolveTimestampsAsync`로 잰다. 풀이가 비동기라 몇 프레임을 묶어 나눈다. GPU 대기·WebGL 호출 시간은 없다.
+- 장치를 잃으면(`onDeviceLost`) 실패 안내를 띄운다. 셰이더(노드) 오류는 three.js가 콘솔에 찍는다.
+- `Graphics.webgpu`가 렌더러이고 `webgl`은 `null`이다. 층의 `prepare`는 `ThreeRenderer`(둘 중 하나)를 받는다. `__content.gl`은 `null`이다.
+- 스크린 패스는 아직 없다: `setScreenPasses`에 모듈을 넘기면 예외다 (계획 단계 6). 실행 틀은 렌더러를 한 번만 만들므로 백엔드가 다른 콘텐츠로 `load`하면 경고만 찍는다.
 
 **그리기 순서 (`Renderer.render`)**
 

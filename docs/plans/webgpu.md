@@ -4,7 +4,7 @@
 
 - **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
-- **상태:** 계획. 단계 1(이 문서). 결정 W1~W4 정함 (2026-12-14). 다음은 단계 2.
+- **상태:** 단계 1·2 끝남. 결정 W1~W4 정함 (2026-12-14). 다음은 단계 3.
 - **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
 
 ## 요청 (2026-12-14)
@@ -49,19 +49,20 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
 단계마다 PR 하나. 보이는 모습이 바뀌는 단계는 초안 PR로 열고 사용자가 로컬에서 화면을 본 뒤 병합한다.
 
 1. **계획서** (이 문서).
-2. **실행 틀:** `GraphicsOptions`에 백엔드 선택(`'webgl' | 'webgpu'`, 기본 `'webgl'`)을 더하고 `Renderer`가 비동기로 `WebGPURenderer`를 만들 수 있게 한다. `Graphics.webgl`을 백엔드를 가리지 않는 이름으로 바꾼다. 프로파일러 GPU 시간, 픽셀 고르기, 오류 안내(`onShaderError` 대신)를 옮긴다. 규칙(W1~W4)을 `rules.md`에 적는다.
+2. **실행 틀 (끝남):** `GraphicsOptions.backend`(`'webgl' | 'webgpu'`, 기본 `'webgl'`), 비동기 `App.create`와 `createWebGPURenderer`, `Graphics.webgpu`(`webgl`은 그대로 두고 하나 더함), 장치 손실 안내, 프로파일러의 WebGPU 그리기 세기·타임스탬프 GPU 시간, `rules.md` 규칙 W1~W4. 구조는 [engine/rendering.md](../engine/rendering.md) "WebGPU 백엔드". 아직 이 백엔드를 쓰는 콘텐츠가 없어 화면 확인은 단계 4에서 한다.
 3. **공용 셰이더 TSL판:** 색(ACES·sRGB, W2에 따라), PBR·툰·외곽선 스타일, 표면 무늬·해진 느낌, 인스턴싱, 재질 프리셋·`pbrLookSlot`, 메시 묶기. 검사(`shading.test.ts`)에 TSL판 uniform 대응을 더한다.
 4. **첫 콘텐츠:** 상자 쌓기, 기차 (공용 셰이더만 쓴다).
 5. **거인의 손, Sponza** (Sponza 그림자 타깃을 TSL로, W4).
 6. **후처리:** `ScreenPassChain`과 모듈 11개를 `RenderPipeline` 노드로. 모듈 성질(`needsDepth` 등)과 `post.chain` 튜닝은 그대로 둔다. 디퍼드 시험(`?deferred`)은 옮길지 지울지 이때 정한다.
 7. **구체 들판, 초원** (콘텐츠 셰이더 약 20개).
-8. **메인 페이지와 배치 앱:** 메인 페이지(직접 그리기 길 `ContentInstance.draw`) 전체. `?webgpu` 거울 실험(`webgpuMirror.ts`)은 지운다.
+8. **메인 페이지와 배치 앱:** 메인 페이지(직접 그리기 길 `ContentInstance.draw`) 전체. 편집기 픽셀 고르기(`lib/editable/graphics/pixelPicker.ts`, GLSL 재질과 동기 `readRenderTargetPixels`)도 이때 TSL·비동기로 옮긴다 (쓰는 곳이 메인 페이지와 배치 앱뿐이다). `?webgpu` 거울 실험(`webgpuMirror.ts`)은 지운다.
 9. **WebGL 길 지우기:** GLSL 파일·`resolveShading`·GLSL 검사, `WebGLRenderer` 만들기, WebGL 전용 규칙과 함정을 지우고 문서를 정리한다. 이 계획서를 지우고 남길 결정을 [engine/rendering.md](../engine/rendering.md)로 옮긴다.
 
 ## 함정·확인할 것
 
-- 렌더러 만들기가 비동기라 첫 프레임 전에 `init()`을 기다려야 한다. 노드 재질은 처음 그릴 때 컴파일하므로 첫 프레임이 끊길 수 있다 (`renderer.compileAsync`로 미리).
+- 렌더러 만들기가 비동기라 첫 프레임 전에 `init()`을 기다린다 (`App.create`, 단계 2). 노드 재질은 처음 그릴 때 컴파일하므로 첫 프레임이 끊길 수 있다 (`renderer.compileAsync`로 미리).
 - WebGL2 백엔드는 WebGPU 백엔드와 기능이 조금 다르다 (타임스탬프, 일부 텍스처 형식). 두 백엔드 모두에서 본다 (`forceWebGL: true`로 시험).
 - `alpha: true`·투명 바탕(메인 페이지)과 지우기 색의 색공간 처리가 바뀐다. W2와 함께 본다.
-- 번들: `three/webgpu`는 `three`보다 크다. 단계 2에서 빌드 크기를 잰다.
+- 번들: `three/webgpu`는 `three`보다 크다. `'webgpu'` 콘텐츠만 동적으로 받는다. 첫 `'webgpu'` 콘텐츠(단계 4)에서 빌드 크기를 잰다.
+- 프로파일러: WebGPU 길에는 GPU 대기·WebGL 호출 시간·인스턴스·정점 수가 없다. 타임스탬프 풀이는 비동기라 몇 프레임을 묶어 나눈다.
 - 화면 확인은 클라우드에서 못 한다. 단계마다 로컬 세션에서 옮기기 전과 비교한다.

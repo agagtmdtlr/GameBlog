@@ -6,7 +6,8 @@ import { ContentLoop } from './loop';
 import { DEFAULT_FIXED_STEP_SECONDS, FixedStepper, MAX_FRAME_SECONDS } from './physics/fixedStepper';
 import type { Graphics } from './render/graphics';
 import { NoGraphics } from './render/noGraphics';
-import { Renderer } from './render/renderer';
+import { createWebGLRenderer, createWebGPURenderer, Renderer, webgpuBackendAvailable } from './render/renderer';
+import type { ThreeRenderer } from './render/graphics';
 import { OwnedList } from './owned';
 import { PlaySession } from './session';
 import { showNotice } from './ui/notice';
@@ -30,18 +31,24 @@ export class App {
   private lastTime = performance.now();
 
   /**
-   * 실행 틀을 만들고 첫 콘텐츠를 연다. 렌더러는 콘텐츠가 바라는 대로(`definition.graphics`) 한 번 만든다.
-   * WebGL2를 쓸 수 없거나 렌더러를 만들지 못하면 안내를 띄우고 `null`을 돌려준다.
+   * 실행 틀을 만들고 첫 콘텐츠를 연다. 렌더러는 콘텐츠가 바라는 대로(`definition.graphics`, 백엔드 포함) 한 번 만든다.
+   * WebGL2(백엔드 `'webgpu'`는 WebGPU나 WebGL2)를 쓸 수 없거나 렌더러를 만들지 못하면 안내를 띄우고 `null`을 돌려준다.
    * 콘텐츠가 그래픽 없이도 열린다고 했으면(`optional`) 안내 없이 `NoGraphics`로 연다.
+   * WebGPU 렌더러는 비동기로 준비되므로 이 함수도 비동기다.
    */
-  static create(canvas: HTMLCanvasElement, definition: ContentDefinition): App | null {
+  static async create(canvas: HTMLCanvasElement, definition: ContentDefinition): Promise<App | null> {
     const options = definition.graphics ?? {};
-    let renderer: Renderer | NoGraphics | null = null;
+    const backend = options.backend ?? 'webgl';
+    let three: ThreeRenderer | null = null;
     let app: App | null = null;
-    const onShaderError = () => app?.showGraphicsFailure();
-    if (WebGL.isWebGL2Available()) {
+    const onFailure = () => app?.showGraphicsFailure();
+    const webgl2 = WebGL.isWebGL2Available();
+    if (backend === 'webgpu' ? webgpuBackendAvailable(webgl2) : webgl2) {
       try {
-        renderer = new Renderer(canvas, onShaderError, options);
+        three =
+          backend === 'webgpu'
+            ? await createWebGPURenderer(canvas, options, profiler.enabled, onFailure)
+            : createWebGLRenderer(canvas, options, onFailure);
       } catch (error) {
         console.error(error);
         if (!options.optional) {
@@ -53,17 +60,17 @@ export class App {
       showNotice('WebGL2를 사용할 수 없습니다', '최신 브라우저에서 하드웨어 가속을 켠 뒤 다시 접속해 주세요.');
       return null;
     }
-    app = new App(canvas, renderer ?? new NoGraphics(canvas));
+    app = new App(canvas, three ? new Renderer(three) : new NoGraphics(canvas));
     app.load(definition);
     return app;
   }
 
   private constructor(canvas: HTMLCanvasElement, renderer: Renderer | NoGraphics) {
     this.canvas = canvas;
-    // 컨텍스트 손실과 복구는 three.js의 WebGLRenderer가 처리하므로 한 번만 만든다.
+    // 컨텍스트 손실과 복구는 three.js 렌더러가 처리하므로 한 번만 만든다.
     this.renderer = renderer;
     // 공용 프로파일러가 그리기 호출 수와 GPU 시간을 이 렌더러에서 읽는다 (docs/lib/profiler.md).
-    profiler.attach(renderer instanceof Renderer ? renderer.webgl : null);
+    profiler.attach(renderer instanceof Renderer ? renderer.three : null);
     this.input = createDomInput(canvas);
 
     // 시작·멈춤 때 쌓인 입력을 버린다. 실행 틀의 구독이 먼저라 모듈(화면·조작)보다 앞서 돈다.
@@ -80,9 +87,13 @@ export class App {
 
   /**
    * 콘텐츠를 바꾼다. 지금 콘텐츠와 렌더러에 등록된 것을 지우고, 플레이 중이었으면 멈춘 뒤 새 콘텐츠를 만든다.
-   * 렌더러는 그대로 쓴다 (`definition.graphics`는 처음 연 콘텐츠의 것만 읽는다).
+   * 렌더러는 그대로 쓴다 (`definition.graphics`는 처음 연 콘텐츠의 것만 읽는다. 백엔드가 다른 콘텐츠로 바꾸려면 페이지를 새로 연다).
    */
   load(definition: ContentDefinition): void {
+    const backend = this.renderer instanceof Renderer ? this.renderer.backend : null;
+    if (backend && (definition.graphics?.backend ?? 'webgl') !== backend) {
+      console.warn(`콘텐츠 ${definition.id}는 ${definition.graphics?.backend ?? 'webgl'} 백엔드를 바라지만 지금 렌더러는 ${backend}다. 페이지를 새로 열어야 한다.`);
+    }
     this.content?.dispose?.();
     this.owned.disposeAll();
     if (this.renderer instanceof Renderer) this.renderer.resetContent();

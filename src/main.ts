@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   const definition = await loadContent(contentId);
   // 메인 페이지는 게임기 무대 안에 제 캔버스를 둔다 (`handheld-canvas`). 씬은 페이지 전체를 덮는 `#game`에 그린다.
   const canvas = isHome ? document.createElement('canvas') : (document.getElementById('game') as HTMLCanvasElement);
-  const app = App.create(canvas, definition);
+  const app = await App.create(canvas, definition);
   if (!app) return;
   app.start();
   installEditor(definition.id);
