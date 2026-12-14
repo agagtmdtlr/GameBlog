@@ -1,4 +1,4 @@
-import { FrontSide, GLSL3, Matrix4, ShaderMaterial, Vector3, Vector4, type Side, type Texture } from 'three';
+import { FrontSide, GLSL3, Matrix4, type Material, ShaderMaterial, Vector3, Vector4, type Side, type Texture } from 'three';
 import type { PbrLook } from '../../materialPresets';
 import { resolveShading } from '../../chunks';
 import { floatUniform, vec3Uniform, type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
@@ -7,6 +7,11 @@ import pbrFrag from './pbr.frag?raw';
 
 export const PBR_VERTEX_SHADER: string = resolveShading(pbrVert);
 export const PBR_FRAGMENT_SHADER: string = resolveShading(pbrFrag);
+
+/** 공용 PBR 재질인지 (`createPbrMaterial`이 만든 재질) */
+export function isPbrMaterial(material: Material): material is ShaderMaterial {
+  return material instanceof ShaderMaterial && material.fragmentShader === PBR_FRAGMENT_SHADER && material.vertexShader === PBR_VERTEX_SHADER;
+}
 
 export const PBR_DEFAULTS = {
   baseColor: [0.8, 0.8, 0.8] as const,

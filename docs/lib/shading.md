@@ -31,14 +31,12 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | `chunks/surface.glsl` | 절차 재질 `surfacePattern`(밝기·요철·거칠기·금속성), `surfaceBump`(화면 미분 범프), `surfaceNoise`, `surfaceFbm`, `surfacePlane` |
 | `chunks/instancing.glsl` | `shadingModelMatrix`, `shadingInstanceColor`. `ShaderMaterial` 정점 셰이더 전용 |
 | `chunks/screenPass.glsl` | 스크린 패스 입출력 ([screenPass.md](screenPass.md)) |
-| `chunks/gbuffer.glsl` | G버퍼 인코딩: 팔면체 법선, 바탕색·환경 빛·RGBM 빛, 표시 비트 ([deferred.md](deferred.md)) |
 | `uniforms.ts` | 옵션 값 타입 `Vec3Input`, `Vec2Input`, `FloatInput`, `SharedUniform` |
 | `surfaceKinds.ts`, `materialPresets.ts` | 표면 무늬 번호 `SURFACE_KINDS`, 재질 프리셋. three.js 없이 읽는다 (튜닝 스키마·편집기) |
 | `environment.ts` | 환경 큐브 맵 (아래) |
 | `wear.ts` | 해진 느낌 그림 `drawWearMap`·`createWearTexture` (아래 "해진 느낌") |
 | `styles/<이름>/` | 스타일 하나: `<이름>.vert`, `<이름>.frag`, `<이름>Material.ts` |
 | `post/` | 스크린 패스 체인과 모듈 ([screenPass.md](screenPass.md)) |
-| `deferred/` | 디퍼드 렌더링 시험 `DeferredRenderer`. `pbr.frag`를 `PBR_GBUFFER`·`PBR_LIGHTING_PASS`로 풀어 쓴다 ([deferred.md](deferred.md)) |
 | `batching/` | 멈춘 메시를 재질별로 한 메시로 잇는 `StaticBatcher`. 묶음은 `pbr.vert`를 `PBR_BAKED_LOCAL`로 풀어 쓴다 ([batching.md](batching.md)) |
 | `shading.test.ts` | 조각 풀기, 저장소 GLSL 검사(공용 함수 다시 정의 금지, 쓰는 조각이 있음), 재질 uniform = 셰이더 선언, 공유 uniform 참조, 프리셋과 슬롯 |
 

@@ -4,7 +4,7 @@
 
 - **기준:** main `e7b32ab` (2026-12-14)
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
-- **함께 볼 문서:** [shading.md](shading.md)(공용 PBR), [deferred.md](deferred.md)(G버퍼 판도 묶음을 그대로 그린다), [profiler.md](profiler.md)(그리기 호출 수)
+- **함께 볼 문서:** [shading.md](shading.md)(공용 PBR), [profiler.md](profiler.md)(그리기 호출 수)
 
 ## 쓰는 법
 

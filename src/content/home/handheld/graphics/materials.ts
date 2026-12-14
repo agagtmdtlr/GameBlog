@@ -1,5 +1,5 @@
-import { Color, type ShaderMaterial, type Texture } from 'three';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { Color, type Texture } from 'three';
+import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
@@ -75,26 +75,6 @@ export function plastic(options: PlasticOptions): PbrMaterial {
     wear: wearFor(SURFACE[finish]),
     metersPerUnit: METERS_PER_UNIT,
     opacity: finish === 'lens' ? 0.16 : 1,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: ENVIRONMENT.intensity,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
-  });
-}
-
-/**
- * 디퍼드 조명 패스가 빛 값을 읽는 재질 (`?deferred`, docs/lib/deferred.md). 파츠가 함께 쓰는 빛(해 질 녘 직사광, 방 환경 맵,
- * 창 모양 빛 가림 그림, 모니터·천장 등 화면 빛, 햇빛 그림자)을 그대로 넣는다. 빛 값이 이것과 같은 파츠만 디퍼드로 그린다.
- */
-export function deferredLighting(): ShaderMaterial {
-  return createPbrMaterial({
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
-    exposure: 1,
     envMap: ENVIRONMENT.map,
     envMaxLod: ENVIRONMENT.maxLod,
     envIntensity: ENVIRONMENT.intensity,
