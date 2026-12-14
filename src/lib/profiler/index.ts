@@ -3,6 +3,7 @@ export { detailFlag, latestFrameStats, latestProfile, profiler, showFrameCounter
 export {
   Profiler,
   formatProfileLines,
+  type CpuSplit,
   type GpuState,
   type ProfileStats,
   type ProfiledRenderer,
@@ -10,6 +11,7 @@ export {
 } from './profiler';
 export { DrawCounter, primitivesOf, type DrawTotals } from './drawCounter';
 export { GpuTimer, type GpuTimerState } from './gpuTimer';
+export { GlWaitMeter, WAIT_THRESHOLD_MS } from './glWait';
 export { GpuSampler, SAMPLE_INTERVAL_MS, type GpuSample } from './gpuSampler';
 export { readJsHeap, type JsHeapStats } from './memory';
 export { watchCpuPressure, type CpuPressure } from './pressure';

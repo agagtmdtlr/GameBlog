@@ -1,5 +1,6 @@
 import { DrawCounter, type DrawTotals } from './drawCounter';
 import { GpuSampler, type GpuSample, type SyncContext } from './gpuSampler';
+import { GlWaitMeter } from './glWait';
 import { GpuTimer, type GpuTimerState, type TimerQueryContext } from './gpuTimer';
 import type { FrameStats } from './meter';
 import { readJsHeap, type JsHeapStats } from './memory';
@@ -33,12 +34,24 @@ export interface RendererStats extends Readonly<DrawTotals> {
  */
 export type GpuState = GpuTimerState | 'estimating' | 'off' | 'none';
 
+/**
+ * 실행 틀 한 프레임의 CPU 시간을 나눈 것 (docs/lib/profiler.md "CPU 나누기"). 셋을 더하면 대개 `cpu`와 같다.
+ * `wait`: 오래 걸린 WebGL 호출에서 GPU를 기다린 시간, `update`: 콘텐츠 갱신(그리기 전), `send`: 그리기 명령 보내기. 앞 둘은 대기를 뺐다.
+ */
+export interface CpuSplit {
+  readonly wait: WorkStats;
+  readonly update: WorkStats;
+  readonly send: WorkStats;
+}
+
 /** 한 간격(`FRAME_WINDOW_SECONDS`)의 측정 결과. 잴 수 없는 값은 `null`이다. */
 export interface ProfileStats {
   /** 화면 갱신 빠르기 (공용 rAF 고리) */
   readonly frame: FrameStats;
   /** 실행 틀 한 프레임(콘텐츠 갱신 + 그리기 명령 보내기)이 메인 스레드에서 걸린 시간 */
   readonly cpu: WorkStats | null;
+  /** CPU 시간을 GPU 대기·갱신·명령 보내기로 나눈 것 (자세히 재기를 켜고 렌더러가 있을 때만) */
+  readonly cpuSplit?: CpuSplit | null;
   /** 간격 동안 실행 틀 프레임 일이 메인 스레드를 차지한 몫 (0~1) */
   readonly cpuBusy: number | null;
   /** 기기 전체의 CPU 부담 단계 (Chromium만) */
@@ -72,6 +85,14 @@ export class Profiler {
   private windowStart: number | null = null;
   private readonly draws = new DrawCounter();
   private uninstallDraws: (() => void) | null = null;
+  private readonly waits: GlWaitMeter;
+  private uninstallWaits: (() => void) | null = null;
+  private readonly waitWork = new WorkWindow();
+  private readonly updateWork = new WorkWindow();
+  private readonly sendWork = new WorkWindow();
+  /** 이번 프레임 `beginGpu`·`endGpu`의 시각과 그때까지 더한 대기 */
+  private gpuStart: { at: number; wait: number } | null = null;
+  private gpuEnd: { at: number; wait: number } | null = null;
   /** 간격 동안 더한 그리기 세기와 그 프레임 수 */
   private drawSum: DrawTotals = { calls: 0, instancedCalls: 0, instances: 0, vertices: 0, triangles: 0, lines: 0, points: 0 };
   private renderedFrames = 0;
@@ -83,13 +104,17 @@ export class Profiler {
     private readonly clock: () => number = () => performance.now(),
     private readonly watchPressure: typeof watchCpuPressure = watchCpuPressure,
     private readonly readHeap: () => JsHeapStats | null = () => readJsHeap(),
-  ) {}
+  ) {
+    this.waits = new GlWaitMeter(clock);
+  }
 
   /** 실행 틀이 렌더러를 만든 뒤 한 번 부른다. 렌더러 없이 연 콘텐츠는 `null`. */
   attach(renderer: ProfiledRenderer | null): void {
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
     this.gpuSampler = null;
+    this.uninstallWaits?.();
+    this.uninstallWaits = null;
     this.uninstallDraws?.();
     this.uninstallDraws = null;
     this.renderer = renderer;
@@ -124,6 +149,8 @@ export class Profiler {
     if (typeof sync.finish === 'function' && typeof sync.readPixels === 'function') {
       this.gpuSampler = new GpuSampler(sync as SyncContext, this.clock);
     }
+    // 모든 WebGL 함수를 감싸 오래 걸린 호출(GPU를 기다리며 멈춘 때)을 센다. 그리기 세기 위에 겹쳐 감싼다.
+    this.uninstallWaits = this.waits.install(gl);
   }
 
   /** 확장으로 잴 수 없어 어림으로 넘어갈 때 (확장 유무는 첫 `beginGpu`에서 정해진다) */
@@ -147,19 +174,25 @@ export class Profiler {
     this.frameStart = now;
     this.windowStart ??= now;
     this.draws.reset();
+    this.waits.reset();
+    this.gpuStart = null;
+    this.gpuEnd = null;
   }
 
   /** 그리기 명령을 보내기 직전 */
   beginGpu(): void {
+    this.gpuStart = { at: this.clock(), wait: this.waits.waitMs };
     this.gpuTimer?.begin();
     if (this.gpuTimer?.state === 'lost') this.gpuSampler?.reset();
-    else if (this.sampling) this.gpuSampler!.begin();
+    // 어림 표본은 일부러 GPU를 기다리므로 대기로 세지 않는다 (CPU에서 따로 뺀다).
+    else if (this.sampling) this.waits.suspend(() => this.gpuSampler!.begin());
   }
 
   /** 그리기 명령을 다 보낸 뒤 */
   endGpu(): void {
     this.gpuTimer?.end();
-    this.gpuSampler?.end();
+    if (this.gpuSampler) this.waits.suspend(() => this.gpuSampler!.end());
+    this.gpuEnd = { at: this.clock(), wait: this.waits.waitMs };
   }
 
   /** 실행 틀 프레임의 끝 */
@@ -167,15 +200,23 @@ export class Profiler {
     if (this.frameStart === null) return;
     // 어림 표본 프레임에서 GPU를 기다린 시간은 CPU 작업이 아니므로 뺀다.
     const stall = this.gpuSampler?.takeStall() ?? 0;
-    this.cpu.add(this.clock() - this.frameStart - stall);
-    this.frameStart = null;
+    const end = this.clock();
+    this.cpu.add(end - this.frameStart - stall);
     const renderer = this.renderer;
     if (this.detailed && renderer) {
+      // 갱신은 프레임 처음부터 beginGpu까지, 보내기는 beginGpu부터 endGpu까지 (그리기가 없었으면 모두 갱신). 각자 그 사이 대기를 뺀다.
+      const start = this.frameStart;
+      const gs = this.gpuStart ?? { at: end, wait: this.waits.waitMs };
+      const ge = this.gpuEnd ?? gs;
+      this.waitWork.add(this.waits.waitMs);
+      this.updateWork.add(Math.max(0, gs.at - start - gs.wait));
+      this.sendWork.add(Math.max(0, ge.at - gs.at - stall - (ge.wait - gs.wait)));
       const sum = this.drawSum as Record<keyof DrawTotals, number>;
       const frame = this.draws.totals as Record<keyof DrawTotals, number>;
       for (const key of Object.keys(sum) as (keyof DrawTotals)[]) sum[key] += frame[key];
       this.renderedFrames++;
     }
+    this.frameStart = null;
   }
 
   /** 지난 간격의 값을 모아 꺼내고 새 간격을 시작한다. `frame`은 화면 갱신 측정기(`FrameMeter`)가 낸 값이다. */
@@ -185,6 +226,9 @@ export class Profiler {
     this.windowStart = now;
     const cpu = this.cpu.take();
     const gpu = this.gpu.take();
+    const wait = this.waitWork.take();
+    const update = this.updateWork.take();
+    const send = this.sendWork.take();
     const renderer = this.renderer;
     let rendererStats: RendererStats | null = null;
     if (this.detailed && renderer && this.renderedFrames > 0) {
@@ -207,6 +251,7 @@ export class Profiler {
     return {
       frame,
       cpu,
+      cpuSplit: this.detailed && wait && update && send ? { wait, update, send } : null,
       cpuBusy: cpu && elapsed > 0 ? Math.min(1, cpu.totalMs / elapsed) : null,
       cpuPressure: this.detailed ? this.pressure : null,
       gpu: this.detailed ? gpu : null,
@@ -230,6 +275,8 @@ export class Profiler {
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
     this.gpuSampler = null;
+    this.uninstallWaits?.();
+    this.uninstallWaits = null;
     this.uninstallDraws?.();
     this.uninstallDraws = null;
     this.stopPressure?.();
@@ -241,6 +288,7 @@ const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ?
 
 /**
  * 자세한 표시 줄 (프레임 수 줄 밑). 잴 수 없는 값은 `n/a`, 아직 결과가 없으면 `--`로 적는다.
+ * 자세히 재기를 켜고 렌더러가 있으면 CPU 줄 밑에 `WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0`(GPU 대기와 그 밖의 갱신·명령 보내기 평균 ms)을 적는다.
  * GPU를 측정 확장 없이 어림했으면 `GPU  est 4.2-7.9 ms`처럼 `est`와 아래-위 범위로 적는다 (정확한 값이 아니다).
  * 그리기 줄의 수는 한 프레임 평균이고 인스턴스 수를 곱했다. 선·점은 있을 때만 적는다. 콘텐츠가 `note`로 적은 줄은 맨 뒤에 붙인다.
  * 예: `CPU  3.2 ms (max 6.1)  19%  fair` / `GPU  5.1 ms (max 7.0)` / `MEM  JS 48 / 4096 MB  geo 120  tex 34` /
@@ -266,5 +314,9 @@ export function formatProfileLines(stats: ProfileStats): string[] {
   if (r && r.lines >= 0.5) geomParts.push(`line ${count(r.lines)}`);
   if (r && r.points >= 0.5) geomParts.push(`pt ${count(r.points)}`);
   const notes = (stats.notes ?? []).map(([label, text]) => `${label.padEnd(4)} ${text}`);
-  return [`CPU  ${cpuParts.join('  ')}`, `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
+  const split = stats.cpuSplit;
+  const waitLine = split
+    ? [`WAIT ${work(split.wait)}  upd ${split.update.averageMs.toFixed(1)}  send ${split.send.averageMs.toFixed(1)}`]
+    : [];
+  return [`CPU  ${cpuParts.join('  ')}`, ...waitLine, `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
 }
