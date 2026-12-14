@@ -17,6 +17,7 @@ interface HomeNodeShaders {
   readonly outside: typeof import('../../shaders/outside');
   readonly dust: typeof import('../../shaders/dust');
   readonly steam: typeof import('../../shaders/steam');
+  readonly windowMask: typeof import('../../shaders/windowMask');
 }
 
 let backend: 'webgl' | 'webgpu' = 'webgl';
@@ -29,6 +30,7 @@ export async function usePbrBackend(next: 'webgl' | 'webgpu'): Promise<void> {
     nodeModule ??= await import('../../../../lib/shading/node');
     shaderModules ??= { outside: await import('../../shaders/outside'), dust: await import('../../shaders/dust'),
       steam: await import('../../shaders/steam'),
+      windowMask: await import('../../shaders/windowMask'),
     };
   }
   backend = next;

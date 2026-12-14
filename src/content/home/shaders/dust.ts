@@ -76,7 +76,7 @@ export function createDustQuadGeometry(ratio: Float32Array, sizes: Float32Array,
 /**
  * 공중 먼지 (`dustMotes.ts`의 GLSL판 TSL 번역, 단계 8b). 움직임·빛줄기 판정은 같고, 알갱이는 점 대신 화면 크기 `pixels`로 키운 네모다.
  * 가산 혼합이 선형 프레임 버퍼에서 일어나 GLSL판(sRGB 값 그대로 더함)과 겹친 자리가 조금 다르게 밝다.
- * `uLightMask`는 창 빛줄기 그림이다 (WebGPU 길의 그림은 단계 8c가 만든다. 그 전엔 빈 그림이라 빛줄기 밖으로 그려진다).
+ * `uLightMask`는 창 빛줄기 그림이다 (WebGPU 길에서는 `windowMask.ts`가 그린다).
  */
 export function createDustNodeMaterial(u: DustInputs): MeshBasicNodeMaterial {
   const time = floatNode(u.uTime);
