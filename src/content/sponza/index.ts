@@ -70,7 +70,9 @@ class SponzaContent implements ContentInstance {
     this.camera.fixedStep(dt);
   }
 
-  update(): void {}
+  update(seconds: number): void {
+    this.sponza.advance(seconds);
+  }
 
   render(alpha: number) {
     const view = this.camera.view(alpha, TUNED.environment.fovDegrees, FAR);

@@ -21,10 +21,20 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { CameraView, FrameView } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { assetUrl } from '../../../lib/assets/assetUrl';
 import { createPbrMaterial, PBR_OCCLUSION_VIEWS } from '../../../lib/shading';
 import { SPONZA_TUNING, TUNED } from '../tuning';
+import { SPONZA_CLOTH, SponzaCloth, sponzaClothKind } from './sponzaCloth';
+
+/**
+ * 천이 바람에 움직이는지: 주소에 `?cloth=off`를 붙이거나 움직임 줄이기를 켜 두면 천이 모델 모양 그대로 멈춘다.
+ */
+export function clothEnabled(search = typeof location === 'undefined' ? '' : location.search): boolean {
+  if (new URLSearchParams(search).get('cloth') === 'off') return false;
+  return !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
 
 /** 햇빛 그림자 깊이 그림의 한 변 (픽셀) */
 const SHADOW_SIZE = 4096;
@@ -105,8 +115,8 @@ interface SponzaMesh {
 
 /**
  * Sponza 모델을 공용 PBR 재질(바탕·노멀·금속성 거칠기 그림, 알파 자르기)로 그리는 층.
- * 햇빛 그림자와 하늘 가림 깊이 그림은 `prepare`에서 그린다: 모델이 움직이지 않으므로 하늘 가림은 한 번,
- * 그림자는 해 방향이 바뀔 때만 다시 그린다.
+ * 햇빛 그림자와 하늘 가림 깊이 그림은 `prepare`에서 그린다: 하늘 가림은 한 번, 그림자는 해 방향이 바뀔 때와
+ * 천이 바람에 움직이는 동안(`SPONZA_CLOTH.shadowInterval`마다 한 번) 다시 그린다. 천은 `SponzaCloth`가 움직인다.
  */
 export class SponzaLayer implements RenderLayer {
   readonly object = new Group();
@@ -114,6 +124,8 @@ export class SponzaLayer implements RenderLayer {
   readonly ready: Promise<void>;
   /** 개발 콘솔용 수치 */
   readonly stats = { meshes: 0, triangles: 0, shadowRenders: 0 };
+  /** 바람에 움직이는 천 (`?cloth=off`·움직임 줄이기면 `null`) */
+  readonly cloth: SponzaCloth | null = clothEnabled() ? new SponzaCloth() : null;
 
   private readonly meshes: SponzaMesh[] = [];
   private readonly shadowTarget = depthTarget(SHADOW_SIZE, SHADOW_SIZE);
@@ -127,6 +139,10 @@ export class SponzaLayer implements RenderLayer {
   private loaded = false;
   private occlusionDrawn = false;
   private shadowDirection = new Vector3(Number.NaN, 0, 0);
+  /** 가장 최근 프레임의 카메라 (천을 볼 때만 푼다) */
+  private camera: CameraView | null = null;
+  /** 천 때문에 그림자를 마지막으로 다시 그린 때 (ms) */
+  private clothShadowAt = Number.NEGATIVE_INFINITY;
 
   // 모든 재질이 같은 객체를 참조한다. `update`가 튜닝 값으로 채운다.
   private readonly uniforms = {
@@ -149,8 +165,13 @@ export class SponzaLayer implements RenderLayer {
       .then((gltf) => {
         gltf.scene.updateMatrixWorld(true);
         new Box3().setFromObject(gltf.scene).getBoundingSphere(this.bounds);
+        // 천은 glTF 재질 번호로 고른다. 재질을 공용 PBR로 바꾸기 전에 번호를 읽어 둔다.
+        const parser = gltf.parser;
         gltf.scene.traverse((node) => {
-          if (node instanceof Mesh) this.adopt(node);
+          if (!(node instanceof Mesh)) return;
+          const kind = sponzaClothKind(parser.associations.get(node.material as Material)?.materials);
+          if (kind && this.cloth) this.cloth.add(node, kind);
+          this.adopt(node);
         });
         this.object.add(gltf.scene);
         this.loaded = true;
@@ -213,7 +234,13 @@ export class SponzaLayer implements RenderLayer {
     this.stats.triangles += (index ? index.count : mesh.geometry.attributes.position.count) / 3;
   }
 
-  update(): void {
+  /** 시각(초)까지 천을 바람에 움직인다 (콘텐츠 `update`가 부른다) */
+  advance(seconds: number): void {
+    if (this.loaded) this.cloth?.update(seconds, this.camera);
+  }
+
+  update(view: FrameView): void {
+    this.camera = view.camera;
     const e = TUNED.environment;
     const u = this.uniforms;
     u.lightDir.value.set(...e.sunDirection).normalize();
@@ -234,9 +261,13 @@ export class SponzaLayer implements RenderLayer {
       this.occlusionDrawn = true;
     }
     const sun = this.uniforms.lightDir.value;
-    if (!sun.equals(this.shadowDirection)) {
+    const now = performance.now();
+    const clothMoved = this.cloth?.changed === true && now - this.clothShadowAt >= SPONZA_CLOTH.shadowInterval * 1000;
+    if (!sun.equals(this.shadowDirection) || clothMoved) {
       this.shadowDirection.copy(sun);
       this.drawShadow(renderer, sun);
+      if (this.cloth) this.cloth.changed = false;
+      this.clothShadowAt = now;
     }
   }
 
