@@ -129,6 +129,37 @@ describe('Profiler', () => {
     expect(stats.gpuEstimate).toEqual({ lowMs: 5, highMs: 7 });
     expect(stats.gpu).toBeNull();
     expect(stats.cpu?.averageMs).toBe(3);
+    // 일부러 기다린 표본은 대기로 세지 않는다: 갱신 1 + 보내기 2
+    expect(stats.cpuSplit?.wait.averageMs).toBe(0);
+    expect(stats.cpuSplit?.update.averageMs).toBe(1);
+    expect(stats.cpuSplit?.send.averageMs).toBe(2);
+  });
+
+  it('오래 걸린 WebGL 호출은 GPU 대기로 나누고, 갱신·보내기에서 뺀다', () => {
+    let now = 0;
+    const profiler = new Profiler(() => now, () => null, () => null);
+    const { renderer, gl } = fakeRenderer();
+    Object.assign(gl, {
+      bufferData: (ms: number) => {
+        now += ms;
+      },
+    });
+    const g = gl as unknown as { bufferData(ms: number): void };
+    profiler.attach(renderer);
+    profiler.enable();
+    profiler.beginFrame();
+    now += 1; // 갱신
+    g.bufferData(2); // 갱신 중 텍스처를 올리다 멈춤
+    profiler.beginGpu();
+    g.bufferData(0.1); // 보통 호출
+    now += 3;
+    g.bufferData(4); // 명령 버퍼가 차서 멈춤
+    profiler.endGpu();
+    profiler.endFrame();
+    const split = profiler.collect(FRAME).cpuSplit!;
+    expect(split.wait.averageMs).toBe(6);
+    expect(split.update.averageMs).toBe(1);
+    expect(split.send.averageMs).toBeCloseTo(3.1, 5);
   });
 
   it('콘텐츠가 적은 줄은 자세히 재기를 켰을 때만 담고, null이면 지운다', () => {
@@ -185,6 +216,12 @@ describe('formatProfileLines', () => {
     const lines = formatProfileLines({ ...base, cpu: null, cpuBusy: null, cpuPressure: null, gpu: null, gpuState: 'unsupported', jsHeap: null, renderer: null });
     expect(lines).toEqual(['CPU  --', 'GPU  n/a', 'MEM  JS n/a', 'DRAW --', 'GEOM --']);
     expect(formatProfileLines({ ...base, gpu: null })[1]).toBe('GPU  --');
+  });
+
+  it('CPU 나누기가 있으면 CPU 줄 밑에 WAIT 줄을 적는다', () => {
+    const w = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
+    const lines = formatProfileLines({ ...base, cpuSplit: { wait: w(3.04, 5.2), update: w(2.1, 3), send: w(2.96, 4) } });
+    expect(lines.slice(0, 3)).toEqual(['CPU  3.2 ms (max 6.1)  19%  fair', 'WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0', 'GPU  5.1 ms (max 7.0)']);
   });
 
   it('어림한 GPU는 est와 아래-위 범위로 적는다', () => {

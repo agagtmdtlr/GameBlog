@@ -2,12 +2,12 @@
 
 모든 화면 왼쪽 위의 프레임 수 표시와, 같은 공용 모듈이 재는 CPU 시간·GPU 시간·메모리·그리기 호출과 그 정점·폴리곤 수를 다룬다. 인스턴싱 호출은 인스턴스 수를 곱해 센다 (2026-12-11 사용자 요청). 측정은 이 모듈 하나가 하고 다른 곳은 그 값을 읽는다.
 
-- **기준:** main `efbb2d1` (2026-12-14, 확장이 없는 브라우저의 GPU 어림 `GpuSampler`를 더함)
+- **기준:** main `a0e8a26` (2026-12-14, GPU 어림 `GpuSampler`), 이 변경에서 CPU 나누기 `GlWaitMeter`를 더함
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(화면 글의 예외), "구조"
 
 ## 쓰는 법
 
-- **보는 사람:** 어느 주소에든 `?profile`을 붙이면(`/?profile`, `/?content=meadow&profile`) 프레임 수 밑에 줄 다섯이 더 뜬다. 이 브라우저가 `localStorage` 열쇠 `gameblog.profile`로 기억해 다른 콘텐츠와 메인 페이지가 연 콘텐츠 틀(iframe)에도 계속 뜬다. `?profile=0`(또는 `off`)으로 끈다. 기본은 꺼져 있어 배포 사이트 모습은 그대로다.
+- **보는 사람:** 어느 주소에든 `?profile`을 붙이면(`/?profile`, `/?content=meadow&profile`) 프레임 수 밑에 줄 여섯(렌더러 없는 콘텐츠는 다섯)이 더 뜬다. 이 브라우저가 `localStorage` 열쇠 `gameblog.profile`로 기억해 다른 콘텐츠와 메인 페이지가 연 콘텐츠 틀(iframe)에도 계속 뜬다. `?profile=0`(또는 `off`)으로 끈다. 기본은 꺼져 있어 배포 사이트 모습은 그대로다.
 - **콘텐츠·디버그 보기:** 따로 재지 말고 `latestFrameStats()`(프레임 수)나 `latestProfile()`(`ProfileStats`)를 읽는다. 0.25초(`FRAME_WINDOW_SECONDS`)마다 바뀐다. GPU·메모리·그리기 호출·CPU 부담까지 필요하면 `profiler.enable()`을 한 번 부른다 (켜면 끄지 않는다). 예: 구체 들판 `debugPanel.ts`.
 - **실행 틀:** `runtime/app.ts`가 렌더러를 만든 뒤 `profiler.attach(webgl)`(렌더러 없는 콘텐츠는 `null`)을 부르고, 프레임마다 `beginFrame` → (콘텐츠 갱신) → `beginGpu` → (그리기) → `endGpu` → `endFrame`을 부른다. 콘텐츠가 예외를 던져도 `finally`로 닫는다. 콘텐츠는 이것을 부르지 않는다.
 - **표시:** `main.ts`가 `main()` 맨 앞에서 `showFrameCounter()`를 불러 메인 페이지·씬 모두에 붙인다.
@@ -16,6 +16,7 @@
 ```
 60 FPS  16.7 ms
 CPU  3.2 ms (max 6.1)  19%  fair
+WAIT 0.6 ms (max 2.1)  upd 1.1  send 1.5
 GPU  5.1 ms (max 7.0)
 MEM  JS 48 / 4096 MB  geo 120  tex 34
 DRAW 85  inst 3 (12k)
@@ -32,6 +33,7 @@ GEOM vtx 3.6M  tri 1.2M
 |---|---|---|---|---|
 | 첫 줄 | FPS, 평균 프레임 시간 | 공용 rAF 고리의 시각 간격 (`FrameMeter`) | 정확 (화면 갱신 빠르기 그대로) | 모두 |
 | CPU | 실행 틀 한 프레임의 평균·최대 ms | `performance.now()`로 `beginFrame`~`endFrame` (콘텐츠 갱신 + 그리기 명령 만들기) | 정확. 다만 우리 고리만이다: 레이아웃·합성, 이벤트 처리, 가비지 수집은 빠진다. 시각은 보통 0.1 ms 안팎으로 거칠다 | 모두 |
+| WAIT | CPU 시간 중 GPU를 기다린 몫(평균·최대 ms)과 그 밖의 갱신(`upd`)·그리기 명령 보내기(`send`) 평균 ms | 모든 WebGL 호출을 감싸 0.5 ms 넘게 걸린 호출을 대기로 센다 (`GlWaitMeter`, 아래 "CPU 나누기") | 추정. 짧은 대기 여럿은 놓친다 | WebGL 렌더러가 있는 콘텐츠 |
 | CPU `%` | 간격 동안 그 일이 메인 스레드를 차지한 몫 | CPU ms 합 ÷ 간격 길이 | 추정. 기기 CPU 사용률이 아니다 | 모두 |
 | CPU 단계 | `nominal`·`fair`·`serious`·`critical` | Compute Pressure API (`PressureObserver`, 1초마다) | 기기 전체의 거친 단계 | Chromium 데스크톱(125 이후)만. 없으면 줄에서 빠진다 |
 | GPU | 한 프레임 그리기 명령을 GPU가 처리한 평균·최대 ms | WebGL2 `EXT_disjoint_timer_query_webgl2` (`beginGpu`~`endGpu`). 결과는 몇 프레임 늦게 온다 | 가장 믿을 만하다. 그리기 사이 메인 스레드를 기다린 틈이 들 수 있고 브라우저가 정밀도를 낮출 수 있다. 끊김(disjoint) 결과는 버린다 | Chromium 데스크톱 대개. Firefox·Safari·많은 모바일은 확장이 없어 아래 어림으로 넘어간다 |
@@ -52,6 +54,7 @@ GEOM vtx 3.6M  tri 1.2M
 | `gpuSampler.ts` | `GpuSampler`: 확장이 없을 때 1초(`SAMPLE_INTERVAL_MS`)에 한 프레임 GPU를 비워 아래·위 어림(`GpuSample`)을 낸다. 마지막 표본 넷의 평균. 기다린 시간은 `takeStall()`로 꺼내 CPU 시간에서 뺀다 |
 | `gpuTimer.ts` | `GpuTimer`: 시간 쿼리를 프레임마다 열고 닫는다. 기다리는 쿼리는 넷까지. 상태 `measuring`·`unsupported`·`lost`(되찾으면 확장을 다시 켬) |
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |
+| `glWait.ts` | `GlWaitMeter`: 컨텍스트와 그 프로토타입의 WebGL 함수를 모두 감싸 문턱(`WAIT_THRESHOLD_MS` 0.5 ms)을 넘은 호출 시간을 더한다. `suspend`로 일부러 기다리는 측정은 뺀다 |
 | `workWindow.ts`, `memory.ts`, `pressure.ts` | 작업 ms 평균·최대·합, `performance.memory` 읽기, `PressureObserver` 보기 |
 | `frameCounter.ts` | 페이지의 공용 `profiler`, `showFrameCounter`(`.frame-counter` 표시, 한 번만 붙음), `detailFlag`, `latestFrameStats`, `latestProfile` |
 | `src/style.css` `.frame-counter` | 왼쪽 위(안전 영역 안), `z-index` 최상(로딩 화면·편집기 위), `pointer-events: none`, `white-space: pre` |
@@ -61,6 +64,17 @@ GEOM vtx 3.6M  tri 1.2M
 1. 브라우저 API를 읽는 작은 함수는 `lib/profiler/<값>.ts`에 두고, 전역을 인자로 받아(`scope`, `source`) 테스트가 있는 경우와 없는 경우를 넣게 한다.
 2. `ProfileStats`에 필드를 더하고 `Profiler.collect`에서 채운다. 잴 수 없으면 `null`.
 3. 보일 값이면 `formatProfileLines`에 더하고 위 "무엇을 재나, 얼마나 믿을 수 있나" 표에 정확도와 되는 브라우저를 적는다.
+
+## CPU 나누기
+
+모바일에서 CPU 줄이 큰 까닭이 앞 프레임 GPU 일을 기다려서인지, 자바스크립트 일 자체인지 가르려고 더했다 (2026-12-14 사용자 요청). `WAIT` 줄의 세 값을 더하면 대개 CPU 평균과 같다.
+
+- **대기(`WAIT` 평균·최대):** WebGL 호출은 보통 명령을 버퍼에 넣기만 해 몇 마이크로초다. 브라우저의 명령 버퍼가 차거나(GPU 프로세스가 밀림) 결과를 받아야 하는 호출(읽기, 상태·셰이더 묻기, 큰 업로드)이면 앞선 일이 처리될 때까지 멈춘다. `GlWaitMeter`가 모든 WebGL 함수를 감싸 0.5 ms 넘게 걸린 호출을 그 프레임의 대기로 더한다.
+- **갱신(`upd`):** `beginFrame`부터 `beginGpu`까지 빼기 그 사이 대기. 콘텐츠의 자바스크립트 일이다.
+- **보내기(`send`):** `beginGpu`부터 `endGpu`까지 빼기 그 사이 대기와 GPU 어림 표본이 일부러 기다린 시간. three.js가 그리기 명령을 만드는 일이다.
+- **읽는 법:** 처음 몇 초(셰이더 준비·업로드)가 지난 뒤 `WAIT`가 계속 크면 GPU가 병목이라 GPU 일(해상도, 후처리, 셰이더)을 줄여야 한다. `upd`·`send`가 크면 CPU 일(갱신 코드, 그리기 호출 수)을 줄인다. FPS가 화면 갱신보다 낮은데 셋이 모두 작으면, 브라우저가 GPU가 밀려 다음 프레임을 늦게 주는 것이라 CPU 줄에 드러나지 않는다 (역시 GPU 병목).
+- **한계:** 문턱보다 짧은 대기 여럿은 갱신·보내기에 섞인다. 휴대폰 브라우저 시계는 0.1 ms 안팎으로 거칠다. 모든 WebGL 호출마다 시계를 두 번 읽어 `?profile`을 켜면 CPU가 조금(호출 수천에 0.1~0.5 ms 어림, 재 보지 않음) 늘어난다. 확장 객체(`WEBGL_multi_draw` 따위)의 함수는 감싸지 않는다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
+- **외부 도구:** 원인을 더 자세히 보려면 PC에 USB로 이은 휴대폰을 크롬 원격 디버깅(`chrome://inspect`) 성능 탭, Perfetto 시스템 기록, Android GPU Inspector·Snapdragon Profiler·Arm Performance Studio로 본다 (아직 쓰지 않음).
 
 ## GPU 어림값
 
