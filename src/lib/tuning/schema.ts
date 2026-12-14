@@ -123,7 +123,7 @@ export type Param = NumberParam | IntParam | BoolParam | VectorParam | ColorPara
 export interface ShaderPage {
   /** 패널 머리줄에 보일 셰이더 이름 */
   label: string;
-  /** 이 셰이더의 원문 파일 (콘텐츠 폴더 기준, 예: `shaders/grass.frag`) */
+  /** 이 셰이더의 원문 파일 (콘텐츠 폴더 기준, 예: `shaders/grass.ts`) */
   files?: readonly string[];
   /** 이 셰이더가 읽는 다른 페이지의 값 (`<페이지>.<키>`, 예: `environment.fogNear`). 이름만 보여 주고 그 페이지로 보낸다 (D8). */
   shared?: readonly string[];

@@ -12,7 +12,7 @@ export type LensDistortionValues = PageValues<{ label: string; params: typeof LE
 /**
  * 렌즈 왜곡: 화면의 한 점이 장면의 어디를 읽는지. 화면 가운데에서의 거리 제곱 `r2`(화면 모서리가 1)에 대해
  * 가운데 기준 좌표에 곱하는 배율이다. 모서리는 모서리를 읽어(배율 1) 화면 밖을 읽지 않고, 안쪽일수록 조금 확대되며,
- * 반지름⁴ 항이라 가운데는 거의 고르게 확대되고 가장자리만 눌린다. 셰이더(`lensDistortion.frag`)도 같은 식이다.
+ * 반지름⁴ 항이라 가운데는 거의 고르게 확대되고 가장자리만 눌린다. 셰이더(`node/passes/lensDistortion.ts`)도 같은 식이다.
  */
 export function lensSourceScale(r2: number, edge: number): number {
   return (1 + edge * r2 * r2) / (1 + edge);

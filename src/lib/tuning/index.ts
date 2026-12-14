@@ -20,7 +20,7 @@ const registryListeners = new Set<() => void>();
  * ```ts
  * import saved from './tuning.json';
  * export const TUNING = defineTuning('meadow', 'src/content/meadow/tuning.json', {
- *   grass: { label: '잔디', files: ['shaders/grass.vert', 'shaders/grass.frag'], params: {
+ *   grass: { label: '잔디', files: ['shaders/grass.ts'], params: {
  *     saturation: { type: 'number', default: 0.7, min: 0, max: 1, group: '잎' },
  *   } },
  * }, saved);

@@ -13,7 +13,7 @@ import { RETRO_PARAMS } from './retro/params';
 
 /**
  * 스크린 패스 모듈 목록 (docs/tools/editor.md). 만들지 않고도(GPU 없이) 순서를 검사하고 편집기에 보일 수 있게
- * 모듈마다 성질, 튜닝 조각, 셰이더 파일을 둔다. 성질은 만든 모듈과 같아야 한다 (`post.test.ts`의 "모듈 성질").
+ * 모듈마다 성질, 튜닝 조각, 셰이더 파일을 둔다. 성질은 만든 모듈과 같아야 한다 (`node/node.test.ts`).
  */
 export interface PassModuleInfo extends PassTraits {
   /** 편집기에 보일 이름 */
@@ -21,7 +21,7 @@ export interface PassModuleInfo extends PassTraits {
   readonly needsHdr?: boolean;
   /** 튜닝 조각 (`enabled` 포함). 콘텐츠 `tuning.ts`가 모듈 이름을 id로 페이지에 넣는다. */
   readonly params: Record<string, Param>;
-  /** 셰이더 파일 (`lib/shading/post/passes/` 기준) */
+  /** 셰이더 소스 파일 (`lib/shading/post/passes/` 기준) */
   readonly file: string;
   /**
    * 콘텐츠 없이 튜닝 값만으로 만들 수 있으면 `true` (`createStandalonePass`). 어느 콘텐츠에나 더할 수 있다 (결정 C7).
@@ -37,7 +37,7 @@ export const PASS_MODULES = {
     kind: 'linear',
     needsDepth: true,
     params: SSAO_PARAMS,
-    file: 'ssao/ssao.frag',
+    file: '../node/passes/ssao.ts',
     standalone: true,
   },
   depthOfField: {
@@ -46,7 +46,7 @@ export const PASS_MODULES = {
     kind: 'linear',
     needsDepth: true,
     params: DEPTH_OF_FIELD_PARAMS,
-    file: 'depthOfField/depthOfField.frag',
+    file: '../node/passes/depthOfField.ts',
     standalone: false,
   },
   lightShafts: {
@@ -55,7 +55,7 @@ export const PASS_MODULES = {
     kind: 'linear',
     needsDepth: true,
     params: LIGHT_SHAFTS_PARAMS,
-    file: 'lightShafts/lightShafts.frag',
+    file: '../node/passes/lightShafts.ts',
     standalone: false,
   },
   lensDistortion: {
@@ -64,7 +64,7 @@ export const PASS_MODULES = {
     kind: 'linear',
     warps: true,
     params: LENS_DISTORTION_PARAMS,
-    file: 'lensDistortion/lensDistortion.frag',
+    file: '../node/passes/lensDistortion.ts',
     standalone: true,
   },
   wetLens: {
@@ -74,7 +74,7 @@ export const PASS_MODULES = {
     warps: true,
     needsMipmaps: true,
     params: WET_LENS_PARAMS,
-    file: 'wetLens/wetLens.frag',
+    file: '../node/passes/wetLens.ts',
     standalone: true,
   },
   lensFlare: {
@@ -82,7 +82,7 @@ export const PASS_MODULES = {
     label: '렌즈 플레어',
     kind: 'linear',
     params: LENS_FLARE_PARAMS,
-    file: 'lensFlare/lensFlare.frag',
+    file: '../node/passes/lensFlare.ts',
     standalone: true,
   },
   bloom: {
@@ -90,7 +90,7 @@ export const PASS_MODULES = {
     label: '블룸',
     kind: 'linear',
     params: BLOOM_PARAMS,
-    file: 'bloom/bloom.frag',
+    file: '../node/passes/bloom.ts',
     standalone: true,
   },
   titleCard: {
@@ -98,7 +98,7 @@ export const PASS_MODULES = {
     label: '제목 카드',
     kind: 'linear',
     params: TITLE_CARD_PARAMS,
-    file: 'titleCard/titleCard.frag',
+    file: '../node/passes/titleCard.ts',
     standalone: false,
   },
   retro: {
@@ -107,7 +107,7 @@ export const PASS_MODULES = {
     kind: 'linear',
     warps: true,
     params: RETRO_PARAMS,
-    file: 'retro/retro.frag',
+    file: '../node/passes/retro.ts',
     standalone: true,
   },
   filmLook: {
@@ -115,7 +115,7 @@ export const PASS_MODULES = {
     label: '필름 룩',
     kind: 'display',
     params: FILM_LOOK_PARAMS,
-    file: 'filmLook/filmLook.frag',
+    file: '../node/passes/filmLook.ts',
     standalone: true,
   },
 } as const satisfies Record<string, PassModuleInfo>;

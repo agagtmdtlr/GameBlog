@@ -20,7 +20,6 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { homeNodeShaders, pbr } from './pbr';
-import { writeSrgbToTarget } from '../../../../lib/shading/post';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
 import { DUSK } from './duskRoom';
@@ -146,7 +145,6 @@ export function createDeskMonitor(): DeskMonitor {
   const screen = createScreen();
   // 화면 재질은 장면에 들어가기 전에 만들어 sRGB 고치기를 바로 건다 (모델이 스크린 패스보다 늦게 와도 맞게).
   const glass = new MeshBasicMaterial({ map: screen.target.texture, toneMapped: false });
-  writeSrgbToTarget(glass);
   // 화면 빛 번짐: 어두운 방에서 화면 앞 책상이 화면 평균색으로 옅게 밝다. 책상 위에 더하기로 겹치는 판이다 (소품이 가리면 그 뒤는 안 밝다).
   const glow = createGlow();
   group.add(glow.mesh);
@@ -378,7 +376,6 @@ function createGlow(): { mesh: Mesh; setColor(screen: Color): void } {
     depthWrite: false,
     toneMapped: false,
   });
-  writeSrgbToTarget(material);
   const mesh = new Mesh(new PlaneGeometry(width, depth), material);
   mesh.name = 'monitor-glow';
   // 모니터 앞 베젤(그룹 y ≈ −0.36)부터 앞으로 `depth`만큼. 책상 면에서 조금 띄워 깊이 싸움을 피하고, 장패드(두께 0.033) 위에도 번지게 그보다 높이 둔다

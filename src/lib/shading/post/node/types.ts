@@ -1,11 +1,11 @@
 import type { Camera, DepthTexture, Texture, Vector2 } from 'three';
 import type { RenderTarget, WebGPURenderer } from 'three/webgpu';
-import type { ScreenPass } from '../screenPass';
+import type { PlanPass } from '../screenPass';
 
 /**
- * 후처리 모듈의 WebGPU(TSL)판 (docs/plans/webgpu.md 단계 6). WebGL `ScreenPass`와 같은 성질·순서 규칙·`post.chain` 튜닝을 쓰고,
+ * 후처리 모듈의 WebGPU(TSL)판 (docs/plans/webgpu.md 단계 6). 성질·순서 규칙·`post.chain` 튜닝은 `screenPass.ts`의 것을 쓰고,
  * 입출력은 늘 선형(HDR)이다: 메인 패스도 사이 타깃도 Half-float 선형이고 캔버스로 낼 때 렌더러가 sRGB로 바꾼다.
- * 그래서 WebGL판의 `inputSrgb`·`outputSrgb`·8비트 대체가 없다.
+ * 
  */
 export interface NodePassContext {
   readonly renderer: WebGPURenderer;
@@ -22,13 +22,14 @@ export interface NodePassIO {
   readonly output: RenderTarget | null;
 }
 
-/** `ScreenPass`와 성질은 같고 `render`의 입출력만 WebGPU 것이다 */
-export interface NodeScreenPass extends Omit<ScreenPass, 'render'> {
-  /** WebGL판 `ScreenPass`와 구별하는 표지 (엔진 `setScreenPasses`가 백엔드와 맞는지 본다) */
+/** 스크린 패스 모듈 하나 (docs/lib/screenPass.md). 콘텐츠가 모듈을 만들어 체인에 순서대로 넣는다. 체인은 모듈을 빌려 쓰기만 하고 지우지 않는다 */
+export interface NodeScreenPass extends PlanPass {
+  /** 표지 */
   readonly tsl: true;
+  dispose(): void;
   /**
    * `io.input`을 읽어 `io.output`(`null`이면 캔버스)에 쓴다. display 모듈도 같다: 렌더러는 장면을 선형으로 모아 한 번에 sRGB로 바꾸므로
-   * 캔버스 위에 직접 혼합할 수 없어(WebGL판은 sRGB 값에 섞는다), 모듈이 입력을 sRGB로 바꿔 직접 섞고 `srgbToLinear`로 낸다.
+   * 캔버스 위에 직접 혼합할 수 없어, 모듈이 입력을 sRGB로 바꿔 직접 섞고 `srgbToLinear`로 낸다.
    */
   render(ctx: NodePassContext, io: NodePassIO): void;
 }

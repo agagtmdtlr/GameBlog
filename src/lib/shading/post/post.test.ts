@@ -1,32 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Matrix4, MeshBasicMaterial, Object3D, ShaderMaterial, Texture, Vector3, ZeroFactor } from 'three';
-import { SHADING_CHUNKS } from '../chunks';
 import {
-  createDepthOfField,
-  createFilmLook,
-  createLightShafts,
-  DEPTH_OF_FIELD_PARAMS,
-  createLensDistortion,
-  createLensFlare,
-  createBloom,
-  createSsao,
-  SSAO_PARAMS,
-  BLOOM_PARAMS,
-  createPassMaterial,
-  createWetLens,
-  createTitleCard,
-  TITLE_CARD_PARAMS,
-  createRetro,
-  RETRO_PARAMS,
   bayer4,
   quantizeChannel,
   titleCardRect,
-  FILM_LOOK_PARAMS,
   LENS_DISTORTION_PARAMS,
-  LENS_FLARE_PARAMS,
   lensSourceScale,
-  LIGHT_SHAFTS_PARAMS,
-  PASS_UNIFORMS,
   passChainParam,
   passOrderProblem,
   PASS_MODULES,
@@ -34,31 +12,16 @@ import {
   scaledSize,
   scaledStepCount,
   ScreenPassList,
-  standalonePassFactories,
-  type ScreenPass,
   validatePassOrder,
-  WET_LENS_PARAMS,
   wetLensNoiseData,
-  writeSrgbToTarget,
+  type PlanPass,
 } from '.';
-import type { Param } from '../../tuning/schema';
 
-/** 튜닝 조각의 기본값 묶음 */
-const defaults = <P extends Record<string, Param>>(params: P) =>
-  Object.fromEntries(Object.entries(params).map(([k, p]) => [k, Array.isArray(p.default) ? [...p.default] : p.default])) as never;
-const LENS_DISTORTION_DEFAULTS = defaults(LENS_DISTORTION_PARAMS);
-const WET_LENS_DEFAULTS = defaults(WET_LENS_PARAMS);
-const FILM_LOOK_DEFAULTS = defaults(FILM_LOOK_PARAMS);
-const LENS_FLARE_DEFAULTS = defaults(LENS_FLARE_PARAMS);
-const BLOOM_DEFAULTS = defaults(BLOOM_PARAMS);
-const SSAO_DEFAULTS = defaults(SSAO_PARAMS);
-const DEPTH_OF_FIELD_DEFAULTS = defaults(DEPTH_OF_FIELD_PARAMS);
-const LIGHT_SHAFTS_DEFAULTS = defaults(LIGHT_SHAFTS_PARAMS);
-const TITLE_CARD_DEFAULTS = defaults(TITLE_CARD_PARAMS);
-const RETRO_DEFAULTS = defaults(RETRO_PARAMS);
+/** 시험용 모듈: 성질과 지우기만 있다 */
+type ScreenPass = PlanPass & { dispose(): void };
 
 function pass(name: string, options: Partial<ScreenPass> = {}): ScreenPass {
-  return { name, kind: 'linear', enabled: true, render() {}, dispose() {}, ...options };
+  return { name, kind: 'linear', enabled: true, dispose() {}, ...options };
 }
 
 describe('스크린 패스 순서 검사', () => {
@@ -144,50 +107,6 @@ describe('내부 해상도', () => {
   });
 });
 
-describe('모듈 재질', () => {
-  it('체인 uniform을 머리말로 넣고 입출력 조각을 푼다', () => {
-    const material = createPassMaterial('linear', 'uniform float uAmount;\nvoid main() { fragColor = screenWrite(screenRead(vUv) * uAmount); }', {
-      uAmount: { value: 1 },
-    });
-    for (const name of [...PASS_UNIFORMS.linear, 'uAmount']) expect(material.uniforms).toHaveProperty(name);
-    expect(material.fragmentShader).toContain('vec4 screenRead(');
-    expect(material.fragmentShader).toContain('vec3 srgbToLinear(');
-    expect(material.fragmentShader).not.toContain('#include');
-    expect(material.fragmentShader.startsWith('precision highp float;')).toBe(true);
-    // 모바일 GPU가 깊이를 lowp로 읽지 않게 샘플러도 highp
-    expect(material.fragmentShader).toContain('precision highp sampler2D;');
-  });
-
-  it('모듈이 color 조각을 또 넣어도 한 번만 들어간다', () => {
-    const material = createPassMaterial('linear', '#include <shading/color>\nvoid main() { fragColor = vec4(acesFilm(vec3(1.0)), 1.0); }');
-    expect(material.fragmentShader.match(/vec3 acesFilm\(/g)).toHaveLength(1);
-  });
-
-  it('display 재질은 입력을 받지 않고 캔버스 알파를 지키는 혼합이다', () => {
-    const material = createPassMaterial('display', 'void main() { fragColor = vec4(0.0); }');
-    expect(Object.keys(material.uniforms)).toEqual(['uResolution']);
-    expect(material.fragmentShader).not.toContain('uInput');
-    expect(material.blendSrcAlpha).toBe(ZeroFactor);
-  });
-
-  it('입출력 조각은 color 조각의 함수를 쓴다', () => {
-    expect(SHADING_CHUNKS.screenPass).toContain('srgbToLinear');
-  });
-});
-
-describe('렌더 타깃 sRGB 고침', () => {
-  it('내장 재질에 sRGB 변환을 한 번만 더하고 프로그램 키를 나눈다', () => {
-    const material = new MeshBasicMaterial();
-    writeSrgbToTarget(material);
-    writeSrgbToTarget(material);
-    const shader = { fragmentShader: 'a\n#include <colorspace_fragment>\nb' } as Parameters<typeof material.onBeforeCompile>[0];
-    material.onBeforeCompile(shader, undefined as never);
-    expect(shader.fragmentShader.match(/sRGBTransferOETF/g)).toHaveLength(1);
-    expect(material.customProgramCacheKey()).toContain('srgb-target');
-    expect(new ShaderMaterial()).toBeInstanceOf(ShaderMaterial);
-  });
-});
-
 describe('렌즈 모듈 계산', () => {
   it('렌즈 왜곡: 모서리는 모서리를 읽고, 가운데는 거의 고르며, 가장자리로 갈수록 눌린다', () => {
     const edge = LENS_DISTORTION_PARAMS.edge.default;
@@ -228,56 +147,6 @@ describe('렌즈 모듈 계산', () => {
   });
 });
 
-describe('모듈 성질', () => {
-  it('모듈의 순서 성질이 체인 규칙과 맞는다', () => {
-    const passes = [
-      createSsao(SSAO_DEFAULTS),
-      createDepthOfField(DEPTH_OF_FIELD_DEFAULTS),
-      createLightShafts(LIGHT_SHAFTS_DEFAULTS, {
-        box: new Object3D(),
-        min: new Vector3(-1, -1, 0),
-        max: new Vector3(1, 1, 1),
-        mask: { texture: new Texture(), matrix: new Matrix4() },
-        color: [1, 1, 1],
-      }),
-      createLensDistortion(LENS_DISTORTION_DEFAULTS),
-      createLensFlare(LENS_FLARE_DEFAULTS),
-      createBloom(BLOOM_DEFAULTS),
-      createWetLens(WET_LENS_DEFAULTS),
-      createTitleCard(TITLE_CARD_DEFAULTS, { texture: new Texture() }),
-      createRetro(RETRO_DEFAULTS),
-      createFilmLook(FILM_LOOK_DEFAULTS),
-    ];
-    expect(() => validatePassOrder(passes)).not.toThrow();
-    // 모듈 목록(GPU 없이 순서를 검사하는 정보)의 성질이 만든 모듈과 같다.
-    for (const p of passes) {
-      const info = PASS_MODULES[p.name as keyof typeof PASS_MODULES];
-      expect(info, p.name).toBeDefined();
-      expect([info.kind, 'needsDepth' in info, 'warps' in info, 'needsMipmaps' in info, 'needsHdr' in info], p.name).toEqual([
-        p.kind,
-        p.needsDepth === true,
-        p.warps === true,
-        p.needsMipmaps === true,
-        p.needsHdr === true,
-      ]);
-    }
-    expect(Object.keys(PASS_MODULES).sort()).toEqual(passes.map((p) => p.name).sort());
-    expect(passes.map((p) => [p.kind, p.needsDepth === true, p.warps === true, p.needsMipmaps === true])).toEqual([
-      ['linear', true, false, false],
-      ['linear', true, false, false],
-      ['linear', true, false, false],
-      ['linear', false, true, false],
-      ['linear', false, false, false],
-      ['linear', false, false, false],
-      ['linear', false, true, true],
-      ['linear', false, false, false],
-      ['linear', false, true, false],
-      ['display', false, false, false],
-    ]);
-    for (const p of passes) p.dispose();
-  });
-});
-
 describe('체인 순서 값', () => {
   it('이름 목록의 순서 문제를 찾는다', () => {
     expect(passOrderProblem(['depthOfField', 'lightShafts', 'lensDistortion', 'wetLens', 'filmLook'])).toBeNull();
@@ -297,8 +166,6 @@ describe('체인 순서 값', () => {
   it('혼자 도는 모듈만 튜닝 값으로 만들 수 있다', () => {
     const standalone = Object.values(PASS_MODULES).filter((m) => m.standalone).map((m) => m.name).sort();
     expect(standalone).toEqual(['bloom', 'filmLook', 'lensDistortion', 'lensFlare', 'retro', 'ssao', 'wetLens']);
-    const factories = standalonePassFactories({ lensDistortion: LENS_DISTORTION_DEFAULTS, filmLook: FILM_LOOK_DEFAULTS, retro: RETRO_DEFAULTS });
-    expect(Object.keys(factories).sort()).toEqual(['filmLook', 'lensDistortion', 'retro']);
   });
 });
 

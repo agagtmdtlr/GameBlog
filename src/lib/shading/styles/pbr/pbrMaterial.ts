@@ -1,16 +1,10 @@
-import { FrontSide, GLSL3, Matrix4, type Material, ShaderMaterial, Vector3, Vector4, type Side, type Texture } from 'three';
+import { Vector3, type Material, type Matrix4, type Side, type Texture } from 'three';
+import { type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
 import type { PbrLook } from '../../materialPresets';
-import { resolveShading } from '../../chunks';
-import { floatUniform, vec3Uniform, type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
-import pbrVert from './pbr.vert?raw';
-import pbrFrag from './pbr.frag?raw';
 
-export const PBR_VERTEX_SHADER: string = resolveShading(pbrVert);
-export const PBR_FRAGMENT_SHADER: string = resolveShading(pbrFrag);
-
-/** 공용 PBR 재질인지 (`createPbrMaterial`이 만든 재질) */
-export function isPbrMaterial(material: Material): material is ShaderMaterial {
-  return material instanceof ShaderMaterial && material.fragmentShader === PBR_FRAGMENT_SHADER && material.vertexShader === PBR_VERTEX_SHADER;
+/** 공용 PBR 재질인지 (`createPbrNodeMaterial`이 만든 재질) */
+export function isPbrMaterial(material: Material): boolean {
+  return Boolean((material.userData as { pbrNode?: unknown } | undefined)?.pbrNode);
 }
 
 export const PBR_DEFAULTS = {
@@ -210,126 +204,14 @@ export interface PbrScreenLights {
   readonly size: FloatInput;
 }
 
-const textureUniform = (x: Texture | SharedUniform<Texture | null> | null | undefined) => (x && 'value' in x ? x : { value: x ?? null });
-
 /** 직사광을 가리는 그림과 그 자리를 정하는 행렬 (`PbrOptions.lightMask`). 행렬은 그 객체를 함께 참조한다. */
 export interface LightMask {
   readonly texture: Texture;
   readonly matrix: Matrix4;
 }
 
-/** 공용 PBR 재질. 색은 선형 RGB로 받고, 셰이더 안에서 ACES 톤 매핑과 sRGB 변환을 한다. */
-export function createPbrMaterial(options: PbrOptions): ShaderMaterial {
-  const d = PBR_DEFAULTS;
-  const opacity = options.opacity ?? d.opacity;
-  return new ShaderMaterial({
-    transparent: opacity < 1,
-    // 반투명하면 셰이더가 미리 곱한 알파로 내서 반사가 흐려지지 않는다.
-    premultipliedAlpha: opacity < 1,
-    depthWrite: opacity >= 1,
-    glslVersion: GLSL3,
-    vertexShader: PBR_VERTEX_SHADER,
-    fragmentShader: PBR_FRAGMENT_SHADER,
-    side: options.side ?? FrontSide,
-    defines: { PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS },
-    uniforms: {
-      uBaseColor: vec3Uniform(options.baseColor ?? d.baseColor),
-      uMetallic: floatUniform(options.metallic ?? d.metallic),
-      uRoughness: floatUniform(options.roughness ?? d.roughness),
-      uEmissive: vec3Uniform(options.emissive ?? d.emissive),
-      uLightDir: vec3Uniform(options.lightDir),
-      uLightColor: vec3Uniform(options.lightColor ?? d.lightColor),
-      uSkyColor: vec3Uniform(options.skyColor ?? d.skyColor),
-      uGroundColor: vec3Uniform(options.groundColor ?? d.groundColor),
-      uUp: vec3Uniform(options.up ?? d.up),
-      uExposure: floatUniform(options.exposure ?? d.exposure),
-      uTone: PBR_TONE,
-      uSurface: floatUniform(options.surface ?? d.surface),
-      uMetersPerUnit: floatUniform(options.metersPerUnit ?? d.metersPerUnit),
-      uOpacity: floatUniform(opacity),
-      uEnvMap: options.envMap && 'value' in options.envMap ? options.envMap : { value: options.envMap ?? null },
-      uEnvIntensity: floatUniform(options.envIntensity ?? d.envIntensity),
-      uEnvMaxLod: floatUniform(options.envMaxLod ?? d.envMaxLod),
-      uMap: { value: options.map ?? null },
-      uHasMap: { value: options.map ? 1 : 0 },
-      uMapBump: { value: options.mapBump ?? d.mapBump },
-      uLightMask: { value: options.lightMask?.texture ?? null },
-      uLightMaskMatrix: { value: options.lightMask?.matrix ?? new Matrix4() },
-      uHasLightMask: { value: options.lightMask ? 1 : 0 },
-      uNormalMap: { value: options.normalMap ?? null },
-      uHasNormalMap: { value: options.normalMap ? 1 : 0 },
-      uNormalScale: floatUniform(options.normalScale ?? d.normalScale),
-      uMetalRoughMap: { value: options.metalRoughMap ?? null },
-      uHasMetalRoughMap: { value: options.metalRoughMap ? 1 : 0 },
-      uAlphaTest: { value: options.alphaTest ?? d.alphaTest },
-      uShadowMap: textureUniform(options.shadow?.texture),
-      uShadowMatrix: { value: options.shadow?.matrix ?? new Matrix4() },
-      uHasShadow: { value: options.shadow ? 1 : 0 },
-      uShadowBias: floatUniform(options.shadow?.bias ?? d.shadowBias),
-      uShadowNormalBias: floatUniform(options.shadow?.normalBias ?? d.shadowNormalBias),
-      uShadowTexel: floatUniform(options.shadow?.texel ?? 0),
-      uOcclusionMap: textureUniform(options.occlusion?.texture),
-      uOcclusionMatrices: { value: fixedLength(options.occlusion?.matrices, () => new Matrix4()) },
-      uOcclusionDirs: { value: fixedLength(options.occlusion?.directions, () => new Vector3(0, 1, 0)) },
-      uOcclusionViews: floatUniform(options.occlusion?.views ?? 0),
-      uHasOcclusion: { value: options.occlusion ? 1 : 0 },
-      uOcclusionBias: floatUniform(options.occlusion?.bias ?? d.occlusionBias),
-      uOcclusionStrength: floatUniform(options.occlusion?.strength ?? d.occlusionStrength),
-      uScreenLightCount: floatUniform(options.screenLights?.count ?? 0),
-      uScreenLightPos: { value: fixedLength(options.screenLights?.positions, () => new Vector3(), PBR_SCREEN_LIGHTS) },
-      uScreenLightNormal: { value: fixedLength(options.screenLights?.normals, () => new Vector3(0, 0, 1), PBR_SCREEN_LIGHTS) },
-      uScreenLightColor: { value: fixedLength(options.screenLights?.colors, () => new Vector3(), PBR_SCREEN_LIGHTS) },
-      uScreenLightSize: floatUniform(options.screenLights?.size ?? 1),
-      uSheen: vec3Uniform(options.sheen ?? d.sheen),
-      uSheenRoughness: floatUniform(options.sheenRoughness ?? d.sheenRoughness),
-      uTranslucency: vec3Uniform(options.translucency ?? d.translucency),
-      uWearMap: textureUniform(options.wear?.map),
-      uHasWear: { value: options.wear ? 1 : 0 },
-      uWearWeights: { value: new Vector4(...(options.wear?.weights ?? [0, 0, 0, 0])) },
-      uWearEdge: { value: options.wear?.edge ?? 0 },
-      uWearTile: { value: options.wear?.tile ?? d.wearTile },
-      uWearStrength: floatUniform(options.wear?.strength ?? d.wearStrength),
-      uWearUvScale: { value: options.wear?.uvScale ?? 0 },
-    },
-  });
-}
-
-/** 셰이더의 배열 uniform은 길이가 늘 정한 길이(`PBR_OCCLUSION_VIEWS` 등)라야 한다. 받은 배열이 그 길이면 그 배열을 함께 참조한다 */
-function fixedLength<T>(given: readonly T[] | undefined, fill: () => T, length = PBR_OCCLUSION_VIEWS): T[] {
-  if (given?.length === length) return given as T[];
-  return Array.from({ length }, (_, i) => given?.[i] ?? fill());
-}
-
 /** 재질 슬롯 하나 (편집기의 재질 바꾸기, 결정 C6): 프리셋의 보이는 값을 넣거나 처음 재질로 되돌린다 */
 export interface PbrLookSlot {
   /** 프리셋 값을 넣는다. `null`이면 처음 재질(만든 때의 uniform)로 되돌린다 */
   apply(look: PbrLook | null): void;
-}
-
-const LOOK_UNIFORMS = ['uBaseColor', 'uRoughness', 'uMetallic', 'uSurface'] as const;
-
-/**
- * PBR 재질들의 보이는 값(바탕색·거칠기·금속성·표면 무늬)을 바꾸는 슬롯. 처음 uniform 객체를 기억해 두었다가 되돌린다
- * (튜닝·공유 uniform에 이어진 값이면 그 이음도 되살아난다). 프리셋은 새 uniform을 달아 다른 재질·튜닝 값을 건드리지 않는다.
- * uniform만 바꾸므로 셰이더를 다시 만들지 않고 다음 프레임에 보인다. 바탕 그림(`map`)·빛 무늬·환경 맵은 그대로다
- * (그림이 있으면 바탕색이 그림에 곱해진다).
- */
-export function pbrLookSlot(...materials: ShaderMaterial[]): PbrLookSlot {
-  const originals = materials.map((material) => LOOK_UNIFORMS.map((name) => material.uniforms[name]));
-  return {
-    apply(look) {
-      materials.forEach((material, i) => {
-        const u = material.uniforms;
-        if (!look) {
-          LOOK_UNIFORMS.forEach((name, j) => (u[name] = originals[i][j]));
-        } else {
-          u.uBaseColor = { value: new Vector3(...look.baseColor) };
-          u.uRoughness = { value: look.roughness };
-          u.uMetallic = { value: look.metallic };
-          u.uSurface = { value: look.surface };
-        }
-        material.uniformsNeedUpdate = true;
-      });
-    },
-  };
 }
