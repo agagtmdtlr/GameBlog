@@ -28,6 +28,7 @@ import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
 import { createSwivel, dragSwivel, stepSwivel } from '../chairSwivel';
+import { deskGroup, onChairSeat } from './deskObjects';
 import { watchToneMapping } from './toneMapping';
 
 export type { HandheldControl } from './handheldModel';
@@ -146,6 +147,24 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const chairTurn = createSwivel();
   /** 소리에 알린 의자 각. 움직임 줄이기에서 바로 옮긴 것도 그리는 프레임에서 함께 알린다 */
   let chairHeard = 0;
+  // 좌판 위 농구공 (2026-12-14 사용자 결정: 의자 위에): 의자가 돌면 좌판과 함께 기둥 축으로 돈다. 좌판 밖(바닥)에 두면 따라가지 않는다.
+  const ballObject = deskScene.deskObjects.find((o) => o.instance.kind === 'basketball');
+  const seatBall = ballObject && chairObject && onChairSeat(ballObject.spot[0], ballObject.spot[1], chairObject.spot) ? deskGroup(ballObject.instance) : null;
+  /** 공에 이미 더한 의자 각 */
+  let ballTurn = 0;
+  const turnChair = () => {
+    if (!chair) return;
+    chair.swivel.rotation.z = chairTurn.x;
+    if (!seatBall) return;
+    const delta = chairTurn.x - ballTurn;
+    ballTurn = chairTurn.x;
+    const { x: px, y: py } = chair.group.position;
+    const dx = seatBall.position.x - px;
+    const dy = seatBall.position.y - py;
+    seatBall.position.x = px + dx * Math.cos(delta) - dy * Math.sin(delta);
+    seatBall.position.y = py + dx * Math.sin(delta) + dy * Math.cos(delta);
+    seatBall.rotation.z += delta;
+  };
   // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
   // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
   // 천장 등 (`ceilingLight.ts`, 2026-12-13 사용자 요청)도 모니터 다음 자리에 아래를 보는 판 광원으로 넣는다. 세기·색은 튜닝 `ceilingLight`이고,
@@ -227,7 +246,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
         options.onWindowOpen(windowHeard);
       }
       if (chair && stepSwivel(chairTurn, dt)) {
-        chair.swivel.rotation.z = chairTurn.x;
+        turnChair();
         moving = true;
       }
       if (chair && chairTurn.x !== chairHeard) {
@@ -831,7 +850,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (reduceMotion) {
         chairTurn.x = chairTurn.goal;
         chairTurn.v = 0;
-        if (chair) chair.swivel.rotation.z = chairTurn.x;
+        turnChair();
       }
       invalidate();
       return;
