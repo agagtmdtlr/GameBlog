@@ -18,7 +18,7 @@ import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpenAmount, windo
  * 재질은 공용 PBR에 면의 보풀 광택(`sheen`)과 비침(`translucency`)을 더한 것이다: 커튼 뒤가 창인 자리는 노을빛이 천으로 배어 나오고
  * (창틀·창짝 막대 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림과 노멀 맵은 평직 올·굵은 실 마디·늘어진 잔주름이 있는
  * 면 결 높이 하나로 만든다 (`curtainWeave.ts`, 2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게).
- * 열어 둔 창(앞 절반이 트였다)으로 든 바람에 천이 휘날린다: 성긴 격자의 공용 천 시뮬레이션(`lib/cloth`, docs/lib/cloth.md)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
+ * 창을 열면(오른쪽 짝을 끌어 연다, 끝까지 열면 뒤 절반이 트인다) 든 바람에 천이 휘날린다. 닫혀 있으면 바람이 없어 가만히 늘어진다: 성긴 격자의 공용 천 시뮬레이션(`lib/cloth`, docs/lib/cloth.md)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
  * 바람에 밀린 자리는 천이 모여 주름이 깊어진다. 책상에 비친 커튼 그늘도 따라 움직인다 (`animateCurtainShadow`). 움직임 줄이기면 부르지 않아 멈춰 있다.
  * 자리·폭·주름 간격은 `windowLight.ts`의 `WINDOW.curtain`(창빛 그림과 같은 값), 천의 모습은 아래 `CURTAIN`이다. 판 좌표(x 방 쪽, y 안쪽, z 위).
  */
@@ -50,7 +50,7 @@ export const CURTAIN = {
    * 창으로 드는 바람의 빠르기 (판 좌표/s, 약 1.1m/s), 가장 잔잔할 때 남는 몫, 옆으로 쏠리는 몫, 자리·때마다 들쭉날쭉한 몫,
    * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫, 창을 다 닫았을 때 그 몫에 남는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
    */
-  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35, closed: 0.1 },
+  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35, closed: 0 },
   gatheredSway: 0.45,
   /**
    * 시뮬레이션 격자: 점 사이 (월드, 약 6cm), 방 쪽으로 나갈 수 있는 끝 (봉 아래 걸린 자리에서 월드, 약 14cm: 옆 의자 등받이에 닿지 않게),
@@ -174,9 +174,9 @@ export function gust(seconds: number): number {
 }
 
 /**
- * 창으로 드는 바람 (판 좌표/s). 방 쪽(+x)으로 불고 옆으로 조금 쏠리며, 열린 창의 트인 자리(`windowOpening`, 끝까지 열면 창 앞 절반) 앞에서 세고
+ * 창으로 드는 바람 (판 좌표/s). 방 쪽(+x)으로 불고 옆으로 조금 쏠리며, 열린 창의 트인 자리(`windowOpening`, 끝까지 열면 창 뒤 절반) 앞에서 세고
  * 닫힌 유리·벽 앞에서 약하다. 창을 닫아 가면 트인 자리가 좁아지고, 다 닫으면 남는 바람(`outside`)도 `closed` 몫으로 준다
- * (2026-12-14 끌어 여닫기: 닫으면 커튼이 가라앉고 커튼 그늘을 다시 그리지 않는다).
+ * (2026-12-14 사용자 요청: 창이 열려야 커튼이 휘날린다. `closed`가 0이라 닫으면 바람이 없어 커튼이 가라앉고 커튼 그늘을 다시 그리지 않는다).
  * 세기는 `gust`로 세졌다 잦아들고, 천을 타고 오르는 물결 두 개로 자리마다 들쭉날쭉하다 (천이 펄럭인다).
  */
 export function windAt(y: number, z: number, seconds: number, seed: number, scale: number, out: [number, number, number]): void {
