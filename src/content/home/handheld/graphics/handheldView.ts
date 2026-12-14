@@ -54,6 +54,10 @@ export interface HandheldViewOptions {
   onDeskClick(kind: 'key' | 'mouse' | 'button' | 'monitor', down: boolean): void;
   /** 모니터 위 태엽 로봇을 눌렀을 때 ("위융위융", `../../clickSounds.ts`) */
   onRobot(): void;
+  /** 의자를 잡았을 때 ("끼익끼익"을 낼 수 있게, `../../chairCreak.ts`) */
+  onChairGrab(): void;
+  /** 의자가 돈 프레임마다: 돈 각(rad)과 걸린 시간(초) ("끼익끼익", `../../chairCreak.ts`) */
+  onChairTurn(delta: number, dt: number): void;
 }
 
 export interface HandheldView {
@@ -135,6 +139,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const chairObject = deskScene.deskObjects.find((o) => o.instance.kind === 'chair');
   const chair = chairObject?.instance.kind === 'chair' ? chairObject.instance.prop : null;
   const chairTurn = createSwivel();
+  /** 소리에 알린 의자 각. 움직임 줄이기에서 바로 옮긴 것도 그리는 프레임에서 함께 알린다 */
+  let chairHeard = 0;
   // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
   // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
   // 천장 등 (`ceilingLight.ts`, 2026-12-13 사용자 요청)도 모니터 다음 자리에 아래를 보는 판 광원으로 넣는다. 세기·색은 튜닝 `ceilingLight`이고,
@@ -213,6 +219,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (chair && stepSwivel(chairTurn, dt)) {
         chair.swivel.rotation.z = chairTurn.x;
         moving = true;
+      }
+      if (chair && chairTurn.x !== chairHeard) {
+        options.onChairTurn(chairTurn.x - chairHeard, dt);
+        chairHeard = chairTurn.x;
       }
       // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
       if (editorPose) applyEditorPose(editorPose);
@@ -629,6 +639,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     else if (target.kind === 'mouse') mouse.hold(target.mesh, true);
     else if (target.kind === 'chair') {
       chairDrag = { start: chairTurn.goal, pixelsPerRadian: chairPixelsPerRadian() };
+      options.onChairGrab();
       renderer.domElement.style.cursor = 'grabbing';
     } else if (target.kind === 'speaker') options.onSpeaker();
     else if (target.kind === 'robot') {

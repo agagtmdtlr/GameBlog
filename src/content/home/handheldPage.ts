@@ -9,6 +9,7 @@ import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
+import { createChairCreak } from './chairCreak';
 import { createClickSounds } from './clickSounds';
 import { createLofiMusic } from './music';
 
@@ -176,6 +177,8 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   stage.append(a11y);
   // 책상 위 키보드 키·마우스·게임기·모니터 버튼의 효과음 (2026-12-13 사용자 요청, `clickSounds.ts`)
   const clickSounds = createClickSounds();
+  // 의자를 돌릴 때의 "끼익끼익" (2026-12-14 사용자 요청, `chairCreak.ts`)
+  const chairCreak = createChairCreak();
 
   // PC 화면 전용 (2026-12-12 사용자 결정): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 화면은 둘레를 어둡게 둔다.
   const frameBox = document.createElement('div');
@@ -533,6 +536,12 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         onDeskClick: (kind, down) => {
           if (!booting && !suspended) clickSounds.play(kind, down);
         },
+        onChairGrab: () => {
+          if (!booting && !suspended) chairCreak.unlock();
+        },
+        onChairTurn: (delta, dt) => {
+          if (!booting && !suspended) chairCreak.turn(delta, dt);
+        },
       });
       view.lcdChanged();
       showMusic();
@@ -605,6 +614,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     pauseVideos();
     music.dispose();
     clickSounds.dispose();
+    chairCreak.dispose();
   };
 
   const update = (now: number) => {
