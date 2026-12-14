@@ -107,8 +107,10 @@ WebGPU 백엔드(`graphics: { backend: 'webgpu' }`, [plans/webgpu.md](../plans/w
 - **색은 늘 선형:** 메인 패스도 사이 타깃도 Half-float 선형이고 캔버스로 낼 때 렌더러가 sRGB로 바꾼다. 그래서 `inputSrgb`·`outputSrgb`·8비트 대체가 없다. 모듈 안에서 화면 출력값이 필요한 곳(레트로 디더링)은 `linearToSrgb`로 바꿔 읽고 `srgbToLinear`로 되돌려 낸다.
 - **display 모듈:** WebGPU 렌더러는 화면 전체를 선형으로 모아 한 번에 sRGB로 바꾸므로 캔버스 위에 직접 혼합하면 선형 값에 섞여 비네트·주사선이 약해진다. 그래서 display 모듈도 앞 결과를 입력으로 읽어 sRGB 값 위에 미리 곱한 혼합을 식에서 직접 하고 `srgbToLinear`로 낸다. display만 켜져도 장면은 메인 타깃에 그린다.
 - **좌표:** `post/node/quad.ts`의 `vUv`·`fragCoord`·`quad.read(uv)`가 GLSL판과 같은 왼쪽 아래 원점이다. WebGPU 화면·텍스처는 왼쪽 위 원점이라 한 번 뒤집어 식을 `.frag`에서 그대로 옮긴다. 캔버스·이미지 텍스처(제목 그림)는 WebGL처럼 읽고 렌더 타깃(입력·가림 그림)만 위에서 읽는다.
-- **모듈:** `NodePassQuad`(`QuadMesh` + `MeshBasicNodeMaterial`)에 `material.fragmentNode`를 채운다. 만든 것: 렌즈 왜곡, 젖은 렌즈, 레트로 열화, 제목 카드, 필름 룩 (6a). 블룸·렌즈 플레어·피사계 심도·빛줄기·SSAO는 6b.
-- **확인:** 헤드리스 Chromium(SwiftShader)에서 같은 입력 그림을 GLSL 체인과 TSL 체인(WebGPU, WebGL2 대체)에 넣어 비교했다. 단발 모듈은 평균 차이 0.5/255 안쪽이고 차이는 샘플 위치 가장자리뿐이다 (복사+필름 룩은 최대 1).
+- **모듈:** `NodePassQuad`(`QuadMesh` + `MeshBasicNodeMaterial`)에 `material.fragmentNode`를 채운다. 열한 모듈 모두 있다 (`post/node/passes/`). 여러 패스가 얽힌 블룸·렌즈 플레어·SSAO·빛줄기는 모듈 안에 작은 `NodePassQuad`와 `RenderTarget`을 갖는다.
+- **깊이:** 깊이를 읽는 모듈(피사계 심도·빛줄기·SSAO)은 `post/node/passes/depth.ts`의 `createDepthReader`로 읽는다. NDC 깊이를 카메라 좌표계에 맞추고(WebGPU 0~1, WebGL2 대체 -1~1), 작은 타깃(SSAO)의 픽셀 가운데가 깊이 텍셀 경계에 걸려 이웃 텍셀로 뒤집히지 않게 1/4 텍셀 밀어 읽는다 (안 밀면 먼 바닥에 가로 줄무늬가 진다). 메인 타깃의 깊이 텍스처는 `FloatType`이다.
+- **TSL 함정:** 분기 안에서 읽는 텍스처는 `.level()`로 단계를 정해야 한다 (WGSL이 비균일 흐름의 암묵 미분 표본을 막는다). 반복 횟수가 uniform이면 상한으로 `Loop`를 돌리고 안에서 `Break`한다.
+- **확인:** 헤드리스 Chromium(SwiftShader)에서 같은 입력 그림을 GLSL 체인과 TSL 체인(WebGPU, WebGL2 대체)에 넣어 비교했다. 단발 모듈은 평균 차이 0.5/255 안쪽이고 차이는 샘플 위치 가장자리뿐이다 (복사+필름 룩은 최대 1). 깊이 장면(상자·구·바닥)에서 블룸·렌즈 플레어·피사계 심도·빛줄기·SSAO도 복사 차이(평균 0.26)와 거의 같았고(SSAO 0.62), 열 모듈을 모두 이은 체인과 내부 해상도 0.5도 평균 2/255 안쪽이다.
 
 ## 함정·한계
 

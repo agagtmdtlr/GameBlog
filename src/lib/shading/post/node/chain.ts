@@ -1,4 +1,4 @@
-import { DepthTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Vector2 } from 'three';
+import { DepthTexture, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Vector2 } from 'three';
 import { Fn, uniform, vec2, vec4 } from 'three/tsl';
 import { RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { type ChainPlan, planChain, scaledSize, scaledStepCount, validatePassOrder } from '../screenPass';
@@ -101,7 +101,7 @@ export class NodeScreenPassChain {
         type: HalfFloatType,
         samples: MAIN_SAMPLES,
         depthBuffer: true,
-        ...(plan.needsDepth ? { depthTexture: new DepthTexture(width, height) } : {}),
+        ...(plan.needsDepth ? { depthTexture: new DepthTexture(width, height, FloatType) } : {}),
         minFilter: LinearFilter,
         magFilter: LinearFilter,
         generateMipmaps: false,
