@@ -12,9 +12,8 @@ import {
 import { BatchPlanner, type BatchCandidate, type BatchPlannerOptions } from './batchPlanner';
 import { isPbrMaterial } from '../deferred/deferred';
 
-/** 묶은 메시의 정점에 구워 넣는, 물체 자체 좌표의 자리와 법선 (공용 PBR 정점 셰이더 `PBR_BAKED_LOCAL`이 읽는다) */
-export const BAKED_LOCAL_POSITION = 'aLocalPos';
-export const BAKED_LOCAL_NORMAL = 'aLocalNormal';
+import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION } from './bakedLocal';
+export { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION };
 
 export interface StaticBatcherOptions extends BatchPlannerOptions {
   /** 묶지 않을 메시 (따로 그리는 데 쓰는 것, 그리기 직전에 손대는 것) */
@@ -74,6 +73,21 @@ export function batchRequested(search: string): boolean {
 const twins = new WeakMap<Material, Material>();
 
 function batchMaterial(source: Material): Material {
+  // TSL판 PBR(WebGPU 길): 물체 좌표를 쓰는 재질은 구운 좌표를 읽는 쌍둥이를 스스로 만든다 (`createPbrNodeMaterial`이 `userData.batchTwin`을 단다)
+  const makeTwin = (source.userData as { batchTwin?: () => Material }).batchTwin;
+  if (makeTwin) {
+    let twin = twins.get(source);
+    if (twin && twin.userData.sourceVersion !== source.version) {
+      twin.dispose();
+      twin = undefined;
+    }
+    if (!twin) {
+      twin = makeTwin();
+      twin.userData.sourceVersion = source.version;
+      twins.set(source, twin);
+    }
+    return twin;
+  }
   if (!isPbrMaterial(source)) return source;
   let twin = twins.get(source);
   // 원래 재질을 다시 지었으면(`needsUpdate`: 정의·면 등이 바뀜) 쌍둥이도 새로 만든다

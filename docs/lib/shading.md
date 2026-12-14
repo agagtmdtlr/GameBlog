@@ -123,15 +123,18 @@ GLSL판 `toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체
 | `node/color.ts`, `node/toon.ts`, `node/pbr.ts`, `node/surface.ts` | GLSL 조각 `color`·`toon`·`pbr`과 같은 식의 `Fn`. `surface`는 `surfacePattern`(무늬 종류 0~14, 조각 셰이더의 `Fn` 안에서 부르는 JS 함수)과 `surfaceBump` |
 | `styles/toon/toonNodeMaterial.ts` | `createToonNodeMaterial` (`fragmentNode`) |
 | `styles/outline/outlineNodeMaterial.ts` | `createOutlineNodeMaterial` (`vertexNode`·`fragmentNode`) |
-| `styles/pbr/pbrNodeMaterial.ts` | `createPbrNodeMaterial` (`fragmentNode`). 표면 무늬·해진 느낌은 아직 없어 주면 예외 |
+| `styles/pbr/pbrNodeMaterial.ts` | `createPbrNodeMaterial(옵션, 만듦새)` (`fragmentNode`): GLSL판 옵션을 모두 받는다. `pbrNodeLookSlot`(재질 슬롯)·`pbrNodeInfo` |
+| `node/environment.ts` | `createNodeRoomEnvironment`·`createNodeSceneEnvironment`: `environment.ts`의 TSL판 (`CubeRenderTarget`에 그린다) |
 
 - **색:** 렌더러는 톤 매핑 없이(`NoToneMapping`) sRGB 변환만 한다 (W2). sRGB 값으로 계산하는 툰·외곽선은 마지막에 `srgbToLinear`로 내고, PBR은 셰이더에서 `PBR_TONE`대로 톤 매핑(ACES 근사식·AgX)한 선형 값을 낸다. 그러면 GLSL판과 같은 값이 화면에 나온다.
-- **PBR 텍스처:** 바탕·노멀·금속성 거칠기 그림, 빛 가림 그림은 만들 때 준 텍스처를 쓴다. 환경 맵·그림자·하늘 가림은 공유 uniform이면 그리기마다 값을 읽지만, 만들 때 값이 있어야 한다. 그림자·하늘 가림은 `texture(...).compare(깊이)`로 읽는다. 환경 맵은 three.js 큐브 텍스처 규약을 따른다: 렌더 타깃 큐브(`CubeCamera`)는 GLSL판과 같고, 그림 여섯 장으로 만든 큐브는 x가 뒤집혀 읽힌다 (GLSL판은 뒤집지 않았다).
+- **PBR 텍스처:** 바탕·노멀·금속성 거칠기 그림, 빛 가림 그림은 만들 때 준 텍스처를 쓴다. 환경 맵·그림자·하늘 가림·해진 느낌 그림은 공유 uniform이면 그리기마다 값을 읽는다. 텍스처 노드는 첫 그리기 때 지으므로 그때 값이 있으면 그대로 쓰고, 없으면 빈 텍스처로 짠 뒤 값이 생긴 프레임에 재질을 다시 짓는다 (두세 프레임 뒤 반영. 빈 텍스처의 필터 설정이 진짜와 달랐을 때 흐린 반사가 검어지던 것을 이렇게 피했다). 노드를 재질 만들 때가 아닌 셰이더 함수 안에서 지으면 값 갈아 끼우기가 일부 재질에만 닿는다. 그림자·하늘 가림은 `texture(...).compare(깊이)`로 읽는다. 환경 맵은 three.js 큐브 텍스처 규약을 따른다: 렌더 타깃 큐브(`CubeCamera`)는 GLSL판과 같고, 그림 여섯 장으로 만든 큐브는 x가 뒤집혀 읽힌다 (GLSL판은 뒤집지 않았다).
 - **반투명 PBR (`opacity` < 1):** WebGPU 길은 선형 프레임 버퍼에서 섞고 마지막에 sRGB로 바꾼다. GLSL 길은 sRGB 값을 캔버스에서 섞어서, 같은 재질이 WebGPU에서 더 투명하게(덜 하얗게) 보인다.
 - **인스턴싱:** three.js가 `positionLocal`·법선에 인스턴스 행렬을 곱해 둔다. 툰은 `builder.object.instanceColor`가 있으면 그 색을 `color` 대신 쓴다 (노드 재질 기본 동작처럼 곱하지 않는다).
 - **법선:** 툰은 `normalWorldGeometry`(뒷면에서 뒤집지 않음, GLSL판과 같음)를 쓴다.
 - **확인:** 같은 장면을 GLSL판(`WebGLRenderer`)과 TSL판(`WebGPURenderer`, WebGPU와 WebGL2 대체 둘 다)으로 그려 픽셀을 비교했다 (2026-12-14, 헤드리스 Chromium SwiftShader). 툰·외곽선은 채널당 1 이하. PBR(직사광·반구·보풀·비침·화면 빛·바탕·노멀·금속성 거칠기 그림, 인스턴스 색, ACES·AgX)은 반투명 구 말고 같다.
-- 표면 무늬 함수(`surfacePattern`)는 있다 (단계 7a, 구체 들판이 쓴다). `createPbrNodeMaterial`의 `surface` 옵션과 해진 느낌, 환경 맵 만들기(`environment.ts`, WebGL 전용), 재질 슬롯·프리셋, 메시 묶기의 TSL판은 아직 없다 (계획 단계 3c).
+- **표면 무늬·해진 느낌 (3c):** `surface`·`wear`는 GLSL판과 같은 식이다. 자리는 물체 자체 좌표(`positionGeometry` × 모델 배율)이고, 정적 묶음 메시는 정점에 구운 `aLocalPos`·`aLocalNormal`을 읽는다 (`PbrNodeBuild.bakedLocal`). 슬롯으로 무늬를 켤 재질은 `switchableSurface`로 만든다 (무늬 코드를 항상 넣는다).
+- **재질 슬롯·묶음:** `pbrNodeLookSlot`은 `pbrLookSlot`과 같이 프리셋 값(바탕색·거칠기·금속성·무늬)을 넣고 되돌린다. 정적 묶음(`batching`)은 무늬·해진 느낌을 쓰는 노드 재질에만 구운 좌표를 읽는 쌍둥이(`userData.batchTwin`)를 만들고, 슬롯 값 uniform은 나눠 쓴다. 쓰지 않는 재질은 그대로 묶는다.
+- **확인 (3c, 2026-12-14):** 표면 무늬 14종·해진 느낌(세 축·uv)·늦게 생긴 환경 맵을 GLSL판과 비교했다. WebGL2 대체는 최대 1/255, 실제 WebGPU는 평균 0.3/255 (무늬 잔알갱이 해시 정밀도 차이). 룸 환경 맵은 GLSL판과 같다.
 
 ## 새 스타일·조각 더하기
 

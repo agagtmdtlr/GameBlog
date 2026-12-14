@@ -5,9 +5,10 @@
  */
 export { createToonNodeMaterial } from './styles/toon/toonNodeMaterial';
 export { createOutlineNodeMaterial } from './styles/outline/outlineNodeMaterial';
-export { createPbrNodeMaterial } from './styles/pbr/pbrNodeMaterial';
+export { createPbrNodeMaterial, pbrNodeInfo, pbrNodeLookSlot, type PbrNodeBuild, type PbrNodeInfo } from './styles/pbr/pbrNodeMaterial';
 export { acesFilm, agxFilm, linearToSrgb, srgbToLinear } from './node/color';
 export { pbrAmbient, pbrAmbientLit, pbrDirect, pbrF0, pbrSheen, pbrSheenAmbient } from './node/pbr';
 export { surfaceBump, surfacePattern } from './node/surface';
 export { toonRim, toonShade } from './node/toon';
 export { floatNode, vec2Node, vec3Node } from './node/uniforms';
+export { createNodeRoomEnvironment, createNodeSceneEnvironment } from './node/environment';

@@ -4,7 +4,7 @@
 
 - **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
-- **상태:** 단계 1·2·3a·3b·4·5 끝남 (4·5는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 6a·6b 끝남. 7a(구체 들판)·7b(초원) 끝남. 다음은 단계 8 (3c 먼저).
+- **상태:** 단계 1·2·3a·3b·4·5 끝남 (4·5는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 6a·6b 끝남. 7a(구체 들판)·7b(초원)·3c 끝남. 다음은 단계 8.
 - **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
 
 ## 요청 (2026-12-14)
@@ -53,7 +53,7 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
 3. **공용 셰이더 TSL판.** 쓰는 콘텐츠 차례로 둘로 나눴다 (상자 쌓기·기차·거인의 손은 툰만 쓴다).
    - **3a (끝남):** 색 변환, 툰·외곽선 (`lib/shading/node.ts`, [lib/shading.md](../lib/shading.md) "TSL판"). GLSL판과 픽셀 비교로 확인.
    - **3b (끝남):** PBR (`createPbrNodeMaterial`): 직사광·반구·환경 맵 읽기·보풀·비침·화면 빛·그림자·하늘 가림·빛 가림 그림·바탕·노멀·금속성 거칠기 그림·반투명. Sponza가 쓰는 것 모두.
-   - **3c:** 표면 무늬(함수 `surfacePattern`은 7a에서 끝남, 재질 옵션 `surface`가 남음)·해진 느낌, 환경 맵 만들기(`environment.ts`), 만들 때 비어 있는 공유 텍스처, 재질 프리셋·`pbrLookSlot`, 메시 묶기. 메인 페이지(단계 8) 전에 한다.
+   - **3c (끝남):** 재질 옵션 `surface`·`wear`, 환경 맵 만들기(`node/environment.ts`), 만들 때 비어 있는 공유 텍스처(빈 텍스처로 짠 뒤 값이 생기면 재질을 다시 지음), `pbrNodeLookSlot`(재질 프리셋), 정적 묶음 쌍둥이. GLSL판과 픽셀 비교 통과. 메시 묶기 자체는 이미 재질 종류만 보므로 쌍둥이만 더했다.
 4. **첫 콘텐츠 (끝남):** 상자 쌓기, 기차, 거인의 손 (공용 툰만 쓴다). `graphics: { backend: 'webgpu' }`와 `createToonNodeMaterial`. 클라우드에서 WebGL2 대체 길의 실제 페이지를 옮기기 전(main)과 비교했다: 1픽셀 모서리 선의 안티에일리어싱 말고는 같다.
 5. **Sponza** (끝남: 노드 PBR·색 첨부 없는 깊이 타깃·좌표계별 그림자 행렬, W4).
 6. **후처리:** `ScreenPassChain`과 모듈 11개의 TSL판. 모듈 성질(`needsDepth` 등)과 `post.chain` 튜닝은 그대로 둔다. `RenderPipeline` 노드 대신 WebGL판 체인 구조(`QuadMesh`, 사이 타깃 두 자리, 내부 해상도, 키우기)를 그대로 옮겼다: 모듈 구조·순서 규칙·`renderScale`을 다시 짜지 않고, display 혼합이 필요해서다. 디퍼드 시험(`?deferred`)은 옮기지 않고 단계 8에서 지운다 (2026-12-14 사용자 결정).
