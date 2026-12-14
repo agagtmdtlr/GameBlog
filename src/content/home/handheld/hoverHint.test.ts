@@ -32,6 +32,10 @@ describe('hintFor', () => {
     expect(hintFor(speaker, true).text).toContain('stop');
   });
 
+  it('의자는 끌어서 돌린다고 알린다', () => {
+    expect(hintFor({ kind: 'chair' }, false).text).toContain('drag');
+  });
+
   it('글은 영어 소문자다', () => {
     const all: HintTarget[] = [
       ...CONTROLS.map((control): HintTarget => ({ kind: 'handheld', control })),
@@ -39,6 +43,7 @@ describe('hintFor', () => {
       { kind: 'key' },
       { kind: 'mouse' },
       { kind: 'robot' },
+      { kind: 'chair' },
       { kind: 'speaker' },
     ];
     for (const target of all)
