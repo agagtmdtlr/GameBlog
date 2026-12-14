@@ -1,6 +1,7 @@
 import { storageKey } from '../storage/namespace';
 import { FrameMeter, formatFrameStats, type FrameStats } from './meter';
 import { Profiler, formatProfileLines, type ProfileStats } from './profiler';
+import { compareVersion, currentVersion, describeVersion, fetchDeployedVersion, formatVersionLine, type VersionCheck } from './version';
 
 /** 이 페이지의 공용 프로파일러. 실행 틀이 프레임마다 시간을 넣고, 프레임 표시가 간격마다 꺼낸다. */
 export const profiler = new Profiler();
@@ -9,6 +10,8 @@ export const profiler = new Profiler();
 const DETAIL_KEY = 'gameblog.profile';
 /** 자세한 표시를 켜고 끄는 주소 쿼리: `?profile`(켜기), `?profile=0`(끄기) */
 const DETAIL_PARAM = 'profile';
+/** 자세한 표시를 켰을 때 배포된 버전을 다시 받는 간격 (docs/lib/profiler.md "버전") */
+const VERSION_CHECK_MS = 60_000;
 
 let latest: FrameStats | null = null;
 let latestStats: ProfileStats | null = null;
@@ -54,7 +57,8 @@ function readDetailFlag(): boolean {
 /**
  * 화면 왼쪽 위에 지금 프레임 수를 띄운다 (docs/lib/profiler.md). 메인 페이지·씬 모두 `main.ts`가 한 번 부른다.
  * 콘텐츠의 그리기 고리와 따로 requestAnimationFrame을 돌려 브라우저가 실제로 화면을 그리는 빠르기를 재고,
- * 간격마다 공용 프로파일러의 CPU·GPU·메모리 값을 함께 모은다. 자세한 표시(`?profile`)를 켜면 그 값을 줄 다섯으로 더 보인다.
+ * 간격마다 공용 프로파일러의 CPU·GPU·메모리 값을 함께 모은다. 자세한 표시(`?profile`)를 켜면 이 페이지의 버전 줄과 그 값을 더 보인다.
+ * 버전은 콘솔에도 한 번 적는다. 자세한 표시에서는 배포된 버전을 1분마다 다시 받아 더 새 배포가 나왔는지 버전 줄 끝에 적는다.
  * 누르기를 막지 않고(`pointer-events: none`), 캔버스 그림(`toDataURL` 미리 보기)에는 들지 않는다.
  */
 export function showFrameCounter(host: HTMLElement = document.body): void {
@@ -67,6 +71,14 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
   label.setAttribute('aria-hidden', 'true');
   label.textContent = '-- FPS';
   host.append(label);
+  const version = currentVersion();
+  if (version) console.info(`GameBlog ${describeVersion(version)}`);
+  let versionCheck: VersionCheck = { state: 'checking' };
+  if (detailed && version && !version.dev) {
+    const check = () => void fetchDeployedVersion().then((deployed) => (versionCheck = compareVersion(version, deployed)));
+    check();
+    window.setInterval(check, VERSION_CHECK_MS);
+  }
   const meter = new FrameMeter();
   const loop = (now: number) => {
     const stats = meter.tick(now);
@@ -74,7 +86,7 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
       latest = stats;
       latestStats = profiler.collect(stats);
       const lines = [formatFrameStats(stats)];
-      if (detailed) lines.push(...formatProfileLines(latestStats));
+      if (detailed) lines.push(formatVersionLine(version, versionCheck), ...formatProfileLines(latestStats));
       label.textContent = lines.join('\n');
     }
     requestAnimationFrame(loop);

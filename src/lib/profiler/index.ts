@@ -14,3 +14,15 @@ export { GpuSampler, SAMPLE_INTERVAL_MS, type GpuSample } from './gpuSampler';
 export { readJsHeap, type JsHeapStats } from './memory';
 export { watchCpuPressure, type CpuPressure } from './pressure';
 export { WorkWindow, type WorkStats } from './workWindow';
+export {
+  VERSION_FILE,
+  compareVersion,
+  currentVersion,
+  describeVersion,
+  fetchDeployedVersion,
+  formatVersionLine,
+  parseVersion,
+  versionName,
+  type BuildVersion,
+  type VersionCheck,
+} from './version';
