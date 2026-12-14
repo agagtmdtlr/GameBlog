@@ -32,7 +32,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 |---|---|---|---|
 | 실행 틀 | `src/runtime/` | `app.ts`(실행 틀), `loop.ts`, `session.ts`, `content.ts`(약속), `frame.ts`(카메라·빛 타입), `owned.ts`(정리 목록), `input.ts`, `physics/`(`FixedStepper`, `Ticker`), `render/`(렌더러, `Graphics`, `NoGraphics`), `ui/notice.ts`·`ui/screenCard.ts`. 콘텐츠가 고르는 모듈 `controls/`, `ui/playScreen.ts` | 어떤 콘텐츠가 있는지, 무엇을 그리는지, 어떤 조작을 쓰는지 |
 | 모듈 | `src/lib/` | 콘텐츠가 골라 쓰는 것: 나는 카메라(`camera/`), 캐릭터 몸·걸음(`character/`), 텔레비전 모양(`tv/`), 벡터·행렬·난수(`math/`), 충돌(`physics/`), 주소·콘텐츠 틀(`contentFrame/`), 링크 지도(`linkMap/`), 셰이더(`shading/`), 튜닝·기록 등 | 실행 틀 안(약속 타입 `runtime/frame`·`runtime/content`의 `import type`만), 콘텐츠 |
-| 콘텐츠 | `src/content/<id>/` | `index.ts`(정의), `world.ts`·`objects/`(상태, GPU·DOM 없음), `graphics/`(three.js 층), `shaders/`(GLSL), `tuning.*`, 배치 파일 | 다른 콘텐츠 |
+| 콘텐츠 | `src/content/<id>/` | `index.ts`(정의), `world.ts`·`objects/`(상태, GPU·DOM 없음), `graphics/`(three.js 층), `shaders/`(TSL), `tuning.*`, 배치 파일 | 다른 콘텐츠 |
 
 `src/layers.test.ts`(`npm run test:only layers`)가 검사한다.
 

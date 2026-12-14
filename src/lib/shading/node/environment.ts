@@ -4,7 +4,7 @@ import { CubeRenderTarget, type WebGPURenderer } from 'three/webgpu';
 import type { EnvironmentMap, RoomEnvironmentOptions } from '../environment';
 
 /**
- * 환경 큐브 맵 만들기의 TSL판 (WebGPU 길, docs/plans/webgpu.md 단계 3c). `environment.ts`와 같은 모양(`EnvironmentMap`)을 돌려줘
+ * 환경 큐브 맵 만들기의 TSL판 (WebGPU 길, docs/engine/rendering.md). `environment.ts`와 같은 모양(`EnvironmentMap`)을 돌려줘
  * 공용 PBR의 `envMap`·`envMaxLod`에 그대로 넣는다. `WebGLCubeRenderTarget` 대신 `CubeRenderTarget`(three/webgpu)에 그린다.
  */
 export function createNodeRoomEnvironment(renderer: WebGPURenderer, options: RoomEnvironmentOptions = {}): EnvironmentMap {

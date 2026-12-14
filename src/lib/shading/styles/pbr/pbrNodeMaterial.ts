@@ -59,7 +59,7 @@ type F = Node<'float'>;
 type V3 = Node<'vec3'>;
 
 /**
- * 공용 PBR 재질의 TSL판 (WebGPU 길, docs/plans/webgpu.md 단계 3b). `createPbrMaterial`과 같은 옵션, 같은 식이다.
+ * 공용 PBR 재질의 TSL판 (WebGPU 길, docs/engine/rendering.md). `createPbrMaterial`과 같은 옵션, 같은 식이다.
  * 톤 매핑(`PBR_TONE`: ACES 근사식이나 AgX)과 노출은 셰이더에서 하고 선형 값을 낸다: 렌더러는 톤 매핑 없이(`NoToneMapping`)
  * sRGB 변환만 하므로 GLSL판과 같은 색이 나온다 (결정 W2 고침, 2026-12-14).
  *

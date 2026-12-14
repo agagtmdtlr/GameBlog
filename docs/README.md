@@ -9,7 +9,6 @@
 | [overview.md](overview.md) | 컨셉, 기술, 명령, 폴더 지도, 테스트 프로젝트, 공용 한계 |
 | [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, three.js, 공용 셰이더, 캐릭터, 리소스, 병렬 작업, 완료 조건 |
 | [plans/assetGuard.md](plans/assetGuard.md) | 진행 중 계획: 리소스 git 유입 막기 (결정 G1~G5 대기) |
-| [plans/webgpu.md](plans/webgpu.md) | 진행 중 계획: WebGPU 전환, 콘텐츠별 단계 (결정 W1~W4 정함, 다음 단계 2) |
 
 ## 개발 흐름
 
@@ -26,8 +25,8 @@
 | 실행 틀과 콘텐츠 | `runtime/`·`content/`, `ContentDefinition`, 놀이 상태, `?content=`, 새 콘텐츠, 결정 R | [engine/architecture.md](engine/architecture.md) |
 | 입력과 조작 | 키보드·마우스(PC 전용), `WalkFlyControls`, 일시 정지 화면 | [engine/input.md](engine/input.md) |
 | three.js 렌더러 | `runtime/render/`, `Graphics`, `RenderLayer`, 셰이더 규약, 색공간, 브라우저 확인 | [engine/rendering.md](engine/rendering.md) |
-| 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, GLSL `#include`, 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
-| 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
+| 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, TSL, 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
+| 스크린 스페이스 후처리 | `lib/shading/post/`, `NodeScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
 | 멈춘 메시 묶기 | `lib/shading/batching/`, `StaticBatcher`, `BatchPlanner`, 그리기 호출 줄이기, `PBR_BAKED_LOCAL`, `?batch=off` | [lib/batching.md](lib/batching.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid` | [lib/culling.md](lib/culling.md) |
 | 물리 엔진 Rapier | `lib/rapier/`, `@dimforge/rapier3d`(WASM), `PhysicsWorld`, 고정 간격·보간, `ctx.own`으로 풀기 | [lib/rapier.md](lib/rapier.md) |
@@ -63,7 +62,7 @@
 
 ## 결정 번호
 
-코드 주석이 번호로 가리키는 결정의 자리: C·D(편집기) [tools/editor.md](tools/editor.md), E·S(리소스) [tools/assets.md](tools/assets.md), L(배치 앱) [tools/layoutApp.md](tools/layoutApp.md), M(작업 흐름) [dev/workflow.md](dev/workflow.md)·[dev/cloud.md](dev/cloud.md), P(후처리) [lib/screenPass.md](lib/screenPass.md), R(실행 구조) [engine/architecture.md](engine/architecture.md), G(계획) [plans/assetGuard.md](plans/assetGuard.md), W(계획) [plans/webgpu.md](plans/webgpu.md). 지운 타워 뱀의 D1~D8은 [content/removed.md](content/removed.md)에 있다.
+코드 주석이 번호로 가리키는 결정의 자리: C·D(편집기) [tools/editor.md](tools/editor.md), E·S(리소스) [tools/assets.md](tools/assets.md), L(배치 앱) [tools/layoutApp.md](tools/layoutApp.md), M(작업 흐름) [dev/workflow.md](dev/workflow.md)·[dev/cloud.md](dev/cloud.md), P(후처리) [lib/screenPass.md](lib/screenPass.md), R(실행 구조) [engine/architecture.md](engine/architecture.md), G(계획) [plans/assetGuard.md](plans/assetGuard.md), W(WebGPU) [engine/rendering.md](engine/rendering.md). 지운 타워 뱀의 D1~D8은 [content/removed.md](content/removed.md)에 있다.
 
 ## 문서 관리
 

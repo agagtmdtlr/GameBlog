@@ -1,5 +1,5 @@
 /**
- * 스크린 스페이스 후처리의 WebGPU(TSL)판 진입점 (docs/lib/screenPass.md "WebGPU판"). `three/webgpu`를 받으므로
+ * 스크린 스페이스 후처리의 WebGPU(TSL)판 진입점 (docs/lib/screenPass.md "TSL 구현"). `three/webgpu`를 받으므로
  * WebGL 콘텐츠가 섞이지 않게 `post/index.ts`와 따로 둔다.
  */
 export { NodeScreenPassChain, createNodeCopyPass } from './node/chain';

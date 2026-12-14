@@ -80,7 +80,7 @@ const stop = defineEditScene({
   content: 'home',                          // 튜닝과 같은 콘텐츠 id
   canvas: () => renderer.domElement,        // 고르기를 받고 겹쳐 그릴 캔버스, 안 보이면 null
   viewProjection: () => vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
-  pick: (x, y, limit) => picker.pick(root, camera, pickTargets, x, y, limit), // new PixelPicker(renderer)
+  pick: (x, y, limit) => picker.pick(root, camera, pickTargets, x, y, limit), // new RayPicker(renderer)
   objects: () => [{ id: 'magazine', label: '잡지', group: '책상 소품', bounds: () => boundsOf(magazine) }],
   camera: { current, override, fovY, up },  // 있으면 자유 카메라
 });
@@ -91,7 +91,7 @@ const stop = defineEditScene({
 
 | 항목 | 뜻 |
 |---|---|
-| `pick(ndcX, ndcY, limit)` | 캔버스 NDC 한 점에 그려진 편집 대상 id를 앞에서 뒤로 `limit`개까지. 콘텐츠가 `PixelPicker`로 채운다 (아래 "픽셀 고르기") |
+| `pick(ndcX, ndcY, limit)` | 캔버스 NDC 한 점에 그려진 편집 대상 id를 앞에서 뒤로 `limit`개까지. 콘텐츠가 `RayPicker`로 채운다 (아래 "화면에서 고르기") |
 | `bounds()` | 표시·`F`·날기 빠르기에 쓰는 제 좌표의 축 정렬 상자 `min`·`max`와 상자 좌표 → 월드 행렬 `matrix`(열 우선 16개, 없으면 월드 상자). 안 보이면 `null`. 메시마다 "메시 → 제 좌표" 행렬을 먼저 곱해 한 번만 옮긴다 (월드를 거쳐 두 번 옮기면 상자가 부푼다) |
 | `placement` | `{ page, key, frame() }`(판 좌표 → 월드, z = 0이 놓이는 면) 또는 `{ page, key, sphere() }`(가운데·반지름). `page`·`key`는 튜닝 `transform` 값. `placementSpace`가 `PlacementSpace`로 묶는다 |
 | `materials` | `[{ page, key, label }]`. 튜닝 `material` 값과 칸 이름 |

@@ -20,7 +20,7 @@ export interface WebGlProfiledRenderer {
 }
 
 /**
- * `three/webgpu`의 `WebGPURenderer`에서 프로파일러가 읽는 것 (docs/plans/webgpu.md 단계 2).
+ * `three/webgpu`의 `WebGPURenderer`에서 프로파일러가 읽는 것 (docs/engine/rendering.md).
  * 그리기 세기는 three.js가 센 `info.render`(인스턴스·정점 수는 없다), GPU 시간은 타임스탬프 쿼리(`trackTimestamp`로 만든 렌더러만)다.
  * WebGL 함수를 감싸 재는 것(GPU 대기, WebGL 호출 시간)은 없다.
  */

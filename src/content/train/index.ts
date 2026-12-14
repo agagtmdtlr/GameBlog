@@ -8,7 +8,7 @@ import { cameraView } from './world';
 /** 초원에 멈춰 선 기차를 고정 카메라로 내려다보는 씬 (docs/content/train.md). 지금은 배치만 한 상태다 */
 export const trainContent: ContentDefinition = {
   id: 'train',
-  // 공용 툰 TSL판으로 그린다 (docs/plans/webgpu.md 단계 4)
+  // 공용 툰 TSL판으로 그린다 (docs/engine/rendering.md)
   create(ctx) {
     return new TrainContent(ctx);
   },

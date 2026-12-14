@@ -98,7 +98,7 @@
 
 ## TSL 구현
 
-같은 스타일의 노드 재질이다 ([plans/webgpu.md](../plans/webgpu.md), 결정 W1~W3). 창구는 `node.ts`이고 `index.ts`와 따로 둔다: `three/webgpu`를 가져오기 때문이다. 옵션 타입과 기본값은 `styles/<이름>/<이름>Material.ts`에 있다.
+같은 스타일의 노드 재질이다 ([engine/rendering.md](../engine/rendering.md), 결정 W1~W4). 창구는 `node.ts`이고 `index.ts`와 따로 둔다: `three/webgpu`를 가져오기 때문이다. 옵션 타입과 기본값은 `styles/<이름>/<이름>Material.ts`에 있다.
 
 | 자리 | 하는 일 |
 |---|---|

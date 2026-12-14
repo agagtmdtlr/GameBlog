@@ -163,7 +163,7 @@ export class Renderer implements Graphics {
     const target: RenderTarget | null = chained ? this.nodeChain.begin(r) : null;
     r.setRenderTarget(target);
     const bg = frame.environment.background;
-    // 메인 타깃도 선형이고 지우기 색도 렌더러 출력(sRGB)을 거치므로 늘 sRGB 값을 넘긴다 (docs/plans/webgpu.md "함정·확인할 것").
+    // 메인 타깃도 선형이고 지우기 색도 렌더러 출력(sRGB)을 거치므로 늘 sRGB 값을 넘긴다 (docs/engine/rendering.md "함정·한계").
     r.setClearColor(this.clearColor.setRGB(bg[0], bg[1], bg[2], SRGBColorSpace), 1);
     r.clear();
     // 내장 배경 셰이더는 깊이를 쓰지 않으므로 그 위에 무엇이든 그려진다.

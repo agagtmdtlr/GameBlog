@@ -3,7 +3,7 @@ import type { RenderTarget, WebGPURenderer } from 'three/webgpu';
 import type { PlanPass } from '../screenPass';
 
 /**
- * 후처리 모듈의 WebGPU(TSL)판 (docs/plans/webgpu.md 단계 6). 성질·순서 규칙·`post.chain` 튜닝은 `screenPass.ts`의 것을 쓰고,
+ * 후처리 모듈의 WebGPU(TSL)판 (docs/engine/rendering.md). 성질·순서 규칙·`post.chain` 튜닝은 `screenPass.ts`의 것을 쓰고,
  * 입출력은 늘 선형(HDR)이다: 메인 패스도 사이 타깃도 Half-float 선형이고 캔버스로 낼 때 렌더러가 sRGB로 바꾼다.
  * 
  */

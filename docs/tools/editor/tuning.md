@@ -69,7 +69,7 @@ TUNING.values.grass.saturation; // 0.7
 | `onChange`에서 다시 만들거나 칠한다 (`rebuild`) | 정점·인스턴스 색, 텍스처, 배치 | 구체 들판 `field`, Sponza 하늘 |
 | `reload` | 한 번 굽는 값 | 초원 너울 세기 |
 
-GLSL `const`였던 값은 uniform으로 바꾼다. 비용은 상수와 같다.
+셰이더 상수였던 값은 uniform으로 바꾼다. 비용은 상수와 같다.
 
 ## 콘텐츠별 페이지
 
@@ -95,7 +95,7 @@ GLSL `const`였던 값은 uniform으로 바꾼다. 비용은 상수와 같다.
 
 1. 콘텐츠 폴더에 `tuning.ts`를 만들고 `defineTuning('<주소 id>', 'src/content/<이름>/tuning.json', { … }, saved)`로 페이지를 늘어놓는다. 맨 앞 환경 페이지, 다음은 셰이더마다 한 페이지. 이름·설명은 옛 상수 주석에서 `label`·`help`로 옮긴다. 파일 자리가 저장 경로가 받는 꼴인지 본다.
 2. 기본값은 옛 상수 그대로, 색은 원래 색공간(`space`)을 밝힌다.
-3. 읽는 곳을 위 방식 중 하나로 바꾼다. GLSL `const`는 uniform으로, 구워 넣는 값은 `reload`로.
+3. 읽는 곳을 위 방식 중 하나로 바꾼다. 셰이더 상수는 uniform으로, 구워 넣는 값은 `reload`로.
 4. `tuning.json`을 `{}`로 두고 편집기에서 저장하거나 `formatTuning(TUNING.toJSON())`으로 채운다.
 5. 콘텐츠 테스트에 `expect(TUNING.problems).toEqual([])`를 더한다.
 6. 옮기기 전(main)과 뒤 화면을 같은 자리에서 비교해 같으면 `updated`와 미리 보기는 고치지 않는다.

@@ -6,7 +6,7 @@ import { floatNode, vec2Node, vec3Node } from '../../node/uniforms';
 import { TOON_DEFAULTS, type ToonOptions } from './toonMaterial';
 
 /**
- * 공용 툰 재질의 TSL판 (WebGPU 길, docs/plans/webgpu.md 단계 3). `createToonMaterial`과 같은 옵션, 같은 식이다.
+ * 공용 툰 재질의 TSL판 (WebGPU 길, docs/engine/rendering.md). `createToonMaterial`과 같은 옵션, 같은 식이다.
  * 색은 sRGB 값으로 계산하고 마지막에 선형으로 되돌려 낸다: 렌더러가 톤 매핑 없이(`NoToneMapping`) sRGB로 내면 GLSL판과 같은 값이 화면에 나온다.
  * `InstancedMesh`에 `instanceColor`가 있으면 `color` 대신 그 색을 쓴다. 공유 uniform은 그리기마다 읽는다.
  */
