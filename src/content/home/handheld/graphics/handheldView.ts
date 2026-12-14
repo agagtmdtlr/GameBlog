@@ -16,7 +16,7 @@ import { createHandheldScreenPasses } from './screenPasses';
 import { createTitleMask } from './titleMask';
 import { createTitleCardImage } from './titleCardImage';
 import { createLofiLoop } from './lofiLoop';
-import { slideToScreen } from './deskMouse';
+import { screenToSlide, slideToScreen } from './deskMouse';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { scaledSize } from '../../../../lib/shading/post';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
@@ -557,6 +557,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const chairMeshes = new Set<object>(chair?.meshes ?? []);
   /** 마지막으로 고른 곳 (월드). 의자를 잡은 곳이 손가락을 따라가게 돌림 빠르기를 구하고, 마우스를 잡은 곳을 기억한다 */
   const lastHit = new Vector3();
+  /** 마지막으로 고른 곳의 uv (모니터 화면이면 화면 자리: u 왼쪽 → 오른쪽, v 아래 → 위) */
+  const lastUv = new Vector2();
   /** 포인터 자리 → 화면 -1~1 (`pointer`) */
   const toPointer = (clientX: number, clientY: number) => {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -568,6 +570,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     const hit = raycaster.intersectObjects(pickables as never[], false)[0];
     if (!hit) return null;
     lastHit.copy(hit.point);
+    if (hit.uv) lastUv.copy(hit.uv);
     if (chairMeshes.has(hit.object)) return { kind: 'chair' };
     if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
     if (mouseParts.has(hit.object)) return { kind: 'mouse', mesh: hit.object as Mesh, button: mouseButtons.has(hit.object) };
@@ -766,6 +769,15 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     hoverEvent = null;
     if (!event || down) return;
     const target = pick(event);
+    // 실제 포인터를 왼쪽 모니터 화면에 올리면 화면 속 포인터가 그 자리로 따라오고, 책상 마우스도 맞는 자리로 옮긴다
+    // (2026-12-14 사용자 요청: "왼쪽 모니터 스크린에 실제 마우스 포인터가 호버되면 스크린의 마우스 포인터와 동기화", docs/content/home/crtMonitor.md "포인터와 머그")
+    if (lofi && target?.kind === 'monitor' && target.side && target.control === 'screen') {
+      const u = lastUv.x * 2 - 1;
+      const v = lastUv.y * 2 - 1;
+      lofi.point(u, v);
+      mouse.place(...screenToSlide(u, v));
+      invalidate();
+    }
     renderer.domElement.style.cursor = !target ? '' : target.kind === 'chair' || target.kind === 'window' || (target.kind === 'mouse' && !target.button) ? 'grab' : 'pointer';
     const at = inFrame(event);
     hint.hover(hintTarget(target), at.x, at.y);
