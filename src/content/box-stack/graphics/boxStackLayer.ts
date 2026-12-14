@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, SphereGeometry, Vector3 } from 'three';
 import type { RenderLayer } from '../../../runtime/render/graphics';
-import { createToonMaterial } from '../../../lib/shading';
+import { createToonNodeMaterial } from '../../../lib/shading/node';
 import { BOX_STACK_TUNING, TUNED } from '../tuning';
 import { BALL_COUNT, GROUND_HALF_SIZE, type BoxStackWorld } from '../world';
 
@@ -15,8 +15,8 @@ export class BoxStackLayer implements RenderLayer {
   private readonly sun = new Vector3();
   private readonly cube = new BoxGeometry(1, 1, 1);
   private readonly sphere = new SphereGeometry(1, 24, 16);
-  private readonly material = createToonMaterial({ lightDir: this.sun, shadeEdges: [0.55, 0.15], shadeLevels: [1, 0.8, 0.62], rim: 0.2 });
-  private readonly groundMaterial = createToonMaterial({
+  private readonly material = createToonNodeMaterial({ lightDir: this.sun, shadeEdges: [0.55, 0.15], shadeLevels: [1, 0.8, 0.62], rim: 0.2 });
+  private readonly groundMaterial = createToonNodeMaterial({
     color: BOX_STACK_TUNING.uniform('look', 'ground'),
     lightDir: this.sun,
     rim: 0,

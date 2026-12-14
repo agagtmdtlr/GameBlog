@@ -4,7 +4,7 @@
 
 - **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
-- **상태:** 단계 1·2·3a 끝남. 결정 W1~W4 정함 (2026-12-14). 다음은 단계 4.
+- **상태:** 단계 1·2·3a·4 끝남 (4는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14). 다음은 단계 3b.
 - **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
 
 ## 요청 (2026-12-14)
@@ -53,7 +53,7 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
 3. **공용 셰이더 TSL판.** 쓰는 콘텐츠 차례로 둘로 나눴다 (상자 쌓기·기차·거인의 손은 툰만 쓴다).
    - **3a (끝남):** 색 변환, 툰·외곽선 (`lib/shading/node.ts`, [lib/shading.md](../lib/shading.md) "TSL판"). GLSL판과 픽셀 비교로 확인.
    - **3b:** PBR, 표면 무늬·해진 느낌, 재질 프리셋·`pbrLookSlot`, 메시 묶기. 단계 5(Sponza) 전에 한다.
-4. **첫 콘텐츠:** 상자 쌓기, 기차, 거인의 손 (공용 툰만 쓴다).
+4. **첫 콘텐츠 (끝남):** 상자 쌓기, 기차, 거인의 손 (공용 툰만 쓴다). `graphics: { backend: 'webgpu' }`와 `createToonNodeMaterial`. 클라우드에서 WebGL2 대체 길의 실제 페이지를 옮기기 전(main)과 비교했다: 1픽셀 모서리 선의 안티에일리어싱 말고는 같다.
 5. **Sponza** (3b 뒤, 그림자 타깃을 TSL로, W4).
 6. **후처리:** `ScreenPassChain`과 모듈 11개를 `RenderPipeline` 노드로. 모듈 성질(`needsDepth` 등)과 `post.chain` 튜닝은 그대로 둔다. 디퍼드 시험(`?deferred`)은 옮길지 지울지 이때 정한다.
 7. **구체 들판, 초원** (콘텐츠 셰이더 약 20개).
@@ -67,5 +67,5 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
 - `alpha: true`·투명 바탕(메인 페이지)과 지우기 색의 색공간 처리가 바뀐다. W2와 함께 본다.
 - 번들: `three/webgpu`는 `three`보다 크다. `'webgpu'` 콘텐츠만 동적으로 받는다. 첫 `'webgpu'` 콘텐츠(단계 4)에서 빌드 크기를 잰다.
 - 프로파일러: WebGPU 길에는 GPU 대기·WebGL 호출 시간·인스턴스·정점 수가 없다. 타임스탬프 풀이는 비동기라 몇 프레임을 묶어 나눈다.
-- 클라우드의 헤드리스 Chromium(SwiftShader)에서도 WebGPU와 WebGL2 대체가 돈다. 캔버스는 읽히지 않아 sRGB 렌더 타깃에 그려 `readRenderTargetPixelsAsync`로 읽어 GLSL판과 비교한다. 실제 기기 화면은 단계마다 로컬에서 본다.
+- 클라우드의 헤드리스 Chromium(SwiftShader)에서도 WebGPU와 WebGL2 대체가 돈다. 다만 WebGPU로 몇 초 넘게 계속 그리면 SwiftShader가 장치를 잃는다 (가장 작은 three.js 장면에서도 같다). 실제 WebGPU 길의 연속 그리기는 로컬에서 본다. 캔버스는 읽히지 않아 sRGB 렌더 타깃에 그려 `readRenderTargetPixelsAsync`로 읽어 GLSL판과 비교한다. 실제 기기 화면은 단계마다 로컬에서 본다.
 - 톤 매핑은 화면 전체에 걸린다 (재질마다 `toneMapped`로 끌 수 없다). 툰과 PBR을 한 화면에 섞는 콘텐츠는 PBR 쪽이 셰이더에서 톤 매핑해야 한다.

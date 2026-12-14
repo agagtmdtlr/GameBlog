@@ -108,8 +108,9 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
 | 구체 들판·홀로그램 들판 (`content/spheres/shaders/sphere.frag`, `shape.frag`) | `color`·`toon`·`pbr`·`surface` 조각. 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
 | 초원 잔디·땅·하늘 텔레비전·거인 (`content/meadow/shaders/`) | `color` 조각 |
+| 상자 쌓기·기차·거인의 손 (`content/box-stack`·`train`·`giant-hand`의 `graphics/`) | `toon` TSL판 `createToonNodeMaterial` (백엔드 `'webgpu'`) |
 
-`toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체 들판이 쓴다).
+GLSL판 `toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체 들판이 쓴다).
 
 ## TSL판 (WebGPU 길)
 

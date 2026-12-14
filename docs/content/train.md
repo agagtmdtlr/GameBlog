@@ -24,4 +24,5 @@
 
 - 기차 자리는 배치 파일(`layout.json`)이 아니라 튜닝에 있다. 오브젝트가 늘면 [lib/sceneObjects.md](../lib/sceneObjects.md)로 옮긴다.
 - 공용 툰 스타일은 그림자를 받지 않는다. 기차 그림자는 없다.
+- WebGPU 렌더러(`graphics: { backend: 'webgpu' }`)와 툰 TSL판(`createToonNodeMaterial`)으로 그린다 ([plans/webgpu.md](../plans/webgpu.md) 단계 4).
 - 지형을 고치면 `world.ts`의 평지가 기차를 덮는지 본다 (`train.test.ts`).

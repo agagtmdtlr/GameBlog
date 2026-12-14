@@ -26,6 +26,8 @@ const SCREEN_TEXT: PlayScreenText = {
  */
 export const boxStackContent: ContentDefinition = {
   id: 'box-stack',
+  // 공용 툰 TSL판으로 그린다 (docs/plans/webgpu.md 단계 4)
+  graphics: { backend: 'webgpu' },
   create(ctx) {
     return new BoxStackContent(ctx);
   },

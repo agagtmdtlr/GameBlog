@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Mesh, PlaneGeometry, Vector3 } from 'three';
 import type { RenderLayer } from '../../../runtime/render/graphics';
-import { createToonMaterial } from '../../../lib/shading';
+import { createToonNodeMaterial } from '../../../lib/shading/node';
 import { TRAIN_TUNING, TUNED } from '../tuning';
 import { terrainHeight, trainCars } from '../world';
 
@@ -24,7 +24,7 @@ export class TrainLayer implements RenderLayer {
   readonly object = new Group();
   private readonly sun = new Vector3();
   private readonly box = new BoxGeometry(1, 1, 1);
-  private readonly trainMaterial = createToonMaterial({
+  private readonly trainMaterial = createToonNodeMaterial({
     color: TRAIN_TUNING.uniform('train', 'color'),
     lightDir: this.sun,
     shadeEdges: [0.6, 0.3],
@@ -32,7 +32,7 @@ export class TrainLayer implements RenderLayer {
     rim: 0,
   });
   // 먼 언덕의 완만한 비탈이 단계로 갈리도록 경계를 평지의 N·L 가까이에 둔다.
-  private readonly groundMaterial = createToonMaterial({
+  private readonly groundMaterial = createToonNodeMaterial({
     color: TRAIN_TUNING.uniform('terrain', 'color'),
     lightDir: this.sun,
     shadeEdges: [0.725, 0.64],
