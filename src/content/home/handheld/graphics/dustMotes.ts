@@ -1,4 +1,5 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Matrix4, Points, ShaderMaterial, Vector3, type Camera, type Object3D } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Matrix4, Mesh, Points, ShaderMaterial, Vector3, type Camera, type Object3D } from 'three';
+import { homeNodeShaders, pbrBackend } from './pbr';
 import { windowLightMask } from './windowLight';
 
 /**
@@ -115,7 +116,7 @@ void main() {
 `;
 
 export interface DustMotes {
-  readonly points: Points;
+  readonly points: Object3D;
   /** 흐른 시간(초)과 카메라에서 초점(액정)까지의 시선 방향 거리를 넘긴다. */
   update(seconds: number, focusDistance: number): void;
   /** 그림 버퍼 높이(px)와 세로 시야각(rad)이 바뀌면 부른다. 먼지의 화면 크기를 맞춘다. */
@@ -161,40 +162,49 @@ export function createDustMotes(floorZ: number, random: () => number = Math.rand
     sizes[i] = size[0] + (size[1] - size[0]) * random() ** 2;
     for (let k = 0; k < 4; k++) seeds[i * 4 + k] = random();
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('aSize', new BufferAttribute(sizes, 1));
-  geometry.setAttribute('aSeed', new BufferAttribute(seeds, 4));
-
   const mask = windowLightMask();
-  const material = new ShaderMaterial({
-    vertexShader,
-    fragmentShader,
-    uniforms: {
-      uTime: { value: 0 },
-      uScale: { value: 1 },
-      uMinPixels: { value: DUST_MOTES.minPixels },
-      uBoxMin: { value: boxMin },
-      uBoxSize: { value: boxSize },
-      uDrift: { value: DUST_MOTES.drift },
-      uWobble: { value: [DUST_MOTES.wobble.amplitude, DUST_MOTES.wobble.speed] },
-      uTwinkle: { value: [DUST_MOTES.twinkle.depth, DUST_MOTES.twinkle.speed] },
-      uFocus: { value: 4 },
-      uFocusFade: { value: [DUST_MOTES.focusFade.from, DUST_MOTES.focusFade.to] },
-      uLightMask: { value: mask.texture },
-      uLightMaskMatrix: { value: mask.matrix },
-      uLitColor: { value: DUST_MOTES.litColor },
-      uLitIntensity: { value: DUST_MOTES.litIntensity },
-      uShadeIntensity: { value: DUST_MOTES.shadeIntensity },
-      uMinStrength: { value: DUST_MOTES.minStrength },
-    },
-    blending: AdditiveBlending,
-    transparent: true,
-    // 피사계 심도는 깊이 버퍼로 흐림을 정한다. 깊이를 쓰지 않으면 먼지가 뒤에 보이는 흐린 책상의 깊이로 흐려져
-    // 점박이 원판으로 번진다. 깊이를 써서 먼지 자신의 거리로 흐리게 한다.
-    depthWrite: true,
-  });
-  const points = new Points(geometry, material);
+  const uniforms = {
+    uTime: { value: 0 },
+    uScale: { value: 1 },
+    uMinPixels: { value: DUST_MOTES.minPixels },
+    uBoxMin: { value: boxMin },
+    uBoxSize: { value: boxSize },
+    uDrift: { value: DUST_MOTES.drift },
+    uWobble: { value: [DUST_MOTES.wobble.amplitude, DUST_MOTES.wobble.speed] },
+    uTwinkle: { value: [DUST_MOTES.twinkle.depth, DUST_MOTES.twinkle.speed] },
+    uFocus: { value: 4 },
+    uFocusFade: { value: [DUST_MOTES.focusFade.from, DUST_MOTES.focusFade.to] },
+    uLightMask: { value: mask.texture },
+    uLightMaskMatrix: { value: mask.matrix },
+    uLitColor: { value: [DUST_MOTES.litColor.r, DUST_MOTES.litColor.g, DUST_MOTES.litColor.b] },
+    uLitIntensity: { value: DUST_MOTES.litIntensity },
+    uShadeIntensity: { value: DUST_MOTES.shadeIntensity },
+    uMinStrength: { value: DUST_MOTES.minStrength },
+  };
+  let points: Object3D;
+  if (pbrBackend() === 'webgpu') {
+    // WebGPU 길 (단계 8b): 점은 1px로만 그려져 알갱이를 화면 크기로 키운 네모(실례)로 그린다. uniform 객체는 같은 것을 함께 참조한다.
+    const { createDustNodeMaterial, createDustQuadGeometry } = homeNodeShaders().dust;
+    points = new Mesh(createDustQuadGeometry(positions, sizes, seeds), createDustNodeMaterial(uniforms));
+  } else {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('aSize', new BufferAttribute(sizes, 1));
+    geometry.setAttribute('aSeed', new BufferAttribute(seeds, 4));
+    points = new Points(
+      geometry,
+      new ShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        uniforms,
+        blending: AdditiveBlending,
+        transparent: true,
+        // 피사계 심도는 깊이 버퍼로 흐림을 정한다. 깊이를 쓰지 않으면 먼지가 뒤에 보이는 흐린 책상의 깊이로 흐려져
+        // 점박이 원판으로 번진다. 깊이를 써서 먼지 자신의 거리로 흐리게 한다.
+        depthWrite: true,
+      }),
+    );
+  }
   points.name = 'dust-motes';
   // 흔들림·흐름으로 자리가 상자 안 어디로든 가므로 잘라 내지 않는다.
   points.frustumCulled = false;
@@ -205,11 +215,11 @@ export function createDustMotes(floorZ: number, random: () => number = Math.rand
   return {
     points,
     update(seconds, focusDistance) {
-      material.uniforms.uTime.value = seconds;
-      material.uniforms.uFocus.value = focusDistance;
+      uniforms.uTime.value = seconds;
+      uniforms.uFocus.value = focusDistance;
     },
     resize(bufferHeight, fovY) {
-      material.uniforms.uScale.value = bufferHeight / (2 * Math.tan(fovY / 2));
+      uniforms.uScale.value = bufferHeight / (2 * Math.tan(fovY / 2));
     },
     fit(camera, focusDistance) {
       const parent = points.parent;
