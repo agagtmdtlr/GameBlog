@@ -39,6 +39,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | `styles/<이름>/` | 스타일 하나: `<이름>.vert`, `<이름>.frag`, `<이름>Material.ts` |
 | `post/` | 스크린 패스 체인과 모듈 ([screenPass.md](screenPass.md)) |
 | `deferred/` | 디퍼드 렌더링 시험 `DeferredRenderer`. `pbr.frag`를 `PBR_GBUFFER`·`PBR_LIGHTING_PASS`로 풀어 쓴다 ([deferred.md](deferred.md)) |
+| `batching/` | 멈춘 메시를 재질별로 한 메시로 잇는 `StaticBatcher`. 묶음은 `pbr.vert`를 `PBR_BAKED_LOCAL`로 풀어 쓴다 ([batching.md](batching.md)) |
 | `shading.test.ts` | 조각 풀기, 저장소 GLSL 검사(공용 함수 다시 정의 금지, 쓰는 조각이 있음), 재질 uniform = 셰이더 선언, 공유 uniform 참조, 프리셋과 슬롯 |
 
 `SURFACE_KINDS`: `plain` 0, `wood` 1, `planks` 2, `paper` 3, `metal` 4, `plaster` 5, `fabric` 6, `stone` 7, `foliage` 8, `grass` 9, `glass` 10, `clay` 11, `bark` 12, `plastic` 13(결 있는 무광), `glossyPlastic` 14.
