@@ -1,21 +1,6 @@
-import {
-  type BufferGeometry,
-  CanvasTexture,
-  CircleGeometry,
-  CylinderGeometry,
-  Group,
-  LatheGeometry,
-  Mesh,
-  NearestFilter,
-  NoColorSpace,
-  Quaternion,
-  SRGBColorSpace,
-  type ShaderMaterial,
-  Vector2,
-  Vector3,
-} from 'three';
+import { type BufferGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, Group, LatheGeometry, Mesh, NearestFilter, NoColorSpace, Quaternion, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -246,8 +231,8 @@ function paletteTexture(pixel: (swatch: (typeof PALETTE)[PlantSwatch]) => string
   return texture;
 }
 
-function plantMaterial(): ShaderMaterial {
-  return createPbrMaterial({
+function plantMaterial(): PbrMaterial {
+  return pbr({
     baseColor: [1, 1, 1],
     roughness: 1,
     metallic: 1,

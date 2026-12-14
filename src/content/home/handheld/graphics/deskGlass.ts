@@ -1,7 +1,8 @@
-import { BufferGeometry, CanvasTexture, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector2, type ShaderMaterial, type Texture } from 'three';
+import { BufferGeometry, CanvasTexture, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector2, type Texture } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -60,9 +61,9 @@ export const ICE = {
   bob: { height: 0.003, turn: 0.04, period: 5.5 },
 } as const;
 
-function material(color: number, opacity: number, roughness: number, frost?: { map: Texture; bump: number }): ShaderMaterial {
+function material(color: number, opacity: number, roughness: number, frost?: { map: Texture; bump: number }): PbrMaterial {
   const c = new Color(color);
-  return createPbrMaterial({
+  return pbr({
     baseColor: [c.r, c.g, c.b],
     roughness,
     lightDir: LIGHT_DIRECTION,

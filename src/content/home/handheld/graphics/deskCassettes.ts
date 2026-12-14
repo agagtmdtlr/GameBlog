@@ -1,6 +1,6 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, type ShaderMaterial, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -394,11 +394,11 @@ function atlasTexture(): CanvasTexture {
   return texture;
 }
 
-let shared: ShaderMaterial | undefined;
+let shared: PbrMaterial | undefined;
 
 /** 두 더미가 함께 쓰는 재질 (그림 한 장) */
-function cassettesMaterial(): ShaderMaterial {
-  shared ??= createPbrMaterial({
+function cassettesMaterial(): PbrMaterial {
+  shared ??= pbr({
     baseColor: [1, 1, 1],
     roughness: CASSETTES.roughness,
     metallic: 0,

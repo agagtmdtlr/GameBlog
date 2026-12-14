@@ -1,5 +1,5 @@
-import type { ShaderMaterial } from 'three';
-import { pbrLookSlot, presetLook, type PbrLookSlot } from '../../../../lib/shading';
+import { presetLook, type PbrLookSlot } from '../../../../lib/shading';
+import { pbrLook, type PbrMaterial } from './pbr';
 import { TUNED } from '../tuning';
 
 /**
@@ -17,8 +17,8 @@ export function applyDeskSlot(slot: PbrLookSlot, key: DeskSlotKey): void {
 }
 
 /** 재질들로 슬롯을 만들고 지금 튜닝 값을 넣는다 (저장된 프리셋이 처음부터 보인다) */
-export function deskSlot(key: DeskSlotKey, ...materials: ShaderMaterial[]): PbrLookSlot {
-  const slot = pbrLookSlot(...materials);
+export function deskSlot(key: DeskSlotKey, ...materials: PbrMaterial[]): PbrLookSlot {
+  const slot = pbrLook(...materials);
   applyDeskSlot(slot, key);
   return slot;
 }

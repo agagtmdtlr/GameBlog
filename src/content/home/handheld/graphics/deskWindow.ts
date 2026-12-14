@@ -1,7 +1,8 @@
 import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
@@ -448,7 +449,7 @@ export function createDeskWindow(light: { boost: number; fill: number }): DeskWi
   const metal = finish({ color: WINDOW_TRIM.metal, roughness: 0.32, surface: SURFACE_KINDS.metal, ...light });
   const { glass } = WINDOW_TRIM;
   const tint = linear(glass.color);
-  const pane = createPbrMaterial({
+  const pane = pbr({
     baseColor: tint,
     roughness: glass.roughness,
     lightDir: LIGHT_DIRECTION,

@@ -1,22 +1,8 @@
-import {
-  type BufferGeometry,
-  BoxGeometry,
-  CanvasTexture,
-  CylinderGeometry,
-  Group,
-  Mesh,
-  NearestFilter,
-  NoColorSpace,
-  SphereGeometry,
-  SRGBColorSpace,
-  type ShaderMaterial,
-  TorusGeometry,
-  Vector3,
-} from 'three';
+import { type BufferGeometry, BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, NearestFilter, NoColorSpace, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { ROBOT_SECONDS, ROBOT_VOICE } from '../../clickSounds';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
@@ -313,8 +299,8 @@ function paletteTexture(pixel: (swatch: (typeof PALETTE)[RobotSwatch]) => string
   return texture;
 }
 
-function robotMaterial(): ShaderMaterial {
-  return createPbrMaterial({
+function robotMaterial(): PbrMaterial {
+  return pbr({
     baseColor: [1, 1, 1],
     roughness: 1,
     metallic: 1,
@@ -335,10 +321,11 @@ function robotMaterial(): ShaderMaterial {
   });
 }
 
-/** 눈동자 재질: 짙은 유리알에 스스로 내는 빛(`glow`, 선형 RGB)을 더한다. `glow`는 재질의 `uEmissive`가 함께 참조한다 */
-function eyeMaterial(glow: Vector3): ShaderMaterial {
-  const material = createPbrMaterial({
+/** 눈동자 재질: 짙은 유리알에 스스로 내는 빛(`glow`, 선형 RGB)을 더한다. `glow`는 재질의 `emissive`가 함께 참조한다 */
+function eyeMaterial(glow: Vector3): PbrMaterial {
+  return pbr({
     baseColor: [0.02, 0.02, 0.025],
+    emissive: glow,
     roughness: 0.15,
     metallic: 0,
     lightDir: LIGHT_DIRECTION,
@@ -353,8 +340,6 @@ function eyeMaterial(glow: Vector3): ShaderMaterial {
     screenLights: SCREEN_LIGHTS,
     shadow: SUN_SHADOW,
   });
-  material.uniforms.uEmissive = { value: glow };
-  return material;
 }
 
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

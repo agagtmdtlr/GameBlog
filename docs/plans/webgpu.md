@@ -64,7 +64,7 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
    - **7b (끝남):** 초원: 땅·잔디·거인·하늘 텔레비전(본체·줄·번짐)·비·번개·캠코더 HUD를 `content/meadow/shaders/*.ts`로, 후처리는 TSL판 체인 모듈. 실제 WebGPU가 WebGL2 대체와 같고(평균 0.002/255, 모든 층) 대체가 main과 같다. 한 그리기에 꼭짓점 버퍼 8개 한도가 하늘 텔레비전에서 걸려 속성을 묶었다.
 8. **메인 페이지와 배치 앱:** 메인 페이지(직접 그리기 길 `ContentInstance.draw`) 전체. 범위를 재 보니 큰 단계라 다섯으로 나눈다 (2026-12-14 조사). 메인 페이지는 지금 WebGL로 도는 채 두고, 주소 `?webgpu`(지금은 거울 실험)를 "메인 페이지 전체를 WebGPU로"로 바꿔 두 길을 함께 두며 옮긴다. 기본을 WebGPU로 바꾸는 것은 8e다. 그래서 8a~8d는 병합해도 보이는 화면이 바뀌지 않고, 사용자가 로컬에서 `?webgpu`로 단계마다 본다.
    - **조사 결과:** `content/home/handheld/graphics`는 파일 약 60개·2만 줄이다. 공용 PBR을 부르는 파일 28개(`createPbrMaterial`; `.uniforms`를 직접 만지는 곳 5군데), 직접 짠 GLSL 재질은 6곳(창밖 `outside.vert/frag`·먼지·머그 김·모니터 화면·창 빛 가림 그림·픽셀 고르기), WebGL 렌더 타깃을 쓰는 곳은 햇빛 그림자(`sunShadow.ts`)·창 빛 가림(`windowMaskGpu.ts`)·제목 가림(`titleMask.ts`)·모니터 화면(`deskMonitor.ts`)·후처리(`screenPasses.ts`)다.
-   - **8a 재질 길 고르기:** `graphics/pbr.ts`(백엔드를 보고 GLSL판·TSL판 PBR을 만드는 `pbr()`, 슬롯도 같이)를 두고 28개 파일이 이것을 부르게 한다. `?webgpu`면 `backend: 'webgpu'`로 연다. 환경 맵은 `createNodeRoomEnvironment`. `.uniforms`를 직접 만지던 곳은 옵션으로 바꾼다.
+   - **8a 재질 길 고르기 (끝남):** `graphics/pbr.ts`(백엔드를 보고 GLSL판·TSL판 PBR을 만드는 `pbr()`와 슬롯 `pbrLook()`, TSL판 모듈은 `usePbrBackend('webgpu')`가 그때 내려받는다)를 두고 소품 파일 26개가 이것을 부른다. `.uniforms`로 `uEmissive`를 바꾸던 두 곳(천장 등 유리·로봇 눈)은 `emissive` 옵션에 `Vector3`를 넘기는 것으로 바꿨다. 기본이 WebGL이라 화면은 그대로다. `?webgpu`를 메인 페이지 백엔드로 잇고 환경 맵(`createNodeRoomEnvironment`)을 쓰는 것은 뷰를 두 렌더러로 일반화하는 8c에서 한다.
    - **8b 직접 짠 재질:** 창밖(`outside.*`)·먼지·머그 김·모니터 화면·창 빛 가림·제목 가림을 TSL로.
    - **8c 그림자·렌더 타깃·후처리:** `sunShadow`(Sponza와 같은 깊이 타깃)·창 빛 가림 그림·모니터 화면 타깃·`screenPasses`(TSL 체인)를 WebGPU로.
    - **8d 편집기:** 픽셀 고르기(`pixelPicker.ts`)를 TSL·비동기로, 배치 앱·정적 묶음 확인.

@@ -1,29 +1,7 @@
-import {
-  type BufferGeometry,
-  BoxGeometry,
-  CanvasTexture,
-  CatmullRomCurve3,
-  CircleGeometry,
-  CylinderGeometry,
-  ExtrudeGeometry,
-  Group,
-  LatheGeometry,
-  Mesh,
-  NearestFilter,
-  NoColorSpace,
-  Path,
-  Quaternion,
-  SRGBColorSpace,
-  Shape,
-  type ShaderMaterial,
-  TorusGeometry,
-  TubeGeometry,
-  Vector2,
-  Vector3,
-} from 'three';
+import { type BufferGeometry, BoxGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, NearestFilter, NoColorSpace, Path, Quaternion, SRGBColorSpace, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { ROOM, windowLightMask } from './windowLight';
@@ -361,13 +339,13 @@ function paletteTexture(pixel: (swatch: (typeof PALETTE)[PowerSwatch]) => string
 let palette: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;
 
 /** 팔레트 색 그림과 거칠기·금속성 그림 (glTF 규약: 초록 거칠기, 파랑 금속성). 그림은 함께 쓰고 재질은 만들 때마다 새로 (배치 앱이 갈아 끼우고 버린다) */
-function powerStripMaterial(): ShaderMaterial {
+function powerStripMaterial(): PbrMaterial {
   palette ??= {
     map: paletteTexture((s) => `#${s.color.toString(16).padStart(6, '0')}`, SRGBColorSpace),
     metalRoughMap: paletteTexture((s) => `rgb(0, ${Math.round(s.roughness * 255)}, ${Math.round(s.metal * 255)})`, NoColorSpace),
   };
   const { map, metalRoughMap } = palette;
-  return createPbrMaterial({
+  return pbr({
     baseColor: [1, 1, 1],
     roughness: 1,
     metallic: 1,

@@ -1,5 +1,6 @@
 import { Color, type ShaderMaterial, type Texture } from 'three';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
@@ -57,10 +58,10 @@ const SURFACE: Record<Finish, number> = {
 };
 
 /** 게임기 플라스틱 재질. 공용 PBR 스타일(`lib/shading`)을 쓴다. */
-export function plastic(options: PlasticOptions): ShaderMaterial {
+export function plastic(options: PlasticOptions): PbrMaterial {
   const finish = options.finish ?? 'flat';
   const glow = options.glow ? linear(options.glow.color).map((v) => v * options.glow!.strength) : [0, 0, 0];
-  return createPbrMaterial({
+  return pbr({
     baseColor: linear(options.color),
     roughness: options.roughness ?? 0.5,
     metallic: 0,

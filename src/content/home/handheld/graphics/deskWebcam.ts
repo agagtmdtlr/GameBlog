@@ -1,25 +1,6 @@
-import {
-  type BufferGeometry,
-  CanvasTexture,
-  CatmullRomCurve3,
-  Color,
-  CylinderGeometry,
-  Group,
-  LatheGeometry,
-  Mesh,
-  MeshBasicMaterial,
-  NearestFilter,
-  NoColorSpace,
-  RingGeometry,
-  SphereGeometry,
-  SRGBColorSpace,
-  type ShaderMaterial,
-  TubeGeometry,
-  Vector2,
-  Vector3,
-} from 'three';
+import { type BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, NearestFilter, NoColorSpace, RingGeometry, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
@@ -238,8 +219,8 @@ function paletteTexture(pixel: (swatch: (typeof PALETTE)[WebcamSwatch]) => strin
   return texture;
 }
 
-function webcamMaterial(): ShaderMaterial {
-  return createPbrMaterial({
+function webcamMaterial(): PbrMaterial {
+  return pbr({
     baseColor: [1, 1, 1],
     roughness: 1,
     metallic: 1,

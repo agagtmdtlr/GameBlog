@@ -1,5 +1,5 @@
-import type { CanvasTexture, ShaderMaterial } from 'three';
-import { createPbrMaterial } from '../../../../lib/shading';
+import type { CanvasTexture } from 'three';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { MONITOR } from './deskMonitor';
@@ -37,8 +37,8 @@ export interface CaseMaterialOptions {
   readonly wear?: WearKind;
 }
 
-export function caseMaterial(options: CaseMaterialOptions): ShaderMaterial {
-  return createPbrMaterial({
+export function caseMaterial(options: CaseMaterialOptions): PbrMaterial {
+  return pbr({
     baseColor: options.color ? [...options.color] : options.srgb !== undefined ? srgbToLinear(options.srgb) : [0.5, 0.5, 0.5],
     emissive: options.emissive ? [...options.emissive] : [0, 0, 0],
     roughness: options.roughness,

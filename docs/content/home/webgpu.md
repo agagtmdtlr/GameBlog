@@ -31,3 +31,8 @@
 - 햇빛 그림자, 창빛 가림(`uLightMask`), 하늘 가림, 환경 반사(WebGL에서 만든 큐브 맵은 다른 렌더러에서 못 쓴다), 표면 무늬·해진 느낌, 후처리와 제목 카드가 없다.
 - 다음 단계 후보: 그림자(`DirectionalLight.castShadow`), 환경 맵을 WebGPU 쪽에서 다시 굽기, 표면 무늬를 TSL로 옮기기, 후처리를 노드 후처리로 옮기기.
 - 브라우저에서 확인하지 않은 채 들어갔다 (클라우드 세션). 처음 켤 때 콘솔 경고와 화면을 함께 본다.
+
+
+## 재질 길 고르기 (단계 8a)
+
+소품 파일은 `createPbrMaterial`을 직접 부르지 않고 `handheld/graphics/pbr.ts`의 `pbr()`을 부른다 (슬롯은 `pbrLook()`). 백엔드는 `usePbrBackend`로 정하고 기본은 `'webgl'`(GLSL판)이다. `'webgpu'`면 TSL판 `createPbrNodeMaterial`을 만든다 (`switchableSurface`: 슬롯이 표면 무늬를 켤 수 있게). 이 실험(거울)은 아직 이 길을 쓰지 않는다: 메인 페이지 전체를 WebGPU로 여는 것은 8c, 거울 삭제는 8e다 ([plans/webgpu.md](../../plans/webgpu.md) 단계 8).

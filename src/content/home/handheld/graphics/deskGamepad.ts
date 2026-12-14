@@ -1,25 +1,7 @@
-import {
-  type BufferGeometry,
-  BoxGeometry,
-  CanvasTexture,
-  CatmullRomCurve3,
-  CylinderGeometry,
-  ExtrudeGeometry,
-  Group,
-  Mesh,
-  NearestFilter,
-  NoColorSpace,
-  Path,
-  Quaternion,
-  SRGBColorSpace,
-  Shape,
-  type ShaderMaterial,
-  TubeGeometry,
-  Vector3,
-} from 'three';
+import { type BufferGeometry, BoxGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Group, Mesh, NearestFilter, NoColorSpace, Path, Quaternion, SRGBColorSpace, Shape, TubeGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -304,13 +286,13 @@ let palette: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;
  * 팔레트 색 그림과 거칠기·금속성 그림 (glTF 규약: 초록 거칠기, 파랑 금속성). 해진 느낌은 결 있는 무광 플라스틱 묶음이다 (손 닿는 곳이 반들거린다).
  * 그림은 함께 쓰고 재질은 만들 때마다 새로 (배치 앱이 갈아 끼우고 버린다).
  */
-function gamepadMaterial(): ShaderMaterial {
+function gamepadMaterial(): PbrMaterial {
   palette ??= {
     map: paletteTexture((s) => `#${s.color.toString(16).padStart(6, '0')}`, SRGBColorSpace),
     metalRoughMap: paletteTexture((s) => `rgb(0, ${Math.round(s.roughness * 255)}, ${Math.round(s.metal * 255)})`, NoColorSpace),
   };
   const { map, metalRoughMap } = palette;
-  return createPbrMaterial({
+  return pbr({
     baseColor: [1, 1, 1],
     roughness: 1,
     metallic: 1,
