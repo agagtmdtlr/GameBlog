@@ -14,7 +14,7 @@
 
 | 기능 | 키워드 | 문서 |
 |---|---|---|
-| 개발·편집·배포 환경 | 포트 25173·25174·25180·4173, `npm run edit`·`layout` 메뉴, 원래 폴더와 워크트리, 배포 사이트 | [dev/environments.md](dev/environments.md) |
+| 개발·편집·배포 환경 | 포트 25173·25174·25180·4173, `npm run edit` 메뉴(셰이더 편집기·배치 앱), 원래 폴더와 워크트리, 배포 사이트 | [dev/environments.md](dev/environments.md) |
 | 로컬 작업 흐름 | `task:*`, `task:pr`·`pr.yml`, 스킬 `/land`, 랜딩 에이전트·진행(`task:watch`·`report`), 미리 보기 자리, 훅 | [dev/workflow.md](dev/workflow.md) |
 | 클라우드 세션 | `CLAUDE_CODE_REMOTE`, `claude/` 브랜치, PR 검사·자동 병합(`pr.yml`), 스킬 `/pr` | [dev/cloud.md](dev/cloud.md) |
 
@@ -41,7 +41,7 @@
 | 기능 | 키워드 | 문서 |
 |---|---|---|
 | 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 픽셀 고르기, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
-| 배치 조정 앱 | `npm run layout`, `layout.html`·`src/layout/`, 등록부 `objects.ts`, 결정 L | [tools/layoutApp.md](tools/layoutApp.md) |
+| 배치 조정 앱 | `npm run edit -- --layout`, `layout.html`·`src/layout/`, 등록부 `objects.ts`, 결정 L | [tools/layoutApp.md](tools/layoutApp.md) |
 | 리소스 저장소 | R2, `assets/manifest.json`, `assets:*`, 로컬 시험 자리, `assetUrl`, 결정 S·E | [tools/assets.md](tools/assets.md) |
 | R2 운영 | Cloudflare 설정, 키 파일, 새 PC에서 시작, 토큰, 비용 | [tools/r2.md](tools/r2.md) |
 

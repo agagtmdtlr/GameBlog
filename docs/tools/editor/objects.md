@@ -8,7 +8,7 @@
 ## 한눈에
 
 - 오브젝트 탭은 콘텐츠가 편집 장면(`defineEditScene`)을 올렸을 때 쓸모가 있다. 지금 올리는 곳은 메인 페이지 게임기 보기(`handheldView.ts`)와 배치 앱(`src/layout/graphics/layoutView.ts`)이다.
-- 메인 페이지는 배치 앱에 올라간 콘텐츠라, 실제 화면 편집기(`?edit`)에서는 고르기·카메라·**재질**만 된다. 자리 칸·손잡이·끌기와 "메인 카메라" 페이지는 배치 앱(`npm run layout`, [layoutApp.md](../layoutApp.md))에서만 켜진다 (L8, `installEditor`의 `placement`). 이때 오브젝트 탭 맨 위에 "재질만 바꾼다, 자리·카메라는 배치 앱에서" 안내와 **배치 앱으로 열기** 단추가 보이고, 고른 것을 끌면 상태 줄이 같은 까닭을 알린다 (`ObjectsView.setLayoutApp`, 2026-12-13 사용자 제보: 오브젝트 탭이 배치 앱과 같은 모양이라 끌어도 안 움직이는 까닭을 몰랐다).
+- 메인 페이지는 배치 앱에 올라간 콘텐츠라, 실제 화면 편집기(`?edit`)에서는 고르기·카메라·**재질**만 된다. 자리 칸·손잡이·끌기와 "메인 카메라" 페이지는 배치 앱(`npm run edit -- --layout`, [layoutApp.md](../layoutApp.md))에서만 켜진다 (L8, `installEditor`의 `placement`). 이때 오브젝트 탭 맨 위에 "재질만 바꾼다, 자리·카메라는 배치 앱에서" 안내와 **배치 앱으로 열기** 단추가 보이고, 고른 것을 끌면 상태 줄이 같은 까닭을 알린다 (`ObjectsView.setLayoutApp`, 2026-12-13 사용자 제보: 오브젝트 탭이 배치 앱과 같은 모양이라 끌어도 안 움직이는 까닭을 몰랐다).
 - 편집기는 콘텐츠의 오브젝트를 직접 건드리지 않는다. 튜닝 값(`transform`·`material`)만 바꾸고, 콘텐츠가 `onChange`로 받아 옮기거나 재질을 바꾼다.
 
 ## 오브젝트 모드
@@ -108,7 +108,7 @@ const stop = defineEditScene({
 1. **고를 것 정하기:** 정적인 오브젝트만 (C2). 구도·빛의 기준이라 옮기면 안 되는 것은 `placement` 없이 고르기만 되게 둔다 (메인 페이지 책상).
 2. **배치 파일로 두기:** 자리는 `layout.json`과 `lib/sceneObjects`로 붙인다 ([sceneObjects.md](../../lib/sceneObjects.md) "새 콘텐츠를 붙이는 절차"). 재질은 따로 튜닝 페이지에 `material` 값(`style: 'pbr'`, 기본 `original`)으로 두고, 콘텐츠가 `onChange`에서 슬롯에 넣는다.
 3. **편집 장면 올리기:** 보기를 만드는 `graphics/` 쪽(엔진 씬은 씬 `index.ts`)에서 `defineEditScene`을 부르고 치울 때 돌려받은 함수를 부른다. 편집 대상마다 뿌리 오브젝트(`PickTarget`, id는 `objects()`와 같게)를 모아 `pick`에 넘기고, 치울 때 `PixelPicker.dispose()`. 자유 카메라를 받으려면 `camera`를 주고 그리기 카메라가 `override`한 자리를 쓰게 한다.
-4. **확인:** 미리 보기 자리에서 `&edit&mode=objects`(배치 앱에 올렸으면 `npm run layout`)로 목록·상자·손잡이·자유 카메라와 저장 → 다시 불러오기를 본다. 기본값이 그대로면 `updated`와 미리 보기는 고치지 않는다. 그 콘텐츠 문서와 [tuning.md](tuning.md) "콘텐츠별 페이지"를 고친다.
+4. **확인:** 미리 보기 자리에서 `&edit&mode=objects`(배치 앱에 올렸으면 `npm run edit -- --layout`)로 목록·상자·손잡이·자유 카메라와 저장 → 다시 불러오기를 본다. 기본값이 그대로면 `updated`와 미리 보기는 고치지 않는다. 그 콘텐츠 문서와 [tuning.md](tuning.md) "콘텐츠별 페이지"를 고친다.
 
 ## 나눈 화면
 

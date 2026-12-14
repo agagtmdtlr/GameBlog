@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vite",
     "edit": "node tools/dev/edit.mjs",
-    "layout": "node tools/dev/layout.mjs",
     "launch": "node tools/dev/launch.mjs",
     "launch:shortcut": "node tools/dev/launch.mjs --shortcut",
     "build": "tsc --noEmit && vite build",
