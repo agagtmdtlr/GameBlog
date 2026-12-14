@@ -28,6 +28,13 @@
       "updated": "2026-12-05T10:46",
       "preview": { "image": "preview/holo" },
       "open": { "content": "holo" }
+    },
+    {
+      "title": "상자 쌓기",
+      "added": "2026-12-14",
+      "updated": "2026-12-14T22:27",
+      "preview": { "draw": "box-stack" },
+      "open": { "content": "box-stack" }
     }
   ]
 }

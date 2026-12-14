@@ -12,7 +12,8 @@ import { createSockets } from './parts/sockets';
 import { createTitlePlate } from './parts/titlePlate';
 
 /** 누를 수 있는 곳 */
-export type HandheldControl = DpadDirection | 'a' | 'b' | 'select' | 'start' | 'screen';
+/** `play`는 오른쪽 모니터 화면 오른쪽 아래 플레이 버튼 (`../playButton.ts`) */
+export type HandheldControl = DpadDirection | 'a' | 'b' | 'select' | 'start' | 'screen' | 'play';
 
 export interface HandheldModel {
   /** 몸체 너비 1로 줄인 모델 (앞면이 +z, 위가 +y) */

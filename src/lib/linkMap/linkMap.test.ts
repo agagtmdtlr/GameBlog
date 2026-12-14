@@ -22,6 +22,11 @@ describe('링크 지도', () => {
     expect(sorted.map((content) => content.title)).toEqual(['old-but-fresh', 'same-time-later-added', 'mid', 'newer', 'new']);
   });
 
+  it('그린 미리 보기는 이름으로 읽는다', () => {
+    const [content] = loadContents({ contents: [{ ...entry, preview: { draw: 'box-stack' } }] });
+    expect(content.preview).toEqual({ kind: 'draw', name: 'box-stack' });
+  });
+
   it('hidden: true인 콘텐츠는 목록에 넣지 않는다', () => {
     const list = loadContents({ contents: [entry, { ...entry, title: 'h', hidden: true }, { ...entry, title: 'v', hidden: false }] });
     expect(list.map((c) => c.title)).toEqual(['t', 'v']);
@@ -52,6 +57,7 @@ describe('링크 지도', () => {
     expect(() => loadContents({ contents: [{ ...entry, preview: { youtube: 'short' } }] })).toThrow(
       'contents[0].preview.youtube',
     );
+    expect(() => loadContents({ contents: [{ ...entry, preview: { draw: 'Box Stack' } }] })).toThrow('contents[0].preview.draw');
     expect(() => loadContents({ contents: [{ ...entry, open: { url: 'javascript:alert(1)' } }] })).toThrow(
       'contents[0].open.url',
     );

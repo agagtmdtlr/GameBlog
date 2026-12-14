@@ -123,6 +123,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
   const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
+  // 오른쪽 주인공 모니터 화면 오른쪽 아래 플레이 버튼: 누르면 지금 콘텐츠로 들어간다 (2026-12-14 사용자 요청, `../playButton.ts`)
+  monitor.setPlayButton(true);
   // 옆 모니터 화면: 로파이 반복 그림 (2026-12-13 사용자 요청, `lofiLoop.ts`). 위 공 모양 웹캠은 모양만 있는 소품이다
   // (렌즈에서 본 방을 띄우던 웹캠 화면은 로파이로 바꾼 뒤 쓰지 않아 2026-12-14 사용자 요청으로 지웠다).
   const lofi = sideMonitor ? createLofiLoop() : null;
