@@ -20,7 +20,7 @@ import { scaledSize } from '../../../../lib/shading/post';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
 import { defineEditScene, type CameraPose } from '../../../../lib/editable';
 import { StaticBatcher, batchRequested } from '../../../../lib/shading/batching/staticBatcher';
-import { profiler } from '../../../../lib/profiler';
+import { loadTrace, profiler } from '../../../../lib/profiler';
 import { createTitleMask } from './titleMask';
 import { homeNodeShaders, pbrNodeModule } from './pbr';
 import { RayPicker } from '../../../../lib/editable/graphics/rayPicker';
@@ -83,6 +83,8 @@ export interface HandheldView {
 }
 
 /** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
+/** 로딩 기록에 따로 적는 첫 그리기 횟수 (`loadTrace`) */
+const FIRST_DRAWS = 3;
 const SWIPE_THRESHOLD = 24;
 /** 마우스 버튼을 누른 채 이만큼(px) 넘게 움직이면 누른 채로 마우스를 끈다 (클릭 앤 드래그). 몸체를 잡으면 바로 끈다 */
 const MOUSE_DRAG_THRESHOLD = 8;
@@ -202,6 +204,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   // 움직일 것이 있을 때만 그린다. `active`면 다음 `draw`에 한 장 그리고, 그때 아직 움직이면 다음 프레임도 그린다.
   let active = false;
   let paused = false;
+  let firstDraws = 0;
   let lastTime = 0;
   const focusOffset = new Vector3();
   const viewDirection = new Vector3();
@@ -841,7 +844,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
 
   return {
     draw(now) {
-      if (active) tick(now);
+      if (!active) return;
+      // 첫 그리기는 파이프라인(셰이더) 컴파일이 몰려 오래 걸린다. 따로 재어 로딩 기록에 남긴다 (docs/lib/loadTrace.md)
+      if (firstDraws < FIRST_DRAWS) loadTrace.time(`home:draw-${++firstDraws}`, () => tick(now));
+      else tick(now);
     },
     setPaused(value) {
       paused = value;

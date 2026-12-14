@@ -1,5 +1,5 @@
 import WebGL from 'three/addons/capabilities/WebGL.js';
-import { profiler } from '../lib/profiler';
+import { loadTrace, profiler } from '../lib/profiler';
 import type { Clock, ContentDefinition, ContentInstance, RuntimeContext } from './content';
 import { createDomInput, type Input } from './input';
 import { ContentLoop } from './loop';
@@ -56,7 +56,7 @@ export class App {
       showNotice('WebGPU나 WebGL2를 사용할 수 없습니다', '최신 브라우저에서 하드웨어 가속을 켠 뒤 다시 접속해 주세요.');
       return null;
     }
-    app = new App(canvas, three ? await Renderer.create(three) : new NoGraphics(canvas));
+    app = new App(canvas, three ? await loadTrace.time('renderer:create', () => Renderer.create(three!)) : new NoGraphics(canvas));
     app.load(definition);
     return app;
   }
@@ -111,7 +111,7 @@ export class App {
       },
       own: (item) => this.owned.own(item),
     };
-    this.content = definition.create(ctx);
+    this.content = loadTrace.time(`content:create(${definition.id})`, () => definition.create(ctx));
     this.loop.content = this.content;
     this.loop.alpha = 1;
 
