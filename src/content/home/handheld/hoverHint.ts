@@ -11,7 +11,7 @@ export type HintTarget =
   | { readonly kind: 'handheld'; readonly control: HandheldControl }
   | { readonly kind: 'monitor'; readonly control: HandheldControl; readonly side: boolean }
   | { readonly kind: 'key' }
-  | { readonly kind: 'mouse' }
+  | { readonly kind: 'mouse'; readonly button: boolean }
   | { readonly kind: 'speaker' }
   | { readonly kind: 'robot' }
   | { readonly kind: 'fan' }
@@ -54,11 +54,11 @@ export function hintFor(target: HintTarget, musicOn: boolean, fanOn = true): Hin
       return { text: 'drag to spin the chair' };
     case 'window':
       return { text: target.open ? 'drag to close the window' : 'drag to open the window' };
-    // 키보드·마우스는 눌리는 모양만 있고 하는 일은 없다
+    // 키보드·마우스 버튼은 눌리는 모양만 있고 하는 일은 없다. 마우스는 잡아 끌면 책상 위에서 조금 움직인다 (2026-12-14)
     case 'key':
       return { text: 'click to press a key' };
     case 'mouse':
-      return { text: 'click the mouse button' };
+      return target.button ? { text: 'click the mouse button', sub: 'or drag to move it' } : { text: 'drag to move the mouse' };
     case 'monitor':
       if (target.control === 'screen') return target.side ? { text: 'click for the next one', sub: BROWSE } : { text: 'click to open', sub: BROWSE };
       return BUTTON_HINTS[target.control];
@@ -127,6 +127,7 @@ export const sameTarget = (a: HintTarget | null, b: HintTarget | null): boolean 
   if (a.kind !== b.kind) return false;
   if (a.kind === 'monitor' && b.kind === 'monitor') return a.control === b.control && a.side === b.side;
   if (a.kind === 'handheld' && b.kind === 'handheld') return a.control === b.control;
+  if (a.kind === 'mouse' && b.kind === 'mouse') return a.button === b.button;
   if (a.kind === 'window' && b.kind === 'window') return a.open === b.open;
   return true;
 };

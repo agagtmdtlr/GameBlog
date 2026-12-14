@@ -192,6 +192,116 @@ describe('책상 위 볼 마우스', () => {
     expect(outlineRadius(0, first.y + boot.length)).toBeGreaterThan(1);
   });
 
+  it('끌어 옮긴 자리는 사분면마다 다른 타원 범위 안으로 잘린다', async () => {
+    const { MOUSE, clampSlide } = await import('./graphics/deskMouse');
+    const { left, right, front, back } = MOUSE.slide;
+    expect(clampSlide(0.1, -0.05)).toEqual([0.1, -0.05]);
+    expect(clampSlide(-5, 0)[0]).toBeCloseTo(-left, 6);
+    expect(clampSlide(5, 0)[0]).toBeCloseTo(right, 6);
+    expect(clampSlide(0, -5)[1]).toBeCloseTo(-front, 6);
+    expect(clampSlide(0, 5)[1]).toBeCloseTo(back, 6);
+    const [x, y] = clampSlide(3, 3);
+    expect(Math.hypot(x / right, y / back)).toBeCloseTo(1, 6);
+    expect(Math.atan2(y, x)).toBeCloseTo(Math.PI / 4, 6);
+  });
+
+  it('끌 때 선은 꼭지 쪽이 마우스를 따라가고 책상 뒤 끝은 제자리다', async () => {
+    const { MOUSE, cablePoints, clampSlide, outlineRadius } = await import('./graphics/deskMouse');
+    const rest = cablePoints();
+    const moved = cablePoints(-0.5, 0.3);
+    expect(MOUSE.cableFollow).toHaveLength(rest.length);
+    expect(moved[0].x - rest[0].x).toBeCloseTo(-0.5, 6);
+    expect(moved[3].y - rest[3].y).toBeCloseTo(0.3, 6);
+    expect(moved[moved.length - 1].distanceTo(rest[rest.length - 1])).toBe(0);
+    for (let i = 1; i < MOUSE.cableFollow.length; i++) expect(MOUSE.cableFollow[i]).toBeLessThanOrEqual(MOUSE.cableFollow[i - 1]);
+    // 어디까지 끌어도 꼭지 밖의 선이 마우스 몸체 밑으로 들어가지 않는다
+    const { CatmullRomCurve3 } = await import('three');
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      const [sx, sy] = clampSlide(Math.cos(a) * 9, Math.sin(a) * 9);
+      const curve = new CatmullRomCurve3(cablePoints(sx, sy));
+      for (const p of curve.getSpacedPoints(200)) {
+        if (p.y - sy < MOUSE.halfLength + MOUSE.cable.boot.length) continue;
+        expect(outlineRadius(p.x - sx, p.y - sy), `slide ${sx.toFixed(2)} ${sy.toFixed(2)} at ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).toBeGreaterThan(1.02);
+      }
+    }
+  });
+
+  it('끌어 옮기는 범위: 어디까지 끌어도 키보드·물컵·포스트잇·명함꽂이·본체에 닿지 않고 장패드 위다', async () => {
+    const { MOUSE, clampSlide, outlinePoint, outlineRadius } = await import('./graphics/deskMouse');
+    const { keyboardSize } = await import('./graphics/deskKeyboard');
+    const { GLASS } = await import('./graphics/deskGlass');
+    const { stickyPadLayers } = await import('./graphics/deskStickyPads');
+    const { businessCardFootprint } = await import('./graphics/deskBusinessCard');
+    const { COMPUTER } = await import('./graphics/deskComputer');
+    const { DESK_MAT } = await import('./graphics/deskMat');
+    const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+    /** 소품 제 좌표 → 책상 판 좌표 */
+    const toDesk = (id: string, x: number, y: number) => {
+      const [ox, oy, turn, scale] = spotOf(id);
+      return { x: ox + (Math.cos(turn) * x - Math.sin(turn) * y) * scale, y: oy + (Math.sin(turn) * x + Math.cos(turn) * y) * scale };
+    };
+    /** 책상 판 좌표 → 소품 제 좌표 (크기를 뺀다) */
+    const toLocal = (id: string, x: number, y: number) => {
+      const [ox, oy, turn, scale] = spotOf(id);
+      const dx = (x - ox) / scale;
+      const dy = (y - oy) / scale;
+      return { x: Math.cos(turn) * dx + Math.sin(turn) * dy, y: -Math.sin(turn) * dx + Math.cos(turn) * dy };
+    };
+    const inPolygon = (p: { x: number; y: number }, poly: { x: number; y: number }[]) => {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i];
+        const b = poly[j];
+        if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      }
+      return inside;
+    };
+    const margin = 0.03;
+    const keyboard = keyboardSize();
+    // 다른 소품의 바닥 둘레 (책상 판 좌표)
+    const grow = (corners: { x: number; y: number }[]) => {
+      const cx = corners.reduce((sum, p) => sum + p.x, 0) / corners.length;
+      const cy = corners.reduce((sum, p) => sum + p.y, 0) / corners.length;
+      return corners.map((p) => {
+        const d = Math.hypot(p.x - cx, p.y - cy);
+        return { x: p.x + ((p.x - cx) / d) * margin, y: p.y + ((p.y - cy) / d) * margin };
+      });
+    };
+    const others: [string, { x: number; y: number }[]][] = [
+      ['keyboard', grow([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([u, v]) => toDesk('keyboard', (u * keyboard.width) / 2, v * keyboard.depth)))],
+      ['computer', grow([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([u, v]) => toDesk('computer', (u * COMPUTER.width) / 2, v * COMPUTER.depth)))],
+      ['businessCard', grow(businessCardFootprint().map((p) => toDesk('businessCard', p.x, p.y)))],
+      ...stickyPadLayers().map((layer, i): [string, { x: number; y: number }[]] => [`stickyPads ${i}`, grow(layer.corners.map((p) => toDesk('stickyPads', p.x, p.y)))]),
+    ];
+    const [gx, gy, , gscale] = spotOf('glass');
+    const glassRadius = GLASS.topRadius * gscale + margin;
+    for (let k = 0; k < 48; k++) {
+      const a = (k / 48) * Math.PI * 2;
+      const [sx, sy] = clampSlide(Math.cos(a) * 9, Math.sin(a) * 9);
+      const outline: { x: number; y: number }[] = [];
+      for (let j = 0; j < 48; j++) {
+        const [x, y] = outlinePoint((j / 48) * Math.PI * 2, 1);
+        outline.push(toDesk('mouse', x + sx, y + sy));
+      }
+      const where = `slide ${sx.toFixed(2)} ${sy.toFixed(2)}`;
+      for (const p of outline) {
+        expect(Math.hypot(p.x - gx, p.y - gy), `glass ${where}`).toBeGreaterThan(glassRadius);
+        for (const [name, poly] of others) expect(inPolygon(p, poly), `${name} ${where}`).toBe(false);
+        // 장패드 위에 남는다
+        const m = toLocal('deskMat', p.x, p.y);
+        expect(Math.abs(m.x) < DESK_MAT.width / 2 && Math.abs(m.y) < DESK_MAT.depth / 2, `mat ${where}`).toBe(true);
+      }
+      // 다른 소품 귀퉁이가 마우스 윤곽 안으로 들어오지도 않는다
+      for (const [name, poly] of others)
+        for (const p of poly) {
+          const m = toLocal('mouse', p.x, p.y);
+          expect(outlineRadius(m.x - sx, m.y - sy), `${name} corner ${where}`).toBeGreaterThan(1);
+        }
+    }
+    expect(MOUSE.slide.left).toBeGreaterThan(MOUSE.slide.right);
+  });
+
   it('손때는 손바닥·손가락 끝·쥐는 허리에만 있고, 그 자리는 누렇고 반들거린다', async () => {
     const { MOUSE, grimeAt, grimePixels, halfWidthAt } = await import('./graphics/deskMouse');
     const { palm, fingers, grip } = MOUSE.grime;
