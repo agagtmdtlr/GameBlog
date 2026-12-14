@@ -20,7 +20,9 @@ import { createLofiLoop } from './lofiLoop';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { scaledSize } from '../../../../lib/shading/post';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
-import { defineEditScene, type CameraPose } from '../../../../lib/editable';
+import { defineEditScene, isEditorOpen, type CameraPose } from '../../../../lib/editable';
+import { StaticBatcher, batchRequested } from '../../../../lib/shading/batching/staticBatcher';
+import { createWebGpuMirror, webgpuRequested, type WebGpuMirror } from './webgpuMirror';
 import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
@@ -204,6 +206,15 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     // 커튼: 창으로 든 바람에 천천히 흔들린다. 움직임 줄이기면 바람 없이 늘어진 채로 둔다.
     if (!reduceMotion) deskScene.room.update(now / 1000);
     if (!reduceMotion) moving = true;
+    batcher.setEnabled(batchWanted && !isEditorOpen());
+    batcher.update();
+    if (gpu) {
+      // WebGPU 실험 (`?webgpu`): PBR 소품과 화면 출력만 WebGPU로 그린다. 그림자·모니터 화면·후처리는 그리지 않는다.
+      placeScreenLights();
+      gpu.render(scene, camera);
+      active = moving && !paused;
+      return;
+    }
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     // 웹캠 화면: 1초에 몇 장만 렌즈 자리에서 방을 그리고, 그린 장마다 옆 모니터 화면을 다시 그린다.
     if (feed?.update(renderer, scene, now / 1000)) sideMonitor?.feedChanged();
@@ -229,6 +240,34 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const robotObject = deskScene.deskObjects.find((o) => o.instance.kind === 'robot');
   const robot = robotObject?.instance.kind === 'robot' ? robotObject.instance.prop : null;
   const titleMask = robot ? createTitleMask(robot.group, robot.meshes) : null;
+
+  // 드로우콜 줄이기 (2026-12-14 사용자 요청, docs/lib/batching.md): 오래 멈춘 소품 메시를 재질이 같은 것끼리 한 메시로 이어 그린다.
+  // 제목을 가리는 로봇은 가림 그림이 따로 그리므로 묶지 않는다. 편집기가 열려 있으면(고르기·상자가 메시마다 본다) 묶지 않는다.
+  // 주소에 `?batch=off`면 끈다 (비교용).
+  const robotParts = new Set<object>();
+  robot?.group.traverse((object) => robotParts.add(object));
+  for (const mesh of robot?.meshes ?? []) robotParts.add(mesh);
+  const batchWanted = batchRequested(typeof location === 'undefined' ? '' : location.search);
+  const batcher = new StaticBatcher(table, { exclude: (mesh) => robotParts.has(mesh) });
+
+  // 메인 씬 WebGPU 실험 (2026-12-14 사용자 요청, docs/content/home/webgpu.md): 주소에 `?webgpu`가 있을 때만 켠다. 기본은 WebGL 그대로다.
+  // 준비되면 WebGL 캔버스는 비워 두고(누르기만 받는다) 위에 겹친 WebGPU 캔버스에 그린다.
+  let gpu: WebGpuMirror | null = null;
+  let disposed = false;
+  if (webgpuRequested(typeof location === 'undefined' ? '' : location.search)) {
+    void createWebGpuMirror(container).then((mirror) => {
+      if (disposed) {
+        mirror?.dispose();
+        return;
+      }
+      if (!mirror) return;
+      gpu = mirror;
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      resize();
+    });
+  }
 
   // 스크린 패스: 기본 체인은 SSAO → 창 틈새 햇빛이 공기 중에 보이는 부피 빛줄기 (2026-12-01 사용자 요청). 순서와 값은 `../tuning.json`에 있다.
   // 피사계 심도(게임기 몸체가 걸친 깊이는 선명하게, 책상·잡지는 흐리게, 2026-11-30 사용자 요청)는 기본 체인에서 뺐고 편집기에서 넣을 수 있다.
@@ -323,6 +362,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     const height = container.clientHeight;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
+    gpu?.setSize(width, height, renderer.getPixelRatio());
     camera.aspect = width / height;
     // 메인 카메라 (튜닝 `camera`, 배치 파일 `layout.json`): 소품과 따로 선 자리. 화면 위쪽은 책상 면 법선 (편집기 자유 카메라와 같은 기준)
     const main = TUNED.camera as unknown as MainCamera;
@@ -367,7 +407,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
         content: 'home',
         canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
         viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
-        pick: (x, y, limit) => picker.pick(table, camera, deskScene.pickTargets, x, y, limit),
+        pick: (x, y, limit) => batcher.withSources(() => picker.pick(table, camera, deskScene.pickTargets, x, y, limit)),
         objects: () => editables,
         camera: {
           current: () => {
@@ -625,6 +665,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       stopToneMapping();
       stopEditing();
       picker.dispose();
+      batcher.dispose();
+      disposed = true;
+      gpu?.dispose();
+      gpu = null;
       cancelAnimationFrame(hoverFrame);
       hint.dispose();
       window.clearTimeout(clockTimer);
