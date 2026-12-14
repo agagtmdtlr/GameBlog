@@ -1,18 +1,22 @@
 import { Group, Mesh, PlaneGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { finish, textureOf } from './studentDesk';
+import { createWorldMapDecor } from './deskWorldMapDecor';
 import { COMPASS_AT, EUROPE_REGION, HOME_DOODLE_AT, LAKES, LAND, MAP_ASPECT, MAP_LABELS, PINS, browserTimeZone, mapX, mapY, visitorPlace, wrappedMapX, type LonLat, type Region, type VisitorPlace } from './worldMap';
 
 /**
  * 창문 아래 벽에 붙인 세계 지도 포스터 (2026-12-13 사용자 요청: 창문 아래 벽쪽에 세계 지도와 관련된 포스터).
- * 90년대 학생 방에 붙여 둔 학교풍 "WORLD MAP": 누렇게 바랜 종이에 태평양이 가운데 오는 지도(대륙마다 파스텔 색, 바닷가 물결 띠, 경위선,
- * 적도·회귀선 점선), 서울에서 파리·뉴욕으로 가는 빨간 점선과 핀, 남태평양의 나침반, 아래 띠에 제목·축척 막대, 네 귀퉁이 마스킹 테이프.
+ * 노을 진 로파이 방에 어울리는 옛 여행 지도 "WORLD MAP" (2026-12-14 사용자 요청: 지금 테마에 어울리게): 아이보리 종이에 태평양이 가운데 오는 지도
+ * (저녁빛 청록 바다와 바닷가를 따라 겹겹이 그은 물결선, 겨자·테라코타·모래·올리브 계열의 따뜻한 대륙 색과 옅은 빗금, 경위선, 적도·회귀선 점선,
+ * 눈금을 번갈아 칠한 옛 지도 테두리), 서울에서 파리·뉴욕으로 가는 빨간 점선과 핀, 남태평양의 겨자색 나침반,
+ * 아래 띠에 70년대풍 줄무늬 노을 해·제목·네 빛깔 줄·축척, 네 귀퉁이 마스킹 테이프.
+ * 지도 위쪽에는 꼬마전구 줄과 거기 집게로 단 사진, 오른쪽 끝에 비행기표가 붙는다 (`deskWorldMapDecor.ts`).
  * 글자는 모두 영문이다 (2026-12-13 사용자 요청). 가장자리는 노이즈 맵으로 찢어지고 해졌다 (`tearDepth`, 알파로 잘라 벽이 보인다).
  * 방문자 시간대의 대표 도시에 "YOU ARE HERE" 핀을 꽂는다 (`visitorPlace`, 기기 안에서만 읽고 보내지 않는다).
  * 한국에는 주인이 빨간 사인펜으로 친 손글씨 동그라미와 "I'm here!" 낙서가 있다 (`drawHomeDoodle`).
  * 그림은 모두 캔버스로 그린다 (땅 모양 `worldMap.ts`, 리소스 없음, 지도 그림을 베끼지 않았다).
  *
- * 메시 하나(판, 그리기 호출 1, 그림자 없음, 알파 자르기)이고 테이프로 붙인 귀퉁이 사이가 벽에서 살짝 부푼다.
+ * 포스터는 메시 하나(판, 그리기 호출 1, 그림자 없음, 알파 자르기)이고 테이프로 붙인 귀퉁이 사이가 벽에서 살짝 부푼다. 둘레 소품은 메시 둘을 더한다.
  * 자리: 그룹 원점은 포스터 가운데, x는 벽을 따라 오른쪽(방 안에서 벽을 볼 때), y는 위, 앞면은 +z(방 쪽)다.
  * 창 벽 놓이는 곳(`windowWall`, `deskObjects.ts`)이 그룹을 벽 면에 세운다. 월드 1 = 9cm.
  */
@@ -27,26 +31,39 @@ export const WORLD_MAP_POSTER = {
   canvas: [1536, 1024] as const,
   /** 찢어진 가장자리 (px): 종이 끝에서 잘려 나간 깊이 범위, 해져 누렇게 바랜 띠 너비, 알파 자르기 기준 */
   tear: { min: 4, max: 58, worn: 26, alphaTest: 0.5 },
+  /** 지도 틀 바깥 옛 지도 테두리 띠 너비 (px) */
+  neatline: 10,
+  /** 꼬마전구 줄에 집게로 단 사진이 덮는 위쪽 띠 (px, 그림 위 끝부터). 방문자 꼬리표는 이보다 아래에 단다 (`deskWorldMapDecor.ts`) */
+  clearTop: 220,
   /** 종이 거칠기, 방 빛(환경 맵) 배율 (창 아래 벽은 창빛이 닿지 않아 벽과 같은 몫보다 조금 더 받는다) */
   roughness: 0.82,
   fill: 1.9,
 } as const;
 
-/** 대륙 색 (sRGB, 옛 학교 지도의 바랜 파스텔) */
+/**
+ * 대륙 색 (sRGB). 방의 노을빛·겨자·청록·아이보리와 어울리게 따뜻한 흙빛 몇 가지로만 고른다 (2026-12-14 사용자 요청: 지금 테마에 어울리게).
+ * 옛 학교 지도의 파스텔(연보라·연두·분홍)은 노을빛 아래서 따로 놀아 뺐다.
+ */
 const REGION_COLORS: Readonly<Record<Region, string>> = {
-  asia: '#e7b98e',
-  europe: '#c6b0d2',
-  africa: '#e6cf79',
-  northAmerica: '#b5d095',
-  southAmerica: '#e8a37c',
-  oceania: '#e4a7b6',
-  polar: '#f0ebdf',
+  asia: '#e0b465',
+  europe: '#cf9479',
+  africa: '#e6c98c',
+  northAmerica: '#c4b178',
+  southAmerica: '#d98b5f',
+  oceania: '#d49b88',
+  polar: '#efe5cf',
 };
-const PAPER = '#eee1c3';
-const OCEAN = '#a5c7c8';
-const INK = '#2e3848';
-const COAST = '#6a5340';
-const ROUTE = '#b8352c';
+/** 종이, 바다(가장자리 쪽 짙은 색·가운데 밝은 색), 바닷가 물결선, 먹(갈색), 바닷가 선, 여행 점선 */
+const PAPER = '#f1e3c4';
+const OCEAN = '#7ea59f';
+const OCEAN_DEEP = '#6a918d';
+const OCEAN_LIGHT = '#93b6ae';
+const WATERLINE = 'rgba(232, 238, 220, 0.5)';
+const INK = '#3a2b26';
+const COAST = '#5a3f2e';
+const ROUTE = '#b4442e';
+/** 70년대풍 노을 줄무늬 (겨자, 주황, 테라코타, 자두) */
+const SUNSET_STRIPES = ['#e9b54a', '#e3864a', '#c9563f', '#86384a'] as const;
 
 export interface DeskWorldMap {
   readonly group: Group;
@@ -68,6 +85,7 @@ export function createDeskWorldMap(): DeskWorldMap {
   paper.name = 'worldMapPaper';
   paper.castShadow = false;
   group.add(paper);
+  group.add(createWorldMapDecor().group);
   return { group };
 }
 
@@ -116,13 +134,14 @@ export function drawWorldMapPoster(timeZone: string | undefined = browserTimeZon
   const g = canvas.getContext('2d')!;
   const rand = random(1996);
 
-  // 종이
+  // 종이와 두 줄 테두리 (바깥은 굵게, 안쪽은 겨자색 가는 줄)
   g.fillStyle = PAPER;
   g.fillRect(0, 0, W, H);
   g.strokeStyle = INK;
   g.lineWidth = 3;
   g.strokeRect(28, 28, W - 56, H - 56);
-  g.lineWidth = 1.2;
+  g.strokeStyle = '#b98a3a';
+  g.lineWidth = 1.6;
   g.strokeRect(38, 38, W - 76, H - 76);
 
   const rect = worldMapRect();
@@ -152,11 +171,16 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
   g.beginPath();
   g.rect(left, top, width, height);
   g.clip();
-  g.fillStyle = OCEAN;
+  // 바다: 위아래 끝은 짙고 가운데(적도 쪽)는 밝은 저녁빛 청록
+  const sea = g.createLinearGradient(0, top, 0, top + height);
+  sea.addColorStop(0, OCEAN_DEEP);
+  sea.addColorStop(0.45, OCEAN_LIGHT);
+  sea.addColorStop(1, OCEAN_DEEP);
+  g.fillStyle = sea;
   g.fillRect(left, top, width, height);
 
   // 경위선 (30°마다), 적도·회귀선 점선
-  g.strokeStyle = 'rgba(70, 110, 120, 0.35)';
+  g.strokeStyle = 'rgba(40, 62, 64, 0.28)';
   g.lineWidth = 1.2;
   for (let lon = -180; lon <= 360; lon += 30) {
     const x = left + wrappedMapX(lon) * width;
@@ -171,7 +195,7 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
     g.lineTo(left + width, py(lat));
     g.stroke();
   }
-  g.strokeStyle = 'rgba(176, 80, 64, 0.55)';
+  g.strokeStyle = 'rgba(170, 70, 50, 0.5)';
   g.setLineDash([10, 7]);
   for (const lat of [0, 23.44, -23.44]) {
     g.lineWidth = lat === 0 ? 1.8 : 1.2;
@@ -182,17 +206,15 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
   }
   g.setLineDash([]);
 
-  // 바닷가 물결 띠: 땅 둘레를 넓은 밝은 선으로 두 번 그은 뒤 땅을 덮는다
+  // 바닷가 물결선 (옛 지도의 water lining): 땅 둘레를 밝은 선·바다색 선으로 번갈아 좁혀 가며 그어 겹겹의 가는 선을 남긴 뒤 땅을 덮는다
   g.lineJoin = 'round';
-  for (const [lineWidth, color] of [[24, 'rgba(240, 250, 246, 0.16)'], [12, 'rgba(240, 250, 246, 0.24)']] as const) {
-    g.lineWidth = lineWidth;
-    g.strokeStyle = color;
-    for (const shape of LAND) {
-      for (const shift of shifts) {
-        trace(shape.points, shift);
-        g.stroke();
-      }
-    }
+  for (const ring of WATER_LINES) {
+    g.lineWidth = ring + 2.4;
+    g.strokeStyle = WATERLINE;
+    for (const shape of LAND) for (const shift of shifts) (trace(shape.points, shift), g.stroke());
+    g.lineWidth = ring;
+    g.strokeStyle = OCEAN;
+    for (const shape of LAND) for (const shift of shifts) (trace(shape.points, shift), g.stroke());
   }
 
   // 땅: 대륙마다 색, 유라시아의 유럽 쪽은 다른 색으로 덧칠, 바닷가 선
@@ -210,6 +232,12 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
         g.restore();
         trace(shape.points, shift);
       }
+      // 옅은 빗금 (판화 지도처럼): 땅 안만
+      g.save();
+      g.clip();
+      hatch(g, left, top, width, height);
+      g.restore();
+      trace(shape.points, shift);
       g.strokeStyle = COAST;
       g.lineWidth = 1.6;
       g.stroke();
@@ -245,7 +273,7 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
   for (const label of MAP_LABELS) {
     const [x, y] = at(label.at);
     g.font = label.kind === 'land' ? 'bold 21px Georgia, "Times New Roman", serif' : 'italic 23px Georgia, "Times New Roman", serif';
-    g.fillStyle = label.kind === 'land' ? 'rgba(46, 56, 72, 0.72)' : 'rgba(40, 84, 100, 0.75)';
+    g.fillStyle = label.kind === 'land' ? 'rgba(58, 43, 38, 0.72)' : 'rgba(236, 240, 226, 0.82)';
     g.fillText(spaced(label.text), x, y);
   }
 
@@ -257,9 +285,48 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
   drawCompass(g, ...at(COMPASS_AT), 58);
   g.restore();
 
+  drawNeatline(g, rect);
+}
+
+/** 바닷가 물결선 굵기 (px, 바깥부터). 선 사이가 바다색으로 남는다 */
+const WATER_LINES = [34, 25, 17, 10] as const;
+
+/** 땅 안 옅은 빗금 (부르는 쪽이 땅 모양으로 자른다) */
+function hatch(g: CanvasRenderingContext2D, left: number, top: number, width: number, height: number): void {
+  g.strokeStyle = 'rgba(90, 60, 40, 0.13)';
+  g.lineWidth = 1;
+  g.beginPath();
+  for (let x = left - height; x < left + width; x += 7) {
+    g.moveTo(x, top + height);
+    g.lineTo(x + height, top);
+  }
+  g.stroke();
+}
+
+/** 옛 지도 테두리: 지도 틀 바깥 띠에 10°마다 먹·종이 칸을 번갈아 칠하고 두 줄로 두른다 */
+function drawNeatline(g: CanvasRenderingContext2D, rect: { x: number; y: number; width: number; height: number }): void {
+  const { x: left, y: top, width, height } = rect;
+  const band = WORLD_MAP_POSTER.neatline;
+  g.save();
+  for (let i = 0; i < 36; i++) {
+    g.fillStyle = i % 2 === 0 ? INK : PAPER;
+    const x0 = left + (width * i) / 36;
+    g.fillRect(x0, top - band, width / 36, band);
+    g.fillRect(x0, top + height, width / 36, band);
+  }
+  const rows = Math.round((36 * height) / width);
+  for (let i = 0; i < rows; i++) {
+    g.fillStyle = i % 2 === 0 ? INK : PAPER;
+    const y0 = top + (height * i) / rows;
+    g.fillRect(left - band, y0, band, height / rows);
+    g.fillRect(left + width, y0, band, height / rows);
+  }
   g.strokeStyle = INK;
-  g.lineWidth = 3;
+  g.lineWidth = 2.4;
   g.strokeRect(left, top, width, height);
+  g.lineWidth = 1.6;
+  g.strokeRect(left - band, top - band, width + 2 * band, height + 2 * band);
+  g.restore();
 }
 
 /** 손글씨 낙서 색 (빨간 사인펜) */
@@ -387,7 +454,7 @@ function drawCityName(g: CanvasRenderingContext2D, name: string, x: number, y: n
   g.textAlign = 'left';
   g.textBaseline = 'middle';
   g.lineWidth = 4;
-  g.strokeStyle = 'rgba(238, 225, 195, 0.9)';
+  g.strokeStyle = 'rgba(241, 227, 196, 0.92)';
   g.strokeText(name, x + 13, y - 4);
   g.fillStyle = INK;
   g.fillText(name, x + 13, y - 4);
@@ -395,7 +462,7 @@ function drawCityName(g: CanvasRenderingContext2D, name: string, x: number, y: n
 
 /**
  * 방문자 자리: 금색 별 핀과 "YOU ARE HERE" 꼬리표. 꼬리표는 별의 오른쪽 위·왼쪽 위·오른쪽 아래·왼쪽 아래 중
- * 지도 틀 안에 들고 다른 핀·도시 이름(`avoid`)을 덮지 않는 첫 자리에 단다.
+ * 지도 틀 안(사진이 덮는 위쪽 띠 `clearTop` 아래)에 들고 다른 핀·도시 이름(`avoid`)을 덮지 않는 첫 자리에 단다.
  */
 function drawVisitor(
   g: CanvasRenderingContext2D,
@@ -437,7 +504,7 @@ function drawVisitor(
   const fits = ({ left, top }: { left: number; top: number }) =>
     left > rect.x + 4 &&
     left + width < rect.x + rect.width - 4 &&
-    top > rect.y + 4 &&
+    top > Math.max(rect.y + 4, WORLD_MAP_POSTER.clearTop) &&
     top + height < rect.y + rect.height - 4 &&
     avoid.every(([px, py]) => px < left - 16 || px > left + width + 110 || py < top - 22 || py > top + height + 16);
   const offsets = [[40, -26], [-40, -26], [40, 26], [-40, 26]] as const;
@@ -466,10 +533,15 @@ function drawVisitor(
 function drawCompass(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   g.save();
   g.translate(x, y);
-  g.strokeStyle = INK;
-  g.lineWidth = 1.5;
+  g.fillStyle = 'rgba(241, 227, 196, 0.35)';
   g.beginPath();
   g.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 1.5;
+  g.stroke();
+  g.beginPath();
+  g.arc(0, 0, r * 0.8, 0, Math.PI * 2);
   g.stroke();
   for (let i = 0; i < 8; i++) {
     const long = i % 2 === 0;
@@ -487,7 +559,7 @@ function drawCompass(g: CanvasRenderingContext2D, x: number, y: number, r: numbe
     g.lineTo(l[0], l[1]);
     g.closePath();
     g.fill();
-    g.fillStyle = '#f3ead2';
+    g.fillStyle = long ? '#e2b04f' : '#f1e3c4';
     g.beginPath();
     g.moveTo(0, 0);
     g.lineTo(tip[0], tip[1]);
@@ -504,22 +576,36 @@ function drawCompass(g: CanvasRenderingContext2D, x: number, y: number, r: numbe
   g.restore();
 }
 
-/** 아래 띠: 제목, 영문 부제, 축척 막대, 축척 */
+/** 아래 띠: 왼쪽 줄무늬 노을 해, 가운데 제목·네 빛깔 줄·영문 부제, 오른쪽 축척 막대와 축척 */
 function drawTitleBand(g: CanvasRenderingContext2D, mapBottom: number): void {
   const [W, H] = WORLD_MAP_POSTER.canvas;
-  const middle = (mapBottom + H - 40) / 2;
+  const middle = (mapBottom + WORLD_MAP_POSTER.neatline + H - 40) / 2;
   g.fillStyle = INK;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = 'bold 96px Georgia, "Times New Roman", serif';
-  g.fillText(spaced('WORLD MAP'), W / 2, middle - 18);
-  g.font = 'italic 26px Georgia, "Times New Roman", serif';
-  g.fillText('Physical & Political  ·  Pacific Edition', W / 2, middle + 58);
+  g.font = 'bold 92px Georgia, "Times New Roman", serif';
+  g.fillText(spaced('WORLD MAP'), W / 2, middle - 22);
+  // 제목 밑 네 빛깔 줄
+  const stripeWidth = 560;
+  SUNSET_STRIPES.forEach((color, i) => {
+    g.fillStyle = color;
+    g.fillRect(W / 2 - stripeWidth / 2, middle + 32 + i * 6, stripeWidth, 4.5);
+  });
+  g.fillStyle = INK;
+  g.font = 'italic 25px Georgia, "Times New Roman", serif';
+  g.fillText("A Traveler's Atlas  ·  Pacific Edition", W / 2, middle + 76);
 
-  // 축척 막대 (왼쪽)와 축척 (오른쪽)
-  const barX = 96;
-  const barY = middle + 20;
+  drawSunsetBadge(g, 190, middle + 4, 70);
+
+  // 축척 (오른쪽): 위에 비율, 아래에 축척 막대
+  const barX = W - 96 - 4 * 64;
+  const barY = middle + 22;
   const step = 64;
+  g.fillStyle = INK;
+  g.textAlign = 'right';
+  g.textBaseline = 'middle';
+  g.font = 'italic 26px Georgia, "Times New Roman", serif';
+  g.fillText('1 : 40,000,000', W - 96, middle - 34);
   g.lineWidth = 2;
   g.strokeStyle = INK;
   for (let i = 0; i < 4; i++) {
@@ -528,13 +614,41 @@ function drawTitleBand(g: CanvasRenderingContext2D, mapBottom: number): void {
     g.strokeRect(barX + i * step, barY, step, 14);
   }
   g.fillStyle = INK;
-  g.font = '22px Georgia, "Times New Roman", serif';
+  g.textAlign = 'center';
+  g.font = '21px Georgia, "Times New Roman", serif';
   g.textBaseline = 'bottom';
   for (const [i, label] of [[0, '0'], [2, '2000'], [4, '4000 km']] as const) g.fillText(label, barX + i * step, barY - 6);
-  g.textAlign = 'right';
-  g.textBaseline = 'middle';
-  g.font = 'italic 26px Georgia, "Times New Roman", serif';
-  g.fillText('1 : 40,000,000', W - 96, barY + 2);
+}
+
+/** 70년대풍 노을 해: 둥근 해를 가로 줄무늬로 칠하고 아래로 갈수록 틈을 벌려 자른 반원, 밑에 수평선 */
+function drawSunsetBadge(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.save();
+  g.translate(x, y);
+  g.beginPath();
+  g.arc(0, 0, r, Math.PI, 0);
+  g.closePath();
+  g.clip();
+  const bands = SUNSET_STRIPES.length;
+  for (let i = 0; i < bands; i++) {
+    const top = -r + (r * i) / bands;
+    const gap = i === 0 ? 0 : 3 + i * 2.2;
+    g.fillStyle = SUNSET_STRIPES[i];
+    g.fillRect(-r, top + gap, 2 * r, r / bands - gap);
+  }
+  g.restore();
+  g.strokeStyle = INK;
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(x - r - 22, y + 1.5);
+  g.lineTo(x + r + 22, y + 1.5);
+  g.stroke();
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(x - r + 4, y + 10);
+  g.lineTo(x + r - 4, y + 10);
+  g.moveTo(x - r * 0.6, y + 17);
+  g.lineTo(x + r * 0.6, y + 17);
+  g.stroke();
 }
 
 /** 바랜 가장자리, 얼룩 몇 점 */

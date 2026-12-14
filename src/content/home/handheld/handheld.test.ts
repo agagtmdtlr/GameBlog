@@ -1363,6 +1363,66 @@ describe('창문 아래 세계 지도 포스터', () => {
     // 찢긴 끝의 섬유(3px)까지 지도 틀 바깥이다 (해진 띠는 틀 가장자리를 조금 물들여도 된다)
     expect(POSTER.tear.max + 3).toBeLessThan(Math.min(rect.x, rect.y));
   });
+
+  it('둘레 소품: 꼬마전구 줄은 커튼 끝단 아래, 사진은 방문자 꼬리표 자리 위, 종이 속으로 파묻히지 않는다', async () => {
+    const { WORLD_MAP_POSTER: POSTER, worldMapLift } = await import('./graphics/deskWorldMap');
+    const { DECOR, bulbSpots, photoCorners, wireAt } = await import('./graphics/deskWorldMapDecor');
+    const [, y, turn, scale] = DESK_LAYOUT.objects.find((o) => o.kind === 'worldMap')!.spot;
+    const wallHeight = ([px, py]: readonly [number, number]) => y + (px * Math.sin(turn) + py * Math.cos(turn)) * scale;
+    // 가장 높은 곳: 압정과 집게 윗끝
+    const tops: [number, number][] = [...DECOR.anchors.map(([ax, ay]) => [ax, ay + 0.05] as [number, number]), ...DECOR.photos.map((p) => [p.x, wireAt(p.x).y + DECOR.clip.above] as [number, number])];
+    for (const top of tops) expect(wallHeight(top)).toBeLessThan(WINDOW.curtain.hemZ);
+    // 사진 아래 끝은 꼬리표가 피하는 위쪽 띠 안이다 (그 띠 아래 지도 글자를 덮지 않는다)
+    const clearLine = POSTER.height / 2 - (POSTER.clearTop / POSTER.canvas[1]) * POSTER.height;
+    DECOR.photos.forEach((_, i) => {
+      for (const [, cy] of photoCorners(i)) expect(cy, `photo ${i}`).toBeGreaterThan(clearLine);
+    });
+    // 종이 위에 걸친 사진·비행기표·전구는 부푼 종이보다 앞에 있다
+    const lift = (px: number, py: number) => {
+      const u = px / POSTER.width + 0.5;
+      const v = py / POSTER.height + 0.5;
+      return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? worldMapLift(u, v) : 0;
+    };
+    DECOR.photos.forEach((_, i) => {
+      for (const [cx, cy] of photoCorners(i)) expect(DECOR.photo.z).toBeGreaterThan(lift(cx, cy) + 0.01);
+    });
+    const { ticket } = DECOR;
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const dx = (sx * ticket.width) / 2;
+        const dy = (sy * ticket.height) / 2;
+        const tx = ticket.at[0] + dx * Math.cos(ticket.turn) - dy * Math.sin(ticket.turn);
+        const ty = ticket.at[1] + dx * Math.sin(ticket.turn) + dy * Math.cos(ticket.turn);
+        expect(ticket.z).toBeGreaterThan(lift(tx, ty) + 0.005);
+      }
+    }
+    const bulbs = bulbSpots();
+    expect(bulbs).toHaveLength(DECOR.bulb.perSpan * 2);
+    for (const b of bulbs) expect(b.z - DECOR.bulb.radius).toBeGreaterThan(lift(b.x, b.y) - 0.005);
+  });
+
+  it('둘레 소품은 그림 한 장의 제 칸 안 uv만 쓴다', async () => {
+    const { decorGeometry, DECOR, DECOR_CELLS } = await import('./graphics/deskWorldMapDecor');
+    const geometry = decorGeometry();
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      expect(uv.getX(i)).toBeGreaterThanOrEqual(0);
+      expect(uv.getX(i)).toBeLessThanOrEqual(1);
+      expect(uv.getY(i)).toBeGreaterThanOrEqual(0);
+      expect(uv.getY(i)).toBeLessThanOrEqual(1);
+    }
+    geometry.dispose();
+    // 칸끼리 겹치지 않고 그림 안이다
+    const cells = [...DECOR_CELLS.photos, DECOR_CELLS.ticket, DECOR_CELLS.clip, DECOR_CELLS.wire];
+    for (const a of cells) {
+      expect(a.x + a.w).toBeLessThanOrEqual(DECOR.atlas[0]);
+      expect(a.y + a.h).toBeLessThanOrEqual(DECOR.atlas[1]);
+      for (const b of cells) {
+        if (a === b) continue;
+        expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+      }
+    }
+  });
 });
 
 describe('모니터 위 태엽 양철 로봇', () => {

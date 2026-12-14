@@ -224,6 +224,8 @@ export interface FinishOptions {
   /** 보풀 광택 세기와 퍼짐 (털·천의 윤곽이 부옇게 밝다). 기본 없음 */
   readonly sheen?: number;
   readonly sheenRoughness?: number;
+  /** 스스로 내는 빛 (선형 RGB, 기본 없음. 세계 지도 위 꼬마전구) */
+  readonly emissive?: readonly [number, number, number];
 }
 
 export function finish(o: FinishOptions): Material {
@@ -231,6 +233,7 @@ export function finish(o: FinishOptions): Material {
     baseColor: o.color === undefined ? [1, 1, 1] : linear(o.color),
     roughness: o.roughness,
     metallic: o.metallic,
+    emissive: o.emissive ? [...o.emissive] : undefined,
     surface: o.surface ?? -1,
     wear: wearFor(o.surface, o.wear),
     lightDir: LIGHT_DIRECTION,
