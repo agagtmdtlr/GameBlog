@@ -6,7 +6,7 @@
 
 A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
 
-**Deployed at:** <https://agagtmdtlr.github.io/GameBlog/>
+**Deployed at:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
 - PC browsers only. Input is keyboard and mouse; phones and tablets (touch) are not supported.
