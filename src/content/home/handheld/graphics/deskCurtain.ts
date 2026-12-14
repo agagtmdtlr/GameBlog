@@ -6,7 +6,7 @@ import { SCREEN_LIGHTS } from './screenLight';
 import { DESK, smooth } from './studentDesk';
 import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
-import { type Cloth, type WindField, createCloth } from './curtainCloth';
+import { type Cloth, type WindField, bindCloth, createCloth, flutter, gust as windGust } from '../../../../lib/cloth';
 import { weaveField, weaveNormalMap, weaveTexture } from './curtainWeave';
 import { HOME_TUNING } from '../tuning';
 import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpening, type CurtainShadow } from './windowLight';
@@ -17,7 +17,7 @@ import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpening, type Cur
  * 재질은 공용 PBR에 면의 보풀 광택(`sheen`)과 비침(`translucency`)을 더한 것이다: 커튼 뒤가 창인 자리는 노을빛이 천으로 배어 나오고
  * (창틀·창짝 막대 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림과 노멀 맵은 평직 올·굵은 실 마디·늘어진 잔주름이 있는
  * 면 결 높이 하나로 만든다 (`curtainWeave.ts`, 2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게).
- * 열어 둔 창(앞 절반이 트였다)으로 든 바람에 천이 휘날린다: 성긴 격자의 천 시뮬레이션(`curtainCloth.ts`)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
+ * 열어 둔 창(앞 절반이 트였다)으로 든 바람에 천이 휘날린다: 성긴 격자의 공용 천 시뮬레이션(`lib/cloth`, docs/lib/cloth.md)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
  * 바람에 밀린 자리는 천이 모여 주름이 깊어진다. 책상에 비친 커튼 그늘도 따라 움직인다 (`animateCurtainShadow`). 움직임 줄이기면 부르지 않아 멈춰 있다.
  * 자리·폭·주름 간격은 `windowLight.ts`의 `WINDOW.curtain`(창빛 그림과 같은 값), 천의 모습은 아래 `CURTAIN`이다. 판 좌표(x 방 쪽, y 안쪽, z 위).
  */
@@ -45,7 +45,7 @@ export const CURTAIN = {
   sillGap: 0.05,
   sillReach: 0.9,
   /**
-   * 바람 (2026-12-13 사용자 요청: 바람에 휘날리게, 천 시뮬레이션 `curtainCloth.ts`).
+   * 바람 (2026-12-13 사용자 요청: 바람에 휘날리게, 공용 천 시뮬레이션 `lib/cloth`).
    * 창으로 드는 바람의 빠르기 (판 좌표/s, 약 1.1m/s), 가장 잔잔할 때 남는 몫, 옆으로 쏠리는 몫, 자리·때마다 들쭉날쭉한 몫,
    * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
    */
@@ -166,9 +166,7 @@ const OPENING = windowOpening();
 
 /** 바람의 세기 0 ~ 1: 느린 두 물결을 겹쳐 세졌다 잦아든다 */
 export function gust(seconds: number): number {
-  const w = CURTAIN.wind.gustSpeed * seconds;
-  const g = 0.5 - 0.5 * Math.cos(w) * (0.65 + 0.35 * Math.cos(w * 0.37 + 1.3));
-  return Math.min(1, Math.max(0, g));
+  return windGust(seconds, CURTAIN.wind.gustSpeed);
 }
 
 /**
@@ -179,8 +177,7 @@ export function gust(seconds: number): number {
 export function windAt(y: number, z: number, seconds: number, seed: number, scale: number, out: [number, number, number]): void {
   const { speed, calm, across, turbulence, outside } = CURTAIN.wind;
   const inside = OPENING.y[1] <= OPENING.y[0] ? 0 : smooth(OPENING.y[0] - 1.5, OPENING.y[0], y) * (1 - smooth(OPENING.y[1], OPENING.y[1] + 1.5, y)) * smooth(OPENING.z[0] - 1.5, OPENING.z[0], z) * (1 - smooth(OPENING.z[1], OPENING.z[1] + 1.5, z));
-  const flutter = 1 + turbulence * (0.6 * Math.sin(0.55 * z + 0.35 * y - 2.3 * seconds + seed) + 0.4 * Math.sin(0.3 * y - 0.8 * z - 1.4 * seconds + 2 * seed));
-  const v = speed * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter;
+  const v = speed * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter(z, y, seconds, seed, turbulence);
   out[0] = v;
   out[1] = v * across * Math.sin(0.23 * seconds + seed);
   out[2] = 0;
@@ -298,53 +295,35 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
   const cloth = createCloth({
     columns: Math.max(3, Math.round((width * (1 + c.flare)) / c.sim.spacing)),
     rows: Math.max(4, Math.round((rodZ - hemZ) / c.sim.spacing)),
+    metersPerUnit: DESK.metersPerUnit,
     rest: (s, t) => [0, center + (s - 0.5) * width * (1 + c.flare * Math.pow(1 - t, 1.5)), hemZ + (rodZ - hemZ) * t],
-    bounds: (y, z) => {
+    bounds: (_x, y, z) => {
       const atSill = z < SILL.top + c.sillReach && y > SILL.y[0] - 0.3 && y < SILL.y[1] + 0.3;
       return [atSill ? Math.max(wallLocal, sillLocal) : wallLocal, c.sim.reach];
     },
   });
-  const cs = cloth.columns + 1;
-  // 고운 점마다 성긴 칸의 자리와 무게 (쌍선형)
-  const cell = new Int32Array(count);
-  const cellU = new Float32Array(count);
-  const cellV = new Float32Array(count);
+  // 고운 점마다 성긴 칸의 자리 (격자 칸 단위, 쌍선형으로 나눠 받는다)
+  const cellU = new Float64Array(count);
+  const cellV = new Float64Array(count);
   for (let j = 0; j <= rows; j++) {
-    const v = (j / rows) * cloth.rows;
-    const j0 = Math.min(Math.floor(v), cloth.rows - 1);
     for (let i = 0; i <= columns; i++) {
-      const u = columnS[i] * cloth.columns;
-      const i0 = Math.min(Math.floor(u), cloth.columns - 1);
-      const k = j * stride + i;
-      cell[k] = j0 * cs + i0;
-      cellU[k] = u - i0;
-      cellV[k] = v - j0;
+      cellU[j * stride + i] = columnS[i] * cloth.columns;
+      cellV[j * stride + i] = (j / rows) * cloth.rows;
     }
   }
-  const gathered = new Float32Array(cs * (cloth.rows + 1));
-  const wind: WindField = (y, z, seconds, out) => windAt(y, z, seconds, seed, swayScale, out);
+  const binding = bindCloth(cloth, cellU, cellV);
+  const wind: WindField = (_x, y, z, seconds, out) => windAt(y, z, seconds, seed, swayScale, out);
 
   /** 성긴 천의 지금 모양으로 고운 자리를 채운다 */
   const shape = () => {
-    const { x: cx, y: cy, z: cz, restX: rx, restY: ry, restZ: rz } = cloth;
-    cloth.gather(gathered);
+    binding.update();
+    const { dx: moveX, dy: moveY, dz: moveZ, gather } = binding;
     for (let k = 0; k < count; k++) {
-      const a = cell[k];
-      const b = a + 1;
-      const d = a + cs;
-      const e = d + 1;
-      const u = cellU[k];
-      const v = cellV[k];
-      const wa = (1 - u) * (1 - v);
-      const wb = u * (1 - v);
-      const wd = (1 - u) * v;
-      const we = u * v;
-      const dx = wa * (cx[a] - rx[a]) + wb * (cx[b] - rx[b]) + wd * (cx[d] - rx[d]) + we * (cx[e] - rx[e]);
-      const dy = wa * (cy[a] - ry[a]) + wb * (cy[b] - ry[b]) + wd * (cy[d] - ry[d]) + we * (cy[e] - ry[e]);
-      const dz = wa * (cz[a] - rz[a]) + wb * (cz[b] - rz[b]) + wd * (cz[d] - rz[d]) + we * (cz[e] - rz[e]);
+      const dx = moveX[k];
+      const dy = moveY[k];
+      const dz = moveZ[k];
       // 천이 모이면(1보다 크면) 주름이 깊어지고, 펴지면 얕아진다
-      const g = wa * gathered[a] + wb * gathered[b] + wd * gathered[d] + we * gathered[e];
-      const deepen = Math.min(1.5, Math.max(0.7, 1 + c.sim.gather * (g - 1)));
+      const deepen = Math.min(1.5, Math.max(0.7, 1 + c.sim.gather * (gather[k] - 1)));
       let x = foldX[k] * deepen + dx;
       const weight = sillWeight[k];
       if (weight > 0) {
