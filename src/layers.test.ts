@@ -33,7 +33,7 @@ function resolve(file: string, spec: string): string {
 const LIL_GUI = 'three/addons/libs/lil-gui.module.min.js';
 const THREE_ALLOWED = (file: string, spec: string) =>
   (file.startsWith('./editor/') && spec === LIL_GUI) ||
-  file.startsWith('./runtime/render/') || file === './runtime/app.ts' || file.startsWith('./lib/shading/') || /\/graphics\//.test(file) || /Graphics\.ts$/.test(file);
+  file.startsWith('./runtime/render/') || file === './runtime/app.ts' || file.startsWith('./lib/shading/') || /\/(graphics|shaders)\//.test(file) || /Graphics\.ts$/.test(file);
 
 /** `lib/`이 타입만 가져올 수 있는 실행 틀의 약속 파일 */
 const CONTRACT_TYPES = ['./runtime/frame', './runtime/content'];

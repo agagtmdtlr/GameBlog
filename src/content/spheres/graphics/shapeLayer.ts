@@ -4,28 +4,26 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DynamicDrawUsage,
-  GLSL3,
   Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
   OctahedronGeometry,
-  RawShaderMaterial,
   Sphere,
   TorusGeometry,
   TorusKnotGeometry,
-  Vector2,
-  Vector3,
 } from 'three';
-import shapeVert from '../shaders/shape.vert?raw';
-import shapeFrag from '../shaders/shape.frag?raw';
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import { MESH_SHAPE_KINDS, type ShapeKind, type SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';
 import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
-import { FIELD_MATERIAL_LOOK, type FieldLook } from './fieldMaterial';
+import type { FieldLook } from './fieldMaterial';
+import { FieldFrame } from '../shaders/fieldFrame';
+import { FieldMaterialLook } from '../shaders/material';
+import { createShapeMaterial, createShapeSpin } from '../shaders/shape';
 
 /** 모양마다의 기본 지오메트리. 만든 뒤 감싸는 구가 원점 가운데 반지름 1이 되게 맞춘다. */
 const BASE_GEOMETRY: Record<Exclude<ShapeKind, 'sphere'>, () => BufferGeometry> = {
@@ -39,7 +37,7 @@ const BASE_GEOMETRY: Record<Exclude<ShapeKind, 'sphere'>, () => BufferGeometry> 
 
 /** 한 모양의 인스턴스 그리기와 그 버퍼 */
 interface ShapeBatch {
-  mesh: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  mesh: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
   offsets: InstancedBufferAttribute;
   rotations: InstancedBufferAttribute;
   colors: InstancedBufferAttribute;
@@ -60,7 +58,9 @@ export class ShapeLayer implements RenderLayer {
   /** `false`면 컬링 없이 모든 모양을 그린다 (비교용, 개발 콘솔 `__content.shapes.culling = false`) */
   culling = true;
 
-  private readonly material: RawShaderMaterial;
+  private readonly material: MeshBasicNodeMaterial;
+  private readonly frame = new FieldFrame();
+  private readonly spin = createShapeSpin();
   private readonly bases: BufferGeometry[];
   private batches: ShapeBatch[] = [];
   /** 모양마다 전체 개체 수 */
@@ -82,21 +82,9 @@ export class ShapeLayer implements RenderLayer {
     field: SphereField,
     private readonly canvas: HTMLCanvasElement,
     /** 음영 갈래. 기본은 개체별 재질 */
-    private readonly look: FieldLook = FIELD_MATERIAL_LOOK,
+    private readonly look: FieldLook = new FieldMaterialLook(),
   ) {
-    this.material = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: shapeVert,
-      fragmentShader: look.fragmentShader(shapeFrag),
-      uniforms: {
-        uTime: { value: 0 },
-        uSpinMax: { value: 0 },
-        uCameraPos: { value: new Vector3() },
-        uFogColor: { value: new Vector3() },
-        uFogRange: { value: new Vector2() },
-        ...look.uniforms(),
-      },
-    });
+    this.material = createShapeMaterial(look, this.frame, this.spin);
     this.bases = MESH_SHAPE_KINDS.map((kind) => unitGeometry(BASE_GEOMETRY[kind]()));
     this.setField(field);
   }
@@ -143,7 +131,7 @@ export class ShapeLayer implements RenderLayer {
       geometry.setAttribute('aOffset', offsets);
       geometry.setAttribute('aRotation', rotations);
       geometry.setAttribute('aColor', colors);
-      const materials = new InstancedBufferAttribute(new Uint8Array(capacity), 1, false).setUsage(DynamicDrawUsage);
+      const materials = new InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(DynamicDrawUsage);
       geometry.setAttribute('aMaterial', materials);
       geometry.instanceCount = 0;
       const mesh = new Mesh(geometry, this.material);
@@ -164,13 +152,10 @@ export class ShapeLayer implements RenderLayer {
   update({ camera, environment }: { camera: CameraView; environment: Environment }): void {
     this.cull(camera);
 
-    const u = this.material.uniforms;
-    u.uTime.value = this.time;
-    u.uSpinMax.value = TUNED.field.spinMax;
-    u.uCameraPos.value.fromArray(camera.position);
-    u.uFogColor.value.fromArray(environment.background);
-    u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    this.look.update(u, environment);
+    this.spin.time.value = this.time;
+    this.spin.spinMax.value = TUNED.field.spinMax;
+    this.frame.update(camera, environment);
+    this.look.update(environment);
   }
 
   /** 절두체 안의 개체를 모양별 버퍼 앞쪽에 나눠 모은다. 행렬이 지난번과 같으면 그대로 둔다. */
@@ -199,7 +184,7 @@ export class ShapeLayer implements RenderLayer {
       const end = ranges.starts[r] + ranges.counts[r];
       for (let slot = ranges.starts[r]; slot < end; slot++) {
         const batch = this.batches[kinds[slot]];
-        (batch.materials.array as Uint8Array)[batch.filled] = this.sortedMaterials[slot];
+        (batch.materials.array as Float32Array)[batch.filled] = this.sortedMaterials[slot];
         const at = batch.filled++ * 4;
         const s = slot * 4;
         const offsets = batch.offsets.array as Float32Array;
