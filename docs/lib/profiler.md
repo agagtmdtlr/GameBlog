@@ -1,20 +1,23 @@
 # 프로파일러 (lib/profiler)
 
-모든 화면 왼쪽 위의 프레임 수 표시와, 같은 공용 모듈이 재는 CPU 시간·GPU 시간·메모리·그리기 호출과 그 정점·폴리곤 수를 다룬다. 인스턴싱 호출은 인스턴스 수를 곱해 센다 (2026-12-11 사용자 요청). 측정은 이 모듈 하나가 하고 다른 곳은 그 값을 읽는다.
+모든 화면 왼쪽 위의 프레임 수·사이트 버전 표시와, 같은 공용 모듈이 재는 CPU 시간·GPU 시간·메모리·그리기 호출과 그 정점·폴리곤 수를 다룬다. 인스턴싱 호출은 인스턴스 수를 곱해 센다 (2026-12-11 사용자 요청). 측정은 이 모듈 하나가 하고 다른 곳은 그 값을 읽는다.
 
-- **기준:** main `a0e8a26` (2026-12-14, GPU 어림 `GpuSampler`), 이 변경에서 CPU 나누기 `GlWaitMeter`를 더함
+- **기준:** main `024f018` (2026-12-14, CPU 나누기 `GlWaitMeter`), 이 변경에서 사이트 버전(버전명·`VER` 줄)을 더함
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(화면 글의 예외), "구조"
 
 ## 쓰는 법
 
-- **보는 사람:** 어느 주소에든 `?profile`을 붙이면(`/?profile`, `/?content=meadow&profile`) 프레임 수 밑에 줄 여섯(렌더러 없는 콘텐츠는 다섯)이 더 뜬다. 이 브라우저가 `localStorage` 열쇠 `gameblog.profile`로 기억해 다른 콘텐츠와 메인 페이지가 연 콘텐츠 틀(iframe)에도 계속 뜬다. `?profile=0`(또는 `off`)으로 끈다. 기본은 꺼져 있어 배포 사이트 모습은 그대로다.
+- **보는 사람:** 어느 주소에든 `?profile`을 붙이면(`/?profile`, `/?content=meadow&profile`) 프레임 수 밑에 버전 줄(아래 "버전")과 측정 줄 여섯(렌더러 없는 콘텐츠는 다섯)이 더 뜬다. 이 브라우저가 `localStorage` 열쇠 `gameblog.profile`로 기억해 다른 콘텐츠와 메인 페이지가 연 콘텐츠 틀(iframe)에도 계속 뜬다. `?profile=0`(또는 `off`)으로 끈다. 기본은 꺼져 있어 배포 사이트에는 첫 줄(FPS와 버전명)만 뜬다.
 - **콘텐츠·디버그 보기:** 따로 재지 말고 `latestFrameStats()`(프레임 수)나 `latestProfile()`(`ProfileStats`)를 읽는다. 0.25초(`FRAME_WINDOW_SECONDS`)마다 바뀐다. GPU·메모리·그리기 호출·CPU 부담까지 필요하면 `profiler.enable()`을 한 번 부른다 (켜면 끄지 않는다). 예: 구체 들판 `debugPanel.ts`.
 - **실행 틀:** `runtime/app.ts`가 렌더러를 만든 뒤 `profiler.attach(webgl)`(렌더러 없는 콘텐츠는 `null`)을 부르고, 프레임마다 `beginFrame` → (콘텐츠 갱신) → `beginGpu` → (그리기) → `endGpu` → `endFrame`을 부른다. 콘텐츠가 예외를 던져도 `finally`로 닫는다. 콘텐츠는 이것을 부르지 않는다.
 - **표시:** `main.ts`가 `main()` 맨 앞에서 `showFrameCounter()`를 불러 메인 페이지·씬 모두에 붙인다.
 - **콘텐츠 줄:** 콘텐츠는 `profiler.note(이름, 내용)`으로 자세한 표시 맨 아래에 줄 하나를 적을 수 있다(`null`이면 지운다). 값이 바뀔 때만 부른다. 예: 메인 페이지 묶음 수 `BATCH 23  mesh 206  saved 183` ([batching.md](batching.md)).
 
+기본 표시는 한 줄이다: `60 FPS  16.7 ms  2026.12.14-3`. `?profile`이면 아래처럼 된다.
+
 ```
-60 FPS  16.7 ms
+60 FPS  16.7 ms  2026.12.14-3
+VER  2026.12.14-3  #101  a0e8a26  14:21  latest
 CPU  3.2 ms (max 6.1)  19%  fair
 WAIT 0.6 ms (max 2.1)  upd 1.1  send 1.5
 GPU  5.1 ms (max 7.0)
@@ -56,7 +59,8 @@ GEOM vtx 3.6M  tri 1.2M
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |
 | `glWait.ts` | `GlWaitMeter`: 컨텍스트와 그 프로토타입의 WebGL 함수를 모두 감싸 문턱(`WAIT_THRESHOLD_MS` 0.5 ms)을 넘은 호출 시간을 더한다. `suspend`로 일부러 기다리는 측정은 뺀다 |
 | `workWindow.ts`, `memory.ts`, `pressure.ts` | 작업 ms 평균·최대·합, `performance.memory` 읽기, `PressureObserver` 보기 |
-| `frameCounter.ts` | 페이지의 공용 `profiler`, `showFrameCounter`(`.frame-counter` 표시, 한 번만 붙음), `detailFlag`, `latestFrameStats`, `latestProfile` |
+| `version.ts` | 사이트 버전 읽기·줄 만들기·배포된 `version.json`과 견주기 (위 "버전") |
+| `frameCounter.ts` | 페이지의 공용 `profiler`, `showFrameCounter`(`.frame-counter` 표시, 한 번만 붙음, 버전 줄과 콘솔 한 줄), `detailFlag`, `latestFrameStats`, `latestProfile` |
 | `src/style.css` `.frame-counter` | 왼쪽 위(안전 영역 안), `z-index` 최상(로딩 화면·편집기 위), `pointer-events: none`, `white-space: pre` |
 
 ## 새 값을 더하는 절차
@@ -105,11 +109,21 @@ three.js `renderer.info.render`는 정점을 세지 않고, 삼각형은 `TRIANG
 - 감싸기는 `?profile`(`profiler.enable()`)일 때만 붙는다. 기본 배포 화면에서는 그리기 함수가 그대로다.
 - 실행 틀 프레임 밖(`beginFrame` 전) 그리기는 세지 않는다. 편집기 픽셀 고르기([objects.md](../tools/editor/objects.md) "픽셀 고르기")가 이벤트·편집기 고리에서 그리는 1픽셀 번호 그림도 여기에 들어 값에 섞이지 않는다.
 
+## 버전
+
+지금 보는 사이트가 어느 배포인지, 그보다 새 배포가 나왔는지 보인다 (2026-12-14 사용자 요청). `?profile` 없이도 첫 줄 끝에 버전명이 늘 붙고, `?profile`이면 PR·커밋·시각까지 적은 `VER` 줄이 더 뜬다.
+
+- **버전명:** 날짜 버전 `2026.12.14-3`이다 (2026-12-14 사용자 결정). 앞은 커밋한 날(서울 시각, `Asia/Seoul`), 뒤는 그날 main에 PR이든 편집기 "main에 반영"이든 들어간 몇 번째 커밋인지다(첫 부모 커밋을 센다). 날짜가 같으면 뒤 숫자가 클수록 새 배포다. 배포가 이어 돌면 앞 배포가 취소되므로 숫자가 건너뛸 수 있다. `#101`은 그 빌드에 들어간 가장 최근 PR(병합 커밋 본문의 `PR #N`), 다음은 커밋, 시각은 그 커밋 시각을 보는 브라우저의 시간대로 적는다. 속으로는 main 커밋 수 `build`도 두어 배포끼리 앞뒤를 견준다 (버전명이 없으면 `v465`처럼 이것을 이름으로 쓴다). "내 PR이 들어갔나"는 `#` 번호로, "최신인가"는 줄 끝으로 본다.
+- **만드는 곳:** vite 플러그인 `tools/version/version.mjs`(`buildVersion`)가 빌드·개발 서버를 띄울 때 git HEAD를 읽어 `import.meta.env.VITE_GAMEBLOG_VERSION`(JSON 글)으로 넣고, 빌드는 `dist/version.json`도 낸다. 순번과 번호는 기록을 다 받아야 셀 수 있어 `deploy.yml`의 checkout은 `fetch-depth: 0`이다. 얕은 clone이면 그날 순번을 셀 수 없을 때 날짜만(`2026.12.14`) 쓴다. 테스트(vitest)에서는 넣지 않는다 (`currentVersion()`이 null, 줄은 `VER  --`).
+- **배포와 견주기:** 배포 페이지는 (`?profile`과 상관없이) `version.json`을 `cache: 'no-store'`와 시각 쿼리로 처음 한 번, 그 뒤 1분마다 받는다. 더 새 배포가 있으면 첫 줄 끝이 `2026.12.14-3  new 2026.12.14-4: reload`가 된다. `VER` 줄 끝은 커밋이 같으면 `latest`, 더 새 배포면 같은 알림, 받지 못하면 아무것도 붙이지 않고, 받는 동안은 `..`이다. 개발 서버는 `dev`를 붙이고 견주지 않는다. GitHub Pages가 페이지를 10분쯤 캐시해서 배포 직후에도 옛 페이지가 열릴 수 있는데, 그때 이 줄이 `reload`를 알린다.
+- **콘솔:** 페이지를 열면 콘솔에도 `GameBlog 2026.12.14-3  #101  a0e8a26  14:21`을 한 번 적는다.
+- **코드:** `version.ts`(`parseVersion`, `formatVersionTag`(첫 줄), `formatVersionLine`(`VER` 줄), `compareVersion`, `fetchDeployedVersion`), 표시는 `frameCounter.ts`.
+
 ## 함정·한계
 
 - 프레임 수는 콘텐츠 그리기 고리와 따로 rAF를 돌려 화면 갱신 빠르기를 잰다 (콘텐츠가 그리기를 건너뛰어도 그대로). CPU·GPU 시간은 실행 틀 프레임에서 잰다.
 - 페이지마다 프로파일러가 하나다. 메인 페이지가 연 콘텐츠는 콘텐츠 틀 안에서 `main.ts`가 다시 돌아 제 표시를 갖고, 그동안 메인 페이지 표시는 숨는다 (`.has-content-frame`).
-- 기본 표시(한 줄)는 콘텐츠의 왼쪽 위 버튼과 겹치지 않는다. 자세한 표시는 그 버튼과 디버그 패널을 덮지만 누르기는 막지 않는다.
+- 기본 표시(한 줄, 버전 포함)는 콘텐츠의 왼쪽 위 버튼과 겹치지 않는다. 자세한 표시는 그 버튼과 디버그 패널을 덮지만 누르기는 막지 않는다.
 - 그리기 세기는 실행 틀 프레임 처음에 지우고 끝에 모은다. 한 프레임에 여러 번 그리는 콘텐츠(후처리 체인, 그림자 깊이 그림)도 프레임 전체를 센다. three.js `renderer.info`는 건드리지 않는다.
 - GPU 시간 쿼리(TIME_ELAPSED)는 한 번에 하나만 열 수 있다. 콘텐츠나 다른 모듈이 같은 쿼리를 쓰면 안 된다. 필요하면 이 모듈의 `GpuTimer`를 같이 쓰도록 키운다.
 - DOM 요소라 캔버스 `toDataURL`로 찍는 미리 보기 그림([content/home.md](../content/home.md) "미리 보기 최신화")에는 들지 않는다. 랜딩 에이전트의 사이트 스크린샷에는 첫 줄이 보인다.

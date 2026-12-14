@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import { assetStore } from './tools/assets/vitePlugin.mjs';
 import { tuningEditor } from './tools/tuning/vitePlugin.mjs';
 import { storageNamespace } from './tools/dev/namespace.mjs';
+import { buildVersion } from './tools/version/version.mjs';
 import { contentFolders } from './tools/test/projects.mjs';
 
 const { contents } = contentFolders();
@@ -14,8 +15,9 @@ export default defineConfig({
   cacheDir: '.vite',
   // 리소스 저장소(R2)의 개발 서버 경로 /__assets/ (docs/tools/assets.md),
   // 튜닝 저장 경로 /__tuning/ (docs/tools/editor.md),
-  // 작업 브랜치 서버의 브라우저 저장소 이름 공간 (docs/dev/workflow.md M13)
-  plugins: [assetStore(), tuningEditor(), storageNamespace()],
+  // 작업 브랜치 서버의 브라우저 저장소 이름 공간 (docs/dev/workflow.md M13),
+  // 사이트 버전과 version.json (docs/lib/profiler.md "버전")
+  plugins: [assetStore(), tuningEditor(), storageNamespace(), buildVersion()],
   build: { target: 'es2022' },
   test: {
     // 테스트 프로젝트 (docs/overview.md의 "테스트"): 콘텐츠 폴더마다 하나,
