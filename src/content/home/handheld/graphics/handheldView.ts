@@ -27,6 +27,7 @@ import { profiler } from '../../../../lib/profiler';
 import { homeNodeShaders, pbrNodeModule } from './pbr';
 import { createTitleMaskNode } from './titleMaskNode';
 import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
+import { RayPicker } from '../../../../lib/editable/graphics/rayPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
 import { createSwivel, dragSwivel, stepSwivel } from '../chairSwivel';
@@ -451,13 +452,13 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const editables = deskScene.editables;
   const viewProjection = new Matrix4();
   // 픽셀 고르기: 책상 장면만 번호 그림으로 그린다 (먼지 점은 빠진다). 지난 프레임을 그린 카메라 그대로 쓴다.
-  // 픽셀 고르기는 WebGL 길만 있다 (WebGPU판은 단계 8d). WebGPU에서는 고를 것이 없다고 답한다.
-  const picker = webgpu ? null : new PixelPicker(renderer as WebGLRenderer);
+  // 고르기: WebGL은 번호 그림 한 픽셀을 읽고, WebGPU는 동기로 읽을 수 없어 광선을 쏜다 (단계 8d, `rayPicker.ts`).
+  const picker = webgpu ? new RayPicker() : new PixelPicker(renderer as WebGLRenderer);
   const stopEditing = defineEditScene({
         content: 'home',
         canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
         viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
-        pick: (x, y, limit) => batcher.withSources(() => picker?.pick(table, camera, deskScene.pickTargets, x, y, limit) ?? []),
+        pick: (x, y, limit) => batcher.withSources(() => picker.pick(table, camera, deskScene.pickTargets, x, y, limit)),
         objects: () => editables,
         camera: {
           current: () => {
@@ -900,7 +901,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       stopTuning();
       stopToneMapping();
       stopEditing();
-      picker?.dispose();
+      picker.dispose();
       batcher.dispose();
       profiler.note('BATCH', null);
       canvas.removeEventListener('touchstart', onTouchStart);
