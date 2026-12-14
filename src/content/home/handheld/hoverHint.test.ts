@@ -49,6 +49,11 @@ describe('hintFor', () => {
     expect(hintFor(fan, false).text).toContain('off');
   });
 
+  it('창은 열려 있으면 닫기, 닫혀 있으면 열기를 끌어서 한다고 알린다', () => {
+    expect(hintFor({ kind: 'window', open: true }, false).text).toBe('drag to close the window');
+    expect(hintFor({ kind: 'window', open: false }, false).text).toBe('drag to open the window');
+  });
+
   it('글은 영어 소문자다', () => {
     const all: HintTarget[] = [
       ...CONTROLS.map((control): HintTarget => ({ kind: 'handheld', control })),
@@ -60,6 +65,8 @@ describe('hintFor', () => {
       { kind: 'robot' },
       { kind: 'chair' },
       { kind: 'speaker' },
+      { kind: 'window', open: true },
+      { kind: 'window', open: false },
     ];
     for (const target of all)
       for (const on of [false, true]) {

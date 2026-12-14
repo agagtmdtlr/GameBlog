@@ -26,7 +26,8 @@ export const WINDOW = {
   frame: { depth: [0.4, 1.6], width: 0.42, base: 0.22, fin: 0.12 },
   /**
    * 창짝: 두께, 선대(세로)·윗막대·아랫막대 너비, 가운데서 겹치는 선대 너비, 둘레 홈 바닥과의 틈,
-   * 열린 몫 (0 닫힘 ~ 1 끝까지: 바깥 홈의 앞 짝이 뒤 짝 뒤로 밀려 들어간 몫. 2026-12-13 사용자 요청: 창을 열어 둔다)
+   * 처음 열린 몫 (0 닫힘 ~ 1 끝까지: 바깥 홈의 앞 짝이 뒤 짝 뒤로 밀려 들어간 몫. 2026-12-13 사용자 요청: 창을 열어 둔다).
+   * 2026-12-14 사용자 요청으로 끌어 여닫는다: 지금 몫은 `windowOpenAmount`, 바꾸기는 `setWindowOpenAmount` (`deskWindow.ts`의 `DeskWindow`)
    */
   sash: { depth: 0.34, stile: 0.4, top: 0.4, bottom: 0.5, meeting: 0.42, tuck: 0.02, open: 1 },
   /**
@@ -93,12 +94,33 @@ export interface Sash {
   readonly meets: 'front' | 'back';
 }
 
+/** 지금 창이 열린 몫 (0 닫힘 ~ 1). 끌어 여닫으면 바뀐다 */
+let sashOpen: number = WINDOW.sash.open;
+
+/** 지금 창이 열린 몫 (0 닫힘 ~ 1) */
+export function windowOpenAmount(): number {
+  return sashOpen;
+}
+
+/**
+ * 창이 열린 몫을 바꾼다 (끌어 여닫기, `deskWindow.ts`). 트인 자리(`windowOpening`)·바람이 따라가고,
+ * 창빛 가림 그림은 움직이는 창짝 막대를 GPU 그늘 층에 다시 그린다 (`renderWindowMask`, 초당 12번까지).
+ */
+export function setWindowOpenAmount(open: number): void {
+  const value = Math.min(1, Math.max(0, open));
+  if (value === sashOpen) return;
+  sashOpen = value;
+  opening = null;
+  dirty = true;
+}
+
 /**
  * 창짝 두 개: 바깥 홈에 앞(y 작은 쪽) 짝, 안쪽 홈에 뒤 짝. 닫히면 둘은 창 가운데서 겹치는 선대 너비만큼 겹친다.
  * 위아래·양옆 끝은 창틀 홈 칸막이 뒤로 들어가 있고, 홈 바닥과는 `tuck`만큼 뜬다.
- * 앞 짝은 `sash.open`만큼 뒤로 밀려 있다: 끝까지 열면 뒤 짝 바로 뒤(창 밖 쪽)에 포개지고 창 앞 절반이 트인다.
+ * 앞 짝은 열린 몫(기본은 지금 몫 `windowOpenAmount`)만큼 뒤로 밀려 있다: 끝까지 열면 뒤 짝 바로 뒤(창 밖 쪽)에 포개지고 창 앞 절반이 트인다.
+ * 움직이는 것은 앞 짝뿐이다 (뒤 짝은 늘 같은 자리).
  */
-export function windowSashes(open: number = WINDOW.sash.open): readonly [Sash, Sash] {
+export function windowSashes(open: number = sashOpen): readonly [Sash, Sash] {
   const { frame, sash } = WINDOW;
   const inner = WINDOW.wallX - frame.depth[0];
   const outer = WINDOW.wallX - frame.depth[1];
@@ -114,16 +136,28 @@ export function windowSashes(open: number = WINDOW.sash.open): readonly [Sash, S
   ];
 }
 
+/** 앞 짝이 닫힌 자리에서 열린 몫 `open`만큼 뒤로 밀려 간 거리 (판 좌표 y) */
+export function sashSlide(open: number = sashOpen): number {
+  return windowSashes(open)[0].y[0] - windowSashes(0)[0].y[0];
+}
+
+type Opening = { readonly y: readonly [number, number]; readonly z: readonly [number, number] };
+/** 지금 열린 몫의 트인 자리 (열린 몫이 바뀌면 다시 구한다: 바람이 천 점마다 읽는다) */
+let opening: Opening | null = null;
+
 /**
  * 열린 창의 트인 자리 (판 좌표 y·z): 창틀 안쪽 가장자리부터 밀려 간 앞 짝의 앞 끝까지. 닫혀 있으면 y 범위가 비어 있다(앞 끝 ≤ 뒤 끝).
- * 바람(`deskCurtain.ts`의 `windAt`)이 이 자리로 든다.
+ * 바람(`deskCurtain.ts`의 `windAt`)이 이 자리로 든다. 열린 몫을 주지 않으면 지금 몫이다.
  */
-export function windowOpening(): { y: [number, number]; z: [number, number] } {
+export function windowOpening(open?: number): Opening {
+  if (open === undefined && opening) return opening;
   const { width } = WINDOW.frame;
-  return {
-    y: [WINDOW.y[0] + width, windowSashes()[0].y[0]],
+  const result: Opening = {
+    y: [WINDOW.y[0] + width, windowSashes(open)[0].y[0]],
     z: [WINDOW.z[0] + width, WINDOW.z[1] - width],
   };
+  if (open === undefined) opening = result;
+  return result;
 }
 
 /** 창짝 유리가 보이는 자리 (막대 안쪽 y·z 범위) */
@@ -148,10 +182,10 @@ const pixelV = (z: number, size: number) => (1 - (z - AREA.z[0]) / (AREA.z[1] - 
 /**
  * 창 구멍과 창짝 (해 원판만큼 가장자리가 번진다). 커튼·잎 그늘은 GPU에서 따로 그려 흐린 뒤 곱한다 (`windowMaskGpu.ts`).
  * 창틀 안쪽 트인 자리를 밝게 칠한 뒤 창짝마다 막대 테(바깥 끝 − 유리 자리)를 검게 덮는다. 열린 창은 트인 자리에 막대가 없고,
- * 포개진 두 짝은 막대가 각자 그늘을 진다.
+ * 포개진 두 짝은 막대가 각자 그늘을 진다. `moving`이 거짓이면 움직이는 앞 짝 막대는 빼고 그린다 (GPU 그늘 층이 그린다, `sashTriangles`).
+ * `canvas`를 주면 그 위에 다시 그린다.
  */
-function drawWindowHole(size: number, blur: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
+function drawWindowHole(size: number, blur: number, moving: boolean, canvas: HTMLCanvasElement = document.createElement('canvas')): HTMLCanvasElement {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const px = (y: number) => pixelU(y, size);
@@ -181,7 +215,7 @@ function drawWindowHole(size: number, blur: number): HTMLCanvasElement {
   ctx.fillStyle = '#000';
   for (const at of frameAt) ring(null, [clear.y, clear.z, at]);
   // 창짝 막대 (가운데 겹친 선대 포함)
-  for (const sash of windowSashes()) {
+  for (const sash of moving ? windowSashes() : windowSashes().slice(1)) {
     const glass = sashGlass(sash);
     const at = toWindowPlane(new Vector3(sash.x, 0, 0));
     ring([sash.y, sash.z, at], [glass.y, glass.z, at]);
@@ -357,18 +391,52 @@ function leafTriangles(shadow: LeafShadow): void {
   }
 }
 
-/** 그늘 층 삼각형: 커튼(덮어 칠하기, 앞쪽)과 잎·가지(곱하기, 뒤쪽). 커튼이 아직 안 움직였으면 늘어진 자락으로 그린다 */
+/**
+ * 움직이는 앞 짝의 막대 테 (2026-12-14 끌어 여닫기): 창 구멍 그림(`drawWindowHole`)에 굽지 않고 그늘 층에 검게 곱해 칠한다.
+ * 아랫·윗막대와 양쪽 선대 네 사각형이다 (창짝 두께 가운데 x에서 해 쪽으로 거슬러 옮긴다).
+ */
+function sashTriangles(): void {
+  const sash = windowSashes()[0];
+  const glass = sashGlass(sash);
+  const [dy, dz] = toWindowPlane(new Vector3(sash.x, 0, 0));
+  const quad = (y0: number, y1: number, z0: number, z1: number) => {
+    const a: [number, number] = [pixelU(y0 + dy, SIZE), pixelV(z0 + dz, SIZE)];
+    const b: [number, number] = [pixelU(y1 + dy, SIZE), pixelV(z0 + dz, SIZE)];
+    const c: [number, number] = [pixelU(y1 + dy, SIZE), pixelV(z1 + dz, SIZE)];
+    const d: [number, number] = [pixelU(y0 + dy, SIZE), pixelV(z1 + dz, SIZE)];
+    triangle(a, b, c, 0);
+    triangle(a, c, d, 0);
+  };
+  quad(sash.y[0], sash.y[1], sash.z[0], glass.z[0]);
+  quad(sash.y[0], sash.y[1], glass.z[1], sash.z[1]);
+  quad(sash.y[0], glass.y[0], glass.z[0], glass.z[1]);
+  quad(glass.y[1], sash.y[1], glass.z[0], glass.z[1]);
+}
+
+/** 앞 짝 막대 테의 삼각형 정점 수 (`sashTriangles`) */
+export const SASH_VERTICES = 4 * 2 * 3;
+
+/**
+ * 그늘 층 삼각형: 커튼(덮어 칠하기, 앞쪽)과 잎·가지, 움직이는 앞 짝 막대(곱하기, 뒤쪽. 막대는 맨 끝 `SASH_VERTICES`개).
+ * 커튼이 아직 안 움직였으면 늘어진 자락으로 그린다.
+ */
 export function shadowTriangles(panels: readonly CurtainShadow[] | null, leaves: LeafShadow | null): ShadowTriangles {
   layer.count = 0;
   curtainTriangles(panels ?? restCurtainShadows());
   const curtain = layer.count;
   if (leaves) leafTriangles(leaves);
+  sashTriangles();
   return { positions: layer.positions, shades: layer.shades, curtain, count: layer.count };
 }
 
 let mask: LightMask | null = null;
 let gpuMask: WindowMaskRenderer | null = null;
 let behindCurtain: LightMask | null = null;
+/** 커튼 뒤쪽 빛 그림을 그린 열린 몫과 시각 (창을 여닫으면 다시 그린다) */
+let behindOpen = sashOpen;
+let behindAt = Number.NEGATIVE_INFINITY;
+/** 커튼 뒤쪽 빛 그림을 다시 그리는 가장 짧은 간격 (초): 작은 캔버스지만 흐림 필터·올리기가 있어 여닫는 동안 드물게 */
+const BEHIND_INTERVAL = 1 / 4;
 /** 마지막으로 받은 커튼 자락과 창밖 잎 (그늘 그림은 둘을 함께 다시 그린다), 그림을 다시 그려야 하는지, 마지막으로 그린 시각 */
 let curtainPanels: readonly CurtainShadow[] | null = null;
 let leafShadow: LeafShadow | null = null;
@@ -385,7 +453,8 @@ const GPU_SIZE = 512;
 export function windowLightMask(): LightMask {
   if (mask) return mask;
   // 창 구멍은 커튼 그늘과 함께 한 번 더 흐렸던 예전 그림과 같게 √2배 흐린다 (가우스 흐림 두 번 = √2배 한 번). 한 번 그려 한 번 올린다
-  const hole = maskTexture(drawWindowHole(SIZE, WINDOW.blur * Math.SQRT2));
+  // 움직이는 앞 짝 막대는 빼고 그린다 (그늘 층이 그린다)
+  const hole = maskTexture(drawWindowHole(SIZE, WINDOW.blur * Math.SQRT2, false));
   gpuMask = new WindowMaskRenderer(GPU_SIZE, hole, (WINDOW.blur * GPU_SIZE) / SIZE);
   mask = { texture: gpuMask.texture, matrix: maskMatrix() };
   return mask;
@@ -417,11 +486,28 @@ export function flushWindowMask(): void {
  * 프로파일러 구간 `winlight`(docs/lib/profiler.md "구간 시간")가 이것을 잰다. 끄면 그늘 그림이 멈춘다. 다시 그렸으면 true.
  */
 export function renderWindowMask(renderer: WebGLRenderer, seconds: number): boolean {
+  redrawBehindCurtain(seconds);
   if (!gpuMask || !dirty || Math.abs(seconds - drawnAt) < REDRAW_INTERVAL) return false;
   dirty = false;
   drawnAt = seconds;
   gpuMask.render(renderer, shadowTriangles(curtainPanels, leafShadow));
   return true;
+}
+
+/** 창빛 그림을 아직 다시 그려야 하는지 (여닫은 뒤 그림이 따라오기 전에 그리기를 멈추지 않게, `handheldView.ts`) */
+export function windowMaskPending(): boolean {
+  return (dirty && gpuMask !== null) || (behindCurtain !== null && behindOpen !== sashOpen);
+}
+
+/** 창을 여닫았으면 커튼 뒤쪽 빛 그림(창짝 막대가 커튼에 비친다)을 초당 4번까지 다시 그린다 */
+function redrawBehindCurtain(seconds: number): void {
+  if (!behindCurtain || behindOpen === sashOpen || Math.abs(seconds - behindAt) < BEHIND_INTERVAL) return;
+  behindOpen = sashOpen;
+  behindAt = seconds;
+  const texture = behindCurtain.texture as CanvasTexture;
+  const size = BEHIND_SIZE;
+  drawWindowHole(size, size * WINDOW.curtain.behindBlur, true, texture.image as HTMLCanvasElement);
+  texture.needsUpdate = true;
 }
 
 const maskTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
@@ -438,10 +524,14 @@ const maskTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
  */
 export function curtainLightMask(): LightMask {
   if (behindCurtain) return behindCurtain;
-  const size = 256;
-  behindCurtain = { texture: maskTexture(drawWindowHole(size, size * WINDOW.curtain.behindBlur)), matrix: windowLightMask().matrix };
+  const size = BEHIND_SIZE;
+  behindOpen = sashOpen;
+  behindCurtain = { texture: maskTexture(drawWindowHole(size, size * WINDOW.curtain.behindBlur, true)), matrix: windowLightMask().matrix };
   return behindCurtain;
 }
+
+/** 커튼 뒤쪽 빛 그림 크기 */
+const BEHIND_SIZE = 256;
 
 /** 월드 자리 → 창빛 그림 자리 (xy 0~1) */
 function maskMatrix(): Matrix4 {

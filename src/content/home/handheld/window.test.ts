@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3, type BufferGeometry } from 'three';
-import { WINDOW, sashGlass, shadowTriangles, windowOpening, windowSashes } from './graphics/windowLight';
+import { SASH_VERTICES, WINDOW, sashGlass, sashSlide, setWindowOpenAmount, shadowTriangles, windowOpenAmount, windowOpening, windowSashes } from './graphics/windowLight';
 import { gaussianWeights } from './graphics/windowMaskGpu';
 import { windAt } from './graphics/deskCurtain';
-import { WINDOW_TRIM, sweep, windowGeometries } from './graphics/deskWindow';
+import { WINDOW_TRIM, stepSash, sweep, windowGeometries, type SashState } from './graphics/deskWindow';
 
 /** 모든 삼각형의 돌림(면 법선)이 정점 법선과 같은 쪽을 보는지 */
 function windingAgrees(geometry: BufferGeometry): boolean {
@@ -112,8 +112,10 @@ describe('창빛 가림 그림 (GPU)', () => {
     const layer = shadowTriangles(null, null);
     expect(layer.count).toBeGreaterThan(0);
     expect(layer.count % 3).toBe(0);
-    expect(layer.curtain).toBe(layer.count);
-    for (let i = 0; i < layer.count; i++) {
+    // 커튼 뒤에는 움직이는 앞 짝 막대 테만 곱해 칠한다 (검게)
+    expect(layer.count - layer.curtain).toBe(SASH_VERTICES);
+    for (let i = layer.curtain; i < layer.count; i++) expect(layer.shades[i]).toBe(0);
+    for (let i = 0; i < layer.curtain; i++) {
       expect(layer.shades[i]).toBeGreaterThan(0);
       expect(layer.shades[i]).toBeLessThanOrEqual(WINDOW.curtain.transmit + 1 / 255);
       expect(Number.isFinite(layer.positions[i * 2])).toBe(true);
@@ -127,8 +129,8 @@ describe('창빛 가림 그림 (GPU)', () => {
     const x = WINDOW.wallX - 5;
     const leaves = [x, y, z, x, y + 0.5, z, x, y + 0.5, z + 0.5, x, y, z + 0.5];
     const layer = shadowTriangles(null, { leaves, leafPoints: 4, twigs: [x, y, z, x, y + 1, z], twigWidth: [0.1], opacity: 0.6 });
-    expect(layer.count - layer.curtain).toBe(2 * 3 + 4 * 3);
-    for (let i = layer.curtain; i < layer.count; i++) expect(layer.shades[i]).toBeCloseTo(0.4, 2);
+    expect(layer.count - layer.curtain - SASH_VERTICES).toBe(2 * 3 + 4 * 3);
+    for (let i = layer.curtain; i < layer.count - SASH_VERTICES; i++) expect(layer.shades[i]).toBeCloseTo(0.4, 2);
   });
 
   it('흐림 무게는 양쪽을 합쳐 1이다', () => {
@@ -136,5 +138,70 @@ describe('창빛 가림 그림 (GPU)', () => {
     expect(weights.length).toBe(7);
     expect(weights[0] + 2 * weights.slice(1).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
     expect(weights[1]).toBeLessThan(weights[0]);
+  });
+});
+
+describe('끌어 여닫는 창', () => {
+  const settle = (state: SashState, seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) stepSash(state, 1 / 60);
+  };
+
+  it('끄는 동안 손을 따라가고, 놓으면 조금 미끄러지다 서며, 양 끝을 넘지 않는다', () => {
+    const state: SashState = { open: 1, speed: 0, target: 0.4 };
+    settle(state, 0.5);
+    expect(state.open).toBeCloseTo(0.4, 3);
+    // 빠르게 끌다 놓으면 놓은 자리보다 조금 더 간다
+    state.target = 0.2;
+    stepSash(state, 1 / 60);
+    stepSash(state, 1 / 60);
+    const at = state.open;
+    state.target = null;
+    const still = stepSash(state, 1 / 60);
+    expect(still).toBe(true);
+    settle(state, 2);
+    expect(state.open).toBeLessThan(at);
+    expect(state.speed).toBe(0);
+    expect(stepSash(state, 1 / 60)).toBe(false);
+    // 끝 너머로 끌어도 0 ~ 1
+    state.target = -3;
+    settle(state, 0.5);
+    expect(state.open).toBe(0);
+    state.target = null;
+    state.speed = 5;
+    settle(state, 2);
+    expect(state.open).toBeLessThanOrEqual(1);
+    expect(state.open).toBeGreaterThan(0);
+  });
+
+  it('창을 여닫으면 앞 짝·트인 자리·창짝 그늘이 따라가고, 다 닫으면 바람이 거의 들지 않는다', () => {
+    const before = windowOpenAmount();
+    expect(before).toBe(WINDOW.sash.open);
+    setWindowOpenAmount(-1);
+    expect(windowOpenAmount()).toBe(0);
+    expect(sashSlide()).toBeCloseTo(0, 6);
+    // 닫힌 창은 트인 자리가 없다
+    const open = windowOpening();
+    expect(open.y[1]).toBeLessThanOrEqual(open.y[0]);
+    const out: [number, number, number] = [0, 0, 0];
+    windAt(-7, 8, 3, 1, 1, out);
+    const closedWind = Math.abs(out[0]);
+    // 앞 짝 막대 그늘은 닫힌 자리에 있다
+    const closedSash = shadowTriangles(null, null).positions.slice();
+    setWindowOpenAmount(1);
+    expect(sashSlide()).toBeCloseTo(windowSashes(1)[0].y[0] - windowSashes(0)[0].y[0], 6);
+    windAt(-7, 8, 3, 1, 1, out);
+    expect(Math.abs(out[0])).toBeGreaterThan(closedWind * 5);
+    const layer = shadowTriangles(null, null);
+    // 그늘 층 x(클립)는 창 면 y를 따른다: 열면 앞 짝 막대가 뒤로 (클립 +x) 옮겨 간다
+    expect(layer.positions[(layer.count - 1) * 2]).toBeGreaterThan(closedSash[(layer.count - 1) * 2]);
+    setWindowOpenAmount(before);
+  });
+
+  it('움직이는 앞 짝 모양은 닫힌 자리에 지어 두고 창틀 칠 메시에서 뺀다', () => {
+    const shapes = windowGeometries();
+    shapes.sashPaint.computeBoundingBox();
+    const [closed] = windowSashes(0);
+    expect(shapes.sashPaint.boundingBox!.min.y).toBeCloseTo(closed.y[0], 3);
+    expect(shapes.sashPaint.boundingBox!.max.y).toBeCloseTo(closed.y[1], 3);
   });
 });

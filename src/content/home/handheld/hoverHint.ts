@@ -15,7 +15,9 @@ export type HintTarget =
   | { readonly kind: 'speaker' }
   | { readonly kind: 'robot' }
   | { readonly kind: 'fan' }
-  | { readonly kind: 'chair' };
+  | { readonly kind: 'chair' }
+  /** 미닫이 창 (끌어 여닫는다). `open`: 반 넘게 열려 있는지 */
+  | { readonly kind: 'window'; readonly open: boolean };
 
 export interface Hint {
   /** 큰 줄: 누르면 일어나는 일 */
@@ -50,6 +52,8 @@ export function hintFor(target: HintTarget, musicOn: boolean, fanOn = true): Hin
     // 의자는 끌어서 돌린다 (2026-12-14, `chairSwivel.ts`)
     case 'chair':
       return { text: 'drag to spin the chair' };
+    case 'window':
+      return { text: target.open ? 'drag to close the window' : 'drag to open the window' };
     // 키보드·마우스 버튼은 눌리는 모양만 있고 하는 일은 없다. 마우스는 잡아 끌면 책상 위에서 조금 움직인다 (2026-12-14)
     case 'key':
       return { text: 'click to press a key' };
@@ -124,6 +128,7 @@ export const sameTarget = (a: HintTarget | null, b: HintTarget | null): boolean 
   if (a.kind === 'monitor' && b.kind === 'monitor') return a.control === b.control && a.side === b.side;
   if (a.kind === 'handheld' && b.kind === 'handheld') return a.control === b.control;
   if (a.kind === 'mouse' && b.kind === 'mouse') return a.button === b.button;
+  if (a.kind === 'window' && b.kind === 'window') return a.open === b.open;
   return true;
 };
 
