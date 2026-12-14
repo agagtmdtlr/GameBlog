@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, ShapeUtils, Vector2 } from 'three';
+import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
@@ -8,14 +8,16 @@ import { SCREEN_LIGHTS } from './screenLight';
 import { DESK, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
 import { wear } from './wear';
 import { SUN_SHADOW } from './sunShadow';
-import { WINDOW, sashGlass, windowLightMask, windowSashes, type Sash } from './windowLight';
+import { WINDOW, sashGlass, sashSlide, setWindowOpenAmount, windowLightMask, windowOpenAmount, windowSashes, type Sash } from './windowLight';
 
 /**
  * 왼쪽 벽의 미닫이 창 (2026-12-13 사용자 요청: 평평한 상자뿐이던 창틀에 입체감과 디테일).
  * 흰 칠 나무 창틀(두 홈을 가르는 칸막이와 턱이 있는 단면), 홈마다 끼운 창짝 두 개(안쪽 모서리를 비스듬히 깎은 막대, 가운데서 겹치는 선대, 얇은 유리),
  * 겹친 선대의 잠금쇠, 방 쪽 벽에 두른 몰딩(옆 두 쪽 위에 처마 턱이 있는 윗 몰딩), 앞이 둥근 창턱과 그 밑 받침 판.
  * 창은 열어 두었다 (2026-12-13 사용자 요청): 바깥 홈의 앞 짝이 뒤 짝 뒤로 밀려 들어가 창 앞 절반이 트였다 (`WINDOW.sash.open`).
- * 칠에는 결 따라 옅은 붓 자국·나뭇결과 작은 얼룩이 있다. 단면을 곧게 밀어 낸 막대를 재질별로 한 메시에 모아 그리기 호출은 셋(칠·유리·쇠)이다.
+ * 앞 짝은 끌어 여닫는다 (2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다. 터치도 된다, `DeskWindow`).
+ * 칠에는 결 따라 옅은 붓 자국·나뭇결과 작은 얼룩이 있다. 단면을 곧게 밀어 낸 막대를 재질별로 한 메시에 모아 그리기 호출은 셋(칠·유리·쇠)이고,
+ * 움직이는 앞 짝은 칠·유리 둘을 따로 그린다 (멈춰 있으면 칠은 묶음이 창틀과 다시 잇는다, docs/lib/batching.md).
  * 판 좌표(x 오른쪽, y 안쪽, z 위)이고 치수는 `windowLight.ts`의 `WINDOW`다. 창짝 막대가 만드는 빛 무늬도 같은 값으로 그린다.
  */
 export const WINDOW_TRIM = {
@@ -210,8 +212,8 @@ function paintedParts(): BufferGeometry[] {
     sweep(inward(profile, y1, -1), 0, 1, 2, z0 + frame.base, z1 - frame.base),
   );
 
-  // 창짝
-  for (const sash of windowSashes()) parts.push(...sashBars(sash));
+  // 뒤 짝 (앞 짝은 움직여서 따로, `windowGeometries`의 `sashPaint`)
+  parts.push(...sashBars(windowSashes()[1]));
 
   // 창턱: 벽 구멍 속 판(창틀 방 쪽 끝부터 벽 면까지)과 방으로 나온 앞이 둥근 판, 그 밑 받침 판
   const top = z0 + sill.rise;
@@ -271,9 +273,9 @@ function paintedParts(): BufferGeometry[] {
   return parts;
 }
 
-/** 유리 두 장: 창짝 가운데 두께에 방 쪽을 보는 판. 막대 속으로 조금 들어간다 */
-function glassParts(): BufferGeometry {
-  const panes = windowSashes().map((sash) => {
+/** 유리: 창짝 가운데 두께에 방 쪽을 보는 판. 막대 속으로 조금 들어간다 */
+function glassParts(sashes: readonly Sash[]): BufferGeometry {
+  const panes = sashes.map((sash) => {
     const g = sashGlass(sash);
     const m = 0.06;
     return sweep(
@@ -309,9 +311,19 @@ function lockParts(): BufferGeometry {
   return mergeGeometries([plate, crescent, knob].map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 
-/** 창 모양 (재질별 하나씩). three.js 모양만 만들어 테스트에서 쓴다 */
-export function windowGeometries(): { paint: BufferGeometry; glass: BufferGeometry; metal: BufferGeometry } {
-  return { paint: mergeGeometries(paintedParts()), glass: glassParts(), metal: lockParts() };
+/**
+ * 창 모양 (재질별 하나씩). three.js 모양만 만들어 테스트에서 쓴다.
+ * 움직이는 앞 짝(`sashPaint`·`sashGlass`)은 닫힌 자리에서 지어 두고 메시를 판 y로 옮긴다 (`sashSlide`).
+ */
+export function windowGeometries(): { paint: BufferGeometry; glass: BufferGeometry; metal: BufferGeometry; sashPaint: BufferGeometry; sashGlass: BufferGeometry } {
+  const [front, back] = windowSashes(0);
+  return {
+    paint: mergeGeometries(paintedParts()),
+    glass: glassParts([back]),
+    metal: lockParts(),
+    sashPaint: mergeGeometries(sashBars(front)),
+    sashGlass: glassParts([front]),
+  };
 }
 
 /** 칠 그림: 바랜 흰 칠에 u 방향(막대 길이)으로 옅은 붓 자국·나뭇결, 작은 얼룩과 칠 벗겨진 점 */
@@ -362,8 +374,73 @@ function drawPaint(): HTMLCanvasElement {
   return canvas;
 }
 
-/** 미닫이 창 한 벌 (판 좌표 그대로 둔다). 빛 배율은 방 벽과 같게 부르는 쪽이 준다. 고르지 않고 그림자를 드리우지 않는다 */
-export function createDeskWindow(light: { boost: number; fill: number }): Group {
+/**
+ * 끌어 여닫는 움직임 (2026-12-14 사용자 요청): 끄는 동안은 손을 단단한 용수철로 따라가고, 놓으면 남은 빠르기로 조금 미끄러지다
+ * 마찰로 선다. 양 끝(닫힘·끝까지 열림)에 닿으면 멈춘다.
+ */
+export const SASH_MOTION = {
+  /** 손을 따라가는 용수철 (rad/s, 임계 감쇠) */
+  follow: 22,
+  /** 놓은 뒤 빠르기가 줄어드는 몫 (1/s) */
+  friction: 7,
+  /** 놓을 때 이어 가는 가장 큰 빠르기 (열린 몫/s) */
+  maxSpeed: 3,
+  /** 이보다 느리면 선다 (열린 몫/s) */
+  rest: 0.02,
+} as const;
+
+/** 열린 몫 (0 닫힘 ~ 1)과 빠르기 */
+export interface SashState {
+  open: number;
+  speed: number;
+  /** 끄는 손이 정한 목표. 없으면 놓은 것 */
+  target: number | null;
+}
+
+/** 열린 몫을 `dt`초 움직인다 (`SASH_MOTION`). 아직 움직이면 true */
+export function stepSash(state: SashState, dt: number): boolean {
+  const { follow, friction, maxSpeed, rest } = SASH_MOTION;
+  if (dt <= 0) return state.target !== null || Math.abs(state.speed) > rest;
+  const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+  const h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    if (state.target !== null) {
+      state.speed += (follow * follow * (state.target - state.open) - 2 * follow * state.speed) * h;
+    } else {
+      state.speed = Math.max(-maxSpeed, Math.min(maxSpeed, state.speed)) * Math.exp(-friction * h);
+    }
+    state.open += state.speed * h;
+    if (state.open <= 0 || state.open >= 1) {
+      state.open = Math.min(1, Math.max(0, state.open));
+      state.speed = 0;
+    }
+  }
+  if (state.target === null && Math.abs(state.speed) < rest) state.speed = 0;
+  return state.target !== null ? Math.abs(state.target - state.open) > 1e-4 || Math.abs(state.speed) > rest : state.speed !== 0;
+}
+
+/** 미닫이 창 한 벌과 끌어 여닫기 */
+export interface DeskWindow {
+  readonly group: Group;
+  /**
+   * 끌어 여닫을 때 레이캐스트로 고르는 판: 창 구멍 전체를 덮는 보이지 않는 판 (창틀 방 쪽 끝). 창이 열려 앞 짝이 뒤 짝 뒤에 숨어도,
+   * 커튼 너머여도 창 어디를 눌러도 잡힌다.
+   */
+  readonly handle: Mesh;
+  /** 앞 짝 가운데가 닫힘(0)·끝까지 열림(1)일 때 자리 (창 그룹 좌표). 끄는 방향을 화면에서 잴 때 쓴다 */
+  readonly track: readonly [Vector3, Vector3];
+  /** 지금 열린 몫 (0 닫힘 ~ 1) */
+  readonly open: number;
+  /** 열린 몫 `target`으로 끈다 (0~1 밖은 끝에 맞춘다) */
+  drag(target: number): void;
+  /** 손을 놓는다 (남은 빠르기로 조금 미끄러진다) */
+  release(): void;
+  /** 움직임을 `dt`초 푼다. 아직 움직이면 true */
+  update(dt: number): boolean;
+}
+
+/** 미닫이 창 한 벌 (판 좌표 그대로 둔다). 빛 배율은 방 벽과 같게 부르는 쪽이 준다. 편집기에서 고르지 않고 그림자를 드리우지 않는다 */
+export function createDeskWindow(light: { boost: number; fill: number }): DeskWindow {
   const group = new Group();
   group.name = 'window';
   const shapes = windowGeometries();
@@ -391,9 +468,57 @@ export function createDeskWindow(light: { boost: number; fill: number }): Group 
   });
   const meshes = [new Mesh(shapes.paint, paint), new Mesh(shapes.metal, metal), new Mesh(shapes.glass, pane)];
   meshes[2].renderOrder = 1;
-  for (const mesh of meshes) mesh.castShadow = false;
-  group.add(...meshes);
-  return group;
+  // 움직이는 앞 짝: 닫힌 자리에서 지은 칠·유리를 판 y로 옮긴다
+  const sash = new Group();
+  sash.name = 'window-sash';
+  const sashPane = new Mesh(shapes.sashGlass, pane);
+  sashPane.renderOrder = 1;
+  sash.add(new Mesh(shapes.sashPaint, paint), sashPane);
+  for (const mesh of [...meshes, ...sash.children]) mesh.castShadow = false;
+  group.add(...meshes, sash);
+
+  // 고르기 판: 판 좌표 x를 보는 판 (판의 가로 → 판 y, 세로 → 판 z, 법선 → 판 x)
+  const [y0, y1] = WINDOW.y;
+  const [z0, z1] = WINDOW.z;
+  const toBoard = new Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+  const handleShape = new PlaneGeometry(y1 - y0, z1 - z0)
+    .applyMatrix4(toBoard)
+    .translate(WINDOW.wallX - WINDOW.frame.depth[0], (y0 + y1) / 2, (z0 + z1) / 2);
+  const handle = new Mesh(handleShape, new MeshBasicMaterial({ side: DoubleSide }));
+  handle.name = 'window-handle';
+  // 그리지 않는다 (레이캐스트는 `visible`을 보지 않는다)
+  handle.visible = false;
+  group.add(handle);
+
+  const center = (s: Sash) => new Vector3(s.x, (s.y[0] + s.y[1]) / 2, (s.z[0] + s.z[1]) / 2);
+  const track = [center(windowSashes(0)[0]), center(windowSashes(1)[0])] as const;
+
+  const state: SashState = { open: windowOpenAmount(), speed: 0, target: null };
+  const apply = () => {
+    setWindowOpenAmount(state.open);
+    sash.position.y = sashSlide(state.open);
+  };
+  apply();
+  return {
+    group,
+    handle,
+    track,
+    get open() {
+      return state.open;
+    },
+    drag(target) {
+      state.target = Math.min(1, Math.max(0, target));
+    },
+    release() {
+      state.target = null;
+    },
+    update(dt) {
+      if (state.target === null && state.speed === 0) return false;
+      const moving = stepSash(state, dt);
+      apply();
+      return moving;
+    },
+  };
 }
 
 function linear(hex: number): [number, number, number] {
