@@ -32,6 +32,10 @@ describe('hintFor', () => {
     expect(hintFor(speaker, true).text).toContain('stop');
   });
 
+  it('의자는 끌어서 돌린다고 알린다', () => {
+    expect(hintFor({ kind: 'chair' }, false).text).toContain('drag');
+  });
+
   it('선풍기 글은 켜졌는지를 따른다', () => {
     const fan: HintTarget = { kind: 'fan' };
     expect(hintFor(fan, false, true).text).toContain('off');
@@ -52,6 +56,7 @@ describe('hintFor', () => {
       { kind: 'mouse' },
       { kind: 'fan' },
       { kind: 'robot' },
+      { kind: 'chair' },
       { kind: 'speaker' },
       { kind: 'window', open: true },
       { kind: 'window', open: false },

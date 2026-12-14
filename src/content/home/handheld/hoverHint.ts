@@ -15,6 +15,7 @@ export type HintTarget =
   | { readonly kind: 'speaker' }
   | { readonly kind: 'robot' }
   | { readonly kind: 'fan' }
+  | { readonly kind: 'chair' }
   /** 미닫이 창 (끌어 여닫는다). `open`: 반 넘게 열려 있는지 */
   | { readonly kind: 'window'; readonly open: boolean };
 
@@ -48,6 +49,9 @@ export function hintFor(target: HintTarget, musicOn: boolean, fanOn = true): Hin
       return fanOn ? { text: 'click to turn the fan off' } : { text: 'click to turn the fan on' };
     case 'robot':
       return { text: 'click to wake the robot' };
+    // 의자는 끌어서 돌린다 (2026-12-14, `chairSwivel.ts`)
+    case 'chair':
+      return { text: 'drag to spin the chair' };
     case 'window':
       return { text: target.open ? 'drag to close the window' : 'drag to open the window' };
     // 키보드·마우스는 눌리는 모양만 있고 하는 일은 없다
