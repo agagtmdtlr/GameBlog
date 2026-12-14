@@ -4,6 +4,7 @@ import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskAircon, type DeskAircon } from './deskAircon';
+import { createDeskBasketball, type DeskBasketball } from './deskBasketball';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskDiary, DIARY, diaryTop, type DeskDiary } from './deskDiary';
 import { createDeskChair, type DeskChair } from './deskChair';
@@ -57,6 +58,7 @@ export type DeskObject =
   | { readonly kind: 'speaker'; readonly prop: DeskSpeaker }
   | { readonly kind: 'computer'; readonly prop: DeskComputer }
   | { readonly kind: 'chair'; readonly prop: DeskChair }
+  | { readonly kind: 'basketball'; readonly prop: DeskBasketball }
   | { readonly kind: 'mug'; readonly prop: DeskMug }
   | { readonly kind: 'fan'; readonly prop: DeskFan }
   | { readonly kind: 'phone'; readonly prop: DeskPhone }
@@ -95,6 +97,7 @@ export interface DeskProps {
   speaker: DeskSpeaker;
   computer: DeskComputer;
   chair: DeskChair;
+  basketball: DeskBasketball;
   mug: DeskMug;
   fan: DeskFan;
   phone: DeskPhone;
@@ -195,7 +198,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     placeGroup(object, spot);
     deskGroup(object).position.z += diarySurface(diary, matSpot());
   };
-  // 의자·선풍기는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
+  // 의자·농구공·선풍기는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
   const placeOnFloor = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ + ROOM.floor);
   // 포스터와 벽걸이 에어컨은 뒤 벽(놓이는 곳 wall)에 붙인다
   const placeWall = (object: DeskObject, spot: Spot) => placeOnWall(deskGroup(object), spot, floorZ);
@@ -216,6 +219,7 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
     computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
     chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
+    basketball: kind('basketball', () => ({ kind: 'basketball', prop: createDeskBasketball() }), placeOnFloor),
     mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeOnMatTop),
     fan: kind('fan', () => ({ kind: 'fan', prop: createDeskFan() }), placeOnFloor),
     phone: kind('phone', () => ({ kind: 'phone', prop: createDeskPhone() }), placeOnMatTop),
