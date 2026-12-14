@@ -21,7 +21,7 @@ DRAW 85  inst 3 (12k)
 GEOM vtx 3.6M  tri 1.2M
 ```
 
-`DRAW`는 한 프레임의 그리기 호출 수와 그중 인스턴싱 호출 수(괄호는 그 인스턴스 합), `GEOM`은 보낸 정점(`vtx`)·삼각형(`tri`) 수로 인스턴스 수를 곱한 한 프레임 평균이다. 선(`line`)·점(`pt`)은 있을 때만 적는다. `n/a`는 이 브라우저·기기에서 잴 수 없음, `--`는 아직 결과 없음, GPU `lost`는 WebGL 컨텍스트를 잃은 동안이다.
+`DRAW`는 한 프레임의 그리기 호출 수와 그중 인스턴싱 호출 수(괄호는 그 인스턴스 합), `GEOM`은 보낸 정점(`vtx`)·삼각형(`tri`) 수로 인스턴스 수를 곱한 한 프레임 평균이다. 선(`line`)·점(`pt`)은 있을 때만 적는다. `n/a`는 이 브라우저·기기에서 잴 수 없음, `--`는 아직 결과 없음, GPU `lost`는 WebGL 컨텍스트를 잃은 동안이다. GPU가 `est 4.2-7.9 ms`처럼 나오면 측정 확장이 없는 브라우저(대부분 모바일)에서 어림한 범위다 (아래 "GPU 어림값").
 
 ## 무엇을 재나, 얼마나 믿을 수 있나
 
@@ -33,7 +33,8 @@ GEOM vtx 3.6M  tri 1.2M
 | CPU | 실행 틀 한 프레임의 평균·최대 ms | `performance.now()`로 `beginFrame`~`endFrame` (콘텐츠 갱신 + 그리기 명령 만들기) | 정확. 다만 우리 고리만이다: 레이아웃·합성, 이벤트 처리, 가비지 수집은 빠진다. 시각은 보통 0.1 ms 안팎으로 거칠다 | 모두 |
 | CPU `%` | 간격 동안 그 일이 메인 스레드를 차지한 몫 | CPU ms 합 ÷ 간격 길이 | 추정. 기기 CPU 사용률이 아니다 | 모두 |
 | CPU 단계 | `nominal`·`fair`·`serious`·`critical` | Compute Pressure API (`PressureObserver`, 1초마다) | 기기 전체의 거친 단계 | Chromium 데스크톱(125 이후)만. 없으면 줄에서 빠진다 |
-| GPU | 한 프레임 그리기 명령을 GPU가 처리한 평균·최대 ms | WebGL2 `EXT_disjoint_timer_query_webgl2` (`beginGpu`~`endGpu`). 결과는 몇 프레임 늦게 온다 | 가장 믿을 만하다. 그리기 사이 메인 스레드를 기다린 틈이 들 수 있고 브라우저가 정밀도를 낮출 수 있다. 끊김(disjoint) 결과는 버린다 | Chromium 데스크톱 대개. Firefox·Safari·많은 모바일은 `n/a` |
+| GPU | 한 프레임 그리기 명령을 GPU가 처리한 평균·최대 ms | WebGL2 `EXT_disjoint_timer_query_webgl2` (`beginGpu`~`endGpu`). 결과는 몇 프레임 늦게 온다 | 가장 믿을 만하다. 그리기 사이 메인 스레드를 기다린 틈이 들 수 있고 브라우저가 정밀도를 낮출 수 있다. 끊김(disjoint) 결과는 버린다 | Chromium 데스크톱 대개. Firefox·Safari·많은 모바일은 확장이 없어 아래 어림으로 넘어간다 |
+| GPU `est` | 확장이 없을 때 GPU 시간의 아래-위 어림 (ms) | 1초에 한 프레임, 그리기 앞뒤로 GPU를 비우고 시각을 잰다 (`GpuSampler`, 아래 "GPU 어림값") | 추정. 범위 안 어디인지는 모른다. 재는 프레임이 조금 늦는다 | WebGL 렌더러가 있는 콘텐츠 모두 (확장이 없을 때만) |
 | MEM `JS` | 자바스크립트 힙 쓰는 양 / 상한 (MB) | 비표준 `performance.memory` | 추정. 거칠게 묶고 늦게 바뀐다. GPU 메모리가 아니다 | Chromium만 |
 | MEM `geo`·`tex` | GPU에 올린 지오메트리·텍스처 수 | three.js `renderer.info.memory` | 정확한 개수. 바이트가 아니다 | WebGL2 렌더러가 있는 콘텐츠 |
 | DRAW | 한 프레임 그리기 호출 수, 그중 인스턴싱 호출과 그 인스턴스 수 | WebGL 그리기 함수를 감싸 센다 (`DrawCounter`, 아래 "그리기 세기") | 정확 | WebGL2 렌더러가 있는 콘텐츠 |
@@ -47,6 +48,7 @@ GEOM vtx 3.6M  tri 1.2M
 |---|---|
 | `meter.ts` | `FrameMeter`: 프레임 시각으로 0.25초마다 FPS·평균·최대를 낸다. 1초보다 긴 틈(탭을 가렸다 돌아옴)은 버린다. `formatFrameStats` |
 | `profiler.ts` | `Profiler`: 실행 틀이 넣는 시간과 렌더러 세기를 모아 `collect(frame)`로 `ProfileStats`를 낸다. 시계·CPU 부담·힙 읽기를 생성자로 받는다(테스트가 가짜를 넣음). `ProfiledRenderer`는 `WebGLRenderer`에서 쓰는 것만 적은 모습이다 (three.js를 가져오지 않는다). `formatProfileLines` |
+| `gpuSampler.ts` | `GpuSampler`: 확장이 없을 때 1초(`SAMPLE_INTERVAL_MS`)에 한 프레임 GPU를 비워 아래·위 어림(`GpuSample`)을 낸다. 마지막 표본 넷의 평균. 기다린 시간은 `takeStall()`로 꺼내 CPU 시간에서 뺀다 |
 | `gpuTimer.ts` | `GpuTimer`: 시간 쿼리를 프레임마다 열고 닫는다. 기다리는 쿼리는 넷까지. 상태 `measuring`·`unsupported`·`lost`(되찾으면 확장을 다시 켬) |
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |
 | `workWindow.ts`, `memory.ts`, `pressure.ts` | 작업 ms 평균·최대·합, `performance.memory` 읽기, `PressureObserver` 보기 |
@@ -58,6 +60,18 @@ GEOM vtx 3.6M  tri 1.2M
 1. 브라우저 API를 읽는 작은 함수는 `lib/profiler/<값>.ts`에 두고, 전역을 인자로 받아(`scope`, `source`) 테스트가 있는 경우와 없는 경우를 넣게 한다.
 2. `ProfileStats`에 필드를 더하고 `Profiler.collect`에서 채운다. 잴 수 없으면 `null`.
 3. 보일 값이면 `formatProfileLines`에 더하고 위 "무엇을 재나, 얼마나 믿을 수 있나" 표에 정확도와 되는 브라우저를 적는다.
+
+## GPU 어림값
+
+모바일 브라우저 대부분과 Safari·Firefox는 `EXT_disjoint_timer_query_webgl2`를 주지 않아, 전에는 GPU 줄이 늘 `n/a`였다 (2026-12-14 사용자 요청으로 어림을 더함). 이제는 확장이 없으면 `GpuSampler`로 어림한다.
+
+- **재는 법:** 1초에 한 프레임만, `beginGpu`에서 GPU를 비운다(`finish` 뒤 화면 버퍼 1픽셀 `readPixels`: 마지막 그림이 앞선 그림을 다 읽어 만드므로 모든 그리기가 끝나야 값이 온다). 시각 `start`를 찍고, 그리기를 다 보낸 `endGpu`에서 시각 `sent`를 찍고 다시 GPU를 비워 `done`을 찍는다.
+- **아래(`lowMs` = done − sent):** 명령을 다 보낸 뒤 GPU가 더 일한 시간. GPU가 보내는 동안 먼저 일한 몫이 빠져 실제보다 작을 수 있다. 다만 브라우저가 명령을 GPU 프로세스로 넘기고 받는 왕복 시간이 들어 0이 되지는 않는다.
+- **위(`highMs` = done − start):** GPU가 놀던 때부터 다 처리할 때까지. 명령 보내기(CPU) 시간과 왕복이 섞여 실제보다 크다.
+- **보이는 값:** 마지막 표본 넷의 평균. 간격(0.25초)마다 비우지 않는다. 표시는 `GPU  est 4.2-7.9 ms`.
+- **값을 흐리지 않게:** 재는 프레임에서 GPU를 기다린 시간(앞뒤 두 번)은 CPU 시간에서 뺀다. 그 프레임은 CPU와 GPU가 겹쳐 돌지 못해 1초에 한 번 조금 늦고, FPS 줄에 아주 작게 보일 수 있다. `?profile`을 켰을 때만 돈다.
+- **한계:** 확장 값과 달리 범위 안 어디인지는 모른다. 타일 방식 모바일 GPU는 그리기를 모았다 늦게 처리하므로 실제는 대개 위쪽에 가깝다. 실기기에서 맞춰 본 적은 없다 (2026-12-14). 모바일 CPU 줄이 GPU를 기다린 시간을 품는 일(브라우저가 명령 버퍼가 찰 때 세움)은 그대로다.
+- **상태:** `gpuState`가 `estimating`, 값은 `ProfileStats.gpuEstimate`(그때만, 아니면 `null`). 확장이 있으면 늘 확장을 쓴다. 표본 프레임에 `PIXEL_PACK_BUFFER`가 걸려 있으면 그 프레임은 건너뛴다. 읽는 틀만 잠깐 화면으로 바꿨다 되돌려 three.js가 기억하는 상태는 그대로다.
 
 ## 그리기 세기
 
