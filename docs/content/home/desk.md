@@ -47,7 +47,7 @@
 | 학생 회전의자 | `deskChair.ts` | [chair.md](chair.md). 방 바닥(놓이는 곳 `room`)에 놓이고, 끌어서 돌린다 |
 | 바닥 선풍기 | `deskFan.ts` | [fan.md](fan.md). 책상 밑 바닥, 누르면 켜고 끈다 |
 | 영화 포스터 두 장 | `deskPoster.ts` | [posters.md](posters.md). 뒤 벽(놓이는 곳 `wall`)에 붙인 팬아트 |
-| 세계 지도 포스터 | `deskWorldMap.ts`, `worldMap.ts` | [posters.md](posters.md). 창문 아래 벽(놓이는 곳 `windowWall`) |
+| 세계 지도 포스터 | `deskWorldMap.ts`, `worldMap.ts`, `deskWorldMapDecor.ts` | [posters.md](posters.md). 창문 아래 벽(놓이는 곳 `windowWall`) |
 | 벽걸이 에어컨 | `deskAircon.ts` | [posters.md](posters.md). 모니터 뒤 벽 위(놓이는 곳 `wall`) |
 
 외부 사진·그림·모델은 모두 `credits.ts`의 `CREDITS`에 권리 표시가 있다.
