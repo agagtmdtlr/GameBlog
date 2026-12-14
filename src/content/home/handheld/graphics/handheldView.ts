@@ -194,20 +194,26 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     }
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-    let moving = model.update(dt);
-    if (keyboard.update(dt)) moving = true;
-    if (mouse.update(dt)) moving = true;
-    for (const each of speakers) if (each.update(dt)) moving = true;
-    // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
-    if (editorPose) applyEditorPose(editorPose);
-    else if (!reduceMotion) holdCamera(now / 1000, dt);
-    // 먼지: 초점은 모니터 화면 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
-    const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
-    dust.update(reduceMotion ? 0 : now / 1000, focus);
-    // 커튼: 창으로 든 바람에 천천히 흔들린다. 움직임 줄이기면 바람 없이 늘어진 채로 둔다.
-    if (!reduceMotion) deskScene.room.update(now / 1000);
+    // 프레임 일을 구간으로 나눠 잰다: `?profile` 표시에 구간마다 시간·WebGL 호출 시간이 붙고, 단추로 구간을 끄고 켠다 (docs/lib/profiler.md "구간 시간").
+    let moving = false;
+    profiler.time('anim', () => {
+      if (model.update(dt)) moving = true;
+      if (keyboard.update(dt)) moving = true;
+      if (mouse.update(dt)) moving = true;
+      for (const each of speakers) if (each.update(dt)) moving = true;
+      // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
+      if (editorPose) applyEditorPose(editorPose);
+      else if (!reduceMotion) holdCamera(now / 1000, dt);
+      // 먼지: 초점은 모니터 화면 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
+      const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
+      dust.update(reduceMotion ? 0 : now / 1000, focus);
+    });
+    // 커튼·창밖: 창으로 든 바람에 천천히 흔들린다. 움직임 줄이기면 바람 없이 늘어진 채로 둔다.
+    if (!reduceMotion) profiler.time('cloth', () => deskScene.room.update(now / 1000));
     if (!reduceMotion) moving = true;
-    if (batcher.update() || !batchNote) noteBatches();
+    profiler.time('batch', () => {
+      if (batcher.update() || !batchNote) noteBatches();
+    });
     if (gpu) {
       // WebGPU 실험 (`?webgpu`): PBR 소품과 화면 출력만 WebGPU로 그린다. 그림자·모니터 화면·후처리는 그리지 않는다.
       placeScreenLights();
@@ -217,13 +223,20 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     }
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     // 웹캠 화면: 1초에 몇 장만 렌즈 자리에서 방을 그리고, 그린 장마다 옆 모니터 화면을 다시 그린다.
-    if (feed?.update(renderer, scene, now / 1000)) sideMonitor?.feedChanged();
+    profiler.time('webcam', () => {
+      if (feed?.update(renderer, scene, now / 1000)) sideMonitor?.feedChanged();
+    });
     // 로파이 반복 그림: 장이 바뀔 때만 옆 모니터 화면을 다시 그린다. 움직임 줄이기면 첫 장에 멈춘다.
-    if (!reduceMotion && lofi?.update(now / 1000)) sideMonitor?.frameChanged();
+    profiler.time('lofi', () => {
+      if (!reduceMotion && lofi?.update(now / 1000)) sideMonitor?.frameChanged();
+    });
     // CRT 모니터 화면: 내용이 바뀌었을 때만 렌더 타깃에 다시 그린다 (`deskMonitor.ts`).
-    for (const each of monitors) if (each.render(renderer, now / 1000)) moving = true;
+    profiler.time('monitor', () => {
+      for (const each of monitors) if (each.render(renderer, now / 1000)) moving = true;
+    });
     placeScreenLights();
-    drawSunShadow(renderer, scene);
+    profiler.time('shadow', () => drawSunShadow(renderer, scene));
+    // 장면·제목 가림·후처리는 `screenPasses.ts`가 구간을 나눠 잰다 (scene·mask·post).
     screenPasses.render(renderer, scene, camera, 1);
     active = moving && !paused;
   };

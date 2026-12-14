@@ -2,15 +2,16 @@
 
 모든 화면 왼쪽 위의 프레임 수·사이트 버전 표시와, 같은 공용 모듈이 재는 CPU 시간·GPU 시간·메모리·그리기 호출과 그 정점·폴리곤 수를 다룬다. 인스턴싱 호출은 인스턴스 수를 곱해 센다 (2026-12-11 사용자 요청). 측정은 이 모듈 하나가 하고 다른 곳은 그 값을 읽는다.
 
-- **기준:** main `024f018` (2026-12-14, CPU 나누기 `GlWaitMeter`), 이 변경에서 사이트 버전(버전명·`VER` 줄)을 더함
+- **기준:** main `dd1a283` (2026-12-14), 이 변경에서 구간 시간(`profiler.time`)·`gl`·구간 단추를 더함
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(화면 글의 예외), "구조"
 
 ## 쓰는 법
 
-- **보는 사람:** 어느 주소에든 `?profile`을 붙이면(`/?profile`, `/?content=meadow&profile`) 프레임 수 밑에 버전 줄(아래 "버전")과 측정 줄 여섯(렌더러 없는 콘텐츠는 다섯)이 더 뜬다. 이 브라우저가 `localStorage` 열쇠 `gameblog.profile`로 기억해 다른 콘텐츠와 메인 페이지가 연 콘텐츠 틀(iframe)에도 계속 뜬다. `?profile=0`(또는 `off`)으로 끈다. 기본은 꺼져 있어 배포 사이트에는 첫 줄(FPS와 버전명)만 뜬다.
+- **보는 사람:** 어느 주소에든 `?profile`을 붙이면(`/?profile`, `/?content=meadow&profile`) 프레임 수 밑에 버전 줄(아래 "버전")과 측정 줄 여섯(렌더러 없는 콘텐츠는 다섯)이 더 뜨고, 콘텐츠가 구간을 재면 구간 줄과 끄고 켜는 단추가 붙는다. 이 브라우저가 `localStorage` 열쇠 `gameblog.profile`로 기억해 다른 콘텐츠와 메인 페이지가 연 콘텐츠 틀(iframe)에도 계속 뜬다. `?profile=0`(또는 `off`)으로 끈다. 기본은 꺼져 있어 배포 사이트에는 첫 줄(FPS와 버전명)만 뜬다.
 - **콘텐츠·디버그 보기:** 따로 재지 말고 `latestFrameStats()`(프레임 수)나 `latestProfile()`(`ProfileStats`)를 읽는다. 0.25초(`FRAME_WINDOW_SECONDS`)마다 바뀐다. GPU·메모리·그리기 호출·CPU 부담까지 필요하면 `profiler.enable()`을 한 번 부른다 (켜면 끄지 않는다). 예: 구체 들판 `debugPanel.ts`.
 - **실행 틀:** `runtime/app.ts`가 렌더러를 만든 뒤 `profiler.attach(webgl)`(렌더러 없는 콘텐츠는 `null`)을 부르고, 프레임마다 `beginFrame` → (콘텐츠 갱신) → `beginGpu` → (그리기) → `endGpu` → `endFrame`을 부른다. 콘텐츠가 예외를 던져도 `finally`로 닫는다. 콘텐츠는 이것을 부르지 않는다.
 - **표시:** `main.ts`가 `main()` 맨 앞에서 `showFrameCounter()`를 불러 메인 페이지·씬 모두에 붙인다.
+- **구간:** 콘텐츠는 한 프레임 일을 `profiler.time(이름, 일)`로 나눠 잴 수 있다 (아래 "구간 시간").
 - **콘텐츠 줄:** 콘텐츠는 `profiler.note(이름, 내용)`으로 자세한 표시 맨 아래에 줄 하나를 적을 수 있다(`null`이면 지운다). 값이 바뀔 때만 부른다. 예: 메인 페이지 묶음 수 `BATCH 23  mesh 206  saved 183` ([batching.md](batching.md)).
 
 기본 표시는 한 줄이다: `60 FPS  16.7 ms  2026.12.14-3`. `?profile`이면 아래처럼 된다.
@@ -19,7 +20,9 @@
 60 FPS  16.7 ms  2026.12.14-3
 VER  2026.12.14-3  #101  a0e8a26  14:21  latest
 CPU  3.2 ms (max 6.1)  19%  fair
-WAIT 0.6 ms (max 2.1)  upd 1.1  send 1.5
+WAIT 0.6 ms (max 2.1)  upd 1.1  send 1.5  gl 1.9
+  cloth    0.8 ms (max 1.2)  gl 0.0  wait 0.0
+  post     0.9 ms (max 2.0)  gl 0.7  wait 0.5  off
 GPU  5.1 ms (max 7.0)
 MEM  JS 48 / 4096 MB  geo 120  tex 34
 DRAW 85  inst 3 (12k)
@@ -36,7 +39,7 @@ GEOM vtx 3.6M  tri 1.2M
 |---|---|---|---|---|
 | 첫 줄 | FPS, 평균 프레임 시간 | 공용 rAF 고리의 시각 간격 (`FrameMeter`) | 정확 (화면 갱신 빠르기 그대로) | 모두 |
 | CPU | 실행 틀 한 프레임의 평균·최대 ms | `performance.now()`로 `beginFrame`~`endFrame` (콘텐츠 갱신 + 그리기 명령 만들기) | 정확. 다만 우리 고리만이다: 레이아웃·합성, 이벤트 처리, 가비지 수집은 빠진다. 시각은 보통 0.1 ms 안팎으로 거칠다 | 모두 |
-| WAIT | CPU 시간 중 GPU를 기다린 몫(평균·최대 ms)과 그 밖의 갱신(`upd`)·그리기 명령 보내기(`send`) 평균 ms | 모든 WebGL 호출을 감싸 0.5 ms 넘게 걸린 호출을 대기로 센다 (`GlWaitMeter`, 아래 "CPU 나누기") | 추정. 짧은 대기 여럿은 놓친다 | WebGL 렌더러가 있는 콘텐츠 |
+| WAIT | CPU 시간 중 GPU를 기다린 몫(평균·최대 ms)과 그 밖의 갱신(`upd`)·그리기 명령 보내기(`send`)·WebGL 호출 안 시간 모두(`gl`) 평균 ms | 모든 WebGL 호출을 감싸 0.5 ms 넘게 걸린 호출을 대기로 센다 (`GlWaitMeter`, 아래 "CPU 나누기") | 추정. 짧은 대기 여럿은 놓친다 | WebGL 렌더러가 있는 콘텐츠 |
 | CPU `%` | 간격 동안 그 일이 메인 스레드를 차지한 몫 | CPU ms 합 ÷ 간격 길이 | 추정. 기기 CPU 사용률이 아니다 | 모두 |
 | CPU 단계 | `nominal`·`fair`·`serious`·`critical` | Compute Pressure API (`PressureObserver`, 1초마다) | 기기 전체의 거친 단계 | Chromium 데스크톱(125 이후)만. 없으면 줄에서 빠진다 |
 | GPU | 한 프레임 그리기 명령을 GPU가 처리한 평균·최대 ms | WebGL2 `EXT_disjoint_timer_query_webgl2` (`beginGpu`~`endGpu`). 결과는 몇 프레임 늦게 온다 | 가장 믿을 만하다. 그리기 사이 메인 스레드를 기다린 틈이 들 수 있고 브라우저가 정밀도를 낮출 수 있다. 끊김(disjoint) 결과는 버린다 | Chromium 데스크톱 대개. Firefox·Safari·많은 모바일은 확장이 없어 아래 어림으로 넘어간다 |
@@ -57,7 +60,7 @@ GEOM vtx 3.6M  tri 1.2M
 | `gpuSampler.ts` | `GpuSampler`: 확장이 없을 때 1초(`SAMPLE_INTERVAL_MS`)에 한 프레임 GPU를 비워 아래·위 어림(`GpuSample`)을 낸다. 마지막 표본 넷의 평균. 기다린 시간은 `takeStall()`로 꺼내 CPU 시간에서 뺀다 |
 | `gpuTimer.ts` | `GpuTimer`: 시간 쿼리를 프레임마다 열고 닫는다. 기다리는 쿼리는 넷까지. 상태 `measuring`·`unsupported`·`lost`(되찾으면 확장을 다시 켬) |
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |
-| `glWait.ts` | `GlWaitMeter`: 컨텍스트와 그 프로토타입의 WebGL 함수를 모두 감싸 문턱(`WAIT_THRESHOLD_MS` 0.5 ms)을 넘은 호출 시간을 더한다. `suspend`로 일부러 기다리는 측정은 뺀다 |
+| `glWait.ts` | `GlWaitMeter`: 컨텍스트와 그 프로토타입의 WebGL 함수를 모두 감싸 문턱(`WAIT_THRESHOLD_MS` 0.5 ms)을 넘은 호출 시간(`waitMs`)과 모든 호출 시간(`glMs`)을 더한다. `suspend`로 일부러 기다리는 측정은 뺀다 |
 | `workWindow.ts`, `memory.ts`, `pressure.ts` | 작업 ms 평균·최대·합, `performance.memory` 읽기, `PressureObserver` 보기 |
 | `version.ts` | 사이트 버전 읽기·줄 만들기·배포된 `version.json`과 견주기 (위 "버전") |
 | `frameCounter.ts` | 페이지의 공용 `profiler`, `showFrameCounter`(`.frame-counter` 표시, 한 번만 붙음, 버전 줄과 콘솔 한 줄), `detailFlag`, `latestFrameStats`, `latestProfile` |
@@ -78,7 +81,16 @@ GEOM vtx 3.6M  tri 1.2M
 - **보내기(`send`):** `beginGpu`부터 `endGpu`까지 빼기 그 사이 대기와 GPU 어림 표본이 일부러 기다린 시간. three.js가 그리기 명령을 만드는 일이다.
 - **읽는 법:** 처음 몇 초(셰이더 준비·업로드)가 지난 뒤 `WAIT`가 계속 크면 GPU가 병목이라 GPU 일(해상도, 후처리, 셰이더)을 줄여야 한다. `upd`·`send`가 크면 CPU 일(갱신 코드, 그리기 호출 수)을 줄인다. FPS가 화면 갱신보다 낮은데 셋이 모두 작으면, 브라우저가 GPU가 밀려 다음 프레임을 늦게 주는 것이라 CPU 줄에 드러나지 않는다 (역시 GPU 병목).
 - **한계:** 문턱보다 짧은 대기 여럿은 갱신·보내기에 섞인다. 휴대폰 브라우저 시계는 0.1 ms 안팎으로 거칠다. 모든 WebGL 호출마다 시계를 두 번 읽어 `?profile`을 켜면 CPU가 조금(호출 수천에 0.1~0.5 ms 어림, 재 보지 않음) 늘어난다. 확장 객체(`WEBGL_multi_draw` 따위)의 함수는 감싸지 않는다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
+- **`gl`:** 프레임 동안 WebGL 호출 안에서 보낸 시간을 짧은 호출까지 모두 더한 것(대기 포함). `send`에서 `gl`을 빼면 대략 three.js 자바스크립트(장면 훑기, 행렬, 재질 고르기)다.
 - **외부 도구:** 원인을 더 자세히 보려면 PC에 USB로 이은 휴대폰을 크롬 원격 디버깅(`chrome://inspect`) 성능 탭, Perfetto 시스템 기록, Android GPU Inspector·Snapdragon Profiler·Arm Performance Studio로 본다 (아직 쓰지 않음).
+
+## 구간 시간
+
+`send`가 큰 까닭을 찾으려고 더했다 (2026-12-14 사용자 요청: 쪼개서 호출 시간을 보여 주고, 주소를 바꾸지 않고 프로파일러에서 끄고 켜기). 콘텐츠가 `profiler.time('cloth', () => …)`로 감싼 구간마다 `WAIT` 밑에 한 줄을 적는다: 구간 시간(평균·최대), 그 안 WebGL 호출 시간(`gl`), 그중 GPU 대기(`wait`). 그 프레임에 돌지 않은 구간은 0으로 센다. 구간 안의 구간은 바깥 것만 센다.
+
+- **끄고 켜기:** `?profile` 표시 밑에 구간마다 단추가 뜬다. 누르면 그 구간 일을 건너뛰고(줄 끝에 `off`) 다시 누르면 돌린다. 끄면 그 그림이 앞 장에 멈추고(`scene`·`post`를 끄면 화면 전체), FPS·`WAIT`·`GPU`가 얼마나 주는지로 그 구간의 몫을 본다. 다시 불러오면 모두 켜진다. 단추 줄만 누를 수 있다 (`.frame-counter-toggles`).
+- **메인 페이지 구간:** `handheldView.ts` tick이 `anim`(모형·키보드·마우스·스피커·카메라·먼지), `cloth`(커튼 천·창밖, `deskRoom.update`), `batch`(묶음 갱신), `webcam`, `lofi`, `monitor`(CRT 화면), `shadow`(햇빛 그림자), `screenPasses.ts`가 `scene`(장면 그리기), `mask`(제목 가림), `post`(후처리 체인과 화면 출력)를 잰다. `anim`·`cloth`·`batch`는 `upd`가 아니라 `send`에 든다 (실행 틀이 `content.draw` 전체를 `beginGpu`·`endGpu` 사이에서 부른다).
+- **한계:** `gl`은 짧은 호출을 거친 시계로 더해 호출이 적은 구간에서는 0이나 한 눈금으로 튄다. `wait`는 앞 구간이 쌓은 GPU 일을 뒤 구간이 대신 기다린 것일 수 있다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
 
 ## GPU 어림값
 

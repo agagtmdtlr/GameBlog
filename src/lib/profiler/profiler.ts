@@ -42,6 +42,30 @@ export interface CpuSplit {
   readonly wait: WorkStats;
   readonly update: WorkStats;
   readonly send: WorkStats;
+  /** 프레임 동안 WebGL 호출 안에서 보낸 시간 모두 (대기 포함) */
+  readonly gl: WorkStats;
+}
+
+/** 콘텐츠가 `profiler.time(이름, 일)`로 잰 구간 하나의 한 프레임 시간 (docs/lib/profiler.md "구간 시간") */
+export interface SectionStats {
+  readonly name: string;
+  /** 구간 전체 시간 (그 프레임에 돌지 않았으면 0으로 센다) */
+  readonly total: WorkStats;
+  /** 그중 WebGL 호출 안에서 보낸 시간 */
+  readonly gl: WorkStats;
+  /** 그중 GPU를 기다린 시간 (문턱을 넘은 호출) */
+  readonly wait: WorkStats;
+  /** 꺼서 돌리지 않는 구간이면 false */
+  readonly on: boolean;
+}
+
+interface SectionWindows {
+  readonly total: WorkWindow;
+  readonly gl: WorkWindow;
+  readonly wait: WorkWindow;
+  frameTotal: number;
+  frameGl: number;
+  frameWait: number;
 }
 
 /** 한 간격(`FRAME_WINDOW_SECONDS`)의 측정 결과. 잴 수 없는 값은 `null`이다. */
@@ -52,6 +76,8 @@ export interface ProfileStats {
   readonly cpu: WorkStats | null;
   /** CPU 시간을 GPU 대기·갱신·명령 보내기로 나눈 것 (자세히 재기를 켜고 렌더러가 있을 때만) */
   readonly cpuSplit?: CpuSplit | null;
+  /** 콘텐츠가 잰 구간 시간, 처음 잰 차례대로 (자세히 재기를 켰을 때만) */
+  readonly sections?: readonly SectionStats[];
   /** 간격 동안 실행 틀 프레임 일이 메인 스레드를 차지한 몫 (0~1) */
   readonly cpuBusy: number | null;
   /** 기기 전체의 CPU 부담 단계 (Chromium만) */
@@ -90,6 +116,10 @@ export class Profiler {
   private readonly waitWork = new WorkWindow();
   private readonly updateWork = new WorkWindow();
   private readonly sendWork = new WorkWindow();
+  private readonly glWork = new WorkWindow();
+  private readonly sections = new Map<string, SectionWindows>();
+  private openSections = 0;
+  private readonly offSections = new Set<string>();
   /** 이번 프레임 `beginGpu`·`endGpu`의 시각과 그때까지 더한 대기 */
   private gpuStart: { at: number; wait: number } | null = null;
   private gpuEnd: { at: number; wait: number } | null = null;
@@ -168,6 +198,63 @@ export class Profiler {
     else this.notes.set(label, text);
   }
 
+  /**
+   * 콘텐츠가 한 프레임 일의 한 구간을 재며 돌린다 (예: `profiler.time('cloth', () => curtain.update(t))`). 돌렸으면 true.
+   * 구간 시간과 그 안의 WebGL 호출 시간·GPU 대기를 프레임마다 더해 자세한 표시에 줄로 적는다. 자세히 재기를 끄면 그냥 돌린다.
+   * `setSection(이름, false)`로 끈 구간은 돌리지 않고 0으로 센다 (프레임 표시의 단추, docs/lib/profiler.md "구간 시간").
+   * 구간 안에서 다른 구간을 재면 바깥 것만 센다 (겹쳐 세지 않게).
+   */
+  time(name: string, run: () => void): boolean {
+    if (this.offSections.has(name)) {
+      this.section(name);
+      return false;
+    }
+    const section = this.section(name);
+    if (!section || this.frameStart === null) {
+      run();
+      return true;
+    }
+    const start = this.clock();
+    const gl = this.waits.glMs;
+    const wait = this.waits.waitMs;
+    this.openSections++;
+    try {
+      run();
+    } finally {
+      this.openSections--;
+      section.frameTotal += this.clock() - start;
+      section.frameGl += this.waits.glMs - gl;
+      section.frameWait += this.waits.waitMs - wait;
+    }
+    return true;
+  }
+
+  /** 자세히 재기를 켰고 바깥 구간이면 구간의 창을 만들거나 꺼낸다 */
+  private section(name: string): SectionWindows | undefined {
+    if (!this.detailed || this.openSections > 0) return undefined;
+    let section = this.sections.get(name);
+    if (!section) {
+      section = { total: new WorkWindow(), gl: new WorkWindow(), wait: new WorkWindow(), frameTotal: 0, frameGl: 0, frameWait: 0 };
+      this.sections.set(name, section);
+    }
+    return section;
+  }
+
+  /** 지금까지 잰 구간 이름, 처음 잰 차례대로 (자세히 재기를 켰을 때만 모인다) */
+  sectionNames(): string[] {
+    return [...this.sections.keys()];
+  }
+
+  /** 구간을 켜거나 끈다. 끈 구간은 `time`이 돌리지 않는다. 다시 불러오면 모두 켜진다. */
+  setSection(name: string, on: boolean): void {
+    if (on) this.offSections.delete(name);
+    else this.offSections.add(name);
+  }
+
+  sectionOn(name: string): boolean {
+    return !this.offSections.has(name);
+  }
+
   /** 실행 틀 프레임의 처음 (콘텐츠 갱신 전) */
   beginFrame(): void {
     const now = this.clock();
@@ -209,6 +296,15 @@ export class Profiler {
       const gs = this.gpuStart ?? { at: end, wait: this.waits.waitMs };
       const ge = this.gpuEnd ?? gs;
       this.waitWork.add(this.waits.waitMs);
+      this.glWork.add(this.waits.glMs);
+      for (const section of this.sections.values()) {
+        section.total.add(section.frameTotal);
+        section.gl.add(section.frameGl);
+        section.wait.add(section.frameWait);
+        section.frameTotal = 0;
+        section.frameGl = 0;
+        section.frameWait = 0;
+      }
       this.updateWork.add(Math.max(0, gs.at - start - gs.wait));
       this.sendWork.add(Math.max(0, ge.at - gs.at - stall - (ge.wait - gs.wait)));
       const sum = this.drawSum as Record<keyof DrawTotals, number>;
@@ -229,6 +325,14 @@ export class Profiler {
     const wait = this.waitWork.take();
     const update = this.updateWork.take();
     const send = this.sendWork.take();
+    const glTime = this.glWork.take();
+    const sections: SectionStats[] = [];
+    for (const [name, s] of this.sections) {
+      const total = s.total.take();
+      const gl = s.gl.take();
+      const wait = s.wait.take();
+      if (this.detailed && total && gl && wait) sections.push({ name, total, gl, wait, on: this.sectionOn(name) });
+    }
     const renderer = this.renderer;
     let rendererStats: RendererStats | null = null;
     if (this.detailed && renderer && this.renderedFrames > 0) {
@@ -251,7 +355,8 @@ export class Profiler {
     return {
       frame,
       cpu,
-      cpuSplit: this.detailed && wait && update && send ? { wait, update, send } : null,
+      cpuSplit: this.detailed && wait && update && send && glTime ? { wait, update, send, gl: glTime } : null,
+      sections,
       cpuBusy: cpu && elapsed > 0 ? Math.min(1, cpu.totalMs / elapsed) : null,
       cpuPressure: this.detailed ? this.pressure : null,
       gpu: this.detailed ? gpu : null,
@@ -288,7 +393,8 @@ const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ?
 
 /**
  * 자세한 표시 줄 (프레임 수 줄 밑). 잴 수 없는 값은 `n/a`, 아직 결과가 없으면 `--`로 적는다.
- * 자세히 재기를 켜고 렌더러가 있으면 CPU 줄 밑에 `WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0`(GPU 대기와 그 밖의 갱신·명령 보내기 평균 ms)을 적는다.
+ * 자세히 재기를 켜고 렌더러가 있으면 CPU 줄 밑에 `WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0  gl 4.2`(GPU 대기, 그 밖의 갱신·보내기, WebGL 호출 안 시간 모두의 평균 ms)를,
+ * 그 밑에 콘텐츠가 잰 구간마다 `  curtain  3.1 ms (max 4.0)  gl 0.0  wait 0.0`을 적는다.
  * GPU를 측정 확장 없이 어림했으면 `GPU  est 4.2-7.9 ms`처럼 `est`와 아래-위 범위로 적는다 (정확한 값이 아니다).
  * 그리기 줄의 수는 한 프레임 평균이고 인스턴스 수를 곱했다. 선·점은 있을 때만 적는다. 콘텐츠가 `note`로 적은 줄은 맨 뒤에 붙인다.
  * 예: `CPU  3.2 ms (max 6.1)  19%  fair` / `GPU  5.1 ms (max 7.0)` / `MEM  JS 48 / 4096 MB  geo 120  tex 34` /
@@ -316,7 +422,10 @@ export function formatProfileLines(stats: ProfileStats): string[] {
   const notes = (stats.notes ?? []).map(([label, text]) => `${label.padEnd(4)} ${text}`);
   const split = stats.cpuSplit;
   const waitLine = split
-    ? [`WAIT ${work(split.wait)}  upd ${split.update.averageMs.toFixed(1)}  send ${split.send.averageMs.toFixed(1)}`]
+    ? [`WAIT ${work(split.wait)}  upd ${split.update.averageMs.toFixed(1)}  send ${split.send.averageMs.toFixed(1)}  gl ${split.gl.averageMs.toFixed(1)}`]
     : [];
-  return [`CPU  ${cpuParts.join('  ')}`, ...waitLine, `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
+  const sectionLines = (stats.sections ?? []).map(
+    (s) => `  ${s.name.padEnd(8)} ${work(s.total)}  gl ${s.gl.averageMs.toFixed(1)}  wait ${s.wait.averageMs.toFixed(1)}${s.on ? '' : '  off'}`,
+  );
+  return [`CPU  ${cpuParts.join('  ')}`, ...waitLine, ...sectionLines, `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
 }

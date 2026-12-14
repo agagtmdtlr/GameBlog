@@ -29,8 +29,10 @@ describe('GlWaitMeter', () => {
     gl.uniform1f();
     gl.bufferData(0.2);
     expect(meter.waitMs).toBe(3);
+    expect(meter.glMs).toBeCloseTo(3.21, 5);
     meter.reset();
     expect(meter.waitMs).toBe(0);
+    expect(meter.glMs).toBe(0);
 
     uninstall();
     expect(Object.prototype.hasOwnProperty.call(gl, 'bufferData')).toBe(false);
@@ -46,5 +48,6 @@ describe('GlWaitMeter', () => {
     meter.suspend(() => gl.bufferData(4));
     gl.bufferData(1);
     expect(meter.waitMs).toBe(1);
+    expect(meter.glMs).toBe(1);
   });
 });

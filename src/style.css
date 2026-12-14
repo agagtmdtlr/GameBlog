@@ -533,3 +533,35 @@ kbd {
   pointer-events: none;
   user-select: none;
 }
+
+/* `?profile` 구간 단추 (lib/profiler): 이 줄만 누를 수 있다. 누르면 그 구간을 끄고 켠다. */
+.frame-counter-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 260px;
+  padding: 3px 0;
+  white-space: normal;
+  pointer-events: auto;
+}
+
+.frame-counter-toggles:empty {
+  display: none;
+}
+
+.frame-counter-toggles button {
+  padding: 3px 6px;
+  border: 1px solid #6a6a80;
+  border-radius: 3px;
+  background: #2a2a3a;
+  color: #e6e6f0;
+  font: 11px/13px ui-monospace, Consolas, monospace;
+  cursor: pointer;
+}
+
+.frame-counter-toggles button[aria-pressed='false'] {
+  border-color: #a04848;
+  background: #3a1a1a;
+  color: #b08080;
+  text-decoration: line-through;
+}

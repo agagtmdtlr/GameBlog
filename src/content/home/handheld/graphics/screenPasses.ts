@@ -1,5 +1,6 @@
 import { type Object3D, type PerspectiveCamera, type Scene, type Texture, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { DeferredRenderer } from '../../../../lib/shading';
+import { profiler } from '../../../../lib/profiler';
 import {
   ScreenPassChain,
   ScreenPassList,
@@ -132,20 +133,25 @@ export function createHandheldScreenPasses(
         if (DeferredRenderer.supported(renderer)) deferred = new DeferredRenderer(deferredLighting());
         else console.warn('[deferred] 이 기기는 반정밀 실수 판에 그릴 수 없어 포워드로 그립니다');
       }
-      if (deferred) {
-        deferred.render(renderer, mainScene, camera, target);
-      } else {
-        renderer.setRenderTarget(target);
-        renderer.render(mainScene, camera);
-      }
+      // 프로파일러 구간 (docs/lib/profiler.md "구간 시간"): 끄면 그 일을 건너뛰어 화면에 앞 그림이 남는다.
+      profiler.time('scene', () => {
+        if (deferred) {
+          deferred.render(renderer, mainScene, camera, target);
+        } else {
+          renderer.setRenderTarget(target);
+          renderer.render(mainScene, camera);
+        }
+      });
       if (titleMask && list.get('titleCard')?.enabled) {
-        // 가림 그림은 제목 카드 자리 안에서만 읽으니 그 안만 그린다.
-        renderer.getDrawingBufferSize(bufferSize);
-        const image = titleImage.image as { width?: number; height?: number } | null;
-        const imageAspect = image?.width && image.height ? image.width / image.height : 3;
-        titleMask.render(renderer, camera, titleCardRect(TUNED.titleCard, bufferSize.x / bufferSize.y, imageAspect));
+        profiler.time('mask', () => {
+          // 가림 그림은 제목 카드 자리 안에서만 읽으니 그 안만 그린다.
+          renderer.getDrawingBufferSize(bufferSize);
+          const image = titleImage.image as { width?: number; height?: number } | null;
+          const imageAspect = image?.width && image.height ? image.width / image.height : 3;
+          titleMask.render(renderer, camera, titleCardRect(TUNED.titleCard, bufferSize.x / bufferSize.y, imageAspect));
+        });
       }
-      chain.end(renderer, camera);
+      profiler.time('post', () => chain.end(renderer, camera));
     },
     dispose() {
       stop();

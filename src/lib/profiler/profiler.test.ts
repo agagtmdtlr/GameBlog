@@ -160,6 +160,63 @@ describe('Profiler', () => {
     expect(split.wait.averageMs).toBe(6);
     expect(split.update.averageMs).toBe(1);
     expect(split.send.averageMs).toBeCloseTo(3.1, 5);
+    expect(split.gl.averageMs).toBeCloseTo(6.1, 5);
+  });
+
+  it('구간마다 시간·WebGL 호출 시간·대기를 재고, 끈 구간은 돌리지 않고 0으로 센다', () => {
+    let now = 0;
+    const profiler = new Profiler(() => now, () => null, () => null);
+    const { renderer, gl } = fakeRenderer();
+    Object.assign(gl, {
+      bufferData: (ms: number) => {
+        now += ms;
+      },
+    });
+    const g = gl as unknown as { bufferData(ms: number): void };
+    // 자세히 재기 전에는 구간을 모으지 않고 그냥 돌린다.
+    let ran = 0;
+    expect(profiler.time('cloth', () => ran++)).toBe(true);
+    expect(profiler.sectionNames()).toEqual([]);
+    profiler.attach(renderer);
+    profiler.enable();
+    for (let i = 0; i < 2; i++) {
+      profiler.beginFrame();
+      profiler.time('cloth', () => {
+        now += 2;
+        ran++;
+        // 안쪽 구간은 바깥에 들어가고 따로 세지 않는다.
+        profiler.time('inner', () => (now += 1));
+      });
+      profiler.beginGpu();
+      profiler.time('post', () => {
+        now += 1;
+        g.bufferData(0.2);
+        g.bufferData(3);
+      });
+      profiler.endGpu();
+      profiler.endFrame();
+    }
+    let stats = profiler.collect(FRAME);
+    expect(ran).toBe(3);
+    expect(stats.sections!.map((s) => s.name)).toEqual(['cloth', 'post']);
+    const [cloth, post] = stats.sections!;
+    expect(cloth.total.averageMs).toBeCloseTo(3, 5);
+    expect(cloth.gl.averageMs).toBe(0);
+    expect(post.total.averageMs).toBeCloseTo(4.2, 5);
+    expect(post.gl.averageMs).toBeCloseTo(3.2, 5);
+    expect(post.wait.averageMs).toBeCloseTo(3, 5);
+    expect(post.on).toBe(true);
+
+    profiler.setSection('cloth', false);
+    profiler.beginFrame();
+    expect(profiler.time('cloth', () => ran++)).toBe(false);
+    profiler.endFrame();
+    stats = profiler.collect(FRAME);
+    expect(ran).toBe(3);
+    expect(stats.sections![0]).toMatchObject({ name: 'cloth', on: false, total: { averageMs: 0 } });
+    expect(profiler.sectionOn('cloth')).toBe(false);
+    profiler.setSection('cloth', true);
+    expect(profiler.sectionOn('cloth')).toBe(true);
   });
 
   it('콘텐츠가 적은 줄은 자세히 재기를 켰을 때만 담고, null이면 지운다', () => {
@@ -220,8 +277,24 @@ describe('formatProfileLines', () => {
 
   it('CPU 나누기가 있으면 CPU 줄 밑에 WAIT 줄을 적는다', () => {
     const w = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
-    const lines = formatProfileLines({ ...base, cpuSplit: { wait: w(3.04, 5.2), update: w(2.1, 3), send: w(2.96, 4) } });
-    expect(lines.slice(0, 3)).toEqual(['CPU  3.2 ms (max 6.1)  19%  fair', 'WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0', 'GPU  5.1 ms (max 7.0)']);
+    const lines = formatProfileLines({ ...base, cpuSplit: { wait: w(3.04, 5.2), update: w(2.1, 3), send: w(2.96, 4), gl: w(4.2, 6) } });
+    expect(lines.slice(0, 3)).toEqual(['CPU  3.2 ms (max 6.1)  19%  fair', 'WAIT 3.0 ms (max 5.2)  upd 2.1  send 3.0  gl 4.2', 'GPU  5.1 ms (max 7.0)']);
+  });
+
+  it('구간은 WAIT 밑 GPU 위에 한 줄씩, 끈 구간은 off를 붙인다', () => {
+    const w = (averageMs: number, worstMs: number) => ({ averageMs, worstMs, totalMs: averageMs * 4, samples: 4 });
+    const lines = formatProfileLines({
+      ...base,
+      sections: [
+        { name: 'cloth', total: w(3.12, 4), gl: w(0, 0), wait: w(0, 0), on: true },
+        { name: 'post', total: w(0, 0), gl: w(0, 0), wait: w(0, 0), on: false },
+      ],
+    });
+    expect(lines.slice(1, 4)).toEqual([
+      '  cloth    3.1 ms (max 4.0)  gl 0.0  wait 0.0',
+      '  post     0.0 ms (max 0.0)  gl 0.0  wait 0.0  off',
+      'GPU  5.1 ms (max 7.0)',
+    ]);
   });
 
   it('어림한 GPU는 est와 아래-위 범위로 적는다', () => {

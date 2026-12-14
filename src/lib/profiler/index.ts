@@ -4,6 +4,7 @@ export {
   Profiler,
   formatProfileLines,
   type CpuSplit,
+  type SectionStats,
   type GpuState,
   type ProfileStats,
   type ProfiledRenderer,
