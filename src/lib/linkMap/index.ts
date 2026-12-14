@@ -11,8 +11,8 @@
  *   같으면 더한 날(`added`)이 늦은 것, 그것도 같으면 목록에서 뒤에 있는 것이 먼저다.
  * - `added`: 더한 날 (`YYYY-MM-DD`). 새 콘텐츠는 목록 끝에 더하고 `updated`도 같은 때로 적는다.
  * - `preview`: `{ "image": "<리소스 이름>" }`, `{ "video": "<리소스 이름>" }`(소리 없이 반복),
- *   `{ "youtube": "<영상 id>" }`(YouTube 썸네일) 중 하나. 리소스 이름은 `assets/manifest.json`의 이름(`preview/<콘텐츠>`)이다.
- *   그림·영상 파일은 git에 없고 R2에 있다 (`assets/README.md`).
+ *   `{ "youtube": "<영상 id>" }`(YouTube 썸네일), `{ "draw": "<이름>" }`(메인 페이지가 코드로 그리는 그림) 중 하나.
+ *   리소스 이름은 `assets/manifest.json`의 이름(`preview/<콘텐츠>`)이다. 그림·영상 파일은 git에 없고 R2에 있다 (`assets/README.md`).
  * - `open`: `{ "content": "<콘텐츠 id>" }`(이 사이트의 콘텐츠로 들어감, 주소 `?content=<id>`),
  *   `{ "youtube": "<영상 id>" }`, `{ "url": "https://..." }`(새 탭) 중 하나
  * - `title`: 화면에 글로 쓰지 않고 스크린 리더에만 쓴다 (마우스 툴팁은 띄우지 않는다).
@@ -25,7 +25,8 @@ import { contentHref } from '../contentFrame';
 export type LinkPreview =
   | { readonly kind: 'image'; readonly asset: string }
   | { readonly kind: 'video'; readonly asset: string }
-  | { readonly kind: 'youtube'; readonly videoId: string };
+  | { readonly kind: 'youtube'; readonly videoId: string }
+  | { readonly kind: 'draw'; readonly name: string };
 
 export type LinkTarget =
   | { readonly kind: 'content'; readonly contentId: string }
@@ -43,6 +44,7 @@ export interface LinkedContent {
 }
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+const DRAWN_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -59,7 +61,11 @@ function onlyKey(value: unknown, where: string, keys: readonly string[]): [strin
 }
 
 function readPreview(value: unknown, where: string): LinkPreview {
-  const [key, text] = onlyKey(value, where, ['image', 'video', 'youtube']);
+  const [key, text] = onlyKey(value, where, ['image', 'video', 'youtube', 'draw']);
+  if (key === 'draw') {
+    if (!DRAWN_NAME.test(text)) throw new Error(`${where}.draw: 그린 미리 보기 이름(소문자·숫자·-, 예: box-stack)이어야 합니다`);
+    return { kind: 'draw', name: text };
+  }
   if (key === 'youtube') {
     if (!YOUTUBE_ID.test(text)) throw new Error(`${where}.youtube: 11자 영상 id여야 합니다`);
     return { kind: 'youtube', videoId: text };

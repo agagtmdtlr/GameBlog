@@ -7,6 +7,7 @@ import type { HandheldControl, HandheldView } from './handheld/graphics/handheld
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
+import { drawPreview } from './drawnPreviews';
 import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
 import { createChairCreak } from './chairCreak';
@@ -53,8 +54,18 @@ function savePosition(index: number): void {
   }
 }
 
-/** 미리 보기 원본(그림·영상)을 불러온다. 픽셀을 읽으므로 모두 CORS로 받는다 (리소스는 R2, 썸네일은 YouTube에 있다). */
-function loadSource(preview: LinkPreview): Promise<HTMLImageElement | HTMLVideoElement> {
+/** 미리 보기 원본 */
+type PreviewSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
+
+/**
+ * 미리 보기 원본(그림·영상·그린 그림)을 불러온다. 픽셀을 읽으므로 모두 CORS로 받는다 (리소스는 R2, 썸네일은 YouTube에 있다).
+ * 그린 미리 보기(`draw`)는 그 자리에서 캔버스에 한 번 그린다 (`drawnPreviews.ts`).
+ */
+function loadSource(preview: LinkPreview): Promise<PreviewSource> {
+  if (preview.kind === 'draw') {
+    const canvas = drawPreview(preview.name);
+    return canvas ? Promise.resolve(canvas) : Promise.reject(new Error('draw'));
+  }
   return new Promise((resolve, reject) => {
     if (preview.kind === 'video') {
       const video = document.createElement('video');
@@ -97,9 +108,9 @@ function placeholderMask(): Uint8Array {
 }
 
 /** 그림·영상 한 장면을 액정 해상도로 줄여 어두운/빈 픽셀 마스크로 만든다. */
-function sourceToMask(source: HTMLImageElement | HTMLVideoElement, scratch: CanvasRenderingContext2D): Uint8Array {
-  const width = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth || source.width;
-  const height = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight || source.height;
+function sourceToMask(source: PreviewSource, scratch: CanvasRenderingContext2D): Uint8Array {
+  const width = source instanceof HTMLVideoElement ? source.videoWidth : source instanceof HTMLImageElement ? source.naturalWidth || source.width : source.width;
+  const height = source instanceof HTMLVideoElement ? source.videoHeight : source instanceof HTMLImageElement ? source.naturalHeight || source.height : source.height;
   if (!width || !height) return placeholderMask();
   const crop = coverCrop(width, height, LCD_WIDTH, LCD_HEIGHT);
   scratch.clearRect(0, 0, LCD_WIDTH, LCD_HEIGHT);
@@ -202,7 +213,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   const scratch = scratchCanvas.getContext('2d', { willReadFrequently: true });
 
   const masks = new Map<number, Uint8Array>();
-  const sources = new Map<number, Promise<HTMLImageElement | HTMLVideoElement | null>>();
+  const sources = new Map<number, Promise<PreviewSource | null>>();
   const blank = new Uint8Array(LCD_WIDTH * LCD_HEIGHT);
 
   let view: HandheldView | null = null;
@@ -447,6 +458,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     a: open,
     start: open,
     screen: open,
+    play: open,
   };
 
   controls.prev.addEventListener('click', () => {

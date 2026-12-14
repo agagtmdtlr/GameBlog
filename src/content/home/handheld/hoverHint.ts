@@ -35,6 +35,7 @@ const BUTTON_HINTS: Record<Exclude<HandheldControl, 'screen'>, Hint> = {
   down: { text: 'next', sub: '↓ key or scroll down' },
   a: { text: 'open it', sub: 'or press enter' },
   start: { text: 'open it', sub: 'or press enter' },
+  play: { text: 'click to play' },
   select: { text: 'back to the first', sub: 'or press home' },
 };
 

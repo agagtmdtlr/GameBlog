@@ -28,6 +28,7 @@ import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS, SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { drawPlayButton, playButtonAt } from '../playButton';
 import { wear } from './wear';
 
 /**
@@ -117,6 +118,8 @@ export interface DeskMonitor {
   controlAt(hit: Intersection): HandheldControl | null;
   /** 화면에 띄울 미리 보기를 바꾼다. 바꿀 때 잠깐 화면이 번쩍인다 */
   show(source: MonitorSource): void;
+  /** 화면 오른쪽 아래 플레이 버튼을 그리고 누를 수 있게 한다 (오른쪽 주인공 모니터만, `../playButton.ts`). 미리 보기가 없으면 그리지 않는다 */
+  setPlayButton(on: boolean): void;
   /** 영상·캔버스 미리 보기의 새 장면을 읽어 다시 그린다 */
   frameChanged(): void;
   /** 화면 내용을 렌더 타깃에 다시 그린다. 메인 장면을 그리기 전에 부른다. 바꾸는 중이라 다음 프레임도 그려야 하면 true */
@@ -207,7 +210,7 @@ export function createDeskMonitor(): DeskMonitor {
     outline: SHAPE.outline.flat().map((v) => v * MONITOR.scale),
     screenCenter: new Vector3(...SHAPE.screenCenter).multiplyScalar(MONITOR.scale),
     controlAt(hit) {
-      if (hit.object === screenMesh) return 'screen';
+      if (hit.object === screenMesh) return screen.playButtonShown() && hit.uv && playButtonAt(hit.uv.x, hit.uv.y) ? 'play' : 'screen';
       group.updateWorldMatrix(true, false);
       local.copy(hit.point).applyMatrix4(toGroup.copy(group.matrixWorld).invert()).divideScalar(MONITOR.scale);
       if (local.y > -0.02) return null;
@@ -220,6 +223,11 @@ export function createDeskMonitor(): DeskMonitor {
       dirty = true;
       // 번쩍임은 다음 `render`에서 그 시각부터 잰다
       switchStart = Number.NaN;
+    },
+    setPlayButton(on) {
+      screen.setPlayButton(on);
+      tintGlow();
+      dirty = true;
     },
     frameChanged() {
       screen.redraw();
@@ -310,6 +318,9 @@ interface Screen extends MonitorScreen {
   readonly average: Color;
   draw(source: MonitorSource): void;
   redraw(): void;
+  setPlayButton(on: boolean): void;
+  /** 플레이 버튼이 지금 화면에 그려져 있는지 */
+  playButtonShown(): boolean;
   setSwitch(t: number): void;
   setTime(seconds: number): void;
 }
@@ -329,6 +340,7 @@ function createScreen(): Screen {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   let current: MonitorSource = null;
+  let playButton = false;
   const average = new Color(0.3, 0.4, 0.6);
   // 평균색: 작은 캔버스로 줄여 그린 뒤 픽셀마다 선형으로 풀어 평균한다 (`screenLight.ts`).
   // 한 점으로 줄이면 브라우저가 가운데 몇 픽셀만 읽어, 가운데가 어두운 그림은 화면 빛이 거의 꺼졌다.
@@ -362,6 +374,7 @@ function createScreen(): Screen {
         context.drawImage(source, (width - w) / 2, (height - h) / 2, w, h);
         context.imageSmoothingEnabled = true;
       }
+      if (playButton) drawPlayButton(context, width, height);
     }
     texture.needsUpdate = true;
     measure();
@@ -388,6 +401,12 @@ function createScreen(): Screen {
       paint();
     },
     redraw: paint,
+    setPlayButton(on) {
+      if (playButton === on) return;
+      playButton = on;
+      paint();
+    },
+    playButtonShown: () => playButton && current !== null,
     setSwitch(t) {
       material.uniforms.uSwitch.value = t;
     },
