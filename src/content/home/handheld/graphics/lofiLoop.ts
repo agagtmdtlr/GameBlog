@@ -276,6 +276,12 @@ function drawPointer(g: CanvasRenderingContext2D, x: number, y: number): void {
 
 /** 한 장을 그린다 (캔버스 크기 `LOFI.size`). `play`가 있으면 머그를 그 자리에 그리고 포인터를 맨 위에 얹는다 */
 export function drawLofiFrame(g: CanvasRenderingContext2D, frame: number, play?: LofiPlay): void {
+  drawLofiBackground(g, frame);
+  drawLofiPlay(g, frame, play);
+}
+
+/** 장 번호에만 따르는 배경(방·창밖·도시·비·고양이). 한 바퀴(`LOFI.frames`장)가 같아 장마다 한 번만 그려 두고 쓴다 */
+export function drawLofiBackground(g: CanvasRenderingContext2D, frame: number): void {
   const [width, height] = LOFI.size;
   const { left, top, right, sill } = LOFI.window;
   const f = ((frame % LOFI.frames) + LOFI.frames) % LOFI.frames;
@@ -391,6 +397,12 @@ export function drawLofiFrame(g: CanvasRenderingContext2D, frame: number, play?:
   g.fillRect(cx - 3, sill - 2, 2, 8);
   g.fillRect(cx - 5, sill + 5, 3, 2);
 
+}
+
+/** 배경 위에 얹는 것: 머그와 김, 포인터 (장 번호와 `play`에 따른다) */
+export function drawLofiPlay(g: CanvasRenderingContext2D, frame: number, play?: LofiPlay): void {
+  const { sill } = LOFI.window;
+  const f = ((frame % LOFI.frames) + LOFI.frames) % LOFI.frames;
   // 머그와 김 (처음엔 창턱 오른쪽). 집거나 떨어지는 동안은 김이 없다
   const mug = play?.mug ?? { x: LOFI_PLAY.mug.start, y: sill };
   drawMug(g, mug.x, mug.y, f, !play || (!play.held && !play.falling));
@@ -421,6 +433,28 @@ export function createLofiLoop(): LofiLoop {
   canvas.height = height;
   const g = canvas.getContext('2d');
   const play = createLofiPlay();
+  // 배경은 한 바퀴 32장뿐이라 장마다 한 번만 그려 작은 캔버스에 둔다 (약 2.4MB). 다시 그릴 때는 이 그림을 복사하고 머그·포인터만 얹는다
+  // (2026-12-15 휴대폰 트레이스: 한 장 다시 그리기가 50~80ms였다)
+  const backgrounds: (HTMLCanvasElement | null)[] = new Array<HTMLCanvasElement | null>(LOFI.frames).fill(null);
+  const drawFrame = (target: CanvasRenderingContext2D, frame: number) => {
+    const f = ((frame % LOFI.frames) + LOFI.frames) % LOFI.frames;
+    let cached = backgrounds[f];
+    if (!cached) {
+      cached = document.createElement('canvas');
+      cached.width = width;
+      cached.height = height;
+      const cg = cached.getContext('2d');
+      if (!cg) {
+        drawLofiFrame(target, frame, play);
+        return;
+      }
+      drawLofiBackground(cg, f);
+      backgrounds[f] = cached;
+    }
+    target.imageSmoothingEnabled = false;
+    target.drawImage(cached, 0, 0);
+    drawLofiPlay(target, f, play);
+  };
   let shown = -1;
   let dirty = false;
   let last = Number.NaN;
@@ -438,7 +472,7 @@ export function createLofiLoop(): LofiLoop {
       shown = frame;
       dirty = false;
       drawn = seconds;
-      drawLofiFrame(g, frame, play);
+      drawFrame(g, frame);
       return true;
     },
     point(u, v) {
@@ -451,7 +485,7 @@ export function createLofiLoop(): LofiLoop {
       return dirty || play.falling;
     },
   };
-  if (g) drawLofiFrame(g, 0, play);
+  if (g) drawFrame(g, 0);
   shown = 0;
   return loop;
 }

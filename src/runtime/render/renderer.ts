@@ -47,7 +47,16 @@ export async function createWebGPURenderer(
   console.info(`렌더러: ${backend}`);
   loadTrace.setInfo('backend', backend);
   // 단계가 끝날 때마다 지오메트리·텍스처 수를 함께 적는다
-  loadTrace.setProbe(() => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }));
+  // (휴대폰은 `performance.memory`가 거의 안 바뀌어 힙 값을 못 믿는다. three.js가 세는 GPU 메모리와 컴파일된 프로그램 수를 함께 적는다)
+  loadTrace.setProbe(() => {
+    const memory = renderer.info.memory;
+    return {
+      geometries: memory.geometries,
+      textures: memory.textures,
+      programs: memory.programs,
+      gpuMB: Math.round((memory.total / 1048576) * 10) / 10,
+    };
+  });
   return renderer;
 }
 

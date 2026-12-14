@@ -10,7 +10,7 @@
 
 - 단계 하나: `loadTrace.time('이름', () => 일)`. 동기·비동기 일 모두 재고, 던져도 단계는 적는다. 길게 이어지는 일은 `const end = loadTrace.begin('이름'); … end()`.
 - 시각 표시: `loadTrace.mark('이름')`. 이름이 `ready`면 로딩이 끝난 것으로 보고 힙 표본을 멈춘다. 첫 로딩 막이 걷힐 때 `handheldPage.ts`가 한 번 찍는다.
-- 렌더러 값: `createWebGPURenderer`가 `setProbe`로 지오메트리·텍스처 수를 정하면 단계가 끝날 때마다 함께 적는다. `setInfo('backend', …)`는 트레이스 머리에 WebGPU인지 WebGL2 대체인지 적는다.
+- 렌더러 값: `createWebGPURenderer`가 `setProbe`로 지오메트리·텍스처·컴파일된 프로그램 수와 three.js가 세는 GPU 메모리(`gpuMB`)를 정하면 단계가 끝날 때마다 함께 적는다. `setInfo('backend', …)`는 트레이스 머리에 WebGPU인지 WebGL2 대체인지 적는다.
 - 켜고 끄는 단추는 없다. 비용은 단계마다 `performance.now()`와 힙 읽기 두 번뿐이라 늘 켜 둔다.
 
 ## 무엇을 재나
@@ -23,6 +23,7 @@
 | `content:create(id)` | 콘텐츠 `create` (메인 페이지는 `showHandheld`까지) |
 | `home:view-import`, `home:pbr-import`, `home:pbr-modules` | 게임기 보기·재질 모듈 내려받기와 TSL 모듈 준비 |
 | `home:create-view` | 3D 방 장면을 짓는 동기 구간 (모델·재질 만들기) |
+| `home:compile` | 로딩 막 뒤에서 재질을 미리 컴파일(`warmUp`, 최대 8초만 기다림). 이 시간만큼 `home:draw-N`이 줄어야 효과가 있다 |
 | `home:draw-1`~`3` | 처음 세 번 그리기. 파이프라인(셰이더) 컴파일이 몰리는 자리 |
 | `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 로딩 막이 걷힌 때 |
 
@@ -30,7 +31,7 @@
 
 - **`?profile`의 LOAD 줄:** 머리에 `ready` 시각과 렌더러 경로(`WebGPU` 또는 `WebGL2 대체`, 휴대폰은 콘솔을 보기 어려워 화면에 둔다), 가장 오래 걸린 단계 12개를 시작 순서로 `시작→끝 (ms) heap ±MB`, 마지막 표시 때의 받은 바이트(`PerformanceResourceTiming`)·힙·지오메트리·텍스처 수.
 - **`save trace` 파일:** 프레임 줄(`tid` 1)과 같은 시계로 `load N` 줄(단계, 겹치면 다른 줄), `network (resources)` 줄(자원마다 시작·길이·전송 KB), 표시(점), `jsHeapMB` 값 선(0.5초마다, 최대 90초). Perfetto에서 열어 프레임 정지가 어느 단계와 겹치는지 본다. 머리 `metadata.backend`가 렌더러 백엔드다.
-- 힙은 Chromium의 `performance.memory`라 거칠다 ([profiler.md](profiler.md) "무엇을 재나"). 다른 브라우저는 힙 칸이 빈다. GPU 메모리는 못 재고, 지오메트리·텍스처 개수로 대신한다.
+- 힙은 Chromium의 `performance.memory`라 거칠다 ([profiler.md](profiler.md) "무엇을 재나"). 휴대폰(Android 10 Chrome)은 값이 거의 안 바뀌어 믿기 어렵다 (2026-12-15 트레이스는 내내 9.54MB). 그래서 단계마다 three.js가 센 GPU 메모리·프로그램·지오메트리·텍스처 수를 함께 본다.
 
 ## 한계
 
