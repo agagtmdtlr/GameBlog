@@ -30,6 +30,8 @@ const VIDEO_FRAME_MS = 110;
 const SIGNAL_MS = 950;
 /** 진행 막대가 다 찬 뒤 신호가 잡히기 전까지 머무는 시간(ms) */
 const FULL_HOLD_MS = 180;
+/** 재질 미리 컴파일을 기다리는 가장 긴 시간 (ms). 넘으면 기다리지 않고 로딩을 잇는다 */
+const WARM_UP_LIMIT_MS = 8000;
 
 /** 화면 양옆에 그리는 넘기기 화살표 (오른쪽 화살표 모양. 왼쪽은 뒤집는다) */
 const ARROW_ROWS = ['#', '##', '###', '####', '#####', '####', '###', '##', '#'];
@@ -571,6 +573,11 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
         onWindowOpen: (open) => outside.set(open),
       });
       endView();
+      // 덮개가 가린 동안 재질을 미리 컴파일한다 (로딩 단계로 재어 첫 그리기와 견준다). 컴파일 중에는 그리지 않고,
+      // 느린 기기에서 로딩이 늘어지지 않게 오래 걸리면 기다리지 않고 넘어간다.
+      view.setPaused(true);
+      await loadTrace.time('home:compile', () => Promise.race([view?.warmUp(), new Promise((resolve) => window.setTimeout(resolve, WARM_UP_LIMIT_MS))]));
+      if (disposed || !view) return;
       view.lcdChanged();
       showMusic();
       showOnMonitor();

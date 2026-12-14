@@ -76,6 +76,11 @@ export interface HandheldView {
    * 프레임이 넘어가지 않아 로딩 연출이 멈춘다). 멈춰도 이미 잡힌 한 장은 그린다.
    */
   setPaused(paused: boolean): void;
+  /**
+   * 장면의 재질(파이프라인)을 미리 컴파일한다 (`renderer.compileAsync`). 첫 그리기가 컴파일을 몰아서 해 멈추는 것을
+   * 로딩 막 뒤로 옮긴다 (휴대폰 트레이스에서 첫 약 24초가 거의 멈춰 있었다). 실패해도 그리기는 그대로 컴파일한다.
+   */
+  warmUp(): Promise<void>;
   /** 프레임마다 실행 틀이 부른다 (`now`: ms). 움직일 것이 있을 때만 그린다 */
   draw(now: number): void;
   /** 입력·타이머를 끊고 장면을 지운다. 렌더러는 실행 틀의 것이라 그대로 둔다 (캔버스만 뗀다) */
@@ -843,6 +848,13 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const flashTimers = new Set<number>();
 
   return {
+    async warmUp() {
+      try {
+        await renderer.compileAsync(scene, camera);
+      } catch (error) {
+        console.warn('재질 미리 컴파일에 실패했습니다', error);
+      }
+    },
     draw(now) {
       if (!active) return;
       // 첫 그리기는 파이프라인(셰이더) 컴파일이 몰려 오래 걸린다. 따로 재어 로딩 기록에 남긴다 (docs/lib/loadTrace.md)

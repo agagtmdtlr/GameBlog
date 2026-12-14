@@ -23,6 +23,7 @@
 | `content:create(id)` | 콘텐츠 `create` (메인 페이지는 `showHandheld`까지) |
 | `home:view-import`, `home:pbr-import`, `home:pbr-modules` | 게임기 보기·재질 모듈 내려받기와 TSL 모듈 준비 |
 | `home:create-view` | 3D 방 장면을 짓는 동기 구간 (모델·재질 만들기) |
+| `home:compile` | 로딩 막 뒤에서 재질을 미리 컴파일(`warmUp`, 최대 8초만 기다림). 이 시간만큼 `home:draw-N`이 줄어야 효과가 있다 |
 | `home:draw-1`~`3` | 처음 세 번 그리기. 파이프라인(셰이더) 컴파일이 몰리는 자리 |
 | `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 로딩 막이 걷힌 때 |
 
