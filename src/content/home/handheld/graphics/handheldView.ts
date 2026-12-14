@@ -759,7 +759,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (!again || (again.kind !== 'handheld' && again.kind !== 'monitor') || again.kind !== target.kind || again.control !== 'screen') return;
       if (target.kind === 'monitor' && target.side) {
         if (again.kind === 'monitor' && again.side) options.onSideScreen();
-      } else if (!(again.kind === 'monitor' && again.side)) options.onPress('screen');
+      } else if (target.kind === 'handheld') options.onPress('screen');
+      // 주인공 모니터 화면은 눌러도 열리지 않는다. 밀어 넘기기만 하고 열기는 PLAY 버튼으로만 (2026-12-14 사용자 결정: "PLAY 버튼으로만 열기")
     }
   };
   // 올려 두기: 레이캐스트는 프레임마다 한 번만 (움직임 사건을 모아 마지막 자리로 고른다)
@@ -780,7 +781,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       mouse.place(...screenToSlide(u, v));
       invalidate();
     }
-    renderer.domElement.style.cursor = !target ? '' : target.kind === 'chair' || target.kind === 'window' || (target.kind === 'mouse' && !target.button) ? 'grab' : 'pointer';
+    const dragOnly = target?.kind === 'monitor' && !target.side && target.control === 'screen';
+    renderer.domElement.style.cursor = !target ? '' : dragOnly || target.kind === 'chair' || target.kind === 'window' || (target.kind === 'mouse' && !target.button) ? 'grab' : 'pointer';
     const at = inFrame(event);
     hint.hover(hintTarget(target), at.x, at.y);
   };

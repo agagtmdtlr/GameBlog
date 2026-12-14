@@ -14,7 +14,8 @@
 
 | 대상 | 큰 줄 | 작은 줄 |
 |---|---|---|
-| 게임기·주인공 모니터 화면 | click to open | drag sideways to browse |
+| 게임기 화면 | click to open | drag sideways to browse |
+| 주인공 모니터 화면 | drag sideways to browse | click play to open |
 | 옆 모니터 화면 | click for the next one | drag sideways to browse |
 | 주인공 모니터 플레이 버튼 | click to play | |
 | ←·↑·B / →·↓ | previous / next | 화살표 키나 휠 |
