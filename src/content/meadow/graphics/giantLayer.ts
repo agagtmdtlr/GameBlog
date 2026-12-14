@@ -1,17 +1,7 @@
-import {
-  CapsuleGeometry,
-  DynamicDrawUsage,
-  GLSL3,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  RawShaderMaterial,
-  Vector2,
-  Vector3,
-} from 'three';
-import giantVert from '../shaders/giant.vert?raw';
-import giantFrag from '../shaders/giant.frag?raw';
-import { resolveShading } from '../../../lib/shading';
+import { CapsuleGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh } from 'three';
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeadowFrame } from '../shaders/frame';
+import { createGiantMaterial, createGiantUniforms } from '../shaders/giant';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import type { GiantSegment } from '../objects/giants';
@@ -24,10 +14,12 @@ const CAPACITY = 128;
 
 /**
  * 원경의 거인들을 그린다. 거인마다 캡슐 마디(몸통·목·머리·팔다리)를 인스턴스로 그리고, 마디 끝점은 프레임마다 다시 담는다.
- * 장면의 안개를 다 받지 않고 희미하게 남는다 (`shaders/giant.frag`).
+ * 장면의 안개를 다 받지 않고 희미하게 남는다 (`shaders/giant.ts`).
  */
 export class GiantLayer implements RenderLayer {
-  readonly object: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  readonly object: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
+  private readonly frame = new MeadowFrame();
+  private readonly u = createGiantUniforms();
   private segments: readonly GiantSegment[] = [];
   private readonly a = new InstancedBufferAttribute(new Float32Array(CAPACITY * 3), 3);
   private readonly b = new InstancedBufferAttribute(new Float32Array(CAPACITY * 3), 3);
@@ -46,23 +38,7 @@ export class GiantLayer implements RenderLayer {
     geometry.instanceCount = 0;
     this.object = new Mesh(
       geometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: giantVert,
-        fragmentShader: resolveShading(giantFrag),
-        uniforms: {
-          uCameraPos: { value: new Vector3() },
-          uLightDir: { value: new Vector3() },
-          uLightColor: { value: new Vector3() },
-          uSkyColor: { value: new Vector3() },
-          uGroundColor: { value: new Vector3() },
-          uAlbedo: { value: new Vector3(...tuned.color) },
-          uHaze: { value: new Vector2(tuned.haze, tuned.hazeFar) },
-          uFadeOut: { value: new Vector2(...tuned.fadeOut) },
-          uFogColor: { value: new Vector3() },
-          uFogRange: { value: new Vector2() },
-        },
-      }),
+      createGiantMaterial(this.frame, this.u),
     );
     this.object.frustumCulled = false;
   }
@@ -73,17 +49,11 @@ export class GiantLayer implements RenderLayer {
   }
 
   update({ camera, environment }: { camera: CameraView; environment: Environment }): void {
-    const u = this.object.material.uniforms;
-    u.uCameraPos.value.fromArray(camera.position);
-    u.uLightDir.value.fromArray(environment.lightDirection);
-    u.uLightColor.value.fromArray(environment.lightColor);
-    u.uSkyColor.value.fromArray(environment.skyColor);
-    u.uGroundColor.value.fromArray(environment.groundColor);
-    u.uFogColor.value.fromArray(environment.background);
-    u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    u.uAlbedo.value.fromArray(tuned.color);
-    u.uHaze.value.set(tuned.haze, tuned.hazeFar);
-    u.uFadeOut.value.fromArray(tuned.fadeOut);
+    const u = this.u;
+    this.frame.update(camera, environment);
+    u.albedo.value.fromArray(tuned.color);
+    u.haze.value.set(tuned.haze, tuned.hazeFar);
+    u.fadeOut.value.fromArray(tuned.fadeOut);
 
     const count = Math.min(this.segments.length, CAPACITY);
     const a = this.a.array as Float32Array;

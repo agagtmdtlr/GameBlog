@@ -1,20 +1,7 @@
-import {
-  AdditiveBlending,
-  BufferAttribute,
-  BufferGeometry,
-  DoubleSide,
-  GLSL3,
-  Group,
-  Mesh,
-  RawShaderMaterial,
-  Sphere,
-  Vector2,
-  Vector3,
-} from 'three';
-import lightningVert from '../shaders/lightning.vert?raw';
-import lightningFrag from '../shaders/lightning.frag?raw';
-import lightningGlowVert from '../shaders/lightningGlow.vert?raw';
-import lightningGlowFrag from '../shaders/lightningGlow.frag?raw';
+import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere } from 'three';
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeadowFrame } from '../shaders/frame';
+import { createBoltMaterial, createCloudGlowMaterial, createLightningUniforms } from '../shaders/lightning';
 import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
@@ -81,57 +68,23 @@ function boltGeometry(strike: LightningStrike): BufferGeometry {
  */
 export class LightningLayer implements RenderLayer {
   readonly object = new Group();
-  private readonly bolt: Mesh<BufferGeometry, RawShaderMaterial>;
-  private readonly cloudGlow: Mesh<BufferGeometry, RawShaderMaterial>;
+  private readonly bolt: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
+  private readonly cloudGlow: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
+  private readonly frame = new MeadowFrame();
+  private readonly u = createLightningUniforms();
   private strike: LightningStrike | undefined;
   private shownStrike: LightningStrike | undefined;
   private flash = 0;
 
   constructor() {
-    const color = { value: new Vector3(...toSrgb(LIGHTNING.color)) };
-    const cameraPos = { value: new Vector3() };
-    const flash = { value: 0 };
-    const blend = { side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending } as const;
-
-    this.bolt = new Mesh(
-      new BufferGeometry(),
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: lightningVert,
-        fragmentShader: lightningFrag,
-        uniforms: {
-          uCameraPos: cameraPos,
-          uWidth: { value: new Vector2(...tuned.boltWidth) },
-          uColor: color,
-          uFlash: flash,
-          uFogRange: { value: new Vector2() },
-        },
-        ...blend,
-      }),
-    );
+    this.bolt = new Mesh(new BufferGeometry(), createBoltMaterial(this.frame, this.u));
     this.bolt.frustumCulled = false;
 
     const glowGeometry = new BufferGeometry();
     glowGeometry.setAttribute('position', new BufferAttribute(new Float32Array(QUAD.flatMap(([x, y]) => [x, y * 2 - 1])), 2));
     // 2성분 `position`으로는 경계 구를 계산할 수 없으므로(NaN) 미리 둔다. 컬링은 끄므로 값은 쓰이지 않는다.
     glowGeometry.boundingSphere = new Sphere();
-    this.cloudGlow = new Mesh(
-      glowGeometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: lightningGlowVert,
-        fragmentShader: lightningGlowFrag,
-        uniforms: {
-          uCameraPos: cameraPos,
-          uCenter: { value: new Vector3() },
-          uSize: { value: tuned.cloudGlowSize },
-          uColor: color,
-          uFlash: flash,
-          uGlow: { value: tuned.cloudGlow },
-        },
-        ...blend,
-      }),
-    );
+    this.cloudGlow = new Mesh(glowGeometry, createCloudGlowMaterial(this.frame, this.u));
     this.cloudGlow.frustumCulled = false;
     this.object.add(this.cloudGlow, this.bolt);
     this.object.visible = false;
@@ -153,17 +106,15 @@ export class LightningLayer implements RenderLayer {
       this.bolt.geometry = boltGeometry(strike);
       this.bolt.visible = strike.bolt.length > 0;
     }
-    const u = this.bolt.material.uniforms;
-    u.uCameraPos.value.fromArray(camera.position);
+    const u = this.u;
+    this.frame.update(camera, environment);
     // 제곱근으로 줄기가 장면 빛보다 조금 더 오래 남아 눈에 걸린다.
-    u.uFlash.value = Math.sqrt(this.flash) * tuned.flashGain;
-    u.uWidth.value.fromArray(tuned.boltWidth);
-    u.uColor.value.fromArray(toSrgb(LIGHTNING.color));
-    u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    const g = this.cloudGlow.material.uniforms;
-    g.uCenter.value.fromArray(strike.cloud);
-    g.uSize.value = tuned.cloudGlowSize;
-    g.uGlow.value = tuned.cloudGlow;
+    u.flash.value = Math.sqrt(this.flash) * tuned.flashGain;
+    u.width.value.fromArray(tuned.boltWidth);
+    u.color.value.fromArray(toSrgb(LIGHTNING.color));
+    u.center.value.fromArray(strike.cloud);
+    u.size.value = tuned.cloudGlowSize;
+    u.glow.value = tuned.cloudGlow;
   }
 
   dispose(): void {

@@ -1,24 +1,13 @@
-import {
-  BufferAttribute,
-  DoubleSide,
-  GLSL3,
-  Group,
-  InstancedBufferGeometry,
-  Mesh,
-  RawShaderMaterial,
-  Vector2,
-  Vector3,
-  Vector4,
-} from 'three';
-import grassVert from '../shaders/grass.vert?raw';
-import grassFrag from '../shaders/grass.frag?raw';
-import { resolveShading } from '../../../lib/shading';
+import { BufferAttribute, Group, InstancedBufferGeometry, Mesh } from 'three';
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeadowFrame } from '../shaders/frame';
+import { createGrassMaterial, createGrassUniforms, type GrassUniforms } from '../shaders/grass';
+import { MeadowTerrain } from '../shaders/terrain';
 import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import type { WindFrame } from '../objects/wind';
 import { TUNED } from '../tuning';
-import { meadowTerrainGlsl } from './terrainGlsl';
 
 /** 잎 하나의 마디 수. 마디마다 정점 두 개, 끝에 하나다. 키가 커서 휜 모양이 매끄럽도록 5마디다. */
 const SEGMENTS = 5;
@@ -70,54 +59,21 @@ function bladeGeometry(): InstancedBufferGeometry {
  */
 export class GrassLayer implements RenderLayer {
   readonly object = new Group();
-  private readonly meshes: Mesh<InstancedBufferGeometry, RawShaderMaterial>[];
+  private readonly meshes: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>[];
+  private readonly rings: { frame: MeadowFrame; terrain: MeadowTerrain; u: GrassUniforms }[];
   private wind: WindFrame | undefined;
   private pusher: { center: Vec3; radius: number } | undefined;
   private swellTime = 0;
 
   /** @param groundColor 잔디 아래 땅의 색 (선형 RGB). 먼 잎이 이 색을 받은 땅으로 녹아든다. */
   constructor(private readonly groundColor: Vec3) {
-    const vertexShader = meadowTerrainGlsl() + grassVert;
+    this.rings = [];
     this.meshes = GRASS_RINGS.map((ring) => {
       const geometry = bladeGeometry();
       geometry.instanceCount = ring.size * ring.size;
-      const material = new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader,
-        fragmentShader: resolveShading(grassFrag),
-        uniforms: {
-          uCameraPos: { value: new Vector3() },
-          uCameraForward: { value: new Vector2(0, -1) },
-          // ivec2 uniform은 three.js가 배열로 받는다.
-          uGridCenter: { value: new Int32Array(2) },
-          uSpacing: { value: ring.spacing },
-          uGridSize: { value: ring.size },
-          uBand: { value: new Vector4(...ring.band) },
-          uWidthScale: { value: ring.widthScale },
-          uHeight: { value: new Vector4() },
-          uTallChance: { value: 0 },
-          uWidth: { value: new Vector2() },
-          uPushReach: { value: 0 },
-          uSaturation: { value: 0 },
-          uRootColor: { value: new Vector3() },
-          uTipColor: { value: new Vector3() },
-          uTime: { value: 0 },
-          uSwellTime: { value: 0 },
-          uWindDir: { value: new Vector2(1, 0) },
-          uWindStrength: { value: 0 },
-          uGustTravel: { value: 0 },
-          uPusher: { value: new Vector4() },
-          uLightDir: { value: new Vector3() },
-          uLightColor: { value: new Vector3() },
-          uSkyColor: { value: new Vector3() },
-          uGroundColor: { value: new Vector3() },
-          uFadeColor: { value: new Vector3() },
-          uColorFade: { value: new Vector2() },
-          uFogColor: { value: new Vector3() },
-          uFogRange: { value: new Vector2() },
-        },
-        side: DoubleSide,
-      });
+      const state = { frame: new MeadowFrame(), terrain: new MeadowTerrain(), u: createGrassUniforms() };
+      this.rings.push(state);
+      const material = createGrassMaterial(ring, state.frame, state.terrain, state.u);
       const mesh = new Mesh(geometry, material);
       mesh.frustumCulled = false;
       this.object.add(mesh);
@@ -145,40 +101,32 @@ export class GrassLayer implements RenderLayer {
     const fade = lit.map((c) => luma + (c - luma) * GRASS_BLADE.saturation);
 
     GRASS_RINGS.forEach((ring, index) => {
-      const u = this.meshes[index].material.uniforms;
-      u.uCameraPos.value.fromArray(camera.position);
-      u.uCameraForward.value.set(forward[0], forward[1]);
+      const { frame, terrain, u } = this.rings[index];
+      frame.update(camera, environment);
+      terrain.update(this.swellTime);
+      u.cameraForward.value.set(forward[0], forward[1]);
       // 칸에 맞춰 옮겨야 잎이 카메라를 따라 미끄러지지 않는다.
-      const grid = u.uGridCenter.value as Int32Array;
-      grid[0] = Math.round((cx + forward[0] * ring.ahead) / ring.spacing);
-      grid[1] = Math.round((cz + forward[1] * ring.ahead) / ring.spacing);
-      u.uLightDir.value.fromArray(environment.lightDirection);
-      u.uLightColor.value.fromArray(environment.lightColor);
-      u.uSkyColor.value.fromArray(environment.skyColor);
-      u.uGroundColor.value.fromArray(environment.groundColor);
-      u.uFadeColor.value.fromArray(fade);
-      u.uSwellTime.value = this.swellTime;
-      u.uFogColor.value.fromArray(environment.background);
-      u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
+      u.gridCenter.value.set(Math.round((cx + forward[0] * ring.ahead) / ring.spacing), Math.round((cz + forward[1] * ring.ahead) / ring.spacing));
+      u.fadeColor.value.fromArray(fade);
       // 튜닝 값 (편집기에서 바꾸면 다음 프레임에 보인다)
       const blade = GRASS_BLADE;
-      u.uHeight.value.set(blade.height[0], blade.height[1], blade.tallHeight[0], blade.tallHeight[1]);
-      u.uTallChance.value = blade.tallChance;
-      u.uWidth.value.fromArray(blade.width);
-      u.uPushReach.value = blade.pushReach;
-      u.uSaturation.value = blade.saturation;
-      u.uRootColor.value.fromArray(blade.rootColor);
-      u.uTipColor.value.fromArray(blade.tipColor);
-      u.uColorFade.value.fromArray(blade.colorFade);
+      u.height.value.set(blade.height[0], blade.height[1], blade.tallHeight[0], blade.tallHeight[1]);
+      u.tallChance.value = blade.tallChance;
+      u.width.value.fromArray(blade.width);
+      u.pushReach.value = blade.pushReach;
+      u.saturation.value = blade.saturation;
+      u.rootColor.value.fromArray(blade.rootColor);
+      u.tipColor.value.fromArray(blade.tipColor);
+      u.colorFade.value.fromArray(blade.colorFade);
       const wind = this.wind;
       if (wind) {
-        u.uTime.value = wind.time;
-        u.uWindDir.value.set(wind.direction[0], wind.direction[1]);
-        u.uWindStrength.value = wind.strength;
-        u.uGustTravel.value = wind.gustTravel;
+        u.time.value = wind.time;
+        u.windDir.value.set(wind.direction[0], wind.direction[1]);
+        u.windStrength.value = wind.strength;
+        u.gustTravel.value = wind.gustTravel;
       }
       const p = this.pusher;
-      if (p) u.uPusher.value.set(p.center[0], p.center[1], p.center[2], p.radius);
+      if (p) u.pusher.value.set(p.center[0], p.center[1], p.center[2], p.radius);
     });
   }
 

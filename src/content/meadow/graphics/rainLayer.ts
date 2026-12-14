@@ -1,17 +1,7 @@
-import {
-  BufferAttribute,
-  DoubleSide,
-  GLSL3,
-  InstancedBufferGeometry,
-  Mesh,
-  NormalBlending,
-  RawShaderMaterial,
-  Sphere,
-  Vector2,
-  Vector3,
-} from 'three';
-import rainVert from '../shaders/rain.vert?raw';
-import rainFrag from '../shaders/rain.frag?raw';
+import { BufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector2 } from 'three';
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeadowFrame } from '../shaders/frame';
+import { createRainMaterial, createRainUniforms } from '../shaders/rain';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { RAIN, rainVelocity } from '../objects/rain';
@@ -26,7 +16,9 @@ const MAX_FRAME_SECONDS = 0.1;
  * 깊이 검사를 하므로 잔디·땅·텔레비전 뒤의 줄기는 가려진다. 깊이는 쓰지 않는다.
  */
 export class RainLayer implements RenderLayer {
-  readonly object: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  readonly object: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
+  private readonly frame = new MeadowFrame();
+  private readonly u = createRainUniforms();
   private wind: WindFrame | undefined;
   private lastTime: number | undefined;
   private fall = 0;
@@ -41,31 +33,12 @@ export class RainLayer implements RenderLayer {
     geometry.boundingSphere = new Sphere();
     this.object = new Mesh(
       geometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: rainVert,
-        fragmentShader: rainFrag,
-        uniforms: {
-          uCameraPos: { value: new Vector3() },
-          uBoxMin: { value: new Vector3(-RAIN.radius, -RAIN.below, -RAIN.radius) },
-          uBoxSize: { value: new Vector3(RAIN.radius * 2, RAIN.below + RAIN.above, RAIN.radius * 2) },
-          uFall: { value: 0 },
-          uDrift: { value: new Vector2() },
-          uVelocity: { value: new Vector3() },
-          uFallJitter: { value: RAIN.fallJitter },
-          uStreakSeconds: { value: RAIN.streakSeconds },
-          uWidth: { value: RAIN.width },
-          uColor: { value: new Vector3() },
-          uOpacity: { value: RAIN.opacity },
-        },
-        // 줄기 사각형은 카메라를 향해 돌지만 감긴 방향이 줄기마다 달라 양면을 그린다.
-        side: DoubleSide,
-        transparent: true,
-        depthWrite: false,
-        blending: NormalBlending,
-      }),
+      createRainMaterial(this.frame, this.u),
     );
     this.object.frustumCulled = false;
+    const u = this.u;
+    u.boxMin.value.set(-RAIN.radius, -RAIN.below, -RAIN.radius);
+    u.boxSize.value.set(RAIN.radius * 2, RAIN.below + RAIN.above, RAIN.radius * 2);
   }
 
   /** 이번 프레임의 바람. 씬이 `frame`을 만들 때 넘긴다. 바람의 시간으로 비가 흐른다. */
@@ -85,22 +58,22 @@ export class RainLayer implements RenderLayer {
     this.fall = (this.fall + RAIN.fallSpeed * dt) % (height * 60);
     this.drift.set((this.drift.x + velocity[0] * dt) % size, (this.drift.y + velocity[2] * dt) % size);
 
-    const u = this.object.material.uniforms;
-    u.uCameraPos.value.fromArray(camera.position);
+    const u = this.u;
+    this.frame.update(camera, environment);
     // 튜닝 값(`tuning.ts`의 rain)은 편집기에서 바꾸면 다음 프레임에 보인다.
     this.object.geometry.instanceCount = RAIN.count;
-    u.uBoxMin.value.set(-RAIN.radius, -RAIN.below, -RAIN.radius);
-    u.uBoxSize.value.set(size, height, size);
-    u.uFallJitter.value = RAIN.fallJitter;
-    u.uStreakSeconds.value = RAIN.streakSeconds;
-    u.uWidth.value = RAIN.width;
-    u.uOpacity.value = RAIN.opacity;
-    u.uFall.value = this.fall;
-    u.uDrift.value.copy(this.drift);
-    u.uVelocity.value.fromArray(velocity);
+    u.boxMin.value.set(-RAIN.radius, -RAIN.below, -RAIN.radius);
+    u.boxSize.value.set(size, height, size);
+    u.fallJitter.value = RAIN.fallJitter;
+    u.streakSeconds.value = RAIN.streakSeconds;
+    u.width.value = RAIN.width;
+    u.opacity.value = RAIN.opacity;
+    u.fall.value = this.fall;
+    u.drift.value.copy(this.drift);
+    u.velocity.value.fromArray(velocity);
     const [r, g, b] = environment.background;
     const k = RAIN.brighten;
-    u.uColor.value.set(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k);
+    u.color.value.set(r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k);
   }
 
   dispose(): void {
