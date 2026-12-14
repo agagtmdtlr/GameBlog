@@ -3,7 +3,7 @@ import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Scene, Vector3
 import { BatchPlanner, type BatchCandidate } from './batchPlanner';
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION, StaticBatcher, batchRequested, intendedVisible, mergeIntoRoot, traverseIntended } from './staticBatcher';
 import { createPbrMaterial } from '../styles/pbr/pbrMaterial';
-import { isPbrMaterial } from '../deferred/deferred';
+import { isPbrMaterial } from '../styles/pbr/pbrMaterial';
 
 const IDENTITY = new Matrix4().elements;
 const moved = new Matrix4().makeTranslation(1, 0, 0).elements;

@@ -21,8 +21,6 @@
 // 빛 가림 그림·그림자를 그대로 받으므로, 뒤가 창인 자리만 밝고 벽인 자리는 어둡다.
 // 해진 느낌(uHasWear 1)은 긁힘·손자국·올·닳음 네 채널 그림을 물체 자체 좌표(미터)에 세 축으로 깔아 읽고(트라이플래너),
 // 채널마다의 무게(uWearWeights)와 모서리(굽은 정도) 몫(uWearEdge)을 거칠기에 더한다 (음수면 반들반들해진다). 무늬·그림이 정한 거칠기 뒤에 더한다.
-// 디퍼드 경로(lib/shading/deferred, docs/lib/deferred.md)는 이 원문을 두 번 더 쓴다. PBR_GBUFFER면 재질 값까지만 구해 G버퍼에 쓰고(pbrWriteGBuffer),
-// PBR_LIGHTING_PASS면 화면을 덮는 한 번의 그리기에서 G버퍼를 읽어(pbrReadGBuffer) 아래 빛 계산만 한다. 두 함수와 그 uniform·출력은 디퍼드 모듈이 앞에 붙인다.
 
 #include <shading/color>
 #include <shading/pbr>
@@ -85,18 +83,14 @@ uniform float uWearTile;
 uniform float uWearStrength;
 uniform float uWearUvScale;
 
-#ifndef PBR_LIGHTING_PASS
 in vec3 vNormal;
 in vec3 vWorldPos;
 in vec3 vBaseColor;
 in vec3 vLocalPos;
 in vec3 vLocalNormal;
 in vec2 vUv;
-#endif
 
-#ifndef PBR_GBUFFER
 out vec4 fragColor;
-#endif
 
 // 화면 빛을 모두 더한 직사광 (위 설명). base를 검게 주면 반사만 남는다.
 vec3 pbrScreenLights(vec3 n, vec3 v, vec3 worldPos, vec3 base, float metallic, float roughness) {
@@ -195,16 +189,6 @@ void main() {
   bool useShadow = uHasShadow > 0.5;
   bool useLightMask = uHasLightMask > 0.5;
   bool useScreenLights = uScreenLightCount > 0.0;
-#ifdef PBR_LIGHTING_PASS
-  // 디퍼드 조명 패스: 재질 값은 G버퍼에서 읽는다. 그림자·빛 가림 그림·화면 빛은 이 재질이 가진 것을 픽셀의 표시가 켠 곳에만 쓴다.
-  float flags;
-  if (!pbrReadGBuffer(worldPos, n, base, roughness, metallic, emissive, envIntensity, flags)) discard;
-  geometryNormal = n;
-  useShadow = useShadow && gbufferFlag(flags, 0);
-  useLightMask = useLightMask && gbufferFlag(flags, 1);
-  useScreenLights = useScreenLights && gbufferFlag(flags, 2);
-  v = normalize(cameraPosition - worldPos);
-#else
   worldPos = vWorldPos;
   n = normalize(vNormal);
   v = normalize(cameraPosition - vWorldPos);
@@ -249,11 +233,6 @@ void main() {
     float edge = pbrWearEdge(geometryNormal, vWorldPos) * clamp(0.45 + wear.a + wear.r, 0.0, 1.0);
     roughness = clamp(roughness + (dot(uWearWeights, wear) + uWearEdge * edge) * uWearStrength, 0.04, 1.0);
   }
-#endif
-#ifdef PBR_GBUFFER
-  // 디퍼드 G버퍼: 빛은 조명 패스가 화면 픽셀마다 한 번만 계산한다.
-  pbrWriteGBuffer(base, n, roughness, metallic, emissive, envIntensity, gbufferFlags(useShadow, useLightMask, useScreenLights));
-#else
   vec3 l = normalize(uLightDir);
   vec3 lightColor = uLightColor;
   if (useLightMask) {
@@ -301,5 +280,4 @@ void main() {
   }
   vec3 mapped = uTone.x > 0.5 ? agxFilm(color * uTone.y, uTone.z) : acesFilm(color);
   fragColor = vec4(linearToSrgb(mapped), alpha);
-#endif
 }

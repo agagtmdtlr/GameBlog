@@ -1,5 +1,4 @@
 import { type Object3D, type PerspectiveCamera, type Scene, type Texture, Vector2, Vector3, type WebGLRenderer } from 'three';
-import { DeferredRenderer } from '../../../../lib/shading';
 import { profiler } from '../../../../lib/profiler';
 import {
   ScreenPassChain,
@@ -14,7 +13,6 @@ import {
 } from '../../../../lib/shading/post';
 import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED, withoutPost, withoutRetro } from '../tuning';
 import { DUSK } from './duskRoom';
-import { deferredLighting } from './materials';
 import type { TitleMask } from './titleMask';
 import { windowLightMask } from './windowLight';
 
@@ -85,10 +83,6 @@ export function createHandheldScreenPasses(
     return list.update(order);
   };
   const chain = new ScreenPassChain(passes());
-  // 디퍼드 렌더링 시험 (2026-12-14 사용자 요청, docs/lib/deferred.md): 주소에 `?deferred`가 있으면 켠다. 기본은 포워드 그대로다.
-  const deferredWanted = deferredRequested(search);
-  let deferred: DeferredRenderer | null = null;
-  let deferredChecked = false;
   // 편집기에서 순서를 바꾸면 체인을 새 순서로 (빠진 모듈은 `update`가 지운다).
   const stop = HOME_TUNING.onChange(() => chain.setPasses(passes()), 'post', 'chain');
 
@@ -128,19 +122,10 @@ export function createHandheldScreenPasses(
       chain.renderScale = TUNED.post.renderScale;
       chain.upscaleSharpness = TUNED.post.sharpness;
       const target = chain.begin(renderer);
-      if (deferredWanted && !deferredChecked) {
-        deferredChecked = true;
-        if (DeferredRenderer.supported(renderer)) deferred = new DeferredRenderer(deferredLighting());
-        else console.warn('[deferred] 이 기기는 반정밀 실수 판에 그릴 수 없어 포워드로 그립니다');
-      }
       // 프로파일러 구간 (docs/lib/profiler.md "구간 시간"): 끄면 그 일을 건너뛰어 화면에 앞 그림이 남는다.
       profiler.time('scene', () => {
-        if (deferred) {
-          deferred.render(renderer, mainScene, camera, target);
-        } else {
-          renderer.setRenderTarget(target);
-          renderer.render(mainScene, camera);
-        }
+        renderer.setRenderTarget(target);
+        renderer.render(mainScene, camera);
       });
       if (titleMask && list.get('titleCard')?.enabled) {
         profiler.time('mask', () => {
@@ -156,17 +141,8 @@ export function createHandheldScreenPasses(
     dispose() {
       stop();
       titleMask?.dispose();
-      deferred?.dispose();
       chain.dispose();
       list.dispose();
     },
   };
-}
-
-/** 주소의 `?deferred`(값이 없거나 `0`·`off`가 아닌 값)면 디퍼드로 그린다 */
-export function deferredRequested(search: string): boolean {
-  const params = new URLSearchParams(search);
-  if (!params.has('deferred')) return false;
-  const value = params.get('deferred')?.toLowerCase() ?? '';
-  return value !== '0' && value !== 'off' && value !== 'false';
 }

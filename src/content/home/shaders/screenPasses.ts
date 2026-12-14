@@ -18,7 +18,7 @@ export interface HandheldNodeScreenPasses {
 
 /**
  * GLSL판과 같은 기본 순서(SSAO → 창 틈새 빛줄기 → 제목 카드 → 레트로 열화 → 필름 룩)·튜닝(`post.chain`)·초점 구간 계산을 쓰고,
- * 디퍼드 시험은 옮기지 않는다 (지운다, 단계 8e). 블룸·렌즈 플레어도 같은 이름으로 목록에 있으면 만들 수 있다.
+ * 블룸·렌즈 플레어도 같은 이름으로 목록에 있으면 만들 수 있다.
  */
 export function createHandheldNodeScreenPasses(
   table: Object3D,

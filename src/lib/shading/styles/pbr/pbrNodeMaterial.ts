@@ -45,7 +45,7 @@ import {
 } from 'three/tsl';
 import type { Material } from 'three';
 import { CubeRenderTarget, FrontSide, MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu';
-import { acesFilm, agxFilm, srgbToLinear } from '../../node/color';
+import { acesFilm, agxFilm, linearToSrgb, srgbToLinear } from '../../node/color';
 import { pbrAmbient, pbrAmbientLit, pbrDirect, pbrSheen, pbrSheenAmbient } from '../../node/pbr';
 import { surfaceBump, surfacePattern } from '../../node/surface';
 import { floatNode, vec3Node } from '../../node/uniforms';
@@ -301,7 +301,9 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
     }
     const mapped = select(tone.x.greaterThan(0.5), agxFilm(color.mul(tone.y), tone.z), acesFilm(color));
     // 렌더러가 sRGB로 바꾸므로 톤 매핑한 선형 값을 그대로 낸다.
-    return vec4(mapped, alpha);
+    // 반투명은 예외: GLSL판은 sRGB로 바꾼 미리 곱한 색을 sRGB 값 위에 더해(반사가 크게 보인다) 유리 테두리·반사가 또렷하다.
+    // 선형 프레임 버퍼에서 이를 비슷하게 맞추려고 sRGB로 바꾼 값을 선형 값처럼 낸다 (유리잔 테두리가 사라지지 않게).
+    return vec4(opacity < 1 ? linearToSrgb(mapped) : mapped, alpha);
 
     function hemisphere(n: V3, v: V3, base: V3, metallic: F, roughness: F, sky: F): V3 {
       const ground = groundColor.mul(mix(float(1), sky, 0.5));

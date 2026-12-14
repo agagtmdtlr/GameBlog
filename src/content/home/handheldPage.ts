@@ -150,7 +150,7 @@ export interface HandheldHandle {
  * 메인 페이지의 휴대용 게임기 보기: three.js로 만든 게임기 3D 모델(`handheld/graphics/`)을 책상 위에 비스듬히 눕혀 두고,
  * 그 액정에 콘텐츠 미리 보기를 띄운다. 미리 보기는 액정 해상도(160 × 144)로 줄여 어두운 픽셀과 빈 픽셀로만 그린다.
  * 십자 버튼·B·화면 밀기·휠·화살표 키로 콘텐츠를 넘기고, 화면·A·START·Enter로 그 콘텐츠로 간다.
- * 3D 모델 코드는 이 보기를 열 때 따로 내려받고, 실행 틀이 만든 렌더러(`webgl`, 주소에 `?webgpu`면 `webgpu`)로 그린다.
+ * 3D 모델 코드는 이 보기를 열 때 따로 내려받고, 실행 틀이 만든 렌더러(기본은 `webgpu`, 주소에 `?webgl`이면 `webgl`)로 그린다.
  * `webgl`이 없으면(WebGL2를 못 씀) 액정 그림만 평면으로 보여 준다.
  */
 export function showHandheld(root: HTMLElement, webgl: Graphics['webgl'] | Graphics['webgpu']): HandheldHandle {
@@ -537,7 +537,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl'] | Graph
     .then(async ({ createHandheldView }) => {
       if (disposed) return;
       if (!webgl) throw new Error('WebGL2를 쓸 수 없습니다');
-      // WebGPU 렌더러(`?webgpu`, 단계 8c-2)면 재질·셰이더를 TSL판으로 짓도록 먼저 고른다 (모듈을 내려받는 동안 기다린다)
+      // WebGPU 렌더러(기본, 단계 8c-2·8e)면 재질·셰이더를 TSL판으로 짓도록 먼저 고른다 (모듈을 내려받는 동안 기다린다)
       if ('isWebGPURenderer' in webgl) {
         const { usePbrBackend } = await import('./handheld/graphics/pbr');
         await usePbrBackend('webgpu');

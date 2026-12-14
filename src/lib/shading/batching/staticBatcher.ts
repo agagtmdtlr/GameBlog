@@ -10,7 +10,7 @@ import {
   Vector3,
 } from 'three';
 import { BatchPlanner, type BatchCandidate, type BatchPlannerOptions } from './batchPlanner';
-import { isPbrMaterial } from '../deferred/deferred';
+import { isPbrMaterial } from '../styles/pbr/pbrMaterial';
 
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION } from './bakedLocal';
 export { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION };
