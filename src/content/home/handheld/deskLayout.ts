@@ -43,7 +43,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   mouse: deskKind({
     label: '볼 마우스',
-    help: '옛 키보드 오른쪽 곁의 80년대 볼 마우스. 버튼 둘을 누르면 눌린다',
+    help: '옛 키보드 오른쪽 곁의 80년대 볼 마우스. 버튼 둘을 누르면 눌리고, 잡아 끌면 정한 범위 안에서 움직인다',
     materials: [{ key: 'mouseBody', label: '몸체·버튼' }],
   }),
   discs: deskKind({

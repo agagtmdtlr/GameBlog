@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HIDE_DELAY_MS, SHOW_DELAY_MS, SHOW_FOR_MS, createHintTiming, hintFor, placeHint, type HintTarget } from './hoverHint';
+import { HIDE_DELAY_MS, SHOW_DELAY_MS, SHOW_FOR_MS, createHintTiming, hintFor, placeHint, sameTarget, type HintTarget } from './hoverHint';
 import type { HandheldControl } from './graphics/handheldModel';
 
 const CONTROLS: HandheldControl[] = ['left', 'right', 'up', 'down', 'a', 'b', 'select', 'start', 'screen'];
@@ -32,12 +32,19 @@ describe('hintFor', () => {
     expect(hintFor(speaker, true).text).toContain('stop');
   });
 
+  it('마우스 버튼은 누르기와 끌기를, 몸체는 끌기를 알린다', () => {
+    expect(hintFor({ kind: 'mouse', button: true }, false)).toEqual({ text: 'click the mouse button', sub: 'or drag to move it' });
+    expect(hintFor({ kind: 'mouse', button: false }, false).text).toContain('drag');
+    expect(sameTarget({ kind: 'mouse', button: true }, { kind: 'mouse', button: false })).toBe(false);
+  });
+
   it('글은 영어 소문자다', () => {
     const all: HintTarget[] = [
       ...CONTROLS.map((control): HintTarget => ({ kind: 'handheld', control })),
       ...CONTROLS.map((control): HintTarget => ({ kind: 'monitor', control, side: true })),
       { kind: 'key' },
-      { kind: 'mouse' },
+      { kind: 'mouse', button: true },
+      { kind: 'mouse', button: false },
       { kind: 'robot' },
       { kind: 'speaker' },
     ];
