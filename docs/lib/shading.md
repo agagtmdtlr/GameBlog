@@ -111,6 +111,24 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 
 `toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체 들판이 쓴다).
 
+## TSL판 (WebGPU 길)
+
+백엔드 `'webgpu'` 콘텐츠가 쓰는 같은 스타일의 노드 재질이다 ([plans/webgpu.md](../plans/webgpu.md), 결정 W1~W3). 창구는 `node.ts`이고 `index.ts`와 따로 둔다: `three/webgpu`를 가져오므로 WebGL 콘텐츠 번들에 들지 않게 한다. 옵션 타입과 기본값은 GLSL판 것을 함께 쓴다.
+
+| 자리 | 하는 일 |
+|---|---|
+| `node.ts` | TSL판 공개 창구 |
+| `node/uniforms.ts` | `floatNode`·`vec2Node`·`vec3Node`: 옵션 값을 uniform 노드로. 공유 uniform은 `onRenderUpdate`로 그리기마다 읽는다 |
+| `node/color.ts`, `node/toon.ts` | GLSL 조각 `color`·`toon`과 같은 식의 `Fn` |
+| `styles/toon/toonNodeMaterial.ts` | `createToonNodeMaterial` (`fragmentNode`) |
+| `styles/outline/outlineNodeMaterial.ts` | `createOutlineNodeMaterial` (`vertexNode`·`fragmentNode`) |
+
+- **색:** 렌더러 출력이 sRGB로 바꾸므로(W2) sRGB 값으로 계산하는 툰·외곽선은 마지막에 `srgbToLinear`로 내고, 렌더러는 톤 매핑을 끈다(`NoToneMapping`). 그러면 GLSL판과 같은 값이 화면에 나온다.
+- **인스턴싱:** three.js가 `positionLocal`·법선에 인스턴스 행렬을 곱해 둔다. 툰은 `builder.object.instanceColor`가 있으면 그 색을 `color` 대신 쓴다 (노드 재질 기본 동작처럼 곱하지 않는다).
+- **법선:** 툰은 `normalWorldGeometry`(뒷면에서 뒤집지 않음, GLSL판과 같음)를 쓴다.
+- **확인:** 같은 장면을 GLSL판(`WebGLRenderer`)과 TSL판(`WebGPURenderer`, WebGPU와 WebGL2 대체 둘 다)으로 그려 픽셀을 비교했다. 차이는 채널당 1 이하 (2026-12-14, 헤드리스 Chromium SwiftShader).
+- PBR·표면 무늬·해진 느낌·묶기의 TSL판은 아직 없다 (계획 단계 3b).
+
 ## 새 스타일·조각 더하기
 
 1. `styles/<이름>/`에 `<이름>.vert`, `<이름>.frag`를 둔다. `ShaderMaterial` 규약(`#version` 없음, `out vec4 fragColor` 직접 선언)을 따르고 공용 조각은 `#include <shading/...>`로 쓴다. 인스턴싱을 받으려면 `instancing` 조각을 쓴다.
