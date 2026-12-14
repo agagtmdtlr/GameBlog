@@ -9,7 +9,7 @@ import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials
 import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
-import { ROOM } from './windowLight';
+import { ROOM, renderWindowMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { CEILING_LIGHT_AREA } from './ceilingLight';
 import { createHandheldScreenPasses } from './screenPasses';
@@ -209,7 +209,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       dust.update(reduceMotion ? 0 : now / 1000, focus);
     });
     // 커튼·창밖: 창으로 든 바람에 천천히 흔들린다. 움직임 줄이기면 바람 없이 늘어진 채로 둔다.
-    // 안에서 branch·cloth·drape·winlight 구간을 따로 잰다 (`deskRoom.ts`·`deskCurtain.ts`·`windowLight.ts`)
+    // 안에서 branch·cloth·drape 구간을 따로 잰다 (`deskRoom.ts`·`deskCurtain.ts`). 그늘 그림은 아래 `winlight`에서 다시 그린다
     if (!reduceMotion) deskScene.room.update(now / 1000);
     if (!reduceMotion) moving = true;
     profiler.time('batch', () => {
@@ -222,6 +222,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       active = moving && !paused;
       return;
     }
+    // 창빛 가림 그림: 커튼·잎 그늘이 바뀌었으면 장면(웹캠 화면 포함)을 그리기 전에 GPU에서 다시 그린다 (초당 12번까지, `windowLight.ts`)
+    profiler.time('winlight', () => renderWindowMask(renderer, now / 1000));
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     // 웹캠 화면: 1초에 몇 장만 렌즈 자리에서 방을 그리고, 그린 장마다 옆 모니터 화면을 다시 그린다.
     profiler.time('webcam', () => {
