@@ -45,7 +45,7 @@
 - 프로파일러는 `info.render`(그리기 호출·삼각형·선·점, 인스턴스·정점 수 없음)를 프레임마다 지우고 읽고, GPU 시간은 `resolveTimestampsAsync`로 잰다. 풀이가 비동기라 몇 프레임을 묶어 나눈다. GPU 대기·WebGL 호출 시간은 없다.
 - 장치를 잃으면(`onDeviceLost`) 실패 안내를 띄운다. 셰이더(노드) 오류는 three.js가 콘솔에 찍는다.
 - `Graphics.webgpu`가 렌더러이고 `webgl`은 `null`이다. 층의 `prepare`는 `ThreeRenderer`(둘 중 하나)를 받는다. `__content.gl`은 `null`이다.
-- 스크린 패스는 아직 없다: `setScreenPasses`에 모듈을 넘기면 예외다 (계획 단계 6). 실행 틀은 렌더러를 한 번만 만들므로 백엔드가 다른 콘텐츠로 `load`하면 경고만 찍는다.
+- 스크린 패스: `setScreenPasses`는 백엔드에 맞는 모듈만 받는다(WebGPU는 `NodeScreenPass`, [screenPass.md](../lib/screenPass.md) "WebGPU판"; 맞지 않으면 예외). 체인은 `Renderer.create`가 만든다. 실행 틀은 렌더러를 한 번만 만들므로 백엔드가 다른 콘텐츠로 `load`하면 경고만 찍는다.
 
 **그리기 순서 (`Renderer.render`)**
 

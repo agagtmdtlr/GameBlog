@@ -60,7 +60,7 @@ export class App {
       showNotice('WebGL2를 사용할 수 없습니다', '최신 브라우저에서 하드웨어 가속을 켠 뒤 다시 접속해 주세요.');
       return null;
     }
-    app = new App(canvas, three ? new Renderer(three) : new NoGraphics(canvas));
+    app = new App(canvas, three ? await Renderer.create(three) : new NoGraphics(canvas));
     app.load(definition);
     return app;
   }

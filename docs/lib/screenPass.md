@@ -99,6 +99,17 @@ chain.end(renderer, camera);
 6. 쓰는 콘텐츠의 `tuning.ts`에 페이지(`files`에 셰이더 경로)를 넣고 `passChainParam`의 `options`에 더하고 `tuning.json`을 고친다. 콘텐츠가 먹이는 모듈이면 그 콘텐츠의 만드는 함수에 더한다.
 7. 브라우저에서 콘솔과 화면을 보고 이 문서의 "모듈" 표를 고친다.
 
+## WebGPU판
+
+WebGPU 백엔드(`graphics: { backend: 'webgpu' }`, [plans/webgpu.md](../plans/webgpu.md) 단계 6)는 같은 모듈 성질·순서 규칙·`post.chain` 튜닝을 TSL로 다시 만든 `NodeScreenPass`를 쓴다. 진입점은 `post/node.ts`(`three/webgpu`를 받으므로 `post/index.ts`와 따로), 코드는 `post/node/`.
+
+- **체인:** `NodeScreenPassChain`(`begin`·`end`, 내부 해상도 `renderScale`, 키우기, 입구 변환)은 WebGL판 `ScreenPassChain`과 같은 모양이다. 차례는 같은 `planChain`이 정하고(늘 `hdr: true`), 엔진 `setScreenPasses`가 백엔드에 맞는 쪽으로 보낸다 (모듈의 `tsl: true` 표지로 맞는지 본다).
+- **색은 늘 선형:** 메인 패스도 사이 타깃도 Half-float 선형이고 캔버스로 낼 때 렌더러가 sRGB로 바꾼다. 그래서 `inputSrgb`·`outputSrgb`·8비트 대체가 없다. 모듈 안에서 화면 출력값이 필요한 곳(레트로 디더링)은 `linearToSrgb`로 바꿔 읽고 `srgbToLinear`로 되돌려 낸다.
+- **display 모듈:** WebGPU 렌더러는 화면 전체를 선형으로 모아 한 번에 sRGB로 바꾸므로 캔버스 위에 직접 혼합하면 선형 값에 섞여 비네트·주사선이 약해진다. 그래서 display 모듈도 앞 결과를 입력으로 읽어 sRGB 값 위에 미리 곱한 혼합을 식에서 직접 하고 `srgbToLinear`로 낸다. display만 켜져도 장면은 메인 타깃에 그린다.
+- **좌표:** `post/node/quad.ts`의 `vUv`·`fragCoord`·`quad.read(uv)`가 GLSL판과 같은 왼쪽 아래 원점이다. WebGPU 화면·텍스처는 왼쪽 위 원점이라 한 번 뒤집어 식을 `.frag`에서 그대로 옮긴다. 캔버스·이미지 텍스처(제목 그림)는 WebGL처럼 읽고 렌더 타깃(입력·가림 그림)만 위에서 읽는다.
+- **모듈:** `NodePassQuad`(`QuadMesh` + `MeshBasicNodeMaterial`)에 `material.fragmentNode`를 채운다. 만든 것: 렌즈 왜곡, 젖은 렌즈, 레트로 열화, 제목 카드, 필름 룩 (6a). 블룸·렌즈 플레어·피사계 심도·빛줄기·SSAO는 6b.
+- **확인:** 헤드리스 Chromium(SwiftShader)에서 같은 입력 그림을 GLSL 체인과 TSL 체인(WebGPU, WebGL2 대체)에 넣어 비교했다. 단발 모듈은 평균 차이 0.5/255 안쪽이고 차이는 샘플 위치 가장자리뿐이다 (복사+필름 룩은 최대 1).
+
 ## 함정·한계
 
 - 모듈 안에서 따로 만드는 `RawShaderMaterial`은 머리에 `PASS_PRECISION`(`precision highp float; precision highp sampler2D;`)을 붙인다. GLSL ES 3.00 조각 셰이더의 샘플러 기본 정밀도가 lowp라, 빼면 모바일 GPU에서 깊이가 계단이 되어 가로 줄무늬가 생긴다.
