@@ -10,6 +10,7 @@ import { previewFileUrl } from './previewMedia';
 import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
 import { createClickSounds } from './clickSounds';
+import { createFanWind } from './fanWind';
 import { createLofiMusic } from './music';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
@@ -176,6 +177,8 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   stage.append(a11y);
   // 책상 위 키보드 키·마우스·게임기·모니터 버튼의 효과음 (2026-12-13 사용자 요청, `clickSounds.ts`)
   const clickSounds = createClickSounds();
+  // 책상 밑 선풍기가 도는 동안의 바람 소리 (2026-12-14 사용자 요청, `fanWind.ts`). 선풍기는 켜진 채 열고, 첫 누르기·키 입력에 바람이 인다.
+  const fanWind = createFanWind();
 
   // PC 화면 전용 (2026-12-12 사용자 결정): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 화면은 둘레를 어둡게 둔다.
   const frameBox = document.createElement('div');
@@ -533,6 +536,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         onDeskClick: (kind, down) => {
           if (!booting && !suspended) clickSounds.play(kind, down);
         },
+        onFan: (on) => fanWind.set(on),
       });
       view.lcdChanged();
       showMusic();
@@ -563,6 +567,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     if (suspended) return;
     suspended = true;
     music.setCovered(true);
+    fanWind.setCovered(true);
     view?.setPaused(true);
     window.clearInterval(videoTimer);
     videoTimer = 0;
@@ -577,6 +582,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     if (!suspended) return;
     suspended = false;
     music.setCovered(false);
+    fanWind.setCovered(false);
     playVideo();
     if (booting) {
       // 첫 로딩 중: 덮개가 다 가린 동안은 멈춘 채, 신호가 잡히는 중이면 다시 그린다.
@@ -605,6 +611,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     pauseVideos();
     music.dispose();
     clickSounds.dispose();
+    fanWind.dispose();
   };
 
   const update = (now: number) => {

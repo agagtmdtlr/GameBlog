@@ -1043,6 +1043,9 @@ describe('책상 밑 바닥 선풍기', () => {
     expect(fanSpeedStep(0, false, 1 / 30)).toBe(0);
     // 시간이 안 지나면 그대로다 (한 프레임에 여러 번 불려도 같다)
     expect(fanSpeedStep(0.7, true, 0)).toBeCloseTo(0.7, 10);
+    // 바람 소리가 부푸는 날개 수는 실제 날개 수다
+    const { FAN_SPIN } = await import('./fanSpin');
+    expect(FAN_SPIN.blades).toBe(FAN.blades.count);
   });
 });
 
@@ -1708,6 +1711,76 @@ describe('왼쪽 모니터 로파이 반복 그림', () => {
     }
     // 장마다 떨어진다 (같은 장이 두 번 이어지지 않는다)
     expect(dropPositions(1)).not.toEqual(first);
+  });
+
+  it('포인터: 책상 마우스를 끈 범위 테두리가 화면 가장자리에 닿고, 놓인 자리는 가운데다', async () => {
+    const { MOUSE, slideToScreen } = await import('./graphics/deskMouse');
+    const { left, right, front, back } = MOUSE.slide;
+    expect(slideToScreen(0, 0)).toEqual([0, 0]);
+    expect(slideToScreen(-left, 0)[0]).toBeCloseTo(-1, 6);
+    expect(slideToScreen(right, 0)[0]).toBeCloseTo(1, 6);
+    // 앞(손바닥 쪽)으로 당기면 포인터가 내려가고, 뒤로 밀면 올라간다
+    expect(slideToScreen(0, -front)[1]).toBeCloseTo(-1, 6);
+    expect(slideToScreen(0, back)[1]).toBeCloseTo(1, 6);
+    // 범위 밖으로 끌어도 −1~1 안이고, 대각선 테두리는 화면 모서리다
+    for (let a = 0; a < Math.PI * 2; a += 0.1) {
+      const [u, v] = slideToScreen(Math.cos(a) * 9, Math.sin(a) * 9);
+      expect(Math.max(Math.abs(u), Math.abs(v))).toBeCloseTo(1, 6);
+    }
+    const [u, v] = slideToScreen(-left * 5, back * 5);
+    expect(u).toBeCloseTo(-1, 6);
+    expect(v).toBeCloseTo(1, 6);
+  });
+
+  it('머그: 포인터로 집어 옮기고, 공중에서 놓으면 중력으로 떨어져 창턱이나 방 바닥에 내려앉는다', async () => {
+    const { LOFI, LOFI_PLAY, createLofiPlay, mugLanding } = await import('./graphics/lofiLoop');
+    const { sill } = LOFI.window;
+    const play = createLofiPlay();
+    expect(play.mug.y).toBe(sill);
+    // 머그 밖에서 누르면 집지 않는다
+    expect(play.press(true)).toBe(false);
+    play.press(false);
+    // 머그 몸통 가운데를 집어 위로 들어 올린다
+    play.point(play.mug.x + 4, play.mug.y - 4);
+    expect(play.press(true)).toBe(true);
+    expect(play.held).toBe(true);
+    play.point(play.pointer.x - 20, play.pointer.y - 40);
+    expect(play.mug.y).toBeCloseTo(sill - 40, 6);
+    // 창턱 위 공중에서 놓으면 창턱까지 떨어진다
+    play.press(false);
+    expect(play.falling).toBe(true);
+    let t = 0;
+    let lowest = 0;
+    while (play.falling && t < 5) {
+      play.step(1 / 60);
+      lowest = Math.max(lowest, play.mug.y);
+      t += 1 / 60;
+    }
+    expect(play.falling).toBe(false);
+    expect(play.mug.y).toBe(sill);
+    expect(lowest).toBeLessThanOrEqual(sill);
+    // 창턱 아래로 끌어 놓으면 방 바닥까지 떨어진다 (움직임 줄이기면 바로)
+    play.point(play.mug.x + 4, play.mug.y - 4);
+    play.press(true);
+    play.point(play.pointer.x, sill + 12);
+    expect(mugLanding(play.mug.x, play.mug.y)).toBe(LOFI_PLAY.floor);
+    play.press(false);
+    expect(play.step(0.016, true)).toBe(true);
+    expect(play.mug.y).toBe(LOFI_PLAY.floor);
+    expect(play.falling).toBe(false);
+    // 바닥에 놓인 머그는 다시 집을 수 있고, 끄는 동안 화면 밖으로 나가지 않는다
+    play.point(play.mug.x + 4, play.mug.y - 4);
+    expect(play.press(true)).toBe(true);
+    play.point(-50, -50);
+    const [width] = LOFI.size;
+    expect(play.mug.x).toBeGreaterThanOrEqual(0);
+    expect(play.mug.y).toBeGreaterThan(LOFI_PLAY.mug.height);
+    play.point(500, 500);
+    expect(play.mug.x + LOFI_PLAY.mug.reach).toBeLessThanOrEqual(width);
+    expect(play.mug.y).toBeLessThanOrEqual(LOFI_PLAY.floor);
+    // 방 바닥은 캔버스 안, 창턱 아래다
+    expect(LOFI_PLAY.floor).toBeGreaterThan(sill + 9);
+    expect(LOFI_PLAY.floor).toBeLessThan(LOFI.size[1]);
   });
 });
 
