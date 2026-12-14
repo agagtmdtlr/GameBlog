@@ -1732,6 +1732,25 @@ describe('왼쪽 모니터 로파이 반복 그림', () => {
     expect(v).toBeCloseTo(1, 6);
   });
 
+  it('포인터: 실제 포인터를 화면에 올린 자리에서 책상 마우스 자리로 되돌려도 같은 화면 자리다', async () => {
+    const { MOUSE, clampSlide, screenToSlide, slideToScreen } = await import('./graphics/deskMouse');
+    expect(screenToSlide(0, 0)).toEqual([0, 0]);
+    expect(screenToSlide(-1, 0)[0]).toBeCloseTo(-MOUSE.slide.left, 6);
+    expect(screenToSlide(0, 1)[1]).toBeCloseTo(MOUSE.slide.back, 6);
+    for (let u = -1; u <= 1.0001; u += 0.25) {
+      for (let v = -1; v <= 1.0001; v += 0.25) {
+        const [x, y] = screenToSlide(u, v);
+        // 범위 안이다
+        const [cx, cy] = clampSlide(x, y);
+        expect(cx).toBeCloseTo(x, 6);
+        expect(cy).toBeCloseTo(y, 6);
+        const [bu, bv] = slideToScreen(x, y);
+        expect(bu).toBeCloseTo(u, 6);
+        expect(bv).toBeCloseTo(v, 6);
+      }
+    }
+  });
+
   it('머그: 포인터로 집어 옮기고, 공중에서 놓으면 중력으로 떨어져 창턱이나 방 바닥에 내려앉는다', async () => {
     const { LOFI, LOFI_PLAY, createLofiPlay, mugLanding } = await import('./graphics/lofiLoop');
     const { sill } = LOFI.window;

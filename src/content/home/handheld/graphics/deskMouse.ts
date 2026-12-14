@@ -147,6 +147,22 @@ export function slideToScreen(x: number, y: number): [number, number] {
   return [Math.max(-1, Math.min(1, u * k)), Math.max(-1, Math.min(1, v * k))];
 }
 
+/**
+ * `slideToScreen`을 거꾸로: 왼쪽 모니터 포인터 자리(−1~1 네모)에 맞는 끌어 옮긴 자리 (2026-12-14 사용자 요청: 실제 포인터를 화면에 올리면
+ * 화면 속 포인터가 따라온다. 책상 마우스도 그 자리로 옮겨 다음에 끌 때 포인터가 튀지 않는다). 네모를 원으로 줄인 뒤 사분면 반지름을 곱한다
+ */
+export function screenToSlide(u: number, v: number): [number, number] {
+  const cu = Math.max(-1, Math.min(1, u));
+  const cv = Math.max(-1, Math.min(1, v));
+  const big = Math.max(Math.abs(cu), Math.abs(cv));
+  if (big < 1e-9) return [0, 0];
+  const k = big / Math.hypot(cu, cv);
+  const { left, right, front, back } = MOUSE.slide;
+  const du = cu * k;
+  const dv = cv * k;
+  return [du * (du < 0 ? left : right), dv * (dv < 0 ? front : back)];
+}
+
 /** 길이 자리 y에서의 반너비: 손바닥 쪽이 조금 넓고 쥐는 자리에서 허리가 들어간다 */
 export function halfWidthAt(y: number): number {
   const { taper, pinch, waist, spread } = MOUSE.grip;
@@ -569,6 +585,8 @@ export interface DeskMouse {
   drag(ray: Ray): boolean;
   /** 놓기: 지금 자리에 그대로 둔다 */
   drop(): void;
+  /** 끌어 옮긴 자리를 바로 정한다 (범위 안으로 자른다). 자리가 바뀌었으면 true */
+  place(x: number, y: number): boolean;
   /** 놓인 자리에서 끌어 옮긴 거리 (마우스 제 좌표 x, y) */
   readonly slide: Readonly<Vector2>;
   /** 버튼 움직임을 한 프레임 나아간다. 아직 움직이는 중이면 true */
@@ -641,6 +659,16 @@ export function createDeskMouse(): DeskMouse {
   const hit = new Vector3();
   let grabbing = false;
 
+  /** 몸을 끌어 옮긴 자리 (범위 안으로 자른다)로 옮기고 선을 다시 만든다. 자리가 바뀌었으면 true */
+  const moveTo = (tx: number, ty: number): boolean => {
+    const [x, y] = clampSlide(tx, ty);
+    if (Math.abs(x - slide.x) < 1e-6 && Math.abs(y - slide.y) < 1e-6) return false;
+    slide.set(x, y);
+    body.position.set(x, y, 0);
+    reshapeCable(x, y);
+    return true;
+  };
+
   const held = new Set<Mesh>();
   const { travel, downSpeed, upSpeed } = MOUSE.press;
   /** 끝까지 누른 각 (앞 끝이 `travel`만큼 내려가게, 앞이 +y라 음수) */
@@ -667,12 +695,10 @@ export function createDeskMouse(): DeskMouse {
       group.updateWorldMatrix(true, false);
       localRay.copy(ray).applyMatrix4(toLocal.copy(group.matrixWorld).invert());
       if (!localRay.intersectPlane(plane, hit)) return false;
-      const [x, y] = clampSlide(grabSlide.x + hit.x - grabAt.x, grabSlide.y + hit.y - grabAt.y);
-      if (x === slide.x && y === slide.y) return false;
-      slide.set(x, y);
-      body.position.set(x, y, 0);
-      reshapeCable(x, y);
-      return true;
+      return moveTo(grabSlide.x + hit.x - grabAt.x, grabSlide.y + hit.y - grabAt.y);
+    },
+    place(x, y) {
+      return moveTo(x, y);
     },
     drop() {
       grabbing = false;
