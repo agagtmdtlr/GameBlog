@@ -1,4 +1,5 @@
-import { ScreenPassList, standalonePassFactories, type ScreenPass } from '../../../lib/shading/post';
+import { ScreenPassList } from '../../../lib/shading/post';
+import { standaloneNodePassFactories, type NodeScreenPass } from '../../../lib/shading/post/node';
 import { MEADOW_PASS_OPTIONS, MEADOW_TUNING, TUNED } from '../tuning';
 
 /**
@@ -7,18 +8,18 @@ import { MEADOW_PASS_OPTIONS, MEADOW_TUNING, TUNED } from '../tuning';
  * HUD는 이 뒤에 `CamcorderLayer`(overlay)가 덮는다. 모듈은 `Graphics.setScreenPasses`로 엔진에 맡기므로 엔진이 지운다.
  */
 export class MeadowScreenPasses {
-  private readonly list = new ScreenPassList(standalonePassFactories(TUNED), false);
+  private readonly list = new ScreenPassList<NodeScreenPass>(standaloneNodePassFactories(TUNED), false);
   private stop: (() => void) | null = null;
 
   /** 지금 순서의 모듈. 체인에 없는 모듈의 튜닝 페이지는 꺼짐으로 둔다. */
-  passes(): ScreenPass[] {
+  passes(): NodeScreenPass[] {
     const chain = TUNED.post.chain;
     for (const name of MEADOW_PASS_OPTIONS) MEADOW_TUNING.setActive(name, chain.includes(name));
     return this.list.update(chain);
   }
 
   /** 순서 값이 바뀔 때마다 새 모듈 배열로 부른다 (편집기). */
-  watch(onChange: (passes: ScreenPass[]) => void): void {
+  watch(onChange: (passes: NodeScreenPass[]) => void): void {
     this.stop?.();
     this.stop = MEADOW_TUNING.onChange(() => onChange(this.passes()), 'post', 'chain');
   }

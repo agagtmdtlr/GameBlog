@@ -1,23 +1,6 @@
-import {
-  BufferGeometry,
-  CanvasTexture,
-  CustomBlending,
-  Float32BufferAttribute,
-  GLSL3,
-  LinearFilter,
-  Mesh,
-  NoColorSpace,
-  OneFactor,
-  OneMinusSrcAlphaFactor,
-  RawShaderMaterial,
-  Sphere,
-  Vector2,
-  Vector4,
-  ZeroFactor,
-  type WebGLRenderer,
-} from 'three';
-import camcorderVert from '../shaders/camcorder.vert?raw';
-import camcorderFrag from '../shaders/camcorder.frag?raw';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, LinearFilter, Mesh, NoColorSpace, Sphere, Vector2, Vector4 } from 'three';
+import type { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
+import { createCamcorderMaterial, createCamcorderUniforms, TEXT_SLOTS } from '../shaders/camcorder';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn, type HudText } from '../objects/camcorder';
@@ -33,14 +16,16 @@ const ATLAS_SLOTS: Record<HudText, readonly [number, number, number, number]> = 
 };
 /** 셰이더의 글자 칸 순서 */
 const TEXT_ORDER: readonly HudText[] = ['timecode', 'rec', 'raw', 'hd', '4k'];
+if (TEXT_ORDER.length !== TEXT_SLOTS) throw new Error('캠코더 글자 칸 수가 셰이더와 다르다');
 
 /**
  * 캠코더 HUD 층. 화면을 덮는 삼각형 하나를 마지막에 그려, 스크린 패스(렌즈 왜곡·젖은 렌즈·필름 룩)를 다 거친 화면 위에
- * 뷰파인더 HUD를 덧입힌다 (`shaders/camcorder.frag`). 장면을 다시 읽지 않고 혼합만 쓰므로 렌더 타깃이 없다.
+ * 뷰파인더 HUD를 덧입힌다 (`shaders/camcorder.ts`). 장면을 다시 읽지 않고 혼합만 쓰므로 렌더 타깃이 없다.
  * 글자(녹화 시간, REC, 4K·HD·RAW)는 캔버스 아틀라스에 써 두고, 녹화 시간이 바뀔 때(초마다)만 다시 쓴다.
  */
 export class CamcorderLayer implements RenderLayer {
-  readonly object: Mesh<BufferGeometry, RawShaderMaterial>;
+  readonly object: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
+  private readonly u = createCamcorderUniforms();
   /** 스크린 패스 뒤에 화면에 바로 그려 HUD가 휘지 않고 그레인이 끼지 않는다. */
   readonly overlay = true;
   private readonly canvas = document.createElement('canvas');
@@ -73,38 +58,10 @@ export class CamcorderLayer implements RenderLayer {
       const [x, y, w, h] = ATLAS_SLOTS[name];
       return new Vector4(x / aw, 1 - (y + h) / ah, (x + w) / aw, 1 - y / ah);
     });
-    this.object = new Mesh(
-      geometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: camcorderVert,
-        fragmentShader: camcorderFrag,
-        uniforms: {
-          uResolution: { value: new Vector2(1, 1) },
-          uUnit: { value: 1 },
-          uTime: { value: 0 },
-          uRecOn: { value: 1 },
-          uExposure: { value: 0 },
-          uAtlas: { value: this.atlas },
-          uTextScreen: { value: TEXT_ORDER.map(() => new Vector4()) },
-          uTextAtlas: { value: atlasRects },
-          uMargin: { value: CAMCORDER.margin },
-          uExposureKick: { value: CAMCORDER.exposureKick },
-        },
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-        // 미리 곱한 색으로 덮는다: 결과 = 층 색 + 장면 × (1 - 층 알파). 캔버스 알파는 그대로 둔다.
-        blending: CustomBlending,
-        blendSrc: OneFactor,
-        blendDst: OneMinusSrcAlphaFactor,
-        blendSrcAlpha: ZeroFactor,
-        blendDstAlpha: OneFactor,
-      }),
-    );
+    this.object = new Mesh(geometry, createCamcorderMaterial(this.u, this.atlas, atlasRects));
     this.object.frustumCulled = false;
     // 화면 크기는 그리는 순간 렌더러에서 읽는다.
-    this.object.onBeforeRender = (renderer: WebGLRenderer) => this.fitScreen(renderer);
+    this.object.onBeforeRender = (renderer: unknown) => this.fitScreen(renderer as WebGPURenderer);
   }
 
   /**
@@ -118,27 +75,27 @@ export class CamcorderLayer implements RenderLayer {
   }
 
   update(_view: { camera: CameraView; environment: Environment }): void {
-    const u = this.object.material.uniforms;
+    const u = this.u;
     const timecode = formatTimecode(this.recordTime);
     if (timecode !== this.timecode) this.drawTimecode(timecode);
-    u.uTime.value = this.recordTime;
-    u.uRecOn.value = recDotOn(this.recordTime) ? 1 : 0;
-    u.uExposure.value = this.exposure;
+    u.time.value = this.recordTime;
+    u.recOn.value = recDotOn(this.recordTime) ? 1 : 0;
+    u.exposure.value = this.exposure;
     // 튜닝 값(`tuning.ts`의 camcorder)은 편집기에서 바꾸면 다음 프레임에 보인다.
-    u.uMargin.value = CAMCORDER.margin;
-    u.uExposureKick.value = CAMCORDER.exposureKick;
+    u.margin.value = CAMCORDER.margin;
+    u.exposureKick.value = CAMCORDER.exposureKick;
   }
 
-  private fitScreen(renderer: WebGLRenderer): void {
+  private fitScreen(renderer: WebGPURenderer): void {
     renderer.getDrawingBufferSize(this.size);
-    const u = this.object.material.uniforms;
+    const u = this.u;
     const unit = hudUnit(this.size.x, this.size.y);
-    u.uResolution.value.copy(this.size);
-    u.uUnit.value = unit;
+    u.resolution.value.copy(this.size);
+    u.unit.value = unit;
     const rects = hudTextRects(this.size.x / unit, this.size.y / unit);
     TEXT_ORDER.forEach((name, i) => {
       const [x, y, w, h] = rects[name];
-      (u.uTextScreen.value as Vector4[])[i].set(x * unit, y * unit, w * unit, h * unit);
+      u.textScreen[i].value.set(x * unit, y * unit, w * unit, h * unit);
     });
   }
 

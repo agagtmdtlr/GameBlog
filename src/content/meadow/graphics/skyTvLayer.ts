@@ -1,35 +1,29 @@
 import {
-  AdditiveBlending,
   BufferAttribute,
-  DoubleSide,
   DynamicDrawUsage,
-  GLSL3,
   Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
-  NormalBlending,
-  RawShaderMaterial,
   Sphere,
   Vector2,
-  Vector3,
   type BufferGeometry,
-  type WebGLRenderer,
 } from 'three';
+import type { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import skyTvVert from '../shaders/skyTv.vert?raw';
-import skyTvFrag from '../shaders/skyTv.frag?raw';
-import { resolveShading } from '../../../lib/shading';
-import skyTvGlowVert from '../shaders/skyTvGlow.vert?raw';
-import skyTvGlowFrag from '../shaders/skyTvGlow.frag?raw';
-import tvSignalGlsl from '../shaders/tvSignal.glsl?raw';
-import skyTvStringVert from '../shaders/skyTvString.vert?raw';
-import skyTvStringFrag from '../shaders/skyTvString.frag?raw';
+import { MeadowFrame } from '../shaders/frame';
+import {
+  CABINET_CENTER_Y,
+  createSkyTvGlowMaterial,
+  createSkyTvMaterial,
+  createSkyTvStringMaterial,
+  createSkyTvUniforms,
+} from '../shaders/skyTv';
 import type { Vec3 } from '../../../lib/math/math';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { createTvPartGeometries } from '../../../lib/tv/tvGraphics';
-import { TV_CABINET_BOTTOM, TV_SHAPE, tvScreenDepths } from '../../../lib/tv/tvShape';
+import { TV_SHAPE } from '../../../lib/tv/tvShape';
 import { growScale, type SkyTv } from '../objects/skyTvs';
 import { TUNED } from '../tuning';
 
@@ -44,18 +38,6 @@ const tuned = TUNED.skyTv;
 /** 부품 번호(`aPart`)마다의 색. 3(화면)은 공용 모양의 화면 색이다. */
 const partColors = (): Vec3[] => [tuned.bodyColor as Vec3, tuned.trimColor as Vec3, tuned.darkColor as Vec3, TV_SHAPE.screenColor];
 const INITIAL_CAPACITY = 512;
-/** 몸통 가운데의 높이. 지오메트리를 이만큼 내려 몸통 가운데가 원점에 오게 한다. */
-const CABINET_CENTER_Y = (TV_CABINET_BOTTOM + 0.5) / 2;
-
-const glslNumber = (n: number): string => n.toFixed(5);
-/** 화면 유리 가운데(내린 뒤의 텔레비전 좌표)와 반 폭·반 높이. 셰이더 앞에 붙인다. */
-const SCREEN_GLSL = (() => {
-  const { x, y, width, height } = TV_SHAPE.screen;
-  const center = [x, y - CABINET_CENTER_Y, tvScreenDepths().glass].map(glslNumber).join(', ');
-  return `const vec3 SCREEN_CENTER = vec3(${center});
-const vec2 SCREEN_HALF = vec2(${glslNumber(width / 2)}, ${glslNumber(height / 2)});
-`;
-})();
 /**
  * 텔레비전을 매단 줄 (2026-11-29 사용자 요청). 몸통 윗면 가운데에서 하늘로 `length`만큼 곧게 올라간다.
  * 가장 높은 텔레비전(땅 위 58)도 줄 끝이 안개 너머 하늘로 사라지도록 길다. `width`는 월드 굵기이고,
@@ -64,10 +46,6 @@ const vec2 SCREEN_HALF = vec2(${glslNumber(width / 2)}, ${glslNumber(height / 2)
  */
 const STRING = { segments: 24 };
 const stringTuned = TUNED.skyTvString;
-/** 줄을 묶는 자리 (내린 뒤의 텔레비전 좌표): 몸통 윗면 가운데 */
-const STRING_GLSL = `const vec3 STRING_ATTACH = vec3(0.0, ${glslNumber(0.5 - CABINET_CENTER_Y)}, 0.0);
-`;
-
 /** 줄 띠 지오메트리. x는 폭 방향 -1~1, y는 묶인 곳 0 ~ 하늘 끝 1. 가까운 아래쪽을 촘촘히 나눈다. */
 function stringGeometry(): InstancedBufferGeometry {
   const { segments } = STRING;
@@ -85,11 +63,9 @@ function stringGeometry(): InstancedBufferGeometry {
   return geometry;
 }
 
-/** 정점 셰이더 앞에 붙이는 공용 식 (화면 자리, 회전, 둥실거림, 방송 빛) */
-const VERTEX_PRELUDE = SCREEN_GLSL + tvSignalGlsl;
-
 /** 인스턴스 속성 이름과 한 텔레비전당 성분 수 */
-const ATTRIBUTES = { iPosition: 3, iRotation: 4, iScale: 1, iTint: 1, iPhase: 1 } as const;
+/** `iParams`는 (크기, 몸통 색 몫, 위상). WebGPU는 한 그리기에 꼭짓점 버퍼 8개까지라 작은 속성은 묶는다. */
+const ATTRIBUTES = { iPosition: 3, iRotation: 4, iParams: 3 } as const;
 type AttributeName = keyof typeof ATTRIBUTES;
 
 /** 부품 하나에 색(`color`)과 부품 번호(`aPart`)를 칠한다. */
@@ -123,10 +99,12 @@ function tvGeometry(): BufferGeometry {
  */
 export class SkyTvLayer implements RenderLayer {
   readonly object = new Group();
-  private readonly tvMesh: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
-  private readonly glowMesh: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
-  private readonly stringMesh: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  private readonly tvMesh: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
+  private readonly glowMesh: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
+  private readonly stringMesh: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
   private readonly bufferSize = new Vector2();
+  private readonly frame = new MeadowFrame();
+  private readonly u = createSkyTvUniforms();
   private fovY = 1;
   private tvs: readonly SkyTv[] = [];
   private time = 0;
@@ -141,28 +119,7 @@ export class SkyTvLayer implements RenderLayer {
     for (const name of ['position', 'normal', 'color', 'aPart']) geometry.setAttribute(name, source.getAttribute(name));
     geometry.instanceCount = 0;
 
-    const material = new RawShaderMaterial({
-      glslVersion: GLSL3,
-      vertexShader: VERTEX_PRELUDE + skyTvVert,
-      // 조각 셰이더는 기본 float 정밀도가 없으므로 상수를 정밀도 선언 뒤에 붙인다.
-      fragmentShader: resolveShading(
-        skyTvFrag.replace('precision highp float;', `precision highp float;
-${SCREEN_GLSL}`),
-      ),
-      uniforms: {
-        uCameraPos: { value: new Vector3() },
-        uLightDir: { value: new Vector3() },
-        uLightColor: { value: new Vector3() },
-        uSkyColor: { value: new Vector3() },
-        uGroundColor: { value: new Vector3() },
-        uTime: { value: 0 },
-        uSaturation: { value: tuned.saturation },
-        uScreenGlow: { value: tuned.screenGlow },
-        uSpill: { value: tuned.spill },
-        uFogColor: { value: new Vector3() },
-        uFogRange: { value: new Vector2() },
-      },
-    });
+    const material = createSkyTvMaterial(this.frame, this.u);
     this.tvMesh = new Mesh(geometry, material);
     this.tvMesh.frustumCulled = false;
 
@@ -172,55 +129,14 @@ ${SCREEN_GLSL}`),
     glowGeometry.instanceCount = 0;
     // 2성분 `position`으로는 경계 구를 계산할 수 없으므로(NaN) 미리 둔다. 컬링은 끄므로 값은 쓰이지 않는다.
     glowGeometry.boundingSphere = new Sphere();
-    this.glowMesh = new Mesh(
-      glowGeometry,
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: VERTEX_PRELUDE + skyTvGlowVert,
-        fragmentShader: skyTvGlowFrag,
-        uniforms: {
-          uCameraPos: material.uniforms.uCameraPos,
-          uTime: material.uniforms.uTime,
-          uFogRange: material.uniforms.uFogRange,
-          uGlow: { value: TUNED.skyTvGlow.glow },
-        },
-        side: DoubleSide,
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-      }),
-    );
+    this.glowMesh = new Mesh(glowGeometry, createSkyTvGlowMaterial(this.frame, this.u));
     this.glowMesh.frustumCulled = false;
-    this.stringMesh = new Mesh(
-      stringGeometry(),
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: VERTEX_PRELUDE + STRING_GLSL + skyTvStringVert,
-        fragmentShader: resolveShading(skyTvStringFrag),
-        uniforms: {
-          uCameraPos: material.uniforms.uCameraPos,
-          uTime: material.uniforms.uTime,
-          uLightColor: material.uniforms.uLightColor,
-          uSkyColor: material.uniforms.uSkyColor,
-          uFogColor: material.uniforms.uFogColor,
-          uFogRange: material.uniforms.uFogRange,
-          uAlbedo: { value: new Vector3(...stringTuned.color) },
-          uLength: { value: stringTuned.length },
-          uWidth: { value: stringTuned.width },
-          uMinPixels: { value: stringTuned.minPixels },
-          uPixelSize: { value: 0.001 },
-        },
-        side: DoubleSide,
-        transparent: true,
-        depthWrite: false,
-        blending: NormalBlending,
-      }),
-    );
+    this.stringMesh = new Mesh(stringGeometry(), createSkyTvStringMaterial(this.frame, this.u));
     this.stringMesh.frustumCulled = false;
     // 한 픽셀의 크기는 그리는 순간 렌더러의 그리기 버퍼 높이로 정한다.
-    this.stringMesh.onBeforeRender = (renderer: WebGLRenderer) => {
-      renderer.getDrawingBufferSize(this.bufferSize);
-      this.stringMesh.material.uniforms.uPixelSize.value = (2 * Math.tan(this.fovY / 2)) / Math.max(1, this.bufferSize.y);
+    this.stringMesh.onBeforeRender = (renderer: unknown) => {
+      (renderer as WebGPURenderer).getDrawingBufferSize(this.bufferSize);
+      this.u.pixelSize.value = (2 * Math.tan(this.fovY / 2)) / Math.max(1, this.bufferSize.y);
     };
     this.object.add(this.tvMesh, this.stringMesh, this.glowMesh);
     this.ensureCapacity(INITIAL_CAPACITY);
@@ -233,16 +149,9 @@ ${SCREEN_GLSL}`),
   }
 
   update({ camera, environment }: { camera: CameraView; environment: Environment }): void {
-    const u = this.tvMesh.material.uniforms;
     this.fovY = camera.fovY;
-    u.uCameraPos.value.fromArray(camera.position);
-    u.uLightDir.value.fromArray(environment.lightDirection);
-    u.uLightColor.value.fromArray(environment.lightColor);
-    u.uSkyColor.value.fromArray(environment.skyColor);
-    u.uGroundColor.value.fromArray(environment.groundColor);
-    u.uTime.value = this.time;
-    u.uFogColor.value.fromArray(environment.background);
-    u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
+    this.frame.update(camera, environment);
+    this.u.time.value = this.time;
     this.applyTuning();
 
     const tvs = this.tvs;
@@ -250,15 +159,13 @@ ${SCREEN_GLSL}`),
     const a = this.attributes;
     const position = a.iPosition.array as Float32Array;
     const rotation = a.iRotation.array as Float32Array;
-    const size = a.iScale.array as Float32Array;
-    const tint = a.iTint.array as Float32Array;
-    const phase = a.iPhase.array as Float32Array;
+    const params = a.iParams.array as Float32Array;
     tvs.forEach((tv, i) => {
       position.set(tv.position, i * 3);
       rotation.set(tv.rotation, i * 4);
-      size[i] = tv.size * growScale(this.time - tv.spawnedAt);
-      tint[i] = tv.tint;
-      phase[i] = tv.phase;
+      params[i * 3] = tv.size * growScale(this.time - tv.spawnedAt);
+      params[i * 3 + 1] = tv.tint;
+      params[i * 3 + 2] = tv.phase;
     });
     for (const attribute of Object.values(a)) {
       attribute.clearUpdateRanges();
@@ -280,16 +187,15 @@ ${SCREEN_GLSL}`),
 
   /** 튜닝 값을 uniform과 부품 정점 색으로 옮긴다 (편집기에서 바꾸면 다음 프레임에 보인다). */
   private applyTuning(): void {
-    const u = this.tvMesh.material.uniforms;
-    u.uSaturation.value = tuned.saturation;
-    u.uScreenGlow.value = tuned.screenGlow;
-    u.uSpill.value = tuned.spill;
-    this.glowMesh.material.uniforms.uGlow.value = TUNED.skyTvGlow.glow;
-    const s = this.stringMesh.material.uniforms;
-    s.uAlbedo.value.fromArray(stringTuned.color);
-    s.uLength.value = stringTuned.length;
-    s.uWidth.value = stringTuned.width;
-    s.uMinPixels.value = stringTuned.minPixels;
+    const u = this.u;
+    u.saturation.value = tuned.saturation;
+    u.screenGlow.value = tuned.screenGlow;
+    u.spill.value = tuned.spill;
+    u.glow.value = TUNED.skyTvGlow.glow;
+    u.stringColor.value.fromArray(stringTuned.color);
+    u.stringLength.value = stringTuned.length;
+    u.stringWidth.value = stringTuned.width;
+    u.stringMinPixels.value = stringTuned.minPixels;
     const colors = partColors();
     const key = colors.flat().join(',');
     if (key === this.painted) return;

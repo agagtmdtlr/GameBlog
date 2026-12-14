@@ -4,7 +4,7 @@
 
 - **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
-- **상태:** 단계 1·2·3a·3b·4·5 끝남 (4·5는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 6a·6b 끝남. 7a(구체 들판) 끝남, 다음은 7b(초원). 3c는 단계 8 전.
+- **상태:** 단계 1·2·3a·3b·4·5 끝남 (4·5는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 6a·6b 끝남. 7a(구체 들판)·7b(초원) 끝남. 다음은 단계 8 (3c 먼저).
 - **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
 
 ## 요청 (2026-12-14)
@@ -61,7 +61,7 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
    - **6b (끝남):** 블룸·렌즈 플레어·피사계 심도·빛줄기·SSAO (여러 패스, 깊이 읽기).
 7. **구체 들판, 초원** (콘텐츠 셰이더 약 20개). 콘텐츠 GLSL은 옮길 때 지운다 (W3).
    - **7a (끝남):** 구체 들판·홀로그램 들판. 임포스터 구(`depthNode`로 깊이 쓰기)·도형·개체별 재질·홀로 재질을 `content/spheres/shaders/*.ts`로. `surfacePattern`(3c의 일부)을 `lib/shading/node/surface.ts`에 더함. 홀로 후처리는 TSL판 체인 모듈. 클라우드 확인: 실제 WebGPU가 WebGL2 대체와 같고(평균 0.05/255) 대체가 main(GLSL)과 같다.
-   - **7b:** 초원.
+   - **7b (끝남):** 초원: 땅·잔디·거인·하늘 텔레비전(본체·줄·번짐)·비·번개·캠코더 HUD를 `content/meadow/shaders/*.ts`로, 후처리는 TSL판 체인 모듈. 실제 WebGPU가 WebGL2 대체와 같고(평균 0.002/255, 모든 층) 대체가 main과 같다. 한 그리기에 꼭짓점 버퍼 8개 한도가 하늘 텔레비전에서 걸려 속성을 묶었다.
 8. **메인 페이지와 배치 앱:** 메인 페이지(직접 그리기 길 `ContentInstance.draw`) 전체. 편집기 픽셀 고르기(`lib/editable/graphics/pixelPicker.ts`, GLSL 재질과 동기 `readRenderTargetPixels`)도 이때 TSL·비동기로 옮긴다 (쓰는 곳이 메인 페이지와 배치 앱뿐이다). `?webgpu` 거울 실험(`webgpuMirror.ts`)은 지운다.
 9. **WebGL 길 지우기:** GLSL 파일·`resolveShading`·GLSL 검사, `WebGLRenderer` 만들기, WebGL 전용 규칙과 함정을 지우고 문서를 정리한다. 이 계획서를 지우고 남길 결정을 [engine/rendering.md](../engine/rendering.md)로 옮긴다.
 

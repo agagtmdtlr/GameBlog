@@ -21,9 +21,11 @@
 | `index.ts` | 층 등록(땅 → 거인 → 텔레비전 → 잔디 → 번개 → 비 → 캠코더 HUD), 스크린 패스, 걷기. 하늘은 배경색뿐 |
 | `world.ts` | `MeadowWorld`: 플레이어 물리, 바람, 분지 막기, 너울 시각, 번개, 거인, 텔레비전 스폰, 번개를 섞은 조명(`MEADOW_ENVIRONMENT`) |
 | `objects/meadowTerrain.ts` | `MEADOW`: 언덕(`waves`), 너울(`swells`), 분지 가장자리(`rim`), 갈 수 있는 반지름(`bound`) |
-| `graphics/terrainGlsl.ts` | `MEADOW`로 GLSL 높이 함수를 만든다 (CPU와 같은 식) |
-| `graphics/groundLayer.ts`, `grassLayer.ts`, `shaders/grass.*` | 땅 격자 / 잔디 격자 `GRASS_RINGS` / 잎 휘기·돌풍·꽃·색칠 |
-| `objects/skyTvs.ts`, `shaders/skyTv.*`, `tvSignal.glsl` | `SKY_TVS`(칸, 층, 확률, 크기, 스폰 반경, 시드) / 광택·화면 무늬·방송 빛 |
+| `shaders/terrain.ts` | `MeadowTerrain`: `MEADOW`로 TSL 높이·너울·점 함수를 만든다 (CPU와 같은 식). 너울 시각·세기는 uniform |
+| `graphics/groundLayer.ts`, `grassLayer.ts`, `shaders/ground.ts`, `grass.ts` | 땅 격자 / 잔디 격자 `GRASS_RINGS` / 잎 휘기·돌풍·꽃·색칠 |
+| `objects/skyTvs.ts`, `shaders/skyTv.ts` | `SKY_TVS`(칸, 층, 확률, 크기, 스폰 반경, 시드) / 광택·화면 무늬·방송 빛 |
+| `shaders/frame.ts`, `toon.ts` | 층들이 함께 쓰는 카메라·빛·안개 uniform(`MeadowFrame`, 톤 매핑·안개 섞기)과 툰 단계 |
+| `shaders/giant.ts`, `rain.ts`, `lightning.ts`, `camcorder.ts` | 거인 / 비 / 번개 줄기·구름 번쩍임 / 캠코더 HUD |
 | `objects/lightning.ts`, `giants.ts`, `rain.ts`, `wind.ts`, `camcorder.ts` | `LIGHTNING`(거리, 구름 높이, 모양), `GIANTS`(수, 고리, 비키는 거리, 걸음), `RAIN`, `WIND`, HUD 도형 |
 | `firstPersonCamera.ts` | `FIRST_PERSON`: 눈 높이, 시야각, 감도 |
 | `meadow.test.ts` | 땅·월드·바람·텔레비전·번개·거인 |
@@ -34,8 +36,8 @@
 
 - **땅:** 반지름 4000 구의 꼭대기(중심 `(0, -4000, 0)`)라 행성과 같은 땅 물리를 쓴다. 높이 = 사인 언덕 6개 + 분지 가장자리(95~175) + 흐르는 너울 셋. 땅이 움직이므로 카메라를 따라가는 땅 격자 층이 그린다.
 - **너울:** 땅과 잔디 뿌리는 같은 식과 같은 시각(`uSwellTime`)으로 움직이고, 플레이어는 `MeadowGround`로 탄다. 텔레비전·번개·거인은 너울 없는 높이를 기준으로 한다.
-- **잔디:** 버퍼 없이 격자 셋을 인스턴스로 그리고, 정점 셰이더가 `gl_InstanceID` → 월드 칸 → 해시로 잎을 만든다. 격자를 칸 단위로 옮겨 잎이 제자리에 있다. 먼 잎은 땅 색으로 녹는다.
-- **안개:** `Environment.fog`(near·far)로 화면 출력값을 배경색에 섞는다 (층 셰이더의 `uFogRange`).
+- **잔디:** 버퍼 없이 격자 셋을 인스턴스로 그리고, 정점 셰이더가 `instanceIndex` → 월드 칸 → 해시로 잎을 만든다. 격자를 칸 단위로 옮겨 잎이 제자리에 있다. 먼 잎은 땅 색으로 녹는다.
+- **안개:** `Environment.fog`(near·far)로 화면 출력값을 배경색에 섞는다 (`MeadowFrame.fogRange`).
 - **하늘 텔레비전:** 하늘을 수평 칸 × 층 셋으로 나눠 플레이어 둘레 칸에만 칸 해시로 스폰하고 멀어지면 없앤다 (같은 칸은 늘 같은 텔레비전). 스폰 반경이 안개 끝보다 멀어 생기고 사라지는 것이 안 보인다.
 - **번개:** 번쩍이는 동안 `MeadowWorld.environment`가 직사광·앰비언트·하늘색을 밝히고 빛 방향을 번개 쪽으로 기울인다.
 - **거인:** 캡슐 마디 인스턴스. 안개를 일부만 받아 실루엣으로 남고, 플레이어가 가까우면 비켜 간다.
@@ -54,7 +56,8 @@
 ## 함정
 
 - 큰 구에서 빼기는 float32 자릿수를 잃는다. `meadowPoint`는 `-Rq / (1 + s)`로 풀고 셰이더도 같은 식을 쓴다.
-- 너울 세기(`ground.swellStrength`)는 셰이더 원문에 들어가 바꾸면 다시 불러와야 땅 그림이 맞는다.
+- 이 콘텐츠는 `graphics: { backend: 'webgpu' }`다. 색은 셰이더가 톤 매핑·sRGB 안개 섞기까지 해 `srgbToLinear`로 내고(W2), 렌더러는 sRGB 변환만 한다. 비·번개 줄기·화면 번짐·줄·HUD처럼 반투명·가산으로 섞는 층은 선형 프레임 버퍼에서 섞여 GLSL 길보다 조금 밝게(비는 더 또렷하게) 보인다. 튜닝(`rain.opacity` 등)으로 맞춘다.
+- WebGPU는 그리기 하나에 꼭짓점 버퍼 8개까지다. 하늘 텔레비전은 인스턴스 속성을 `iParams`(크기, 색 몫, 위상) 하나로 묶었다. 속성을 더하기 전에 수를 센다.
 - three.js는 `position` 속성 개수로 정점 수를 정한다. 비·텔레비전 빛 번짐의 사각형 모서리 속성은 `position`이어야 하고, 2성분이라 경계 구를 미리 둔다.
 
 ## 한계
