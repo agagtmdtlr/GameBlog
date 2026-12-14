@@ -9,7 +9,7 @@ import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials
 import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
-import { ROOM, renderWindowMask } from './windowLight';
+import { ROOM, renderWindowMask, windowMaskPending } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { CEILING_LIGHT_AREA } from './ceilingLight';
 import { createHandheldScreenPasses } from './screenPasses';
@@ -110,6 +110,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const mouse = deskScene.prop('mouse');
   const earphones = deskScene.prop('earphones');
   const monitor = deskScene.prop('monitor');
+  // 끌어 여닫는 미닫이 창 (2026-12-14 사용자 요청, `deskWindow.ts`)
+  const deskWindow = deskScene.room.window;
   // 옆 모니터 (2026-12-11 사용자 요청: 왼쪽 옆에 하나 더). 배치 파일의 `monitor2`이고, 없으면 한 대만 그린다.
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
@@ -201,6 +203,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (keyboard.update(dt)) moving = true;
       if (mouse.update(dt)) moving = true;
       for (const each of speakers) if (each.update(dt)) moving = true;
+      if (deskWindow.update(dt)) moving = true;
       // 편집기 자유 카메라가 있으면 구도 대신 그 자리로 그린다. 아니면 지금 구도에 손에 든 카메라 흔들림을 더한다.
       if (editorPose) applyEditorPose(editorPose);
       else if (!reduceMotion) holdCamera(now / 1000, dt);
@@ -224,6 +227,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     }
     // 창빛 가림 그림: 커튼·잎 그늘이 바뀌었으면 장면(웹캠 화면 포함)을 그리기 전에 GPU에서 다시 그린다 (초당 12번까지, `windowLight.ts`)
     profiler.time('winlight', () => renderWindowMask(renderer, now / 1000));
+    // 창을 여닫은 뒤 가림 그림이 아직 따라오지 않았으면 (초당 12번 제한) 다음 프레임도 그린다 (움직임 줄이기일 때)
+    if (windowMaskPending()) moving = true;
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
     // 웹캠 화면: 1초에 몇 장만 렌즈 자리에서 방을 그리고, 그린 장마다 옆 모니터 화면을 다시 그린다.
     profiler.time('webcam', () => {
@@ -502,9 +507,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     | { kind: 'key'; mesh: Mesh }
     | { kind: 'mouse'; mesh: Mesh }
     | { kind: 'speaker' }
-    | { kind: 'robot' };
+    | { kind: 'robot' }
+    | { kind: 'window' };
   const speakerMeshes = new Set<object>(speakers.flatMap((each) => each.pickables));
-  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons, ...speakerMeshes, ...(robot?.meshes ?? [])];
+  const pickables: object[] = [...model.pickables, ...keyboard.keys, ...mouse.buttons, ...speakerMeshes, ...(robot?.meshes ?? []), deskWindow.handle];
   /** 모니터 메시 → 그 모니터 */
   const monitorMeshes = new Map<object, typeof monitor>();
   for (const each of monitors)
@@ -525,6 +531,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (mouseButtons.has(hit.object)) return { kind: 'mouse', mesh: hit.object as Mesh };
     if (speakerMeshes.has(hit.object)) return { kind: 'speaker' };
     if (robotMeshes.has(hit.object)) return { kind: 'robot' };
+    if (hit.object === deskWindow.handle) return { kind: 'window' };
     const hitMonitor = monitorMeshes.get(hit.object);
     if (hitMonitor) {
       const pressed = hitMonitor.controlAt(hit);
@@ -534,8 +541,37 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     return control ? { kind: 'handheld', control } : null;
   };
 
-  let down: { id: number; target: Target; x: number; y: number } | null = null;
+  /**
+   * 창 끌기 (2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다): 누른 순간 앞 짝이 닫힘·끝까지 열림일 때의 자리를 화면에 옮겨
+   * 그 사이를 미는 방향(`ax`·`ay`, px)으로 삼는다. 포인터가 그 방향으로 간 몫만큼 열린 몫이 바뀐다 (카메라가 어디서 보든 손을 따라간다).
+   */
+  type WindowDrag = { open: number; ax: number; ay: number; length2: number; moved: boolean };
+  const screenPoint = new Vector3();
+  const windowDrag = (): WindowDrag => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const [a, b] = deskWindow.track.map((local) => {
+      screenPoint.copy(local);
+      deskWindow.group.localToWorld(screenPoint).project(camera);
+      return [(screenPoint.x * 0.5 + 0.5) * rect.width, (0.5 - screenPoint.y * 0.5) * rect.height] as const;
+    });
+    let ax = b[0] - a[0];
+    let ay = b[1] - a[1];
+    // 화면에서 거의 겹쳐 보이면 가로로 밀어 여닫는다 (틀 너비 절반 = 끝까지)
+    if (ax * ax + ay * ay < 400) {
+      ax = -rect.width / 2;
+      ay = 0;
+    }
+    return { open: deskWindow.open, ax, ay, length2: ax * ax + ay * ay, moved: false };
+  };
+  /** 창을 끌기 시작했다고 보는 거리 (px): 넘으면 말풍선을 숨긴다 */
+  const WINDOW_DRAG_START = 6;
+
+  let down: { id: number; target: Target; x: number; y: number; drag: WindowDrag | null } | null = null;
   const release = () => {
+    if (down?.target.kind === 'window') {
+      deskWindow.release();
+      renderer.domElement.style.cursor = '';
+    }
     if (down && (down.target.kind === 'key' || down.target.kind === 'mouse')) options.onDeskClick(down.target.kind, false);
     if (down?.target.kind === 'handheld' && down.target.control !== 'screen') options.onDeskClick('button', false);
     if (down?.target.kind === 'monitor' && down.target.control !== 'screen') options.onDeskClick('monitor', false);
@@ -549,6 +585,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const hint = createHoverHint(container);
   const hintTarget = (target: Target | null): HintTarget | null => {
     if (!target || editorPose || paused) return null;
+    if (target.kind === 'window') return { kind: 'window', open: deskWindow.open > 0.5 };
     return target.kind === 'key' || target.kind === 'mouse' ? { kind: target.kind } : target;
   };
   /** 틀 좌표의 포인터 자리 */
@@ -566,8 +603,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (event.pointerType !== 'mouse' && tapped) {
       const at = inFrame(event);
       hint.tap(tapped, at.x, at.y);
-    } else if (target.kind !== 'key' && target.kind !== 'mouse' && target.kind !== 'speaker' && target.kind !== 'robot' && target.control === 'screen') hint.hide();
-    down = { id: event.pointerId, target, x: event.clientX, y: event.clientY };
+    } else if (target.kind === 'window') hint.hide();
+    else if (target.kind !== 'key' && target.kind !== 'mouse' && target.kind !== 'speaker' && target.kind !== 'robot' && target.control === 'screen') hint.hide();
+    down = { id: event.pointerId, target, x: event.clientX, y: event.clientY, drag: target.kind === 'window' ? windowDrag() : null };
+    if (target.kind === 'window') renderer.domElement.style.cursor = 'grabbing';
     try {
       renderer.domElement.setPointerCapture(event.pointerId);
     } catch {
@@ -580,6 +619,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     else if (target.kind === 'robot') {
       robot?.blink();
       options.onRobot();
+    } else if (target.kind === 'window') {
+      // 누르기만 해서는 움직이지 않는다 (끌어야 여닫힌다)
     }
     else if (target.kind === 'monitor') {
       if (target.control !== 'screen') {
@@ -597,7 +638,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (!down || event.pointerId !== down.id) return;
     const { target, x, y } = down;
     release();
-    if (target.kind === 'key' || target.kind === 'mouse' || target.kind === 'speaker' || target.kind === 'robot' || target.control !== 'screen') return;
+    if (target.kind === 'key' || target.kind === 'mouse' || target.kind === 'speaker' || target.kind === 'robot' || target.kind === 'window' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
     else {
@@ -617,11 +658,26 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     hoverEvent = null;
     if (!event || down) return;
     const target = pick(event);
-    renderer.domElement.style.cursor = target ? 'pointer' : '';
+    renderer.domElement.style.cursor = target ? (target.kind === 'window' ? 'grab' : 'pointer') : '';
     const at = inFrame(event);
     hint.hover(hintTarget(target), at.x, at.y);
   };
+  /** 창을 끄는 중이면 포인터가 미는 방향으로 간 몫만큼 열린 몫을 바꾼다 */
+  const dragWindow = (event: PointerEvent, drag: WindowDrag, from: { x: number; y: number }) => {
+    const dx = event.clientX - from.x;
+    const dy = event.clientY - from.y;
+    if (!drag.moved && dx * dx + dy * dy > WINDOW_DRAG_START * WINDOW_DRAG_START) {
+      drag.moved = true;
+      hint.hide();
+    }
+    deskWindow.drag(drag.open + (dx * drag.ax + dy * drag.ay) / drag.length2);
+    invalidate();
+  };
   const onPointerMove = (event: PointerEvent) => {
+    if (down?.drag && event.pointerId === down.id) {
+      dragWindow(event, down.drag, down);
+      return;
+    }
     if (down || !event.isPrimary) return;
     // 터치·펜은 올려 둘 수 없다 (누를 때 `tap`으로 보인다)
     if (event.pointerType !== 'mouse') return;
@@ -638,6 +694,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
+  // 터치로 창을 끄는 동안 브라우저가 화면을 밀거나 확대하지 않게 한다 (그러면 포인터가 취소된다)
+  const onTouchMove = (event: TouchEvent) => {
+    if (down?.drag) event.preventDefault();
+  };
+  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
 
   const flashTimers = new Set<number>();
 

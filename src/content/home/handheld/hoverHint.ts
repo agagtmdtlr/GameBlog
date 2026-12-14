@@ -13,7 +13,9 @@ export type HintTarget =
   | { readonly kind: 'key' }
   | { readonly kind: 'mouse' }
   | { readonly kind: 'speaker' }
-  | { readonly kind: 'robot' };
+  | { readonly kind: 'robot' }
+  /** 미닫이 창 (끌어 여닫는다). `open`: 반 넘게 열려 있는지 */
+  | { readonly kind: 'window'; readonly open: boolean };
 
 export interface Hint {
   /** 큰 줄: 누르면 일어나는 일 */
@@ -43,6 +45,8 @@ export function hintFor(target: HintTarget, musicOn: boolean): Hint {
       return musicOn ? { text: 'click to stop the music' } : { text: 'click to play some lofi' };
     case 'robot':
       return { text: 'click to wake the robot' };
+    case 'window':
+      return { text: target.open ? 'drag to close the window' : 'drag to open the window' };
     // 키보드·마우스는 눌리는 모양만 있고 하는 일은 없다
     case 'key':
       return { text: 'click to press a key' };
@@ -114,6 +118,7 @@ export const sameTarget = (a: HintTarget | null, b: HintTarget | null): boolean 
   if (a.kind !== b.kind) return false;
   if (a.kind === 'monitor' && b.kind === 'monitor') return a.control === b.control && a.side === b.side;
   if (a.kind === 'handheld' && b.kind === 'handheld') return a.control === b.control;
+  if (a.kind === 'window' && b.kind === 'window') return a.open === b.open;
   return true;
 };
 
