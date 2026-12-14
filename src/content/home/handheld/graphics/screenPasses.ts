@@ -11,7 +11,7 @@ import {
   writeSrgbToTargets,
   type DepthOfFieldPass,
 } from '../../../../lib/shading/post';
-import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED, withoutRetro } from '../tuning';
+import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED, withoutPost, withoutRetro } from '../tuning';
 import { DUSK } from './duskRoom';
 import { deferredLighting } from './materials';
 import type { TitleMask } from './titleMask';
@@ -74,11 +74,12 @@ export function createHandheldScreenPasses(
     true,
   );
   // 레트로 열화 + 필름 룩 (2026-12-13 사용자 요청): 기본 체인 끝에 둔다. 주소에 `?retro=off`면 뺀다.
+  // 주소에 `?post=off`면 제목 카드만 남기고 후처리를 모두 뺀다 (2026-12-14 사용자 요청: 성능 비교).
   const search = typeof location === 'undefined' ? '' : location.search;
   // 움직임 줄이기면 그레인·떨림·트래킹 띠·줄 흔들림을 멈춘다 (시각 0, 트래킹 띠는 화면 밖).
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const passes = () => {
-    const order = withoutRetro(TUNED.post.chain, search);
+    const order = withoutPost(withoutRetro(TUNED.post.chain, search), search);
     for (const name of HOME_PASS_OPTIONS) HOME_TUNING.setActive(name, order.includes(name));
     return list.update(order);
   };
