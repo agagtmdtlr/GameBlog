@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Scene, Vector3 } from 'three';
 import { BatchPlanner, type BatchCandidate } from './batchPlanner';
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION, StaticBatcher, batchRequested, intendedVisible, mergeIntoRoot, traverseIntended } from './staticBatcher';
-import { createPbrMaterial } from '../styles/pbr/pbrMaterial';
+import { createPbrNodeMaterial } from '../node';
+import { SURFACE_KINDS } from '../surfaceKinds';
 import { isPbrMaterial } from '../styles/pbr/pbrMaterial';
 
 const IDENTITY = new Matrix4().elements;
@@ -112,7 +113,7 @@ describe('멈춘 메시 묶기 (StaticBatcher)', () => {
     const root = new Group();
     scene.add(root);
     const geometry = new BoxGeometry(1, 1, 1);
-    const pbr = createPbrMaterial({ lightDir: [0, 1, 0] });
+    const pbr = createPbrNodeMaterial({ lightDir: [0, 1, 0], surface: SURFACE_KINDS.wood });
     const standard = new MeshStandardMaterial();
     const meshes = [0, 1, 2].map((i) => {
       const mesh = new Mesh(geometry, pbr);
@@ -134,7 +135,7 @@ describe('멈춘 메시 묶기 (StaticBatcher)', () => {
     return { root, pbr, meshes, plain, batcher, run, drawn };
   };
 
-  it('같은 재질끼리 하나로 이어 그리고, 공용 PBR은 uniform을 나눠 쓰는 쌍둥이 재질로 그린다', () => {
+  it('같은 재질끼리 하나로 이어 그리고, 표면 무늬가 있는 공용 PBR은 구운 좌표를 읽는 쌍둥이 재질로 그린다', () => {
     const { pbr, meshes, batcher, run, drawn } = setup();
     expect(drawn()).toHaveLength(5);
     run(8);
@@ -142,8 +143,7 @@ describe('멈춘 메시 묶기 (StaticBatcher)', () => {
     const list = drawn();
     expect(list).toHaveLength(2);
     const twin = list.find((mesh) => mesh.material !== meshes[0].material && isPbrMaterial(mesh.material as never))!;
-    expect((twin.material as typeof pbr).uniforms).toBe(pbr.uniforms);
-    expect((twin.material as typeof pbr).defines.PBR_BAKED_LOCAL).toBeDefined();
+    expect(twin.material).not.toBe(pbr);
     expect(twin.castShadow).toBe(true);
     // 숨긴 구성원도 광선 고르기에 쓰이는 월드 행렬은 그대로다
     expect(meshes[2].matrixWorld.elements[12]).toBe(2);

@@ -1,5 +1,3 @@
-import type { Camera, DepthTexture, Texture, Vector2, WebGLRenderer, WebGLRenderTarget } from 'three';
-
 /**
  * 모듈 종류.
  * - `linear`: 앞 모듈의 결과(또는 메인 패스)를 읽어 선형 RGB로 계산하고 다음 타깃(마지막이면 캔버스)에 쓴다.
@@ -7,56 +5,26 @@ import type { Camera, DepthTexture, Texture, Vector2, WebGLRenderer, WebGLRender
  */
 export type PassKind = 'linear' | 'display';
 
-/** 모듈이 프레임마다 받는 공통 정보 */
-export interface PassContext {
-  readonly renderer: WebGLRenderer;
-  /** 이 모듈이 그리는 픽셀 크기. 내부 해상도(`ScreenPassChain.renderScale`)를 쓰면 깊이를 읽는 앞 모듈들은 그리기 버퍼보다 작다 */
-  readonly size: Vector2;
-  /** 메인 패스의 깊이. 켜진 모듈 중 `needsDepth`가 있을 때만 있다. */
-  readonly depth: DepthTexture | null;
-  /** 메인 패스를 그린 카메라. `near`, `far`, `projectionMatrixInverse`, `matrixWorld`를 읽는다. */
-  readonly camera: Camera & { near: number; far: number };
-}
-
-/** linear 모듈의 입력과 출력. 색 변환은 체인이 정하고 모듈은 uniform으로 넘기기만 한다 (`bindPassIO`). */
-export interface PassIO {
-  readonly input: Texture;
-  /** 입력이 sRGB 값이면 `true` (메인 패스 결과, 8비트 대체 타깃) */
-  readonly inputSrgb: boolean;
-  /** `null`이면 캔버스 */
-  readonly output: WebGLRenderTarget | null;
-  /** 출력을 sRGB로 묶으면 `true` (캔버스, 8비트 대체 타깃) */
-  readonly outputSrgb: boolean;
-}
-
-/**
- * 스크린 스페이스 후처리 모듈 하나 (docs/lib/screenPass.md). 콘텐츠가 모듈을 만들어 `ScreenPassChain`에 순서대로 넣는다.
- * 체인은 모듈을 빌려 쓰기만 하고 지우지 않는다. 모듈은 만든 쪽이 `dispose`한다 (엔진 `setScreenPasses`는 엔진이 맡는다).
- */
-export interface ScreenPass {
+/** 순서 검사에 쓰는 모듈 성질 (만든 모듈이 아니어도 된다: 모듈 목록 `PASS_MODULES`의 정보) */
+export interface PassTraits {
   /** 오류 메시지와 튜닝 페이지에 쓰는 이름 */
   readonly name: string;
   readonly kind: PassKind;
   /** 메인 패스 깊이를 읽는다. 체인이 메인 타깃에 깊이 텍스처를 붙인다. */
   readonly needsDepth?: boolean;
-  /** 입력을 `screenReadLod`로 흐리게 읽는다. 체인이 입력에 밉맵을 만든다 (linear만). */
+  /** 입력을 흐리게(밉맵) 읽는다. 체인이 입력에 밉맵을 만든다 (linear만). */
   readonly needsMipmaps?: boolean;
   /** 화면 좌표를 휜다. 뒤에 `needsDepth` 모듈이 오면 안 된다. */
   readonly warps?: boolean;
-  /** 1을 넘는 값이 필요하다. Half-float 타깃을 못 만드는 기기에서는 꺼진다. */
-  readonly needsHdr?: boolean;
-  /** 꺼지면 체인이 건너뛴다. 보통 튜닝 페이지의 `enabled` 값을 읽는다. */
-  readonly enabled: boolean;
-  /** linear는 `io.input`을 읽어 `io.output`에 쓴다. display는 `io`가 `null`이고 캔버스에 혼합한다. */
-  render(ctx: PassContext, io: PassIO | null): void;
-  dispose(): void;
 }
 
-/** 차례를 정하는 데 필요한 모듈 정보 (WebGL `ScreenPass`와 WebGPU `NodeScreenPass`가 함께 쓴다) */
-export type PlanPass = PassTraits & Pick<ScreenPass, 'enabled' | 'needsHdr'>;
-
-/** 순서 검사에 쓰는 모듈 성질 (만든 모듈이 아니어도 된다: 모듈 목록 `PASS_MODULES`의 정보) */
-export type PassTraits = Pick<ScreenPass, 'name' | 'kind' | 'needsDepth' | 'needsMipmaps' | 'warps'>;
+/** 차례를 정하는 데 필요한 모듈 정보 */
+export type PlanPass = PassTraits & {
+  /** 꺼지면 체인이 건너뛴다. 보통 튜닝 페이지의 `enabled` 값을 읽는다. */
+  readonly enabled: boolean;
+  /** 1을 넘는 값이 필요하다. Half-float 타깃을 못 만드는 기기에서는 꺼진다. */
+  readonly needsHdr?: boolean;
+};
 
 /** 순서 규칙을 어기면 예외를 던진다. 켜짐(`enabled`)과 상관없이 전체 목록으로 검사한다. 같은 이름의 모듈은 한 번만 넣는다. */
 export function validatePassOrder(passes: readonly PassTraits[]): void {
@@ -82,7 +50,7 @@ export function validatePassOrder(passes: readonly PassTraits[]): void {
 }
 
 /** linear 모듈 하나를 그리는 방법 */
-export interface PassStep<P extends PlanPass = ScreenPass> {
+export interface PassStep<P extends PlanPass> {
   readonly pass: P;
   readonly inputSrgb: boolean;
   /** `true`면 캔버스에 쓴다 */
@@ -93,7 +61,7 @@ export interface PassStep<P extends PlanPass = ScreenPass> {
 }
 
 /** 한 프레임에 체인이 할 일 (GPU 없이 계산한다) */
-export interface ChainPlan<P extends PlanPass = ScreenPass> {
+export interface ChainPlan<P extends PlanPass> {
   /** 켜진 linear 모듈 차례. 비면 메인 패스를 캔버스에 바로 그린다. */
   readonly steps: readonly PassStep<P>[];
   /** 첫 모듈이 밉맵을 읽어, 메인 타깃을 밉맵이 있는 사이 타깃으로 옮기는 입구 변환 패스를 앞에 넣는다 */
@@ -107,7 +75,7 @@ export interface ChainPlan<P extends PlanPass = ScreenPass> {
  * 켜진 모듈로 이번 프레임의 차례를 정한다. `hdr`가 `false`면(Half-float 타깃 없음) 사이 타깃은 8비트 sRGB이고 `needsHdr` 모듈은 빠진다.
  * 메인 타깃은 sRGB 값이다. 사이 타깃은 `hdr`면 선형, 아니면 sRGB이고, 마지막(캔버스)은 늘 sRGB다.
  */
-export function planChain<P extends PlanPass = ScreenPass>(passes: readonly P[], hdr: boolean): ChainPlan<P> {
+export function planChain<P extends PlanPass>(passes: readonly P[], hdr: boolean): ChainPlan<P> {
   const linear = passes.filter((p) => p.kind === 'linear' && p.enabled && (hdr || !p.needsHdr));
   const display = passes.filter((p) => p.kind === 'display' && p.enabled);
   const decode = linear.length > 0 && linear[0].needsMipmaps === true;
@@ -130,7 +98,7 @@ export function planChain<P extends PlanPass = ScreenPass>(passes: readonly P[],
  * 마지막 `needsDepth` 모듈까지는 메인 패스(작은 크기)와 같은 크기로 돌고, 그 뒤에 체인이 그리기 버퍼 크기로 키운다.
  * 깊이를 읽는 모듈이 없으면 0이다 (첫 모듈 앞에서 키운다).
  */
-export function scaledStepCount(steps: readonly { pass: Pick<ScreenPass, 'needsDepth'> }[]): number {
+export function scaledStepCount(steps: readonly { pass: { needsDepth?: boolean } }[]): number {
   let count = 0;
   steps.forEach((step, i) => {
     if (step.pass.needsDepth) count = i + 1;

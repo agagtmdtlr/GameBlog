@@ -1,11 +1,5 @@
-import { GLSL3, ShaderMaterial, type Side } from 'three';
-import { resolveShading } from '../../chunks';
-import { floatUniform, vec2Uniform, vec3Uniform, type FloatInput, type Vec2Input, type Vec3Input } from '../../uniforms';
-import toonVert from './toon.vert?raw';
-import toonFrag from './toon.frag?raw';
-
-export const TOON_VERTEX_SHADER: string = resolveShading(toonVert);
-export const TOON_FRAGMENT_SHADER: string = resolveShading(toonFrag);
+import type { FloatInput, Vec2Input, Vec3Input } from '../../uniforms';
+import type { Side } from 'three';
 
 /** 기본 음영: N·L이 0.35 넘으면 밝음, -0.15 넘으면 중간, 아니면 어두움 */
 export const TOON_DEFAULTS = {
@@ -33,24 +27,4 @@ export interface ToonOptions {
   /** 0~1. 흰빛으로 번쩍인다. */
   flash?: FloatInput;
   side?: Side;
-}
-
-/** 공용 툰 재질. 색은 sRGB 값 그대로 받아 그대로 낸다 (톤 매핑 없음). */
-export function createToonMaterial(options: ToonOptions): ShaderMaterial {
-  return new ShaderMaterial({
-    glslVersion: GLSL3,
-    vertexShader: TOON_VERTEX_SHADER,
-    fragmentShader: TOON_FRAGMENT_SHADER,
-    side: options.side,
-    uniforms: {
-      uColor: vec3Uniform(options.color ?? [1, 1, 1]),
-      uLightDir: vec3Uniform(options.lightDir),
-      uShadeEdges: vec2Uniform(options.shadeEdges ?? TOON_DEFAULTS.shadeEdges),
-      uShadeLevels: vec3Uniform(options.shadeLevels ?? TOON_DEFAULTS.shadeLevels),
-      uRim: floatUniform(options.rim ?? TOON_DEFAULTS.rim),
-      uPaper: vec3Uniform(options.paper ?? TOON_DEFAULTS.paper),
-      uFade: floatUniform(options.fade ?? 0),
-      uFlash: floatUniform(options.flash ?? 0),
-    },
-  });
 }
