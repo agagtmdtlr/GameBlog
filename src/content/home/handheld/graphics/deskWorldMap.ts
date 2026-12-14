@@ -53,15 +53,15 @@ const REGION_COLORS: Readonly<Record<Region, string>> = {
   oceania: '#d49b88',
   polar: '#efe5cf',
 };
-/** 종이, 바다(가장자리 쪽 짙은 색·가운데 밝은 색), 바닷가 물결선, 먹(갈색), 바닷가 선, 여행 점선 */
+/** 종이, 바다(호두나무빛 갈색: 가장자리 쪽 짙은 색·가운데 밝은 색, 2026-12-14 사용자 요청: 선셋 우드톤), 바닷가 물결선, 먹(갈색), 바닷가 선, 여행 점선 */
 const PAPER = '#f1e3c4';
-const OCEAN = '#7ea59f';
-const OCEAN_DEEP = '#6a918d';
-const OCEAN_LIGHT = '#93b6ae';
-const WATERLINE = 'rgba(232, 238, 220, 0.5)';
+const OCEAN = '#87603f';
+const OCEAN_DEEP = '#6c4832';
+const OCEAN_LIGHT = '#a77b52';
+const WATERLINE = 'rgba(246, 226, 190, 0.45)';
 const INK = '#3a2b26';
 const COAST = '#5a3f2e';
-const ROUTE = '#b4442e';
+const ROUTE = '#d9553a';
 /** 70년대풍 노을 줄무늬 (겨자, 주황, 테라코타, 자두) */
 const SUNSET_STRIPES = ['#e9b54a', '#e3864a', '#c9563f', '#86384a'] as const;
 
@@ -180,7 +180,7 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
   g.fillRect(left, top, width, height);
 
   // 경위선 (30°마다), 적도·회귀선 점선
-  g.strokeStyle = 'rgba(40, 62, 64, 0.28)';
+  g.strokeStyle = 'rgba(40, 24, 14, 0.3)';
   g.lineWidth = 1.2;
   for (let lon = -180; lon <= 360; lon += 30) {
     const x = left + wrappedMapX(lon) * width;
@@ -195,7 +195,7 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
     g.lineTo(left + width, py(lat));
     g.stroke();
   }
-  g.strokeStyle = 'rgba(170, 70, 50, 0.5)';
+  g.strokeStyle = 'rgba(240, 170, 110, 0.5)';
   g.setLineDash([10, 7]);
   for (const lat of [0, 23.44, -23.44]) {
     g.lineWidth = lat === 0 ? 1.8 : 1.2;
@@ -273,7 +273,7 @@ function drawMap(g: CanvasRenderingContext2D, rect: { x: number; y: number; widt
   for (const label of MAP_LABELS) {
     const [x, y] = at(label.at);
     g.font = label.kind === 'land' ? 'bold 21px Georgia, "Times New Roman", serif' : 'italic 23px Georgia, "Times New Roman", serif';
-    g.fillStyle = label.kind === 'land' ? 'rgba(58, 43, 38, 0.72)' : 'rgba(236, 240, 226, 0.82)';
+    g.fillStyle = label.kind === 'land' ? 'rgba(58, 43, 38, 0.72)' : 'rgba(250, 236, 210, 0.85)';
     g.fillText(spaced(label.text), x, y);
   }
 
