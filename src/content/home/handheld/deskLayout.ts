@@ -119,7 +119,7 @@ export const DESK_KIND_SPECS: Readonly<Record<DeskKind, KindSpec<Record<string, 
   }),
   basketball: deskKind({
     label: '농구공',
-    help: '의자 자리의 바랜 주황 농구공 (지름 약 24cm, 검은 이음매). 방 바닥(놓이는 곳 room)에 놓이고 원점은 바닥에 닿는 점이다. 의자 좌판 위에 올리려면 높이를 좌판 윗면(의자 높이 0.25 위로 약 5.2)으로 준다',
+    help: '의자 자리의 바랜 주황 농구공 (지름 약 24cm, 검은 이음매). 방 바닥(놓이는 곳 room)에 놓이고 원점은 바닥에 닿는 점이다. 바닥 가운데가 의자 좌판 안이면 좌판 윗면에 올라가고 의자를 돌리면 함께 돈다 (2026-12-14 사용자 결정: 의자 위에). 처음 자리는 좌판 오른쪽이라 메인 카메라에서 등받이 오른쪽으로 조금 보인다',
   }),
   fan: deskKind({
     label: '선풍기',

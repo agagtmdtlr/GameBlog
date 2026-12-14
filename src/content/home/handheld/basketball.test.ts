@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { DESK_LAYOUT } from './deskLayout';
 import { BASKETBALL, basketballPixel, seamDistance } from './graphics/deskBasketball';
+import { CHAIR } from './graphics/deskChair';
+import { chairSeatSurface, onChairSeat } from './graphics/deskObjects';
 
 // 의자 자리의 농구공 (2026-12-14 사용자 요청, docs/content/home/chair.md "농구공")
 
@@ -54,5 +57,28 @@ describe('농구공 그림', () => {
     }
     expect(seam / n).toBeGreaterThan(0.03);
     expect(seam / n).toBeLessThan(0.12);
+  });
+});
+
+describe('농구공 자리', () => {
+  const spotOf = (id: string) => DESK_LAYOUT.objects.find((o) => o.id === id)!.spot;
+
+  it('의자 좌판 위에 올라가고, 공이 좌판 밖으로 나가지 않는다 (2026-12-14 사용자 결정: 의자 위)', () => {
+    const chair = spotOf('chair');
+    const [x, y] = spotOf('basketball');
+    expect(onChairSeat(x, y, chair)).toBe(true);
+    // 공 둘레가 좌판 안: 의자 제 좌표로 돌려 좌판 가운데에서 잰다
+    const [cx, cy, turn, scale] = chair;
+    const u = (x - cx) * Math.cos(turn) + (y - cy) * Math.sin(turn);
+    const v = -(x - cx) * Math.sin(turn) + (y - cy) * Math.cos(turn) - CHAIR.seat.forward * scale;
+    expect(Math.abs(u) + BASKETBALL.radius).toBeLessThanOrEqual((CHAIR.seat.width * scale) / 2);
+    expect(Math.abs(v) + BASKETBALL.radius).toBeLessThanOrEqual((CHAIR.seat.depth * scale) / 2);
+    expect(chairSeatSurface(chair)).toBeCloseTo(CHAIR.seat.top - CHAIR.seat.sink);
+  });
+
+  it('좌판 밖 점은 좌판 위가 아니다', () => {
+    const chair = spotOf('chair');
+    expect(onChairSeat(chair[0] + 5, chair[1], chair)).toBe(false);
+    expect(onChairSeat(chair[0], chair[1] - 3, chair)).toBe(false);
   });
 });

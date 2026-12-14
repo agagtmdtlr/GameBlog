@@ -151,6 +151,12 @@
       "transform": [-3.2, -6, 0.25, 1]
     },
     {
+      "id": "basketball",
+      "kind": "basketball",
+      "space": "room",
+      "transform": [-2.474, -5.608, 0.4, 1]
+    },
+    {
       "id": "fan",
       "kind": "fan",
       "space": "room",
