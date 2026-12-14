@@ -50,8 +50,9 @@ async function start(): Promise<void> {
     return;
   }
   const module = await load();
+  await module.ready();
   document.title = `배치 조정 · ${module.LAYOUT_LABEL}`;
-  const controls = createLayoutView(container, module.LAYOUT_CONTENT, module.createLayoutScene());
+  const controls = await createLayoutView(container, module.LAYOUT_CONTENT, module.createLayoutScene());
 
   // 실제 보기: 콘텐츠 화면(셰이딩·후처리 포함)을 옆 창으로 연다. 저장할 때마다 다시 불러와 바뀐 배치를 보인다.
   let realView: Window | null = null;
