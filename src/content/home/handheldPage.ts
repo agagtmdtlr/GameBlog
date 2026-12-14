@@ -13,6 +13,7 @@ import { signalCoverage } from './staticScreen';
 import { createChairCreak } from './chairCreak';
 import { createClickSounds } from './clickSounds';
 import { createFanWind } from './fanWind';
+import { createOutsideAmbience } from './outsideAmbience';
 import { createLofiMusic } from './music';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
@@ -193,6 +194,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   const chairCreak = createChairCreak();
   // 책상 밑 선풍기가 도는 동안의 바람 소리 (2026-12-14 사용자 요청, `fanWind.ts`). 선풍기는 켜진 채 열고, 첫 누르기·키 입력에 바람이 인다.
   const fanWind = createFanWind();
+  const outside = createOutsideAmbience();
 
   // PC 화면 전용 (2026-12-12 사용자 결정): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 화면은 둘레를 어둡게 둔다.
   const frameBox = document.createElement('div');
@@ -558,6 +560,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
           if (!booting && !suspended) chairCreak.turn(delta, dt);
         },
         onFan: (on) => fanWind.set(on),
+        onWindowOpen: (open) => outside.set(open),
       });
       view.lcdChanged();
       showMusic();
@@ -589,6 +592,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     suspended = true;
     music.setCovered(true);
     fanWind.setCovered(true);
+    outside.setCovered(true);
     view?.setPaused(true);
     window.clearInterval(videoTimer);
     videoTimer = 0;
@@ -604,6 +608,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     suspended = false;
     music.setCovered(false);
     fanWind.setCovered(false);
+    outside.setCovered(false);
     playVideo();
     if (booting) {
       // 첫 로딩 중: 덮개가 다 가린 동안은 멈춘 채, 신호가 잡히는 중이면 다시 그린다.
@@ -634,6 +639,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     clickSounds.dispose();
     chairCreak.dispose();
     fanWind.dispose();
+    outside.dispose();
   };
 
   const update = (now: number) => {
