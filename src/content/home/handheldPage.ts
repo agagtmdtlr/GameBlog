@@ -4,6 +4,7 @@ import { storageKey } from '../../lib/storage/namespace';
 import { BOOT_TICK_MS, BootCover, StaticVeil, bootTarget, easeProgress, takeBootCover, type Curtain } from './bootCover';
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
+import { loadTrace, READY_MARK } from '../../lib/profiler';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
@@ -429,6 +430,7 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
     booting = false;
     window.clearTimeout(signalTimer);
     curtain.remove();
+    if (Number.isNaN(loadTrace.readyAt)) loadTrace.mark(READY_MARK);
   }
 
   const goTo = (next: number) => {
@@ -533,14 +535,16 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
   redraw();
 
   // 3D 모델(three.js)은 따로 내려받는다. WebGL을 못 쓰면 액정 그림만 평면으로 보여 준다.
-  void import('./handheld/graphics/handheldView')
+  void loadTrace
+    .time('home:view-import', () => import('./handheld/graphics/handheldView'))
     .then(async ({ createHandheldView }) => {
       if (disposed) return;
       if (!renderer) throw new Error('렌더러를 쓸 수 없습니다');
       // 재질·셰이더(TSL판) 모듈을 먼저 내려받는다
-      const { usePbrBackend } = await import('./handheld/graphics/pbr');
-      await usePbrBackend();
+      const { usePbrBackend } = await loadTrace.time('home:pbr-import', () => import('./handheld/graphics/pbr'));
+      await loadTrace.time('home:pbr-modules', () => usePbrBackend());
       if (disposed) return;
+      const endView = loadTrace.begin('home:create-view');
       view = createHandheldView(frameBox, renderer, {
         lcdCanvas: lcd,
         titleCanvas,
@@ -566,12 +570,14 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
         onFan: (on) => fanWind.set(on),
         onWindowOpen: (open) => outside.set(open),
       });
+      endView();
       view.lcdChanged();
       showMusic();
       showOnMonitor();
       // 덮개가 다 가린 동안은 첫 장면 한 장만 그리고 멈춘다 (신호가 잡힐 때 다시 그린다).
       view.setPaused(booting || suspended);
       viewSettled = true;
+      loadTrace.mark('home:view-ready');
       bootStep();
     })
     .catch(() => {

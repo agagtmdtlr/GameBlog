@@ -1,5 +1,6 @@
 import { Color, CubeTexture, Matrix4, PerspectiveCamera, SRGBColorSpace, Scene, Vector2 } from 'three';
 import type { RenderTarget, WebGPURenderer } from 'three/webgpu';
+import { loadTrace } from '../../lib/profiler';
 import type { FrameView } from '../frame';
 import type { Graphics, GraphicsOptions, RenderLayer } from './graphics';
 import type { NodeScreenPassChain } from '../../lib/shading/post/node/chain';
@@ -8,7 +9,7 @@ import type { NodeScreenPass } from '../../lib/shading/post/node/types';
 const MAX_DEVICE_PIXEL_RATIO = 2;
 
 /** `three/webgpu` 모듈을 미리 받는다 (`createWebGPURenderer`가 곧 같은 모듈을 쓴다) */
-export const preloadWebGPU = (): Promise<unknown> => import('three/webgpu');
+export const preloadWebGPU = (): Promise<unknown> => loadTrace.time('three/webgpu 내려받기', () => import('three/webgpu'));
 
 /** 이 브라우저에서 `WebGPURenderer`가 그릴 수 있나: WebGPU가 있거나, 없으면 three.js가 대신 쓰는 WebGL2가 있어야 한다 */
 export function webgpuBackendAvailable(webgl2Available: boolean): boolean {
@@ -26,7 +27,7 @@ export async function createWebGPURenderer(
   trackTimestamp: boolean,
   onFailure: () => void,
 ): Promise<WebGPURenderer> {
-  const { WebGPURenderer } = await import('three/webgpu');
+  const { WebGPURenderer } = (await preloadWebGPU()) as typeof import('three/webgpu');
   const renderer = new WebGPURenderer({
     canvas,
     alpha: true,
@@ -35,7 +36,7 @@ export async function createWebGPURenderer(
     powerPreference: options.powerPreference === 'default' ? undefined : (options.powerPreference ?? 'high-performance'),
     trackTimestamp,
   });
-  await renderer.init();
+  await loadTrace.time('renderer:init', () => renderer.init());
   // 결정 W2: sRGB 변환은 렌더러 출력에서 한 번 한다 (출력 색공간 기본값). 렌더러 톤 매핑은 화면 전체에 걸려 재질마다 끌 수
   // 없으므로 끈 채(`NoToneMapping`) 두고, 빛을 선형으로 계산하는 PBR TSL판이 셰이더에서 톤 매핑한다.
   renderer.onDeviceLost = (info) => {
@@ -44,6 +45,9 @@ export async function createWebGPURenderer(
   };
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2 대체';
   console.info(`렌더러: ${backend}`);
+  loadTrace.setInfo('backend', backend);
+  // 단계가 끝날 때마다 지오메트리·텍스처 수를 함께 적는다
+  loadTrace.setProbe(() => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }));
   return renderer;
 }
 
@@ -70,7 +74,7 @@ export class Renderer implements Graphics {
 
   /** 체인을 갖춘 렌더러를 만든다 (체인 모듈은 이때 처음 받는다) */
   static async create(renderer: WebGPURenderer): Promise<Renderer> {
-    const { NodeScreenPassChain } = await import('../../lib/shading/post/node/chain');
+    const { NodeScreenPassChain } = await loadTrace.time('renderer:chain-import', () => import('../../lib/shading/post/node/chain'));
     return new Renderer(renderer, new NodeScreenPassChain());
   }
 

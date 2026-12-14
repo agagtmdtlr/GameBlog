@@ -1,6 +1,7 @@
 import { storageKey } from '../storage/namespace';
 import { FrameGraph } from './frameGraph';
 import { FrameMeter, formatFrameStats, type FrameStats } from './meter';
+import { loadTrace } from './loadTrace';
 import { Profiler, formatProfileLines, type ProfileStats } from './profiler';
 import { compareVersion, currentVersion, describeVersion, fetchDeployedVersion, formatVersionLine, formatVersionTag, versionName, type BuildVersion, type VersionCheck } from './version';
 
@@ -96,7 +97,7 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
       latestStats = profiler.collect(stats);
       const tag = formatVersionTag(version, versionCheck);
       const lines = [tag ? `${formatFrameStats(stats)}  ${tag}` : formatFrameStats(stats)];
-      if (detailed) lines.push(formatVersionLine(version, versionCheck), ...formatProfileLines(latestStats));
+      if (detailed) lines.push(formatVersionLine(version, versionCheck), ...formatProfileLines(latestStats), ...loadTrace.formatLines());
       text.textContent = lines.join('\n');
       toggles?.refresh();
     }
@@ -129,7 +130,10 @@ function createTraceButton(parent: HTMLElement, version: BuildVersion | null): v
       savedAt: at.toISOString(),
       userAgent: navigator.userAgent,
       screen: `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}`,
+      ...loadTrace.info,
     });
+    // 로딩·초기화 단계, 힙 곡선, 내려받은 자원 (docs/lib/loadTrace.md)
+    trace.traceEvents.push(...loadTrace.toTraceEvents());
     const url = URL.createObjectURL(new Blob([JSON.stringify(trace)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
