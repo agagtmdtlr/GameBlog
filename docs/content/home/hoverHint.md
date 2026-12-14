@@ -14,8 +14,10 @@
 
 | 대상 | 큰 줄 | 작은 줄 |
 |---|---|---|
-| 게임기·주인공 모니터 화면 | click to open | drag sideways to browse |
+| 게임기 화면 | click to open | drag sideways to browse |
+| 주인공 모니터 화면 | drag sideways to browse | click play to open |
 | 옆 모니터 화면 | click for the next one | drag sideways to browse |
+| 주인공 모니터 플레이 버튼 | click to play | |
 | ←·↑·B / →·↓ | previous / next | 화살표 키나 휠 |
 | A·START / SELECT | open it / back to the first | enter / home |
 | 스피커·라디오 | click to play some lofi (켜져 있으면 click to stop the music) | |

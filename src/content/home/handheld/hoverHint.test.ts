@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HIDE_DELAY_MS, SHOW_DELAY_MS, SHOW_FOR_MS, createHintTiming, hintFor, placeHint, sameTarget, type HintTarget } from './hoverHint';
 import type { HandheldControl } from './graphics/handheldModel';
 
-const CONTROLS: HandheldControl[] = ['left', 'right', 'up', 'down', 'a', 'b', 'select', 'start', 'screen'];
+const CONTROLS: HandheldControl[] = ['left', 'right', 'up', 'down', 'a', 'b', 'select', 'start', 'screen', 'play'];
 
 describe('hintFor', () => {
   it('모든 버튼·화면에 글이 있다', () => {
@@ -22,8 +22,11 @@ describe('hintFor', () => {
 
   it('옆 모니터 화면은 다음으로, 주인공 모니터·게임기 화면은 열기다', () => {
     expect(hintFor({ kind: 'monitor', control: 'screen', side: true }, false).text).toContain('next');
-    expect(hintFor({ kind: 'monitor', control: 'screen', side: false }, false).text).toContain('open');
+    // 주인공 모니터 화면은 PLAY 버튼으로만 연다
+    expect(hintFor({ kind: 'monitor', control: 'screen', side: false }, false).text).toContain('browse');
+    expect(hintFor({ kind: 'monitor', control: 'screen', side: false }, false).text).not.toContain('open');
     expect(hintFor({ kind: 'handheld', control: 'screen' }, false).text).toContain('open');
+    expect(hintFor({ kind: 'monitor', control: 'play', side: false }, false).text).toBe('click to play');
   });
 
   it('스피커·라디오 글은 음악 상태를 따른다', () => {

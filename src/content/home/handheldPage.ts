@@ -7,11 +7,13 @@ import type { HandheldControl, HandheldView } from './handheld/graphics/handheld
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
+import { drawPreview } from './drawnPreviews';
 import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
 import { createChairCreak } from './chairCreak';
 import { createClickSounds } from './clickSounds';
 import { createFanWind } from './fanWind';
+import { createOutsideAmbience } from './outsideAmbience';
 import { createLofiMusic } from './music';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
@@ -53,8 +55,18 @@ function savePosition(index: number): void {
   }
 }
 
-/** 미리 보기 원본(그림·영상)을 불러온다. 픽셀을 읽으므로 모두 CORS로 받는다 (리소스는 R2, 썸네일은 YouTube에 있다). */
-function loadSource(preview: LinkPreview): Promise<HTMLImageElement | HTMLVideoElement> {
+/** 미리 보기 원본 */
+type PreviewSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
+
+/**
+ * 미리 보기 원본(그림·영상·그린 그림)을 불러온다. 픽셀을 읽으므로 모두 CORS로 받는다 (리소스는 R2, 썸네일은 YouTube에 있다).
+ * 그린 미리 보기(`draw`)는 그 자리에서 캔버스에 한 번 그린다 (`drawnPreviews.ts`).
+ */
+function loadSource(preview: LinkPreview): Promise<PreviewSource> {
+  if (preview.kind === 'draw') {
+    const canvas = drawPreview(preview.name);
+    return canvas ? Promise.resolve(canvas) : Promise.reject(new Error('draw'));
+  }
   return new Promise((resolve, reject) => {
     if (preview.kind === 'video') {
       const video = document.createElement('video');
@@ -97,9 +109,9 @@ function placeholderMask(): Uint8Array {
 }
 
 /** 그림·영상 한 장면을 액정 해상도로 줄여 어두운/빈 픽셀 마스크로 만든다. */
-function sourceToMask(source: HTMLImageElement | HTMLVideoElement, scratch: CanvasRenderingContext2D): Uint8Array {
-  const width = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth || source.width;
-  const height = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight || source.height;
+function sourceToMask(source: PreviewSource, scratch: CanvasRenderingContext2D): Uint8Array {
+  const width = source instanceof HTMLVideoElement ? source.videoWidth : source instanceof HTMLImageElement ? source.naturalWidth || source.width : source.width;
+  const height = source instanceof HTMLVideoElement ? source.videoHeight : source instanceof HTMLImageElement ? source.naturalHeight || source.height : source.height;
   if (!width || !height) return placeholderMask();
   const crop = coverCrop(width, height, LCD_WIDTH, LCD_HEIGHT);
   scratch.clearRect(0, 0, LCD_WIDTH, LCD_HEIGHT);
@@ -182,6 +194,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   const chairCreak = createChairCreak();
   // 책상 밑 선풍기가 도는 동안의 바람 소리 (2026-12-14 사용자 요청, `fanWind.ts`). 선풍기는 켜진 채 열고, 첫 누르기·키 입력에 바람이 인다.
   const fanWind = createFanWind();
+  const outside = createOutsideAmbience();
 
   // PC 화면 전용 (2026-12-12 사용자 결정): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 화면은 둘레를 어둡게 둔다.
   const frameBox = document.createElement('div');
@@ -202,7 +215,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   const scratch = scratchCanvas.getContext('2d', { willReadFrequently: true });
 
   const masks = new Map<number, Uint8Array>();
-  const sources = new Map<number, Promise<HTMLImageElement | HTMLVideoElement | null>>();
+  const sources = new Map<number, Promise<PreviewSource | null>>();
   const blank = new Uint8Array(LCD_WIDTH * LCD_HEIGHT);
 
   let view: HandheldView | null = null;
@@ -447,6 +460,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     a: open,
     start: open,
     screen: open,
+    play: open,
   };
 
   controls.prev.addEventListener('click', () => {
@@ -546,6 +560,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
           if (!booting && !suspended) chairCreak.turn(delta, dt);
         },
         onFan: (on) => fanWind.set(on),
+        onWindowOpen: (open) => outside.set(open),
       });
       view.lcdChanged();
       showMusic();
@@ -577,6 +592,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     suspended = true;
     music.setCovered(true);
     fanWind.setCovered(true);
+    outside.setCovered(true);
     view?.setPaused(true);
     window.clearInterval(videoTimer);
     videoTimer = 0;
@@ -592,6 +608,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     suspended = false;
     music.setCovered(false);
     fanWind.setCovered(false);
+    outside.setCovered(false);
     playVideo();
     if (booting) {
       // 첫 로딩 중: 덮개가 다 가린 동안은 멈춘 채, 신호가 잡히는 중이면 다시 그린다.
@@ -622,6 +639,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     clickSounds.dispose();
     chairCreak.dispose();
     fanWind.dispose();
+    outside.dispose();
   };
 
   const update = (now: number) => {

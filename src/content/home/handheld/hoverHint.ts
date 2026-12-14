@@ -35,6 +35,7 @@ const BUTTON_HINTS: Record<Exclude<HandheldControl, 'screen'>, Hint> = {
   down: { text: 'next', sub: '↓ key or scroll down' },
   a: { text: 'open it', sub: 'or press enter' },
   start: { text: 'open it', sub: 'or press enter' },
+  play: { text: 'click to play' },
   select: { text: 'back to the first', sub: 'or press home' },
 };
 
@@ -60,7 +61,8 @@ export function hintFor(target: HintTarget, musicOn: boolean, fanOn = true): Hin
     case 'mouse':
       return target.button ? { text: 'click the mouse button', sub: 'hold and drag to grab the mug' } : { text: 'drag to move the pointer' };
     case 'monitor':
-      if (target.control === 'screen') return target.side ? { text: 'click for the next one', sub: BROWSE } : { text: 'click to open', sub: BROWSE };
+      // 주인공 모니터 화면은 PLAY 버튼으로만 연다 (2026-12-14 사용자 결정)
+      if (target.control === 'screen') return target.side ? { text: 'click for the next one', sub: BROWSE } : { text: BROWSE, sub: 'click play to open' };
       return BUTTON_HINTS[target.control];
     case 'handheld':
       return target.control === 'screen' ? { text: 'click to open', sub: BROWSE } : BUTTON_HINTS[target.control];

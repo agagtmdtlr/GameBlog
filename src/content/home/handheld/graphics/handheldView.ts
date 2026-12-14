@@ -28,6 +28,7 @@ import { PixelPicker } from '../../../../lib/editable/graphics/pixelPicker';
 import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
 import { createSwivel, dragSwivel, stepSwivel } from '../chairSwivel';
+import { deskGroup, onChairSeat } from './deskObjects';
 import { watchToneMapping } from './toneMapping';
 
 export type { HandheldControl } from './handheldModel';
@@ -58,6 +59,8 @@ export interface HandheldViewOptions {
   onChairTurn(delta: number, dt: number): void;
   /** 책상 밑 선풍기를 켜거나 껐을 때 (바람 소리, `../../fanWind.ts`) */
   onFan(on: boolean): void;
+  /** 창이 열린 몫이 바뀐 프레임마다 (0 닫힘 ~ 1 끝까지, 창밖 소리, `../../outsideAmbience.ts`) */
+  onWindowOpen(open: number): void;
 }
 
 export interface HandheldView {
@@ -119,10 +122,14 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const monitor = deskScene.prop('monitor');
   // 끌어 여닫는 미닫이 창 (2026-12-14 사용자 요청, `deskWindow.ts`)
   const deskWindow = deskScene.room.window;
+  /** 소리 쪽에 마지막으로 알린 창 열린 몫 */
+  let windowHeard = deskWindow.open;
   // 옆 모니터 (2026-12-11 사용자 요청: 왼쪽 옆에 하나 더). 배치 파일의 `monitor2`이고, 없으면 한 대만 그린다.
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
   const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
+  // 오른쪽 주인공 모니터 화면 오른쪽 아래 플레이 버튼: 누르면 지금 콘텐츠로 들어간다 (2026-12-14 사용자 요청, `../playButton.ts`)
+  monitor.setPlayButton(true);
   // 옆 모니터 화면: 로파이 반복 그림 (2026-12-13 사용자 요청, `lofiLoop.ts`). 위 공 모양 웹캠은 모양만 있는 소품이다
   // (렌즈에서 본 방을 띄우던 웹캠 화면은 로파이로 바꾼 뒤 쓰지 않아 2026-12-14 사용자 요청으로 지웠다).
   const lofi = sideMonitor ? createLofiLoop() : null;
@@ -140,6 +147,24 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const chairTurn = createSwivel();
   /** 소리에 알린 의자 각. 움직임 줄이기에서 바로 옮긴 것도 그리는 프레임에서 함께 알린다 */
   let chairHeard = 0;
+  // 좌판 위 농구공 (2026-12-14 사용자 결정: 의자 위에): 의자가 돌면 좌판과 함께 기둥 축으로 돈다. 좌판 밖(바닥)에 두면 따라가지 않는다.
+  const ballObject = deskScene.deskObjects.find((o) => o.instance.kind === 'basketball');
+  const seatBall = ballObject && chairObject && onChairSeat(ballObject.spot[0], ballObject.spot[1], chairObject.spot) ? deskGroup(ballObject.instance) : null;
+  /** 공에 이미 더한 의자 각 */
+  let ballTurn = 0;
+  const turnChair = () => {
+    if (!chair) return;
+    chair.swivel.rotation.z = chairTurn.x;
+    if (!seatBall) return;
+    const delta = chairTurn.x - ballTurn;
+    ballTurn = chairTurn.x;
+    const { x: px, y: py } = chair.group.position;
+    const dx = seatBall.position.x - px;
+    const dy = seatBall.position.y - py;
+    seatBall.position.x = px + dx * Math.cos(delta) - dy * Math.sin(delta);
+    seatBall.position.y = py + dx * Math.sin(delta) + dy * Math.cos(delta);
+    seatBall.rotation.z += delta;
+  };
   // 모니터 화면 빛 (`screenLight.ts`): 화면 가운데·앞쪽(그룹 −y)·화면 평균색 × 튜닝 세기를 모든 소품 재질이 함께 읽는다.
   // 노을 창빛과 같은 재질에서 더해지므로, 세기를 창빛에 맞춰 두어야 둘이 함께 보인다 (docs/content/home/crtMonitor.md "방 빛").
   // 천장 등 (`ceilingLight.ts`, 2026-12-13 사용자 요청)도 모니터 다음 자리에 아래를 보는 판 광원으로 넣는다. 세기·색은 튜닝 `ceilingLight`이고,
@@ -216,8 +241,12 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (mouse.update(dt)) moving = true;
       for (const each of speakers) if (each.update(dt)) moving = true;
       if (deskWindow.update(dt)) moving = true;
+      if (deskWindow.open !== windowHeard) {
+        windowHeard = deskWindow.open;
+        options.onWindowOpen(windowHeard);
+      }
       if (chair && stepSwivel(chairTurn, dt)) {
-        chair.swivel.rotation.z = chairTurn.x;
+        turnChair();
         moving = true;
       }
       if (chair && chairTurn.x !== chairHeard) {
@@ -757,7 +786,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (!again || (again.kind !== 'handheld' && again.kind !== 'monitor') || again.kind !== target.kind || again.control !== 'screen') return;
       if (target.kind === 'monitor' && target.side) {
         if (again.kind === 'monitor' && again.side) options.onSideScreen();
-      } else if (!(again.kind === 'monitor' && again.side)) options.onPress('screen');
+      } else if (target.kind === 'handheld') options.onPress('screen');
+      // 주인공 모니터 화면은 눌러도 열리지 않는다. 밀어 넘기기만 하고 열기는 PLAY 버튼으로만 (2026-12-14 사용자 결정: "PLAY 버튼으로만 열기")
     }
   };
   // 올려 두기: 레이캐스트는 프레임마다 한 번만 (움직임 사건을 모아 마지막 자리로 고른다)
@@ -778,7 +808,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       mouse.place(...screenToSlide(u, v));
       invalidate();
     }
-    renderer.domElement.style.cursor = !target ? '' : target.kind === 'chair' || target.kind === 'window' || (target.kind === 'mouse' && !target.button) ? 'grab' : 'pointer';
+    const dragOnly = target?.kind === 'monitor' && !target.side && target.control === 'screen';
+    renderer.domElement.style.cursor = !target ? '' : dragOnly || target.kind === 'chair' || target.kind === 'window' || (target.kind === 'mouse' && !target.button) ? 'grab' : 'pointer';
     const at = inFrame(event);
     hint.hover(hintTarget(target), at.x, at.y);
   };
@@ -819,7 +850,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (reduceMotion) {
         chairTurn.x = chairTurn.goal;
         chairTurn.v = 0;
-        if (chair) chair.swivel.rotation.z = chairTurn.x;
+        turnChair();
       }
       invalidate();
       return;
