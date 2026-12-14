@@ -1043,6 +1043,9 @@ describe('책상 밑 바닥 선풍기', () => {
     expect(fanSpeedStep(0, false, 1 / 30)).toBe(0);
     // 시간이 안 지나면 그대로다 (한 프레임에 여러 번 불려도 같다)
     expect(fanSpeedStep(0.7, true, 0)).toBeCloseTo(0.7, 10);
+    // 바람 소리가 부푸는 날개 수는 실제 날개 수다
+    const { FAN_SPIN } = await import('./fanSpin');
+    expect(FAN_SPIN.blades).toBe(FAN.blades.count);
   });
 });
 

@@ -17,6 +17,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { mergeByMaterial } from './deskChair';
 import { DESK, finish } from './studentDesk';
+import { FAN_SPIN, fanSpeedStep } from '../fanSpin';
+
+export { fanSpeedStep };
 
 /**
  * 책상 밑 바닥에 둔 낮은 바닥형 선풍기 (2026-12-13 사용자 요청: 책상 아래 왼쪽에 작은 선풍기. 처음엔 키 큰 스탠드형이었는데
@@ -36,11 +39,8 @@ export const FAN = {
   guard: { radius: 1.6, front: 0.55, back: 0.5, spokes: 32, backSpokes: 24 },
   /** 날개: 수, 뿌리·끝 반지름, 너비, 비튼 각(rad), 날개 면 y */
   blades: { count: 3, root: 0.3, tip: 1.42, width: 1.2, pitch: 0.28, y: 0.04 },
-  /** 날개 초당 바퀴 수 (60fps에서 바퀴살 착시가 나지 않게 느리게) */
-  spin: 1.5,
-  /** 빠르기가 목표로 다가가는 시간 상수 (초): 켤 때(모터가 끌어올림), 끌 때(헛돌다 멎음) */
-  rampUp: 0.45,
-  rampDown: 1.1,
+  /** 날개 초당 바퀴 수와 켜고 끌 때 빠르기가 바뀌는 시간 상수는 `../fanSpin.ts` (바람 소리도 같은 값을 쓴다) */
+  spin: FAN_SPIN.turns,
   /** sRGB: 받침·팔·모터(짙은 회색 도장 쇠), 철망(크롬), 날개(알루미늄) */
   frame: 0x3b3e43,
   chrome: 0xd2d4d6,
@@ -55,18 +55,6 @@ export interface DeskFan {
   readonly on: boolean;
   /** 켜고 끈다. 바뀐 뒤 켜져 있는지를 돌려준다 */
   toggle(): boolean;
-}
-
-/** 이만큼(초당 바퀴)보다 느리게 끄는 중이면 멎은 것으로 둔다: 멎으면 각이 바뀌지 않아 그림자 깊이 그림이 정적 그림으로 돌아간다 */
-const STOPPED = 0.01;
-
-/**
- * 날개 빠르기(초당 바퀴)를 `dt`초 지난 값으로. 켜면 `FAN.spin`으로, 끄면 0으로 지수로 다가가고, 끄는 중 `STOPPED`보다 느려지면 0이다.
- */
-export function fanSpeedStep(speed: number, on: boolean, dt: number): number {
-  const target = on ? FAN.spin : 0;
-  const next = target + (speed - target) * Math.exp(-dt / (on ? FAN.rampUp : FAN.rampDown));
-  return !on && next < STOPPED ? 0 : next;
 }
 
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
