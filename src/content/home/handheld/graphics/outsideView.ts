@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3, type Texture } from 'three';
 import outsideVert from '../../shaders/outside.vert?raw';
 import outsideFrag from '../../shaders/outside.frag?raw';
 import { resolveShading } from '../../../../lib/shading';
@@ -571,7 +571,10 @@ export function outsideBranchGeometry(): BranchGeometry {
       flutter[v] = Math.min(1, uv[v * 2] + 0.3 * Math.abs(uv[v * 2 + 1]));
     }
   }
-  (geometry.attributes.position as BufferAttribute).setUsage(DynamicDrawUsage);
+  // 흔들림은 정점 셰이더가 한다 (`outside.vert`의 `BRANCH_SWAY`, 2026-12-14 사용자 요청: CPU가 매 프레임 정점 2만여 개를 옮기던 것을 GPU로)
+  geometry.setAttribute('aBend', new BufferAttribute(bend, 1));
+  geometry.setAttribute('aFlutter', new BufferAttribute(flutter, 1));
+  geometry.setAttribute('aLeafSeed', new BufferAttribute(leafSeed, 1));
   return {
     geometry,
     rest,
@@ -586,21 +589,34 @@ export function outsideBranchGeometry(): BranchGeometry {
   };
 }
 
-/** 나뭇가지가 바람에 흔들린 자리 (판 좌표, `rest`와 같은 꼴). 잎은 따로 조금 떤다 */
-export function swayBranch(branch: BranchGeometry, seconds: number, amount: number, out: Float32Array): void {
-  const { rest, bend, flutter, leafSeed } = branch;
+/** 시각마다 가지 전체가 함께 받는 흔들림: 바람 세기와 큰 가지 끝이 옮겨 가는 몫 (판 좌표). 정점 셰이더도 같은 값을 받는다 */
+export function branchSwayAt(seconds: number, amount: number): { wind: number; x: number; y: number; z: number } {
   const wind = amount * (0.35 + 0.65 * gust(seconds));
   // 큰 가지: 창 쪽(+x)·아래로 천천히 휘었다 돌아온다
-  const sx = wind * 0.35 * Math.sin(seconds * 0.8);
-  const sy = wind * 0.25 * Math.sin(seconds * 0.53 + 1.1);
-  const sz = wind * 0.2 * Math.sin(seconds * 1.1 + 0.4);
-  for (let i = 0; i < bend.length; i++) {
+  return {
+    wind,
+    x: wind * 0.35 * Math.sin(seconds * 0.8),
+    y: wind * 0.25 * Math.sin(seconds * 0.53 + 1.1),
+    z: wind * 0.2 * Math.sin(seconds * 1.1 + 0.4),
+  };
+}
+
+/**
+ * 나뭇가지가 바람에 흔들린 자리 (판 좌표, `rest`와 같은 꼴). 잎은 따로 조금 떤다. 화면의 가지는 정점 셰이더가 같은 식으로 옮기고
+ * (`outside.vert`), CPU는 잎 그늘에 쓰는 점만 `only`(정점 번호)로 골라 옮긴다. `only`가 없으면 모든 정점을 옮긴다.
+ */
+export function swayBranch(branch: BranchGeometry, seconds: number, amount: number, out: Float32Array, only?: ArrayLike<number>): void {
+  const { rest, bend, flutter, leafSeed } = branch;
+  const { wind, x: sx, y: sy, z: sz } = branchSwayAt(seconds, amount);
+  const move = (i: number) => {
     const b = bend[i];
     const f = flutter[i] * wind * 0.12 * Math.sin(seconds * (3 + 2 * leafSeed[i]) + leafSeed[i] * 40);
     out[i * 3] = rest[i * 3] + sx * b + f;
     out[i * 3 + 1] = rest[i * 3 + 1] + sy * b + f * 0.6;
     out[i * 3 + 2] = rest[i * 3 + 2] + sz * b + f;
-  }
+  };
+  if (only) for (let k = 0; k < only.length; k++) move(only[k]);
+  else for (let i = 0; i < bend.length; i++) move(i);
 }
 
 /** 지금 자리의 잎 테두리와 가지 마디를 잎 그늘 꼴로 (가지 마디는 큰 가지 흔들림만 따른다) */
@@ -659,6 +675,18 @@ export function createOutsideView(sky: { texture: Texture; mesh: Mesh; width: nu
     uniforms,
     side: DoubleSide,
   });
+  // 나뭇가지는 같은 셰이더에 흔들림(`BRANCH_SWAY`)을 켠 재질로 그린다. 유니폼은 함께 쓴다
+  const branchUniforms = Object.assign(uniforms, {
+    uBranchWind: { value: 0 },
+    uBranchSway: { value: new Vector3() },
+  });
+  const branchMaterial = new ShaderMaterial({
+    vertexShader: resolveShading(outsideVert),
+    fragmentShader: resolveShading(outsideFrag),
+    uniforms: branchUniforms,
+    defines: { BRANCH_SWAY: '' },
+    side: DoubleSide,
+  });
   const solid = new Mesh(outsideSolidGeometry(), material);
   solid.name = 'outside-town';
   // 하늘 판의 행렬은 방이 놓인 뒤에야 정해진다: 그리기 직전에 맞춘다
@@ -666,16 +694,16 @@ export function createOutsideView(sky: { texture: Texture; mesh: Mesh; width: nu
     skyInverse.copy(sky.mesh.matrixWorld).invert();
   };
   const branch = outsideBranchGeometry();
-  const tree = new Mesh(branch.geometry, material);
+  const tree = new Mesh(branch.geometry, branchMaterial);
   tree.name = 'outside-branch';
   tree.onBeforeRender = solid.onBeforeRender;
   // 흔들려도 잘리지 않게: 큰 가지 둘레를 넉넉히
   tree.frustumCulled = false;
   group.add(solid, tree);
 
-  const position = branch.geometry.attributes.position as BufferAttribute;
-  const positions = position.array as Float32Array;
-  animateLeafShadow(leafShadowOf(branch, positions, TUNED.outside.leafShadow));
+  // 잎 그늘: 테두리 점만 CPU로 옮겨 그린다 (화면의 잎과 같은 식)
+  const shadowPoints = new Float32Array(branch.rest);
+  animateLeafShadow(leafShadowOf(branch, shadowPoints, TUNED.outside.leafShadow));
   let shadowAt = Number.NEGATIVE_INFINITY;
   return {
     group,
@@ -683,11 +711,13 @@ export function createOutsideView(sky: { texture: Texture; mesh: Mesh; width: nu
       uniforms.uTime.value = seconds;
       // 켜진 창의 몫이 4분쯤에 한 번 천천히 늘었다 준다
       uniforms.uLit.value = TUNED.outside.windowsOn + 0.15 * Math.sin((2 * Math.PI * seconds) / 240);
-      swayBranch(branch, seconds, TUNED.outside.sway, positions);
-      position.needsUpdate = true;
+      const sway = branchSwayAt(seconds, TUNED.outside.sway);
+      branchUniforms.uBranchWind.value = sway.wind;
+      branchUniforms.uBranchSway.value.set(sway.x, sway.y, sway.z);
       if (Math.abs(seconds - shadowAt) < LEAF_SHADOW_INTERVAL) return;
       shadowAt = seconds;
-      animateLeafShadow(leafShadowOf(branch, positions, TUNED.outside.leafShadow));
+      swayBranch(branch, seconds, TUNED.outside.sway, shadowPoints, branch.leafOutline);
+      animateLeafShadow(leafShadowOf(branch, shadowPoints, TUNED.outside.leafShadow));
     },
   };
 }
