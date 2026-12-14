@@ -1,67 +1,58 @@
-import { type IUniform, Vector2, Vector3, Vector4 } from 'three';
-import materialGlsl from '../shaders/material.glsl?raw';
+import { Vector2, Vector3 } from 'three';
+import { uniform } from 'three/tsl';
+import type { Node } from 'three/webgpu';
 import type { Environment } from '../../../runtime/frame';
 import { normalize } from '../../../lib/math/math';
-import { resolveShading } from '../../../lib/shading';
-import { FIELD_MATERIALS, materialTable } from '../objects/materials';
 import { TUNED } from '../tuning';
 
-/** 구·도형 조각 셰이더 원문: 들판 재질 조각(`#include <spheres/material>`)과 공용 조각을 푼다. */
-export function fieldFragmentShader(source: string): string {
-  if (!materialGlsl.includes(`#define FIELD_MATERIAL_COUNT ${FIELD_MATERIALS.length}`)) {
-    throw new Error('material.glsl의 FIELD_MATERIAL_COUNT가 FIELD_MATERIALS 수와 다르다');
-  }
-  return resolveShading(source.replace('#include <spheres/material>', materialGlsl));
-}
-
-/** 재질 조각이 읽는 uniform (빛, 툰, 재질 표) */
-export function fieldMaterialUniforms(): Record<string, IUniform> {
-  const table = materialTable();
-  return {
-    uMatBase: { value: table.map((row) => new Vector3(...row.base)) },
-    uMatParams: { value: table.map((row) => new Vector4(...row.params)) },
-    uPatternScale: { value: 0 },
-    uLightDir: { value: new Vector3() },
-    uLightColor: { value: new Vector3() },
-    uSkyColor: { value: new Vector3() },
-    uGroundColor: { value: new Vector3() },
-    uToonEdges: { value: new Vector2() },
-    uToonLevels: { value: new Vector3() },
-    uRim: { value: 0 },
-    uRimEdge: { value: 0 },
-  };
-}
-
-/** 프레임마다 빛과 튜닝 값을 넣는다. */
-export function updateFieldMaterialUniforms(u: Record<string, IUniform>, environment: Environment): void {
-  u.uLightDir.value.fromArray(normalize(environment.lightDirection));
-  u.uLightColor.value.fromArray(environment.lightColor);
-  u.uSkyColor.value.fromArray(environment.skyColor);
-  u.uGroundColor.value.fromArray(environment.groundColor);
-  const look = TUNED.sphere;
-  u.uToonEdges.value.fromArray(look.toonEdges);
-  u.uToonLevels.value.fromArray(look.toonLevels);
-  u.uRim.value = look.rim;
-  u.uRimEdge.value = look.rimEdge;
-  u.uPatternScale.value = look.patternScale;
+/** 음영 한 점의 입력 (노드). 구는 개체 좌표가 가운데에서 본 자리이고, 도형은 돌기 전 자리다. */
+export interface FieldShadeInput {
+  /** 재질 번호 (objects/materials.ts의 FIELD_MATERIALS 순서) */
+  id: Node<'int'>;
+  /** 무리 색 (sRGB) */
+  cluster: Node<'vec3'>;
+  /** 월드 법선(단위)과 표면→카메라 방향(단위) */
+  n: Node<'vec3'>;
+  v: Node<'vec3'>;
+  worldPos: Node<'vec3'>;
+  /** 개체 자신의 좌표(월드 단위, 개체와 함께 돈다)의 자리와 법선. 무늬가 개체에 붙어 돈다. */
+  localPos: Node<'vec3'>;
+  localNormal: Node<'vec3'>;
 }
 
 /**
- * 구·도형 층의 음영 갈래 (docs/content/spheres.md). 층의 조각 셰이더에서 `#include <spheres/material>` 자리를 채우는 조각과 그 uniform이다.
- * 조각은 `vec3 shadeFieldMaterial(int id, vec3 clusterSrgb, vec3 n, vec3 v, vec3 worldPos, vec3 localPos, vec3 localNormal)`(선형 색)을 둔다.
- * 구체 들판은 개체별 재질(`FIELD_MATERIAL_LOOK`), 홀로그램 들판은 무지개빛 호일(`holo/`)이다.
+ * 구·도형 층의 음영 갈래 (docs/content/spheres.md). `shade`는 층의 조각 셰이더(`Fn`) 안에서 불러 선형 색 노드를 얻는다.
+ * 구체 들판은 개체별 재질(`FieldMaterialLook`, shaders/material.ts), 홀로그램 들판은 무지개빛 호일(`holo/`)이다.
  */
 export interface FieldLook {
-  /** 층 조각 셰이더 원문 → 재질 조각을 넣고 공용 조각을 푼 원문 */
-  fragmentShader(source: string): string;
-  uniforms(): Record<string, IUniform>;
-  /** 프레임마다 빛과 튜닝 값을 넣는다. */
-  update(u: Record<string, IUniform>, environment: Environment): void;
+  shade(input: FieldShadeInput): Node<'vec3'>;
+  /** 프레임마다 빛과 튜닝 값을 넣는다. 두 층이 같은 갈래를 함께 쓰므로 여러 번 불려도 같다. */
+  update(environment: Environment): void;
 }
 
-/** 구체 들판의 개체별 재질 (툰, 플라스틱, 금속, 나무 …) */
-export const FIELD_MATERIAL_LOOK: FieldLook = {
-  fragmentShader: fieldFragmentShader,
-  uniforms: fieldMaterialUniforms,
-  update: updateFieldMaterialUniforms,
-};
+/** 재질 갈래의 빛·툰 값 (uniform 노드). 프레임마다 `update`가 채운다. */
+export class FieldLightUniforms {
+  readonly lightDir = uniform(new Vector3());
+  readonly lightColor = uniform(new Vector3());
+  readonly skyColor = uniform(new Vector3());
+  readonly groundColor = uniform(new Vector3());
+  readonly toonEdges = uniform(new Vector2());
+  readonly toonLevels = uniform(new Vector3());
+  readonly rim = uniform(0);
+  readonly rimEdge = uniform(0);
+  /** 무늬 자리: 월드 한 단위를 몇 미터로 볼지. 클수록 무늬가 잘다. */
+  readonly patternScale = uniform(1);
+
+  update(environment: Environment): void {
+    this.lightDir.value.fromArray(normalize(environment.lightDirection));
+    this.lightColor.value.fromArray(environment.lightColor);
+    this.skyColor.value.fromArray(environment.skyColor);
+    this.groundColor.value.fromArray(environment.groundColor);
+    const look = TUNED.sphere;
+    this.toonEdges.value.fromArray(look.toonEdges);
+    this.toonLevels.value.fromArray(look.toonLevels);
+    this.rim.value = look.rim;
+    this.rimEdge.value = look.rimEdge;
+    this.patternScale.value = look.patternScale;
+  }
+}

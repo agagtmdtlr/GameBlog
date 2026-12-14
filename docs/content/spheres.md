@@ -21,9 +21,9 @@
 | `index.ts`, `field.ts` | 씬 정의·조명 / 튜닝 → 배치 값(`fieldSpec`), 구·도형 나누기(`splitField`). 홀로그램 들판과 함께 쓴다 |
 | `objects/sphereField.ts` | 모양 목록 `SHAPE_KINDS`(0이 구), 뿌리기 `buildSphereField`(같은 값이면 같은 배치) |
 | `objects/materials.ts` | `FIELD_MATERIALS`(공용 프리셋, 무리 색 몫 `tint`, 바래 보이는 프리셋의 `base`). 배치와 다른 난수 줄이라 비중을 바꿔도 자리·모양은 그대로다 |
-| `shaders/material.glsl`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 음영(툰 또는 공용 PBR + 절차 무늬). 층은 음영 갈래 `FieldLook`을 받는다 |
-| `graphics/sphereLayer.ts`, `shaders/sphere.*` | 임포스터 구: 카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이(`gl_FragDepth`) |
-| `graphics/shapeLayer.ts`, `shaders/shape.*` | 도형: `BASE_GEOMETRY`(감싸는 구 반지름 1)를 모양마다 인스턴싱. 한 격자로 컬링하고 모양별 버퍼에 나눠 모은다 |
+| `shaders/material.ts`, `graphics/fieldMaterial.ts` | 구·도형이 함께 쓰는 음영(툰 또는 공용 PBR + 절차 무늬, TSL). 층은 음영 갈래 `FieldLook`(`shade`가 노드를 돌려준다)을 받는다. `shaders/fieldFrame.ts`는 두 층이 함께 쓰는 카메라 자리·거리 안개·톤 매핑 |
+| `graphics/sphereLayer.ts`, `shaders/sphere.ts` | 임포스터 구: 카메라를 보는 사각형에 픽셀마다 광선-구 교차로 면·법선·깊이(`depthNode`) |
+| `graphics/shapeLayer.ts`, `shaders/shape.ts` | 도형: `BASE_GEOMETRY`(감싸는 구 반지름 1)를 모양마다 인스턴싱. 한 격자로 컬링하고 모양별 버퍼에 나눠 모은다 |
 | `graphics/cullView.ts`, `debugPanel.ts` | 두 층이 함께 쓰는 컬링 행렬·통계 / 디버그 패널 |
 
 개발 콘솔: `__content.spheres.stats`, `__content.shapes.stats`, `.culling = false`, `__content.camera`.
@@ -31,13 +31,14 @@
 ## 함정
 
 - 구는 사각형이라 정점 셰이더가 원근 윤곽 크기(`r·d/√(d²−r²)`)로 키운다. 카메라가 구 안에 들면 그 구는 그리지 않는다.
-- `gl_FragDepth` 때문에 이른 깊이 검사가 꺼진다. 가까운 큰 구가 화면을 덮으면 뒤 구들의 조각 셰이더도 돈다.
+- 깊이를 직접 쓰기(`depthNode`) 때문에 이른 깊이 검사가 꺼진다. 가까운 큰 구가 화면을 덮으면 뒤 구들의 조각 셰이더도 돈다.
 - 컬링 행렬은 카메라 값과 캔버스 크기(`graphics.canvas`)로 만든다. 렌더러의 비율(`clientWidth / clientHeight`)과 같아야 가장자리 구가 빠지지 않는다.
 - 도는 것은 정점 셰이더만 안다. 감싸는 구는 자세와 무관해 컬링은 맞다. 새 모양은 `SHAPE_KINDS`와 `BASE_GEOMETRY`에 함께 넣는다(`position`, `normal` 필요).
 - 도형은 보이는 개체마다 모양별 버퍼로 옮기므로 보이는 수가 수만이면 1ms 안팎 든다.
 - 시야 끝(`far`)이 컬링 거리다. 안개 끝(`fogFar`)을 그보다 가깝게 둔다.
-- `material.glsl`의 `FIELD_MATERIAL_COUNT`는 `FIELD_MATERIALS` 수와 같아야 한다 (층을 만들 때와 테스트가 본다).
-- 무늬 요철(`surfaceBump`)은 화면 미분을 쓴다. 재질 번호는 `flat`이라 한 개체 안에서 갈래가 갈리지 않는다.
+- 무늬 요철(`surfaceBump`)은 화면 미분을 쓴다. 재질 번호는 `flat` 보간이라 한 개체 안에서 갈래가 갈리지 않는다. 화면 미분은 갈래(`If`) 밖에서 부른다.
+- 개체 속성 `aMaterial`은 `Float32`다 (WebGPU에는 1성분 `Uint8` 꼭짓점 형식이 없다). `aColor`는 정규화 `Uint8x4`.
+- 이 콘텐츠는 `graphics: { backend: 'webgpu' }`다 ([engine/rendering.md](../engine/rendering.md) "WebGPU 백엔드"). WebGPU를 못 쓰는 브라우저는 렌더러가 WebGL2로 대신 그린다. 색은 셰이더가 톤 매핑(ACES 근사식)·sRGB 안개 섞기까지 해서 `srgbToLinear`로 내고, 렌더러는 sRGB 변환만 한다 (W2).
 - **미리 보기:** 가장 빽빽한 무리를 약 85 떨어져 가운데에 두고 찍었다. 무리 하나가 가운데를 채워야 액정 디더링에서 남는다.
 
 ## 홀로그램 들판
@@ -46,9 +47,9 @@
 
 | 자리 | 하는 일 |
 |---|---|
-| `holo/index.ts` | 씬 정의, 빛·검은 안개(`holoEnvironment`), 스크린 패스 |
+| `holo/index.ts` | 씬 정의, 빛·검은 안개(`holoEnvironment`), 스크린 패스(TSL판 `standaloneNodePassFactories`) |
 | `holo/graphics/holoLook.ts` | 음영 갈래 `HoloLook`. 물결 시각은 씬 시간 |
-| `holo/shaders/holo.glsl` | 비틀린 사인 물결 → 구김, 보는 각·물결 높이로 도는 파스텔 색(`holoHue`), 절차 스튜디오 반사(`holoStudio`), 반짝임 |
+| `holo/shaders/holo.ts` | 비틀린 사인 물결 → 구김, 보는 각·물결 높이로 도는 파스텔 색(`holoHue`), 절차 스튜디오 반사(`holoStudio`), 반짝임 |
 | `holo/tuning.ts`, `tuning.json` | `environment`, `holo`, `post`(처음 `[lensFlare, bloom]`, 더할 수 있는 것 `lensDistortion`·`filmLook`), 패스 값 |
 
 - 플레어는 8비트 메인 패스에서 문턱으로 밝은 점을 고른다. 반짝임(`specIntensity`)이 흰색으로 포화해야 고른다. `lensFlare.threshold`를 낮추면 반사 띠에도 붙어 화면이 별로 덮이고, `bloom.threshold`를 낮추면 검은 바탕이 뿌옇게 뜬다.

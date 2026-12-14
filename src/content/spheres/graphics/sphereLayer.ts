@@ -1,24 +1,15 @@
-import {
-  BufferAttribute,
-  DynamicDrawUsage,
-  GLSL3,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  RawShaderMaterial,
-  Sphere,
-  Vector2,
-  Vector3,
-} from 'three';
-import sphereVert from '../shaders/sphere.vert?raw';
-import sphereFrag from '../shaders/sphere.frag?raw';
+import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere } from 'three';
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { CameraView, Environment } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { ChunkGrid, Frustum, VisibleRanges } from '../../../lib/culling';
 import type { SphereField } from '../objects/sphereField';
 import { TUNED } from '../tuning';
 import { cullMatrix, emptyStats, sameMatrix, type CullStats } from './cullView';
-import { FIELD_MATERIAL_LOOK, type FieldLook } from './fieldMaterial';
+import type { FieldLook } from './fieldMaterial';
+import { FieldFrame } from '../shaders/fieldFrame';
+import { FieldMaterialLook } from '../shaders/material';
+import { createSphereMaterial } from '../shaders/sphere';
 
 /**
  * 수십만 개의 구를 그리는 층 (docs/content/spheres.md).
@@ -28,7 +19,7 @@ import { FIELD_MATERIAL_LOOK, type FieldLook } from './fieldMaterial';
  * 구 하나는 사각형 하나(임포스터)이고, 픽셀마다 광선-구 교차로 둥근 면과 깊이를 만든다.
  */
 export class SphereLayer implements RenderLayer {
-  readonly object: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
+  readonly object: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
   readonly stats: CullStats = emptyStats();
   /** `false`면 컬링 없이 모든 구를 그린다 (비교용, 개발 콘솔 `__content.spheres.culling = false`) */
   culling = true;
@@ -37,6 +28,7 @@ export class SphereLayer implements RenderLayer {
   /** 칸 순서로 늘어놓은 구와 색 (원본) */
   private sortedColors!: Uint8Array;
   private sortedMaterials!: Uint8Array;
+  private readonly frame = new FieldFrame();
   private sphereAttribute!: InstancedBufferAttribute;
   private colorAttribute!: InstancedBufferAttribute;
   private materialAttribute!: InstancedBufferAttribute;
@@ -50,21 +42,11 @@ export class SphereLayer implements RenderLayer {
     field: SphereField,
     private readonly canvas: HTMLCanvasElement,
     /** 음영 갈래. 기본은 개체별 재질 */
-    private readonly look: FieldLook = FIELD_MATERIAL_LOOK,
+    private readonly look: FieldLook = new FieldMaterialLook(),
   ) {
     this.object = new Mesh(
       createQuadGeometry(),
-      new RawShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: sphereVert,
-        fragmentShader: look.fragmentShader(sphereFrag),
-        uniforms: {
-          uCameraPos: { value: new Vector3() },
-          uFogColor: { value: new Vector3() },
-          uFogRange: { value: new Vector2() },
-          ...look.uniforms(),
-        },
-      }),
+      createSphereMaterial(look, this.frame),
     );
     this.object.frustumCulled = false;
     this.setField(field);
@@ -85,7 +67,7 @@ export class SphereLayer implements RenderLayer {
     // 보이는 구를 앞쪽에 모아 다시 쓰는 버퍼다. 그 범위만 올린다.
     this.sphereAttribute = new InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(DynamicDrawUsage);
     this.colorAttribute = new InstancedBufferAttribute(new Uint8Array(count * 4), 4, true).setUsage(DynamicDrawUsage);
-    this.materialAttribute = new InstancedBufferAttribute(new Uint8Array(count), 1, false).setUsage(DynamicDrawUsage);
+    this.materialAttribute = new InstancedBufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
     // 크기가 바뀌므로 지오메트리째 새로 만들고 옛 GPU 버퍼는 지운다.
     const previous = this.object.geometry;
     const geometry = createQuadGeometry();
@@ -102,11 +84,8 @@ export class SphereLayer implements RenderLayer {
   update({ camera, environment }: { camera: CameraView; environment: Environment }): void {
     this.cull(camera);
 
-    const u = this.object.material.uniforms;
-    u.uCameraPos.value.fromArray(camera.position);
-    u.uFogColor.value.fromArray(environment.background);
-    u.uFogRange.value.set(environment.fog?.near ?? 0, environment.fog?.far ?? 0);
-    this.look.update(u, environment);
+    this.frame.update(camera, environment);
+    this.look.update(environment);
   }
 
   /** 카메라 절두체 안의 구만 인스턴스 버퍼 앞쪽에 모은다. 행렬이 지난번과 같으면 그대로 둔다. */
@@ -128,7 +107,7 @@ export class SphereLayer implements RenderLayer {
 
     const spheres = this.sphereAttribute.array as Float32Array;
     const colors = this.colorAttribute.array as Uint8Array;
-    const materials = this.materialAttribute.array as Uint8Array;
+    const materials = this.materialAttribute.array as Float32Array;
     const source = this.grid.spheres;
     let offset = 0;
     for (let r = 0; r < ranges.length; r++) {

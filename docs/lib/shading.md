@@ -106,7 +106,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛(`screenLight.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`deskCurtain.ts`), 소품마다의 해진 느낌(`wear.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
 | 배치 앱의 메인 페이지 장면 (`content/home/handheld/graphics/objects.ts`) | `outline` 스타일 (몸은 내장 `MeshToonMaterial`) |
 | Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
-| 구체 들판·홀로그램 들판 (`content/spheres/shaders/sphere.frag`, `shape.frag`) | `color`·`toon`·`pbr`·`surface` 조각. 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
+| 구체 들판·홀로그램 들판 (`content/spheres/shaders/`) | TSL판 `toon`·`pbr`·`surface` 함수 (`node.ts`, 백엔드 `'webgpu'`). 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
 | 초원 잔디·땅·하늘 텔레비전·거인 (`content/meadow/shaders/`) | `color` 조각 |
 | 상자 쌓기·기차·거인의 손 (`content/box-stack`·`train`·`giant-hand`의 `graphics/`) | `toon` TSL판 `createToonNodeMaterial` (백엔드 `'webgpu'`) |
 
@@ -120,7 +120,7 @@ GLSL판 `toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체
 |---|---|
 | `node.ts` | TSL판 공개 창구 |
 | `node/uniforms.ts` | `floatNode`·`vec2Node`·`vec3Node`: 옵션 값을 uniform 노드로. 공유 uniform은 `onRenderUpdate`로 그리기마다 읽는다 |
-| `node/color.ts`, `node/toon.ts`, `node/pbr.ts`, `node/surface.ts` | GLSL 조각 `color`·`toon`·`pbr`과 같은 식의 `Fn`. `surface`는 아직 `surfaceBump`만 |
+| `node/color.ts`, `node/toon.ts`, `node/pbr.ts`, `node/surface.ts` | GLSL 조각 `color`·`toon`·`pbr`과 같은 식의 `Fn`. `surface`는 `surfacePattern`(무늬 종류 0~14, 조각 셰이더의 `Fn` 안에서 부르는 JS 함수)과 `surfaceBump` |
 | `styles/toon/toonNodeMaterial.ts` | `createToonNodeMaterial` (`fragmentNode`) |
 | `styles/outline/outlineNodeMaterial.ts` | `createOutlineNodeMaterial` (`vertexNode`·`fragmentNode`) |
 | `styles/pbr/pbrNodeMaterial.ts` | `createPbrNodeMaterial` (`fragmentNode`). 표면 무늬·해진 느낌은 아직 없어 주면 예외 |
@@ -131,7 +131,7 @@ GLSL판 `toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체
 - **인스턴싱:** three.js가 `positionLocal`·법선에 인스턴스 행렬을 곱해 둔다. 툰은 `builder.object.instanceColor`가 있으면 그 색을 `color` 대신 쓴다 (노드 재질 기본 동작처럼 곱하지 않는다).
 - **법선:** 툰은 `normalWorldGeometry`(뒷면에서 뒤집지 않음, GLSL판과 같음)를 쓴다.
 - **확인:** 같은 장면을 GLSL판(`WebGLRenderer`)과 TSL판(`WebGPURenderer`, WebGPU와 WebGL2 대체 둘 다)으로 그려 픽셀을 비교했다 (2026-12-14, 헤드리스 Chromium SwiftShader). 툰·외곽선은 채널당 1 이하. PBR(직사광·반구·보풀·비침·화면 빛·바탕·노멀·금속성 거칠기 그림, 인스턴스 색, ACES·AgX)은 반투명 구 말고 같다.
-- 표면 무늬·해진 느낌, 환경 맵 만들기(`environment.ts`, WebGL 전용), 재질 슬롯·프리셋, 메시 묶기의 TSL판은 아직 없다 (계획 단계 3c).
+- 표면 무늬 함수(`surfacePattern`)는 있다 (단계 7a, 구체 들판이 쓴다). `createPbrNodeMaterial`의 `surface` 옵션과 해진 느낌, 환경 맵 만들기(`environment.ts`, WebGL 전용), 재질 슬롯·프리셋, 메시 묶기의 TSL판은 아직 없다 (계획 단계 3c).
 
 ## 새 스타일·조각 더하기
 

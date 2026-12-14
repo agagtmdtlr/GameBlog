@@ -107,14 +107,25 @@ describe('디버그 패널 글', () => {
 });
 
 describe('재질', () => {
-  it('재질 표는 툰 하나와 공용 프리셋 PBR이고, 셰이더 표 크기와 같다', async () => {
+  it('TSL 재질을 GPU 없이 만들 수 있고, 갈래는 구·도형이 함께 쓴다', async () => {
+    const { FieldFrame } = await import('./shaders/fieldFrame');
+    const { FieldMaterialLook } = await import('./shaders/material');
+    const { createSphereMaterial } = await import('./shaders/sphere');
+    const { createShapeMaterial, createShapeSpin } = await import('./shaders/shape');
+    const { HoloLook } = await import('./holo/graphics/holoLook');
+    for (const look of [new FieldMaterialLook(), new HoloLook()]) {
+      const frame = new FieldFrame();
+      expect(createSphereMaterial(look, frame).fragmentNode).not.toBeNull();
+      expect(createShapeMaterial(look, frame, createShapeSpin()).fragmentNode).not.toBeNull();
+    }
+  });
+
+  it('재질 표는 툰 하나와 공용 프리셋 PBR이다', async () => {
     const { FIELD_MATERIALS, materialTable } = await import('./objects/materials');
     const table = materialTable();
     expect(table).toHaveLength(FIELD_MATERIALS.length);
     expect(table[0].params[2]).toBe(-2);
     for (const row of table.slice(1)) expect(row.params[2]).toBeGreaterThanOrEqual(-1);
-    const glsl = (await import('./shaders/material.glsl?raw')).default;
-    expect(glsl).toContain(`#define FIELD_MATERIAL_COUNT ${FIELD_MATERIALS.length}`);
   });
 
   it('비중대로 고르고, 비중을 바꿔도 자리·모양은 그대로다', async () => {

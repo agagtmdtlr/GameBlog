@@ -2,7 +2,8 @@ import type { Environment } from '../../../runtime/frame';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../../runtime/content';
 import { WalkFlyControls } from '../../../runtime/controls/walkFlyControls';
 import { PlayScreen } from '../../../runtime/ui/playScreen';
-import { ScreenPassList, standalonePassFactories } from '../../../lib/shading/post';
+import { ScreenPassList } from '../../../lib/shading/post';
+import { standaloneNodePassFactories, type NodeScreenPass } from '../../../lib/shading/post/node';
 import { FlyCamera } from '../../../lib/camera/flyCamera';
 import { ShapeLayer } from '../graphics/shapeLayer';
 import { SphereLayer } from '../graphics/sphereLayer';
@@ -18,6 +19,7 @@ import { TUNED as FIELD_TUNED } from '../tuning';
  */
 export const holoContent: ContentDefinition = {
   id: 'holo',
+  graphics: { backend: 'webgpu' },
   create(ctx) {
     return new HoloContent(ctx);
   },
@@ -42,7 +44,7 @@ class HoloContent implements ContentInstance {
   private readonly look = new HoloLook();
   private readonly spheres: SphereLayer;
   private readonly shapes: ShapeLayer;
-  private readonly passes = new ScreenPassList(standalonePassFactories(TUNED), false);
+  private readonly passes = new ScreenPassList<NodeScreenPass>(standaloneNodePassFactories(TUNED), false);
   private time = 0;
   readonly debug: Readonly<Record<string, unknown>>;
 
