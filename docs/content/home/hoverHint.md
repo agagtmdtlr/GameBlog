@@ -9,7 +9,7 @@
 
 ## 하는 일
 
-- **대상:** `handheldView.ts`의 누르기 레이캐스트가 고르는 것과 같다. 게임기 버튼·화면, 두 모니터 화면·버튼, 스피커·라디오, 키보드 키, 마우스 버튼, 태엽 로봇, 의자.
+- **대상:** `handheldView.ts`의 누르기 레이캐스트가 고르는 것과 같다. 게임기 버튼·화면, 두 모니터 화면·버튼, 스피커·라디오, 키보드 키, 마우스 버튼, 태엽 로봇, 바닥 선풍기, 의자.
 - **글 (`hintFor`, 2026-12-13):** 사이트 제목처럼 영어 소문자. 큰 줄은 누르면 일어나는 일, 작은 줄은 같은 일을 하는 다른 방법이다.
 
 | 대상 | 큰 줄 | 작은 줄 |
@@ -20,6 +20,7 @@
 | A·START / SELECT | open it / back to the first | enter / home |
 | 스피커·라디오 | click to play some lofi (켜져 있으면 click to stop the music) | |
 | 키보드 키 / 마우스 버튼 | click to press a key / click the mouse button | |
+| 바닥 선풍기 | click to turn the fan off (꺼져 있으면 click to turn the fan on) | |
 | 의자 | drag to spin the chair (끄는 동안 숨김, 커서는 손 모양) | |
 
   버튼 글은 `handheldPage.ts`의 `ACTIONS`를 따른다. 버튼이 하는 일을 바꾸면 `BUTTON_HINTS`도 고친다. 키보드·마우스는 눌리는 모양만 있고 하는 일이 없어 일반 글이다.

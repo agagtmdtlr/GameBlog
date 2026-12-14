@@ -23,6 +23,7 @@ import { DESK, finish } from './studentDesk';
  * 머리가 상판에 가려 날개가 안 보여, 사용자가 보낸 사진처럼 둥근 머리가 낮은 U자 받침에 바로 얹힌 모양으로 바꿨다).
  * 짙은 회색 쇠 받침(바닥에 닿는 둥근 사각 고리)과 그 양옆에서 올라와 철망 테 양옆을 잡는 팔, 크롬 철망, 은색 날개 셋. 리소스 없음, 상표 없음.
  * 머리는 위로 살짝 젖혀(카메라가 위에서 내려다본다) 날개가 보이게 했고, 날개만 돈다. 동작 줄이기 설정이면 멈춘 자세로 둔다.
+ * 누르면 켜고 끈다 (2026-12-14 사용자 요청, docs/content/home/fan.md "켜고 끄기"): 켜면 날개가 천천히 빨라지고, 끄면 더 천천히 멎는다.
  *
  * 단위: 월드 1 = 9cm. 자리: 그룹 원점은 받침 가운데 바닥, x 오른쪽, z 위, 바람은 −y로 분다 (돌림 0이면 방 쪽, 책상 앞을 본다).
  */
@@ -37,6 +38,9 @@ export const FAN = {
   blades: { count: 3, root: 0.3, tip: 1.42, width: 1.2, pitch: 0.28, y: 0.04 },
   /** 날개 초당 바퀴 수 (60fps에서 바퀴살 착시가 나지 않게 느리게) */
   spin: 1.5,
+  /** 빠르기가 목표로 다가가는 시간 상수 (초): 켤 때(모터가 끌어올림), 끌 때(헛돌다 멎음) */
+  rampUp: 0.45,
+  rampDown: 1.1,
   /** sRGB: 받침·팔·모터(짙은 회색 도장 쇠), 철망(크롬), 날개(알루미늄) */
   frame: 0x3b3e43,
   chrome: 0xd2d4d6,
@@ -45,6 +49,24 @@ export const FAN = {
 
 export interface DeskFan {
   readonly group: Group;
+  /** 누를 수 있는 메시 (몸·철망·날개, `handheldView.ts`의 레이캐스트) */
+  readonly pickables: readonly Mesh[];
+  /** 켜져 있는지 (처음엔 켜져 있다) */
+  readonly on: boolean;
+  /** 켜고 끈다. 바뀐 뒤 켜져 있는지를 돌려준다 */
+  toggle(): boolean;
+}
+
+/** 이만큼(초당 바퀴)보다 느리게 끄는 중이면 멎은 것으로 둔다: 멎으면 각이 바뀌지 않아 그림자 깊이 그림이 정적 그림으로 돌아간다 */
+const STOPPED = 0.01;
+
+/**
+ * 날개 빠르기(초당 바퀴)를 `dt`초 지난 값으로. 켜면 `FAN.spin`으로, 끄면 0으로 지수로 다가가고, 끄는 중 `STOPPED`보다 느려지면 0이다.
+ */
+export function fanSpeedStep(speed: number, on: boolean, dt: number): number {
+  const target = on ? FAN.spin : 0;
+  const next = target + (speed - target) * Math.exp(-dt / (on ? FAN.rampUp : FAN.rampDown));
+  return !on && next < STOPPED ? 0 : next;
 }
 
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -118,17 +140,45 @@ export function createDeskFan(): DeskFan {
   rotorTilt.add(rotor);
   group.add(rotorTilt);
 
-  // 그리기 직전에 시각으로 날개 각을 정한다 (머그 김처럼 장면 갱신 고리 없이 스스로 돈다). 시각이 같으면 몇 번 불려도 같은 자세다.
+  // 그리기 직전에 지난 시간만큼 빠르기를 목표로 옮기고 각을 더한다 (머그 김처럼 장면 갱신 고리 없이 스스로 돈다).
+  // 한 프레임에 여러 번(그림자·웹캠·장면) 불려도 지난 시간만큼만 더하니 거의 같은 자세다. 탭을 숨겼다 돌아오면 한 번에 0.1초까지만 간다.
+  // 끄고 멎으면 각이 그대로라 그림자 깊이 그림이 날개를 정적 그림에 다시 넣는다 (`shadowCasters.ts`).
   const still = reduceMotion();
+  let on = true;
+  let speed = still ? 0 : FAN.spin;
+  let turns = 0.07 * FAN.spin;
+  let last = performance.now();
   const pose = () => {
-    const t = still ? 0.07 : performance.now() / 1000;
-    rotor.rotation.y = -t * FAN.spin * Math.PI * 2;
+    const now = performance.now();
+    const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
+    last = now;
+    if (!still && (speed > 0 || on)) {
+      const next = fanSpeedStep(speed, on, dt);
+      turns = (turns + ((speed + next) / 2) * dt) % 1;
+      speed = next;
+    }
+    rotor.rotation.y = -turns * Math.PI * 2;
     rotor.updateMatrixWorld(true);
   };
   rotor.onBeforeRender = pose;
   pose();
 
-  return { group };
+  const pickables: Mesh[] = [];
+  group.traverse((object) => {
+    if (object instanceof Mesh) pickables.push(object);
+  });
+
+  return {
+    group,
+    pickables,
+    get on() {
+      return on;
+    },
+    toggle() {
+      on = !on;
+      return on;
+    },
+  };
 }
 
 /** 바닥에 닿는 둥근 사각 고리, 네 귀의 고무발, 고리 양옆에서 올라와 머리 축을 잡는 팔 (그룹 좌표) */
