@@ -9,7 +9,7 @@ import type { NodePassContext, NodeScreenPass } from './types';
 const MAIN_SAMPLES = 4;
 
 /**
- * 스크린 스페이스 후처리 체인의 WebGPU(TSL)판 (docs/lib/screenPass.md "WebGPU판"). WebGL `ScreenPassChain`과 같은 쓰임이다:
+ * 스크린 스페이스 후처리 체인의 WebGPU(TSL)판 (docs/lib/screenPass.md "TSL 구현"). WebGL `ScreenPassChain`과 같은 쓰임이다:
  *
  * ```ts
  * const chain = new NodeScreenPassChain([lensDistortion, filmLook]);

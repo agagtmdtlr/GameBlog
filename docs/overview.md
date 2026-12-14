@@ -19,7 +19,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 그래픽스 | three.js(WebGL2), 셰이더는 직접 작성 ([engine/rendering.md](engine/rendering.md)). 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading.md](lib/shading.md), [lib/screenPass.md](lib/screenPass.md)) |
+| 그래픽스 | three.js(`WebGPURenderer`, WebGPU 없으면 WebGL2 대체), 셰이더는 TSL로 직접 작성 ([engine/rendering.md](engine/rendering.md)). 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading.md](lib/shading.md), [lib/screenPass.md](lib/screenPass.md)) |
 | 물리 | 강체 물리 엔진 Rapier(WASM), 쓰는 콘텐츠만 내려받는다 ([lib/rapier.md](lib/rapier.md)) |
 | 개발 도구 | TypeScript, Vite, Vitest. 편집기 패널은 three.js 패키지의 lil-gui |
 | 리소스 | 그림·모델·영상은 git이 아니라 Cloudflare R2에 두고 `assets/manifest.json`으로 부른다 ([tools/assets.md](tools/assets.md)) |
@@ -84,4 +84,4 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 |---|---|
 | 성능 | 내장 그래픽의 60fps는 재지 않았다 |
 | 리소스 주소 | R2의 r2.dev 개발 주소라 요청 수 제한이 있고 CDN 캐시를 거치지 않는다 ([tools/r2.md](tools/r2.md)) |
-| 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, WebGL2 미지원 안내 화면 |
+| 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, WebGPU·WebGL2 모두 없을 때의 안내 화면 |

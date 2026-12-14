@@ -46,29 +46,25 @@
 
 - 렌더링은 three.js로 한다 (2026-11-15 사용자 결정). 구조는 [engine/rendering.md](engine/rendering.md).
 - 엔진에 셰이더나 메시 그리기 경로를 두지 않는다. 콘텐츠는 지오메트리와 셰이더를 가진 층(`RenderLayer`)을 그 콘텐츠의 `graphics/`에서 `Graphics`로 등록한다. 정점 속성 이름을 렌더러에 박아 넣지 않는다 (2026-11-24 사용자 결정. 엔진 툰 셰이더·그림자 패스·CPU 스키닝은 2026-12-10에 지웠다, [engine/architecture.md](engine/architecture.md)의 "지운 엔진 그리기 경로").
-- WebGL 함수를 직접 부르지 않는다. `renderer.context`는 개발용 오류 확인에만 쓴다.
-- 셰이더 파일에 `#version`을 쓰지 않는다.
-- 색은 선형 RGB로 다룬다. 톤 매핑과 sRGB 변환은 셰이더 안에서 공용 조각(`#include <shading/color>`)으로 하고, `renderer.toneMapping`을 켜지 않는다.
+- 렌더러는 `three/webgpu`의 `WebGPURenderer` 하나다 (2026-12-14 사용자 결정, 계획서는 지웠고 결정은 [engine/rendering.md](engine/rendering.md)에 있다). GPU API(`gl.*`·WebGPU 직접 호출)를 직접 부르지 않는다.
+- 셰이더는 TSL(`three/tsl`) 노드 재질로 쓴다. 공용은 `lib/shading/`의 TSL 함수를 `import`하고, 콘텐츠만의 것은 `content/<id>/shaders/`(`.ts`)에 둔다 (W1). `ShaderMaterial`·GLSL은 쓰지 않는다 (렌더러가 못 그린다).
+- sRGB 변환은 렌더러 출력에서 한 번 한다. 렌더러 톤 매핑은 끄고(`NoToneMapping`), 빛을 선형으로 계산하는 셰이더(PBR)가 공용 톤 매핑 함수(`acesFilm`·`agxFilm`)로 한다. sRGB로 계산하는 셰이더(툰·외곽선)는 `srgbToLinear`로 낸다 (W2).
+- 그림자는 층이 `prepare`에서 빛 쪽 깊이 타깃을 직접 그리고 TSL 비교 샘플로 읽는다. 렌더러 그림자(`shadowMap`)는 쓰지 않는다 (W4, 2026-12-14 사용자 요청).
 - three.js 버전을 올리면 [engine/rendering.md](engine/rendering.md)의 "함정·한계"를 다시 확인한다.
-- WebGPU로 옮기는 중이다 ([plans/webgpu.md](plans/webgpu.md), 2026-12-14 사용자 결정). 콘텐츠는 `GraphicsOptions.backend`로 렌더러를 고르고, 다 옮길 때까지 두 길이 함께 있다. 위의 GLSL·톤 매핑 규칙은 `'webgl'` 길의 규칙이다. `'webgpu'` 길에서는 (결정 W1~W4):
-  - 셰이더는 TSL(`three/tsl`) 노드 재질로 쓴다. 공용은 `lib/shading/`의 TSL 함수를 `import`하고, 콘텐츠만의 것은 `content/<id>/shaders/`(`.ts`)에 둔다 (W1).
-  - sRGB 변환은 렌더러 출력에서 한 번 한다. 렌더러 톤 매핑은 끄고(`NoToneMapping`), 빛을 선형으로 계산하는 셰이더(PBR)가 공용 톤 매핑 함수(`acesFilm`·`agxFilm`)로 한다 (W2, 2026-12-14 고침).
-  - 콘텐츠를 옮기는 PR에서 그 콘텐츠의 GLSL을 지운다. 공용 셰이더·후처리는 마지막 WebGL 콘텐츠가 떠날 때까지 GLSL판과 TSL판을 함께 둔다 (W3).
-  - 그림자는 지금처럼 층이 `prepare`에서 빛 쪽 깊이 타깃을 직접 그리고 TSL 비교 샘플로 읽는다. 렌더러 그림자(`shadowMap`)는 쓰지 않는다 (W4, 2026-12-14 사용자 요청).
 
 ## 공용 셰이더
 
 구조는 [lib/shading.md](lib/shading.md), 후처리는 [lib/screenPass.md](lib/screenPass.md)에 있다.
 
 - 툰, 외곽선, PBR처럼 여러 곳에 쓸 수 있는 셰이더는 콘텐츠마다 만들지 않고 공용 셰이더 엔진 `lib/shading/`에 두고 먼저 쓴다. 공용에 없는 새 스타일이 필요할 때만 `lib/shading/styles/<이름>/`에 더한다 (2026-11-29 사용자 요청). uniform 옵션으로 맞출 수 있으면 셰이더를 새로 쓰지 않는다.
-- 한 곳에만 맞는 효과(잔디, 비 같은)는 그 콘텐츠의 `shaders/`에 둔다. 이때도 공용 조각에 있는 계산(색 변환, 툰 단계, 인스턴싱 행렬)은 `#include <shading/<조각>>`으로 가져다 쓰고 다시 정의하지 않는다. 공용 셰이더를 다른 폴더로 복사하지 않는다. `src/lib/shading/shading.test.ts`가 저장소의 모든 GLSL을 검사한다.
-- 조각(`chunks/`)은 함수만 담는다. 스타일 재질의 uniform은 셰이더가 선언한 uniform과 같아야 한다 (테스트). 스타일마다 색공간을 밝힌다: 툰·외곽선은 sRGB를 그대로, PBR은 선형 RGB를 받아 ACES와 sRGB 변환을 한다.
-- 콘텐츠 셰이더의 보이는 값(색, 세기, 거리, 크기)은 GLSL `const`나 층의 상수로 두지 않고 튜닝 페이지로 밝혀 uniform으로 넘긴다. 층은 `update()`에서 매 프레임 옮기고, 지오메트리에 구운 값은 바뀔 때만 다시 만들며, 그럴 수 없으면 `apply: 'reload'`로 밝힌다. 공용 스타일 옵션에는 튜닝 배열을 공유 uniform(`Tuning.uniform(페이지, 키)`)으로 넘긴다.
+- 한 곳에만 맞는 효과(잔디, 비 같은)는 그 콘텐츠의 `shaders/`에 둔다. 이때도 공용 함수에 있는 계산(색 변환, 툰 단계)은 `lib/shading`에서 `import`해 쓰고 다시 정의하지 않는다. 공용 셰이더를 다른 폴더로 복사하지 않는다.
+- 스타일마다 색공간을 밝힌다: 툰·외곽선은 sRGB로 계산하고, PBR은 선형 RGB로 계산해 셰이더에서 톤 매핑한다.
+- 콘텐츠 셰이더의 보이는 값(색, 세기, 거리, 크기)은 셰이더 상수나 층의 상수로 두지 않고 튜닝 페이지로 밝혀 uniform으로 넘긴다. 층은 `update()`에서 매 프레임 옮기고, 지오메트리에 구운 값은 바뀔 때만 다시 만들며, 그럴 수 없으면 `apply: 'reload'`로 밝힌다. 공용 스타일 옵션에는 튜닝 배열을 공유 uniform(`Tuning.uniform(페이지, 키)`)으로 넘긴다.
 - 튜닝으로 옮겨도 기본값이 옛 상수와 같으면 화면은 그대로이므로 `updated`와 미리 보기를 고치지 않는다.
 - 편집기에서 재질을 바꾸게 하려면 공용 PBR 재질 슬롯(`pbrLookSlot`)과 튜닝 `material` 값(프리셋 목록 `materialPresets.ts`, 기본 `original`)을 쓴다. 같은 스타일 안에서만 바꾼다 (결정 C6).
 - 빛·하늘·안개 값은 콘텐츠의 튜닝이 넘긴다. 실행 틀은 튜닝을 모른다.
-- 화면 전체 후처리는 스크린 패스 모듈(`lib/shading/post/passes/<이름>/`)로 만들어 `ScreenPassChain`에 늘어놓는다 (2026-12-02 사용자 요청). 체인 순서와 들어가는 모듈은 콘텐츠 튜닝의 `post.chain`에 두고 편집기에서 바꾼다 (결정 C3).
-- 모듈은 성질(`needsDepth`, `warps`, `needsMipmaps`, `needsHdr`)을 정직하게 밝히고, 모듈 목록 `passes/modules.ts`에도 같게 적는다 (테스트). linear 모듈은 선형 RGB로 계산하고 입출력은 `screenRead`·`screenWrite`로만 한다. 알파는 가운데 픽셀 것을 그대로 낸다.
+- 화면 전체 후처리는 스크린 패스 모듈(`lib/shading/post/passes/<이름>/`)로 만들어 `NodeScreenPassChain`에 늘어놓는다 (2026-12-02 사용자 요청). 체인 순서와 들어가는 모듈은 콘텐츠 튜닝의 `post.chain`에 두고 편집기에서 바꾼다 (결정 C3).
+- 모듈은 성질(`needsDepth`, `warps`, `needsMipmaps`, `needsHdr`)을 정직하게 밝히고, 모듈 목록 `passes/modules.ts`에도 같게 적는다 (테스트). linear 모듈은 선형 RGB로 계산하고 입력은 `NodePassQuad`로 읽는다. 알파는 가운데 픽셀 것을 그대로 낸다.
 - 모듈의 보이는 값은 모듈 폴더의 `params.ts`에 두고 쓰는 콘텐츠의 튜닝에 페이지로 넣는다.
 - 체인 본체(`chain.ts`, `screenPass.ts`, `fullscreen.ts`, `screenPass` 조각)를 고치면 `npm test` 전부를 돌리고, 체인을 쓰는 콘텐츠(초원, 메인 페이지, 홀로그램 들판)를 브라우저에서 본다. 공용 스타일을 바꾸면 그 스타일을 쓰는 곳을 모두 본다.
 - 공용 툰 스타일은 three.js 그림자 맵을 받지 않는다. 그림자가 필요한 곳은 내장 재질을 쓴다.

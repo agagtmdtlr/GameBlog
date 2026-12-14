@@ -2,7 +2,7 @@ import { type Camera, type Object3D, Raycaster, Vector2 } from 'three';
 import { planPickPass, type PickTarget } from './pixelPicker';
 
 /**
- * 편집기 고르기의 WebGPU 길 (docs/plans/webgpu.md 단계 8d). WebGPU는 한 픽셀을 동기로 읽을 수 없어 ID 그림 대신 광선을 쏜다.
+ * 편집기 고르기의 WebGPU 길 (docs/engine/rendering.md). WebGPU는 한 픽셀을 동기로 읽을 수 없어 ID 그림 대신 광선을 쏜다.
  * 계획(`planPickPass`)은 `PixelPicker`와 같다: 대상 메시는 번호를, 대상이 아닌 불투명 메시는 0(가리기)을 받고 반투명·선·점은 건너뛴다.
  * 누른 점에서 나간 광선이 닿는 메시를 가까운 순서로 훑어 대상 id를 앞에서 뒤로 `limit`개까지 모으고, 가리는 메시(0)가 나오면 멈춘다.
  *

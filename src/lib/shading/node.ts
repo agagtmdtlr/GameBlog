@@ -1,5 +1,5 @@
 /**
- * 공용 셰이더 엔진의 TSL판 (WebGPU 길, docs/plans/webgpu.md 단계 3, 결정 W1). `three/webgpu`를 가져오므로
+ * 공용 셰이더 엔진의 TSL판 (WebGPU 길, docs/engine/rendering.md, 결정 W1). `three/webgpu`를 가져오므로
  * `index.ts`와 따로 둔다: 백엔드가 `'webgpu'`인 콘텐츠만 이 파일을 가져와 WebGL 콘텐츠의 번들에 WebGPU 모듈이 들지 않는다.
  * 옵션 타입과 기본값은 GLSL판과 함께 쓴다.
  */
