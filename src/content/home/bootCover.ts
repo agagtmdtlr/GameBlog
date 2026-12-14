@@ -113,7 +113,7 @@ export interface Curtain {
 
 /**
  * 메인 페이지의 로딩 화면 (2026-12-13 사용자 요청: 메인 페이지의 해 질 녘 테마에 맞춘 로파이 표지).
- * 창밖과 같은 노을 하늘(`sunsetSky.ts`)에 필름 알갱이를 얹고, 장면 위 제목 카드와 같은 자리·글꼴로 블로그 제목과 `stay a while`를 띄운다.
+ * 창밖과 같은 노을 하늘(`sunsetSky.ts`)에 필름 알갱이를 얹고, 장면 위 제목 카드와 같은 자리·글꼴로 블로그 제목을 띄운다.
  * 아래 지붕 그늘에는 가는 진행 줄과 손글씨 `loading…`. 다 되면 진행 줄, 하늘, 제목 순으로 빠지며 밑의 장면과 장면 제목이 드러난다.
  * 2026-12-06~12-13에는 신호 없는 TV 노이즈였다 (그 노이즈는 콘텐츠에서 돌아올 때의 전환으로 남았다, `StaticVeil`).
  *
@@ -155,7 +155,7 @@ export class BootCover implements Curtain {
     // 제목은 `contents.json`의 `title` (모양은 `contents.test.ts`가 본다). 첫 화면 번들을 작게 두려고 `lib/linkMap`을 거치지 않는다.
     const title = contentsData.title.replace(/\n/g, ' ');
     void loadTitleCardFonts(homeTitleFonts()).then(() => {
-      drawTitleCard(this.title, { title, titleUppercase: HOME_TITLE_CARD.titleUppercase, subtitle: HOME_TITLE_CARD.subtitle, titleFont: HOME_TITLE_CARD.titleFont, subtitleFont: HOME_TITLE_CARD.subtitleFont });
+      drawTitleCard(this.title, { title, titleUppercase: HOME_TITLE_CARD.titleUppercase, titleFont: HOME_TITLE_CARD.titleFont, subtitleFont: HOME_TITLE_CARD.subtitleFont });
       this.fontsReady = true;
       this.element.classList.add('is-ready');
     });
