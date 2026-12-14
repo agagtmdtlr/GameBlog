@@ -1,7 +1,7 @@
-import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, Vector3 } from 'three';
+import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, Vector3, type WebGLRenderer } from 'three';
 import type { LightMask } from '../../../../lib/shading';
 import { POSE } from '../layout';
-import { profiler } from '../../../../lib/profiler';
+import { WindowMaskRenderer, type ShadowTriangles } from './windowMaskGpu';
 
 /**
  * 왼쪽 벽 창으로 드는 노을빛 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽의 창으로 빛이 든다. 반쯤 친 커튼).
@@ -146,7 +146,7 @@ const pixelU = (y: number, size: number) => ((y - AREA.y[0]) / (AREA.y[1] - AREA
 const pixelV = (z: number, size: number) => (1 - (z - AREA.z[0]) / (AREA.z[1] - AREA.z[0])) * size;
 
 /**
- * 창 구멍과 창짝 (해 원판만큼 가장자리가 번진다). 커튼 그늘은 따로 그려 곱한다 (`composeMask`).
+ * 창 구멍과 창짝 (해 원판만큼 가장자리가 번진다). 커튼·잎 그늘은 GPU에서 따로 그려 흐린 뒤 곱한다 (`windowMaskGpu.ts`).
  * 창틀 안쪽 트인 자리를 밝게 칠한 뒤 창짝마다 막대 테(바깥 끝 − 유리 자리)를 검게 덮는다. 열린 창은 트인 자리에 막대가 없고,
  * 포개진 두 짝은 막대가 각자 그늘을 진다.
  */
@@ -227,15 +227,37 @@ function restCurtainShadows(): CurtainShadow[] {
 /** 커튼 한 줄을 띠 몇 개로 나눠 그린다 (주름 하나를 고르게 몇 띠로 나누는 수) */
 const STRIPS_PER_CELL = 4;
 
+/** 그늘 층 삼각형을 모으는 버퍼 (다시 그릴 때마다 처음부터 채운다) */
+const layer = { positions: new Float32Array(4096 * 2), shades: new Float32Array(4096), count: 0 };
+
+/** 창 면 그림 픽셀(1024 기준) → 클립 좌표로 정점 하나를 넣는다 */
+function vertex(px: number, pv: number, shade: number): void {
+  if (layer.count >= layer.shades.length) {
+    const positions = new Float32Array(layer.positions.length * 2);
+    positions.set(layer.positions);
+    const shades = new Float32Array(layer.shades.length * 2);
+    shades.set(layer.shades);
+    layer.positions = positions;
+    layer.shades = shades;
+  }
+  const i = layer.count++;
+  layer.positions[i * 2] = (px / SIZE) * 2 - 1;
+  layer.positions[i * 2 + 1] = 1 - (pv / SIZE) * 2;
+  layer.shades[i] = shade;
+}
+
+const triangle = (a: [number, number], b: [number, number], c: [number, number], shade: number) => {
+  vertex(a[0], a[1], shade);
+  vertex(b[0], b[1], shade);
+  vertex(c[0], c[1], shade);
+};
+
 /**
- * 커튼 그늘 그림: 흰 바탕에 자락마다 빛이 비치는 몫(`transmit`, 주름마다 조금 다르다)을 칠한다.
- * 자락 점을 해 쪽으로 거슬러 창 면에 옮겨, 세로 띠(성긴 칸 하나를 `STRIPS_PER_CELL`개로 나눈)마다 다각형으로 그린다.
+ * 커튼 그늘 층: 자락마다 빛이 비치는 몫(`transmit`, 주름마다 조금 다르다)으로 덮어 칠할 삼각형을 넣는다.
+ * 자락 점을 해 쪽으로 거슬러 창 면에 옮겨, 세로 띠(성긴 칸 하나를 `STRIPS_PER_CELL`개로 나눈)마다 줄 사이를 사각형 둘로 채운다.
  */
-function drawCurtainLayer(canvas: HTMLCanvasElement, panels: readonly CurtainShadow[]): void {
-  const size = canvas.width;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, size, size);
+function curtainTriangles(panels: readonly CurtainShadow[]): void {
+  const size = SIZE;
   const { x: hangX, transmit } = WINDOW.curtain;
   const sun = SUN_ON_DESK;
   const a = sun.y / sun.x;
@@ -258,26 +280,23 @@ function drawCurtainLayer(canvas: HTMLCanvasElement, panels: readonly CurtainSha
     const strips = panel.columns * STRIPS_PER_CELL;
     for (let n = 0; n < strips; n++) {
       const u0 = n / STRIPS_PER_CELL;
-      const u1 = (n + 1) / STRIPS_PER_CELL;
-      const um = (u0 + u1) / 2;
+      // 띠 사이 이음매가 비치지 않게 다음 띠 쪽으로 조금 겹친다
+      const u1 = Math.min((n + 1) / STRIPS_PER_CELL + 0.05, panel.columns);
+      const um = (2 * n + 1) / (2 * STRIPS_PER_CELL);
       const i0 = Math.min(Math.floor(um), panel.columns - 1);
       const restY = panel.restY[top + i0] + (panel.restY[top + i0 + 1] - panel.restY[top + i0]) * (um - i0);
-      const k = transmit * (0.7 + 0.3 * Math.cos(((restY - panel.from) / panel.fold) * Math.PI * 2));
-      const g = Math.round(255 * k);
-      ctx.fillStyle = `rgb(${g},${g},${g})`;
-      ctx.beginPath();
-      for (let j = 0; j <= panel.rows; j++) {
-        const [px, pz] = at(u0, j);
-        if (j === 0) ctx.moveTo(px, pz);
-        else ctx.lineTo(px, pz);
+      // 8비트 그림에 칠하던 값과 같게 256단계로 맞춘다
+      const shade = Math.round(255 * transmit * (0.7 + 0.3 * Math.cos(((restY - panel.from) / panel.fold) * Math.PI * 2))) / 255;
+      let left = at(u0, 0);
+      let right = at(u1, 0);
+      for (let j = 1; j <= panel.rows; j++) {
+        const nextLeft = at(u0, j);
+        const nextRight = at(u1, j);
+        triangle(left, right, nextLeft, shade);
+        triangle(right, nextRight, nextLeft, shade);
+        left = nextLeft;
+        right = nextRight;
       }
-      // 띠 사이 이음매가 비치지 않게 다음 띠 쪽으로 조금 겹친다
-      for (let j = panel.rows; j >= 0; j--) {
-        const [px, pz] = at(Math.min(u1 + 0.05, panel.columns), j);
-        ctx.lineTo(px, pz);
-      }
-      ctx.closePath();
-      ctx.fill();
     }
   }
 }
@@ -295,10 +314,9 @@ export interface LeafShadow {
   readonly opacity: number;
 }
 
-/** 잎·가지 점을 해 쪽으로 거슬러 창 면에 옮겨 그늘 그림에 곱해 칠한다 */
-function drawLeafLayer(canvas: HTMLCanvasElement, shadow: LeafShadow): void {
-  const size = canvas.width;
-  const ctx = canvas.getContext('2d')!;
+/** 잎·가지 점을 해 쪽으로 거슬러 창 면에 옮겨, 곱해 칠할 삼각형을 넣는다 (가지는 굵기만큼의 띠, 잎은 가운데에서 부채꼴) */
+function leafTriangles(shadow: LeafShadow): void {
+  const size = SIZE;
   const sun = SUN_ON_DESK;
   const a = sun.y / sun.x;
   const b = sun.z / sun.x;
@@ -306,63 +324,104 @@ function drawLeafLayer(canvas: HTMLCanvasElement, shadow: LeafShadow): void {
     const s = WINDOW.wallX - list[i];
     return [pixelU(list[i + 1] + a * s, size), pixelV(list[i + 2] + b * s, size)];
   };
-  const g = Math.round(255 * (1 - shadow.opacity));
-  const shade = `rgb(${g},${g},${g})`;
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = shade;
-  ctx.strokeStyle = shade;
-  ctx.lineCap = 'round';
+  const shade = Math.round(255 * (1 - shadow.opacity)) / 255;
   const unit = size / (AREA.y[1] - AREA.y[0]);
   for (let i = 0; i < shadow.twigWidth.length; i++) {
     const [x0, y0] = at(shadow.twigs, i * 6);
     const [x1, y1] = at(shadow.twigs, i * 6 + 3);
-    ctx.lineWidth = Math.max(1, shadow.twigWidth[i] * unit);
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.stroke();
+    const length = Math.hypot(x1 - x0, y1 - y0);
+    if (length < 1e-6) continue;
+    // 끝을 굵기 절반만큼 늘여 둥근 끝 대신 이음매를 메운다
+    const half = Math.max(1, shadow.twigWidth[i] * unit) / 2;
+    const dx = ((x1 - x0) / length) * half;
+    const dy = ((y1 - y0) / length) * half;
+    const p0: [number, number] = [x0 - dx - dy, y0 - dy + dx];
+    const p1: [number, number] = [x0 - dx + dy, y0 - dy - dx];
+    const p2: [number, number] = [x1 + dx + dy, y1 + dy - dx];
+    const p3: [number, number] = [x1 + dx - dy, y1 + dy + dx];
+    triangle(p0, p1, p2, shade);
+    triangle(p0, p2, p3, shade);
   }
-  const stride = shadow.leafPoints * 3;
+  const count = shadow.leafPoints;
+  const stride = count * 3;
+  const outline: [number, number][] = Array.from({ length: count }, () => [0, 0]);
   for (let i = 0; i + stride <= shadow.leaves.length; i += stride) {
-    ctx.beginPath();
-    for (let k = 0; k < shadow.leafPoints; k++) {
-      const [x, y] = at(shadow.leaves, i + k * 3);
-      if (k === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    let cx = 0;
+    let cy = 0;
+    for (let k = 0; k < count; k++) {
+      outline[k] = at(shadow.leaves, i + k * 3);
+      cx += outline[k][0] / count;
+      cy += outline[k][1] / count;
     }
-    ctx.closePath();
-    ctx.fill();
+    for (let k = 0; k < count; k++) triangle([cx, cy], outline[k], outline[(k + 1) % count], shade);
   }
-  ctx.globalCompositeOperation = 'source-over';
 }
 
-/** 창빛 가림 그림 = 창 구멍 × 흐린 커튼·잎 그늘 (커튼은 창틀보다 앞에 걸려 그늘이 조금 더 번진다) */
-function composeMask(target: HTMLCanvasElement, hole: HTMLCanvasElement, layer: HTMLCanvasElement, blur: number): void {
-  const ctx = target.getContext('2d')!;
-  ctx.globalCompositeOperation = 'copy';
-  ctx.filter = 'none';
-  ctx.drawImage(hole, 0, 0);
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.filter = `blur(${blur}px)`;
-  ctx.drawImage(layer, 0, 0);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.filter = 'none';
+/** 그늘 층 삼각형: 커튼(덮어 칠하기, 앞쪽)과 잎·가지(곱하기, 뒤쪽). 커튼이 아직 안 움직였으면 늘어진 자락으로 그린다 */
+export function shadowTriangles(panels: readonly CurtainShadow[] | null, leaves: LeafShadow | null): ShadowTriangles {
+  layer.count = 0;
+  curtainTriangles(panels ?? restCurtainShadows());
+  const curtain = layer.count;
+  if (leaves) leafTriangles(leaves);
+  return { positions: layer.positions, shades: layer.shades, curtain, count: layer.count };
 }
 
 let mask: LightMask | null = null;
+let gpuMask: WindowMaskRenderer | null = null;
 let behindCurtain: LightMask | null = null;
-/** 커튼 그늘을 다시 그릴 때 쓰는 창 구멍 그림과 커튼 그림 (처음 다시 그릴 때 만든다) */
-let holeCanvas: HTMLCanvasElement | null = null;
-let layerCanvas: HTMLCanvasElement | null = null;
-/** 마지막으로 그린 커튼 자락과 창밖 잎 (그늘 그림은 둘을 함께 다시 그린다), 잎이 바뀌어 아직 합치지 않았는지 */
+/** 마지막으로 받은 커튼 자락과 창밖 잎 (그늘 그림은 둘을 함께 다시 그린다), 그림을 다시 그려야 하는지, 마지막으로 그린 시각 */
 let curtainPanels: readonly CurtainShadow[] | null = null;
 let leafShadow: LeafShadow | null = null;
 let leavesPending = false;
+let dirty = true;
+let drawnAt = Number.NEGATIVE_INFINITY;
 
-/** 커튼 그늘 그림(흰 바탕) 위에 창밖 잎 그늘을 곱해 그린다 */
-function drawShadowLayer(canvas: HTMLCanvasElement): void {
-  drawCurtainLayer(canvas, curtainPanels ?? restCurtainShadows());
-  if (leafShadow) drawLeafLayer(canvas, leafShadow);
+/** 가림 그림을 다시 그리는 가장 짧은 간격 (초): 커튼과 잎이 따로 움직여도 초당 12번을 넘지 않는다 */
+const REDRAW_INTERVAL = 1 / 12;
+/** GPU 가림 그림 크기 (그림 픽셀). 흐림이 덮어 1024보다 작아도 무늬가 같다 */
+const GPU_SIZE = 512;
+
+/** 책상 장면이 함께 쓰는 창빛 가림 그림 (처음 부를 때 만든다). 행렬은 월드 자리 → 그림 자리. 그림은 `renderWindowMask`가 그린다 */
+export function windowLightMask(): LightMask {
+  if (mask) return mask;
+  // 창 구멍은 커튼 그늘과 함께 한 번 더 흐렸던 예전 그림과 같게 √2배 흐린다 (가우스 흐림 두 번 = √2배 한 번). 한 번 그려 한 번 올린다
+  const hole = maskTexture(drawWindowHole(SIZE, WINDOW.blur * Math.SQRT2));
+  gpuMask = new WindowMaskRenderer(GPU_SIZE, hole, (WINDOW.blur * GPU_SIZE) / SIZE);
+  mask = { texture: gpuMask.texture, matrix: maskMatrix() };
+  return mask;
+}
+
+/**
+ * 바람에 움직인 커튼으로 창빛 가림 그림의 커튼 그늘을 다시 그리게 한다 (`deskCurtain.ts`, 2026-12-13 휘날리는 커튼).
+ * 그림을 함께 쓰는 재질·먼지가 다 따라간다.
+ */
+export function animateCurtainShadow(panels: readonly CurtainShadow[]): void {
+  curtainPanels = panels;
+  dirty = true;
+}
+
+/** 창밖 잎·가지가 움직였다 (`outsideView.ts`). 그림은 `flushWindowMask` 뒤 `renderWindowMask`에서 커튼과 함께 한 번에 다시 그린다 */
+export function animateLeafShadow(shadow: LeafShadow): void {
+  leafShadow = shadow;
+  leavesPending = true;
+}
+
+/** 잎 그늘이 바뀌었으면 창빛 가림 그림을 다시 그리게 한다 */
+export function flushWindowMask(): void {
+  if (leavesPending) dirty = true;
+  leavesPending = false;
+}
+
+/**
+ * 바뀐 커튼·잎 그늘이 있으면 창빛 가림 그림을 GPU에서 다시 그린다 (장면을 그리기 전에 부른다, `handheldView.ts`).
+ * 프로파일러 구간 `winlight`(docs/lib/profiler.md "구간 시간")가 이것을 잰다. 끄면 그늘 그림이 멈춘다. 다시 그렸으면 true.
+ */
+export function renderWindowMask(renderer: WebGLRenderer, seconds: number): boolean {
+  if (!gpuMask || !dirty || Math.abs(seconds - drawnAt) < REDRAW_INTERVAL) return false;
+  dirty = false;
+  drawnAt = seconds;
+  gpuMask.render(renderer, shadowTriangles(curtainPanels, leafShadow));
+  return true;
 }
 
 const maskTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
@@ -372,63 +431,6 @@ const maskTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
   texture.generateMipmaps = false;
   return texture;
 };
-
-const blankCanvas = (size: number): HTMLCanvasElement => {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  return canvas;
-};
-
-/** 책상 장면이 함께 쓰는 창빛 가림 그림 (처음 부를 때 만든다). 행렬은 월드 자리 → 그림 자리 */
-export function windowLightMask(): LightMask {
-  if (mask) return mask;
-  // 창 구멍은 커튼 그늘과 함께 한 번 더 흐렸던 예전 그림과 같게 √2배 흐린다 (가우스 흐림 두 번 = √2배 한 번)
-  holeCanvas = drawWindowHole(SIZE, WINDOW.blur * Math.SQRT2);
-  layerCanvas = blankCanvas(SIZE);
-  drawShadowLayer(layerCanvas);
-  leavesPending = false;
-  const canvas = blankCanvas(SIZE);
-  composeMask(canvas, holeCanvas, layerCanvas, WINDOW.blur);
-  mask = { texture: maskTexture(canvas), matrix: maskMatrix() };
-  return mask;
-}
-
-/**
- * 바람에 움직인 커튼으로 창빛 가림 그림의 커튼 그늘을 다시 그린다 (`deskCurtain.ts`, 2026-12-13 휘날리는 커튼).
- * 그림을 함께 쓰는 재질·먼지가 다 따라간다. 그림을 아직 안 만들었으면 아무것도 하지 않는다.
- */
-export function animateCurtainShadow(panels: readonly CurtainShadow[]): void {
-  curtainPanels = panels;
-  redrawMask();
-}
-
-/**
- * 창밖 잎·가지가 움직였다 (`outsideView.ts`). 그림은 `flushWindowMask`나 다음 커튼 그늘과 함께 한 번에 다시 합친다
- * (커튼과 잎이 한 프레임에 함께 움직여도 그림을 두 번 흐리지 않는다). 그림을 아직 안 만들었으면 만들 때 넣는다.
- */
-export function animateLeafShadow(shadow: LeafShadow): void {
-  leafShadow = shadow;
-  leavesPending = true;
-}
-
-/** 잎 그늘이 바뀌었으면 창빛 가림 그림을 다시 합친다 */
-export function flushWindowMask(): void {
-  if (leavesPending) redrawMask();
-}
-
-function redrawMask(): void {
-  const target = mask;
-  const hole = holeCanvas;
-  const layer = layerCanvas;
-  if (!target || !hole || !layer) return;
-  // 프로파일러 구간 `winlight` (docs/lib/profiler.md "구간 시간"). 끄면 그늘 그림이 멈춘다. GPU로 올리는 일은 다음 장면 그리기(`scene`)에 든다.
-  profiler.time('winlight', () => {
-    drawShadowLayer(layer);
-    leavesPending = false;
-    composeMask(target.texture.image as HTMLCanvasElement, hole, layer, WINDOW.blur);
-    target.texture.needsUpdate = true;
-  });
-}
 
 /**
  * 커튼이 받는 뒤쪽 빛의 가림 그림: 창 구멍과 창짝만 있고 커튼은 없다 (천이 제 뒤에서 든 빛을 비쳐 낸다, `deskCurtain.ts`의 비침).

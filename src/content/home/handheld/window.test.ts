@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3, type BufferGeometry } from 'three';
-import { WINDOW, sashGlass, windowOpening, windowSashes } from './graphics/windowLight';
+import { WINDOW, sashGlass, shadowTriangles, windowOpening, windowSashes } from './graphics/windowLight';
+import { gaussianWeights } from './graphics/windowMaskGpu';
 import { windAt } from './graphics/deskCurtain';
 import { WINDOW_TRIM, sweep, windowGeometries } from './graphics/deskWindow';
 
@@ -103,5 +104,37 @@ describe('미닫이 창', () => {
     // 창턱 양끝은 몰딩보다 더 나온다
     expect(WINDOW.sill.overhang).toBeGreaterThan(WINDOW_TRIM.casing.width);
     expect(box.max.z).toBeLessThan(WINDOW.curtain.rodZ - 0.12);
+  });
+});
+
+describe('창빛 가림 그림 (GPU)', () => {
+  it('늘어진 커튼 그늘은 덮어 칠할 삼각형이고 비치는 몫만큼 어둡다', () => {
+    const layer = shadowTriangles(null, null);
+    expect(layer.count).toBeGreaterThan(0);
+    expect(layer.count % 3).toBe(0);
+    expect(layer.curtain).toBe(layer.count);
+    for (let i = 0; i < layer.count; i++) {
+      expect(layer.shades[i]).toBeGreaterThan(0);
+      expect(layer.shades[i]).toBeLessThanOrEqual(WINDOW.curtain.transmit + 1 / 255);
+      expect(Number.isFinite(layer.positions[i * 2])).toBe(true);
+      expect(Number.isFinite(layer.positions[i * 2 + 1])).toBe(true);
+    }
+  });
+
+  it('잎은 가운데에서 부채꼴로, 가지는 사각형 둘로 곱해 칠한다', () => {
+    const z = (WINDOW.z[0] + WINDOW.z[1]) / 2;
+    const y = (WINDOW.y[0] + WINDOW.y[1]) / 2;
+    const x = WINDOW.wallX - 5;
+    const leaves = [x, y, z, x, y + 0.5, z, x, y + 0.5, z + 0.5, x, y, z + 0.5];
+    const layer = shadowTriangles(null, { leaves, leafPoints: 4, twigs: [x, y, z, x, y + 1, z], twigWidth: [0.1], opacity: 0.6 });
+    expect(layer.count - layer.curtain).toBe(2 * 3 + 4 * 3);
+    for (let i = layer.curtain; i < layer.count; i++) expect(layer.shades[i]).toBeCloseTo(0.4, 2);
+  });
+
+  it('흐림 무게는 양쪽을 합쳐 1이다', () => {
+    const weights = gaussianWeights(2);
+    expect(weights.length).toBe(7);
+    expect(weights[0] + 2 * weights.slice(1).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
+    expect(weights[1]).toBeLessThan(weights[0]);
   });
 });
