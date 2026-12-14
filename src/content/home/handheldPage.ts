@@ -9,6 +9,7 @@ import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
 import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
+import { createChairCreak } from './chairCreak';
 import { createClickSounds } from './clickSounds';
 import { createFanWind } from './fanWind';
 import { createLofiMusic } from './music';
@@ -177,6 +178,8 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
   stage.append(a11y);
   // 책상 위 키보드 키·마우스·게임기·모니터 버튼의 효과음 (2026-12-13 사용자 요청, `clickSounds.ts`)
   const clickSounds = createClickSounds();
+  // 의자를 돌릴 때의 "끼익끼익" (2026-12-14 사용자 요청, `chairCreak.ts`)
+  const chairCreak = createChairCreak();
   // 책상 밑 선풍기가 도는 동안의 바람 소리 (2026-12-14 사용자 요청, `fanWind.ts`). 선풍기는 켜진 채 열고, 첫 누르기·키 입력에 바람이 인다.
   const fanWind = createFanWind();
 
@@ -536,6 +539,12 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
         onDeskClick: (kind, down) => {
           if (!booting && !suspended) clickSounds.play(kind, down);
         },
+        onChairGrab: () => {
+          if (!booting && !suspended) chairCreak.unlock();
+        },
+        onChairTurn: (delta, dt) => {
+          if (!booting && !suspended) chairCreak.turn(delta, dt);
+        },
         onFan: (on) => fanWind.set(on),
       });
       view.lcdChanged();
@@ -611,6 +620,7 @@ export function showHandheld(root: HTMLElement, webgl: Graphics['webgl']): Handh
     pauseVideos();
     music.dispose();
     clickSounds.dispose();
+    chairCreak.dispose();
     fanWind.dispose();
   };
 
