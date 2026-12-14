@@ -33,7 +33,7 @@ describe('hintFor', () => {
   });
 
   it('마우스 버튼은 누르기와 끌기를, 몸체는 끌기를 알린다', () => {
-    expect(hintFor({ kind: 'mouse', button: true }, false)).toEqual({ text: 'click the mouse button', sub: 'or drag to move it' });
+    expect(hintFor({ kind: 'mouse', button: true }, false)).toEqual({ text: 'click the mouse button', sub: 'hold and drag to grab the mug' });
     expect(hintFor({ kind: 'mouse', button: false }, false).text).toContain('drag');
     expect(sameTarget({ kind: 'mouse', button: true }, { kind: 'mouse', button: false })).toBe(false);
   });

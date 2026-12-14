@@ -54,11 +54,11 @@ export function hintFor(target: HintTarget, musicOn: boolean, fanOn = true): Hin
       return { text: 'drag to spin the chair' };
     case 'window':
       return { text: target.open ? 'drag to close the window' : 'drag to open the window' };
-    // 키보드·마우스 버튼은 눌리는 모양만 있고 하는 일은 없다. 마우스는 잡아 끌면 책상 위에서 조금 움직인다 (2026-12-14)
+    // 키보드 키는 눌리는 모양만 있다. 마우스를 끌면 왼쪽 모니터 속 포인터가 움직이고, 버튼을 누른 채 끌면 화면 속 머그를 집어 옮긴다 (2026-12-14)
     case 'key':
       return { text: 'click to press a key' };
     case 'mouse':
-      return target.button ? { text: 'click the mouse button', sub: 'or drag to move it' } : { text: 'drag to move the mouse' };
+      return target.button ? { text: 'click the mouse button', sub: 'hold and drag to grab the mug' } : { text: 'drag to move the pointer' };
     case 'monitor':
       if (target.control === 'screen') return target.side ? { text: 'click for the next one', sub: BROWSE } : { text: 'click to open', sub: BROWSE };
       return BUTTON_HINTS[target.control];

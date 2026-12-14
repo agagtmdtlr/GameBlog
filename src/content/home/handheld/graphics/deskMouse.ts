@@ -131,6 +131,22 @@ export function clampSlide(x: number, y: number): [number, number] {
   return r <= 1 ? [x, y] : [x / r, y / r];
 }
 
+/**
+ * 끌어 옮긴 자리를 왼쪽 모니터 포인터 자리(−1~1 네모, x 오른쪽, y 앞 = 화면 위)로 (2026-12-14 사용자 요청: 책상 마우스로 모니터 속 포인터를 움직인다).
+ * 사분면마다 범위 타원의 반지름으로 나눠 단위 원에 놓고, 원을 네모로 펴서 (같은 방향으로 늘린다) 범위 테두리가 화면 가장자리에 닿게 한다.
+ * 놓인 자리(0, 0)는 화면 가운데다
+ */
+export function slideToScreen(x: number, y: number): [number, number] {
+  const [cx, cy] = clampSlide(x, y);
+  const { left, right, front, back } = MOUSE.slide;
+  const u = cx / (cx < 0 ? left : right);
+  const v = cy / (cy < 0 ? front : back);
+  const big = Math.max(Math.abs(u), Math.abs(v));
+  if (big < 1e-9) return [0, 0];
+  const k = Math.min(1, Math.hypot(u, v)) / big;
+  return [Math.max(-1, Math.min(1, u * k)), Math.max(-1, Math.min(1, v * k))];
+}
+
 /** 길이 자리 y에서의 반너비: 손바닥 쪽이 조금 넓고 쥐는 자리에서 허리가 들어간다 */
 export function halfWidthAt(y: number): number {
   const { taper, pinch, waist, spread } = MOUSE.grip;
