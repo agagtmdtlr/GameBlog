@@ -6,7 +6,7 @@
 
 three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
 
-**배포 주소:** <https://agagtmdtlr.github.io/GameBlog/>
+**배포 주소:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - PC 브라우저 전용입니다. 입력은 키보드와 마우스를 받고, 휴대폰·태블릿(터치)은 지원하지 않습니다.

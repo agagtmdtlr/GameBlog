@@ -908,7 +908,7 @@ describe('명함꽂이와 내 명함', () => {
     const all = [CARD_TEXT.brand, CARD_TEXT.name, CARD_TEXT.line, ...CARD_TEXT.links.flatMap((l) => [l.label, l.value])].join('\n');
     expect(all).not.toMatch(/@/);
     expect(all).not.toMatch(/\d{3,}/);
-    expect(CARD_TEXT.links.map((l) => l.value)).toEqual(['agagtmdtlr.github.io/GameBlog', 'github.com/agagtmdtlr']);
+    expect(CARD_TEXT.links.map((l) => l.value)).toEqual(['agagtmdtlr.github.io/SlopBlog', 'github.com/agagtmdtlr']);
     // 모두 영문 (2026-12-13 사용자 요청)
     expect(all).toMatch(/^[\x20-\x7e\n]+$/);
   });
