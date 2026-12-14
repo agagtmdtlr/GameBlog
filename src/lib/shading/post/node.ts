@@ -4,8 +4,13 @@
  */
 export { NodeScreenPassChain, createNodeCopyPass } from './node/chain';
 export { standaloneNodePassFactories } from './node/factories';
+export { createBloomNode } from './node/passes/bloom';
+export { createDepthOfFieldNode, type DepthOfFieldNodePass } from './node/passes/depthOfField';
 export { createFilmLookNode, type FilmLookNodePass } from './node/passes/filmLook';
 export { createLensDistortionNode } from './node/passes/lensDistortion';
+export { createLensFlareNode } from './node/passes/lensFlare';
+export { createLightShaftsNode, type LightShaftsNodeSource } from './node/passes/lightShafts';
+export { createSsaoNode } from './node/passes/ssao';
 export { createRetroNode, type RetroNodePass } from './node/passes/retro';
 export { createTitleCardNode, type TitleCardNodeSource } from './node/passes/titleCard';
 export { createWetLensNode, type WetLensNodePass } from './node/passes/wetLens';

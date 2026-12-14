@@ -4,7 +4,7 @@
 
 - **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
-- **상태:** 단계 1·2·3a·3b·4·5 끝남 (4·5는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 다음은 단계 6b (3c는 단계 8 전). 6a 끝남.
+- **상태:** 단계 1·2·3a·3b·4·5 끝남 (4·5는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 6a·6b 끝남. 다음은 단계 7 (3c는 단계 8 전).
 - **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
 
 ## 요청 (2026-12-14)
@@ -58,7 +58,7 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
 5. **Sponza** (끝남: 노드 PBR·색 첨부 없는 깊이 타깃·좌표계별 그림자 행렬, W4).
 6. **후처리:** `ScreenPassChain`과 모듈 11개의 TSL판. 모듈 성질(`needsDepth` 등)과 `post.chain` 튜닝은 그대로 둔다. `RenderPipeline` 노드 대신 WebGL판 체인 구조(`QuadMesh`, 사이 타깃 두 자리, 내부 해상도, 키우기)를 그대로 옮겼다: 모듈 구조·순서 규칙·`renderScale`을 다시 짜지 않고, display 혼합이 필요해서다. 디퍼드 시험(`?deferred`)은 옮기지 않고 단계 8에서 지운다 (2026-12-14 사용자 결정).
    - **6a (끝남):** 체인 틀(`post/node/`)과 단발 모듈 5개(렌즈 왜곡·젖은 렌즈·레트로 열화·제목 카드·필름 룩).
-   - **6b:** 블룸·렌즈 플레어·피사계 심도·빛줄기·SSAO (여러 패스, 깊이 읽기).
+   - **6b (끝남):** 블룸·렌즈 플레어·피사계 심도·빛줄기·SSAO (여러 패스, 깊이 읽기).
 7. **구체 들판, 초원** (콘텐츠 셰이더 약 20개).
 8. **메인 페이지와 배치 앱:** 메인 페이지(직접 그리기 길 `ContentInstance.draw`) 전체. 편집기 픽셀 고르기(`lib/editable/graphics/pixelPicker.ts`, GLSL 재질과 동기 `readRenderTargetPixels`)도 이때 TSL·비동기로 옮긴다 (쓰는 곳이 메인 페이지와 배치 앱뿐이다). `?webgpu` 거울 실험(`webgpuMirror.ts`)은 지운다.
 9. **WebGL 길 지우기:** GLSL 파일·`resolveShading`·GLSL 검사, `WebGLRenderer` 만들기, WebGL 전용 규칙과 함정을 지우고 문서를 정리한다. 이 계획서를 지우고 남길 결정을 [engine/rendering.md](../engine/rendering.md)로 옮긴다.
