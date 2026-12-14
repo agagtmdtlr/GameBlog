@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Scene, Vector3 } from 'three';
 import { BatchPlanner, type BatchCandidate } from './batchPlanner';
-import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION, StaticBatcher, batchRequested, mergeIntoRoot } from './staticBatcher';
+import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION, StaticBatcher, batchRequested, intendedVisible, mergeIntoRoot, traverseIntended } from './staticBatcher';
 import { createPbrMaterial } from '../styles/pbr/pbrMaterial';
 import { isPbrMaterial } from '../deferred/deferred';
 
@@ -183,6 +183,18 @@ describe('멈춘 메시 묶기 (StaticBatcher)', () => {
     batcher.setEnabled(false);
     expect(drawn()).toHaveLength(5);
     expect(batcher.update()).toBe(false);
+  });
+
+  it('편집기 고르기 상자처럼 메시마다 보는 일은 숨긴 구성원을 보이는 것으로 보고 묶음 메시는 건너뛴다', () => {
+    const { root, meshes, plain, run } = setup();
+    run(8);
+    expect(meshes[0].visible).toBe(false);
+    expect(intendedVisible(meshes[0])).toBe(true);
+    meshes[1].visible = false;
+    expect(intendedVisible(meshes[1])).toBe(false);
+    const seen: object[] = [];
+    traverseIntended(root, (object) => object instanceof Mesh && seen.push(object));
+    expect(seen).toEqual([meshes[0], meshes[2], ...plain]);
   });
 
   it('주소 `?batch=off`면 끈다', () => {
