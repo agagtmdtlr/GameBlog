@@ -1576,61 +1576,6 @@ describe('왼쪽 모니터 위 공 모양 웹캠', () => {
     expect(ledLevel((off + gap) / 2)).toBe(1);
     expect(ledLevel(period / 2)).toBe(1);
   });
-
-  it('웹캠 화면 카메라는 렌즈 유리 앞에 서서 렌즈가 보는 쪽(앞, 조금 아래)을 본다', async () => {
-    const { Vector3 } = await import('three');
-    const { WEBCAM, ballCenterZ, createLensMark, lensPose } = await import('./graphics/deskWebcam');
-    const pose = lensPose();
-    expect(pose.forward.length()).toBeCloseTo(1, 6);
-    expect(pose.up.dot(pose.forward)).toBeCloseTo(0, 6);
-    expect(pose.forward.y).toBeLessThan(-0.95);
-    expect(pose.forward.z).toBeCloseTo(-Math.sin(WEBCAM.nod), 6);
-    expect(pose.up.z).toBeGreaterThan(0.95);
-    // 렌즈 테 앞면보다 앞, 공 가운데 높이 근처
-    const ballCenter = new Vector3(0, 0, ballCenterZ());
-    expect(pose.position.clone().sub(ballCenter).dot(pose.forward)).toBeGreaterThan(WEBCAM.ball + WEBCAM.lens.ringOut);
-    // 렌즈 자리 표는 카메라처럼 −z가 앞, +y가 위다
-    const lens = createLensMark();
-    expect(lens.position.distanceTo(pose.position)).toBeLessThan(1e-9);
-    const ahead = new Vector3(0, 0, -1).applyQuaternion(lens.quaternion);
-    const up = new Vector3(0, 1, 0).applyQuaternion(lens.quaternion);
-    expect(ahead.distanceTo(pose.forward)).toBeLessThan(1e-6);
-    expect(up.distanceTo(pose.up)).toBeLessThan(1e-6);
-  });
-
-  it('렌즈는 왼쪽 모니터 윗면 위에서 앞쪽을 보고, 앞 베젤 윗변보다 1cm도 안 높다 (그래서 찍을 때 모니터를 숨긴다)', async () => {
-    const { MONITOR_TOP } = await import('./graphics/deskMonitor');
-    const { lensPose } = await import('./graphics/deskWebcam');
-    const pose = lensPose();
-    const lens = await toMonitor(pose.position.toArray());
-    expect(lens.y).toBeGreaterThan(MONITOR_TOP.front.y);
-    expect(lens.z).toBeGreaterThan(MONITOR_TOP.front.z);
-    // 앞 베젤 윗변 높이 0.445m (`crtMonitor.py`)
-    expect(lens.z - 0.445).toBeLessThan(0.01);
-    const base = await toMonitor([0, 0, 0]);
-    const ahead = await toMonitor(pose.forward.toArray());
-    expect(ahead.y - base.y).toBeLessThan(-0.9);
-  });
-
-  it('웹캠 화면은 1초에 정한 장수만 그린다', async () => {
-    const { feedDue } = await import('./graphics/webcamFeed');
-    const { WEBCAM } = await import('./graphics/deskWebcam');
-    const { fps } = WEBCAM.feed;
-    expect(feedDue(-1, 0, fps)).toBe(true);
-    let last = 0;
-    let frames = 0;
-    for (let t = 0; t <= 2; t += 1 / 120) {
-      if (feedDue(last, t, fps)) {
-        last = t;
-        frames++;
-      }
-    }
-    expect(frames).toBeGreaterThanOrEqual(fps * 2 - 2);
-    expect(frames).toBeLessThanOrEqual(fps * 2);
-    // 시계가 뒤로 가면 (다시 시작) 바로 그린다
-    expect(feedDue(5, 1, fps)).toBe(true);
-    expect(WEBCAM.feed.size[0] / WEBCAM.feed.size[1]).toBeCloseTo(4 / 3, 6);
-  });
 });
 
 describe('책상 소품 배치 파일 (layout.json)', () => {

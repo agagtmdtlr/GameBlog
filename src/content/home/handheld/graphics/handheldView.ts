@@ -15,7 +15,6 @@ import { CEILING_LIGHT_AREA } from './ceilingLight';
 import { createHandheldScreenPasses } from './screenPasses';
 import { createTitleMask } from './titleMask';
 import { createTitleCardImage } from './titleCardImage';
-import { createWebcamFeed } from './webcamFeed';
 import { createLofiLoop } from './lofiLoop';
 import { slideToScreen } from './deskMouse';
 import { HOME_TUNING, TUNED } from '../tuning';
@@ -33,8 +32,6 @@ import { watchToneMapping } from './toneMapping';
 
 export type { HandheldControl } from './handheldModel';
 
-/** 옆 모니터(`monitor2`) 화면에 띄울 것: 로파이 반복 그림(`lofiLoop.ts`)이나 위 웹캠이 비추는 방(`webcamFeed.ts`) */
-const SIDE_SCREEN: 'lofi' | 'webcam' = 'lofi';
 
 export interface HandheldViewOptions {
   /** 액정 그림. 다시 그리면 `lcdChanged`를 부른다. */
@@ -126,14 +123,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
   const monitors = sideMonitor ? [monitor, sideMonitor] : [monitor];
-  // 웹캠 화면 (2026-12-13 사용자 요청: 왼쪽 모니터는 웹캠에서 비추는 화면): 옆 모니터 위 공 모양 웹캠 렌즈에서 방을 작게 그려
-  // 옆 모니터에 띄운다 (`webcamFeed.ts`). 웹캠이나 옆 모니터가 배치 파일에 없으면 없다 (옆 모니터는 빈 화면).
-  const webcamObject = deskScene.deskObjects.find((o) => o.instance.kind === 'webcam');
-  const webcam = webcamObject?.instance.kind === 'webcam' ? webcamObject.instance.prop : null;
-  // 2026-12-13 사용자 요청으로 옆 모니터는 로파이 반복 그림(`lofiLoop.ts`)을 띄운다. 웹캠 화면으로 돌리려면 `SIDE_SCREEN`을 'webcam'으로.
-  const feed = sideMonitor && webcam && SIDE_SCREEN === 'webcam' ? createWebcamFeed(webcam, [sideMonitor.group]) : null;
-  if (feed) sideMonitor?.showFeed(feed.texture);
-  const lofi = sideMonitor && SIDE_SCREEN === 'lofi' ? createLofiLoop() : null;
+  // 옆 모니터 화면: 로파이 반복 그림 (2026-12-13 사용자 요청, `lofiLoop.ts`). 위 공 모양 웹캠은 모양만 있는 소품이다
+  // (렌즈에서 본 방을 띄우던 웹캠 화면은 로파이로 바꾼 뒤 쓰지 않아 2026-12-14 사용자 요청으로 지웠다).
+  const lofi = sideMonitor ? createLofiLoop() : null;
   if (lofi) sideMonitor?.show(lofi.canvas);
   // 음악 기기: 스피커 한 쌍(`speakerLeft`·`speakerRight`)과 나무 라디오(`radio`, 2026-12-13 사용자 결정: 음악을 켜는 곳).
   // 어느 것을 눌러도 음악을 켜고 끄고, 스피커 음량 손잡이와 라디오 눈금판 불·바늘·손잡이가 함께 움직인다.
@@ -255,15 +247,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       active = moving && !paused;
       return;
     }
-    // 창빛 가림 그림: 커튼·잎 그늘이 바뀌었으면 장면(웹캠 화면 포함)을 그리기 전에 GPU에서 다시 그린다 (초당 12번까지, `windowLight.ts`)
+    // 창빛 가림 그림: 커튼·잎 그늘이 바뀌었으면 장면을 그리기 전에 GPU에서 다시 그린다 (초당 12번까지, `windowLight.ts`)
     profiler.time('winlight', () => renderWindowMask(renderer, now / 1000));
     // 창을 여닫은 뒤 가림 그림이 아직 따라오지 않았으면 (초당 12번 제한) 다음 프레임도 그린다 (움직임 줄이기일 때)
     if (windowMaskPending()) moving = true;
     // 햇빛 그림자: 공용 PBR 재질이 모두 같은 깊이 그림을 읽는다 (`SUN_SHADOW`). 키캡·소품이 움직일 수 있어 그릴 때마다 다시 그린다.
-    // 웹캠 화면: 1초에 몇 장만 렌즈 자리에서 방을 그리고, 그린 장마다 옆 모니터 화면을 다시 그린다.
-    profiler.time('webcam', () => {
-      if (feed?.update(renderer, scene, now / 1000)) sideMonitor?.feedChanged();
-    });
     // 로파이 반복 그림: 장이 바뀌거나 포인터·머그가 움직였을 때만 옆 모니터 화면을 다시 그린다. 움직임 줄이기면 첫 장에 멈추고 머그는 바로 내려앉는다.
     // 머그가 떨어지는 중이면 다음 프레임도 그린다 (docs/content/home/crtMonitor.md "포인터와 머그")
     profiler.time('lofi', () => {
@@ -890,9 +878,6 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       flashTimers.add(timer);
     },
     dispose() {
-      // 옆 모니터를 캔버스 그림으로 돌려 둔 뒤 웹캠 화면 타깃을 버린다 (아래에서 재질 그림을 함께 버린다)
-      sideMonitor?.showFeed(null);
-      feed?.dispose();
       observer.disconnect();
       window.removeEventListener('pointermove', onWindowPointer);
       window.removeEventListener('pointerdown', onWindowPointer);
