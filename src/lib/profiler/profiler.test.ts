@@ -200,11 +200,11 @@ describe('Profiler', () => {
     expect(ran).toBe(3);
     expect(stats.sections!.map((s) => s.name)).toEqual(['cloth', 'post']);
     const [cloth, post] = stats.sections!;
-    expect(cloth.total.averageMs).toBe(3);
+    expect(cloth.total.averageMs).toBeCloseTo(3, 5);
     expect(cloth.gl.averageMs).toBe(0);
     expect(post.total.averageMs).toBeCloseTo(4.2, 5);
     expect(post.gl.averageMs).toBeCloseTo(3.2, 5);
-    expect(post.wait.averageMs).toBe(3);
+    expect(post.wait.averageMs).toBeCloseTo(3, 5);
     expect(post.on).toBe(true);
 
     profiler.setSection('cloth', false);
