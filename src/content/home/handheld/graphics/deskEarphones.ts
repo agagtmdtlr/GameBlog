@@ -1,7 +1,7 @@
 import { Group, Mesh, type MeshStandardMaterial, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr, type PbrMaterial } from './pbr';
+import { pbrSlotted, type PbrMaterial } from './pbr';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -39,7 +39,7 @@ const roomLight = {
 };
 
 function material(map: Texture | null): PbrMaterial {
-  return pbr({
+  return pbrSlotted({
     baseColor: [1, 1, 1],
     roughness: EARPHONES.roughness,
     lightDir: LIGHT_DIRECTION,

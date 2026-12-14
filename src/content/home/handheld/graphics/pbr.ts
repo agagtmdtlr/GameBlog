@@ -41,10 +41,20 @@ export async function usePbrBackend(): Promise<void> {
 const NOT_READY = 'usePbrBackend()를 먼저 기다려야 한다';
 
 /**
- * 공용 PBR 재질. 재질 슬롯(`pbrLook`)이 표면 무늬를 켤 수 있게 무늬 코드를 항상 넣는다 (`switchableSurface`).
- * 정점 정적 묶음이 쓰는 구운 좌표 쌍둥이는 묶음 쪽이 만든다 (`lib/shading/batching`).
+ * 공용 PBR 재질. 표면 무늬 코드는 `surface`를 정한 재질에만 든다. 정점 정적 묶음이 쓰는 구운 좌표 쌍둥이는 묶음 쪽이 만든다 (`lib/shading/batching`).
+ * 재질 슬롯(`pbrLook`, 튜닝 `materials`)에 넣을 재질은 `pbrSlotted`로 만든다.
  */
 export function pbr(options: PbrOptions): PbrMaterial {
+  if (!nodeModule) throw new Error(NOT_READY);
+  return nodeModule.createPbrNodeMaterial(options);
+}
+
+/**
+ * 재질 슬롯(`deskSlot`)에 넣을 PBR 재질. 슬롯이 프리셋의 표면 무늬를 켤 수 있게 무늬 코드를 항상 넣는다 (`switchableSurface`).
+ * 무늬 코드는 재질마다 셰이더를 크게 키워 로딩이 느려지므로(2026-12-15 휴대폰 트레이스, 소품 전체에 넣으면 컴파일이 약 3분의 1 더 걸렸다)
+ * 슬롯이 있는 소품에만 쓴다.
+ */
+export function pbrSlotted(options: PbrOptions): PbrMaterial {
   if (!nodeModule) throw new Error(NOT_READY);
   return nodeModule.createPbrNodeMaterial(options, { switchableSurface: true });
 }

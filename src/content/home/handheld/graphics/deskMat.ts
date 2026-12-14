@@ -1,6 +1,6 @@
 import { CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry, SRGBColorSpace } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr, type PbrMaterial } from './pbr';
+import { pbrSlotted, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -90,7 +90,7 @@ const roomLight = {
 
 function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number }): PbrMaterial {
   const c = new Color(options.color ?? 0xffffff).multiplyScalar(options.gain ?? 1);
-  return pbr({
+  return pbrSlotted({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness,
     lightDir: LIGHT_DIRECTION,
