@@ -92,8 +92,43 @@ describe('Profiler', () => {
       textures: 3,
     });
     expect(stats.gpuState).toBe('unsupported');
+    expect(stats.gpuEstimate).toBeNull();
     expect(stats.cpuPressure).toBe('fair');
     expect(stats.jsHeap).toEqual({ usedMB: 40, limitMB: 4096 });
+  });
+
+  it('측정 확장이 없고 finish·readPixels가 있으면 GPU를 어림하고, 기다린 시간은 CPU에서 뺀다', () => {
+    let now = 0;
+    let backlog = 0;
+    const profiler = new Profiler(() => now, () => null, () => null);
+    const { renderer, gl } = fakeRenderer();
+    Object.assign(gl, {
+      FRAMEBUFFER: 1,
+      FRAMEBUFFER_BINDING: 2,
+      RGBA: 3,
+      UNSIGNED_BYTE: 4,
+      finish: () => {
+        now += backlog;
+        backlog = 0;
+      },
+      readPixels: () => {},
+      bindFramebuffer: () => {},
+      getParameter: () => null,
+    });
+    profiler.attach(renderer);
+    profiler.enable();
+    profiler.beginFrame();
+    now += 1; // 콘텐츠 갱신
+    profiler.beginGpu();
+    now += 2; // 그리기 명령 보내기
+    backlog = 5;
+    profiler.endGpu();
+    profiler.endFrame();
+    const stats = profiler.collect(FRAME);
+    expect(stats.gpuState).toBe('estimating');
+    expect(stats.gpuEstimate).toEqual({ lowMs: 5, highMs: 7 });
+    expect(stats.gpu).toBeNull();
+    expect(stats.cpu?.averageMs).toBe(3);
   });
 
   it('콘텐츠가 적은 줄은 자세히 재기를 켰을 때만 담고, null이면 지운다', () => {
@@ -122,6 +157,7 @@ describe('formatProfileLines', () => {
     cpuPressure: 'fair',
     gpu: { averageMs: 5.06, worstMs: 7, totalMs: 75, samples: 15 },
     gpuState: 'measuring',
+    gpuEstimate: null,
     jsHeap: { usedMB: 48.4, limitMB: 4096 },
     renderer: { calls: 85, instancedCalls: 3, instances: 12_000, vertices: 3_600_000, triangles: 1_234_567, lines: 0, points: 0, geometries: 120, textures: 34 },
   };
@@ -149,6 +185,12 @@ describe('formatProfileLines', () => {
     const lines = formatProfileLines({ ...base, cpu: null, cpuBusy: null, cpuPressure: null, gpu: null, gpuState: 'unsupported', jsHeap: null, renderer: null });
     expect(lines).toEqual(['CPU  --', 'GPU  n/a', 'MEM  JS n/a', 'DRAW --', 'GEOM --']);
     expect(formatProfileLines({ ...base, gpu: null })[1]).toBe('GPU  --');
+  });
+
+  it('어림한 GPU는 est와 아래-위 범위로 적는다', () => {
+    const estimating = { ...base, gpu: null, gpuState: 'estimating' as const };
+    expect(formatProfileLines({ ...estimating, gpuEstimate: { lowMs: 4.24, highMs: 7.91 } })[1]).toBe('GPU  est 4.2-7.9 ms');
+    expect(formatProfileLines(estimating)[1]).toBe('GPU  est --');
   });
 });
 

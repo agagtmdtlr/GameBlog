@@ -1,4 +1,5 @@
 import { DrawCounter, type DrawTotals } from './drawCounter';
+import { GpuSampler, type GpuSample, type SyncContext } from './gpuSampler';
 import { GpuTimer, type GpuTimerState, type TimerQueryContext } from './gpuTimer';
 import type { FrameStats } from './meter';
 import { readJsHeap, type JsHeapStats } from './memory';
@@ -27,9 +28,10 @@ export interface RendererStats extends Readonly<DrawTotals> {
 
 /**
  * GPU 시간 측정 상태. `off`: 자세히 재기를 켜지 않음, `none`: 렌더러 없이 연 콘텐츠,
- * `unsupported`: 브라우저가 측정 확장을 주지 않음, `lost`: 컨텍스트를 잃음, `measuring`: 재는 중
+ * `unsupported`: 측정 확장도 어림도 쓸 수 없음, `lost`: 컨텍스트를 잃음, `measuring`: 확장으로 재는 중,
+ * `estimating`: 확장이 없어 동기 표본으로 어림하는 중 (`gpuEstimate`)
  */
-export type GpuState = GpuTimerState | 'off' | 'none';
+export type GpuState = GpuTimerState | 'estimating' | 'off' | 'none';
 
 /** 한 간격(`FRAME_WINDOW_SECONDS`)의 측정 결과. 잴 수 없는 값은 `null`이다. */
 export interface ProfileStats {
@@ -44,6 +46,8 @@ export interface ProfileStats {
   /** 한 프레임의 그리기 명령을 GPU가 처리한 시간 */
   readonly gpu: WorkStats | null;
   readonly gpuState: GpuState;
+  /** 측정 확장이 없을 때 동기 표본으로 어림한 GPU 시간의 아래·위 (`gpuState`가 `estimating`일 때만) */
+  readonly gpuEstimate: GpuSample | null;
   /** 자바스크립트 힙 (Chromium만, 거친 값) */
   readonly jsHeap: JsHeapStats | null;
   /** 그리기 호출·정점·폴리곤 수(인스턴싱 포함)와 three.js의 지오메트리·텍스처 수 */
@@ -60,6 +64,7 @@ export interface ProfileStats {
 export class Profiler {
   private renderer: ProfiledRenderer | null = null;
   private gpuTimer: GpuTimer | null = null;
+  private gpuSampler: GpuSampler | null = null;
   private detailed = false;
   private readonly cpu = new WorkWindow();
   private readonly gpu = new WorkWindow();
@@ -84,6 +89,7 @@ export class Profiler {
   attach(renderer: ProfiledRenderer | null): void {
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
+    this.gpuSampler = null;
     this.uninstallDraws?.();
     this.uninstallDraws = null;
     this.renderer = renderer;
@@ -113,6 +119,17 @@ export class Profiler {
     if (typeof gl.createQuery === 'function') {
       this.gpuTimer = new GpuTimer(gl as TimerQueryContext, (ms) => this.gpu.add(ms));
     }
+    // 측정 확장이 없는 브라우저(대부분 모바일)는 가끔 한 프레임 GPU를 기다려 어림한다.
+    const sync = renderer.getContext() as unknown as Partial<SyncContext>;
+    if (typeof sync.finish === 'function' && typeof sync.readPixels === 'function') {
+      this.gpuSampler = new GpuSampler(sync as SyncContext, this.clock);
+    }
+  }
+
+  /** 확장으로 잴 수 없어 어림으로 넘어갈 때 (확장 유무는 첫 `beginGpu`에서 정해진다) */
+  private get sampling(): boolean {
+    if (!this.gpuSampler) return false;
+    return !this.gpuTimer || this.gpuTimer.state === 'unsupported';
   }
 
   /**
@@ -135,17 +152,22 @@ export class Profiler {
   /** 그리기 명령을 보내기 직전 */
   beginGpu(): void {
     this.gpuTimer?.begin();
+    if (this.gpuTimer?.state === 'lost') this.gpuSampler?.reset();
+    else if (this.sampling) this.gpuSampler!.begin();
   }
 
   /** 그리기 명령을 다 보낸 뒤 */
   endGpu(): void {
     this.gpuTimer?.end();
+    this.gpuSampler?.end();
   }
 
   /** 실행 틀 프레임의 끝 */
   endFrame(): void {
     if (this.frameStart === null) return;
-    this.cpu.add(this.clock() - this.frameStart);
+    // 어림 표본 프레임에서 GPU를 기다린 시간은 CPU 작업이 아니므로 뺀다.
+    const stall = this.gpuSampler?.takeStall() ?? 0;
+    this.cpu.add(this.clock() - this.frameStart - stall);
     this.frameStart = null;
     const renderer = this.renderer;
     if (this.detailed && renderer) {
@@ -189,6 +211,7 @@ export class Profiler {
       cpuPressure: this.detailed ? this.pressure : null,
       gpu: this.detailed ? gpu : null,
       gpuState: this.gpuState(),
+      gpuEstimate: this.detailed && this.sampling ? this.gpuSampler!.estimate : null,
       jsHeap: this.detailed ? this.readHeap() : null,
       renderer: rendererStats,
       notes: this.detailed ? [...this.notes] : [],
@@ -198,12 +221,15 @@ export class Profiler {
   private gpuState(): GpuState {
     if (!this.detailed) return 'off';
     if (!this.renderer) return 'none';
+    if (this.gpuTimer?.state === 'lost') return 'lost';
+    if (this.sampling) return 'estimating';
     return this.gpuTimer?.state ?? 'unsupported';
   }
 
   dispose(): void {
     this.gpuTimer?.dispose();
     this.gpuTimer = null;
+    this.gpuSampler = null;
     this.uninstallDraws?.();
     this.uninstallDraws = null;
     this.stopPressure?.();
@@ -215,6 +241,7 @@ const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ?
 
 /**
  * 자세한 표시 줄 (프레임 수 줄 밑). 잴 수 없는 값은 `n/a`, 아직 결과가 없으면 `--`로 적는다.
+ * GPU를 측정 확장 없이 어림했으면 `GPU  est 4.2-7.9 ms`처럼 `est`와 아래-위 범위로 적는다 (정확한 값이 아니다).
  * 그리기 줄의 수는 한 프레임 평균이고 인스턴스 수를 곱했다. 선·점은 있을 때만 적는다. 콘텐츠가 `note`로 적은 줄은 맨 뒤에 붙인다.
  * 예: `CPU  3.2 ms (max 6.1)  19%  fair` / `GPU  5.1 ms (max 7.0)` / `MEM  JS 48 / 4096 MB  geo 120  tex 34` /
  * `DRAW 85  inst 3 (12k)` / `GEOM vtx 3.6M  tri 1.2M`
@@ -224,8 +251,10 @@ export function formatProfileLines(stats: ProfileStats): string[] {
   const cpuParts = [stats.cpu ? work(stats.cpu) : '--'];
   if (stats.cpuBusy !== null) cpuParts.push(`${Math.round(stats.cpuBusy * 100)}%`);
   if (stats.cpuPressure) cpuParts.push(stats.cpuPressure);
+  const est = stats.gpuEstimate;
   const gpu =
     stats.gpuState === 'measuring' ? (stats.gpu ? work(stats.gpu) : '--')
+    : stats.gpuState === 'estimating' ? (est ? `est ${est.lowMs.toFixed(1)}-${est.highMs.toFixed(1)} ms` : 'est --')
     : stats.gpuState === 'lost' ? 'lost'
     : 'n/a';
   const r = stats.renderer;
