@@ -60,7 +60,7 @@ function readDetailFlag(): boolean {
  * 간격마다 공용 프로파일러의 CPU·GPU·메모리 값을 함께 모은다. 첫 줄 끝에는 이 페이지의 버전명(`2026.12.14-3`)을 늘 붙이고 (2026-12-14 사용자 요청),
  * 자세한 표시(`?profile`)를 켜면 버전 줄(PR·커밋·시각)과 측정 값을 더 보인다. 버전은 콘솔에도 한 번 적는다.
  * 배포 사이트에서는 배포된 버전을 1분마다 다시 받아 더 새 배포가 나왔으면 `new 2026.12.14-4: reload`로 알린다.
- * 누르기를 막지 않고(`pointer-events: none`), 캔버스 그림(`toDataURL` 미리 보기)에는 들지 않는다.
+ * 누르기를 막지 않고(`pointer-events: none`, `?profile`의 구간 단추 줄만 누를 수 있다), 캔버스 그림(`toDataURL` 미리 보기)에는 들지 않는다.
  */
 export function showFrameCounter(host: HTMLElement = document.body): void {
   if (installed) return;
@@ -69,8 +69,11 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
   if (detailed) profiler.enable();
   const label = document.createElement('div');
   label.className = 'frame-counter';
-  label.setAttribute('aria-hidden', 'true');
-  label.textContent = '-- FPS';
+  const text = document.createElement('div');
+  text.setAttribute('aria-hidden', 'true');
+  text.textContent = '-- FPS';
+  label.append(text);
+  const toggles = detailed ? createSectionToggles(label) : null;
   host.append(label);
   const version = currentVersion();
   if (version) console.info(`GameBlog ${describeVersion(version)}`);
@@ -89,9 +92,41 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
       const tag = formatVersionTag(version, versionCheck);
       const lines = [tag ? `${formatFrameStats(stats)}  ${tag}` : formatFrameStats(stats)];
       if (detailed) lines.push(formatVersionLine(version, versionCheck), ...formatProfileLines(latestStats));
-      label.textContent = lines.join('\n');
+      text.textContent = lines.join('\n');
+      toggles?.refresh();
     }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+}
+
+/**
+ * 자세한 표시 밑에 콘텐츠가 잰 구간(`profiler.time`)마다 단추를 둔다. 누르면 그 구간을 끄고 켠다 (주소를 바꾸지 않고 비교, 2026-12-14 사용자 요청).
+ * 끈 구간은 다시 불러오면 켜진다. 단추 줄만 누를 수 있고 나머지 표시는 누르기를 막지 않는다.
+ */
+function createSectionToggles(parent: HTMLElement): { refresh(): void } {
+  const row = document.createElement('div');
+  row.className = 'frame-counter-toggles';
+  parent.append(row);
+  let shown = '';
+  const refresh = () => {
+    const names = profiler.sectionNames();
+    const key = names.map((name) => `${name}:${profiler.sectionOn(name) ? 1 : 0}`).join(',');
+    if (key === shown) return;
+    shown = key;
+    row.replaceChildren(
+      ...names.map((name) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = name;
+        button.setAttribute('aria-pressed', String(profiler.sectionOn(name)));
+        button.addEventListener('click', () => {
+          profiler.setSection(name, !profiler.sectionOn(name));
+          refresh();
+        });
+        return button;
+      }),
+    );
+  };
+  return { refresh };
 }

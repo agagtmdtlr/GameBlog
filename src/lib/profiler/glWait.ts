@@ -16,6 +16,8 @@ type Patchable = Record<string, unknown>;
 export class GlWaitMeter {
   /** `reset()` 뒤로 더한 대기 (ms) */
   waitMs = 0;
+  /** `reset()` 뒤로 WebGL 호출 안에서 보낸 시간 모두 (짧은 호출 포함, ms). 시계가 거칠어 짧은 호출은 0이나 한 눈금으로 잡히지만 많이 모이면 평균은 맞는다 */
+  glMs = 0;
   private suspended = 0;
   private readonly patched = new WeakSet<object>();
 
@@ -26,6 +28,7 @@ export class GlWaitMeter {
 
   reset(): void {
     this.waitMs = 0;
+    this.glMs = 0;
   }
 
   /** `run` 동안 대기를 세지 않는다 (일부러 GPU를 기다리는 측정). */
@@ -66,7 +69,10 @@ export class GlWaitMeter {
           return original.apply(target, args);
         } finally {
           const ms = clock() - start;
-          if (ms >= threshold && this.suspended === 0) this.waitMs += ms;
+          if (this.suspended === 0) {
+            this.glMs += ms;
+            if (ms >= threshold) this.waitMs += ms;
+          }
         }
       };
       restores.push(() => {
