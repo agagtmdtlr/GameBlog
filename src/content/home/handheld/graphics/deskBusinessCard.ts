@@ -38,7 +38,7 @@ export const BUSINESS_CARD = {
  * 이름은 커밋 작성자 이름의 영문 표기, 소개는 사이트 소개 문구(docs/overview.md)를 옮긴 것, 주소 둘은 배포 주소와 GitHub 주소다.
  */
 export const CARD_TEXT = {
-  brand: 'GAME BLOG',
+  brand: 'SLOP BLOG',
   name: 'Seungsik Park',
   line: 'Graphics work you can play, not just read',
   links: [
