@@ -1,0 +1,67 @@
+# WebGPU 전환 계획
+
+실행 틀과 모든 콘텐츠를 `WebGLRenderer`에서 three.js의 `WebGPURenderer`(`three/webgpu`)로 옮기는 계획이다. 콘텐츠를 하나씩 옮기고, 다 옮길 때까지 WebGL 길은 그대로 돈다 (2026-12-14 사용자 결정: "콘텐츠별 단계 전환 (두 길 공존)").
+
+- **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
+- **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
+- **상태:** 계획. 단계 1(이 문서). 결정 W1~W4는 단계 2 전에 사용자에게 받는다.
+- **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
+
+## 요청 (2026-12-14)
+
+"web gpu로 넘어가고 싶어." 메인 페이지에는 이미 `?webgpu` 거울 실험이 있다 ([content/home/webgpu.md](../content/home/webgpu.md)).
+
+## 왜 셰이더를 다시 써야 하나
+
+- `WebGPURenderer`는 노드 재질만 그린다. 내장 재질(`MeshStandardMaterial` 등)은 렌더러가 노드 재질로 바꿔 주지만, `ShaderMaterial`·`RawShaderMaterial`(GLSL)은 바꿔 줄 길이 없다 (0.187 `NodeLibrary.fromMaterial`은 등록된 내장 재질 종류만 안다).
+- WebGPU가 없는 브라우저에서는 같은 렌더러가 WebGL2 백엔드로 같은 노드 재질을 그린다. 그래서 폴백을 따로 만들지 않는다. 대신 GLSL은 어느 백엔드에서도 못 쓴다.
+- 지금 저장소: GLSL 파일 56개(약 3,000줄), 셰이더 재질을 만드는 TS 파일 73개. 상자 쌓기·기차처럼 셰이더가 없는 콘텐츠도 공용 PBR(GLSL)을 쓴다.
+
+| 자리 | 셰이더 재질 쓰는 파일 | 비고 |
+|---|---|---|
+| `lib/shading/` (스타일·조각·묶기·디퍼드·후처리) | 19 | 조각 7개, 후처리 모듈 11개 |
+| `content/home/` | 31 | 모니터·웹캠·창빛·햇빛 그림자·제목 마스크 등 |
+| `content/meadow/` | 17 | 잔디·비·하늘 TV·캠코더 |
+| `content/spheres/` | 4 | 홀로그램 |
+| `content/giant-hand/` | 1 | 공용 PBR |
+| `lib/editable/` 픽셀 고르기 | 1 | |
+
+Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
+
+## 바뀌는 렌더러 API
+
+- 만들기: `new WebGPURenderer({ canvas, antialias, alpha })` 뒤 `await renderer.init()`. 실행 틀의 렌더러 만들기가 비동기가 된다.
+- 셰이더: TSL(`three/tsl`) 노드로 쓴다. three.js의 GLSL→TSL 변환기(`three/examples/jsm/transpiler/`)를 초안 만들기에 쓸 수 있지만, 결과는 손으로 다듬는다.
+- 후처리: `RenderPipeline`(r183에서 `PostProcessing`의 새 이름)과 `pass()`·노드. 멀티 렌더 타깃은 `mrt()`.
+- 읽기: `readRenderTargetPixels` → `readRenderTargetPixelsAsync` (픽셀 고르기).
+- GPU 시간: WebGL 타이머 쿼리 → `trackTimestamp: true`와 `resolveTimestampsAsync()` (프로파일러).
+- 그림자: 노드 재질은 `renderer.shadowMap`을 받는다. 지금 층마다 만든 깊이 타깃 그림자(Sponza, 메인 페이지 햇빛)를 내장 그림자로 바꿀 수 있다.
+
+## 결정 (단계 2 전에 받는다)
+
+- **W1 셰이더 자리:** 공용 셰이더는 `lib/shading/`에 TSL 함수·노드 재질로 둔다. GLSL `#include <shading/…>` 대신 TS `import`다. 콘텐츠만의 셰이더는 그대로 `content/<id>/shaders/`(`.ts`)에 둔다. (추천: 이대로. 규칙 "셰이더 파일에 `#version`을 쓰지 않는다"는 마지막 단계에서 지운다.)
+- **W2 톤 매핑·sRGB:** 지금은 셰이더마다 ACES·sRGB를 하고 `renderer.toneMapping`을 끈다. 노드 길에서는 렌더러(또는 `RenderPipeline` 출력)가 한 번에 하게 바꾼다. (추천: 바꾼다. 내장 재질과 같아지고 `writeSrgbToTargets` 같은 보정이 필요 없다. 화면 색이 조금 달라질 수 있어 콘텐츠마다 로컬에서 비교한다.)
+- **W3 두 길 공존 범위:** 콘텐츠는 옮기는 PR에서 그 콘텐츠의 WebGL 길(GLSL)을 지운다. 공용 셰이더·후처리는 마지막 WebGL 콘텐츠가 떠날 때까지 GLSL판과 TSL판을 함께 둔다. (추천: 이대로.)
+- **W4 그림자:** 노드 길에서는 내장 그림자(`shadowMap`)를 쓴다. (추천: 쓴다. 규칙 "내장 그림자는 쓰지 않는다"는 GLSL 길 전용으로 남겼다가 지운다.)
+
+## 단계
+
+단계마다 PR 하나. 보이는 모습이 바뀌는 단계는 초안 PR로 열고 사용자가 로컬에서 화면을 본 뒤 병합한다.
+
+1. **계획서** (이 문서).
+2. **실행 틀:** `GraphicsOptions`에 백엔드 선택(`'webgl' | 'webgpu'`, 기본 `'webgl'`)을 더하고 `Renderer`가 비동기로 `WebGPURenderer`를 만들 수 있게 한다. `Graphics.webgl`을 백엔드를 가리지 않는 이름으로 바꾼다. 프로파일러 GPU 시간, 픽셀 고르기, 오류 안내(`onShaderError` 대신)를 옮긴다. 규칙(W1~W4)을 `rules.md`에 적는다.
+3. **공용 셰이더 TSL판:** 색(ACES·sRGB, W2에 따라), PBR·툰·외곽선 스타일, 표면 무늬·해진 느낌, 인스턴싱, 재질 프리셋·`pbrLookSlot`, 메시 묶기. 검사(`shading.test.ts`)에 TSL판 uniform 대응을 더한다.
+4. **첫 콘텐츠:** 상자 쌓기, 기차 (공용 셰이더만 쓴다).
+5. **거인의 손, Sponza** (Sponza는 내장 그림자로).
+6. **후처리:** `ScreenPassChain`과 모듈 11개를 `RenderPipeline` 노드로. 모듈 성질(`needsDepth` 등)과 `post.chain` 튜닝은 그대로 둔다. 디퍼드 시험(`?deferred`)은 옮길지 지울지 이때 정한다.
+7. **구체 들판, 초원** (콘텐츠 셰이더 약 20개).
+8. **메인 페이지와 배치 앱:** 메인 페이지(직접 그리기 길 `ContentInstance.draw`) 전체. `?webgpu` 거울 실험(`webgpuMirror.ts`)은 지운다.
+9. **WebGL 길 지우기:** GLSL 파일·`resolveShading`·GLSL 검사, `WebGLRenderer` 만들기, WebGL 전용 규칙과 함정을 지우고 문서를 정리한다. 이 계획서를 지우고 남길 결정을 [engine/rendering.md](../engine/rendering.md)로 옮긴다.
+
+## 함정·확인할 것
+
+- 렌더러 만들기가 비동기라 첫 프레임 전에 `init()`을 기다려야 한다. 노드 재질은 처음 그릴 때 컴파일하므로 첫 프레임이 끊길 수 있다 (`renderer.compileAsync`로 미리).
+- WebGL2 백엔드는 WebGPU 백엔드와 기능이 조금 다르다 (타임스탬프, 일부 텍스처 형식). 두 백엔드 모두에서 본다 (`forceWebGL: true`로 시험).
+- `alpha: true`·투명 바탕(메인 페이지)과 지우기 색의 색공간 처리가 바뀐다. W2와 함께 본다.
+- 번들: `three/webgpu`는 `three`보다 크다. 단계 2에서 빌드 크기를 잰다.
+- 화면 확인은 클라우드에서 못 한다. 단계마다 로컬 세션에서 옮기기 전과 비교한다.

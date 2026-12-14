@@ -9,6 +9,7 @@
 | [overview.md](overview.md) | 컨셉, 기술, 명령, 폴더 지도, 테스트 프로젝트, 공용 한계 |
 | [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, three.js, 공용 셰이더, 캐릭터, 리소스, 병렬 작업, 완료 조건 |
 | [plans/assetGuard.md](plans/assetGuard.md) | 진행 중 계획: 리소스 git 유입 막기 (결정 G1~G5 대기) |
+| [plans/webgpu.md](plans/webgpu.md) | 진행 중 계획: WebGPU 전환, 콘텐츠별 단계 (결정 W1~W4 대기) |
 
 ## 개발 흐름
 
@@ -64,7 +65,7 @@
 
 ## 결정 번호
 
-코드 주석이 번호로 가리키는 결정의 자리: C·D(편집기) [tools/editor.md](tools/editor.md), E·S(리소스) [tools/assets.md](tools/assets.md), L(배치 앱) [tools/layoutApp.md](tools/layoutApp.md), M(작업 흐름) [dev/workflow.md](dev/workflow.md)·[dev/cloud.md](dev/cloud.md), P(후처리) [lib/screenPass.md](lib/screenPass.md), R(실행 구조) [engine/architecture.md](engine/architecture.md), G(계획) [plans/assetGuard.md](plans/assetGuard.md). 지운 타워 뱀의 D1~D8은 [content/removed.md](content/removed.md)에 있다.
+코드 주석이 번호로 가리키는 결정의 자리: C·D(편집기) [tools/editor.md](tools/editor.md), E·S(리소스) [tools/assets.md](tools/assets.md), L(배치 앱) [tools/layoutApp.md](tools/layoutApp.md), M(작업 흐름) [dev/workflow.md](dev/workflow.md)·[dev/cloud.md](dev/cloud.md), P(후처리) [lib/screenPass.md](lib/screenPass.md), R(실행 구조) [engine/architecture.md](engine/architecture.md), G(계획) [plans/assetGuard.md](plans/assetGuard.md), W(계획) [plans/webgpu.md](plans/webgpu.md). 지운 타워 뱀의 D1~D8은 [content/removed.md](content/removed.md)에 있다.
 
 ## 문서 관리
 
