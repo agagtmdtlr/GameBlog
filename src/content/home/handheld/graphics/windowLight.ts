@@ -1,6 +1,8 @@
-import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, Vector3, type WebGLRenderer } from 'three';
+import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, type Texture, Vector3, type WebGLRenderer } from 'three';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { LightMask } from '../../../../lib/shading';
 import { POSE } from '../layout';
+import { homeNodeShaders, pbrBackend } from './pbr';
 import { WindowMaskRenderer, type ShadowTriangles } from './windowMaskGpu';
 
 /**
@@ -430,7 +432,8 @@ export function shadowTriangles(panels: readonly CurtainShadow[] | null, leaves:
 }
 
 let mask: LightMask | null = null;
-let gpuMask: WindowMaskRenderer | null = null;
+/** 그림을 그리는 쪽: GLSL판은 `WindowMaskRenderer`, WebGPU판(단계 8c)은 같은 쓰임의 `WindowMaskNodeRenderer` */
+let gpuMask: { readonly texture: Texture; render(renderer: never, triangles: ShadowTriangles): void } | null = null;
 let behindCurtain: LightMask | null = null;
 /** 커튼 뒤쪽 빛 그림을 그린 열린 몫과 시각 (창을 여닫으면 다시 그린다) */
 let behindOpen = sashOpen;
@@ -455,7 +458,11 @@ export function windowLightMask(): LightMask {
   // 창 구멍은 커튼 그늘과 함께 한 번 더 흐렸던 예전 그림과 같게 √2배 흐린다 (가우스 흐림 두 번 = √2배 한 번). 한 번 그려 한 번 올린다
   // 움직이는 오른쪽 짝 막대는 빼고 그린다 (그늘 층이 그린다)
   const hole = maskTexture(drawWindowHole(SIZE, WINDOW.blur * Math.SQRT2, false));
-  gpuMask = new WindowMaskRenderer(GPU_SIZE, hole, (WINDOW.blur * GPU_SIZE) / SIZE);
+  const blurPixels = (WINDOW.blur * GPU_SIZE) / SIZE;
+  gpuMask =
+    pbrBackend() === 'webgpu'
+      ? new (homeNodeShaders().windowMask.WindowMaskNodeRenderer)(GPU_SIZE, hole, blurPixels)
+      : new WindowMaskRenderer(GPU_SIZE, hole, blurPixels);
   mask = { texture: gpuMask.texture, matrix: maskMatrix() };
   return mask;
 }
@@ -485,12 +492,12 @@ export function flushWindowMask(): void {
  * 바뀐 커튼·잎 그늘이 있으면 창빛 가림 그림을 GPU에서 다시 그린다 (장면을 그리기 전에 부른다, `handheldView.ts`).
  * 프로파일러 구간 `winlight`(docs/lib/profiler.md "구간 시간")가 이것을 잰다. 끄면 그늘 그림이 멈춘다. 다시 그렸으면 true.
  */
-export function renderWindowMask(renderer: WebGLRenderer, seconds: number): boolean {
+export function renderWindowMask(renderer: WebGLRenderer | WebGPURenderer, seconds: number): boolean {
   redrawBehindCurtain(seconds);
   if (!gpuMask || !dirty || Math.abs(seconds - drawnAt) < REDRAW_INTERVAL) return false;
   dirty = false;
   drawnAt = seconds;
-  gpuMask.render(renderer, shadowTriangles(curtainPanels, leafShadow));
+  gpuMask.render(renderer as never, shadowTriangles(curtainPanels, leafShadow));
   return true;
 }
 

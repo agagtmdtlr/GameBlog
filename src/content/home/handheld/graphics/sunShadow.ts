@@ -12,13 +12,18 @@ import {
   OrthographicCamera,
   RedFormat,
   type Scene,
+  RenderTarget,
   Vector3,
   UnsignedByteType,
+  WebGLCoordinateSystem,
+  WebGPUCoordinateSystem,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { PbrShadow } from '../../../../lib/shading';
 import { DUSK } from './duskRoom';
+import { pbrBackend } from './pbr';
 import { type CasterSnapshot, ShadowCasterTracker } from './shadowCasters';
 
 /** 햇빛 깊이 그림의 한 변 (픽셀) */
@@ -55,6 +60,21 @@ const depthTarget = (): WebGLRenderTarget => {
 const target = depthTarget();
 /** 멈춘 것만 그려 둔 정적 깊이 그림. 멈춘 것이 바뀔 때만 다시 그린다 (`shadowCasters.ts`) */
 const stillTarget = depthTarget();
+/**
+ * WebGPU 길의 깊이 그림 (단계 8c): 색 첨부 없는 타깃(`count: 0`)이라 R8 색 버퍼가 필요 없다. WebGPU는 깊이 복사 대신
+ * 바뀔 때 멈춘 것과 움직이는 것을 한꺼번에 다시 그린다 (2048² 깊이만이라 가볍다). 처음 쓸 때 만든다.
+ */
+let gpuTarget: RenderTarget | null = null;
+const gpuDepthTarget = (): RenderTarget => {
+  if (!gpuTarget) {
+    const depth = new DepthTexture(SIZE, SIZE);
+    depth.compareFunction = LessEqualCompare;
+    depth.minFilter = LinearFilter;
+    depth.magFilter = LinearFilter;
+    gpuTarget = new RenderTarget(SIZE, SIZE, { depthTexture: depth, depthBuffer: true, count: 0 });
+  }
+  return gpuTarget;
+};
 
 const camera = new OrthographicCamera(-HALF, HALF, HALF, -HALF, NEAR, FAR);
 camera.position.copy(DUSK.sunDirection).normalize().multiplyScalar(DISTANCE);
@@ -63,13 +83,21 @@ camera.updateMatrixWorld(true);
 
 /** 월드 자리 → 깊이 그림 자리(xyz 0~1). 재질들이 이 객체를 함께 참조하므로 `fitSunShadow`가 제자리에서 고친다 */
 const matrix = new Matrix4();
+/** WebGL 깊이 그림은 행이 아래부터, 깊이는 -1~1이다 */
 const TO_TEXTURE = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+/** WebGPU 깊이 그림은 행이 위부터(y 뒤집기), 깊이는 0~1이다 (WebGL2 대체 길도 행이 위부터다: Sponza `textureMatrix`와 같다) */
+const TO_TEXTURE_GPU = new Matrix4().set(0.5, 0, 0, 0.5, 0, -0.5, 0, 0.5, 0, 0, 1, 0, 0, 0, 0, 1);
+const TO_TEXTURE_GPU_GL = new Matrix4().set(0.5, 0, 0, 0.5, 0, -0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+/** `matrix`를 WebGPU 길 기준으로 만들었는지 */
+let matrixForGpu = false;
 /** 범위가 바뀌어 정적 그림을 다시 그려야 하는지 */
 let refit = true;
 const updateMatrix = () => {
   refit = true;
   camera.updateProjectionMatrix();
-  matrix.copy(TO_TEXTURE).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+  const toTexture =
+    pbrBackend() !== 'webgpu' ? TO_TEXTURE : camera.coordinateSystem === WebGPUCoordinateSystem ? TO_TEXTURE_GPU : TO_TEXTURE_GPU_GL;
+  matrix.copy(toTexture).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
 };
 updateMatrix();
 
@@ -150,7 +178,10 @@ function roomExit(room: ShadowRoom, origin: Vector3, ray: Vector3): number {
  * `drawSunShadow`가 그림을 다시 그리면 모든 재질에 바로 들어간다.
  */
 export const SUN_SHADOW: PbrShadow = {
-  texture: target.depthTexture!,
+  // 재질을 지을 때 읽는다: 백엔드(`usePbrBackend`)가 정해진 뒤라 그 길의 깊이 그림을 준다
+  get texture() {
+    return pbrBackend() === 'webgpu' ? gpuDepthTarget().depthTexture! : target.depthTexture!;
+  },
   matrix,
   // 깊이 비교 여유: 월드 약 0.003 (깊이 범위가 넓어 그림 깊이로는 작다)
   bias: 0.003 / (FAR - NEAR),
@@ -200,8 +231,12 @@ function drawCasters(renderer: WebGLRenderer, scene: Scene, objects: readonly Ob
  * 멈춘 것은 정적 그림에 한 번 그려 두고 움직이는 것만 그 위에 그린다 (2026-12-14, `shadowCasters.ts`). 아무것도 안 움직이면 아무것도 그리지 않는다.
  * 그리기 직전(`onBeforeRender`)에 자세를 정하는 것(선풍기 날개, 로봇)은 한 프레임 늦게 움직임을 알아챈다.
  */
-export function drawSunShadow(renderer: WebGLRenderer, scene: Scene): void {
+export function drawSunShadow(renderer: WebGLRenderer | WebGPURenderer, scene: Scene): void {
   scene.updateMatrixWorld();
+  if ('isWebGPURenderer' in renderer) {
+    drawSunShadowGpu(renderer, scene);
+    return;
+  }
   scene.traverseVisible((object) => {
     if (object instanceof Mesh && object.castShadow) casters.push(object);
   });
@@ -229,7 +264,55 @@ export function drawSunShadow(renderer: WebGLRenderer, scene: Scene): void {
   }
 }
 
+/** WebGPU 길: 카메라를 렌더러의 좌표계로 맞추고(바뀌면 행렬을 다시 만든다), 바뀐 것이 있으면 깊이 그림을 통째로 다시 그린다 */
+function drawSunShadowGpu(renderer: WebGPURenderer, scene: Scene): void {
+  const system = renderer.coordinateSystem === WebGPUCoordinateSystem ? WebGPUCoordinateSystem : WebGLCoordinateSystem;
+  // 행렬은 백엔드·좌표계마다 다르다. 처음 그릴 때 (또는 좌표계가 바뀌면) 다시 만든다
+  if (camera.coordinateSystem !== system || !matrixForGpu) {
+    camera.coordinateSystem = system;
+    matrixForGpu = true;
+    updateMatrix();
+  }
+  scene.traverseVisible((object) => {
+    if (object instanceof Mesh && object.castShadow) casters.push(object);
+  });
+  const plan = tracker.update(casters, snapshot, refit);
+  casters.length = 0;
+  refit = false;
+  if (!plan.bake && !plan.moving.length && !drewMoving) return;
+  const into = gpuDepthTarget();
+  const previousTarget = renderer.getRenderTarget();
+  const previousOverride = scene.overrideMaterial;
+  const previousBackground = scene.background;
+  scene.overrideMaterial = depthOnly;
+  scene.background = null;
+  try {
+    const objects = [...plan.still, ...plan.moving];
+    for (const object of objects) object.layers.enable(CASTER_LAYER);
+    const previousAutoClear = renderer.autoClear;
+    const previousMatrixUpdate = scene.matrixWorldAutoUpdate;
+    renderer.autoClear = false;
+    scene.matrixWorldAutoUpdate = false;
+    try {
+      renderer.setRenderTarget(into);
+      renderer.clear();
+      renderer.render(scene, camera);
+    } finally {
+      renderer.autoClear = previousAutoClear;
+      scene.matrixWorldAutoUpdate = previousMatrixUpdate;
+      for (const object of objects) object.layers.disable(CASTER_LAYER);
+    }
+    drewMoving = plan.moving.length > 0;
+  } finally {
+    renderer.setRenderTarget(previousTarget);
+    scene.overrideMaterial = previousOverride;
+    scene.background = previousBackground;
+  }
+}
+
 export function disposeSunShadow(): void {
+  gpuTarget?.dispose();
+  gpuTarget = null;
   target.dispose();
   stillTarget.dispose();
   depthOnly.dispose();
