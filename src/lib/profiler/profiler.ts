@@ -379,6 +379,16 @@ export class Profiler {
     };
   }
 
+  /** 최근 프레임 간격을 `out`에 오래된 차례로 채운다 (`FrameTrace.recentIntervals`, 자세히 재기를 켰을 때만 찬다) */
+  recentIntervals(out: Float64Array): number {
+    return this.trace.recentIntervals(out);
+  }
+
+  /** 튄 프레임 문턱 (ms, 실시간 그래프의 빨간 막대). 자세히 재기를 켜고 첫 모음 전에는 무한대 */
+  get hitchThresholdMs(): number {
+    return this.trace.hitchThresholdMs;
+  }
+
   /**
    * 남겨 둔 최근 프레임(약 17초)을 크롬 트레이스 JSON으로 낸다 (Perfetto에서 연다, docs/lib/profiler.md "튄 프레임").
    * 자세히 재기를 켜지 않았으면 프레임이 비어 있다. `meta`는 버전 따위를 적는다.

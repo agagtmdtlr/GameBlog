@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { barKind } from './frameGraph';
 import { FrameTrace, formatHitchLines, groupHitches, TRACE_FRAMES, type Hitch } from './frameTrace';
 import { Profiler } from './profiler';
 
@@ -178,5 +179,27 @@ describe('Profiler 튄 프레임', () => {
       now += 12;
     }
     expect(profiler.collect({ fps: 60, averageMs: 16, worstMs: 16 }).hitches).toBeNull();
+  });
+});
+
+describe('실시간 그래프', () => {
+  it('간격이 닫힌 최근 프레임을 오래된 차례로 채우고, report가 튄 프레임 문턱을 정한다', () => {
+    const trace = new FrameTrace();
+    expect(trace.hitchThresholdMs).toBe(Number.POSITIVE_INFINITY);
+    const now = feed(trace, [...steady(10), { interval: 40, work: 6 }, { interval: 20, work: 6 }]);
+    const out = new Float64Array(4);
+    expect(trace.recentIntervals(out)).toBe(4);
+    expect([...out].map((v) => Math.round(v * 10) / 10)).toEqual([16.7, 16.7, 40, 20]);
+    expect(trace.recentIntervals(new Float64Array(100))).toBe(12);
+    trace.report(now);
+    expect(trace.hitchThresholdMs).toBeCloseTo(16.7 * 1.5, 5);
+  });
+
+  it('막대 색: 문턱 이상은 튄 프레임, 30fps를 못 맞추면 느림, 나머지는 보통', () => {
+    expect(barKind(40, 24.7)).toBe('hitch');
+    expect(barKind(16.7, 24.7)).toBe('ok');
+    expect(barKind(20, Number.POSITIVE_INFINITY)).toBe('ok');
+    expect(barKind(36, Number.POSITIVE_INFINITY)).toBe('slow');
+    expect(barKind(33.4, Number.POSITIVE_INFINITY)).toBe('ok');
   });
 });

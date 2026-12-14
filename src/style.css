@@ -534,6 +534,13 @@ kbd {
   user-select: none;
 }
 
+/* `?profile` 프레임 간격 그래프 (lib/profiler): 막대 하나가 한 프레임, 가로줄은 16.7·33.3 ms. */
+.frame-counter-graph {
+  display: block;
+  margin: 2px 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+
 /* `?profile` 구간 단추 (lib/profiler): 이 줄만 누를 수 있다. 누르면 그 구간을 끄고 켠다. */
 .frame-counter-toggles {
   display: flex;

@@ -89,6 +89,27 @@ export class FrameTrace {
   /** 지금 쓰는 프레임의 칸 (없으면 -1) */
   private current = -1;
   private readonly scratch = new Float64Array(TRACE_FRAMES);
+  private hitchLine = Number.POSITIVE_INFINITY;
+
+  /** 마지막 `report`가 정한 튄 프레임 문턱 (ms): 이 간격 이상이면 튄 프레임. 아직 없으면 무한대 (실시간 그래프가 색을 고른다) */
+  get hitchThresholdMs(): number {
+    return this.hitchLine;
+  }
+
+  /**
+   * 간격이 닫힌 최근 프레임의 간격을 `out`에 오래된 차례로 채우고 채운 수를 돌려준다 (실시간 그래프, 새 객체를 만들지 않음).
+   * 버린 간격(탭을 가렸다 돌아옴)은 NaN이다.
+   */
+  recentIntervals(out: Float64Array): number {
+    // 맨 끝 칸은 아직 간격이 닫히지 않은 지금 프레임이다.
+    const closed = Math.max(0, this.count - 1);
+    const n = Math.min(out.length, closed);
+    for (let i = 0; i < n; i++) {
+      const slot = (this.head - 1 - n + i + 2 * TRACE_FRAMES) % TRACE_FRAMES;
+      out[i] = this.interval[slot];
+    }
+    return n;
+  }
 
   /** 구간 이름의 번호. 처음 보면 매기고, 상한을 넘으면 -1 */
   sectionIndex(name: string): number {
@@ -180,6 +201,7 @@ export class FrameTrace {
       span += v;
     }
     const baseInterval = this.median(slots, (slot) => this.interval[slot]);
+    this.hitchLine = Math.max(baseInterval * HITCH_RATIO, baseInterval + HITCH_MIN_EXCESS_MS);
     const baseWork = this.median(slots, (slot) => this.work[slot]);
     const baseSections = this.names.map((_, i) => this.median(slots, (slot) => this.sectionDur[slot * MAX_TRACE_SECTIONS + i]));
     const hitches: Hitch[] = [];

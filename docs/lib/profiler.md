@@ -62,7 +62,7 @@ GEOM vtx 3.6M  tri 1.2M
 | `gpuTimer.ts` | `GpuTimer`: 시간 쿼리를 프레임마다 열고 닫는다. 기다리는 쿼리는 넷까지. 상태 `measuring`·`unsupported`·`lost`(되찾으면 확장을 다시 켬) |
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |
 | `glWait.ts` | `GlWaitMeter`: 컨텍스트와 그 프로토타입의 WebGL 함수를 모두 감싸 문턱(`WAIT_THRESHOLD_MS` 0.5 ms)을 넘은 호출 시간(`waitMs`)과 모든 호출 시간(`glMs`)을 더한다. `suspend`로 일부러 기다리는 측정은 뺀다 |
-| `frameTrace.ts` | `FrameTrace`: 최근 프레임 고리 버퍼, `report`(튄 프레임), `toTraceEvents`(위 "튄 프레임") |
+| `frameTrace.ts`, `frameGraph.ts` | 최근 프레임 고리 버퍼·튄 프레임·트레이스, 실시간 그래프 (위 "튄 프레임") |
 | `workWindow.ts`, `memory.ts`, `pressure.ts` | 작업 ms 평균·최대·합, `performance.memory` 읽기, `PressureObserver` 보기 |
 | `version.ts` | 사이트 버전 읽기·줄 만들기·배포된 `version.json`과 견주기 (위 "버전") |
 | `frameCounter.ts` | 페이지의 공용 `profiler`, `showFrameCounter`(`.frame-counter` 표시, 한 번만 붙음, 버전 줄과 콘솔 한 줄), `detailFlag`, `latestFrameStats`, `latestProfile` |
@@ -84,7 +84,7 @@ GEOM vtx 3.6M  tri 1.2M
 - **읽는 법:** 처음 몇 초(셰이더 준비·업로드)가 지난 뒤 `WAIT`가 계속 크면 GPU가 병목이라 GPU 일(해상도, 후처리, 셰이더)을 줄여야 한다. `upd`·`send`가 크면 CPU 일(갱신 코드, 그리기 호출 수)을 줄인다. FPS가 화면 갱신보다 낮은데 셋이 모두 작으면, 브라우저가 GPU가 밀려 다음 프레임을 늦게 주는 것이라 CPU 줄에 드러나지 않는다 (역시 GPU 병목).
 - **한계:** 문턱보다 짧은 대기 여럿은 갱신·보내기에 섞인다. 휴대폰 브라우저 시계는 0.1 ms 안팎으로 거칠다. 모든 WebGL 호출마다 시계를 두 번 읽어 `?profile`을 켜면 CPU가 조금(호출 수천에 0.1~0.5 ms 어림, 재 보지 않음) 늘어난다. 확장 객체(`WEBGL_multi_draw` 따위)의 함수는 감싸지 않는다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
 - **`gl`:** 프레임 동안 WebGL 호출 안에서 보낸 시간을 짧은 호출까지 모두 더한 것(대기 포함). `send`에서 `gl`을 빼면 대략 three.js 자바스크립트(장면 훑기, 행렬, 재질 고르기)다.
-- **외부 도구:** 원인을 더 자세히 보려면 PC에 USB로 이은 휴대폰을 크롬 원격 디버깅(`chrome://inspect`) 성능 탭, Perfetto 시스템 기록, Android GPU Inspector·Snapdragon Profiler·Arm Performance Studio로 본다 (아직 쓰지 않음).
+- **외부 도구:** 더 자세히는 USB로 이은 휴대폰을 크롬 원격 디버깅(`chrome://inspect`) 성능 탭, Perfetto, Android GPU Inspector·Snapdragon Profiler·Arm Performance Studio로 본다 (아직 안 씀).
 
 ## 구간 시간
 
@@ -96,8 +96,9 @@ GEOM vtx 3.6M  tri 1.2M
 
 ## 튄 프레임
 
-평균·최대는 가끔 튀는 일을 묻어 더했다 (2026-12-14 사용자 요청). 최근 1024프레임의 간격·일·구간 시간을 그대로 남긴다 (프레임마다 새 객체를 만들지 않음).
+평균·최대는 가끔 튀는 일을 묻어 더했다 (2026-12-14 사용자 요청). 최근 1024프레임의 간격·일·구간 시간을 새 객체 없이 남긴다.
 
+- **그래프:** 텍스트 밑 막대 하나가 한 프레임 간격(꼭대기 67 ms), 가로줄은 16.7·33.3 ms. 빨강은 튄 프레임, 노랑은 30fps 못 맞춤 (`frameGraph.ts`, 사용자 요청).
 - **`HITCH` 줄:** 최근 10초의 튄 프레임 수, 프레임 간격 p50·p95·p99·최대, 30fps(33 ms)를 넘은 몫. 다음 줄은 첫째 원인별 횟수와 평균 초과, 그다음은 마지막 튄 프레임의 원인 셋.
 - **튄 프레임:** 간격(이 프레임 시작부터 다음 시작까지)이 중앙값의 1.5배 이상이고 8 ms 넘게 긴 프레임. 원인은 중앙값보다 1 ms 넘게 길었던 구간, `js`(구간 밖 일), `probe`(GPU 어림 표본이 일부러 기다림, 약 1초에 한 번이라 프로파일러 자신의 튐), `outside`(일은 평소인데 간격만 김: GC·브라우저·GPU·화면 갱신 놓침).
 - **`save trace` 단추:** 남은 프레임을 크롬 트레이스 JSON으로 내려받는다. ui.perfetto.dev에서 열면 프레임·구간이 시간선, 튄 프레임이 `hitch` 표시다. 튄 직후에 누른다.

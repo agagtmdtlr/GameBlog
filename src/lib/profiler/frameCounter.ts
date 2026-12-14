@@ -1,4 +1,5 @@
 import { storageKey } from '../storage/namespace';
+import { FrameGraph } from './frameGraph';
 import { FrameMeter, formatFrameStats, type FrameStats } from './meter';
 import { Profiler, formatProfileLines, type ProfileStats } from './profiler';
 import { compareVersion, currentVersion, describeVersion, fetchDeployedVersion, formatVersionLine, formatVersionTag, versionName, type BuildVersion, type VersionCheck } from './version';
@@ -73,6 +74,8 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
   text.setAttribute('aria-hidden', 'true');
   text.textContent = '-- FPS';
   label.append(text);
+  // 최근 프레임 간격 막대 그래프 (튄 프레임은 빨강, docs/lib/profiler.md "튄 프레임")
+  const graph = detailed ? new FrameGraph(label) : null;
   const toggles = detailed ? createSectionToggles(label) : null;
   host.append(label);
   const version = currentVersion();
@@ -87,6 +90,7 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
   const meter = new FrameMeter();
   const loop = (now: number) => {
     const stats = meter.tick(now);
+    graph?.draw((out) => profiler.recentIntervals(out), profiler.hitchThresholdMs);
     if (stats) {
       latest = stats;
       latestStats = profiler.collect(stats);
