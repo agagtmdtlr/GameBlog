@@ -8,11 +8,14 @@ import {
   Scene,
   Vector2,
   WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { RenderTarget, WebGPURenderer } from 'three/webgpu';
 import type { FrameView } from '../frame';
 import type { Graphics, GraphicsBackend, GraphicsOptions, RenderLayer, ThreeRenderer } from './graphics';
 import { ScreenPassChain } from '../../lib/shading/post/chain';
+import type { NodeScreenPassChain } from '../../lib/shading/post/node/chain';
+import type { NodeScreenPass } from '../../lib/shading/post/node/types';
 import type { ScreenPass } from '../../lib/shading/post/screenPass';
 
 const MAX_DEVICE_PIXEL_RATIO = 2;
@@ -91,18 +94,28 @@ export class Renderer implements Graphics {
   /** 콘텐츠 셰이더 층. 더한 순서대로 그린다. */
   private readonly layers: { layer: RenderLayer; scene: Scene }[] = [];
   private readonly camera = new PerspectiveCamera();
-  /** 화면 전체 후처리 체인과 콘텐츠가 맡긴 모듈. 모듈이 없으면 메인 패스를 화면에 바로 그린다. WebGL 백엔드만 쓴다. */
+  /** 화면 전체 후처리 체인과 콘텐츠가 맡긴 모듈. 모듈이 없으면 메인 패스를 화면에 바로 그린다. WebGL 백엔드가 쓴다. */
   private readonly chain = new ScreenPassChain();
-  private screenPasses: readonly ScreenPass[] = [];
+  /** WebGPU 백엔드의 체인 (`Renderer.create`가 만든다. 모듈을 늦게 받으려고 밖에서 넘긴다) */
+  private readonly nodeChain: NodeScreenPassChain | null;
+  private screenPasses: readonly (ScreenPass | NodeScreenPass)[] = [];
   private drawnOnce = false;
 
   private readonly clearColor = new Color();
   private readonly bufferSize = new Vector2();
   private readonly viewProjectionMatrix = new Matrix4();
 
-  constructor(renderer: ThreeRenderer) {
+  /** 백엔드에 맞는 체인을 갖춘 렌더러를 만든다 (WebGPU 체인 모듈은 이때 처음 받는다) */
+  static async create(renderer: ThreeRenderer): Promise<Renderer> {
+    if (isWebGL(renderer)) return new Renderer(renderer, null);
+    const { NodeScreenPassChain } = await import('../../lib/shading/post/node/chain');
+    return new Renderer(renderer, new NodeScreenPassChain());
+  }
+
+  private constructor(renderer: ThreeRenderer, nodeChain: NodeScreenPassChain | null) {
     this.renderer = renderer;
     this.backend = isWebGL(renderer) ? 'webgl' : 'webgpu';
+    this.nodeChain = nodeChain;
   }
 
   // ---- Graphics: 콘텐츠 등록 ----
@@ -126,11 +139,14 @@ export class Renderer implements Graphics {
     this.layers.push({ layer, scene });
   }
 
-  setScreenPasses(passes: readonly ScreenPass[]): void {
-    if (passes.length > 0 && this.backend !== 'webgl') {
-      throw new Error('스크린 패스는 WebGPU 백엔드에서 아직 쓸 수 없다 (docs/plans/webgpu.md 단계 6)');
+  setScreenPasses(passes: readonly (ScreenPass | NodeScreenPass)[]): void {
+    const wantsNode = this.backend === 'webgpu';
+    const wrong = passes.find((pass) => 'tsl' in pass !== wantsNode);
+    if (wrong) {
+      throw new Error(`스크린 패스 ${wrong.name}가 백엔드(${this.backend})와 맞지 않는다: ${wantsNode ? 'TSL판(NodeScreenPass)' : 'GLSL판(ScreenPass)'}이어야 한다`);
     }
-    this.chain.setPasses(passes);
+    if (this.nodeChain) this.nodeChain.setPasses(passes as readonly NodeScreenPass[]);
+    else this.chain.setPasses(passes as readonly ScreenPass[]);
     for (const pass of this.screenPasses) if (!passes.includes(pass)) pass.dispose();
     this.screenPasses = [...passes];
   }
@@ -198,21 +214,24 @@ export class Renderer implements Graphics {
 
     // 메인 패스. 켜진 스크린 패스가 있으면 체인의 렌더 타깃에 그린다.
     const webgl = isWebGL(r) ? r : null;
-    const chained = webgl !== null && this.screenPasses.length > 0;
-    const target = chained ? this.chain.begin(webgl) : null;
-    r.setRenderTarget(target);
+    const chained = this.screenPasses.length > 0;
+    const gpu = webgl ? null : (r as WebGPURenderer);
+    const target = !chained ? null : webgl ? this.chain.begin(webgl) : this.nodeChain!.begin(gpu!);
+    if (webgl) webgl.setRenderTarget(target as WebGLRenderTarget | null);
+    else gpu!.setRenderTarget(target as RenderTarget | null);
     const bg = frame.environment.background;
-    // 화면에서는 three.js가 지우기 색을 sRGB로 바꿔 쓰고, 렌더 타깃에서는 작업 색 공간(선형) 값을 그대로 쓴다.
+    // WebGL: 화면에서는 three.js가 지우기 색을 sRGB로 바꿔 쓰고, 렌더 타깃에서는 작업 색 공간(선형) 값을 그대로 쓴다.
     // 렌더 타깃에도 화면 출력값이 담기도록 배경색을 선형 값인 척 넘긴다.
-    // WebGPU 백엔드는 지우기 색도 렌더러 출력(톤 매핑·sRGB)을 거친다 (docs/plans/webgpu.md "함정·확인할 것").
-    r.setClearColor(this.clearColor.setRGB(bg[0], bg[1], bg[2], target ? LinearSRGBColorSpace : SRGBColorSpace), 1);
+    // WebGPU: 메인 타깃도 선형이고 지우기 색도 렌더러 출력(sRGB)을 거치므로 늘 sRGB 값을 넘긴다 (docs/plans/webgpu.md "함정·확인할 것").
+    r.setClearColor(this.clearColor.setRGB(bg[0], bg[1], bg[2], target && webgl ? LinearSRGBColorSpace : SRGBColorSpace), 1);
     r.clear();
     // 내장 배경 셰이더는 깊이를 쓰지 않으므로 그 위에 무엇이든 그려진다.
     if (this.skyScene.background) r.render(this.skyScene, this.camera);
     for (const { layer, scene } of this.layers) if (!chained || !layer.overlay) r.render(scene, this.camera);
     if (chained) {
       // 스크린 패스로 화면에 옮기고(덧입히기 모듈까지), 덧그리는 층을 그 위에 그린다.
-      this.chain.end(webgl, this.camera);
+      if (webgl) this.chain.end(webgl, this.camera);
+      else this.nodeChain!.end(gpu!, this.camera);
       r.clearDepth();
       for (const { layer, scene } of this.layers) if (layer.overlay) r.render(scene, this.camera);
     }

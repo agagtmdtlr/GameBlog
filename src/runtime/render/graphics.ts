@@ -1,5 +1,6 @@
 import type { Object3D, WebGLRenderer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
+import type { NodeScreenPass } from '../../lib/shading/post/node/types';
 import type { ScreenPass } from '../../lib/shading/post/screenPass';
 import type { FrameView } from '../frame';
 
@@ -36,7 +37,7 @@ export interface Graphics {
    * 넘긴 모듈은 엔진이 맡는다: 다음 `setScreenPasses`로 빠질 때와 콘텐츠를 바꿀 때 엔진이 `dispose`를 부른다.
    * 메인 패스(배경, `overlay`가 아닌 층)를 렌더 타깃에 그린 뒤 모듈을 거쳐 화면에 내고, `overlay` 층을 그 위에 그린다.
    */
-  setScreenPasses(passes: readonly ScreenPass[]): void;
+  setScreenPasses(passes: readonly (ScreenPass | NodeScreenPass)[]): void;
   /**
    * 편집기 창구 (docs/tools/editor.md): 엔진이 그리는 캔버스. 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때
    * 고르기를 받고 덧그릴 캔버스로 넘긴다.

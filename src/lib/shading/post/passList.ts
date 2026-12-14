@@ -9,7 +9,13 @@ import { createRetro, type RetroValues } from './passes/retro';
 import type { PassModuleName } from './passes/modules';
 
 /** 모듈 하나를 만드는 함수. 목록에 처음 들어올 때(빠졌다 다시 들어올 때도) 부른다. */
-export type PassFactory = () => ScreenPass;
+export type PassFactory<P extends ListedPass = ScreenPass> = () => P;
+
+/** 목록이 다루는 모듈 (WebGL `ScreenPass`와 WebGPU `NodeScreenPass`가 함께 쓴다) */
+export interface ListedPass {
+  readonly name: string;
+  dispose(): void;
+}
 
 /** 콘텐츠 없이 만들 수 있는 모듈(`PASS_MODULES`의 `standalone`)의 튜닝 값 */
 export interface StandalonePassValues {
@@ -53,11 +59,11 @@ export interface PassTime {
  * 빠진 모듈: `owns`가 `true`면 이 목록이 지운다 (`ScreenPassChain`을 직접 쓰는 메인 페이지).
  * `false`면 지우지 않고 잊기만 한다 (엔진 `setScreenPasses`가 빠진 모듈을 지운다).
  */
-export class ScreenPassList {
-  private readonly made = new Map<string, ScreenPass>();
+export class ScreenPassList<P extends ListedPass = ScreenPass> {
+  private readonly made = new Map<string, P>();
 
   constructor(
-    private readonly factories: Partial<Record<string, PassFactory>>,
+    private readonly factories: Partial<Record<string, PassFactory<NoInfer<P>>>>,
     private readonly owns: boolean,
   ) {}
 
@@ -67,7 +73,7 @@ export class ScreenPassList {
   }
 
   /** 이름 목록대로 모듈 배열을 돌려준다. 만드는 함수가 없는 이름은 예외 (콘텐츠 튜닝의 `options`와 맞지 않음) */
-  update(names: readonly string[]): ScreenPass[] {
+  update(names: readonly string[]): P[] {
     const passes = names.map((name) => {
       let pass = this.made.get(name);
       if (!pass) {
@@ -87,14 +93,14 @@ export class ScreenPassList {
   }
 
   /** 목록에 있는 모듈 (없으면 `undefined`). 콘텐츠가 값을 먹이는 모듈을 찾는다. */
-  get<T extends ScreenPass = ScreenPass>(name: string): T | undefined {
+  get<T extends P = P>(name: string): T | undefined {
     return this.made.get(name) as T | undefined;
   }
 
   /** 시각을 따라가는 모듈에 시각을 넣는다 (필름 룩·레트로 열화 `setClock`, 젖은 렌즈 `setTime`, 레트로 열화 `setStill`). */
   tick(time: PassTime): void {
     for (const pass of this.made.values()) {
-      const timed = pass as ScreenPass & {
+      const timed = pass as P & {
         setClock?: (seconds: number) => void;
         setTime?: (seconds: number) => void;
         setStill?: (still: boolean) => void;

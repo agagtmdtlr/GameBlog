@@ -52,6 +52,9 @@ export interface ScreenPass {
   dispose(): void;
 }
 
+/** 차례를 정하는 데 필요한 모듈 정보 (WebGL `ScreenPass`와 WebGPU `NodeScreenPass`가 함께 쓴다) */
+export type PlanPass = PassTraits & Pick<ScreenPass, 'enabled' | 'needsHdr'>;
+
 /** 순서 검사에 쓰는 모듈 성질 (만든 모듈이 아니어도 된다: 모듈 목록 `PASS_MODULES`의 정보) */
 export type PassTraits = Pick<ScreenPass, 'name' | 'kind' | 'needsDepth' | 'needsMipmaps' | 'warps'>;
 
@@ -79,8 +82,8 @@ export function validatePassOrder(passes: readonly PassTraits[]): void {
 }
 
 /** linear 모듈 하나를 그리는 방법 */
-export interface PassStep {
-  readonly pass: ScreenPass;
+export interface PassStep<P extends PlanPass = ScreenPass> {
+  readonly pass: P;
   readonly inputSrgb: boolean;
   /** `true`면 캔버스에 쓴다 */
   readonly last: boolean;
@@ -90,25 +93,25 @@ export interface PassStep {
 }
 
 /** 한 프레임에 체인이 할 일 (GPU 없이 계산한다) */
-export interface ChainPlan {
+export interface ChainPlan<P extends PlanPass = ScreenPass> {
   /** 켜진 linear 모듈 차례. 비면 메인 패스를 캔버스에 바로 그린다. */
-  readonly steps: readonly PassStep[];
+  readonly steps: readonly PassStep<P>[];
   /** 첫 모듈이 밉맵을 읽어, 메인 타깃을 밉맵이 있는 사이 타깃으로 옮기는 입구 변환 패스를 앞에 넣는다 */
   readonly decode: boolean;
   /** 메인 타깃에 깊이 텍스처를 붙인다 */
   readonly needsDepth: boolean;
-  readonly display: readonly ScreenPass[];
+  readonly display: readonly P[];
 }
 
 /**
  * 켜진 모듈로 이번 프레임의 차례를 정한다. `hdr`가 `false`면(Half-float 타깃 없음) 사이 타깃은 8비트 sRGB이고 `needsHdr` 모듈은 빠진다.
  * 메인 타깃은 sRGB 값이다. 사이 타깃은 `hdr`면 선형, 아니면 sRGB이고, 마지막(캔버스)은 늘 sRGB다.
  */
-export function planChain(passes: readonly ScreenPass[], hdr: boolean): ChainPlan {
+export function planChain<P extends PlanPass = ScreenPass>(passes: readonly P[], hdr: boolean): ChainPlan<P> {
   const linear = passes.filter((p) => p.kind === 'linear' && p.enabled && (hdr || !p.needsHdr));
   const display = passes.filter((p) => p.kind === 'display' && p.enabled);
   const decode = linear.length > 0 && linear[0].needsMipmaps === true;
-  const steps: PassStep[] = linear.map((pass, i) => {
+  const steps: PassStep<P>[] = linear.map((pass, i) => {
     const last = i === linear.length - 1;
     const inputSrgb = i === 0 ? !decode || !hdr : !hdr;
     return {
@@ -127,7 +130,7 @@ export function planChain(passes: readonly ScreenPass[], hdr: boolean): ChainPla
  * 마지막 `needsDepth` 모듈까지는 메인 패스(작은 크기)와 같은 크기로 돌고, 그 뒤에 체인이 그리기 버퍼 크기로 키운다.
  * 깊이를 읽는 모듈이 없으면 0이다 (첫 모듈 앞에서 키운다).
  */
-export function scaledStepCount(steps: readonly Pick<PassStep, 'pass'>[]): number {
+export function scaledStepCount(steps: readonly { pass: Pick<ScreenPass, 'needsDepth'> }[]): number {
   let count = 0;
   steps.forEach((step, i) => {
     if (step.pass.needsDepth) count = i + 1;
