@@ -54,11 +54,10 @@ export function createLightShafts(values: LightShaftsValues, source: LightShafts
       uniforms: {
         uDepth: { value: null },
         uMask: { value: source.mask.texture },
-        uMaskMatrix: { value: source.mask.matrix },
+        uMaskFromBox: { value: new Matrix4() },
         uProjectionInverse: { value: new Matrix4() },
         uCameraWorld: { value: new Matrix4() },
         uToBox: { value: new Matrix4() },
-        uFromBox: { value: new Matrix4() },
         uBoxMin: { value: source.min.clone() },
         uBoxMax: { value: source.max.clone() },
         uNear: { value: 0.1 },
@@ -91,7 +90,7 @@ export function createLightShafts(values: LightShaftsValues, source: LightShafts
       u.uProjectionInverse.value.copy(camera.projectionMatrixInverse);
       u.uCameraWorld.value.copy(camera.matrixWorld);
       source.box.updateWorldMatrix(true, false);
-      u.uFromBox.value.copy(source.box.matrixWorld);
+      u.uMaskFromBox.value.multiplyMatrices(source.mask.matrix, source.box.matrixWorld);
       u.uToBox.value.copy(source.box.matrixWorld).invert();
       u.uNear.value = camera.near;
       u.uFar.value = camera.far;
