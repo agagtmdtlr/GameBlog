@@ -22,6 +22,7 @@ import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } fr
  * 바닥에 놓이는 첫 소품이라 배치 파일의 놓이는 곳은 방 바닥(`room`)이다 (`deskLayout.ts`).
  *
  * 단위: 월드 1 = 9cm. 자리: 그룹 원점은 기둥 아래 바닥, x 오른쪽, y 앞(앉은 사람이 보는 쪽, 돌림 0이면 책상 쪽), z 위.
+ * 좌판 위는 끌어서 돌린다 (`swivel`, docs/content/home/chair.md "돌리기").
  */
 export const CHAIR = {
   /** 좌판 윗면 높이 (약 47cm), 너비·깊이 (약 42 × 41cm), 좌판 가운데가 기둥보다 앞으로 나온 만큼 */
@@ -45,6 +46,13 @@ export const CHAIR = {
 
 export interface DeskChair {
   readonly group: Group;
+  /**
+   * 돌아가는 윗부분 (가스 기둥 쇠 기둥·좌판·등받이·가디건, 2026-12-14 사용자 요청: 끌어서 의자를 돌리기). 그룹 원점에서 z축(기둥)으로 돈다.
+   * 돌림은 `rotation.z`이고 범위·따라가기는 `../chairSwivel.ts`. 받침·기둥 덮개는 `group`에 그대로 있다.
+   */
+  readonly swivel: Group;
+  /** 누르면 돌리기를 시작하는 메시 (받침까지 의자 전부) */
+  readonly meshes: readonly Mesh[];
 }
 
 /** 학생 회전의자 하나. 자리는 부르는 쪽이 정한다 (방 바닥 위, `deskObjects.ts`). */
@@ -58,9 +66,12 @@ export function createDeskChair(): DeskChair {
   const dark = finish({ color: CHAIR.dark, roughness: 0.45, surface: SURFACE_KINDS.glossyPlastic, ...lit });
   const steel = finish({ color: CHAIR.steel, roughness: 0.3, wear: 'metal', ...lit });
 
+  // 받침(`parts`)과 돌아가는 윗부분(`top`)을 따로 모은다
   const parts = new Parts();
   const group = parts.group;
   group.name = 'chair';
+  const top = new Parts();
+  const turning = top.group;
 
   // 다섯 발 받침: 가운데 통에서 발이 바깥으로 조금 내려가며 뻗고, 끝마다 두 겹 바퀴
   const hubTop = 1.35;
@@ -98,19 +109,19 @@ export function createDeskChair(): DeskChair {
   const mechanism = seat.top - 0.8 - 0.3;
   const piston = cylinder(0.2, mechanism - shroudTop + 0.05, steel);
   piston.position.z = (mechanism + shroudTop) / 2;
-  group.add(piston);
-  parts.box([-0.9, 0.9], [-0.9, 0.9], [mechanism, mechanism + 0.3], dark, 0.06);
+  turning.add(piston);
+  top.box([-0.9, 0.9], [-0.9, 0.9], [mechanism, mechanism + 0.3], dark, 0.06);
 
   // 좌판: 아이보리 받침 위에 천 쿠션
   const sx: [number, number] = [-seat.width / 2, seat.width / 2];
   const sy: [number, number] = [seat.forward - seat.depth / 2, seat.forward + seat.depth / 2];
-  parts.box([sx[0] - 0.05, sx[1] + 0.05], [sy[0] - 0.05, sy[1] + 0.05], [seat.top - 0.8, seat.top - 0.5], ivory, 0.12);
-  parts.box(sx, sy, [seat.top - 0.75, seat.top], fabric, 0.32);
+  top.box([sx[0] - 0.05, sx[1] + 0.05], [sy[0] - 0.05, sy[1] + 0.05], [seat.top - 0.8, seat.top - 0.5], ivory, 0.12);
+  top.box(sx, sy, [seat.top - 0.75, seat.top], fabric, 0.32);
 
   // 등받이 대: 좌판 밑 기계 판에서 뒤로 나와 위로 꺾인 갈색 PVC 띠
   const barY = -back.offset - 0.42;
-  parts.box([-0.45, 0.45], [barY, -0.7], [mechanism - 0.05, mechanism + 0.22], pvc, 0.06);
-  parts.box([-0.45, 0.45], [barY, barY + 0.26], [mechanism - 0.05, back.bottom + 0.9], pvc, 0.06);
+  top.box([-0.45, 0.45], [barY, -0.7], [mechanism - 0.05, mechanism + 0.22], pvc, 0.06);
+  top.box([-0.45, 0.45], [barY, barY + 0.26], [mechanism - 0.05, back.bottom + 0.9], pvc, 0.06);
 
   // 등받이: 뒤로 조금 젖힌 아이보리 등판(뒤에서 보이는 면)과 앞쪽 천 쿠션, 등판 위쪽 손잡이 홈
   const rest = new Parts();
@@ -121,9 +132,18 @@ export function createDeskChair(): DeskChair {
   addGarment(rest.group, finish({ map: textureOf(drawSpeckle(CHAIR.garment.color, 0.1, 0.15, 211, 0.22, 256)), roughness: 0.97, surface: SURFACE_KINDS.fabric, side: DoubleSide, ...lit }), pvc);
   rest.group.position.set(0, -back.offset, back.bottom);
   rest.group.rotation.x = back.lean;
-  group.add(rest.group);
+  turning.add(rest.group);
 
-  return { group: mergeByMaterial(group) };
+  // 재질마다 합친다: 받침 하나(짙은 플라스틱), 윗부분 여섯. 윗부분은 받침 그룹의 자식이라 배치 파일의 자리·돌림을 함께 받는다
+  const chair = mergeByMaterial(group);
+  const swivel = mergeByMaterial(turning);
+  swivel.name = 'chairSwivel';
+  chair.add(swivel);
+  const meshes: Mesh[] = [];
+  chair.traverse((object) => {
+    if (object instanceof Mesh) meshes.push(object);
+  });
+  return { group: chair, swivel, meshes };
 }
 
 /**
@@ -226,7 +246,7 @@ function addGarment(rest: Group, knit: Material, buttons: Material): void {
 }
 
 /**
- * 부품(의자는 가디건까지 37개)을 재질마다 한 메시로 합친다: 그리기 호출이 재질 수(6)만큼만 든다. 부품 자리는 정점에 굽는다.
+ * 부품을 재질마다 한 메시로 합친다: 그리기 호출이 재질 수만큼만 든다 (의자는 받침 1 + 돌아가는 윗부분 6). 부품 자리는 정점에 굽는다.
  * 모두 그림자를 드리운다. 선풍기(`deskFan.ts`)도 쓴다.
  */
 export function mergeByMaterial(parts: Group): Group {
