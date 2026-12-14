@@ -41,7 +41,7 @@
 
 - `createWebGPURenderer`가 `three/webgpu`를 그때 동적으로 받아 `WebGPURenderer({ canvas, alpha: true, antialias, powerPreference, trackTimestamp })`를 만들고 `await init()`한다. WebGPU가 없으면 three.js가 WebGL2 백엔드로 그린다 (콘솔 `렌더러: WebGPU` / `렌더러: WebGL2 대체`).
 - `powerPreference: 'default'`는 WebGPU에 없어 힌트를 주지 않는다. `trackTimestamp`는 렌더러를 만들 때 프로파일러가 켜져 있으면(`?profile`) 켠다.
-- `toneMapping = ACESFilmicToneMapping`, 출력 색공간은 기본 sRGB (결정 W2). 지우기 색(배경)도 이 출력을 거친다.
+- 렌더러는 톤 매핑 없이(`NoToneMapping`) sRGB로 낸다 (결정 W2). 렌더러 톤 매핑은 화면 전체에 걸려 재질마다 끌 수 없어서, 빛을 선형으로 계산하는 PBR TSL판은 셰이더에서 톤 매핑한다. 그래서 툰·외곽선·PBR과 지우기 색(배경)이 GLSL 길과 같은 색으로 나온다.
 - 프로파일러는 `info.render`(그리기 호출·삼각형·선·점, 인스턴스·정점 수 없음)를 프레임마다 지우고 읽고, GPU 시간은 `resolveTimestampsAsync`로 잰다. 풀이가 비동기라 몇 프레임을 묶어 나눈다. GPU 대기·WebGL 호출 시간은 없다.
 - 장치를 잃으면(`onDeviceLost`) 실패 안내를 띄운다. 셰이더(노드) 오류는 three.js가 콘솔에 찍는다.
 - `Graphics.webgpu`가 렌더러이고 `webgl`은 `null`이다. 층의 `prepare`는 `ThreeRenderer`(둘 중 하나)를 받는다. `__content.gl`은 `null`이다.

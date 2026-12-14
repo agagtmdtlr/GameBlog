@@ -52,7 +52,7 @@
 - three.js 버전을 올리면 [engine/rendering.md](engine/rendering.md)의 "함정·한계"를 다시 확인한다.
 - WebGPU로 옮기는 중이다 ([plans/webgpu.md](plans/webgpu.md), 2026-12-14 사용자 결정). 콘텐츠는 `GraphicsOptions.backend`로 렌더러를 고르고, 다 옮길 때까지 두 길이 함께 있다. 위의 GLSL·톤 매핑 규칙은 `'webgl'` 길의 규칙이다. `'webgpu'` 길에서는 (결정 W1~W4):
   - 셰이더는 TSL(`three/tsl`) 노드 재질로 쓴다. 공용은 `lib/shading/`의 TSL 함수를 `import`하고, 콘텐츠만의 것은 `content/<id>/shaders/`(`.ts`)에 둔다 (W1).
-  - 톤 매핑과 sRGB 변환은 렌더러 출력에서 한 번 한다. 셰이더에서 하지 않는다 (W2).
+  - sRGB 변환은 렌더러 출력에서 한 번 한다. 렌더러 톤 매핑은 끄고(`NoToneMapping`), 빛을 선형으로 계산하는 셰이더(PBR)가 공용 톤 매핑 함수(`acesFilm`·`agxFilm`)로 한다 (W2, 2026-12-14 고침).
   - 콘텐츠를 옮기는 PR에서 그 콘텐츠의 GLSL을 지운다. 공용 셰이더·후처리는 마지막 WebGL 콘텐츠가 떠날 때까지 GLSL판과 TSL판을 함께 둔다 (W3).
   - 그림자는 지금처럼 층이 `prepare`에서 빛 쪽 깊이 타깃을 직접 그리고 TSL 비교 샘플로 읽는다. 렌더러 그림자(`shadowMap`)는 쓰지 않는다 (W4, 2026-12-14 사용자 요청).
 

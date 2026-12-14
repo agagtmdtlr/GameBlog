@@ -9,12 +9,12 @@ import {
   LineSegments,
   Matrix4,
   Mesh,
-  ShaderMaterial,
   SRGBColorSpace,
   Vector3,
 } from 'three';
+import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { RenderLayer } from '../../../runtime/render/graphics';
-import { createToonMaterial } from '../../../lib/shading';
+import { createToonNodeMaterial } from '../../../lib/shading/node';
 import { BLOCKS, POND, type Block, type Kind } from '../objects/composition';
 import { COLUMNS, groundHeight, MOUNTAIN_Z, ROWS } from '../objects/terrain';
 import { CAMERA, type Vec3 } from '../objects/view';
@@ -91,7 +91,7 @@ function blockMatrix(block: Block): Matrix4 {
 /** 큐브 배치와 지형. 색과 빛은 튜닝 `blockout`이다. */
 export class BlockoutLayer implements RenderLayer {
   readonly object = new Group();
-  private readonly materials = new Map<Surface, ShaderMaterial>();
+  private readonly materials = new Map<Surface, MeshBasicNodeMaterial>();
   private readonly box = new BoxGeometry(1, 1, 1);
   private readonly edges = new EdgesGeometry(this.box);
   private readonly lines = new LineBasicMaterial();
@@ -127,10 +127,10 @@ export class BlockoutLayer implements RenderLayer {
     for (const material of this.materials.values()) material.dispose();
   }
 
-  private material(surface: Surface): ShaderMaterial {
+  private material(surface: Surface): MeshBasicNodeMaterial {
     let material = this.materials.get(surface);
     if (!material) {
-      material = createToonMaterial({
+      material = createToonNodeMaterial({
         color: GIANT_HAND_TUNING.uniform('blockout', surface),
         lightDir: this.lightDir,
         shadeLevels: [1, 0.78, 0.58],

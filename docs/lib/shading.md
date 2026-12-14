@@ -108,8 +108,30 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
 | 구체 들판·홀로그램 들판 (`content/spheres/shaders/sphere.frag`, `shape.frag`) | `color`·`toon`·`pbr`·`surface` 조각. 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
 | 초원 잔디·땅·하늘 텔레비전·거인 (`content/meadow/shaders/`) | `color` 조각 |
+| 상자 쌓기·기차·거인의 손 (`content/box-stack`·`train`·`giant-hand`의 `graphics/`) | `toon` TSL판 `createToonNodeMaterial` (백엔드 `'webgpu'`) |
 
-`toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체 들판이 쓴다).
+GLSL판 `toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체 들판이 쓴다).
+
+## TSL판 (WebGPU 길)
+
+백엔드 `'webgpu'` 콘텐츠가 쓰는 같은 스타일의 노드 재질이다 ([plans/webgpu.md](../plans/webgpu.md), 결정 W1~W3). 창구는 `node.ts`이고 `index.ts`와 따로 둔다: `three/webgpu`를 가져오므로 WebGL 콘텐츠 번들에 들지 않게 한다. 옵션 타입과 기본값은 GLSL판 것을 함께 쓴다.
+
+| 자리 | 하는 일 |
+|---|---|
+| `node.ts` | TSL판 공개 창구 |
+| `node/uniforms.ts` | `floatNode`·`vec2Node`·`vec3Node`: 옵션 값을 uniform 노드로. 공유 uniform은 `onRenderUpdate`로 그리기마다 읽는다 |
+| `node/color.ts`, `node/toon.ts`, `node/pbr.ts`, `node/surface.ts` | GLSL 조각 `color`·`toon`·`pbr`과 같은 식의 `Fn`. `surface`는 아직 `surfaceBump`만 |
+| `styles/toon/toonNodeMaterial.ts` | `createToonNodeMaterial` (`fragmentNode`) |
+| `styles/outline/outlineNodeMaterial.ts` | `createOutlineNodeMaterial` (`vertexNode`·`fragmentNode`) |
+| `styles/pbr/pbrNodeMaterial.ts` | `createPbrNodeMaterial` (`fragmentNode`). 표면 무늬·해진 느낌은 아직 없어 주면 예외 |
+
+- **색:** 렌더러는 톤 매핑 없이(`NoToneMapping`) sRGB 변환만 한다 (W2). sRGB 값으로 계산하는 툰·외곽선은 마지막에 `srgbToLinear`로 내고, PBR은 셰이더에서 `PBR_TONE`대로 톤 매핑(ACES 근사식·AgX)한 선형 값을 낸다. 그러면 GLSL판과 같은 값이 화면에 나온다.
+- **PBR 텍스처:** 바탕·노멀·금속성 거칠기 그림, 빛 가림 그림은 만들 때 준 텍스처를 쓴다. 환경 맵·그림자·하늘 가림은 공유 uniform이면 그리기마다 값을 읽지만, 만들 때 값이 있어야 한다. 그림자·하늘 가림은 `texture(...).compare(깊이)`로 읽는다. 환경 맵은 three.js 큐브 텍스처 규약을 따른다: 렌더 타깃 큐브(`CubeCamera`)는 GLSL판과 같고, 그림 여섯 장으로 만든 큐브는 x가 뒤집혀 읽힌다 (GLSL판은 뒤집지 않았다).
+- **반투명 PBR (`opacity` < 1):** WebGPU 길은 선형 프레임 버퍼에서 섞고 마지막에 sRGB로 바꾼다. GLSL 길은 sRGB 값을 캔버스에서 섞어서, 같은 재질이 WebGPU에서 더 투명하게(덜 하얗게) 보인다.
+- **인스턴싱:** three.js가 `positionLocal`·법선에 인스턴스 행렬을 곱해 둔다. 툰은 `builder.object.instanceColor`가 있으면 그 색을 `color` 대신 쓴다 (노드 재질 기본 동작처럼 곱하지 않는다).
+- **법선:** 툰은 `normalWorldGeometry`(뒷면에서 뒤집지 않음, GLSL판과 같음)를 쓴다.
+- **확인:** 같은 장면을 GLSL판(`WebGLRenderer`)과 TSL판(`WebGPURenderer`, WebGPU와 WebGL2 대체 둘 다)으로 그려 픽셀을 비교했다 (2026-12-14, 헤드리스 Chromium SwiftShader). 툰·외곽선은 채널당 1 이하. PBR(직사광·반구·보풀·비침·화면 빛·바탕·노멀·금속성 거칠기 그림, 인스턴스 색, ACES·AgX)은 반투명 구 말고 같다.
+- 표면 무늬·해진 느낌, 환경 맵 만들기(`environment.ts`, WebGL 전용), 재질 슬롯·프리셋, 메시 묶기의 TSL판은 아직 없다 (계획 단계 3c).
 
 ## 새 스타일·조각 더하기
 
