@@ -24,6 +24,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 | `sponza` | glTF Sponza 아트리움을 PBR로 나는 씬 | [content/sponza.md](../content/sponza.md) |
 | `train` | 초원에 멈춘 기차를 고정 카메라로 내려다보는 씬 (조작 없음) | [content/train.md](../content/train.md) |
 | `giant-hand` | 원화 구도를 큐브와 지형으로 잡는 고정 카메라 씬 | [content/giantHand.md](../content/giantHand.md) |
+| `box-stack` | 쌓인 상자를 공으로 무너뜨리는 Rapier 시험 씬 | [content/boxStack.md](../content/boxStack.md) |
 
 ## 계층과 가져오기 규칙
 
@@ -39,7 +40,8 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 - 콘텐츠끼리 가져오지 않는다. 등록부 `content/index.ts`만 모두를 가져온다. 메인 페이지는 등록부와 `main.ts`(로딩 화면 `bootCover.ts`), 배치 앱만 가져온다.
 - `lib/`(테스트 포함)은 `runtime/`·`content/`를 가져오지 않는다. 예외는 약속 타입의 `import type`뿐이다.
 - three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, 경로에 `/graphics/`가 든 파일, `*Graphics.ts`에서만 가져온다 (편집기는 `lil-gui`만).
-- DOM·three.js를 쓰지 않는 상태 코드: `runtime/session.ts`, `loop.ts`, `controls/walkFly.ts`, `runtime/physics/`, `lib/math|physics|character|camera/`, `lib/tv/tvShape.ts`.
+- DOM·three.js를 쓰지 않는 상태 코드: `runtime/session.ts`, `loop.ts`, `controls/walkFly.ts`, `runtime/physics/`, `lib/math|physics|rapier|character|camera/`, `lib/tv/tvShape.ts`.
+- Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다.
 - 편집기(`editor/`)와 배치 앱(`layout/`)의 규칙은 [tools/editor.md](../tools/editor.md), [tools/layoutApp.md](../tools/layoutApp.md).
 
 ### 주소 (`lib/contentFrame/index.ts`)
@@ -100,6 +102,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 | 나는 카메라 | `lib/camera/flyCamera.ts` (`FlyCamera`) | 중력 없는 1인칭 비행 (위쪽 +Y). `spheres`·`holo`·`sponza` |
 | 캐릭터 몸·걸음, 텔레비전 모양 | `lib/character/`, `lib/tv/` | 초원이 플레이어 몸(`Player`)과 하늘 텔레비전에 쓴다 ([lib/character.md](../lib/character.md)) |
 | 수학·충돌 | `lib/math/`, `lib/physics/collision.ts` | 벡터·사원수·행렬, 씨앗 난수(`createRandom`), 구·상자·캡슐·땅 충돌 |
+| 물리 엔진 | `lib/rapier/` (`PhysicsWorld`) | Rapier 강체 물리를 고정 간격·보간에 붙인다. 상자 쌓기 ([lib/rapier.md](../lib/rapier.md)) |
 | 길잡이 | `lib/contentFrame/`, `lib/linkMap/` | 주소, 콘텐츠 틀, 링크 지도 (메인 페이지) |
 
 씬 넷은 `create`에서 `PlayScreen`과 `WalkFlyControls`를 만들고 `beforeStep`에서 `controls.read()`한다. 조작·화면 모듈은 원시 입력·놀이 상태·화면 카드에 기대므로 `lib/`이 아니라 `runtime/` 안에 둔다.

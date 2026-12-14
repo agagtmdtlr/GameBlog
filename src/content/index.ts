@@ -16,6 +16,7 @@ export const CONTENT_LOADERS: Readonly<Record<string, ContentLoader>> = {
   holo: () => import('./spheres/holo').then((m) => m.holoContent),
   train: () => import('./train').then((m) => m.trainContent),
   'giant-hand': () => import('./giant-hand').then((m) => m.giantHandContent),
+  'box-stack': () => import('./box-stack').then((m) => m.boxStackContent),
 };
 
 /** 등록된 콘텐츠 id */
