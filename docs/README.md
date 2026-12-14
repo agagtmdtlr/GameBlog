@@ -28,6 +28,7 @@
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, GLSL `#include`, 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `ScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
 | 디퍼드 렌더링 시험 | `lib/shading/deferred/`, `DeferredRenderer`, G버퍼 채널 배치, `deferrable`, `?deferred` | [lib/deferred.md](lib/deferred.md) |
+| 멈춘 메시 묶기 | `lib/shading/batching/`, `StaticBatcher`, `BatchPlanner`, 그리기 호출 줄이기, `PBR_BAKED_LOCAL`, `?batch=off` | [lib/batching.md](lib/batching.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid` | [lib/culling.md](lib/culling.md) |
 | 천 시뮬레이션 | `lib/cloth/`, 성긴 격자 위치 기반 동역학, 메시 천 묶기, 바람 `gust`·`flutter`, 메인 커튼·Sponza 천 | [lib/cloth.md](lib/cloth.md) |
 | 프로파일러 | `lib/profiler/`, FPS 표시, `?profile`, CPU·GPU 시간, 메모리, 그리기 호출·정점·폴리곤 | [lib/profiler.md](lib/profiler.md) |
@@ -51,6 +52,7 @@
 | 기능 | 키워드 | 문서 |
 |---|---|---|
 | 메인 페이지 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도, 배경 음악 | [content/home.md](content/home.md) |
+| 메인 씬 WebGPU 실험 | `?webgpu`, `webgpuMirror.ts`, `WebGPURenderer`, PBR → `MeshStandardNodeMaterial` | [content/home/webgpu.md](content/home/webgpu.md) |
 | 바람 부는 초원 | `content/meadow/`, 잔디·바람, 비·번개, 하늘 텔레비전(`lib/tv`), 거인, 캠코더 화면 | [content/meadow.md](content/meadow.md) |
 | 구체 들판 | `content/spheres/`, `?content=holo`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
 | Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라 | [content/sponza.md](content/sponza.md) |
