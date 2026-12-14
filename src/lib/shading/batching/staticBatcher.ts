@@ -6,11 +6,9 @@ import {
   Matrix4,
   Mesh,
   type Object3D,
-  ShaderMaterial,
   Vector3,
 } from 'three';
 import { BatchPlanner, type BatchCandidate, type BatchPlannerOptions } from './batchPlanner';
-import { isPbrMaterial } from '../styles/pbr/pbrMaterial';
 
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION } from './bakedLocal';
 export { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION };
@@ -69,7 +67,7 @@ export function batchRequested(search: string): boolean {
   return value !== 'off' && value !== '0' && value !== 'false';
 }
 
-/** 묶음이 쓰는 재질: 공용 PBR은 같은 uniform 객체를 나눠 쓰는 쌍둥이(구운 좌표 읽기), 내장 재질은 그대로 */
+/** 묶음이 쓰는 재질: 공용 PBR은 구운 좌표를 읽는 쌍둥이, 나머지는 그대로 */
 const twins = new WeakMap<Material, Material>();
 
 function batchMaterial(source: Material): Material {
@@ -88,43 +86,13 @@ function batchMaterial(source: Material): Material {
     }
     return twin;
   }
-  if (!isPbrMaterial(source)) return source;
-  let twin = twins.get(source);
-  // 원래 재질을 다시 지었으면(`needsUpdate`: 정의·면 등이 바뀜) 쌍둥이도 새로 만든다
-  if (twin && twin.userData.sourceVersion !== source.version) {
-    twin.dispose();
-    twin = undefined;
-  }
-  if (!twin) {
-    const material = new ShaderMaterial({
-      name: `${source.name}|batch`,
-      vertexShader: source.vertexShader,
-      fragmentShader: source.fragmentShader,
-      // 같은 uniform 객체: 원래 재질의 값을 바꾸면(튜닝, 화면 빛, 톤 매핑) 묶음에도 그대로 든다
-      uniforms: source.uniforms,
-      defines: { ...source.defines, PBR_BAKED_LOCAL: '' },
-      glslVersion: source.glslVersion,
-      side: source.side,
-      transparent: source.transparent,
-      premultipliedAlpha: source.premultipliedAlpha,
-      depthWrite: source.depthWrite,
-      depthTest: source.depthTest,
-      blending: source.blending,
-      polygonOffset: source.polygonOffset,
-      polygonOffsetFactor: source.polygonOffsetFactor,
-      polygonOffsetUnits: source.polygonOffsetUnits,
-    });
-    material.userData.sourceVersion = source.version;
-    twins.set(source, (twin = material));
-  }
-  return twin;
+  return source;
 }
 
-/** 묶을 수 있는 재질인지: 공용 PBR과 three.js 내장 재질 (다른 셰이더 재질은 물체 좌표를 어떻게 쓰는지 몰라 묶지 않는다) */
+/** 묶을 수 있는 재질인지: 반투명이 아닌 것 (공용 PBR은 쌍둥이가 구운 좌표를 읽는다) */
 function batchable(material: Material): boolean {
   if (material.transparent) return false;
-  if (isPbrMaterial(material)) return true;
-  return !(material instanceof ShaderMaterial);
+  return true;
 }
 
 const DEFAULT_BEFORE_RENDER = Mesh.prototype.onBeforeRender;
@@ -279,14 +247,6 @@ export class StaticBatcher {
   /** 후보를 보고 묶음을 풀거나 잇는다. 바뀐 것이 있으면 `true` */
   update(): boolean {
     if (!this.enabled) return false;
-    // 편집기의 재질 슬롯처럼 uniform 객체를 바꿔 끼운 원래 재질은 그리지 않으니, 쌍둥이 재질이 대신 다시 올린다
-    for (const { mesh, members } of this.batches.values()) {
-      const source = members[0].material as Material & { uniformsNeedUpdate?: boolean };
-      if (mesh.material !== source && source.uniformsNeedUpdate) {
-        (mesh.material as ShaderMaterial).uniformsNeedUpdate = true;
-        source.uniformsNeedUpdate = false;
-      }
-    }
     this.root.updateMatrixWorld();
     this.candidates.length = 0;
     this.collect(this.root);

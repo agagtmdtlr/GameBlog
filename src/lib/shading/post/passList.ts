@@ -1,17 +1,15 @@
-import type { ScreenPass } from './screenPass';
-import { createFilmLook, type FilmLookValues } from './passes/filmLook';
-import { createLensDistortion, type LensDistortionValues } from './passes/lensDistortion';
-import { createLensFlare, type LensFlareValues } from './passes/lensFlare';
-import { createBloom, type BloomValues } from './passes/bloom';
-import { createSsao, type SsaoValues } from './passes/ssao';
-import { createWetLens, type WetLensValues } from './passes/wetLens';
-import { createRetro, type RetroValues } from './passes/retro';
-import type { PassModuleName } from './passes/modules';
+import type { BloomValues } from './passes/bloom/params';
+import type { FilmLookValues } from './passes/filmLook/params';
+import type { LensDistortionValues } from './passes/lensDistortion/params';
+import type { LensFlareValues } from './passes/lensFlare/params';
+import type { RetroValues } from './passes/retro/params';
+import type { SsaoValues } from './passes/ssao/params';
+import type { WetLensValues } from './passes/wetLens/params';
 
 /** 모듈 하나를 만드는 함수. 목록에 처음 들어올 때(빠졌다 다시 들어올 때도) 부른다. */
-export type PassFactory<P extends ListedPass = ScreenPass> = () => P;
+export type PassFactory<P extends ListedPass> = () => P;
 
-/** 목록이 다루는 모듈 (WebGL `ScreenPass`와 WebGPU `NodeScreenPass`가 함께 쓴다) */
+/** 목록이 다루는 모듈  */
 export interface ListedPass {
   readonly name: string;
   dispose(): void;
@@ -28,20 +26,6 @@ export interface StandalonePassValues {
   retro?: RetroValues;
 }
 
-/** 튜닝 값이 있는 혼자 도는 모듈의 만드는 함수. 콘텐츠 튜닝에 그 모듈 페이지가 있으면 값을 넘긴다. */
-export function standalonePassFactories(values: StandalonePassValues): Partial<Record<PassModuleName, PassFactory>> {
-  const factories: Partial<Record<PassModuleName, PassFactory>> = {};
-  const { lensDistortion, wetLens, filmLook, lensFlare, bloom, ssao, retro } = values;
-  if (lensDistortion) factories.lensDistortion = () => createLensDistortion(lensDistortion);
-  if (wetLens) factories.wetLens = () => createWetLens(wetLens);
-  if (lensFlare) factories.lensFlare = () => createLensFlare(lensFlare);
-  if (bloom) factories.bloom = () => createBloom(bloom);
-  if (ssao) factories.ssao = () => createSsao(ssao);
-  if (retro) factories.retro = () => createRetro(retro);
-  if (filmLook) factories.filmLook = () => createFilmLook(filmLook);
-  return factories;
-}
-
 /** 모듈이 따라가는 시각 (초) */
 export interface PassTime {
   /** 실제 시계. 일시 정지해도 흐른다 (필름 룩의 그레인·떨림) */
@@ -56,10 +40,10 @@ export interface PassTime {
  * 이름 목록(콘텐츠 튜닝의 체인 순서 값)으로 스크린 패스 배열을 만든다 (docs/tools/editor.md).
  * 목록이 바뀌면 `update`가 새로 들어온 모듈만 만들고, 남은 모듈은 그대로 쓴다.
  *
- * 빠진 모듈: `owns`가 `true`면 이 목록이 지운다 (`ScreenPassChain`을 직접 쓰는 메인 페이지).
+ * 빠진 모듈: `owns`가 `true`면 이 목록이 지운다 (체인을 직접 쓰는 메인 페이지).
  * `false`면 지우지 않고 잊기만 한다 (엔진 `setScreenPasses`가 빠진 모듈을 지운다).
  */
-export class ScreenPassList<P extends ListedPass = ScreenPass> {
+export class ScreenPassList<P extends ListedPass> {
   private readonly made = new Map<string, P>();
 
   constructor(

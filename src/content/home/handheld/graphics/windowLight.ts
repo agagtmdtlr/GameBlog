@@ -1,4 +1,4 @@
-import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, type Texture, Vector3, type WebGLRenderer } from 'three';
+import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, type Texture, Vector3, } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { LightMask } from '../../../../lib/shading';
 import { POSE } from '../layout';
@@ -489,7 +489,7 @@ export function flushWindowMask(): void {
  * 바뀐 커튼·잎 그늘이 있으면 창빛 가림 그림을 GPU에서 다시 그린다 (장면을 그리기 전에 부른다, `handheldView.ts`).
  * 프로파일러 구간 `winlight`(docs/lib/profiler.md "구간 시간")가 이것을 잰다. 끄면 그늘 그림이 멈춘다. 다시 그렸으면 true.
  */
-export function renderWindowMask(renderer: WebGLRenderer | WebGPURenderer, seconds: number): boolean {
+export function renderWindowMask(renderer: WebGPURenderer, seconds: number): boolean {
   redrawBehindCurtain(seconds);
   if (!gpuMask || !dirty || Math.abs(seconds - drawnAt) < REDRAW_INTERVAL) return false;
   dirty = false;

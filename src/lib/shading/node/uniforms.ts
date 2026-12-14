@@ -3,7 +3,7 @@ import { uniform } from 'three/tsl';
 import type { FloatInput, SharedUniform, Vec2Input, Vec3Input } from '../uniforms';
 
 /**
- * GLSL 길의 uniform 입력(`Vec3Input` 등)을 TSL uniform 노드로 바꾼다 (docs/lib/shading.md "TSL판").
+ * GLSL 길의 uniform 입력(`Vec3Input` 등)을 TSL uniform 노드로 바꾼다 (docs/lib/shading.md "TSL 구현").
  * - 숫자·배열: 재질마다 따로 갖는 값.
  * - `Vector3`·`Vector2`: 그 객체를 함께 참조한다 (고치면 바로 따른다).
  * - 공유 uniform(튜닝 `uniform(페이지, 키)` 등): 그리기마다 값을 읽어 온다. 편집기에서 바꾼 값이 바로 보인다.

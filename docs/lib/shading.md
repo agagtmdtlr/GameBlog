@@ -1,44 +1,32 @@
 # 공용 셰이더 (lib/shading)
 
-게임·씬이 함께 쓰는 셰이더 스타일(툰, 외곽선, PBR), GLSL 조각, 재질 프리셋, 환경 맵을 모은 `src/lib/shading/`의 구조와 쓰는 법을 다룬다.
+게임·씬이 함께 쓰는 셰이더 스타일(툰, 외곽선, PBR)의 TSL 노드 재질, 재질 프리셋, 환경 맵을 모은 `src/lib/shading/`의 구조와 쓰는 법을 다룬다.
 
-- **기준:** main `e391414` (2026-12-11)
+- **기준:** main (2026-12-14, 단계 9: GLSL 길 삭제)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더"
 - **관련:** 화면 후처리 체인은 [screenPass.md](screenPass.md), 렌더러·셰이더 규약·색공간은 [engine/rendering.md](../engine/rendering.md), 재질 바꾸기·튜닝은 [tools/editor.md](../tools/editor.md)
 
 ## 한눈에
 
-- **스타일:** `createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`. 모두 three.js `ShaderMaterial`(`glslVersion: GLSL3`)이다. 목록은 `SHADING_STYLES`(설명과 조각을 푼 원문).
-- **조각:** 콘텐츠 셰이더에 `#include <shading/<이름>>` 줄을 쓰고 원문을 `resolveShading`으로 푼다. 같은 조각은 한 번만 들어가고, 모르는 이름이면 예외다. three.js 내장 `#include <common>` 같은 줄은 건드리지 않는다.
+- **스타일:** `createToonNodeMaterial`, `createOutlineNodeMaterial`, `createPbrNodeMaterial`. 모두 `three/webgpu`의 노드 재질(TSL)이고 창구는 `node.ts`다. `WebGPURenderer`는 `ShaderMaterial`을 그리지 못한다.
 - **값 넘기기:** 옵션은 배열(재질마다 복사), `Vector2`·`Vector3`(그 객체를 참조), `{ value }` 공유 uniform(그대로 참조)을 받는다. 튜닝 값은 `{ value: 튜닝 배열 }`이나 `Tuning.uniform(페이지, 키)`로 넘겨야 편집기에서 바꾼 값이 바로 보인다.
-- `lib/shading/`은 `runtime/`, `content/`를 가져오지 않는다. `lib/` 안에서 three.js를 가져올 수 있는 곳은 여기뿐이다 (`src/layers.test.ts`).
-
-```ts
-import { resolveShading } from '../../../lib/shading';
-import paintFrag from '../shaders/paint.frag?raw';
-
-const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
-```
+- **셰이더 쓰는 법:** 콘텐츠만의 셰이더는 `content/<id>/shaders/*.ts`에 TSL로 쓰고, 공용 함수(`color`·`toon`·`pbr`·`surface`)는 `node.ts`에서 가져온다 (`import`, GLSL `#include` 같은 것은 없다).
+- `index.ts`는 `three/webgpu` 없이 쓰는 값·타입(옵션, 프리셋, 표면 무늬 번호, 톤 매핑 공유 값)이고, `node.ts`는 `three/webgpu`를 가져온다. `lib/` 안에서 three.js를 가져올 수 있는 곳은 여기뿐이다 (`src/layers.test.ts`).
 
 ## 파일
 
 | 자리 | 하는 일 |
 |---|---|
-| `index.ts`, `chunks.ts` | 공개 창구, 조각 목록 `SHADING_CHUNKS`와 `resolveShading` |
-| `chunks/color.glsl` | `acesFilm`, `agxFilm`, `linearToSrgb`, `srgbToLinear` |
-| `chunks/toon.glsl` | `toonShade`(N·L을 경계 둘에서 끊은 세 단계), `toonRim`(빛 쪽 가장자리 띠) |
-| `chunks/pbr.glsl` | `pbrF0`, `pbrDirect`(직사광), `pbrAmbientLit`(주어진 둘레 빛으로 비추기), `pbrAmbient`(하늘·땅 반구와 지평선 띠). 선형 RGB |
-| `chunks/surface.glsl` | 절차 재질 `surfacePattern`(밝기·요철·거칠기·금속성), `surfaceBump`(화면 미분 범프), `surfaceNoise`, `surfaceFbm`, `surfacePlane` |
-| `chunks/instancing.glsl` | `shadingModelMatrix`, `shadingInstanceColor`. `ShaderMaterial` 정점 셰이더 전용 |
-| `chunks/screenPass.glsl` | 스크린 패스 입출력 ([screenPass.md](screenPass.md)) |
+| `index.ts` | 공개 창구: 옵션 타입·기본값(`PBR_DEFAULTS`, `TOON_DEFAULTS`), 톤 매핑 `PBR_TONE`, 표면 무늬 번호, 재질 프리셋 |
+| `node.ts`, `node/` | TSL판: `color`(`acesFilm`, `agxFilm`, `linearToSrgb`, `srgbToLinear`), `toon`, `pbr`(`pbrDirect`, 반구·환경 둘레 빛), `surface`(`surfacePattern`, `surfaceBump`), `uniforms`, `environment` (아래 "TSL 구현") |
 | `uniforms.ts` | 옵션 값 타입 `Vec3Input`, `Vec2Input`, `FloatInput`, `SharedUniform` |
 | `surfaceKinds.ts`, `materialPresets.ts` | 표면 무늬 번호 `SURFACE_KINDS`, 재질 프리셋. three.js 없이 읽는다 (튜닝 스키마·편집기) |
-| `environment.ts` | 환경 큐브 맵 (아래) |
+| `environment.ts` | 환경 맵 타입 `EnvironmentMap`, `RoomEnvironmentOptions` (만드는 함수는 `node/environment.ts`) |
 | `wear.ts` | 해진 느낌 그림 `drawWearMap`·`createWearTexture` (아래 "해진 느낌") |
-| `styles/<이름>/` | 스타일 하나: `<이름>.vert`, `<이름>.frag`, `<이름>Material.ts` |
+| `styles/<이름>/` | 스타일 하나: `<이름>Material.ts`(옵션 타입·기본값, three.js 없는 값), `<이름>NodeMaterial.ts`(노드 재질) |
 | `post/` | 스크린 패스 체인과 모듈 ([screenPass.md](screenPass.md)) |
-| `batching/` | 멈춘 메시를 재질별로 한 메시로 잇는 `StaticBatcher`. 묶음은 `pbr.vert`를 `PBR_BAKED_LOCAL`로 풀어 쓴다 ([batching.md](batching.md)) |
-| `shading.test.ts` | 조각 풀기, 저장소 GLSL 검사(공용 함수 다시 정의 금지, 쓰는 조각이 있음), 재질 uniform = 셰이더 선언, 공유 uniform 참조, 프리셋과 슬롯 |
+| `batching/` | 멈춘 메시를 재질별로 한 메시로 잇는 `StaticBatcher`. 무늬·해진 느낌을 쓰는 PBR은 구운 좌표를 읽는 쌍둥이로 묶는다 ([batching.md](batching.md)) |
+| `shading.test.ts`, `wear.test.ts` | 재질 프리셋, 톤 매핑 기본값, 해진 느낌 그림과 노드 재질 |
 
 `SURFACE_KINDS`: `plain` 0, `wood` 1, `planks` 2, `paper` 3, `metal` 4, `plaster` 5, `fabric` 6, `stone` 7, `foliage` 8, `grass` 9, `glass` 10, `clay` 11, `bark` 12, `plastic` 13(결 있는 무광), `glossyPlastic` 14.
 
@@ -50,7 +38,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 | `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수) |
 | `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬), 직사광 하나 + 반구 앰비언트 또는 환경 맵 | 선형 입력, ACES·sRGB 출력 | 아래 표 |
 
-- 인스턴싱(`InstancedMesh`)이면 조각마다의 행렬과 `instanceColor`를 쓴다.
+- 인스턴싱(`InstancedMesh`)이면 인스턴스마다의 행렬과 `instanceColor`를 쓴다.
 - 외곽선은 같은 지오메트리를 툰 메시와 함께 한 번 더 그린다. 뒷면만 그려(`BackSide`) 앞 메시가 가운데를 덮는다. 지오메트리는 꼭짓점을 합친 부드러운 법선(`mergeVertices` 뒤 `computeVertexNormals`)이어야 모서리에서 끊기지 않는다. 해상도는 `Vector2` 하나를 넘기고 화면 크기가 바뀌면 그 객체를 고친다.
 
 ### PBR 옵션
@@ -84,7 +72,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 - **모서리:** 화면에서 법선이 도는 빠르기 ÷ 자리가 옮는 빠르기(`fwidth`)로 굽은 정도(1/반지름)를 재 반지름 약 8mm에서 오르기 시작해 1.7mm 둘레에서 다 찬다. 닳은 자리·긁힘과 겹친 곳에서 더 세다. 면마다 법선이 끊긴 각진 모서리(`BoxGeometry`)는 잡지 못하고, 연필처럼 가는 원통은 몸 전체가 조금 모서리로 잡힌다.
 - **비용:** 그리기 호출은 늘지 않는다. 해진 느낌을 단 재질의 픽셀마다 그림 세 번(uv면 한 번)과 `fwidth` 둘을 더 읽는다.
 
-**환경 맵:** `createRoomEnvironment(renderer, { size, rotation, extras })`는 three.js `RoomEnvironment`(스튜디오 방, `rotation`으로 조명 자리, `extras`로 더 놓을 물체)를, `createSceneEnvironment(renderer, scene, size)`는 직접 꾸민 장면(빛나는 판은 1을 넘는 밝기, `toneMapped: false`)을 원점에서 한 번 그린다. 256 큐브, 반정밀 실수, 상자 필터 밉맵이고 돌려주는 `maxLod`를 `envMaxLod`로 넘긴다.
+**환경 맵:** `createNodeRoomEnvironment(renderer, { size, rotation, extras })`는 three.js `RoomEnvironment`(스튜디오 방, `rotation`으로 조명 자리, `extras`로 더 놓을 물체)를, `createNodeSceneEnvironment(renderer, scene, size)`는 직접 꾸민 장면(빛나는 판은 1을 넘는 밝기, `toneMapped: false`)을 원점에서 한 번 그린다. 256 큐브, 반정밀 실수, 상자 필터 밉맵이고 돌려주는 `maxLod`를 `envMaxLod`로 넘긴다.
 
 ## 재질 프리셋
 
@@ -93,7 +81,7 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 - **프리셋:** 스타일 + 이름표 + 표면 무늬(또는 `null`) + 바탕색(선형) + 거칠기 + 금속성. **목록 (PBR 13):** `paper.matte`, `paper.glossy`, `plastic.matte`, `plastic.glossy`, `plastic.black`, `metal.brushed`, `metal.chrome`, `metal.gold`, `wood.light`, `wood.dark`, `fabric`, `stone`, `clay`.
 - **처음 재질 `original`:** 콘텐츠가 만든 그대로다. 슬롯 기본값으로 두면 화면이 바뀌지 않는다.
 - **함수:** `materialOptions(style)`(`original` + 그 스타일 이름), `materialLabel(id)`, `presetLook(id)`(`PbrLook`, `original`·모르는 이름이면 `null`).
-- **슬롯 `pbrLookSlot(...materials)`:** 재질마다 `uBaseColor`·`uRoughness`·`uMetallic`·`uSurface` uniform 객체를 기억한다. `apply(look)`은 그 넷을 새 uniform으로 바꿔 끼우고, `apply(null)`은 기억한 객체로 되돌린다(튜닝 연결이 다시 산다). 셰이더는 다시 짓지 않는다. `map`은 그대로라 그림 위에 바탕색이 곱해진다.
+- **슬롯 `pbrNodeLookSlot(...materials)`:** `apply(look)`은 프리셋 값(바탕색·거칠기·금속성·무늬)을 넣고, `apply(null)`은 처음 값으로 되돌린다(튜닝 연결이 다시 산다). 셰이더는 다시 짓지 않는다. `map`은 그대로라 그림 위에 바탕색이 곱해진다.
 - 슬롯은 자기 스타일 프리셋만 받는다 (스타일마다 정점 속성과 빛 환경이 달라서). 지금은 PBR 프리셋뿐이다.
 - 새 프리셋은 목록에 한 줄 더하면 편집기에 바로 나온다. 이름은 저장 값이라 바꾸지 않는다.
 
@@ -101,56 +89,49 @@ const PAINT_FRAGMENT_SHADER = resolveShading(paintFrag);
 
 | 곳 | 쓰는 것 |
 |---|---|
-| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛(`screenLight.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`deskCurtain.ts`), 소품마다의 해진 느낌(`wear.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
+| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createNodeSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛(`screenLight.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`deskCurtain.ts`), 소품마다의 해진 느낌(`wear.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
 | 배치 앱의 메인 페이지 장면 (`content/home/handheld/graphics/objects.ts`) | `outline` 스타일 (몸은 내장 `MeshToonMaterial`) |
 | Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
-| 구체 들판·홀로그램 들판 (`content/spheres/shaders/`) | TSL판 `toon`·`pbr`·`surface` 함수 (`node.ts`, 백엔드 `'webgpu'`). 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
-| 초원 (`content/meadow/shaders/`) | TSL판 `color` 함수 (`node.ts`, 백엔드 `'webgpu'`) |
-| 상자 쌓기·기차·거인의 손 (`content/box-stack`·`train`·`giant-hand`의 `graphics/`) | `toon` TSL판 `createToonNodeMaterial` (백엔드 `'webgpu'`) |
+| 구체 들판·홀로그램 들판 (`content/spheres/shaders/`) | `toon`·`pbr`·`surface` 함수 (`node.ts`). 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |
+| 초원 (`content/meadow/shaders/`) | `color` 함수 (`node.ts`) |
+| 상자 쌓기·기차·거인의 손 (`content/box-stack`·`train`·`giant-hand`의 `graphics/`) | `createToonNodeMaterial` |
 
-GLSL판 `toon` 스타일 재질은 지금 쓰는 곳이 없다 (조각은 구체 들판이 쓴다).
+## TSL 구현
 
-## TSL판 (WebGPU 길)
-
-백엔드 `'webgpu'` 콘텐츠가 쓰는 같은 스타일의 노드 재질이다 ([plans/webgpu.md](../plans/webgpu.md), 결정 W1~W3). 창구는 `node.ts`이고 `index.ts`와 따로 둔다: `three/webgpu`를 가져오므로 WebGL 콘텐츠 번들에 들지 않게 한다. 옵션 타입과 기본값은 GLSL판 것을 함께 쓴다.
+같은 스타일의 노드 재질이다 ([plans/webgpu.md](../plans/webgpu.md), 결정 W1~W3). 창구는 `node.ts`이고 `index.ts`와 따로 둔다: `three/webgpu`를 가져오기 때문이다. 옵션 타입과 기본값은 `styles/<이름>/<이름>Material.ts`에 있다.
 
 | 자리 | 하는 일 |
 |---|---|
 | `node.ts` | TSL판 공개 창구 |
 | `node/uniforms.ts` | `floatNode`·`vec2Node`·`vec3Node`: 옵션 값을 uniform 노드로. 공유 uniform은 `onRenderUpdate`로 그리기마다 읽는다 |
-| `node/color.ts`, `node/toon.ts`, `node/pbr.ts`, `node/surface.ts` | GLSL 조각 `color`·`toon`·`pbr`과 같은 식의 `Fn`. `surface`는 `surfacePattern`(무늬 종류 0~14, 조각 셰이더의 `Fn` 안에서 부르는 JS 함수)과 `surfaceBump` |
+| `node/color.ts`, `node/toon.ts`, `node/pbr.ts`, `node/surface.ts` | 공용 함수 `Fn`. `surface`는 `surfacePattern`(무늬 종류 0~14, 셰이더의 `Fn` 안에서 부르는 JS 함수)과 `surfaceBump` |
 | `styles/toon/toonNodeMaterial.ts` | `createToonNodeMaterial` (`fragmentNode`) |
 | `styles/outline/outlineNodeMaterial.ts` | `createOutlineNodeMaterial` (`vertexNode`·`fragmentNode`) |
-| `styles/pbr/pbrNodeMaterial.ts` | `createPbrNodeMaterial(옵션, 만듦새)` (`fragmentNode`): GLSL판 옵션을 모두 받는다. `pbrNodeLookSlot`(재질 슬롯)·`pbrNodeInfo` |
-| `node/environment.ts` | `createNodeRoomEnvironment`·`createNodeSceneEnvironment`: `environment.ts`의 TSL판 (`CubeRenderTarget`에 그린다) |
+| `styles/pbr/pbrNodeMaterial.ts` | `createPbrNodeMaterial(옵션, 만듦새)` (`fragmentNode`): 위 PBR 옵션을 모두 받는다. `pbrNodeLookSlot`(재질 슬롯)·`pbrNodeInfo` |
+| `node/environment.ts` | `createNodeRoomEnvironment`·`createNodeSceneEnvironment` (`CubeRenderTarget`에 그린다) |
 
-- **색:** 렌더러는 톤 매핑 없이(`NoToneMapping`) sRGB 변환만 한다 (W2). sRGB 값으로 계산하는 툰·외곽선은 마지막에 `srgbToLinear`로 내고, PBR은 셰이더에서 `PBR_TONE`대로 톤 매핑(ACES 근사식·AgX)한 선형 값을 낸다. 그러면 GLSL판과 같은 값이 화면에 나온다.
-- **PBR 텍스처:** 바탕·노멀·금속성 거칠기 그림, 빛 가림 그림은 만들 때 준 텍스처를 쓴다. 환경 맵·그림자·하늘 가림·해진 느낌 그림은 공유 uniform이면 그리기마다 값을 읽는다. 텍스처 노드는 첫 그리기 때 지으므로 그때 값이 있으면 그대로 쓰고, 없으면 빈 텍스처로 짠 뒤 값이 생긴 프레임에 재질을 다시 짓는다 (두세 프레임 뒤 반영. 빈 텍스처의 필터 설정이 진짜와 달랐을 때 흐린 반사가 검어지던 것을 이렇게 피했다). 노드를 재질 만들 때가 아닌 셰이더 함수 안에서 지으면 값 갈아 끼우기가 일부 재질에만 닿는다. 그림자·하늘 가림은 `texture(...).compare(깊이)`로 읽는다. 환경 맵은 three.js 큐브 텍스처 규약을 따른다: 렌더 타깃 큐브(`CubeCamera`)는 GLSL판과 같고, 그림 여섯 장으로 만든 큐브는 x가 뒤집혀 읽힌다 (GLSL판은 뒤집지 않았다).
-- **반투명 PBR (`opacity` < 1):** WebGPU 길은 선형 프레임 버퍼에서 섞고 마지막에 sRGB로 바꾼다. GLSL 길은 sRGB 값을 캔버스에서 섞어서, 같은 재질이 WebGPU에서 더 투명하게(덜 하얗게) 보인다.
+- **색:** 렌더러는 톤 매핑 없이(`NoToneMapping`) sRGB 변환만 한다 (W2). sRGB 값으로 계산하는 툰·외곽선은 마지막에 `srgbToLinear`로 내고, PBR은 셰이더에서 `PBR_TONE`대로 톤 매핑(ACES 근사식·AgX)한 선형 값을 낸다. 그러면 예전 GLSL 길과 같은 값이 화면에 나온다.
+- **PBR 텍스처:** 바탕·노멀·금속성 거칠기 그림, 빛 가림 그림은 만들 때 준 텍스처를 쓴다. 환경 맵·그림자·하늘 가림·해진 느낌 그림은 공유 uniform이면 그리기마다 값을 읽는다. 텍스처 노드는 첫 그리기 때 지으므로 그때 값이 있으면 그대로 쓰고, 없으면 빈 텍스처로 짠 뒤 값이 생긴 프레임에 재질을 다시 짓는다 (두세 프레임 뒤 반영. 빈 텍스처의 필터 설정이 진짜와 달랐을 때 흐린 반사가 검어지던 것을 이렇게 피했다). 노드를 재질 만들 때가 아닌 셰이더 함수 안에서 지으면 값 갈아 끼우기가 일부 재질에만 닿는다. 그림자·하늘 가림은 `texture(...).compare(깊이)`로 읽는다. 환경 맵은 three.js 큐브 텍스처 규약을 따른다: 렌더 타깃 큐브(`CubeCamera`)는 그대로, 그림 여섯 장으로 만든 큐브는 x가 뒤집혀 읽힌다.
+- **반투명 PBR (`opacity` < 1):** 선형 프레임 버퍼에서 섞고 마지막에 sRGB로 바꾼다. 예전 GLSL 길은 sRGB 값을 캔버스에서 섞었어서 같은 재질이 더 투명하게(덜 하얗게) 보인다. 유리 테두리가 사라지지 않게 sRGB로 바꾼 값을 선형처럼 낸다.
 - **인스턴싱:** three.js가 `positionLocal`·법선에 인스턴스 행렬을 곱해 둔다. 툰은 `builder.object.instanceColor`가 있으면 그 색을 `color` 대신 쓴다 (노드 재질 기본 동작처럼 곱하지 않는다).
-- **법선:** 툰은 `normalWorldGeometry`(뒷면에서 뒤집지 않음, GLSL판과 같음)를 쓴다.
-- **확인:** 같은 장면을 GLSL판(`WebGLRenderer`)과 TSL판(`WebGPURenderer`, WebGPU와 WebGL2 대체 둘 다)으로 그려 픽셀을 비교했다 (2026-12-14, 헤드리스 Chromium SwiftShader). 툰·외곽선은 채널당 1 이하. PBR(직사광·반구·보풀·비침·화면 빛·바탕·노멀·금속성 거칠기 그림, 인스턴스 색, ACES·AgX)은 반투명 구 말고 같다.
-- **표면 무늬·해진 느낌 (3c):** `surface`·`wear`는 GLSL판과 같은 식이다. 자리는 물체 자체 좌표(`positionGeometry` × 모델 배율)이고, 정적 묶음 메시는 정점에 구운 `aLocalPos`·`aLocalNormal`을 읽는다 (`PbrNodeBuild.bakedLocal`). 슬롯으로 무늬를 켤 재질은 `switchableSurface`로 만든다 (무늬 코드를 항상 넣는다).
+- **법선:** 툰은 `normalWorldGeometry`(뒷면에서 뒤집지 않음)를 쓴다.
+- **확인:** 옮길 때 같은 장면을 GLSL 길과 TSL 길(WebGPU와 WebGL2 대체)로 그려 픽셀을 비교했다 (2026-12-14, 헤드리스 Chromium SwiftShader): 툰·외곽선은 채널당 1 이하, PBR은 반투명 구 말고 같다. 표면 무늬 14종·해진 느낌은 WebGL2 대체 최대 1/255, 실제 WebGPU 평균 0.3/255 (잔알갱이 해시 정밀도 차이).
+- **표면 무늬·해진 느낌 (3c):** `surface`·`wear`는 GLSL 때와 같은 식이다. 자리는 물체 자체 좌표(`positionGeometry` × 모델 배율)이고, 정적 묶음 메시는 정점에 구운 `aLocalPos`·`aLocalNormal`을 읽는다 (`PbrNodeBuild.bakedLocal`). 슬롯으로 무늬를 켤 재질은 `switchableSurface`로 만든다 (무늬 코드를 항상 넣는다).
 - **재질 슬롯·묶음:** `pbrNodeLookSlot`은 `pbrLookSlot`과 같이 프리셋 값(바탕색·거칠기·금속성·무늬)을 넣고 되돌린다. 정적 묶음(`batching`)은 무늬·해진 느낌을 쓰는 노드 재질에만 구운 좌표를 읽는 쌍둥이(`userData.batchTwin`)를 만들고, 슬롯 값 uniform은 나눠 쓴다. 쓰지 않는 재질은 그대로 묶는다.
-- **확인 (3c, 2026-12-14):** 표면 무늬 14종·해진 느낌(세 축·uv)·늦게 생긴 환경 맵을 GLSL판과 비교했다. WebGL2 대체는 최대 1/255, 실제 WebGPU는 평균 0.3/255 (무늬 잔알갱이 해시 정밀도 차이). 룸 환경 맵은 GLSL판과 같다.
 
-## 새 스타일·조각 더하기
+## 새 스타일·함수 더하기
 
-1. `styles/<이름>/`에 `<이름>.vert`, `<이름>.frag`를 둔다. `ShaderMaterial` 규약(`#version` 없음, `out vec4 fragColor` 직접 선언)을 따르고 공용 조각은 `#include <shading/...>`로 쓴다. 인스턴싱을 받으려면 `instancing` 조각을 쓴다.
-2. 같은 폴더 `<이름>Material.ts`에 푼 원문과 `create<이름>Material(options)`를 둔다. 옵션은 `Vec3Input`, `FloatInput` 등으로 받아 공유 uniform을 쓸 수 있게 한다. 색공간을 주석에 밝힌다.
-3. `index.ts`의 `SHADING_STYLES`에 올리고 만드는 함수를 내보낸다.
-4. `shading.test.ts`의 `materials`에 기본 옵션 재질을 더한다 (uniform = 셰이더 선언 검사).
-5. 브라우저에서 `getError()`와 콘솔을 보고, 이 문서의 "스타일"과 "쓰는 곳"을 고친다.
-
-여러 스타일이 함께 쓸 계산은 `chunks/<이름>.glsl`에 함수로만 두고 `SHADING_CHUNKS`에 올린다. 조각은 uniform·속성·출력을 선언하지 않는다 (`instancing`만 three.js가 선언한 `modelMatrix`, `instanceMatrix`, `instanceColor`를 읽는다).
+1. `styles/<이름>/<이름>Material.ts`에 옵션 타입과 기본값(`Vec3Input`, `FloatInput` 등으로 받아 공유 uniform을 쓸 수 있게)을, `<이름>NodeMaterial.ts`에 `create<이름>NodeMaterial(options)`를 둔다. 색공간을 주석에 밝힌다 (sRGB로 계산하면 `srgbToLinear`로 낸다, W2).
+2. `node.ts`에서 내보내고, 여러 스타일이 함께 쓸 계산은 `node/<이름>.ts`에 `Fn`으로 둔다.
+3. 텍스처 노드는 재질을 만들 때(또는 첫 빌드 때 한 번) 지어야 값 갈아 끼우기가 먹는다. 분기 안 텍스처 읽기는 `.level()`, 화면 미분은 `If` 밖에서 부른다.
+4. 브라우저에서 콘솔 오류(노드 오류)를 보고, 이 문서의 "스타일"과 "쓰는 곳"을 고친다.
 
 ## 함정·한계
 
-- `RawShaderMaterial` 조각 셰이더는 `precision` 선언 뒤에 `#include`를 둔다. 정밀도 없이 함수를 정의하면 컴파일이 실패한다.
-- 저장소의 모든 GLSL은 공용 조각에 있는 함수 이름을 다시 정의하면 테스트가 실패한다.
 - 환경 맵 밉맵이 상자 필터라 아주 거친 면의 반사는 실제 사전 필터보다 덜 고르다.
 - 공용 툰은 three.js 그림자 맵을 받지 않는다. 그림자가 필요한 툰은 내장 `MeshToonMaterial`을 쓴다.
-- 재질 `dispose`는 `map` 등 텍스처를 버리지 않는다. 넘긴 쪽이 버린다 (메인 페이지 `handheldView`의 정리는 `uniforms.uMap`도 버린다).
+- 재질 `dispose`는 `map` 등 텍스처를 버리지 않는다. 넘긴 쪽이 버린다 (메인 페이지 `handheldView`의 정리가 그림을 버린다).
+- TSL `mat3`에 숫자 9개를 주면 행 순서다 (열 순서로 쓰려면 `vec3` 열 셋). 한 그리기에 꼭짓점 버퍼 8개 한도, WebGPU 점은 1px (네모 실례로 그린다).
 
 ## 남은 일
 

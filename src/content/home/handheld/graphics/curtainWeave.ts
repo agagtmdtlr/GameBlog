@@ -157,7 +157,7 @@ export function weaveTexture(field: WeaveField = weaveField()): { map: ReturnTyp
 
 /**
  * 면 결 노멀 맵 바이트 (RGBA, 행 0이 v = 0). 높이를 가운데 차분으로 기울기로 바꾼다. `tileMeters`는 그림 한 장이 덮는 길이다.
- * 초록은 공용 PBR이 glTF 규약대로 뒤집어 읽으므로 +v 쪽 기울기를 그대로 넣는다 (`pbr.frag` 노멀 맵).
+ * 초록은 공용 PBR이 glTF 규약대로 뒤집어 읽으므로 +v 쪽 기울기를 그대로 넣는다 (`pbrNodeMaterial.ts` 노멀 맵).
  */
 export function drawWeaveNormals(tileMeters: number, field: WeaveField = weaveField()): Uint8Array {
   const { size, height: heights } = field;
