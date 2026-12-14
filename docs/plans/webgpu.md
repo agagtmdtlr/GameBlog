@@ -4,7 +4,7 @@
 
 - **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
-- **상태:** 계획. 단계 1(이 문서). W4는 정함. W1~W3은 단계 2 전에 사용자에게 받는다.
+- **상태:** 계획. 단계 1(이 문서). 결정 W1~W4 정함 (2026-12-14). 다음은 단계 2.
 - **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
 
 ## 요청 (2026-12-14)
@@ -37,11 +37,11 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
 - GPU 시간: WebGL 타이머 쿼리 → `trackTimestamp: true`와 `resolveTimestampsAsync()` (프로파일러).
 - 그림자: 층이 만든 깊이 타깃 그림자(Sponza, 메인 페이지 햇빛)는 `RenderTarget`의 `DepthTexture`와 TSL 비교 샘플(`texture(...).compare(...)`)로 옮긴다 (W4).
 
-## 결정 (단계 2 전에 받는다)
+## 결정 (2026-12-14 사용자 결정: W1~W3은 추천대로, W4는 사용자 요청)
 
-- **W1 셰이더 자리:** 공용 셰이더는 `lib/shading/`에 TSL 함수·노드 재질로 둔다. GLSL `#include <shading/…>` 대신 TS `import`다. 콘텐츠만의 셰이더는 그대로 `content/<id>/shaders/`(`.ts`)에 둔다. (추천: 이대로. 규칙 "셰이더 파일에 `#version`을 쓰지 않는다"는 마지막 단계에서 지운다.)
-- **W2 톤 매핑·sRGB:** 지금은 셰이더마다 ACES·sRGB를 하고 `renderer.toneMapping`을 끈다. 노드 길에서는 렌더러(또는 `RenderPipeline` 출력)가 한 번에 하게 바꾼다. (추천: 바꾼다. 내장 재질과 같아지고 `writeSrgbToTargets` 같은 보정이 필요 없다. 화면 색이 조금 달라질 수 있어 콘텐츠마다 로컬에서 비교한다.)
-- **W3 두 길 공존 범위:** 콘텐츠는 옮기는 PR에서 그 콘텐츠의 WebGL 길(GLSL)을 지운다. 공용 셰이더·후처리는 마지막 WebGL 콘텐츠가 떠날 때까지 GLSL판과 TSL판을 함께 둔다. (추천: 이대로.)
+- **W1 셰이더 자리:** 공용 셰이더는 `lib/shading/`에 TSL 함수·노드 재질로 둔다. GLSL `#include <shading/…>` 대신 TS `import`다. 콘텐츠만의 셰이더는 그대로 `content/<id>/shaders/`(`.ts`)에 둔다. (규칙 "셰이더 파일에 `#version`을 쓰지 않는다"는 마지막 단계에서 지운다.)
+- **W2 톤 매핑·sRGB:** 지금은 셰이더마다 ACES·sRGB를 하고 `renderer.toneMapping`을 끈다. 노드 길에서는 렌더러(또는 `RenderPipeline` 출력)가 한 번에 하게 바꾼다. (내장 재질과 같아지고 `writeSrgbToTargets` 같은 보정이 필요 없다. 화면 색이 조금 달라질 수 있어 콘텐츠마다 로컬에서 비교한다.)
+- **W3 두 길 공존 범위:** 콘텐츠는 옮기는 PR에서 그 콘텐츠의 WebGL 길(GLSL)을 지운다. 공용 셰이더·후처리는 마지막 WebGL 콘텐츠가 떠날 때까지 GLSL판과 TSL판을 함께 둔다.
 - **W4 그림자:** 지금처럼 콘텐츠가 `prepare`에서 빛 쪽 깊이 타깃을 직접 그리고, 공용 PBR이 비교 샘플로 읽는 방식을 TSL로 옮긴다. 렌더러 그림자(`shadowMap`)로 바꾸지 않는다 (2026-12-14 사용자 요청: "내장 그림자 말고 webgpu으로 옮기면 안돼?"). 범위 맞추기(`fitSunShadow`)·부드러움·창빛 가림이 그대로 남아 화면이 덜 바뀐다. 깊이 타깃은 색 첨부 없이 만든다 (`count: 0`, R8 색 버퍼 우회가 필요 없다).
 
 ## 단계
