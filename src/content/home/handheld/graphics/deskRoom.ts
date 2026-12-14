@@ -5,6 +5,7 @@ import { createDeskWindow } from './deskWindow';
 import { createOutsideView } from './outsideView';
 import { DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
 import { ROOM, WINDOW, flushWindowMask } from './windowLight';
+import { profiler } from '../../../../lib/profiler';
 
 /**
  * 책상을 둘러싼 방 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽에 창, 반쯤 친 커튼, 해 질 녘 노을).
@@ -97,7 +98,7 @@ export function createDeskRoom(): DeskRoom {
   return {
     group: room.group,
     update(seconds) {
-      view.update(seconds);
+      profiler.time('branch', () => view.update(seconds));
       // 커튼 그늘을 다시 그리면 잎 그늘도 함께 합쳐지고, 아니면 잎 그늘만 합친다
       curtain.update(seconds);
       flushWindowMask();

@@ -1,6 +1,7 @@
 import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, Vector3 } from 'three';
 import type { LightMask } from '../../../../lib/shading';
 import { POSE } from '../layout';
+import { profiler } from '../../../../lib/profiler';
 
 /**
  * 왼쪽 벽 창으로 드는 노을빛 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽의 창으로 빛이 든다. 반쯤 친 커튼).
@@ -416,11 +417,17 @@ export function flushWindowMask(): void {
 }
 
 function redrawMask(): void {
-  if (!mask || !holeCanvas || !layerCanvas) return;
-  drawShadowLayer(layerCanvas);
-  leavesPending = false;
-  composeMask(mask.texture.image as HTMLCanvasElement, holeCanvas, layerCanvas, WINDOW.blur);
-  mask.texture.needsUpdate = true;
+  const target = mask;
+  const hole = holeCanvas;
+  const layer = layerCanvas;
+  if (!target || !hole || !layer) return;
+  // 프로파일러 구간 `winlight` (docs/lib/profiler.md "구간 시간"). 끄면 그늘 그림이 멈춘다. GPU로 올리는 일은 다음 장면 그리기(`scene`)에 든다.
+  profiler.time('winlight', () => {
+    drawShadowLayer(layer);
+    leavesPending = false;
+    composeMask(target.texture.image as HTMLCanvasElement, hole, layer, WINDOW.blur);
+    target.texture.needsUpdate = true;
+  });
 }
 
 /**

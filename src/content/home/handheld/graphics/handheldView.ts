@@ -209,7 +209,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       dust.update(reduceMotion ? 0 : now / 1000, focus);
     });
     // 커튼·창밖: 창으로 든 바람에 천천히 흔들린다. 움직임 줄이기면 바람 없이 늘어진 채로 둔다.
-    if (!reduceMotion) profiler.time('cloth', () => deskScene.room.update(now / 1000));
+    // 안에서 branch·cloth·drape·winlight 구간을 따로 잰다 (`deskRoom.ts`·`deskCurtain.ts`·`windowLight.ts`)
+    if (!reduceMotion) deskScene.room.update(now / 1000);
     if (!reduceMotion) moving = true;
     profiler.time('batch', () => {
       if (batcher.update() || !batchNote) noteBatches();
