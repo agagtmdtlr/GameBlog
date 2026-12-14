@@ -54,6 +54,8 @@ export interface HandheldViewOptions {
   onDeskClick(kind: 'key' | 'mouse' | 'button' | 'monitor', down: boolean): void;
   /** 모니터 위 태엽 로봇을 눌렀을 때 ("위융위융", `../../clickSounds.ts`) */
   onRobot(): void;
+  /** 책상 밑 선풍기를 켜거나 껐을 때 (바람 소리, `../../fanWind.ts`) */
+  onFan(on: boolean): void;
 }
 
 export interface HandheldView {
@@ -710,7 +712,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     } else if (target.kind === 'fan') {
       // 스위치 딸깍은 모니터 누름 단추 소리를 쓴다
       options.onDeskClick('monitor', true);
-      if (fan) hint.setFan(fan.toggle());
+      if (fan) {
+        const on = fan.toggle();
+        hint.setFan(on);
+        options.onFan(on);
+      }
     } else if (target.kind === 'window') {
       // 누르기만 해서는 움직이지 않는다 (끌어야 여닫힌다)
     }
