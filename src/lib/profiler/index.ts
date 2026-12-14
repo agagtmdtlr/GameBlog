@@ -21,6 +21,7 @@ export {
   describeVersion,
   fetchDeployedVersion,
   formatVersionLine,
+  formatVersionTag,
   parseVersion,
   versionName,
   type BuildVersion,

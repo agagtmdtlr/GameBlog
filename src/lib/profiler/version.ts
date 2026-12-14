@@ -89,6 +89,14 @@ export function formatVersionLine(version: BuildVersion | null, check: VersionCh
   return `VER  ${describeVersion(version)}${tail}`;
 }
 
+/** 기본 표시(FPS 줄 끝)의 짧은 버전: `v463`, 더 새 배포가 있으면 `v463  new v464: reload`, 개발 서버는 `v463 dev`. 버전이 없으면 빈 글 */
+export function formatVersionTag(version: BuildVersion | null, check: VersionCheck): string {
+  if (!version) return '';
+  const name = versionName(version);
+  if (version.dev) return `${name} dev`;
+  return check.state === 'newer' ? `${name}  new ${versionName(check.deployed)}: reload` : name;
+}
+
 /** 배포된 버전과 견준다. 커밋이 같으면 최신, 다르면 받은 쪽이 더 새 배포다 (배포는 main을 앞으로만 옮긴다) */
 export function compareVersion(current: BuildVersion, deployed: BuildVersion | null): VersionCheck {
   if (!deployed) return { state: 'unknown' };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareVersion, fetchDeployedVersion, formatVersionLine, formatVersionTime, parseVersion, versionName, type BuildVersion } from './version';
+import { compareVersion, fetchDeployedVersion, formatVersionLine, formatVersionTag, formatVersionTime, parseVersion, versionName, type BuildVersion } from './version';
 
 const v312: BuildVersion = { build: 312, pr: 101, commit: 'a0e8a26', time: '2026-12-14T05:21:10+00:00', dev: false };
 const v313: BuildVersion = { ...v312, build: 313, pr: 102, commit: 'b1c2d3e' };
@@ -26,6 +26,14 @@ describe('사이트 버전', () => {
     expect(formatVersionLine(v312, { state: 'unknown' })).toBe(`VER  v312  #101  a0e8a26  ${localTime}`);
     expect(formatVersionLine({ ...v312, dev: true }, { state: 'checking' })).toBe(`VER  v312  #101  a0e8a26  ${localTime}  dev`);
     expect(formatVersionLine(null, { state: 'checking' })).toBe('VER  --');
+  });
+
+  it('기본 표시에는 짧은 이름과 새 배포 알림만 붙인다', () => {
+    expect(formatVersionTag(v312, { state: 'latest' })).toBe('v312');
+    expect(formatVersionTag(v312, { state: 'checking' })).toBe('v312');
+    expect(formatVersionTag(v312, { state: 'newer', deployed: v313 })).toBe('v312  new v313: reload');
+    expect(formatVersionTag({ ...v312, dev: true }, { state: 'latest' })).toBe('v312 dev');
+    expect(formatVersionTag(null, { state: 'latest' })).toBe('');
   });
 
   it('배포된 버전과 커밋으로 견준다', () => {
