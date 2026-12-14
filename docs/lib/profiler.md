@@ -2,7 +2,7 @@
 
 모든 화면 왼쪽 위의 프레임 수·사이트 버전 표시와, 같은 공용 모듈이 재는 CPU 시간·GPU 시간·메모리·그리기 호출과 그 정점·폴리곤 수를 다룬다. 인스턴싱 호출은 인스턴스 수를 곱해 센다 (2026-12-11 사용자 요청). 측정은 이 모듈 하나가 하고 다른 곳은 그 값을 읽는다.
 
-- **기준:** main `dd1a283` (2026-12-14), 이 변경에서 구간 시간(`profiler.time`)·`gl`·구간 단추를 더함
+- **기준:** main `dd1a283` (2026-12-14), 구간 시간(`profiler.time`)·`gl`·구간 단추, 이 변경에서 커튼·창밖을 네 구간으로 나눔
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(화면 글의 예외), "구조"
 
 ## 쓰는 법
@@ -89,7 +89,7 @@ GEOM vtx 3.6M  tri 1.2M
 `send`가 큰 까닭을 찾으려고 더했다 (2026-12-14 사용자 요청: 쪼개서 호출 시간을 보여 주고, 주소를 바꾸지 않고 프로파일러에서 끄고 켜기). 콘텐츠가 `profiler.time('cloth', () => …)`로 감싼 구간마다 `WAIT` 밑에 한 줄을 적는다: 구간 시간(평균·최대), 그 안 WebGL 호출 시간(`gl`), 그중 GPU 대기(`wait`). 그 프레임에 돌지 않은 구간은 0으로 센다. 구간 안의 구간은 바깥 것만 센다.
 
 - **끄고 켜기:** `?profile` 표시 밑에 구간마다 단추가 뜬다. 누르면 그 구간 일을 건너뛰고(줄 끝에 `off`) 다시 누르면 돌린다. 끄면 그 그림이 앞 장에 멈추고(`scene`·`post`를 끄면 화면 전체), FPS·`WAIT`·`GPU`가 얼마나 주는지로 그 구간의 몫을 본다. 다시 불러오면 모두 켜진다. 단추 줄만 누를 수 있다 (`.frame-counter-toggles`).
-- **메인 페이지 구간:** `handheldView.ts` tick이 `anim`(모형·키보드·마우스·스피커·카메라·먼지), `cloth`(커튼 천·창밖, `deskRoom.update`), `batch`(묶음 갱신), `webcam`, `lofi`, `monitor`(CRT 화면), `shadow`(햇빛 그림자), `screenPasses.ts`가 `scene`(장면 그리기), `mask`(제목 가림), `post`(후처리 체인과 화면 출력)를 잰다. `anim`·`cloth`·`batch`는 `upd`가 아니라 `send`에 든다 (실행 틀이 `content.draw` 전체를 `beginGpu`·`endGpu` 사이에서 부른다).
+- **메인 페이지 구간:** `handheldView.ts` tick이 `anim`(모형·키보드·마우스·스피커·카메라·먼지), `branch`(창밖 나뭇가지·잎 흔들기, `outsideView.ts`), `cloth`(커튼 성긴 천 풀기), `drape`(커튼 고운 격자 자리·법선 다시 짓기, `deskCurtain.ts`), `winlight`(커튼·잎 그늘을 1024² 창빛 그림에 흐림 필터로 다시 그리기, 초당 12번까지, `windowLight.ts`. 그림을 GPU로 올리는 일은 `scene`에 든다), `batch`(묶음 갱신), `webcam`, `lofi`, `monitor`(CRT 화면), `shadow`(햇빛 그림자), `screenPasses.ts`가 `scene`(장면 그리기), `mask`(제목 가림), `post`(후처리 체인과 화면 출력)를 잰다. `anim`부터 `batch`까지는 `upd`가 아니라 `send`에 든다 (실행 틀이 `content.draw` 전체를 `beginGpu`·`endGpu` 사이에서 부른다).
 - **한계:** `gl`은 짧은 호출을 거친 시계로 더해 호출이 적은 구간에서는 0이나 한 눈금으로 튄다. `wait`는 앞 구간이 쌓은 GPU 일을 뒤 구간이 대신 기다린 것일 수 있다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
 
 ## GPU 어림값

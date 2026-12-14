@@ -102,6 +102,19 @@ describe('창가 커튼', () => {
   });
 });
 
+describe('커튼 갱신 나누기 (프로파일러 구간)', () => {
+  it('simulate 뒤 drape는 update와 같은 모양을 짓는다', () => {
+    const [a] = make();
+    const [b] = make();
+    for (let t = 0; t <= 2; t += 1 / 60) {
+      a.update(t);
+      b.simulate(t);
+      b.drape();
+    }
+    expect(points(0, b)).toEqual(points(0, a));
+  });
+});
+
 describe('커튼 면 결 노멀 맵', () => {
   const field = weaveField();
   const tile = CURTAIN.weaveTile * DESK.metersPerUnit;

@@ -9,6 +9,7 @@ import { wear } from './wear';
 import { type Cloth, type WindField, bindCloth, createCloth, flutter, gust as windGust } from '../../../../lib/cloth';
 import { weaveField, weaveNormalMap, weaveTexture } from './curtainWeave';
 import { HOME_TUNING } from '../tuning';
+import { profiler } from '../../../../lib/profiler';
 import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpening, type CurtainShadow } from './windowLight';
 
 /**
@@ -141,7 +142,13 @@ export function createDeskCurtain(): DeskCurtain {
     update(seconds) {
       if (seconds === last) return;
       last = seconds;
-      for (const part of parts) part.update(seconds);
+      // 프로파일러 구간 (docs/lib/profiler.md "구간 시간"): 천 풀기(`cloth`)와 고운 격자 다시 짓기(`drape`)를 따로 재고 끈다
+      profiler.time('cloth', () => {
+        for (const part of parts) part.simulate(seconds);
+      });
+      profiler.time('drape', () => {
+        for (const part of parts) part.drape();
+      });
       if (Math.abs(seconds - shadowAt) < CURTAIN_SHADOW.interval || !moved()) return;
       shadowAt = seconds;
       animateCurtainShadow(shadows);
@@ -200,7 +207,12 @@ export interface CurtainPanel {
   readonly mesh: Mesh;
   /** 움직임을 푸는 성긴 격자 (자락 좌표: x는 `WINDOW.curtain.x`에서 잰다) */
   readonly cloth: Cloth;
+  /** `simulate` 뒤 `drape` */
   update(seconds: number): void;
+  /** 성긴 천을 시각까지 푼다 */
+  simulate(seconds: number): void;
+  /** 성긴 천의 지금 모양으로 고운 격자 자리·법선을 다시 짓는다 */
+  drape(): void;
 }
 
 /**
@@ -383,5 +395,9 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
       cloth.advance(seconds, wind);
       shape();
     },
+    simulate(seconds) {
+      cloth.advance(seconds, wind);
+    },
+    drape: shape,
   };
 }
