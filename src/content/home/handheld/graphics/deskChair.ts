@@ -25,8 +25,8 @@ import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } fr
  * 좌판 위는 끌어서 돌린다 (`swivel`, docs/content/home/chair.md "돌리기").
  */
 export const CHAIR = {
-  /** 좌판 윗면 높이 (약 47cm), 너비·깊이 (약 42 × 41cm), 좌판 가운데가 기둥보다 앞으로 나온 만큼, 올려 둔 물건(농구공)에 눌린 깊이 */
-  seat: { top: 5.25, width: 4.7, depth: 4.5, forward: 0.2, sink: 0.1 },
+  /** 좌판 윗면 높이 (약 47cm), 너비·깊이 (약 42 × 41cm), 좌판 가운데가 기둥보다 앞으로 나온 만큼 */
+  seat: { top: 5.25, width: 4.7, depth: 4.5, forward: 0.2 },
   /** 등받이: 아래 끝 높이, 높이·너비 (윗끝 약 85cm), 기둥에서 뒤로 떨어진 거리, 뒤로 젖힌 각(rad) */
   back: { bottom: 6.0, height: 3.4, width: 4.3, offset: 2.55, lean: 0.12 },
   /** 다섯 발 받침: 발 끝 반지름 (약 28cm), 바퀴 반지름 */

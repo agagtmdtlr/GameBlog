@@ -128,7 +128,6 @@ export function createDeskScene(options: DeskSceneOptions): DeskScene {
     magazineSpot: () => spotOf('magazine'),
     matSpot: () => spotOf('deskMat'),
     diarySpot: () => spotOf('diary'),
-    chairSpot: () => spotOf('chair') as Spot | undefined,
     bounds: (object) => boundsOf(object)(),
   });
   deskObjects.push(...spawnLayout<DeskObject>(DESK_LAYOUT, kinds, TUNED.objects));
