@@ -1,6 +1,6 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, type ShaderMaterial, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -341,8 +341,8 @@ function atlasTexture(): CanvasTexture {
   return texture;
 }
 
-function businessCardMaterial(): ShaderMaterial {
-  return createPbrMaterial({
+function businessCardMaterial(): PbrMaterial {
+  return pbr({
     baseColor: [1, 1, 1],
     roughness: BUSINESS_CARD.roughness,
     metallic: 0,

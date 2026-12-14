@@ -1,5 +1,6 @@
-import { BoxGeometry, CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, TorusGeometry, type ShaderMaterial } from 'three';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { BoxGeometry, CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, TorusGeometry } from 'three';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { type CalendarSheet, MONTH_NAMES, calendarSheet, sameSheet } from '../calendarPage';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -58,9 +59,9 @@ const roomLight = {
   },
 };
 
-function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number; metallic?: number }): ShaderMaterial {
+function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number; metallic?: number }): PbrMaterial {
   const c = new Color(options.color ?? 0xffffff).multiplyScalar(options.gain ?? 1);
-  return createPbrMaterial({
+  return pbr({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness,
     metallic: options.metallic,

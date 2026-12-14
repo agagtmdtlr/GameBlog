@@ -1,20 +1,7 @@
-import {
-  AdditiveBlending,
-  CanvasTexture,
-  Color,
-  ExtrudeGeometry,
-  Group,
-  Matrix4,
-  Mesh,
-  MeshBasicMaterial,
-  type Object3D,
-  PlaneGeometry,
-  SRGBColorSpace,
-  Shape,
-  type ShaderMaterial,
-} from 'three';
+import { AdditiveBlending, CanvasTexture, Color, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, SRGBColorSpace, Shape } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { type ClockReading, SEGMENTS, type Segment, clockReading, digitSegments, sameReading } from '../clockFace';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -70,9 +57,9 @@ const roomLight = {
   },
 };
 
-function material(color: number, options: { surface?: number; roughness?: number; opacity?: number } = {}): ShaderMaterial {
+function material(color: number, options: { surface?: number; roughness?: number; opacity?: number } = {}): PbrMaterial {
   const c = new Color(color);
-  return createPbrMaterial({
+  return pbr({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness ?? 0.5,
     lightDir: LIGHT_DIRECTION,

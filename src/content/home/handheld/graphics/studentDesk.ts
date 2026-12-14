@@ -10,9 +10,11 @@ import {
   SRGBColorSpace,
   type Side,
   type Texture,
+  Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -225,15 +227,16 @@ export interface FinishOptions {
   readonly sheen?: number;
   readonly sheenRoughness?: number;
   /** 스스로 내는 빛 (선형 RGB, 기본 없음. 세계 지도 위 꼬마전구) */
-  readonly emissive?: readonly [number, number, number];
+  /** 스스로 내는 빛 (선형 RGB). `Vector3`면 그 객체를 함께 참조해 고치면 바로 따른다 */
+  readonly emissive?: readonly [number, number, number] | Vector3;
 }
 
 export function finish(o: FinishOptions): Material {
-  return createPbrMaterial({
+  return pbr({
     baseColor: o.color === undefined ? [1, 1, 1] : linear(o.color),
     roughness: o.roughness,
     metallic: o.metallic,
-    emissive: o.emissive ? [...o.emissive] : undefined,
+    emissive: o.emissive instanceof Vector3 ? o.emissive : o.emissive ? [...o.emissive] : undefined,
     surface: o.surface ?? -1,
     wear: wearFor(o.surface, o.wear),
     lightDir: LIGHT_DIRECTION,

@@ -1,6 +1,6 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, NoColorSpace, SRGBColorSpace, type ShaderMaterial, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, NoColorSpace, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -310,9 +310,9 @@ function atlasTexture(draw: (ctx: CanvasRenderingContext2D) => void, colorSpace:
 let atlas: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;
 
 /** 그림은 함께 쓰고 재질은 소품마다 만든다 (배치 앱이 재질을 갈아 끼우고 버린다) */
-function diaryMaterial(): ShaderMaterial {
+function diaryMaterial(): PbrMaterial {
   atlas ??= { map: atlasTexture(drawDiaryAtlas, SRGBColorSpace), metalRoughMap: atlasTexture(drawDiaryRoughness, NoColorSpace) };
-  return createPbrMaterial({
+  return pbr({
     baseColor: [1, 1, 1],
     roughness: 1,
     metallic: 1,

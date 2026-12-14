@@ -1,19 +1,7 @@
-import {
-  BoxGeometry,
-  CanvasTexture,
-  Color,
-  CylinderGeometry,
-  Group,
-  Mesh,
-  PlaneGeometry,
-  Quaternion,
-  RingGeometry,
-  SRGBColorSpace,
-  Vector3,
-  type ShaderMaterial,
-} from 'three';
+import { BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, Mesh, PlaneGeometry, Quaternion, RingGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr as createPbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { MAGAZINE } from './deskMagazine';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -409,9 +397,9 @@ function pbr(options: {
   surface?: number;
   opacity?: number;
   wear?: WearKind;
-}): ShaderMaterial {
+}): PbrMaterial {
   const c = new Color(options.color ?? 0xffffff);
-  return createPbrMaterial({
+  return createPbr({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness ?? 0.5,
     metallic: options.metallic ?? 0,

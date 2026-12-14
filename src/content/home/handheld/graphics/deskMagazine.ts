@@ -1,6 +1,7 @@
-import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, BoxGeometry, type ShaderMaterial } from 'three';
+import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, BoxGeometry } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr as createPbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -338,9 +339,9 @@ export function createDeskMagazine(title: string): DeskMagazine {
   const group = new Group();
   group.name = 'magazine';
 
-  const pbr = (options: { color?: number; map?: CanvasTexture; roughness?: number; surface?: number; bump?: number; wear?: WearKind }): ShaderMaterial => {
+  const pbr = (options: { color?: number; map?: CanvasTexture; roughness?: number; surface?: number; bump?: number; wear?: WearKind }): PbrMaterial => {
     const c = new Color(options.color ?? 0xffffff);
-    return createPbrMaterial({
+    return createPbr({
       baseColor: [c.r, c.g, c.b],
       roughness: options.roughness ?? 0.5,
       lightDir: LIGHT_DIRECTION,

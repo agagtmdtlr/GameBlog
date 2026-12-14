@@ -19,7 +19,8 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr } from './pbr';
 import { writeSrgbToTarget } from '../../../../lib/shading/post';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
@@ -154,7 +155,7 @@ export function createDeskMonitor(): DeskMonitor {
     glow.setColor(screen.average);
   };
   tintGlow();
-  const caseMaterial = createPbrMaterial({
+  const caseMaterial = pbr({
     baseColor: [...MONITOR.caseColor],
     emissive: [...MONITOR.caseFill],
     roughness: MONITOR.roughness,

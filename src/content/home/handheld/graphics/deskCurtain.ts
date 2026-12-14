@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
-import { createPbrMaterial } from '../../../../lib/shading';
+import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
@@ -78,7 +78,7 @@ export function createDeskCurtain(): DeskCurtain {
   const weave = weaveField();
   const { map, average } = weaveTexture(weave);
   const base = linear(CURTAIN.cloth).map((c) => c / average) as [number, number, number];
-  const material = createPbrMaterial({
+  const material = pbr({
     baseColor: base,
     roughness: CURTAIN.roughness,
     lightDir: LIGHT_DIRECTION,

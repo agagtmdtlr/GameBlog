@@ -15,7 +15,8 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr } from './pbr';
 import { wear } from './wear';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -96,7 +97,7 @@ const roomLight = {
 
 function material(options: { color?: number; map?: CanvasTexture; roughness: number }) {
   const c = new Color(options.color ?? 0xffffff);
-  return createPbrMaterial({
+  return pbr({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness,
     lightDir: LIGHT_DIRECTION,

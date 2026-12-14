@@ -12,7 +12,8 @@ import {
   ShapeGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -335,7 +336,7 @@ export function createDeskPhone(): DeskPhone {
   group.name = 'phone';
 
   const c = new Color(PHONE.colors.case);
-  const caseMaterial = createPbrMaterial({
+  const caseMaterial = pbr({
     baseColor: [c.r, c.g, c.b],
     roughness: PHONE.roughness,
     lightDir: LIGHT_DIRECTION,

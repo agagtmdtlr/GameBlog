@@ -1,6 +1,7 @@
-import { Group, Mesh, type MeshStandardMaterial, type ShaderMaterial, type Texture } from 'three';
+import { Group, Mesh, type MeshStandardMaterial, type Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createPbrMaterial, SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS } from '../../../../lib/shading';
+import { pbr, type PbrMaterial } from './pbr';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -37,8 +38,8 @@ const roomLight = {
   },
 };
 
-function material(map: Texture | null): ShaderMaterial {
-  return createPbrMaterial({
+function material(map: Texture | null): PbrMaterial {
+  return pbr({
     baseColor: [1, 1, 1],
     roughness: EARPHONES.roughness,
     lightDir: LIGHT_DIRECTION,
@@ -80,7 +81,7 @@ export function createDeskEarphones(): DeskEarphones {
       // glTF는 y 위다. 눕힌 책상 판은 z 위라 x 축으로 세운다.
       model.rotation.x = Math.PI / 2;
       model.scale.setScalar(EARPHONES.scale);
-      const materials: ShaderMaterial[] = [];
+      const materials: PbrMaterial[] = [];
       model.traverse((child) => {
         if (!(child instanceof Mesh)) return;
         const original = child.material as MeshStandardMaterial;

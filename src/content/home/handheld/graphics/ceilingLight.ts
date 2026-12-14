@@ -1,4 +1,4 @@
-import { DoubleSide, Group, LatheGeometry, Mesh, type ShaderMaterial, Vector2, Vector3 } from 'three';
+import { DoubleSide, Group, LatheGeometry, Mesh, Vector2, Vector3 } from 'three';
 import { finish } from './studentDesk';
 import { ROOM } from './windowLight';
 
@@ -55,9 +55,8 @@ export function createCeilingLight(): CeilingLight {
   }
   const dome = new LatheGeometry(profile, 32);
   dome.rotateX(Math.PI / 2);
-  const glass = finish({ color: 0xf4eee2, roughness: 0.7, boost: 1, fill: 1.6, side: DoubleSide }) as ShaderMaterial;
   const glow = new Vector3();
-  glass.uniforms.uEmissive = { value: glow };
+  const glass = finish({ color: 0xf4eee2, roughness: 0.7, boost: 1, fill: 1.6, side: DoubleSide, emissive: glow });
   const shade = new Mesh(dome, glass);
 
   for (const mesh of [base, shade]) {
