@@ -19,7 +19,6 @@ import { TUNED as FIELD_TUNED } from '../tuning';
  */
 export const holoContent: ContentDefinition = {
   id: 'holo',
-  graphics: { backend: 'webgpu' },
   create(ctx) {
     return new HoloContent(ctx);
   },

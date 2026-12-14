@@ -13,7 +13,6 @@ import { SPONZA_TUNING, TUNED } from './tuning';
  */
 export const sponzaContent: ContentDefinition = {
   id: 'sponza',
-  graphics: { backend: 'webgpu' },
   create(ctx) {
     return new SponzaContent(ctx);
   },

@@ -1,8 +1,7 @@
 import { Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, Vector2, Vector3 } from 'three';
 import type { EditableObject } from '../../../../lib/editable';
 import type { PickTarget } from '../../../../lib/editable/graphics/pixelPicker';
-import { pbrBackend, pbrNodeModule, usePbrBackend } from './pbr';
-import { createOutlineMaterial } from '../../../../lib/shading';
+import { pbrNodeModule, usePbrBackend } from './pbr';
 import { roundTo, viewTarget, type MainCamera } from '../cameraLayout';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { deskGroup } from './deskObjects';
@@ -86,7 +85,7 @@ export const LAYOUT_LABEL = '메인 페이지';
 export const LAYOUT_CONTENT = 'home';
 
 /** 배치 앱은 WebGPU로 그린다: 장면을 짓기 전에 재질을 TSL판으로 정한다 */
-export const ready = (): Promise<void> => usePbrBackend('webgpu');
+export const ready = (): Promise<void> => usePbrBackend();
 
 /** 배치 앱의 메인 페이지 장면 */
 export function createLayoutScene(): LayoutSceneView {
@@ -98,7 +97,7 @@ export function createLayoutScene(): LayoutSceneView {
   const desk: DeskScene = createDeskScene({ lcdCanvas: blank(), titleCanvas: blank(), title: '' });
   const resolution = new Vector2(1, 1);
   const outlineOptions = { thickness: { value: 1.5 }, resolution, ink: { value: [...INK] } };
-  const outlineMaterial = pbrBackend() === 'webgpu' ? pbrNodeModule().createOutlineNodeMaterial(outlineOptions) : createOutlineMaterial(outlineOptions);
+  const outlineMaterial = pbrNodeModule().createOutlineNodeMaterial(outlineOptions);
   const materials = new Map<number, MeshToonMaterial>();
   const toon = (color: number) => {
     let material = materials.get(color);

@@ -6,9 +6,14 @@ import { createDepthOfFieldNode, createLightShaftsNode, createTitleCardNode, Nod
 import type { NodeScreenPass } from '../../../lib/shading/post/node';
 import { HOME_PASS_OPTIONS, HOME_TUNING, TUNED, withoutPost, withoutRetro } from '../handheld/tuning';
 import { DUSK } from '../handheld/graphics/duskRoom';
-import { LIGHT_SHAFT_BOX } from '../handheld/graphics/screenPasses';
 import type { TitleMask } from '../handheld/graphics/titleMask';
 import { windowLightMask } from '../handheld/graphics/windowLight';
+
+/**
+ * 창으로 든 노을이 공기 중에 보이는 빛 상자 (책상 판 좌표, 게임기 너비 1). z는 책상 면에서 위로 잰 높이.
+ * 왼쪽 창 벽에서 책상 위 공간을 지나 뒤 벽까지 덮는다 (2026-12-13, 방과 창을 만들며 게임기 둘레에서 넓혔다).
+ */
+export const LIGHT_SHAFT_BOX = { x: [-8.5, 14], y: [-9, 4.2], z: [0, 15] } as const;
 
 /** WebGPU 길 메인 페이지 스크린 패스 (`handheld/graphics/screenPasses.ts`의 TSL판, 단계 8c-2) */
 export interface HandheldNodeScreenPasses {

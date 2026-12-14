@@ -132,7 +132,7 @@
 
 ## 함정·한계
 
-- 렌더 타깃에서 내장 재질이 sRGB를 쓰게 고치는 `writeSrgbToTargets`는 그 순간 장면에 있는 재질에만 걸린다. 새 내장 재질은 `createHandheldScreenPasses`보다 먼저 넣거나 만들 때 `writeSrgbToTarget`을 건다.
+- 렌더 타깃에서 내장 재질이 sRGB를 쓰게 고치는 `writeSrgbToTargets`는 그 순간 장면에 있는 재질에만 걸린다. 새 내장 재질은 `createHandheldNodeScreenPasses`보다 먼저 넣거나 만들 때 `writeSrgbToTarget`을 건다.
 - 새 PBR 재질에는 `shadow: SUN_SHADOW`, 그림자를 드리울 메시는 `castShadow = true`. 빛줄기 밖에서 묻히는 소품은 `roomBoost`나 바탕색 배수로 밝힌다.
 
 ## 남은 일

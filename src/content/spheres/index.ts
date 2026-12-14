@@ -17,7 +17,6 @@ import { SPHERES_TUNING, TUNED } from './tuning';
  */
 export const spheresContent: ContentDefinition = {
   id: 'spheres',
-  graphics: { backend: 'webgpu' },
   create(ctx) {
     return new SpheresContent(ctx);
   },

@@ -200,7 +200,7 @@ export const HOME_TUNING = defineTuning(
     // 창밖 풍경 (`graphics/outsideView.ts`, 2026-12-13 사용자 요청: 창밖 이웃 지붕·전깃줄·나뭇가지를 3D로, 잎 그림자가 책상에 진다).
     outside: {
       label: '창밖',
-      files: ['shaders/outside.vert', 'shaders/outside.frag'],
+      files: ['shaders/outside.ts'],
       params: {
         sunLight: { type: 'number', default: 0.9, min: 0, max: 3, step: 0.05, label: '노을빛', help: '해를 보는 지붕·벽면이 받는 노을빛 몫', group: '빛' },
         shade: { type: 'number', default: 2.5, min: 0, max: 6, step: 0.05, label: '그늘 밝기', help: '해를 등진 면이 받는 하늘빛 몫 (방 둘레 빛 색에 곱한다)', group: '빛' },
@@ -220,7 +220,7 @@ export const HOME_TUNING = defineTuning(
     },
     toneMapping: {
       label: '톤 매핑',
-      files: ['../../lib/shading/chunks/color.glsl'],
+      files: ['../../lib/shading/node/color.ts'],
       params: {
         mapping: {
           type: 'select',
@@ -276,12 +276,12 @@ export const HOME_TUNING = defineTuning(
     },
     ssao: {
       label: '둘레 빛 가림 SSAO (스크린 패스)',
-      files: ['../../lib/shading/post/passes/ssao/ssao.frag'],
+      files: ['../../lib/shading/post/node/passes/ssao.ts'],
       params: SSAO_PARAMS,
     },
     depthOfField: {
       label: '피사계 심도 (스크린 패스)',
-      files: ['../../lib/shading/post/passes/depthOfField/depthOfField.frag'],
+      files: ['../../lib/shading/post/node/passes/depthOfField.ts'],
       params: {
         ...DEPTH_OF_FIELD_PARAMS,
         focusSpread: {
@@ -298,32 +298,32 @@ export const HOME_TUNING = defineTuning(
     },
     lightShafts: {
       label: '창 틈새 빛줄기 (스크린 패스)',
-      files: ['../../lib/shading/post/passes/lightShafts/lightShafts.frag'],
+      files: ['../../lib/shading/post/node/passes/lightShafts.ts'],
       params: LIGHT_SHAFTS_PARAMS,
     },
     titleCard: {
       label: '제목 카드 (스크린 패스)',
-      files: ['../../lib/shading/post/passes/titleCard/titleCard.frag'],
+      files: ['../../lib/shading/post/node/passes/titleCard.ts'],
       params: TITLE_CARD_PARAMS,
     },
     lensDistortion: {
       label: '렌즈 왜곡 (스크린 패스)',
-      files: ['../../lib/shading/post/passes/lensDistortion/lensDistortion.frag'],
+      files: ['../../lib/shading/post/node/passes/lensDistortion.ts'],
       params: LENS_DISTORTION_PARAMS,
     },
     wetLens: {
       label: '젖은 렌즈 (스크린 패스)',
-      files: ['../../lib/shading/post/passes/wetLens/wetLens.frag'],
+      files: ['../../lib/shading/post/node/passes/wetLens.ts'],
       params: WET_LENS_PARAMS,
     },
     retro: {
       label: '레트로 열화 (스크린 패스)',
-      files: ['../../lib/shading/post/passes/retro/retro.frag'],
+      files: ['../../lib/shading/post/node/passes/retro.ts'],
       params: RETRO_PARAMS,
     },
     filmLook: {
       label: '필름 룩 (스크린 패스)',
-      files: ['../../lib/shading/post/passes/filmLook/filmLook.frag'],
+      files: ['../../lib/shading/post/node/passes/filmLook.ts'],
       params: FILM_LOOK_PARAMS,
     },
   },

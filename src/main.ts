@@ -3,6 +3,15 @@ import { HOME_CONTENT_ID, contentIdOf, isInContentFrame, modernizeContentUrl, ro
 import { showFrameCounter } from './lib/profiler';
 import './style.css';
 
+/** 메인 페이지 첫 화면에 필요한 모듈을 미리 받는다 (실패해도 나중에 다시 받는다) */
+const prefetchHome = (): Promise<unknown> =>
+  Promise.all([
+    import('./runtime/render/renderer').then((renderer) => renderer.preloadWebGPU()),
+    import('./lib/shading/post/node/chain'),
+    import('./content/home/handheld/graphics/handheldView'),
+    import('./content/home/handheld/graphics/pbr').then((pbr) => pbr.usePbrBackend()),
+  ]).catch(() => undefined);
+
 /** 편집기를 붙인다. 배포 빌드에서는 이 갈래가 빠져 편집기 코드가 번들에 들지 않는다. */
 const installEditor = (contentId: string): void => {
   if (import.meta.env.DEV) void import('./editor').then((editor) => editor.installEditor(contentId));
@@ -32,6 +41,8 @@ async function main(): Promise<void> {
     document.documentElement.classList.add('is-home');
     showBootCover(document.getElementById('home') as HTMLElement);
   }
+  // 메인 페이지는 이어서 필요한 것(렌더러, 게임기 보기, 재질·셰이더)을 처음부터 함께 내려받는다. 차례로 기다리면 왕복이 쌓여 첫 화면이 늦다.
+  if (isHome) void prefetchHome();
   const [{ loadContent }, { App }] = await Promise.all([import('./content'), import('./runtime/app')]);
   const definition = await loadContent(contentId);
   // 메인 페이지는 게임기 무대 안에 제 캔버스를 둔다 (`handheld-canvas`). 씬은 페이지 전체를 덮는 `#game`에 그린다.

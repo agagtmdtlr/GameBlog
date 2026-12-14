@@ -1,7 +1,6 @@
-import type { Object3D, WebGLRenderer } from 'three';
+import type { Object3D } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { NodeScreenPass } from '../../lib/shading/post/node/types';
-import type { ScreenPass } from '../../lib/shading/post/screenPass';
 import type { FrameView } from '../frame';
 
 /** 콘텐츠 층이 메인 패스에 끼워 그리는 장면. 배경 다음에, 더한 순서대로 그린다. */
@@ -14,7 +13,7 @@ export interface RenderLayer {
    * `update` 다음, 메인 패스 전에 부른다. 층이 제 렌더 타깃(그림자 깊이 그림 같은)을 먼저 그릴 때 쓴다.
    * 그린 뒤 렌더 타깃은 아무것으로 두어도 된다 (렌더러가 메인 패스 전에 다시 정한다).
    */
-  prepare?(renderer: ThreeRenderer): void;
+  prepare?(renderer: WebGPURenderer): void;
   dispose?(): void;
   /**
    * 화면에 덧그리는 층(HUD 같은 것)이면 `true`. 스크린 패스(`setScreenPasses`)가 있으면 패스를 다 그린 뒤 화면에 바로 그려 왜곡되지 않는다.
@@ -37,7 +36,7 @@ export interface Graphics {
    * 넘긴 모듈은 엔진이 맡는다: 다음 `setScreenPasses`로 빠질 때와 콘텐츠를 바꿀 때 엔진이 `dispose`를 부른다.
    * 메인 패스(배경, `overlay`가 아닌 층)를 렌더 타깃에 그린 뒤 모듈을 거쳐 화면에 내고, `overlay` 층을 그 위에 그린다.
    */
-  setScreenPasses(passes: readonly (ScreenPass | NodeScreenPass)[]): void;
+  setScreenPasses(passes: readonly NodeScreenPass[]): void;
   /**
    * 편집기 창구 (docs/tools/editor.md): 엔진이 그리는 캔버스. 콘텐츠가 편집 장면(`lib/editable`)을 올릴 때
    * 고르기를 받고 덧그릴 캔버스로 넘긴다.
@@ -46,35 +45,21 @@ export interface Graphics {
   /** 지난 프레임을 그린 카메라의 투영 × 뷰 행렬 (열 우선 16개). 아직 그리지 않았으면 `null` */
   viewProjection(): readonly number[] | null;
   /**
-   * 층 대신 장면을 직접 그리는 콘텐츠(`ContentInstance.draw`, 메인 페이지)가 쓰는 three.js 렌더러. 실행 틀이 한 번 만든 것이다.
-   * WebGL2 없이 연 콘텐츠(`GraphicsOptions.optional`)에서 렌더러를 만들지 못했거나, 백엔드가 `'webgpu'`면 `null`.
+   * 층 대신 장면을 직접 그리는 콘텐츠(`ContentInstance.draw`, 메인 페이지)가 쓰는 `WebGPURenderer`. 실행 틀이 한 번 만들어 `init`을 마친 것이다.
+   * WebGPU를 못 쓰는 브라우저에서는 three.js가 WebGL2 백엔드로 그린다. 둘 다 안 되거나 렌더러를 만들지 못한 채 연 콘텐츠
+   * (`GraphicsOptions.optional`)에서는 `null`.
    */
-  readonly webgl: WebGLRenderer | null;
-  /** 백엔드가 `'webgpu'`일 때 실행 틀이 만든 `WebGPURenderer` (`init`을 마친 것). 아니면 `null` */
   readonly webgpu: WebGPURenderer | null;
 }
 
-/**
- * 실행 틀이 만드는 three.js 렌더러 종류 (docs/plans/webgpu.md, 결정 W3). 콘텐츠를 하나씩 옮기는 동안 둘이 함께 있다.
- * - `'webgl'`: `WebGLRenderer`. 층은 GLSL 셰이더 재질을 쓴다.
- * - `'webgpu'`: `three/webgpu`의 `WebGPURenderer`. 층은 노드 재질(TSL)만 쓴다. WebGPU가 없는 브라우저에서는 three.js가 WebGL2 백엔드로 그린다.
- *   톤 매핑과 sRGB 변환은 렌더러 출력에서 한다 (결정 W2). 스크린 패스(`setScreenPasses`)는 아직 없다 (계획 단계 6).
- */
-export type GraphicsBackend = 'webgl' | 'webgpu';
-
-/** 층의 `prepare`가 받는 렌더러: 콘텐츠가 고른 백엔드의 것 */
-export type ThreeRenderer = WebGLRenderer | WebGPURenderer;
-
 /** 콘텐츠가 실행 틀에 바라는 렌더러 (`ContentDefinition.graphics`). 렌더러를 만들 때 한 번 읽는다 */
 export interface GraphicsOptions {
-  /** 렌더러 종류. 기본 `'webgl'` */
-  readonly backend?: GraphicsBackend;
   /** 가장자리 계단 줄이기 (MSAA). 기본 `true` */
   readonly antialias?: boolean;
   /** GPU 고르기 힌트. 기본 `'high-performance'` */
   readonly powerPreference?: WebGLPowerPreference;
   /**
-   * `true`면 WebGL2(백엔드 `'webgpu'`는 WebGPU나 WebGL2)를 쓸 수 없거나 렌더러를 만들지 못해도 콘텐츠를 연다. 그때 `webgl`은 `null`이고 등록한 것은 그리지 않는다
+   * `true`면 WebGPU도 WebGL2도 쓸 수 없거나 렌더러를 만들지 못해도 콘텐츠를 연다. 그때 `webgpu`는 `null`이고 등록한 것은 그리지 않는다
    * (콘텐츠가 그림 없이 보일 길을 갖는다). 기본 `false`: 안내를 띄우고 콘텐츠를 열지 않는다.
    */
   readonly optional?: boolean;

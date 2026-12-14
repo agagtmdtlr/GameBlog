@@ -38,7 +38,7 @@
 - 시야 끝(`far`)이 컬링 거리다. 안개 끝(`fogFar`)을 그보다 가깝게 둔다.
 - 무늬 요철(`surfaceBump`)은 화면 미분을 쓴다. 재질 번호는 `flat` 보간이라 한 개체 안에서 갈래가 갈리지 않는다. 화면 미분은 갈래(`If`) 밖에서 부른다.
 - 개체 속성 `aMaterial`은 `Float32`다 (WebGPU에는 1성분 `Uint8` 꼭짓점 형식이 없다). `aColor`는 정규화 `Uint8x4`.
-- 이 콘텐츠는 `graphics: { backend: 'webgpu' }`다 ([engine/rendering.md](../engine/rendering.md) "WebGPU 백엔드"). WebGPU를 못 쓰는 브라우저는 렌더러가 WebGL2로 대신 그린다. 색은 셰이더가 톤 매핑(ACES 근사식)·sRGB 안개 섞기까지 해서 `srgbToLinear`로 내고, 렌더러는 sRGB 변환만 한다 (W2).
+- 렌더러는 [engine/rendering.md](../engine/rendering.md) "WebGPU 백엔드"다. WebGPU를 못 쓰는 브라우저는 렌더러가 WebGL2로 대신 그린다. 색은 셰이더가 톤 매핑(ACES 근사식)·sRGB 안개 섞기까지 해서 `srgbToLinear`로 내고, 렌더러는 sRGB 변환만 한다 (W2).
 - **미리 보기:** 가장 빽빽한 무리를 약 85 떨어져 가운데에 두고 찍었다. 무리 하나가 가운데를 채워야 액정 디더링에서 남는다.
 
 ## 홀로그램 들판

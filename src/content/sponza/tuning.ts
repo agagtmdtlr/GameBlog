@@ -26,7 +26,7 @@ export const SPONZA_TUNING = defineTuning(
     },
     material: {
       label: 'PBR 재질',
-      files: ['../../lib/shading/styles/pbr/pbr.frag'],
+      files: ['../../lib/shading/styles/pbr/pbrNodeMaterial.ts'],
       params: {
         normalScale: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '노멀 맵 세기' },
         occlusionStrength: { type: 'number', default: 0.95, min: 0, max: 1, step: 0.01, label: '하늘 가림 세기', help: '회랑 안·기둥 뒤처럼 하늘이 덜 보이는 곳의 둘레 빛을 줄인다' },

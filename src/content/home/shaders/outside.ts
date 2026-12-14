@@ -39,7 +39,7 @@ type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 
 /**
- * 창밖 풍경 재질이 읽는 값 (`outside.vert`·`outside.frag`의 uniform과 같은 이름). 공유 uniform이나 `Vector`는 그 객체를 함께 참조하고,
+ * 창밖 풍경 재질이 읽는 값 (예전 GLSL 셰이더의 uniform과 같은 이름). 공유 uniform이나 `Vector`는 그 객체를 함께 참조하고,
  * 바꾸면 다음 그리기에 바로 따른다 (`outsideView.ts`가 프레임마다 채운다).
  */
 export interface OutsideInputs {
@@ -83,7 +83,7 @@ const leafVeins = Fn(([uv]: [V2]) => {
 });
 
 /**
- * 창밖 풍경 (`outside.vert`·`outside.frag`의 TSL판, 단계 8b). 이웃 지붕·건물, 전봇대·전깃줄, 나뭇가지·잎을 선형 RGB로 노을빛을 받아 그리고,
+ * 창밖 풍경 (단계 8b). 이웃 지붕·건물, 전봇대·전깃줄, 나뭇가지·잎을 선형 RGB로 노을빛을 받아 그리고,
  * 멀수록 뒤 하늘 판의 색으로 옅어진다. 하늘 판이 톤 매핑 없이 sRGB로 나가므로 여기도 톤 매핑 없이 낸다
  * (GLSL판은 `linearToSrgb`로 바꿔 냈고, 이쪽은 렌더러가 sRGB로 바꾸므로 선형 값을 그대로 낸다). `branchSway`면 나뭇가지·잎 흔들림을 켠다.
  */

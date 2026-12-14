@@ -9,7 +9,6 @@ import { cameraView } from './world';
 export const trainContent: ContentDefinition = {
   id: 'train',
   // 공용 툰 TSL판으로 그린다 (docs/plans/webgpu.md 단계 4)
-  graphics: { backend: 'webgpu' },
   create(ctx) {
     return new TrainContent(ctx);
   },
