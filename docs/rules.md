@@ -16,8 +16,8 @@
 - 첫 화면은 메인 페이지 하나다. 책상 위 휴대용 게임기(three.js 3D 모델, 파츠를 따로 모델링해 합침)와 CRT 모니터에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다. 미리 보기는 후처리로 액정 해상도에 맞춰 어두운 픽셀과 빈 픽셀로만 그린다 (2026-11-29~12-10 사용자 요청). 책상 소품(탁상 시계, 물컵, 볼 마우스 등)은 화면 크기·방향과 상관없이 한 자리에 고정하며, 가장자리에 걸리거나 안 보여도 된다 (2026-12-06). 세부는 [content/home.md](content/home.md)와 [content/home/desk.md](content/home/desk.md).
 - 메인 페이지의 콘텐츠 순서는 최신화한 때(`contents.json`의 `updated`) 순이다. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 (2026-11-29 사용자 요청).
 - 미리 보기와 카드에는 제목 글을 쓰지 않고 그림으로만 보여 준다. 오림 글자(`lib/ransomText/`)는 영어만 지원한다 (2026-11-24 사용자 결정).
-- 지금 콘텐츠는 바람 부는 초원, 구체 들판, 홀로그램 들판, Sponza, 초원의 기차(`?content=train`, 메인 페이지에는 아직 없다), 거인의 손(`?content=giant-hand`, 구도 잡는 중, 메인 페이지에는 아직 없다)이다. 각 콘텐츠의 놀이와 사용자가 정한 모습은 그 콘텐츠 문서에 있다. 숨겨 두었던 행성 산책과 미니 게임 다섯은 2026-12-09에 코드째 지웠다 (사용자 요청, [content/removed.md](content/removed.md)).
-- 렌더링은 three.js로 한다. 그 밖의 런타임 라이브러리는 더하지 않는다 (lil-gui는 three.js 패키지에 들어 있다).
+- 지금 콘텐츠는 바람 부는 초원, 구체 들판, 홀로그램 들판, Sponza, 초원의 기차(`?content=train`, 메인 페이지에는 아직 없다), 거인의 손(`?content=giant-hand`, 구도 잡는 중, 메인 페이지에는 아직 없다), 상자 쌓기(`?content=box-stack`, Rapier 시험, 메인 페이지에는 아직 없다)이다. 각 콘텐츠의 놀이와 사용자가 정한 모습은 그 콘텐츠 문서에 있다. 숨겨 두었던 행성 산책과 미니 게임 다섯은 2026-12-09에 코드째 지웠다 (사용자 요청, [content/removed.md](content/removed.md)).
+- 렌더링은 three.js로 한다. 그 밖의 런타임 라이브러리는 더하지 않는다 (lil-gui는 three.js 패키지에 들어 있다). 예외는 물리 엔진 Rapier(`@dimforge/rapier3d`, WASM) 하나로, `lib/rapier/`에서만 가져오고 쓰는 콘텐츠만 내려받는다 (2026-12-14 사용자 결정, [lib/rapier.md](lib/rapier.md)).
 
 ## 구조
 
@@ -29,7 +29,7 @@
 - 메인 페이지(`content/home/`)는 주소에 `?content=`가 없을 때 여는 진입 콘텐츠 `home`이다. 다른 콘텐츠를 가져오지 않고 id로만 가리킨다 (결정 R5). 메인 페이지에서 연 콘텐츠는 메인 페이지를 메모리에 둔 채 덮는 틀에서 열고, 돌아오면 짧은 노이즈 전환만 보인다 (2026-12-08 사용자 요청, [content/home.md](content/home.md)의 "콘텐츠 틀").
 - 콘텐츠끼리는 서로 가져오지 않는다. 여러 콘텐츠가 함께 쓰는 것은 `lib/<기능>/`으로 올린다. 등록부 `content/index.ts`만 모든 콘텐츠를 가져온다.
 - `lib/`은 `runtime/`과 `content/`를 가져오지 않는다. 실행 틀의 약속 타입(`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
-- 실행 틀의 상태 코드(놀이 상태, 프레임 고리, 조작 읽기, 고정 간격)와 시뮬레이션 모듈(`lib/math`, `lib/physics`, `lib/character`, `lib/camera`, `lib/tv/tvShape.ts`)은 DOM과 three.js를 쓰지 않는다.
+- 실행 틀의 상태 코드(놀이 상태, 프레임 고리, 조작 읽기, 고정 간격)와 시뮬레이션 모듈(`lib/math`, `lib/physics`, `lib/rapier`, `lib/character`, `lib/camera`, `lib/tv/tvShape.ts`)은 DOM과 three.js를 쓰지 않는다.
 - three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, `graphics/` 폴더, `*Graphics.ts` 파일에서만 가져온다. 콘텐츠 안에서 상태(`objects/`)·모양(`shapes/`) 코드는 GPU와 DOM에 의존하지 않는다.
 - 렌더러에 게임 상태를 두지 않는다. 프레임마다 카메라·빛(`FrameView`)만 받고, 나머지는 콘텐츠 층(`RenderLayer`)이 제 상태로 그린다.
 - 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고(three.js 패키지에서는 `lil-gui`만), `main.ts`와 배치 앱만 편집기를 가져온다. 배치 앱(`layout/`, 개발 전용)은 `lib/`, 편집기, 콘텐츠의 등록부 파일(`…/objects.ts`)만 가져오고 아무도 배치 앱을 가져오지 않는다 (결정 L7, [tools/layoutApp.md](tools/layoutApp.md)).

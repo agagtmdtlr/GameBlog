@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
  *   (`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
  * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
  *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다. 배치 앱(`layout/main.ts`)도 편집기를 가져온다.
+ * - 물리 엔진 Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다 (`docs/rules.md` "컨셉"의 런타임 라이브러리 예외).
  * - 배치 앱(`layout/`, 개발 전용)은 `lib/`, 편집기, 콘텐츠의 등록부 파일(`.../objects.ts`)만 가져오고 (결정 L7), 아무도 배치 앱을 가져오지 않는다.
  */
 const SOURCES = import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true });
@@ -60,7 +61,7 @@ describe('계층 규칙', () => {
   });
 
   it('실행 틀의 상태 코드와 시뮬레이션 모듈은 DOM과 three.js를 쓰지 않는다', () => {
-    const STATE_MODULES = ['./lib/math/', './lib/physics/', './lib/character/', './lib/camera/', './lib/tv/tvShape.ts'];
+    const STATE_MODULES = ['./lib/math/', './lib/physics/', './lib/rapier/', './lib/character/', './lib/camera/', './lib/tv/tvShape.ts'];
     const stateFiles = files.filter(
       ([f]) =>
         ['./runtime/session.ts', './runtime/loop.ts', './runtime/controls/walkFly.ts'].includes(f) ||
@@ -79,6 +80,14 @@ describe('계층 규칙', () => {
     for (const [file, source] of files) {
       for (const spec of imports(source).filter((s) => s === 'three' || s.startsWith('three/'))) {
         expect(THREE_ALLOWED(file, spec), `${file} → ${spec}`).toBe(true);
+      }
+    }
+  });
+
+  it('Rapier는 lib/rapier/에서만 가져온다', () => {
+    for (const [file, source] of files) {
+      for (const spec of imports(source).filter((s) => s.startsWith('@dimforge/'))) {
+        expect(file.startsWith('./lib/rapier/'), `${file} → ${spec}`).toBe(true);
       }
     }
   });

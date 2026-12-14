@@ -30,6 +30,7 @@
 | 디퍼드 렌더링 시험 | `lib/shading/deferred/`, `DeferredRenderer`, G버퍼 채널 배치, `deferrable`, `?deferred` | [lib/deferred.md](lib/deferred.md) |
 | 멈춘 메시 묶기 | `lib/shading/batching/`, `StaticBatcher`, `BatchPlanner`, 그리기 호출 줄이기, `PBR_BAKED_LOCAL`, `?batch=off` | [lib/batching.md](lib/batching.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid` | [lib/culling.md](lib/culling.md) |
+| 물리 엔진 Rapier | `lib/rapier/`, `@dimforge/rapier3d`(WASM), `PhysicsWorld`, 고정 간격·보간, `ctx.own`으로 풀기 | [lib/rapier.md](lib/rapier.md) |
 | 천 시뮬레이션 | `lib/cloth/`, 성긴 격자 위치 기반 동역학, 메시 천 묶기, 바람 `gust`·`flutter`, 메인 커튼·Sponza 천 | [lib/cloth.md](lib/cloth.md) |
 | 프로파일러 | `lib/profiler/`, FPS 표시, `?profile`, 사이트 버전·`version.json`, CPU·GPU 시간, 메모리, 그리기 호출·정점·폴리곤 | [lib/profiler.md](lib/profiler.md) |
 | 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳, `spawnLayout` | [lib/sceneObjects.md](lib/sceneObjects.md) |
@@ -57,6 +58,7 @@
 | 구체 들판 | `content/spheres/`, `?content=holo`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
 | Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라 | [content/sponza.md](content/sponza.md) |
 | 초원의 기차 | `content/train/`, `?content=train`, 고정 카메라, 상자 기차, 언덕 지형 | [content/train.md](content/train.md) |
+| 상자 쌓기 | `content/box-stack/`, `?content=box-stack`, Rapier 시험, 공 던지기·다시 쌓기, 인스턴싱 | [content/boxStack.md](content/boxStack.md) |
 | 거인의 손 | `content/giant-hand/`, 큐브 배치, 원화 구도, 고정 카메라, 원화 픽셀 좌표 | [content/giantHand.md](content/giantHand.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 되살리기 | [content/removed.md](content/removed.md) |
 

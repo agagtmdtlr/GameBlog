@@ -19,7 +19,11 @@ export default defineConfig({
   // 사이트 버전과 version.json (docs/lib/profiler.md "버전")
   plugins: [assetStore(), tuningEditor(), storageNamespace(), buildVersion()],
   build: { target: 'es2022' },
+  // Rapier(WASM)는 미리 굽지 않는다. 구우면 JS 접착 코드와 .wasm이 따로 불려 어긋난다 (docs/lib/rapier.md "함정").
+  optimizeDeps: { exclude: ['@dimforge/rapier3d'] },
   test: {
+    // Rapier(WASM)의 JS와 .wasm을 모두 Vitest가 불러오게 한다. 나누면 JS 접착 코드가 두 벌 생겨 WASM과 어긋난다 (docs/lib/rapier.md "함정").
+    server: { deps: { inline: [/@dimforge\/rapier3d/] } },
     // 테스트 프로젝트 (docs/overview.md의 "테스트"): 콘텐츠 폴더마다 하나,
     // 함께 쓰는 코드(`shared`: runtime, lib, tools), 병합 대기열 도구(`gitflow`: tools/git), 계층 규칙(`layers`), 저장소 전체 검사(`repo`: git에 리소스 파일 없음, 남은 초안 없음, 문서 색인).
     // `npm test`는 전부, `npm run test:only <이름>`은 그 프로젝트와 `layers`, `repo`만 돌린다.

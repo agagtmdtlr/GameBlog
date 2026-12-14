@@ -1,0 +1,20 @@
+{
+  "stack": {
+    "boxSize": 1,
+    "pyramidLevels": 6,
+    "towerHeight": 10,
+    "towerOffset": 6
+  },
+  "look": {
+    "boxA": [0.93, 0.62, 0.36],
+    "boxB": [0.86, 0.45, 0.38],
+    "boxC": [0.95, 0.8, 0.5],
+    "ball": [0.3, 0.42, 0.62],
+    "ground": [0.62, 0.78, 0.5]
+  },
+  "environment": {
+    "sky": [0.66, 0.82, 0.9],
+    "sunDirection": [0.45, 0.8, 0.4],
+    "fovDegrees": 60
+  }
+}
