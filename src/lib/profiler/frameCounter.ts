@@ -1,7 +1,8 @@
 import { storageKey } from '../storage/namespace';
+import { FrameGraph } from './frameGraph';
 import { FrameMeter, formatFrameStats, type FrameStats } from './meter';
 import { Profiler, formatProfileLines, type ProfileStats } from './profiler';
-import { compareVersion, currentVersion, describeVersion, fetchDeployedVersion, formatVersionLine, formatVersionTag, type VersionCheck } from './version';
+import { compareVersion, currentVersion, describeVersion, fetchDeployedVersion, formatVersionLine, formatVersionTag, versionName, type BuildVersion, type VersionCheck } from './version';
 
 /** 이 페이지의 공용 프로파일러. 실행 틀이 프레임마다 시간을 넣고, 프레임 표시가 간격마다 꺼낸다. */
 export const profiler = new Profiler();
@@ -73,9 +74,12 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
   text.setAttribute('aria-hidden', 'true');
   text.textContent = '-- FPS';
   label.append(text);
+  // 최근 프레임 간격 막대 그래프 (튄 프레임은 빨강, docs/lib/profiler.md "튄 프레임")
+  const graph = detailed ? new FrameGraph(label) : null;
   const toggles = detailed ? createSectionToggles(label) : null;
   host.append(label);
   const version = currentVersion();
+  if (detailed) createTraceButton(label, version);
   if (version) console.info(`GameBlog ${describeVersion(version)}`);
   let versionCheck: VersionCheck = { state: 'checking' };
   if (version && !version.dev) {
@@ -86,6 +90,7 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
   const meter = new FrameMeter();
   const loop = (now: number) => {
     const stats = meter.tick(now);
+    graph?.draw((out) => profiler.recentIntervals(out), profiler.hitchThresholdMs);
     if (stats) {
       latest = stats;
       latestStats = profiler.collect(stats);
@@ -98,6 +103,44 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+}
+
+/** 트레이스 파일 이름: `gameblog-trace-2026.12.14-21-0829.json` (버전과 저장한 시각) */
+export function traceFileName(version: BuildVersion | null, at: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const name = version ? versionName(version) : 'unknown';
+  return `gameblog-trace-${name}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}.json`;
+}
+
+/**
+ * 자세한 표시 밑에 `save trace` 단추를 둔다. 누르면 남겨 둔 최근 프레임(약 17초)을 크롬 트레이스 JSON 파일로 내려받는다
+ * (docs/lib/profiler.md "튄 프레임": Perfetto에서 열거나 대화에 올려 함께 본다). 튄 직후에 누르면 그 프레임이 든다.
+ */
+function createTraceButton(parent: HTMLElement, version: BuildVersion | null): void {
+  const row = document.createElement('div');
+  row.className = 'frame-counter-toggles';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'save trace';
+  button.addEventListener('click', () => {
+    const at = new Date();
+    const trace = profiler.exportTrace({
+      version: version ? describeVersion(version) : 'unknown',
+      savedAt: at.toISOString(),
+      userAgent: navigator.userAgent,
+      screen: `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}`,
+    });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(trace)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = traceFileName(version, at);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  });
+  row.append(button);
+  parent.append(row);
 }
 
 /**

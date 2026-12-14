@@ -1,4 +1,5 @@
 import { DrawCounter, type DrawTotals } from './drawCounter';
+import { FrameTrace, formatHitchLines, type HitchReport } from './frameTrace';
 import { GpuSampler, type GpuSample, type SyncContext } from './gpuSampler';
 import { GlWaitMeter } from './glWait';
 import { GpuTimer, type GpuTimerState, type TimerQueryContext } from './gpuTimer';
@@ -66,6 +67,8 @@ interface SectionWindows {
   frameTotal: number;
   frameGl: number;
   frameWait: number;
+  /** 튄 프레임 기록(`FrameTrace`)의 구간 번호 (-1이면 기록하지 않음) */
+  readonly index: number;
 }
 
 /** 한 간격(`FRAME_WINDOW_SECONDS`)의 측정 결과. 잴 수 없는 값은 `null`이다. */
@@ -93,6 +96,8 @@ export interface ProfileStats {
   readonly renderer: RendererStats | null;
   /** 콘텐츠가 `note`로 적은 줄 (이름, 내용). 자세히 재기를 켰을 때만 든다 */
   readonly notes?: readonly (readonly [string, string])[];
+  /** 최근 10초 프레임 간격 분포와 튄 프레임·원인 (자세히 재기를 켰을 때만, docs/lib/profiler.md "튄 프레임") */
+  readonly hitches?: HitchReport | null;
 }
 
 /**
@@ -129,6 +134,7 @@ export class Profiler {
   private pressure: CpuPressure | null = null;
   private readonly notes = new Map<string, string>();
   private stopPressure: (() => void) | null = null;
+  private readonly trace = new FrameTrace();
 
   constructor(
     private readonly clock: () => number = () => performance.now(),
@@ -222,9 +228,11 @@ export class Profiler {
       run();
     } finally {
       this.openSections--;
-      section.frameTotal += this.clock() - start;
+      const dur = this.clock() - start;
+      section.frameTotal += dur;
       section.frameGl += this.waits.glMs - gl;
       section.frameWait += this.waits.waitMs - wait;
+      this.trace.addSection(section.index, start, dur);
     }
     return true;
   }
@@ -234,7 +242,7 @@ export class Profiler {
     if (!this.detailed || this.openSections > 0) return undefined;
     let section = this.sections.get(name);
     if (!section) {
-      section = { total: new WorkWindow(), gl: new WorkWindow(), wait: new WorkWindow(), frameTotal: 0, frameGl: 0, frameWait: 0 };
+      section = { total: new WorkWindow(), gl: new WorkWindow(), wait: new WorkWindow(), frameTotal: 0, frameGl: 0, frameWait: 0, index: this.trace.sectionIndex(name) };
       this.sections.set(name, section);
     }
     return section;
@@ -260,6 +268,7 @@ export class Profiler {
     const now = this.clock();
     this.frameStart = now;
     this.windowStart ??= now;
+    if (this.detailed) this.trace.startFrame(now);
     this.draws.reset();
     this.waits.reset();
     this.gpuStart = null;
@@ -289,6 +298,7 @@ export class Profiler {
     const stall = this.gpuSampler?.takeStall() ?? 0;
     const end = this.clock();
     this.cpu.add(end - this.frameStart - stall);
+    if (this.detailed) this.trace.endFrame(end - this.frameStart - stall, this.waits.waitMs, stall);
     const renderer = this.renderer;
     if (this.detailed && renderer) {
       // 갱신은 프레임 처음부터 beginGpu까지, 보내기는 beginGpu부터 endGpu까지 (그리기가 없었으면 모두 갱신). 각자 그 사이 대기를 뺀다.
@@ -365,7 +375,26 @@ export class Profiler {
       jsHeap: this.detailed ? this.readHeap() : null,
       renderer: rendererStats,
       notes: this.detailed ? [...this.notes] : [],
+      hitches: this.detailed ? this.trace.report(now) : null,
     };
+  }
+
+  /** 최근 프레임 간격을 `out`에 오래된 차례로 채운다 (`FrameTrace.recentIntervals`, 자세히 재기를 켰을 때만 찬다) */
+  recentIntervals(out: Float64Array): number {
+    return this.trace.recentIntervals(out);
+  }
+
+  /** 튄 프레임 문턱 (ms, 실시간 그래프의 빨간 막대). 자세히 재기를 켜고 첫 모음 전에는 무한대 */
+  get hitchThresholdMs(): number {
+    return this.trace.hitchThresholdMs;
+  }
+
+  /**
+   * 남겨 둔 최근 프레임(약 17초)을 크롬 트레이스 JSON으로 낸다 (Perfetto에서 연다, docs/lib/profiler.md "튄 프레임").
+   * 자세히 재기를 켜지 않았으면 프레임이 비어 있다. `meta`는 버전 따위를 적는다.
+   */
+  exportTrace(meta: Record<string, string> = {}): { traceEvents: object[]; metadata: Record<string, string> } {
+    return this.trace.toTraceEvents(meta);
   }
 
   private gpuState(): GpuState {
@@ -427,5 +456,5 @@ export function formatProfileLines(stats: ProfileStats): string[] {
   const sectionLines = (stats.sections ?? []).map(
     (s) => `  ${s.name.padEnd(8)} ${work(s.total)}  gl ${s.gl.averageMs.toFixed(1)}  wait ${s.wait.averageMs.toFixed(1)}${s.on ? '' : '  off'}`,
   );
-  return [`CPU  ${cpuParts.join('  ')}`, ...waitLine, ...sectionLines, `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
+  return [`CPU  ${cpuParts.join('  ')}`, ...waitLine, ...sectionLines, ...formatHitchLines(stats.hitches), `GPU  ${gpu}`, `MEM  ${mem}`, `DRAW ${draw}`, `GEOM ${geomParts.join('  ')}`, ...notes];
 }

@@ -11,6 +11,17 @@ export {
   type RendererStats,
 } from './profiler';
 export { DrawCounter, primitivesOf, type DrawTotals } from './drawCounter';
+export {
+  FrameTrace,
+  FRAME_BUDGET_MS,
+  HITCH_WINDOW_MS,
+  formatHitchLines,
+  groupHitches,
+  type Hitch,
+  type HitchCause,
+  type HitchGroup,
+  type HitchReport,
+} from './frameTrace';
 export { GpuTimer, type GpuTimerState } from './gpuTimer';
 export { GlWaitMeter, WAIT_THRESHOLD_MS } from './glWait';
 export { GpuSampler, SAMPLE_INTERVAL_MS, type GpuSample } from './gpuSampler';
