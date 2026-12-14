@@ -32,8 +32,11 @@ export const TITLE_CARD_LOOK = {
    * 기준선 바로 아래에 붙여 둘이 한 덩이로 보이게 한다 (2026-12-14 사용자 요청: 부제가 너무 아래로 치우쳐 배치 균형이 안 맞음)
    */
   subtitleGap: 0.12,
-  /** 제목 덩이 세로 자리를 정할 때 부제 줄이 차지한다고 보는 몫 (부제 글자 크기에 대한 몫). 태엽 로봇이 끝 글자 g를 가리게 맞춘 자리라 바꾸지 않는다 */
-  subtitleRoom: 0.76,
+  /**
+   * 제목 덩이 세로 자리를 정할 때 제목 아래에 비워 두는 몫 (부제 글자 크기에 대한 몫, 부제가 없어도 비운다).
+   * 처음 부제 줄 몫이고, 메인 페이지 태엽 로봇이 끝 글자 g를 가리게 맞춘 제목 자리라 바꾸지 않는다
+   */
+  belowRoom: 0.76,
   /** 기본 색: 바랜 겨자색 제목, 흰 부제 */
   titleColor: '#f4d25a',
   subtitleColor: '#fff8ec',
@@ -95,8 +98,9 @@ export function drawTitleCard(canvas: HTMLCanvasElement, style: TitleCardStyle):
   const ascent = metrics.actualBoundingBoxAscent || size * 0.72;
   const descent = metrics.actualBoundingBoxDescent || size * 0.05;
   const subtitleSize = size * look.subtitleSize;
-  // 제목 기준선은 처음(레트로 전) 자리 그대로다: 제목 글자 덩이와 부제 몫을 세로 가운데에 놓은 자리. 태엽 로봇이 이 자리에 맞춰 끝 글자를 가린다
-  const block = ascent + descent + (style.subtitle ? subtitleSize * look.subtitleRoom : 0);
+  // 제목 기준선은 처음(레트로 전) 자리 그대로다: 제목 글자 덩이와 그 아래 몫(`belowRoom`)을 세로 가운데에 놓은 자리.
+  // 부제가 없어도 같은 자리다 (2026-12-14 메인 페이지 부제를 뺐다). 태엽 로봇이 이 자리에 맞춰 끝 글자를 가린다
+  const block = ascent + descent + subtitleSize * look.belowRoom;
   const baseline = (canvas.height - block) / 2 + ascent;
 
   // 가로 가운데는 글자 폭(앞뒤 여백 포함)이 아니라 실제 잉크 끝(첫 글자 왼쪽 끝 ~ 끝 글자 오른쪽 끝)으로 맞춘다
