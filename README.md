@@ -1,4 +1,4 @@
-# GameBlog
+# SlopBlog
 
 <!-- README에는 씬·콘텐츠의 모습이나 놀이 묘사를 넣지 않는다. 구조·실행 방법 같은 기술 사실만 둔다 (docs/rules.md "문서"). -->
 

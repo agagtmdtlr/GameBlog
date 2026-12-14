@@ -1,4 +1,4 @@
-# GameBlog
+# SlopBlog
 
 <!-- Keep scene/content appearance and gameplay descriptions out of the README; technical facts only (docs/rules.md "문서"). -->
 
