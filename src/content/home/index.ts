@@ -4,11 +4,19 @@ import type { ContentDefinition } from '../../runtime/content';
 import { createCredits } from './credits';
 import { showHandheld } from './handheldPage';
 
+/** 주소의 `?webgpu`(값이 없거나 `0`·`off`·`false`가 아닌 값)면 WebGPU 렌더러로 그린다 (단계 8c-2). 기본은 WebGL (단계 8e에서 바뀐다) */
+export function homeBackend(search: string = typeof location === 'undefined' ? '' : location.search): 'webgl' | 'webgpu' {
+  const params = new URLSearchParams(search);
+  if (!params.has('webgpu')) return 'webgl';
+  const value = params.get('webgpu')?.toLowerCase() ?? '';
+  return value !== '0' && value !== 'off' && value !== 'false' ? 'webgpu' : 'webgl';
+}
+
 /**
  * 메인 페이지: 진입 콘텐츠 (docs/content/home.md "흐름", 결정 R5). 주소에 `?content=`가 없으면 연다.
  * 다른 콘텐츠와 같은 실행 틀에서 돌고, 다른 점은 길잡이 모듈 "링크 지도"(`lib/linkMap`)와 콘텐츠 틀(`lib/contentFrame/overlay.ts`)을 쓰는 것이다.
  *
- * - 그리기: 층 대신 게임기 장면을 실행 틀의 렌더러(`graphics.webgl`)로 직접 그린다 (`draw`). 움직인 것이 없으면 그리지 않는다.
+ * - 그리기: 층 대신 게임기 장면을 실행 틀의 렌더러(`graphics.webgl`, 주소에 `?webgpu`면 `graphics.webgpu`)로 직접 그린다 (`draw`). 움직인 것이 없으면 그리지 않는다.
  *   WebGL2를 쓸 수 없어도 열고(`optional`), 그때는 액정 그림만 평면으로 보인다.
  * - 놀이 상태: 시작 화면 없이 바로 `playing`. 콘텐츠 틀이 덮으면 `paused`로 두고 그리기·영상·입력을 멈춘다. 틀이 닫히면 이어 간다.
  *   탭을 가렸다 돌아오면 실행 틀이 멈춘 것을 다시 이어 간다 (덮여 있지 않을 때).
@@ -16,7 +24,7 @@ import { showHandheld } from './handheldPage';
  */
 export const homeContent: ContentDefinition = {
   id: HOME_CONTENT_ID,
-  graphics: { antialias: false, powerPreference: 'default', optional: true },
+  graphics: { antialias: false, powerPreference: 'default', optional: true, backend: homeBackend() },
   create(ctx) {
     const root = document.getElementById('home') as HTMLElement;
     document.documentElement.classList.add('is-home');
@@ -26,7 +34,7 @@ export const homeContent: ContentDefinition = {
       root.hidden = true;
       document.documentElement.classList.remove('is-home');
     });
-    const handheld = ctx.own(showHandheld(root, ctx.graphics.webgl));
+    const handheld = ctx.own(showHandheld(root, ctx.graphics.webgpu ?? ctx.graphics.webgl));
     root.append(...createCredits().nodes);
 
     let covered = false;

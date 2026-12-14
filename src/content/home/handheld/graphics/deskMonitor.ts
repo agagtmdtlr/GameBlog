@@ -15,12 +15,14 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   Vector3,
+  RenderTarget,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import type { WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr } from './pbr';
+import { homeNodeShaders, pbr, pbrBackend } from './pbr';
 import { writeSrgbToTarget } from '../../../../lib/shading/post';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
@@ -94,7 +96,7 @@ const SHAPE = {
 
 /** 모니터 화면에 그릴 것: 이 장면을 이 카메라로 `target`에 그린다 (`render`) */
 export interface MonitorScreen {
-  readonly target: WebGLRenderTarget;
+  readonly target: WebGLRenderTarget | RenderTarget;
   /** 화면 내용 장면. 카메라는 x −0.5~0.5, y −0.375~0.375(4:3)를 본다 */
   readonly scene: Scene;
   readonly camera: OrthographicCamera;
@@ -124,7 +126,7 @@ export interface DeskMonitor {
   /** 영상·캔버스 미리 보기의 새 장면을 읽어 다시 그린다 */
   frameChanged(): void;
   /** 화면 내용을 렌더 타깃에 다시 그린다. 메인 장면을 그리기 전에 부른다. 바꾸는 중이라 다음 프레임도 그려야 하면 true */
-  render(renderer: WebGLRenderer, seconds: number): boolean;
+  render(renderer: WebGLRenderer | WebGPURenderer, seconds: number): boolean;
 }
 
 const roomLight = {
@@ -186,7 +188,7 @@ export function createDeskMonitor(): DeskMonitor {
       model.traverse((child) => {
         if (!(child instanceof Mesh)) return;
         if (child.name === 'crt_screen') {
-          flipV(child);
+          if (pbrBackend() !== 'webgpu') flipV(child);
           child.material = glass;
           screenMesh = child;
         } else {
@@ -242,10 +244,12 @@ export function createDeskMonitor(): DeskMonitor {
       if (!dirty && !switching) return false;
       dirty = switching;
       screen.setTime(seconds);
-      const previous = renderer.getRenderTarget();
-      renderer.setRenderTarget(screen.target);
-      renderer.render(screen.scene, screen.camera);
-      renderer.setRenderTarget(previous);
+      // 두 렌더러의 `setRenderTarget` 타입이 달라 한쪽으로 맞춘다 (런타임엔 렌더러가 자기 타깃을 안다)
+      const gl = renderer as WebGLRenderer;
+      const previous = gl.getRenderTarget();
+      gl.setRenderTarget(screen.target as WebGLRenderTarget);
+      gl.render(screen.scene, screen.camera);
+      gl.setRenderTarget(previous);
       return switching;
     },
   };
@@ -328,7 +332,13 @@ interface Screen extends MonitorScreen {
 
 function createScreen(): Screen {
   const [width, height] = MONITOR.targetSize;
-  const target = new WebGLRenderTarget(width, height, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  // WebGPU 길(단계 8c-2)은 코어 `RenderTarget`에 그린다 (읽을 때 v=0이 위 행이라 화면 메시 uv를 뒤집지 않는다, `flipV`)
+  const target =
+    pbrBackend() === 'webgpu'
+      ? new RenderTarget(width, height, { depthBuffer: false })
+      : new WebGLRenderTarget(width, height, { depthBuffer: false });
+  target.texture.minFilter = LinearFilter;
+  target.texture.magFilter = LinearFilter;
   const scene = new Scene();
   const aspect = height / width;
   const camera = new OrthographicCamera(-0.5, 0.5, aspect / 2, -aspect / 2, -1, 1);
@@ -382,15 +392,13 @@ function createScreen(): Screen {
   };
   paint();
 
-  const material = new ShaderMaterial({
-    ...CRT_SHADER,
-    uniforms: {
-      uMap: { value: texture },
-      uSize: { value: [width, height] },
-      uTime: { value: 0 },
-      uSwitch: { value: 1 },
-    },
-  });
+  const uniforms = {
+    uMap: { value: texture },
+    uSize: { value: [width, height] },
+    uTime: { value: 0 },
+    uSwitch: { value: 1 },
+  };
+  const material = pbrBackend() === 'webgpu' ? homeNodeShaders().crt.createCrtNodeMaterial(uniforms) : new ShaderMaterial({ ...CRT_SHADER, uniforms });
   scene.add(new Mesh(new PlaneGeometry(1, aspect), material));
   return {
     target,
@@ -409,10 +417,10 @@ function createScreen(): Screen {
     },
     playButtonShown: () => playButton && current !== null,
     setSwitch(t) {
-      material.uniforms.uSwitch.value = t;
+      uniforms.uSwitch.value = t;
     },
     setTime(seconds) {
-      material.uniforms.uTime.value = seconds % 1000;
+      uniforms.uTime.value = seconds % 1000;
     },
   };
 }

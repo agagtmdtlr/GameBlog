@@ -201,13 +201,6 @@ kbd {
   height: 100%;
 }
 
-/* 메인 씬 WebGPU 실험(`?webgpu`, content/home/handheld/graphics/webgpuMirror.ts): WebGL 캔버스 위에 겹치고, 누르기는 아래 캔버스가 받는다 */
-.handheld-canvas-webgpu {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
 /* 누를 수 있는 소품 위 말풍선 안내 (content/home/handheld/hoverHint.ts, 2026-12-13): 크림색 종이에 자두색 손글씨, 꼬리가 포인터를 가리킨다.
    자리는 코드가 transform으로 옮긴다. 누르기를 막지 않는다. */
 .home-hint {
