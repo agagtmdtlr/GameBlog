@@ -53,11 +53,13 @@ describe('미닫이 창', () => {
   });
 
   it('창짝 둘은 다른 홈에 끼워져 닫으면 가운데서 겹치고, 유리는 벽 구멍 안에 있다', () => {
-    const [front, back] = windowSashes();
+    // [움직이는 오른쪽(뒤) 짝: 바깥 홈, 고정된 앞 짝: 안쪽 홈]
+    const [moving, fixed] = windowSashes();
     const h = WINDOW.sash.depth / 2;
-    expect(front.x + h).toBeLessThan(back.x - h);
+    expect(moving.x + h).toBeLessThan(fixed.x - h);
+    expect(moving.y[0]).toBeGreaterThan(fixed.y[0]);
     const frameX = [WINDOW.wallX - WINDOW.frame.depth[1], WINDOW.wallX - WINDOW.frame.depth[0]];
-    for (const s of [front, back]) {
+    for (const s of [moving, fixed]) {
       expect(s.x - h).toBeGreaterThan(frameX[0]);
       expect(s.x + h).toBeLessThan(frameX[1]);
       const g = sashGlass(s);
@@ -67,32 +69,45 @@ describe('미닫이 창', () => {
       expect(g.z[1]).toBeLessThan(WINDOW.z[1]);
       expect(g.y[1] - g.y[0]).toBeGreaterThan(4);
     }
-    // 닫으면 가운데서 겹친 선대 너비만큼 겹친다
-    const [closedFront, closedBack] = windowSashes(0);
-    expect(closedFront.y[1] - closedBack.y[0]).toBeCloseTo(WINDOW.sash.meeting);
-    expect(back).toEqual(closedBack);
+    // 처음엔 닫혀 있고, 닫으면 가운데서 겹친 선대 너비만큼 겹친다
+    expect(WINDOW.sash.open).toBe(0);
+    const [closedMoving, closedFixed] = windowSashes(0);
+    expect(closedFixed.y[1] - closedMoving.y[0]).toBeCloseTo(WINDOW.sash.meeting);
+    expect(fixed).toEqual(closedFixed);
+    expect(windowSashes(1)[1]).toEqual(closedFixed);
   });
 
-  it('열어 둔 창: 앞 짝이 뒤 짝 뒤로 밀려 창틀 안에 있고, 창 앞쪽이 트여 바람이 커튼 앞 자락에 든다', () => {
-    const [front, back] = windowSashes();
-    const [closedFront] = windowSashes(0);
-    expect(front.y[1] - front.y[0]).toBeCloseTo(closedFront.y[1] - closedFront.y[0]);
-    expect(front.y[0]).toBeGreaterThan(closedFront.y[0] + 4);
-    expect(front.y[1]).toBeLessThanOrEqual(WINDOW.y[1] - WINDOW.frame.base + 1e-6);
-    expect(front.y[0]).toBeGreaterThanOrEqual(back.y[0] - 1e-6);
-    // 트인 자리: 창 앞쪽, 커튼 앞 자락 뒤
+  it('끝까지 연 창: 오른쪽 짝이 앞 짝 뒤로 밀려 창틀 안에 있고, 창 뒤쪽이 트여 바람이 커튼 뒤 자락에 든다', () => {
+    const before = windowOpenAmount();
+    setWindowOpenAmount(1);
+    const [moving, fixed] = windowSashes();
+    const [closedMoving] = windowSashes(0);
+    expect(moving.y[1] - moving.y[0]).toBeCloseTo(closedMoving.y[1] - closedMoving.y[0]);
+    expect(moving.y[1]).toBeLessThan(closedMoving.y[1] - 4);
+    expect(moving.y[0]).toBeGreaterThanOrEqual(WINDOW.y[0] + WINDOW.frame.base - 1e-6);
+    expect(moving.y[1]).toBeLessThanOrEqual(fixed.y[1] + 1e-6);
+    // 트인 자리: 창 뒤쪽, 커튼 뒤 자락 앞
     const open = windowOpening();
     expect(open.y[1] - open.y[0]).toBeGreaterThan(4);
-    expect(open.y[1]).toBeLessThanOrEqual(back.y[0] + 1e-6);
-    const panel = WINDOW.curtain.panels[0];
-    expect(panel.y[0]).toBeLessThan(open.y[0]);
-    expect(panel.y[1]).toBeGreaterThan(open.y[0] + 3);
-    // 트인 자리 앞의 바람이 닫힌 유리 앞보다 세다
+    expect(open.y[0]).toBeGreaterThanOrEqual(fixed.y[1] - 1e-6);
+    const panel = WINDOW.curtain.panels[1];
+    expect(panel.y[0]).toBeLessThan(open.y[1]);
+    expect(panel.y[1]).toBeGreaterThan(open.y[1]);
+    // 트인 자리 앞의 바람이 닫힌 유리 앞보다 세다 (펄럭임이 자리마다 들쭉날쭉해 여러 때의 평균으로 본다)
     const out: [number, number, number] = [0, 0, 0];
-    windAt((open.y[0] + open.y[1]) / 2, 8, 3, 1, 1, out);
-    const atOpening = out[0];
-    windAt(back.y[1] - 1, 8, 3, 1, 1, out);
-    expect(atOpening).toBeGreaterThan(out[0] * 2);
+    const average = (y: number) => {
+      let sum = 0;
+      for (let t = 0; t < 30; t += 0.25) {
+        windAt(y, 8, t, 1, 1, out);
+        sum += Math.abs(out[0]);
+      }
+      return sum;
+    };
+    try {
+      expect(average((open.y[0] + open.y[1]) / 2)).toBeGreaterThan(average(fixed.y[0] + 1) * 2);
+    } finally {
+      setWindowOpenAmount(before);
+    }
   });
 
   it('창은 벽 안팎을 넘지 않고 커튼 봉 아래, 커튼 걸린 자리 안쪽에 있다', () => {
@@ -112,7 +127,7 @@ describe('창빛 가림 그림 (GPU)', () => {
     const layer = shadowTriangles(null, null);
     expect(layer.count).toBeGreaterThan(0);
     expect(layer.count % 3).toBe(0);
-    // 커튼 뒤에는 움직이는 앞 짝 막대 테만 곱해 칠한다 (검게)
+    // 커튼 뒤에는 움직이는 오른쪽 짝 막대 테만 곱해 칠한다 (검게)
     expect(layer.count - layer.curtain).toBe(SASH_VERTICES);
     for (let i = layer.curtain; i < layer.count; i++) expect(layer.shades[i]).toBe(0);
     for (let i = 0; i < layer.curtain; i++) {
@@ -173,31 +188,32 @@ describe('끌어 여닫는 창', () => {
     expect(state.open).toBeGreaterThan(0);
   });
 
-  it('창을 여닫으면 앞 짝·트인 자리·창짝 그늘이 따라가고, 다 닫으면 바람이 거의 들지 않는다', () => {
+  it('창을 여닫으면 오른쪽 짝·트인 자리·창짝 그늘이 따라가고, 다 닫으면 바람이 들지 않는다', () => {
     const before = windowOpenAmount();
     expect(before).toBe(WINDOW.sash.open);
     setWindowOpenAmount(-1);
     expect(windowOpenAmount()).toBe(0);
     expect(sashSlide()).toBeCloseTo(0, 6);
-    // 닫힌 창은 트인 자리가 없다
+    // 닫힌 창은 트인 자리가 없고 바람도 없다
     const open = windowOpening();
     expect(open.y[1]).toBeLessThanOrEqual(open.y[0]);
     const out: [number, number, number] = [0, 0, 0];
-    windAt(-7, 8, 3, 1, 1, out);
-    const closedWind = Math.abs(out[0]);
-    // 앞 짝 막대 그늘은 닫힌 자리에 있다
+    windAt(0, 8, 3, 1, 1, out);
+    expect(out[0]).toBe(0);
+    // 움직이는 짝 막대 그늘은 닫힌 자리에 있다
     const closedSash = shadowTriangles(null, null).positions.slice();
     setWindowOpenAmount(1);
+    expect(sashSlide()).toBeLessThan(-4);
     expect(sashSlide()).toBeCloseTo(windowSashes(1)[0].y[0] - windowSashes(0)[0].y[0], 6);
-    windAt(-7, 8, 3, 1, 1, out);
-    expect(Math.abs(out[0])).toBeGreaterThan(closedWind * 5);
+    windAt(0, 8, 3, 1, 1, out);
+    expect(out[0]).toBeGreaterThan(0);
     const layer = shadowTriangles(null, null);
-    // 그늘 층 x(클립)는 창 면 y를 따른다: 열면 앞 짝 막대가 뒤로 (클립 +x) 옮겨 간다
-    expect(layer.positions[(layer.count - 1) * 2]).toBeGreaterThan(closedSash[(layer.count - 1) * 2]);
+    // 그늘 층 x(클립)는 창 면 y를 따른다: 열면 오른쪽 짝 막대가 앞으로 (클립 -x) 옮겨 간다
+    expect(layer.positions[(layer.count - 1) * 2]).toBeLessThan(closedSash[(layer.count - 1) * 2]);
     setWindowOpenAmount(before);
   });
 
-  it('움직이는 앞 짝 모양은 닫힌 자리에 지어 두고 창틀 칠 메시에서 뺀다', () => {
+  it('움직이는 오른쪽 짝 모양은 닫힌 자리에 지어 두고 창틀 칠 메시에서 뺀다', () => {
     const shapes = windowGeometries();
     shapes.sashPaint.computeBoundingBox();
     const [closed] = windowSashes(0);

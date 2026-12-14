@@ -588,7 +588,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   };
 
   /**
-   * 창 끌기 (2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다): 누른 순간 앞 짝이 닫힘·끝까지 열림일 때의 자리를 화면에 옮겨
+   * 창 끌기 (2026-12-14 사용자 요청: 마우스로 끌어 창문을 열고 닫는다): 누른 순간 움직이는 짝이 닫힘·끝까지 열림일 때의 자리를 화면에 옮겨
    * 그 사이를 미는 방향(`ax`·`ay`, px)으로 삼는다. 포인터가 그 방향으로 간 몫만큼 열린 몫이 바뀐다 (카메라가 어디서 보든 손을 따라간다).
    */
   type WindowDrag = { open: number; ax: number; ay: number; length2: number; moved: boolean };
