@@ -3,8 +3,12 @@
  * (`tools/version/version.mjs`), 배포 사이트에서는 같이 낸 `version.json`을 캐시 없이 다시 받아 더 새 배포가 나왔는지 본다.
  */
 
-/** 빌드 하나의 버전. `build`는 main 커밋 수(늘기만 한다), `pr`은 들어간 가장 최근 PR 번호, `time`은 커밋 시각(ISO) */
+/**
+ * 빌드 하나의 버전. `name`은 날짜 버전명 `2026.12.14-3`(서울 날짜와 그날 몇 번째 main 커밋인지),
+ * `build`는 main 커밋 수(늘기만 한다, 배포끼리 앞뒤를 견줄 때), `pr`은 들어간 가장 최근 PR 번호, `time`은 커밋 시각(ISO)
+ */
 export interface BuildVersion {
+  name: string | null;
   build: number | null;
   pr: number | null;
   commit: string;
@@ -38,6 +42,7 @@ export function parseVersion(value: unknown): BuildVersion | null {
   const v = data as Record<string, unknown>;
   if (typeof v.commit !== 'string' || !v.commit) return null;
   return {
+    name: typeof v.name === 'string' && v.name ? v.name : null,
     build: isCount(v.build) ? v.build : null,
     pr: isCount(v.pr) ? v.pr : null,
     commit: v.commit,
@@ -51,26 +56,27 @@ export function currentVersion(): BuildVersion | null {
   return parseVersion(import.meta.env.VITE_GAMEBLOG_VERSION);
 }
 
-/** 사람이 따라갈 버전 이름: `v312`. 번호가 없으면 커밋 */
+/** 사람이 따라갈 버전명: `2026.12.14-3`. 없으면 `v번호`, 그것도 없으면 커밋 */
 export function versionName(version: BuildVersion): string {
-  return version.build !== null ? `v${version.build}` : version.commit;
+  return version.name ?? (version.build !== null ? `v${version.build}` : version.commit);
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** 커밋 시각을 이 브라우저의 시간대로 `12-14 14:21`처럼 적는다 */
+/** 커밋 시각을 이 브라우저의 시간대로 `14:21`처럼 적는다 (날짜는 버전명에 있다) */
 export function formatVersionTime(iso: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** 버전 한 줄의 몸: `v312  #101  a0e8a26  12-14 14:21` (개발 서버는 끝에 `dev`) */
+/** 버전 한 줄의 몸: `2026.12.14-3  #101  a0e8a26  14:21` (개발 서버는 끝에 `dev`) */
 export function describeVersion(version: BuildVersion): string {
-  const parts = [versionName(version)];
+  const name = versionName(version);
+  const parts = [name];
   if (version.pr !== null) parts.push(`#${version.pr}`);
-  if (version.build !== null) parts.push(version.commit);
+  if (name !== version.commit) parts.push(version.commit);
   const time = formatVersionTime(version.time);
   if (time) parts.push(time);
   if (version.dev) parts.push('dev');
@@ -89,7 +95,7 @@ export function formatVersionLine(version: BuildVersion | null, check: VersionCh
   return `VER  ${describeVersion(version)}${tail}`;
 }
 
-/** 기본 표시(FPS 줄 끝)의 짧은 버전: `v463`, 더 새 배포가 있으면 `v463  new v464: reload`, 개발 서버는 `v463 dev`. 버전이 없으면 빈 글 */
+/** 기본 표시(FPS 줄 끝)의 버전명: `2026.12.14-3`, 더 새 배포가 있으면 `2026.12.14-3  new 2026.12.14-4: reload`, 개발 서버는 끝에 ` dev`. 버전이 없으면 빈 글 */
 export function formatVersionTag(version: BuildVersion | null, check: VersionCheck): string {
   if (!version) return '';
   const name = versionName(version);
