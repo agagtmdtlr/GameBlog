@@ -1026,6 +1026,24 @@ describe('책상 밑 바닥 선풍기', () => {
       expect(wy).toBeLessThan(DESK.back - 0.6);
     }
   });
+
+  it('켜면 날개가 정한 빠르기로 올라가고, 끄면 더 천천히 멎어 0이 된다', async () => {
+    const { FAN, fanSpeedStep } = await import('./graphics/deskFan');
+    const run = (speed: number, on: boolean, seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 30) speed = fanSpeedStep(speed, on, 1 / 30);
+      return speed;
+    };
+    // 켤 때: 반 초면 절반을 넘고 4초면 다 오른다. 넘지 않는다
+    expect(run(0, true, 0.5)).toBeGreaterThan(FAN.spin / 2);
+    expect(run(0, true, 4)).toBeCloseTo(FAN.spin, 2);
+    expect(run(0, true, 10)).toBeLessThanOrEqual(FAN.spin);
+    // 끌 때: 켤 때보다 느리게 줄고, 몇 초 안에 정확히 0으로 멎는다
+    expect(run(FAN.spin, false, 0.5)).toBeGreaterThan(FAN.spin - run(0, true, 0.5));
+    expect(run(FAN.spin, false, 8)).toBe(0);
+    expect(fanSpeedStep(0, false, 1 / 30)).toBe(0);
+    // 시간이 안 지나면 그대로다 (한 프레임에 여러 번 불려도 같다)
+    expect(fanSpeedStep(0.7, true, 0)).toBeCloseTo(0.7, 10);
+  });
 });
 
 describe('책상 위 스마트폰', () => {

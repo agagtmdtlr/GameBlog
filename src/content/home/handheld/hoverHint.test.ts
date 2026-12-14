@@ -38,6 +38,17 @@ describe('hintFor', () => {
     expect(sameTarget({ kind: 'mouse', button: true }, { kind: 'mouse', button: false })).toBe(false);
   });
 
+  it('의자는 끌어서 돌린다고 알린다', () => {
+    expect(hintFor({ kind: 'chair' }, false).text).toContain('drag');
+  });
+
+  it('선풍기 글은 켜졌는지를 따른다', () => {
+    const fan: HintTarget = { kind: 'fan' };
+    expect(hintFor(fan, false, true).text).toContain('off');
+    expect(hintFor(fan, false, false).text).toContain('on');
+    expect(hintFor(fan, false).text).toContain('off');
+  });
+
   it('글은 영어 소문자다', () => {
     const all: HintTarget[] = [
       ...CONTROLS.map((control): HintTarget => ({ kind: 'handheld', control })),
@@ -45,7 +56,9 @@ describe('hintFor', () => {
       { kind: 'key' },
       { kind: 'mouse', button: true },
       { kind: 'mouse', button: false },
+      { kind: 'fan' },
       { kind: 'robot' },
+      { kind: 'chair' },
       { kind: 'speaker' },
     ];
     for (const target of all)

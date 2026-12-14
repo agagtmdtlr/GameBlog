@@ -13,7 +13,9 @@ export type HintTarget =
   | { readonly kind: 'key' }
   | { readonly kind: 'mouse'; readonly button: boolean }
   | { readonly kind: 'speaker' }
-  | { readonly kind: 'robot' };
+  | { readonly kind: 'robot' }
+  | { readonly kind: 'fan' }
+  | { readonly kind: 'chair' };
 
 export interface Hint {
   /** 큰 줄: 누르면 일어나는 일 */
@@ -36,13 +38,18 @@ const BUTTON_HINTS: Record<Exclude<HandheldControl, 'screen'>, Hint> = {
 
 const BROWSE = 'drag sideways to browse';
 
-/** 고른 것에 맞는 안내. `musicOn`은 스피커·라디오 글을 켜기·끄기로 나눈다 */
-export function hintFor(target: HintTarget, musicOn: boolean): Hint {
+/** 고른 것에 맞는 안내. `musicOn`은 스피커·라디오 글을, `fanOn`은 선풍기 글을 켜기·끄기로 나눈다 */
+export function hintFor(target: HintTarget, musicOn: boolean, fanOn = true): Hint {
   switch (target.kind) {
     case 'speaker':
       return musicOn ? { text: 'click to stop the music' } : { text: 'click to play some lofi' };
+    case 'fan':
+      return fanOn ? { text: 'click to turn the fan off' } : { text: 'click to turn the fan on' };
     case 'robot':
       return { text: 'click to wake the robot' };
+    // 의자는 끌어서 돌린다 (2026-12-14, `chairSwivel.ts`)
+    case 'chair':
+      return { text: 'drag to spin the chair' };
     // 키보드·마우스 버튼은 눌리는 모양만 있고 하는 일은 없다. 마우스는 잡아 끌면 책상 위에서 조금 움직인다 (2026-12-14)
     case 'key':
       return { text: 'click to press a key' };
@@ -104,6 +111,8 @@ export interface HoverHint {
   tap(target: HintTarget, x: number, y: number): void;
   /** 음악이 켜졌는지: 스피커·라디오 글이 따라 바뀐다 */
   setMusic(on: boolean): void;
+  /** 선풍기가 켜졌는지: 선풍기 글이 따라 바뀐다 */
+  setFan(on: boolean): void;
   /** 바로 숨긴다 (누르기·밀기 시작, 틀이 덮음, 포인터가 떠남) */
   hide(): void;
   dispose(): void;
@@ -236,12 +245,13 @@ export function createHoverHint(container: HTMLElement): HoverHint {
 
   let shownText = '';
   let musicOn = false;
+  let fanOn = true;
   let size = { width: 0, height: 0 };
   let last = { x: 0, y: 0 };
 
   /** 글을 넣고 크기를 잰다 (글이 바뀔 때만) */
   const write = (target: HintTarget) => {
-    const hint = hintFor(target, musicOn);
+    const hint = hintFor(target, musicOn, fanOn);
     const key = `${hint.text}\n${hint.sub ?? ''}`;
     if (key === shownText) return;
     shownText = key;
@@ -284,6 +294,14 @@ export function createHoverHint(container: HTMLElement): HoverHint {
       musicOn = on;
       const shown = timing.shown;
       if (shown?.kind === 'speaker') {
+        write(shown);
+        place();
+      }
+    },
+    setFan(on) {
+      fanOn = on;
+      const shown = timing.shown;
+      if (shown?.kind === 'fan') {
         write(shown);
         place();
       }
