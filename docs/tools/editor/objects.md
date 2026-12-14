@@ -23,7 +23,7 @@
 
 ## 픽셀 고르기
 
-`lib/editable/graphics/pixelPicker.ts`의 `PixelPicker` (렌더러 하나에 하나). 메인 페이지는 책상 장면 뿌리(`deskScene.root`)를, 배치 앱은 등록부 장면 뿌리를 그린다. 대상은 `deskScene.pickTargets`(소품마다 그 무리, 책상)다.
+`lib/editable/graphics/pixelPicker.ts`의 `PixelPicker` (렌더러 하나에 하나). 메인 페이지는 책상 장면 뿌리(`deskScene.root`)를, 배치 앱은 등록부 장면 뿌리를 그린다. 대상은 `deskScene.pickTargets`(소품마다 그 무리, 책상)다. WebGPU 렌더러면 같은 계획(`planPickPass`)으로 광선을 쏘는 `graphics/rayPicker.ts`의 `RayPicker`를 쓴다 (한 픽셀을 동기로 읽을 수 없어서. 인터페이스는 같다).
 
 - **번호:** 대상 차례 + 1을 RGB 8비트 셋(24비트, `encodePickCode`)으로 낸다. 메시는 가장 가까운 대상 뿌리 조상의 번호를 받는다 (소품의 외곽선 껍데기도 그 소품). 번호 0(검정, 알파 1)은 대상이 아닌 불투명 메시로, 뒤를 가리기만 한다.
 - **그리기:** `planPickPass`가 그릴 메시와 숨길 것을 정하고, 메시 재질을 잠깐 번호 재질(색공간 변환·톤 매핑 없는 `ShaderMaterial`, 인스턴싱·스키닝·모프 조각 포함, 원래 재질의 면)로 바꿔 1×1 렌더 타깃에 그린다. 투영 행렬 앞에 고르기 창(`pickWindow`)을 곱해 누른 픽셀이 타깃 전체가 되므로 그 둘레 밖 물체는 컬링된다. 대상이 아닌 반투명 메시와 선·점·스프라이트(먼지)는 숨긴다. `userData.pickable = false`인 것(머그 김 같은 효과 판)은 대상 안에 있어도 숨겨 뒤의 것을 고른다. 다 그리면 재질·보이기·렌더 타깃·지우기 색·`autoClear`·그림자 맵 갱신을 되돌린다.
