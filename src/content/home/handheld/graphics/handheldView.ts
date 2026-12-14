@@ -58,6 +58,8 @@ export interface HandheldViewOptions {
   onChairTurn(delta: number, dt: number): void;
   /** 책상 밑 선풍기를 켜거나 껐을 때 (바람 소리, `../../fanWind.ts`) */
   onFan(on: boolean): void;
+  /** 창이 열린 몫이 바뀐 프레임마다 (0 닫힘 ~ 1 끝까지, 창밖 소리, `../../outsideAmbience.ts`) */
+  onWindowOpen(open: number): void;
 }
 
 export interface HandheldView {
@@ -119,6 +121,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   const monitor = deskScene.prop('monitor');
   // 끌어 여닫는 미닫이 창 (2026-12-14 사용자 요청, `deskWindow.ts`)
   const deskWindow = deskScene.room.window;
+  /** 소리 쪽에 마지막으로 알린 창 열린 몫 */
+  let windowHeard = deskWindow.open;
   // 옆 모니터 (2026-12-11 사용자 요청: 왼쪽 옆에 하나 더). 배치 파일의 `monitor2`이고, 없으면 한 대만 그린다.
   const sideObject = deskScene.deskObjects.find((o) => o.id === 'monitor2' && o.instance.kind === 'monitor');
   const sideMonitor = sideObject?.instance.kind === 'monitor' ? sideObject.instance.prop : null;
@@ -218,6 +222,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (mouse.update(dt)) moving = true;
       for (const each of speakers) if (each.update(dt)) moving = true;
       if (deskWindow.update(dt)) moving = true;
+      if (deskWindow.open !== windowHeard) {
+        windowHeard = deskWindow.open;
+        options.onWindowOpen(windowHeard);
+      }
       if (chair && stepSwivel(chairTurn, dt)) {
         chair.swivel.rotation.z = chairTurn.x;
         moving = true;
