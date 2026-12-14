@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PBR_OCCLUSION_VIEWS } from '../../lib/shading';
-import { Vector3 } from 'three';
+import { Matrix4, OrthographicCamera, Vector3, WebGLCoordinateSystem, WebGPUCoordinateSystem } from 'three';
 import type { Vec3 } from '../../lib/math/math';
 import { inView, sponzaClothKind } from './graphics/sponzaCloth';
-import { clothEnabled, skyDirections } from './graphics/sponzaLayer';
+import { clothEnabled, skyDirections, textureMatrix } from './graphics/sponzaLayer';
 import { SPONZA_TUNING } from './tuning';
 
 describe('Sponza', () => {
@@ -40,5 +40,24 @@ describe('Sponza 천', () => {
     expect(inView(camera, new Vector3(-5, 0, 0), 1)).toBe(false);
     expect(inView(camera, new Vector3(-0.5, 0, 0), 1)).toBe(true);
     expect(inView(camera, new Vector3(30, 0, 0), 1, 18)).toBe(false);
+  });
+});
+
+describe('Sponza 깊이 그림 행렬', () => {
+  it('두 좌표계 모두 해 쪽 카메라 앞 중심을 그림 가운데, 깊이 0~1 안으로 옮긴다', () => {
+    for (const system of [WebGLCoordinateSystem, WebGPUCoordinateSystem]) {
+      const camera = new OrthographicCamera(-10, 10, 10, -10, 5, 35);
+      camera.coordinateSystem = system;
+      camera.position.set(0, 20, 0);
+      camera.up.set(0, 0, 1);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld(true);
+      camera.updateProjectionMatrix();
+      const p = new Vector3(0, 0, 0).applyMatrix4(textureMatrix(camera, new Matrix4()));
+      expect(p.x).toBeCloseTo(0.5, 6);
+      expect(p.y).toBeCloseTo(0.5, 6);
+      expect(p.z).toBeGreaterThan(0);
+      expect(p.z).toBeLessThan(1);
+    }
   });
 });

@@ -1,5 +1,6 @@
 import {
   Box3,
+  type CoordinateSystem,
   DepthTexture,
   DoubleSide,
   Group,
@@ -7,24 +8,23 @@ import {
   LinearFilter,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   NoColorSpace,
   OrthographicCamera,
-  RedFormat,
   Sphere,
-  UnsignedByteType,
   Vector3,
-  WebGLRenderTarget,
+  WebGLCoordinateSystem,
+  WebGPUCoordinateSystem,
   type Material,
   type MeshStandardMaterial,
   type Texture,
-  type WebGLRenderer,
 } from 'three';
+import { MeshBasicNodeMaterial, RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { CameraView, FrameView } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { assetUrl } from '../../../lib/assets/assetUrl';
-import { createPbrMaterial, PBR_OCCLUSION_VIEWS } from '../../../lib/shading';
+import { PBR_OCCLUSION_VIEWS } from '../../../lib/shading';
+import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import { SPONZA_TUNING, TUNED } from '../tuning';
 import { SPONZA_CLOTH, SponzaCloth, sponzaClothKind } from './sponzaCloth';
 
@@ -43,16 +43,14 @@ const OCCLUSION_TILE = 512;
 const OCCLUSION_GRID = 4;
 
 /**
- * 깊이 텍스처 하나를 단 렌더 타깃. 비교 함수를 달아 셰이더가 하드웨어 비교 샘플(sampler2DShadow)로 읽는다.
- * 색은 쓰지 않지만(깊이 재질 `colorWrite: false`) three.js `WebGLRenderer`는 색 첨부 없는 타깃을 만들지 못한다
- * (`count: 0`은 WebGPURenderer 전용, r187). 그래서 색 버퍼를 픽셀당 1바이트(R8)로 줄여 둔다: 기본 RGBA8의 1/4.
+ * 깊이 텍스처 하나만 단 렌더 타깃 (색 첨부 없음, `count: 0`). 비교 함수를 달아 셰이더가 하드웨어 비교 샘플로 읽는다.
  */
-function depthTarget(width: number, height: number): WebGLRenderTarget {
+function depthTarget(width: number, height: number): RenderTarget {
   const depth = new DepthTexture(width, height);
   depth.compareFunction = LessEqualCompare;
   depth.minFilter = LinearFilter;
   depth.magFilter = LinearFilter;
-  return new WebGLRenderTarget(width, height, { depthTexture: depth, depthBuffer: true, format: RedFormat, type: UnsignedByteType });
+  return new RenderTarget(width, height, { depthTexture: depth, depthBuffer: true, count: 0 });
 }
 
 /**
@@ -80,8 +78,10 @@ export function skyDirections(): Vector3[] {
 /**
  * 방향 `direction`에서 `bounds` 전체를 내려다보는 직교 카메라. 깊이는 구 둘레만 덮어 정밀도를 아낀다.
  */
-function orthoFrom(direction: Vector3, bounds: Sphere, camera = new OrthographicCamera()): OrthographicCamera {
+function orthoFrom(direction: Vector3, bounds: Sphere, system: CoordinateSystem, camera = new OrthographicCamera()): OrthographicCamera {
   const r = bounds.radius;
+  // 렌더러가 그릴 때 쓰는 좌표계(WebGPU는 깊이 0~1, WebGL2 대체는 -1~1)로 투영을 만들어야 깊이 그림 자리와 맞는다.
+  camera.coordinateSystem = system;
   camera.left = -r;
   camera.right = r;
   camera.top = r;
@@ -98,13 +98,28 @@ function orthoFrom(direction: Vector3, bounds: Sphere, camera = new Orthographic
   return camera;
 }
 
-/** 월드 자리를 깊이 그림 자리(xyz 0~1)로 옮기는 행렬. `tile`이 있으면 그 칸 안으로 줄인다. */
-function textureMatrix(camera: OrthographicCamera, out: Matrix4, tile?: { col: number; row: number; grid: number }): Matrix4 {
+/**
+ * 월드 자리를 깊이 그림 자리(xyz 0~1)로 옮기는 행렬. `tile`이 있으면 그 칸 안으로 줄인다.
+ * 두 백엔드(WebGPU와 WebGL2 대체) 모두 깊이 그림 행이 위부터라 y를 뒤집는다. 깊이는 WebGPU 좌표계(0~1)면 그대로,
+ * WebGL 좌표계(-1~1)면 0~1로 줄인다.
+ */
+export function textureMatrix(
+  camera: OrthographicCamera,
+  out: Matrix4,
+  tile?: { col: number; row: number; grid: number },
+): Matrix4 {
   const g = tile?.grid ?? 1;
   const col = tile?.col ?? 0;
   const row = tile?.row ?? 0;
-  const bias = new Matrix4().set(0.5 / g, 0, 0, (0.5 + col) / g, 0, 0.5 / g, 0, (0.5 + row) / g, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  const gpu = camera.coordinateSystem === WebGPUCoordinateSystem;
+  const [zScale, zOffset] = gpu ? [1, 0] : [0.5, 0.5];
+  const bias = new Matrix4().set(0.5 / g, 0, 0, (0.5 + col) / g, 0, -0.5 / g, 0, (0.5 + row) / g, 0, 0, zScale, zOffset, 0, 0, 0, 1);
   return out.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+}
+
+/** 렌더러가 그릴 때 카메라에 씌우는 좌표계 (WebGPU 백엔드면 WebGPU, WebGL2 대체면 WebGL) */
+function coordinateSystemOf(renderer: WebGPURenderer): CoordinateSystem {
+  return renderer.coordinateSystem === WebGPUCoordinateSystem ? WebGPUCoordinateSystem : WebGLCoordinateSystem;
 }
 
 interface SponzaMesh {
@@ -134,7 +149,7 @@ export class SponzaLayer implements RenderLayer {
   private readonly shadowMatrix = new Matrix4();
   private readonly directions = skyDirections();
   private readonly occlusionMatrices = Array.from({ length: PBR_OCCLUSION_VIEWS }, () => new Matrix4());
-  private readonly depthOpaque = new MeshBasicMaterial({ colorWrite: false, side: DoubleSide });
+  private readonly depthOpaque = new MeshBasicNodeMaterial({ colorWrite: false, side: DoubleSide });
   private readonly textures = new Set<Texture>();
   private loaded = false;
   private occlusionDrawn = false;
@@ -190,7 +205,7 @@ export class SponzaLayer implements RenderLayer {
       this.textures.add(texture);
     }
     const u = this.uniforms;
-    const material = createPbrMaterial({
+    const material = createPbrNodeMaterial({
       baseColor: [source.color.r, source.color.g, source.color.b],
       metallic: source.metalness,
       roughness: source.roughness,
@@ -224,7 +239,7 @@ export class SponzaLayer implements RenderLayer {
     // 잎·천처럼 알파로 자르는 재질은 그림자에서도 잘라야 구멍으로 빛이 든다.
     const depth =
       source.alphaTest > 0 && source.map
-        ? new MeshBasicMaterial({ colorWrite: false, side: DoubleSide, map: source.map, alphaTest: source.alphaTest })
+        ? new MeshBasicNodeMaterial({ colorWrite: false, side: DoubleSide, map: source.map, alphaTest: source.alphaTest })
         : this.depthOpaque;
     source.dispose();
     mesh.material = material;
@@ -249,10 +264,10 @@ export class SponzaLayer implements RenderLayer {
     u.groundColor.value.set(...e.groundColor).multiplyScalar(e.ambientIntensity);
   }
 
-  prepare(renderer: WebGLRenderer): void {
+  prepare(renderer: WebGPURenderer): void {
     if (!this.loaded) return;
     if (!this.occlusionDrawn) {
-      const anisotropy = renderer.capabilities.getMaxAnisotropy();
+      const anisotropy = renderer.getMaxAnisotropy();
       for (const texture of this.textures) {
         texture.anisotropy = anisotropy;
         texture.needsUpdate = true;
@@ -281,8 +296,8 @@ export class SponzaLayer implements RenderLayer {
     }
   }
 
-  private drawShadow(renderer: WebGLRenderer, sun: Vector3): void {
-    orthoFrom(sun, this.bounds, this.shadowCamera);
+  private drawShadow(renderer: WebGPURenderer, sun: Vector3): void {
+    orthoFrom(sun, this.bounds, coordinateSystemOf(renderer), this.shadowCamera);
     textureMatrix(this.shadowCamera, this.shadowMatrix);
     this.withDepthMaterials(() => {
       renderer.setRenderTarget(this.shadowTarget);
@@ -292,18 +307,22 @@ export class SponzaLayer implements RenderLayer {
     this.stats.shadowRenders++;
   }
 
-  private drawOcclusion(renderer: WebGLRenderer): void {
+  private drawOcclusion(renderer: WebGPURenderer): void {
     const target = this.occlusionTarget;
     const camera = new OrthographicCamera();
+    const system = coordinateSystemOf(renderer);
     target.scissorTest = false;
     target.viewport.set(0, 0, target.width, target.height);
     renderer.setRenderTarget(target);
     renderer.clear();
+    // WebGPU는 그리기 시작 때 지우면 가위와 상관없이 타깃 전체를 지운다. 칸마다 그릴 때는 지우지 않는다.
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
     this.withDepthMaterials(() => {
       this.directions.forEach((direction, i) => {
         const col = i % OCCLUSION_GRID;
         const row = Math.floor(i / OCCLUSION_GRID);
-        orthoFrom(direction, this.bounds, camera);
+        orthoFrom(direction, this.bounds, system, camera);
         textureMatrix(camera, this.occlusionMatrices[i], { col, row, grid: OCCLUSION_GRID });
         target.viewport.set(col * OCCLUSION_TILE, row * OCCLUSION_TILE, OCCLUSION_TILE, OCCLUSION_TILE);
         target.scissor.copy(target.viewport);
@@ -312,6 +331,7 @@ export class SponzaLayer implements RenderLayer {
         renderer.render(this.object, camera);
       });
     });
+    renderer.autoClear = autoClear;
     target.scissorTest = false;
     target.viewport.set(0, 0, target.width, target.height);
     this.uniforms.occlusionViews.value = this.directions.length;

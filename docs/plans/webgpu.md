@@ -4,7 +4,7 @@
 
 - **기준:** main `e0c4ab4` (2026-12-14), three.js 0.187.0
 - **규칙:** [rules.md](../rules.md)의 "three.js", "공용 셰이더"
-- **상태:** 단계 1·2·3a·3b·4 끝남 (4는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 다음은 단계 5.
+- **상태:** 단계 1·2·3a·3b·4·5 끝남 (4·5는 로컬 화면 확인 남음). 결정 W1~W4 정함 (2026-12-14, W2는 고침). 다음은 단계 6 (3c는 단계 8 전).
 - **함께 볼 문서:** [engine/rendering.md](../engine/rendering.md), [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md), [content/home/webgpu.md](../content/home/webgpu.md)
 
 ## 요청 (2026-12-14)
@@ -55,7 +55,7 @@ Sponza·배치 앱(`layout/`)은 공용 PBR과 제 그림자 타깃을 쓴다.
    - **3b (끝남):** PBR (`createPbrNodeMaterial`): 직사광·반구·환경 맵 읽기·보풀·비침·화면 빛·그림자·하늘 가림·빛 가림 그림·바탕·노멀·금속성 거칠기 그림·반투명. Sponza가 쓰는 것 모두.
    - **3c:** 표면 무늬·해진 느낌, 환경 맵 만들기(`environment.ts`), 만들 때 비어 있는 공유 텍스처, 재질 프리셋·`pbrLookSlot`, 메시 묶기. 메인 페이지(단계 8) 전에 한다.
 4. **첫 콘텐츠 (끝남):** 상자 쌓기, 기차, 거인의 손 (공용 툰만 쓴다). `graphics: { backend: 'webgpu' }`와 `createToonNodeMaterial`. 클라우드에서 WebGL2 대체 길의 실제 페이지를 옮기기 전(main)과 비교했다: 1픽셀 모서리 선의 안티에일리어싱 말고는 같다.
-5. **Sponza** (3b 뒤, 그림자 타깃을 TSL로, W4).
+5. **Sponza** (끝남: 노드 PBR·색 첨부 없는 깊이 타깃·좌표계별 그림자 행렬, W4).
 6. **후처리:** `ScreenPassChain`과 모듈 11개를 `RenderPipeline` 노드로. 모듈 성질(`needsDepth` 등)과 `post.chain` 튜닝은 그대로 둔다. 디퍼드 시험(`?deferred`)은 옮길지 지울지 이때 정한다.
 7. **구체 들판, 초원** (콘텐츠 셰이더 약 20개).
 8. **메인 페이지와 배치 앱:** 메인 페이지(직접 그리기 길 `ContentInstance.draw`) 전체. 편집기 픽셀 고르기(`lib/editable/graphics/pixelPicker.ts`, GLSL 재질과 동기 `readRenderTargetPixels`)도 이때 TSL·비동기로 옮긴다 (쓰는 곳이 메인 페이지와 배치 앱뿐이다). `?webgpu` 거울 실험(`webgpuMirror.ts`)은 지운다.
