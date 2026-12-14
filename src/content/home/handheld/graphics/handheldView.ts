@@ -17,6 +17,7 @@ import { createTitleMask } from './titleMask';
 import { createTitleCardImage } from './titleCardImage';
 import { createWebcamFeed } from './webcamFeed';
 import { createLofiLoop } from './lofiLoop';
+import { slideToScreen } from './deskMouse';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { scaledSize } from '../../../../lib/shading/post';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
@@ -81,7 +82,7 @@ export interface HandheldView {
 
 /** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
 const SWIPE_THRESHOLD = 24;
-/** 마우스 버튼을 누른 채 이만큼(px) 넘게 움직이면 누르기를 풀고 마우스를 끈다 (몸체를 잡으면 바로 끈다) */
+/** 마우스 버튼을 누른 채 이만큼(px) 넘게 움직이면 누른 채로 마우스를 끈다 (클릭 앤 드래그). 몸체를 잡으면 바로 끈다 */
 const MOUSE_DRAG_THRESHOLD = 8;
 /**
  * 카메라가 볼 수 있는 가장 먼 거리. 책상과 방은 60 안이지만 창밖 풍경(`outsideView.ts`)의 먼 건물과 뒤 하늘 판(`deskRoom.ts`의 `sky`,
@@ -253,9 +254,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     profiler.time('webcam', () => {
       if (feed?.update(renderer, scene, now / 1000)) sideMonitor?.feedChanged();
     });
-    // 로파이 반복 그림: 장이 바뀔 때만 옆 모니터 화면을 다시 그린다. 움직임 줄이기면 첫 장에 멈춘다.
+    // 로파이 반복 그림: 장이 바뀌거나 포인터·머그가 움직였을 때만 옆 모니터 화면을 다시 그린다. 움직임 줄이기면 첫 장에 멈추고 머그는 바로 내려앉는다.
+    // 머그가 떨어지는 중이면 다음 프레임도 그린다 (docs/content/home/crtMonitor.md "포인터와 머그")
     profiler.time('lofi', () => {
-      if (!reduceMotion && lofi?.update(now / 1000)) sideMonitor?.frameChanged();
+      if (lofi?.update(now / 1000, reduceMotion)) sideMonitor?.frameChanged();
+      if (lofi?.busy) moving = true;
     });
     // CRT 모니터 화면: 내용이 바뀌었을 때만 렌더 타깃에 다시 그린다 (`deskMonitor.ts`).
     profiler.time('monitor', () => {
@@ -611,7 +614,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
   let down: { id: number; target: Target; x: number; y: number; drag: WindowDrag | null } | null = null;
   /**
    * 책상 마우스 끌기 (2026-12-14 사용자 요청: 마우스를 잡고 끌면 일정 범위 안에서 움직인다, docs/content/home/mouse.md "끌어 옮기기").
-   * 몸체를 잡으면 바로, 버튼을 누른 채 `MOUSE_DRAG_THRESHOLD`를 넘게 움직이면 누르기를 풀고 끈다. 끄는 동안의 포인터 자리(화면 px)를 둔다
+   * 몸체를 잡으면 바로, 버튼을 누른 채 `MOUSE_DRAG_THRESHOLD`를 넘게 움직이면 누른 채로 끈다 (모니터 속 클릭 앤 드래그). 끄는 동안의 포인터 자리(화면 px)를 둔다
    */
   let mouseDrag: { clientX: number; clientY: number; moving: boolean } | null = null;
   const dragMouse = () => {
@@ -619,7 +622,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     camera.updateMatrixWorld();
     toPointer(mouseDrag.clientX, mouseDrag.clientY);
     raycaster.setFromCamera(pointer, camera);
-    if (mouse.drag(raycaster.ray)) invalidate();
+    if (!mouse.drag(raycaster.ray)) return;
+    // 왼쪽 모니터 속 포인터가 책상 마우스를 따라간다 (2026-12-14 사용자 요청)
+    lofi?.point(...slideToScreen(mouse.slide.x, mouse.slide.y));
+    invalidate();
   };
   /** 의자를 끄는 중: 누를 때의 목표 각과, 잡은 곳이 1 라디안 돌 때 화면에서 가로로 움직이는 거리(px) */
   let chairDrag: { start: number; pixelsPerRadian: number } | null = null;
@@ -644,8 +650,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
     if (down?.target.kind === 'chair' || down?.target.kind === 'window') renderer.domElement.style.cursor = '';
     chairDrag = null;
     if (down?.target.kind === 'key') options.onDeskClick('key', false);
-    // 끌기로 넘어간 버튼은 이미 뗐다
-    if (down?.target.kind === 'mouse' && down.target.button && !mouseDrag?.moving) options.onDeskClick('mouse', false);
+    // 버튼은 끄는 동안에도 눌려 있다 (클릭 앤 드래그): 뗄 때 소리를 내고, 모니터 속 머그를 집고 있었으면 놓는다
+    if (down?.target.kind === 'mouse' && down.target.button) {
+      options.onDeskClick('mouse', false);
+      lofi?.press(false);
+    }
     if (mouseDrag) {
       mouse.drop();
       mouseDrag = null;
@@ -698,6 +707,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       if (target.button) {
         options.onDeskClick('mouse', true);
         mouse.hold(target.mesh, true);
+        // 모니터 속 포인터가 머그 위면 집는다
+        lofi?.press(true);
       }
       mouse.grab(lastHit);
       mouseDrag = { clientX: event.clientX, clientY: event.clientY, moving: !target.button };
@@ -778,9 +789,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGLRender
       const far = Math.hypot(event.clientX - down.x, event.clientY - down.y) >= MOUSE_DRAG_THRESHOLD;
       if (!mouseDrag.moving) {
         if (!far) return;
-        // 버튼을 누른 채 움직였다: 누르기를 풀고 끌기로 넘어간다
-        mouse.hold(down.target.mesh, false);
-        options.onDeskClick('mouse', false);
+        // 버튼을 누른 채 움직였다: 누른 채로 끈다 (클릭 앤 드래그, 모니터 속 머그를 옮긴다)
         mouseDrag.moving = true;
         renderer.domElement.style.cursor = 'grabbing';
       }
