@@ -21,8 +21,8 @@ export const TITLE_CARD_LOOK = {
   width: 2048,
   height: 720,
   /** 제목이 캔버스 너비에서 차지하는 몫, 글자 사이 (글자 크기에 대한 몫, 음수면 좁힘) */
-  fill: 0.84,
-  tracking: 0.035,
+  fill: 0.94,
+  tracking: -0.02,
   /** 부제 글자 크기 (제목 글자 크기에 대한 몫), 가로 자리 (캔버스 너비 몫), 제목 아래 끝에서 겹치는 몫, 기울기 (라디안) */
   subtitleSize: 0.34,
   subtitleX: 0.42,
@@ -106,14 +106,30 @@ export function drawTitleCard(canvas: HTMLCanvasElement, style: TitleCardStyle):
   const baseline = (canvas.height - block) / 2 + lift + outline + ascent;
 
   // 글자마다 자리와 기울기: 줄을 포물선 아치로 휘고, 글자는 아치의 접선을 따라 돈다
-  const left = (canvas.width - totalWidth - depth.x) / 2;
-  const glyphs: { ch: string; x: number; y: number; angle: number; half: number }[] = [];
-  let x = left;
+  // 가로 가운데는 글자 폭(앞뒤 여백 포함)이 아니라 실제 잉크 끝(첫 글자 왼쪽 끝 ~ 끝 글자 오른쪽 끝, 테두리·입체 그림자 포함)으로 맞춘다
+  // (2026-12-14 사용자 요청: 제목이 왼쪽으로 치우쳐 보임)
+  const placed: { ch: string; x: number; w: number }[] = [];
+  let inkLeft = Infinity;
+  let inkRight = -Infinity;
+  let x = 0;
   for (const ch of text) {
-    const w = g.measureText(ch).width;
-    const t = (x + w / 2 - left) / Math.max(1, totalWidth) * 2 - 1;
-    glyphs.push({ ch, x: x + w / 2, y: baseline - lift * (1 - t * t), angle: Math.atan((4 * lift * t) / Math.max(1, totalWidth)), half: w / 2 });
-    x += w + look.tracking * size;
+    const m = g.measureText(ch);
+    placed.push({ ch, x, w: m.width });
+    if (ch.trim()) {
+      inkLeft = Math.min(inkLeft, x - (m.actualBoundingBoxLeft ?? 0));
+      inkRight = Math.max(inkRight, x + (m.actualBoundingBoxRight ?? m.width));
+    }
+    x += m.width + look.tracking * size;
+  }
+  if (!Number.isFinite(inkLeft)) {
+    inkLeft = 0;
+    inkRight = totalWidth;
+  }
+  const left = canvas.width / 2 - (inkLeft + inkRight + depth.x) / 2;
+  const glyphs: { ch: string; x: number; y: number; angle: number; half: number }[] = [];
+  for (const p of placed) {
+    const t = (p.x + p.w / 2) / Math.max(1, totalWidth) * 2 - 1;
+    glyphs.push({ ch: p.ch, x: left + p.x + p.w / 2, y: baseline - lift * (1 - t * t), angle: Math.atan((4 * lift * t) / Math.max(1, totalWidth)), half: p.w / 2 });
   }
   const each = (paint: (ch: string, half: number) => void, dx = 0, dy = 0) => {
     for (const q of glyphs) {
