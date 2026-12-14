@@ -2,7 +2,7 @@
 
 모든 화면 왼쪽 위의 프레임 수·사이트 버전 표시와, 같은 공용 모듈이 재는 CPU 시간·GPU 시간·메모리·그리기 호출과 그 정점·폴리곤 수를 다룬다. 인스턴싱 호출은 인스턴스 수를 곱해 센다 (2026-12-11 사용자 요청). 측정은 이 모듈 하나가 하고 다른 곳은 그 값을 읽는다.
 
-- **기준:** main `dd1a283` (2026-12-14), 구간 시간(`profiler.time`)·`gl`·구간 단추, 이 변경에서 커튼·창밖을 네 구간으로 나눔
+- **기준:** main `4f095d7` (2026-12-14), 구간 시간·단추, 이 변경에서 튄 프레임(`HITCH`·`save trace`)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(화면 글의 예외), "구조"
 - **병목 찾기:** 이 값으로 느린 까닭을 찾아 고치는 절차와 2026-12-14 메인 페이지 모바일 사례는 [profiler/bottlenecks.md](profiler/bottlenecks.md)
 
@@ -62,6 +62,7 @@ GEOM vtx 3.6M  tri 1.2M
 | `gpuTimer.ts` | `GpuTimer`: 시간 쿼리를 프레임마다 열고 닫는다. 기다리는 쿼리는 넷까지. 상태 `measuring`·`unsupported`·`lost`(되찾으면 확장을 다시 켬) |
 | `drawCounter.ts` | `DrawCounter`: 컨텍스트의 그리기 함수와 `WEBGL_multi_draw`를 감싸 프레임마다 호출·인스턴스·정점·도형을 센다 (`DrawTotals`). `primitivesOf` |
 | `glWait.ts` | `GlWaitMeter`: 컨텍스트와 그 프로토타입의 WebGL 함수를 모두 감싸 문턱(`WAIT_THRESHOLD_MS` 0.5 ms)을 넘은 호출 시간(`waitMs`)과 모든 호출 시간(`glMs`)을 더한다. `suspend`로 일부러 기다리는 측정은 뺀다 |
+| `frameTrace.ts` | `FrameTrace`: 최근 프레임 고리 버퍼, `report`(튄 프레임), `toTraceEvents`(위 "튄 프레임") |
 | `workWindow.ts`, `memory.ts`, `pressure.ts` | 작업 ms 평균·최대·합, `performance.memory` 읽기, `PressureObserver` 보기 |
 | `version.ts` | 사이트 버전 읽기·줄 만들기·배포된 `version.json`과 견주기 (위 "버전") |
 | `frameCounter.ts` | 페이지의 공용 `profiler`, `showFrameCounter`(`.frame-counter` 표시, 한 번만 붙음, 버전 줄과 콘솔 한 줄), `detailFlag`, `latestFrameStats`, `latestProfile` |
@@ -92,6 +93,14 @@ GEOM vtx 3.6M  tri 1.2M
 - **끄고 켜기:** `?profile` 표시 밑에 구간마다 단추가 뜬다. 누르면 그 구간 일을 건너뛰고(줄 끝에 `off`) 다시 누르면 돌린다. 끄면 그 그림이 앞 장에 멈추고(`scene`·`post`를 끄면 화면 전체), FPS·`WAIT`·`GPU`가 얼마나 주는지로 그 구간의 몫을 본다. 다시 불러오면 모두 켜진다. 단추 줄만 누를 수 있다 (`.frame-counter-toggles`).
 - **메인 페이지 구간:** `handheldView.ts` tick이 `anim`(모형·키보드·마우스·스피커·카메라·먼지), `branch`(창밖 나뭇가지 흔들림 값 넘기기와 잎 그늘 테두리 점 옮기기, `outsideView.ts`. 정점은 셰이더가 옮긴다), `cloth`(커튼 성긴 천 풀기), `drape`(커튼 고운 격자 자리·법선 다시 짓기, `deskCurtain.ts`), `winlight`(커튼·잎 그늘이 바뀌었으면 창빛 가림 그림을 GPU 렌더 타깃에 다시 그리기: 삼각형 만들기와 그리기·흐림 세 번, 초당 12번까지, `windowLight.ts`·`windowMaskGpu.ts`), `batch`(묶음 갱신), `webcam`, `lofi`, `monitor`(CRT 화면), `shadow`(햇빛 그림자), `screenPasses.ts`가 `scene`(장면 그리기), `mask`(제목 가림), `post`(후처리 체인과 화면 출력)를 잰다. `anim`부터 `batch`까지는 `upd`가 아니라 `send`에 든다 (실행 틀이 `content.draw` 전체를 `beginGpu`·`endGpu` 사이에서 부른다).
 - **한계:** `gl`은 짧은 호출을 거친 시계로 더해 호출이 적은 구간에서는 0이나 한 눈금으로 튄다. `wait`는 앞 구간이 쌓은 GPU 일을 뒤 구간이 대신 기다린 것일 수 있다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
+
+## 튄 프레임
+
+평균·최대는 가끔 튀는 일을 묻어 더했다 (2026-12-14 사용자 요청). 최근 1024프레임의 간격·일·구간 시간을 그대로 남긴다 (프레임마다 새 객체를 만들지 않음).
+
+- **`HITCH` 줄:** 최근 10초의 튄 프레임 수, 프레임 간격 p50·p95·p99·최대, 30fps(33 ms)를 넘은 몫. 다음 줄은 첫째 원인별 횟수와 평균 초과, 그다음은 마지막 튄 프레임의 원인 셋.
+- **튄 프레임:** 간격(이 프레임 시작부터 다음 시작까지)이 중앙값의 1.5배 이상이고 8 ms 넘게 긴 프레임. 원인은 중앙값보다 1 ms 넘게 길었던 구간, `js`(구간 밖 일), `probe`(GPU 어림 표본이 일부러 기다림, 약 1초에 한 번이라 프로파일러 자신의 튐), `outside`(일은 평소인데 간격만 김: GC·브라우저·GPU·화면 갱신 놓침).
+- **`save trace` 단추:** 남은 프레임을 크롬 트레이스 JSON으로 내려받는다. ui.perfetto.dev에서 열면 프레임·구간이 시간선, 튄 프레임이 `hitch` 표시다. 튄 직후에 누른다.
 
 ## GPU 어림값
 
