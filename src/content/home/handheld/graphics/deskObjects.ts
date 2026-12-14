@@ -4,10 +4,9 @@ import type { KindDef, Spot } from '../../../../lib/sceneObjects';
 import { DESK_KIND_SPECS, type DeskKind } from '../deskLayout';
 import { BODY, MODEL_SCALE } from '../layout';
 import { createDeskAircon, type DeskAircon } from './deskAircon';
-import { createDeskBasketball, type DeskBasketball } from './deskBasketball';
 import { createDeskCalendar, type DeskCalendar } from './deskCalendar';
 import { createDeskDiary, DIARY, diaryTop, type DeskDiary } from './deskDiary';
-import { CHAIR, createDeskChair, type DeskChair } from './deskChair';
+import { createDeskChair, type DeskChair } from './deskChair';
 import { createDeskClock, type DeskClock } from './deskClock';
 import { createDeskComputer, type DeskComputer } from './deskComputer';
 import { createDeskDiscs, type DeskDiscs } from './deskDiscs';
@@ -58,7 +57,6 @@ export type DeskObject =
   | { readonly kind: 'speaker'; readonly prop: DeskSpeaker }
   | { readonly kind: 'computer'; readonly prop: DeskComputer }
   | { readonly kind: 'chair'; readonly prop: DeskChair }
-  | { readonly kind: 'basketball'; readonly prop: DeskBasketball }
   | { readonly kind: 'mug'; readonly prop: DeskMug }
   | { readonly kind: 'fan'; readonly prop: DeskFan }
   | { readonly kind: 'phone'; readonly prop: DeskPhone }
@@ -97,7 +95,6 @@ export interface DeskProps {
   speaker: DeskSpeaker;
   computer: DeskComputer;
   chair: DeskChair;
-  basketball: DeskBasketball;
   mug: DeskMug;
   fan: DeskFan;
   phone: DeskPhone;
@@ -146,8 +143,6 @@ export interface DeskKindsOptions {
   matSpot(): Spot;
   /** 지금 다이어리 자리. 연필·지우개가 그 표지 위에 있으면 표지 윗면에 놓는다 */
   diarySpot(): Spot;
-  /** 지금 의자 자리 (배치 파일에 없으면 없음). 농구공이 그 좌판 위에 있으면 좌판 윗면에 놓는다 */
-  chairSpot(): Spot | undefined;
   /** 소품 그룹의 편집기 고르기 상자 */
   bounds(object: Object3D): Bounds | null;
 }
@@ -157,7 +152,7 @@ export interface DeskKindsOptions {
  * 배치 파일의 자리로 만들고 `placeOnDesk`로 책상 판 위에 놓는다. 디스크 무더기는 자리가 바뀌면 잡지·게임기와 함께 다시 떨어뜨려 쌓는다.
  * 게임기는 뒷면이 책상에 닿게(원점이 판 좌표 z = 0) 놓는다.
  */
-export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot, matSpot, diarySpot, chairSpot, bounds }: DeskKindsOptions): Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskObject>>> {
+export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot, matSpot, diarySpot, bounds }: DeskKindsOptions): Readonly<Record<DeskKind, KindDef<Record<string, never>, DeskObject>>> {
   const placeGroup = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ);
   const kind = (name: DeskKind, create: () => DeskObject, place: (object: DeskObject, spot: Spot) => void = placeGroup) => ({
     ...DESK_KIND_SPECS[name],
@@ -200,14 +195,8 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     placeGroup(object, spot);
     deskGroup(object).position.z += diarySurface(diary, matSpot());
   };
-  // 의자·농구공·선풍기는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
+  // 의자·선풍기는 방 바닥(놓이는 곳 room)에 놓는다: 판 좌표 z = 0이 장판 윗면이다
   const placeOnFloor = (object: DeskObject, spot: Spot) => placeOnDesk(deskGroup(object), spot, floorZ + ROOM.floor);
-  // 농구공은 바닥 가운데가 의자 좌판 안이면 좌판 윗면에, 아니면 방 바닥에 놓는다 (2026-12-14 사용자 결정: 의자 위)
-  const placeBasketball = (object: DeskObject, spot: Spot) => {
-    placeOnFloor(object, spot);
-    const chair = chairSpot();
-    if (chair && onChairSeat(spot[0], spot[1], chair)) deskGroup(object).position.z += chairSeatSurface(chair);
-  };
   // 포스터와 벽걸이 에어컨은 뒤 벽(놓이는 곳 wall)에 붙인다
   const placeWall = (object: DeskObject, spot: Spot) => placeOnWall(deskGroup(object), spot, floorZ);
   // 세계 지도 포스터는 창 벽(놓이는 곳 windowWall)에 세운다
@@ -227,7 +216,6 @@ export function deskKinds({ title, floorZ, handheld, handheldSpot, magazineSpot,
     speaker: kind('speaker', () => ({ kind: 'speaker', prop: createDeskSpeaker() })),
     computer: kind('computer', () => ({ kind: 'computer', prop: createDeskComputer() })),
     chair: kind('chair', () => ({ kind: 'chair', prop: createDeskChair() }), placeOnFloor),
-    basketball: kind('basketball', () => ({ kind: 'basketball', prop: createDeskBasketball() }), placeBasketball),
     mug: kind('mug', () => ({ kind: 'mug', prop: createDeskMug() }), placeOnMatTop),
     fan: kind('fan', () => ({ kind: 'fan', prop: createDeskFan() }), placeOnFloor),
     phone: kind('phone', () => ({ kind: 'phone', prop: createDeskPhone() }), placeOnMatTop),
@@ -279,20 +267,6 @@ export function onDiary(x: number, y: number, [dx, dy, turn, scale]: readonly nu
   const u = ox * Math.cos(turn) + oy * Math.sin(turn);
   const v = -ox * Math.sin(turn) + oy * Math.cos(turn);
   return Math.abs(u) <= (DIARY.width * scale) / 2 && Math.abs(v) <= (DIARY.length * scale) / 2;
-}
-
-/** 방 바닥의 점 (x, y)가 의자 자리 `chair`의 좌판 안에 있는지 (의자 제 좌표로 돌려 잰다. 좌판 가운데는 기둥보다 `CHAIR.seat.forward` 앞) */
-export function onChairSeat(x: number, y: number, [cx, cy, turn, scale]: readonly number[]): boolean {
-  const ox = x - cx;
-  const oy = y - cy;
-  const u = ox * Math.cos(turn) + oy * Math.sin(turn);
-  const v = -ox * Math.sin(turn) + oy * Math.cos(turn) - CHAIR.seat.forward * scale;
-  return Math.abs(u) <= (CHAIR.seat.width * scale) / 2 && Math.abs(v) <= (CHAIR.seat.depth * scale) / 2;
-}
-
-/** 의자 좌판(천 쿠션) 윗면의 높이 (방 바닥에서): 의자 들어 올림, 크기만큼 좌판 높이에서 쿠션이 눌린 만큼 뺀 것 */
-export function chairSeatSurface([, , , scale, lift = 0]: readonly number[]): number {
-  return lift + (CHAIR.seat.top - CHAIR.seat.sink) * scale;
 }
 
 /** 다이어리 표지 윗면의 높이 (책상 윗면에서): 다이어리 들어 올림, 장패드 위면 장패드 윗면, 크기만큼 다이어리 두께 */
