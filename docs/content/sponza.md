@@ -1,6 +1,6 @@
 # Sponza
 
-Crytek Sponza 아트리움을 공용 PBR로 그리고 자유 카메라로 둘러보는 씬 `sponza`(`src/content/sponza/`, `?content=sponza`)와 그 모델 리소스를 다룬다.
+Crytek Sponza 아트리움을 공용 PBR(TSL판, WebGPU 백엔드)로 그리고 자유 카메라로 둘러보는 씬 `sponza`(`src/content/sponza/`, `?content=sponza`)와 그 모델 리소스를 다룬다.
 
 - **기준:** main `f45a7b9` (2026-12-14)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"
@@ -26,7 +26,7 @@ Crytek Sponza 아트리움을 공용 PBR로 그리고 자유 카메라로 둘러
 | 자리 | 하는 일 |
 |---|---|
 | `index.ts` | 씬 정의, 자유 카메라 값, 엔진 환경(배경색만 엔진이 쓴다), 하늘 상자 다시 그리기 |
-| `graphics/sponzaLayer.ts` | GLB를 불러 glTF 재질을 같은 그림·값의 공용 PBR 재질로 바꾸는 `RenderLayer` (바탕·노멀·금속성 거칠기, 알파 자르기, 양면). `prepare`에서 햇빛 그림자(4096²)를 해 방향이 바뀔 때와 천이 움직이는 동안 0.1초에 한 번, 하늘 가림 깊이 그림(512² × 16칸)을 처음 한 번 그린다 |
+| `graphics/sponzaLayer.ts` | GLB를 불러 glTF 재질을 같은 그림·값의 공용 PBR 노드 재질(`createPbrNodeMaterial`)로 바꾸는 `RenderLayer` (바탕·노멀·금속성 거칠기, 알파 자르기, 양면). `prepare`에서 햇빛 그림자(4096²)를 해 방향이 바뀔 때와 천이 움직이는 동안 0.1초에 한 번, 하늘 가림 깊이 그림(512² × 16칸)을 처음 한 번 그린다 |
 | `graphics/sponzaCloth.ts` | 천 메시를 공용 천 시뮬레이션([cloth.md](../lib/cloth.md))으로 바람에 움직이는 `SponzaCloth`, 천 고르기 `sponzaClothKind`, 보이는지 `inView` |
 | `graphics/skyFaces.ts` | 지평선 → 꼭대기 그러데이션 하늘 상자 (`setSkybox`) |
 | `tuning.ts`, `tuning.json` | `environment`(해 방향·색·세기, 하늘·되비친 빛, 하늘 색, 노출, 시야각), `material`(노멀 맵 세기, 하늘 가림 세기·밀기, 그림자 치우침·법선 밀기) |
@@ -48,12 +48,13 @@ Crytek Sponza 아트리움을 공용 PBR로 그리고 자유 카메라로 둘러
 
 - 공용 PBR은 바탕 그림을 셰이더에서 sRGB → 선형으로 푼다. GLTFLoader가 붙인 `SRGBColorSpace`를 `NoColorSpace`로 바꿔야 두 번 풀려 어두워지지 않는다.
 - 노멀 맵 접선은 화면 미분으로 만들고 glTF 그림의 초록 뒤집기는 셰이더가 한다.
-- three.js `WebGLRenderer`는 색 첨부 없는 렌더 타깃을 만들지 못한다(`count: 0`은 WebGPURenderer 전용, r187). 그래서 깊이 그림 타깃의 색 버퍼를 R8로 줄여 RGBA8의 1/4만 쓴다.
+- 깊이 그림 타깃은 색 첨부 없이(`count: 0`) 깊이 텍스처만 단다. 직교 카메라에 렌더러의 좌표계(WebGPU 0~1, WebGL2 대체 -1~1)를 씌워야 깊이가 맞고, 두 백엔드 모두 깊이 그림 행이 위부터라 `textureMatrix`가 y를 뒤집는다. WebGPU는 한 타깃에 칸마다 그릴 때 `autoClear`를 꺼야 앞 칸이 지워지지 않는다.
 - 하늘 가림은 모델이 움직이지 않는다고 보고 한 번만 그린다. 햇빛 그림자는 천이 움직이는 동안 0.1초마다 다시 그린다(그림자가 그만큼 늦게 따라온다). 다른 움직이는 물체를 더하면 그 물체도 이 다시 그리기에 맞춘다.
 - 시작·멈춤 안내 글은 엔진 공용 문구를 그대로 쓴다.
 - **미리 보기:** 시작 자리 조금 앞 `(-10.2, 1.5, -0.4)`에서 +X를 위로 0.16 보고 1024 × 768 화면에서 찍었다.
 
 ## 한계
 
+- WebGPU 백엔드 실제 화면은 클라우드(SwiftShader는 몇 초 뒤 장치를 잃는다)에서 못 봤다. WebGL2 대체로는 main과 같은 화면(천 움직임·가장자리 차이만)을 확인했다. 그림자·하늘 가림 방향은 로컬 WebGPU에서 확인이 필요하다.
 - 성능(특히 내장 그래픽)은 재지 않았다. 천 풀이와 0.1초마다의 그림자 다시 그리기(4096², 모델 전체)도 브라우저에서 재지 않았다.
 - 천이 움직이는 모습은 브라우저에서 아직 보지 않았다 (Node에서 자리만 확인).
