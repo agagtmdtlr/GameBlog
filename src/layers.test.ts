@@ -11,9 +11,9 @@ import { describe, expect, it } from 'vitest';
  * - 여러 곳이 함께 쓰는 기능과 모듈(`lib/`)은 실행 틀, 콘텐츠, 메인 페이지를 가져오지 않는다. 실행 틀에서는 실행 틀과의 약속 타입
  *   (`runtime/frame.ts`, `runtime/content.ts`)만 `import type`으로 가져올 수 있다. 누구나 `lib/`을 가져올 수 있다.
  * - 셰이더 편집기(`editor/`, 개발 전용)는 `lib/`만 가져오고, `main.ts` 말고는 아무도 편집기를 가져오지 않는다.
- *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다. 배치 앱(`layout/main.ts`)도 편집기를 가져온다.
+ *   three.js 패키지에서는 패널 UI `lil-gui`만 가져온다.
  * - 물리 엔진 Rapier(`@dimforge/rapier3d`)는 `lib/rapier/`에서만 가져온다 (`docs/rules.md` "컨셉"의 런타임 라이브러리 예외).
- * - 배치 앱(`layout/`, 개발 전용)은 `lib/`, 편집기, 콘텐츠의 등록부 파일(`.../objects.ts`)만 가져오고 (결정 L7), 아무도 배치 앱을 가져오지 않는다.
+ * - 편집기의 추상화 보기(`layout/`, 개발 전용)는 `lib/`와 콘텐츠의 등록부 파일(`.../objects.ts`)만 가져오고 (결정 L7), `main.ts`만 추상화 보기를 가져온다.
  */
 const SOURCES = import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true });
 
@@ -106,7 +106,7 @@ describe('계층 규칙', () => {
   it('등록부만 메인 페이지를 가져온다', () => {
     for (const [file, source] of files.filter(([f]) => !f.startsWith('./content/home/') && f !== './content/index.ts')) {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
-        // 배치 앱은 콘텐츠 등록부 파일(objects.ts)을 가져온다 (아래 규칙)
+        // 추상화 보기는 콘텐츠 등록부 파일(objects.ts)을 가져온다 (아래 규칙)
         if (file.startsWith('./layout/') || file === './main.ts') continue;
         expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/content\/home(\/|$)/);
       }
@@ -138,22 +138,22 @@ describe('계층 규칙', () => {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         const target = resolve(file, spec);
         if (file.startsWith('./editor/')) {
-          expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content)(\/|$)/);
-        } else if (file !== './main.ts' && file !== './layout/main.ts') {
+          expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/(runtime|content|layout)(\/|$)/);
+        } else if (file !== './main.ts') {
           expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/editor(\/|$)/);
         }
       }
     }
   });
 
-  it('배치 앱은 lib/, 편집기, 콘텐츠 등록부(objects.ts)만 가져오고, 아무도 배치 앱을 가져오지 않는다', () => {
+  it('추상화 보기는 lib/, 콘텐츠 등록부(objects.ts)만 가져오고, main.ts만 추상화 보기를 가져온다', () => {
     for (const [file, source] of files) {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         const target = resolve(file, spec);
         if (file.startsWith('./layout/')) {
-          const ok = /^\.\/(lib|editor|layout)(\/|$)/.test(target) || /^\.\/content\/.+\/objects$/.test(target);
+          const ok = /^\.\/(lib|layout)(\/|$)/.test(target) || /^\.\/content\/.+\/objects$/.test(target);
           expect(ok, `${file} → ${spec}`).toBe(true);
-        } else {
+        } else if (file !== './main.ts') {
           expect(target, `${file} → ${spec}`).not.toMatch(/^\.\/layout(\/|$)/);
         }
       }

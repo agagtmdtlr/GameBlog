@@ -32,8 +32,7 @@
 
 ```bash
 npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
-npm run edit                    # 번호 메뉴 하나로 콘텐츠와 셰이더 편집기·배치 앱을 골라 서버(25173)와 함께 연다
-npm run edit -- --layout        # 배치 조정 앱 창 바로 (자리·메인 카메라, 자동 저장)
+npm run edit                    # 번호 메뉴로 콘텐츠를 골라 편집기를 서버(25173)와 함께 연다
 npm run launch                  # 묻지 않고 메인 페이지 셰이더 편집기 열기 (launch:shortcut은 바탕화면·시작 메뉴 바로가기를 만든다)
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
@@ -53,7 +52,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`, `train/`, `giant-hand/`. 등록부 `index.ts` |
 | `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `ransomText/`, `character/`, `camera/`, `physics/`, `math/`, `tv/`, `linkMap/`, `contentFrame/` |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
-| `src/layout/`, `layout.html` | 배치 조정 앱, 개발 전용 ([tools/layoutApp.md](tools/layoutApp.md)) |
+| `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
 | `tools/` | `assets/`(리소스 명령), `git/`(병합 대기열 `task:*`, 훅), `dev/`(edit·layout 메뉴, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/` |

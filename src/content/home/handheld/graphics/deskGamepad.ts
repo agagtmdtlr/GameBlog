@@ -284,7 +284,7 @@ let palette: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;
 
 /**
  * 팔레트 색 그림과 거칠기·금속성 그림 (glTF 규약: 초록 거칠기, 파랑 금속성). 해진 느낌은 결 있는 무광 플라스틱 묶음이다 (손 닿는 곳이 반들거린다).
- * 그림은 함께 쓰고 재질은 만들 때마다 새로 (배치 앱이 갈아 끼우고 버린다).
+ * 그림은 함께 쓰고 재질은 만들 때마다 새로 (추상화 보기가 갈아 끼우고 버린다).
  */
 function gamepadMaterial(): PbrMaterial {
   palette ??= {

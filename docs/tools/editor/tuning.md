@@ -46,14 +46,13 @@ TUNING.values.grass.saturation; // 0.7
 | 항목 | 뜻 |
 |---|---|
 | `kind: 'objects'` | 오브젝트 배치 페이지 (키 = 편집 대상 id). 셰이더 넘기기·바로 가기에 들지 않는다 |
-| `placement: true` | 배치 값(자리·메인 카메라). 배치 앱에 올라간 콘텐츠면 실제 화면 편집기가 이 페이지를 뺀다 (L8) |
-| `store: { file, saved, write(values, base?) }` | 값을 `tuning.json` 대신 다른 파일에 둔다 (C8). 콘텐츠가 그 파일을 읽어 `saved`로 넘기고, 저장 때 `write`가 만든 파일 전체 내용을 쓴다. `tuning.json`에 그 페이지가 있으면 `problems` |
+| `store: { file, saved, write(values, base?) }` | 값을 `tuning.json` 대신 다른 파일에 둔다 (C8). 콘텐츠가 그 파일을 읽어 `saved`로 넘기고, 저장 때 `write`가 만든 파일 전체 내용을 쓴다. 이런 페이지는 편집기가 저절로 저장한다 (`autoSaved`, L9). `tuning.json`에 그 페이지가 있으면 `problems` |
 
 **값 객체 `Tuning`**
 
 - `TUNING.values.<페이지>.<키>`. 배열 값은 늘 같은 배열 객체를 제자리에서 고쳐 쓴다 (목록은 길이가 바뀌어도). 그 배열을 쥔 uniform은 따로 옮기지 않아도 따라온다.
 - `TUNING.uniform(페이지, 키)`는 값을 따라가는 `{ value }`(같은 키는 같은 객체)다. 공용 스타일의 공유 uniform 옵션에 그대로 넘긴다.
-- 메서드: `set`(범위 밖은 잘라 넣고 종류가 틀리면 예외), `onChange(listener, 페이지?, 키?)`, `isDirty`, `resetToSaved`·`resetToDefault`, `saveFiles`·`markSaved`, `setActive`(꺼진 페이지는 `(꺼짐)`), `needsReload`.
+- 메서드: `set`(범위 밖은 잘라 넣고 종류가 틀리면 예외), `onChange(listener, 페이지?, 키?)`, `isDirty`, `resetToSaved`·`resetToDefault`, `saveFiles`·`markSaved`(`'stored'`를 주면 따로 두는 파일만), `setActive`(꺼진 페이지는 `(꺼짐)`), `needsReload`.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 빈 배열이기를 본다.
 - **`saveFiles()`:** 맨 앞은 `tuning.json`(따로 두는 페이지 뺌). 따로 두는 파일은 그 파일을 쓰는 페이지가 하나라도 바뀌었을 때만 더한다. 같은 파일을 여러 페이지가 쓰면(메인 페이지 `objects`·`camera`가 `layout.json`) 페이지 차례로 `write`를 이어 불러(앞 내용이 `base`) 모든 페이지의 지금 값을 한 내용에 넣는다.
 - **`applyValues(tuning, file, only?)`:** 값 묶음을 넣고 맞지 않는 수를 돌려준다 (프리셋, A/B 비교).
@@ -81,7 +80,7 @@ TUNING.values.grass.saturation; // 0.7
 | Sponza (`sponza`) | `src/content/sponza/tuning.json` | 환경, PBR 재질 | [sponza.md](../../content/sponza.md) |
 | 메인 페이지 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩 | [home.md](../../content/home.md) |
 
-메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `objects`·`camera`는 배치 앱에서 바꾼다 (L8). 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
+메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `camera`는 셰이더 탭 숫자나 추상화 보기의 카메라 개체로 바꾼다. 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
 
 ## 저장 경로 (`tools/tuning/`)
 

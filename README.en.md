@@ -53,7 +53,7 @@ flowchart LR
 | `src/content/<scene>/` | One scene: world and rules, objects, graphics registration, GLSL |
 | `src/lib/` | Modules content picks from: fly camera (`camera/`), character body and gait (`character/`), TV shape (`tv/`), math (`math/`), collision (`physics/`), shared shading engine and post-processing (`shading/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
 | `src/editor/` | Dev-only shader editor (`npm run edit`, not in the deployed build) |
-| `src/layout/` | Dev-only layout app (`npm run edit -- --layout`, not in the deployed build) |
+| `src/layout/` | Abstract view of the dev-only editor (flat colors and outlines, not in the deployed build) |
 | `docs/` | Rules and architecture analysis per feature |
 
 **Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENT_LOADERS` in `src/content/index.ts`, then add a content entry (`"open": { "content": "<id>" }`) and its preview image to `src/content/home/contents.json`. Full steps are in [docs/engine/architecture.md](docs/engine/architecture.md) and [docs/content/home.md](docs/content/home.md).
@@ -94,10 +94,11 @@ Tools that attach only to the dev server: you adjust values while watching the s
 | Command | What you adjust | Saved to |
 |---|---|---|
 | `npm run edit` | Shader, post-processing and material values (panel next to the content) | Save button → `tuning.json` |
-| `npm run edit -- --layout` | Object position, rotation and scale, main camera framing (separate app window showing the 4:3 main page frame, 16:9 and 16:10 side by side) | Automatically after 0.5 s → `layout.json` (shows the last save time instead of a save button) |
+| Objects tab of the same editor | Object position, rotation and scale, main camera framing | Automatically after 0.5 s → `layout.json` |
 
-- Both tools open from the one `npm run edit` command. Run it without a name to pick the content and the shader editor or layout app from one numbered menu. Give a name to open its shader editor directly, e.g. `npm run edit -- meadow`; add `--layout` to open the layout app instead.
-- One click: run `npm run launch:shortcut` once to put a `GameBlog 편집` shortcut on the desktop and in the Start menu. Double-click it to open the home page's shader editor with no questions; switch to the layout app with the editor's **배치 앱으로** button. Closing the window also stops the server.
+- The buttons at the top of the panel switch the screen between **그래픽스** (graphics: the real screen) and **추상화** (abstract: flat colors and outlines, with a plan view and the 4:3, 16:9 and 16:10 framings side by side). Nothing reloads, and the selection and undo history carry over. Only the home page has the abstract view.
+- Run it without a name to pick the content from a numbered menu, or give a name to open it directly, e.g. `npm run edit -- meadow`.
+- One click: run `npm run launch:shortcut` once to put a `GameBlog 편집` shortcut on the desktop and in the Start menu. Double-click it to open the home page's editor with no questions. Closing the window also stops the server.
 - **Changing values only:** save on the main checkout's (`main`) server, with no worktree, then press **main에 반영** (publish to main) at the bottom of the editor. Under the landing lock it commits just those value files (`tuning.json`, `layout.json`) on top of the latest `origin/main` and pushes, without touching the main checkout's working files. For a content's values it also bumps that entry's `updated` in `contents.json` in the same commit. Tests and the build are left to the deploy workflow.
 - **Changing code as well:** open a task worktree's server with `--topic <topic>`, e.g. `npm run edit -- meadow --topic <topic>`, and commit the saved files like any other change so they land through a PR (`npm run task:pr`).
 

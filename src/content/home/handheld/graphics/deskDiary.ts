@@ -309,7 +309,7 @@ function atlasTexture(draw: (ctx: CanvasRenderingContext2D) => void, colorSpace:
 
 let atlas: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;
 
-/** 그림은 함께 쓰고 재질은 소품마다 만든다 (배치 앱이 재질을 갈아 끼우고 버린다) */
+/** 그림은 함께 쓰고 재질은 소품마다 만든다 (추상화 보기가 재질을 갈아 끼우고 버린다) */
 function diaryMaterial(): PbrMaterial {
   atlas ??= { map: atlasTexture(drawDiaryAtlas, SRGBColorSpace), metalRoughMap: atlasTexture(drawDiaryRoughness, NoColorSpace) };
   return pbr({

@@ -357,7 +357,7 @@ let palette: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;
 
 /**
  * 세 소품의 재질: 팔레트 색 그림과 거칠기·금속성 그림 (glTF 규약: 초록 거칠기, 파랑 금속성). 그림은 함께 쓰고 재질은 소품마다 만든다
- * (배치 앱이 소품마다 재질을 갈아 끼우고 버린다). 셰이더 프로그램은 같아 three.js가 한 번만 만든다.
+ * (추상화 보기가 소품마다 재질을 갈아 끼우고 버린다). 셰이더 프로그램은 같아 three.js가 한 번만 만든다.
  */
 function stationeryMaterial(): PbrMaterial {
   palette ??= {

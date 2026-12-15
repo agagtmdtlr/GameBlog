@@ -5,18 +5,21 @@
  * 배포 빌드는 `main.ts`가 불러오지 않는다), 값은 콘텐츠 폴더의 `tuning.json` 파일에 저장한다.
  * 패널(`panel.ts`, lil-gui 포함)은 처음 열 때 내려받는다.
  *
+ * 왼쪽은 실제 화면(그래픽스)과 단색 화면(추상화, `layout/`)을 오간다 (docs/tools/abstractView.md). 추상화 화면은 `main.ts`가 넣어 준다.
+ *
  * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?content=`이고,
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
 import { storageKey } from '../lib/storage/namespace';
 import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } from '../lib/editable';
-import { placedInLayoutApp } from '../lib/sceneObjects';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
-import type { EditorPanel } from './panel';
-import { clampPanelWidth, contentIdOf, layoutAppHref, readEditorState, writeEditorState, type EditorUrlState } from './state';
+import type { EditorPanel, EditorView } from './panel';
+import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState, type EditorUrlState } from './state';
 import './editor.css';
 
 const WIDTH_KEY = storageKey('gameblog.tuningEditor.width');
+/** 마지막에 쓴 그리는 방식 (그래픽스·추상화) */
+const VIEW_KEY = storageKey('gameblog.tuningEditor.view');
 const TOGGLE_KEY = 'Backquote';
 const PAGE_KEYS: Record<string, number> = { BracketLeft: -1, BracketRight: 1, PageUp: -1, PageDown: 1 };
 
@@ -40,44 +43,37 @@ function undoKey(event: KeyboardEvent): -1 | 1 | 0 {
   return 0;
 }
 
-function readWidth(): number {
+function readStored(key: string): string | null {
   try {
-    return Number(localStorage.getItem(WIDTH_KEY) ?? NaN);
+    return localStorage.getItem(key);
   } catch {
-    return NaN;
+    return null;
   }
 }
 
-function storeWidth(width: number): void {
+function store(key: string, value: string): void {
   try {
-    localStorage.setItem(WIDTH_KEY, String(width));
+    localStorage.setItem(key, value);
   } catch {
-    // 저장소를 못 쓰면 다음에 기본 폭으로 연다.
+    // 저장소를 못 쓰면 다음에 기본값으로 연다.
   }
+}
+
+/** 추상화 화면 (`src/layout/index.ts`). 만든 뒤에는 숨기기만 해서 다시 켤 때 바로 나온다 */
+export interface AbstractScreen {
+  show(): void;
+  hide(): void;
 }
 
 export interface EditorOptions {
-  /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱). 없으면 저장 단추로만 */
-  readonly autoSave?: number;
-  /** 파일에 저장한 뒤 부른다 */
-  readonly onSaved?: () => void;
-  /**
-   * 오브젝트 자리·카메라 구도를 여기서 바꿀지. 없으면 배치 앱에 올라간 콘텐츠는 끄고(재질만) 나머지는 켠다 (결정 L8).
-   * 배치 앱은 켠다.
-   */
-  readonly placement?: boolean;
-}
-
-/** 설치한 편집기를 밖에서 부르는 손잡이 */
-export interface EditorHandle {
-  /** 저장 안 한 값을 정리하고(자동 저장은 바로 저장, 아니면 묻는다) 같은 창에서 `href`로 넘어간다. 머물기로 하면 넘어가지 않는다 */
-  leaveTo(href: string): Promise<void>;
+  /** 추상화 화면을 만든다 (처음 켤 때 한 번). 없는 콘텐츠면 전환 단추를 숨긴다 */
+  readonly abstract?: () => Promise<AbstractScreen>;
 }
 
 /** 편집기를 설치한다. 주소에 `&edit`가 있으면 바로 연다. `contentId`를 안 주면 주소에서 읽는다. */
-export function installEditor(contentId: string | null = contentIdOf(location.search), options: EditorOptions = {}): EditorHandle {
+export function installEditor(contentId: string | null = contentIdOf(location.search), options: EditorOptions = {}): void {
   let panel: EditorPanel | null = null;
-  let width = clampPanelWidth(readWidth(), window.innerWidth);
+  let width = clampPanelWidth(Number(readStored(WIDTH_KEY) ?? NaN), window.innerWidth);
   let stopRegistry: (() => void) | null = null;
   let stopScenes: (() => void) | null = null;
   /** 패널에서 누른 채 끄는 중인지 (끄는 동안 엔진의 마우스 시점 돌리기를 막는다) */
@@ -86,16 +82,49 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   let lastPage: string | null = null;
   /** 패널 모듈을 내려받는 중 */
   let opening = false;
-  let leaving = false;
-  const leaveTo = async (href: string) => {
-    if (leaving) return;
-    leaving = true;
-    try {
-      if (panel && !(await panel.settleBeforeLeave())) return;
-      location.assign(new URL(href, location.href).href);
-    } finally {
-      leaving = false;
+  /** 바라는 그리는 방식. 편집기를 닫았다 열어도 남는다 */
+  let view: EditorView = options.abstract && readStored(VIEW_KEY) === 'abstract' ? 'abstract' : 'graphics';
+  let screen: Promise<AbstractScreen> | null = null;
+  /** 화면에 나와 있는 추상화 화면 */
+  let shown: AbstractScreen | null = null;
+
+  /** 바라는 방식(`view`)으로 화면을 맞춘다. 패널이 닫혀 있으면 늘 실제 화면이다 */
+  const applyView = async () => {
+    if (!panel || view === 'graphics' || !options.abstract) {
+      shown?.hide();
+      shown = null;
+      panel?.setView('graphics');
+      return;
     }
+    if (shown) {
+      panel.setView('abstract');
+      return;
+    }
+    panel.setView('abstract', true);
+    panel.setStatus('추상화 화면을 여는 중…');
+    try {
+      screen ??= options.abstract();
+      const ready = await screen;
+      // 만드는 동안 편집기를 닫았거나, 닫았다 열어 먼저 나왔을 수 있다
+      if (!panel || shown || view !== 'abstract') return;
+      ready.show();
+      shown = ready;
+      panel.setView('abstract');
+      panel.setStatus('');
+    } catch (error) {
+      screen = null;
+      view = 'graphics';
+      panel?.setView('graphics');
+      panel?.setStatus(`추상화 화면을 열지 못했다: ${(error as Error).message}`, true);
+      updateUrl();
+    }
+  };
+  const chooseView = (next: EditorView) => {
+    if (next === view) return;
+    view = next;
+    store(VIEW_KEY, next);
+    updateUrl();
+    void applyView();
   };
   const launcher = createLauncher(() => (panel ? close() : void open(lastPage)));
 
@@ -103,6 +132,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     const state: EditorUrlState = { open: panel !== null, shader: panel?.page ?? null };
     if (panel?.mode === 'objects') state.mode = 'objects';
     if (panel?.object) state.object = panel.object;
+    state.view = view;
     history.replaceState(history.state, '', writeEditorState(location.href, state));
   };
 
@@ -115,8 +145,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    const placement = options.placement ?? !placedInLayoutApp(contentId);
-    panel = new EditorPanel(contentId, () => updateUrl(), options.autoSave ?? null, options.onSaved ?? null, placement);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null);
     launcher.setAttribute('aria-pressed', 'true');
     const root = panel.root;
     // 패널 안의 입력이 게임(창·문서에 건 키·마우스 듣기)으로 가지 않게 막는다.
@@ -128,10 +157,6 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       });
     }
     setupResizer(root.querySelector('.te-resizer') as HTMLElement);
-    // 배치 앱에 올라간 콘텐츠는 실제 화면 편집기에서 배치 앱으로 넘어갈 수 있다 (배치 앱 쪽은 작업 화면 단추 줄에 반대 단추)
-    if (!options.placement && contentId && placedInLayoutApp(contentId)) {
-      panel.linkLayoutApp(() => void leaveTo(layoutAppHref(contentId)));
-    }
     document.body.append(root);
     document.documentElement.classList.add('is-editing');
     // 콘텐츠가 숨긴 마우스(엔진의 포인터 잠금)를 풀어 패널과 화면을 누를 수 있게 한다.
@@ -150,6 +175,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     });
     updateUrl();
     window.dispatchEvent(new Event('resize'));
+    void applyView();
   };
 
   const close = () => {
@@ -161,6 +187,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     lastPage = panel.page;
     panel.dispose();
     panel = null;
+    void applyView();
     launcher.setAttribute('aria-pressed', 'false');
     document.documentElement.classList.remove('is-editing');
     setEditorOpen(false);
@@ -221,7 +248,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
       const up = () => {
         handle.removeEventListener('pointermove', move);
         handle.removeEventListener('pointerup', up);
-        storeWidth(width);
+        store(WIDTH_KEY, String(width));
       };
       handle.addEventListener('pointermove', move);
       handle.addEventListener('pointerup', up);
@@ -267,8 +294,8 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
   document.body.append(launcher);
 
   const state = readEditorState(location.search);
+  if (state.view && options.abstract) view = state.view;
   if (state.open) void open(state.shader, { mode: state.mode, object: state.object });
-  return { leaveTo };
 }
 
 /** 콘텐츠 위쪽의 설정 버튼(⚙). 누르면 편집기를 열고 닫는다. */

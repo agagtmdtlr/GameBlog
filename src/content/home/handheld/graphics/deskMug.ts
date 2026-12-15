@@ -79,7 +79,7 @@ export const MUG = {
 
 export interface DeskMug {
   readonly group: Group;
-  /** 김 판 (배치 앱은 숨긴다) */
+  /** 김 판 (추상화 보기는 숨긴다) */
   readonly steam: Mesh;
 }
 
@@ -380,7 +380,7 @@ function createSteam(): Mesh {
   // 김은 누르기·레이캐스트·편집기 고르기(픽셀 고르기, 고르기 상자)에 걸리지 않는다: 머그 뒤 키보드를 그대로 고른다
   steam.raycast = () => {};
   steam.userData.pickable = false;
-  // 배치 앱은 단색으로 칠하지 않고 숨긴다 (`objects.ts`)
+  // 추상화 보기는 단색으로 칠하지 않고 숨긴다 (`objects.ts`)
   steam.userData.layoutHidden = true;
   const still = reduceMotion();
   const toCamera = new Vector3();

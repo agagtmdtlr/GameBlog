@@ -1,26 +1,21 @@
-/* 배치 조정 앱 (docs/tools/layoutApp.md). 오른쪽은 편집기 패널(src/editor/editor.css)이다 */
-html,
-body {
-  margin: 0;
-  height: 100%;
-  overflow: hidden;
-  background: #f4f1ea;
-  font-family: system-ui, sans-serif;
-}
-
+/* 편집기의 추상화 보기 (docs/tools/abstractView.md). 콘텐츠 화면을 덮는다. 오른쪽은 편집기 패널(src/editor/editor.css)이다 */
 #layout-view {
   position: fixed;
   inset: 0;
-}
-
-.is-editing #layout-view {
-  right: var(--te-width);
+  right: var(--te-width, 0);
+  /* 콘텐츠 화면과 그 위 단추보다 위, 편집기 고르기 겹판(998)보다 아래 */
+  z-index: 990;
+  background: #f4f1ea;
 }
 
 /* 위는 작업 화면, 아래는 세 비율 띠 */
 #layout-view {
   display: flex;
   flex-direction: column;
+}
+
+html:not(.is-abstract) #layout-view {
+  display: none;
 }
 
 .layout-work {
@@ -52,7 +47,8 @@ body {
 .layout-toolbar {
   position: fixed;
   left: 12px;
-  top: 12px;
+  /* 왼쪽 위 프레임 수 줄(12px) 아래 */
+  top: 20px;
   display: flex;
   gap: 6px;
   /* 편집기 고르기 겹판(998)보다 위, 패널(1000)보다 아래 */
@@ -75,24 +71,7 @@ body {
   color: #1e1f24;
 }
 
-/* 앱에서는 편집기 패널이 늘 열려 있어 여닫는 설정 단추(⚙)를 숨긴다 (` 키는 그대로) */
-.te-launch {
+/* 단추 줄과 겹치는 설정 단추(⚙)를 숨긴다 (닫기는 ` 키) */
+.is-abstract .te-launch {
   display: none !important;
-}
-
-.layout-badge {
-  position: fixed;
-  left: 12px;
-  bottom: 8px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(30, 31, 36, 0.82);
-  color: #fff;
-  font-size: 13px;
-  pointer-events: none;
-}
-
-.layout-error {
-  margin: 40px;
-  color: #c0392b;
 }

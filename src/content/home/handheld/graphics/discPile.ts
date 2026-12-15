@@ -106,7 +106,7 @@ function settle(item: PileItem, surfaces: readonly Surface[]): PilePose {
 
   // 바닥 평면 z = c + gu·u + gv·v 가 모든 점의 받침보다 높아야 한다. c는 기울기마다 그 최솟값이고, c가 가장 낮은 기울기를 고른다.
   // c(gu, gv)는 일차식들의 최댓값이라 볼록하다. 같은 높이면 덜 기운 쪽을 고른다.
-  // 빠르게 (편집기에서 잡지·게임기·무더기를 끌면 움직일 때마다 다시 쌓는다, docs/tools/layoutApp.md "함정·한계"):
+  // 빠르게 (편집기에서 잡지·게임기·무더기를 끌면 움직일 때마다 다시 쌓는다, docs/tools/abstractView.md "함정·한계"):
   // c는 점들의 최댓값이라 지금 가장 좋은 값을 넘는 점이 하나라도 나오면 그 기울기는 이길 수 없어 바로 버린다.
   // 이웃 기울기는 같은 점이 최댓값이기 쉬우므로 앞 기울기에서 최댓값이던 점부터 본다. 고르는 결과는 모든 점을 다 보는 것과 같다.
   const count = points.length;

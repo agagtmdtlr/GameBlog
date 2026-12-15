@@ -1,6 +1,6 @@
 import { AmbientLight, Color, DirectionalLight, Group, Matrix4, PerspectiveCamera, Scene, Vector2, Vector3, Vector4 } from 'three';
 import { WebGPURenderer } from 'three/webgpu';
-import { defineEditScene, type CameraPose, type EditableObject, type EditableRig, type Vec3 } from '../../lib/editable';
+import { defineEditScene, type CameraPose, type EditScene, type EditableObject, type EditableRig, type Vec3 } from '../../lib/editable';
 import { RayPicker } from '../../lib/editable/graphics/rayPicker';
 import type { LayoutSceneView } from '../contents';
 import { RATIOS, clipToRect, guideLines, planPose, stripCells, type Rect } from '../frames';
@@ -17,7 +17,7 @@ const PLAN_ABOVE_RIG = 4;
 /** 카메라 개체의 편집 대상 id (콘텐츠 오브젝트 id와 겹치지 않게) */
 export const RIG_IDS = { eye: 'layout-main-camera', target: 'layout-camera-target' } as const;
 
-/** 배치 앱 화면의 단추들 */
+/** 추상화 보기 화면의 단추들 */
 export interface LayoutViewControls {
   /** 평면도(위에서 내려다보기)를 켜고 끈다. 켜졌는지 돌려준다 */
   togglePlan(): boolean;
@@ -25,11 +25,12 @@ export interface LayoutViewControls {
   toggleGuides(): boolean;
   /** 자유 카메라 시점을 콘텐츠 카메라 값으로 넣는다. 자유 카메라가 아니면 넣지 않고 false */
   cameraFromView(): boolean;
-  dispose(): void;
+  /** 켜면 편집 장면을 덮고 그리고, 끄면 멈춘다 (장면과 렌더러는 남겨 다시 켤 때 바로 나온다). 처음에는 꺼져 있다 */
+  setActive(active: boolean): void;
 }
 
 /**
- * 배치 앱의 그리기 (docs/tools/layoutApp.md): 콘텐츠 등록부가 만든 가벼운 장면을 그리고 편집 장면으로 올린다.
+ * 추상화 보기의 그리기 (docs/tools/abstractView.md): 콘텐츠 등록부가 만든 가벼운 장면을 그리고 편집 장면으로 올린다.
  *
  * - **작업 화면(위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 구도 차례다.
  * - **비율 띠(아래):** PC 화면 비율(4:3 메인 페이지 틀·16:9·16:10)에서 콘텐츠 카메라가 보이는 모습을 작게 나란히 그린다 (같은 자리, 비율만 다름).
@@ -188,10 +189,9 @@ export async function createLayoutView(container: HTMLElement, content: string, 
     context.fillStyle = '#3a3640';
     cells.forEach((cell, i) => {
       if (cell.width < 2 || cell.height < 2) return;
-      // three.js 뷰포트는 아래에서 위로 잰다 (CSS 픽셀)
-      const y = height - cell.y - cell.height;
-      stripRenderer.setViewport(cell.x, y, cell.width, cell.height);
-      stripRenderer.setScissor(cell.x, y, cell.width, cell.height);
+      // WebGPU 뷰포트는 위에서 아래로 잰다 (CSS 픽셀)
+      stripRenderer.setViewport(cell.x, cell.y, cell.width, cell.height);
+      stripRenderer.setScissor(cell.x, cell.y, cell.width, cell.height);
       ratioCamera.aspect = cell.width / cell.height;
       compose(ratioCamera);
       const shown = rig.root.visible;
@@ -242,8 +242,9 @@ export async function createLayoutView(container: HTMLElement, content: string, 
   const viewProjection = new Matrix4();
   // 고르기: 누른 점에서 광선을 쏴 등록부 장면만 훑는다 (WebGPU는 한 픽셀을 동기로 읽을 수 없다)
   const picker = new RayPicker();
-  const stopEditing = defineEditScene({
+  const editScene: EditScene = {
     content,
+    cover: true,
     canvas: () => (renderer.domElement.isConnected ? renderer.domElement : null),
     viewProjection: () => viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements,
     pick: (x, y, limit) => picker.pick(world, camera, pickTargets, x, y, limit),
@@ -262,13 +263,13 @@ export async function createLayoutView(container: HTMLElement, content: string, 
       // 책상 장면은 판째 눕혀 있다: 월드 +Y가 아니라 판 법선을 위로 삼아야 둘러볼 때 책상이 기울어 보이지 않는다
       up: () => [...view.plan().normal],
     },
-  });
-  const stopFollowing = view.follow(() => {}, placeCamera);
+  };
+  // 꺼져 있는 동안에도 값은 따라간다 (그래픽스에서 옮긴 자리가 켜는 순간 맞아 있게)
+  view.follow(() => {}, placeCamera);
   const observer = new ResizeObserver(resize);
   observer.observe(work);
   observer.observe(strip);
-  resize();
-  tick();
+  let stopEditing: (() => void) | null = null;
 
   return {
     togglePlan() {
@@ -291,18 +292,17 @@ export async function createLayoutView(container: HTMLElement, content: string, 
       view.setCamera(editorPose.position, forward.toArray());
       return true;
     },
-    dispose() {
-      cancelAnimationFrame(raf);
-      observer.disconnect();
-      stopFollowing();
-      stopEditing();
-      picker.dispose();
-      rig.dispose();
-      view.dispose();
-      renderer.dispose();
-      stripRenderer.dispose();
-      work.remove();
-      strip.remove();
+    setActive(active) {
+      if (active === (stopEditing !== null)) return;
+      if (stopEditing) {
+        cancelAnimationFrame(raf);
+        stopEditing();
+        stopEditing = null;
+        return;
+      }
+      resize();
+      stopEditing = defineEditScene(editScene);
+      tick();
     },
   };
 }

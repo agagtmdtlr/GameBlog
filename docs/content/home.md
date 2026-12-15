@@ -40,7 +40,7 @@
 | `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `screenLight`, `post`와 패스 값 |
 | `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw`. 점진 공개(`progressive.ts`)는 [plans/progressiveLoad.md](../plans/progressiveLoad.md) |
-| `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
+| `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면 / 추상화 보기 등록부 ([abstractView.md](../tools/abstractView.md)) |
 | `handheld/graphics/deskRoom.ts`, `outsideView.ts`, `deskWindow.ts`, `deskCurtain.ts`, `curtainWeave.ts`, `duskRoom.ts`, `windowLight.ts`·`windowMaskGpu.ts`, `screenLight.ts`, `ceilingLight.ts`, `sunShadow.ts`·`shadowCasters.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`), 커튼 면 결, 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림(그늘은 GPU에서), 모니터 화면 빛, 천장 등([ceilingLight.md](home/ceilingLight.md)), 그림자 깊이 그림, 먼지, 스크린 패스 |
 | 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md)) |
 
@@ -101,7 +101,7 @@
 
 ## 카메라
 
-- **메인 카메라 (결정 L5, [layoutApp.md](../tools/layoutApp.md)):** 소품과 따로 선 자리다. 값은 `layout.json`의 `camera`(`fovY`, `position`, `target`, 월드)이고 배치 앱 장면의 카메라 개체를 끌거나([layoutApp.md](../tools/layoutApp.md) "카메라 개체"), 튜닝 `camera`(셰이더 탭 "메인 카메라") 숫자로 바꾸거나, 자유 카메라로 잡고 **지금 시점을 카메라로**를 누른다. 화면 위쪽은 책상 면 법선이라 자유 카메라에서 본 그대로 들어간다. 모니터를 옮겨도 카메라는 그대로이고, 피사계 심도·먼지 초점(`screenCenter`)만 모니터를 따라간다.
+- **메인 카메라 (결정 L5):** 소품과 따로 선 자리다. 값은 `layout.json`의 `camera`(`fovY`, `position`, `target`, 월드)이고 추상화 보기의 카메라 개체를 끌거나([abstractView.md](../tools/abstractView.md) "카메라 개체"), 튜닝 `camera`(셰이더 탭 "메인 카메라") 숫자로 바꾸거나, 자유 카메라로 잡고 **지금 시점을 카메라로**를 누른다. 화면 위쪽은 책상 면 법선이라 자유 카메라에서 본 그대로 들어간다. 모니터를 옮겨도 카메라는 그대로이고, 피사계 심도·먼지 초점(`screenCenter`)만 모니터를 따라간다.
 - **손에 든 카메라 (`cameraShake.ts`):** 노이즈 손떨림·기울기·숨·흘렀다 돌아오기와 포인터 쪽 고개(`followTarget`). 흔들려도 가장자리가 비지 않게 `zoom`을 `1 + overscan`으로 키우고 그림자는 넓은 시야(`shadowView`)로 맞춘다. 세기는 튜닝 `handheldCamera`, 모양·각 한계는 상수. 움직임 줄이기나 편집기 자유 카메라에서는 모두 없다.
 
 ## 로딩 화면

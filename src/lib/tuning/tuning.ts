@@ -206,6 +206,14 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
     });
   }
 
+  /**
+   * 바뀌면 편집기가 저절로 저장하는 페이지인지: 값을 제 파일(`store`, 배치 파일 `layout.json`)에 두는 것.
+   * tuning.json의 셰이더 값은 시험하다 되돌리는 일이 많아 저장 단추로만 저장한다 (2026-12-15 사용자 결정).
+   */
+  autoSaved(pageId: string): boolean {
+    return this.page(pageId).store !== undefined;
+  }
+
   /** 저장된 값과 다른 값이 있는 페이지 */
   dirtyPages(): PageId<P>[] {
     return this.pageIds().filter((pageId) => this.isDirty(pageId));
@@ -245,9 +253,9 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
   /**
    * 저장할 파일과 내용. 맨 앞은 `tuning.json`(따로 두는 페이지를 뺀 값)이고, 따로 두는 파일(`store`)은 그 파일을 쓰는 페이지 중 하나라도 바뀌었을 때만
    * 더한다. 같은 파일을 여러 페이지가 쓰면 페이지 차례로 `write`를 이어 불러(앞 내용이 `base`) 모든 페이지의 지금 값을 한 내용에 넣는다.
-   * 따로 두는 페이지의 `write`가 예외를 던지면 그대로 던진다.
+   * 따로 두는 페이지의 `write`가 예외를 던지면 그대로 던진다. `'stored'`면 따로 두는 파일만 (`autoSaved` 페이지의 자동 저장).
    */
-  saveFiles(): { file: string; values: unknown }[] {
+  saveFiles(only?: 'stored'): { file: string; values: unknown }[] {
     const all = this.toJSON();
     const main: TuningFile = {};
     const byFile = new Map<string, { pages: string[]; dirty: boolean }>();
@@ -267,13 +275,15 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
       const values = pages.reduce<unknown>((base, pageId) => this.page(pageId).store!.write(all[pageId], base), undefined);
       return [{ file, values }];
     });
-    return [{ file: this.file, values: main }, ...stored];
+    return only === 'stored' ? stored : [{ file: this.file, values: main }, ...stored];
   }
 
-  /** 저장이 끝났을 때 부른다. 지금 값이 저장된 값이 된다. */
-  markSaved(): void {
-    const file = this.toJSON();
-    for (const pageId of Object.keys(file)) this.saved[pageId] = file[pageId];
+  /**
+   * 저장이 끝났을 때 부른다. 저장한 값이 저장된 값이 된다. `'stored'`면 `autoSaved` 페이지만.
+   * `file`은 저장을 시작할 때의 값(`toJSON`)이다: 저장하는 동안 더 바뀐 값은 안 저장된 것으로 남는다. 없으면 지금 값
+   */
+  markSaved(only?: 'stored', file: TuningFile = this.toJSON()): void {
+    for (const pageId of Object.keys(file)) if (!only || this.autoSaved(pageId)) this.saved[pageId] = file[pageId];
   }
 
   /** 지금 화면에 쓰이는 셰이더인지 (예: 비가 그친 동안의 비). 편집기는 꺼진 페이지를 흐리게 보인다. */

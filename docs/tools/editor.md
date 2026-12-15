@@ -11,7 +11,7 @@
 | [editor/tuning.md](editor/tuning.md) | "튜닝"(값 종류, 페이지, 값 객체), 콘텐츠가 값을 읽는 방식, 콘텐츠별 페이지, 저장 경로, 옮기는 절차 |
 | [editor/objects.md](editor/objects.md) | 오브젝트 모드, "카메라 바꾸기", 기준 자리·재질 바꾸기, 편집 대상 등록부(`lib/editable`), 붙이는 절차, 나눈 화면 |
 
-배치와 메인 카메라는 배치 앱 [layoutApp.md](layoutApp.md), 배치 파일은 [sceneObjects.md](../lib/sceneObjects.md).
+단색으로 보며 자리·구도를 고치는 모드는 [abstractView.md](abstractView.md), 배치 파일은 [sceneObjects.md](../lib/sceneObjects.md).
 
 ## 한눈에
 
@@ -25,13 +25,12 @@
 값만 고칠 때는 원래 폴더(main) 서버(25173)에서 열어 저장하고 **main에 반영**한다 ([workflow.md](../dev/workflow.md) M22, 아래 "반영"). 코드도 같이 고칠 때만 작업 워크트리의 서버로 연다. 포트와 고르기 메뉴는 [environments.md](../dev/environments.md).
 
 ```powershell
-npm run edit                                 # 번호 메뉴 하나로 콘텐츠와 셰이더 편집기·배치 앱을 고른다. 원래 폴더면 원래 폴더 서버로
-npm run edit -- home --layout                # 배치 조정 앱을 바로 연다 (layoutApp.md)
+npm run edit                                 # 번호 메뉴 하나로 콘텐츠를 고른다. 원래 폴더면 원래 폴더 서버로
 npm run edit -- meadow --topic meadow-grass  # 원래 폴더: feature/meadow-grass 워크트리를 만들거나 찾아 그 서버로 (코드도 고칠 때)
 npm run edit -- meadow                       # 작업 워크트리 안: 미리 보기 자리(25180)를 받아 그 서버로
 ```
 
-- `tools/dev/edit.mjs`. 셰이더 편집기와 배치 앱을 이 명령 하나로 연다 (2026-12-14 사용자 요청 "하나로 합쳐줘", 전에는 배치 앱이 `npm run layout`으로 따로였다. 두 명령은 같은 실행기·서버·저장 경로를 쓰고 여는 주소와 창만 달랐다). 콘텐츠 이름은 `contents.json`의 `open.content`와 `home`. 안 주면 터미널에서는 번호 메뉴(`menu.mjs`), 아니면 메인 페이지의 셰이더 편집기다.
+- `tools/dev/edit.mjs`. 콘텐츠 이름은 `contents.json`의 `open.content`와 `home`. 안 주면 터미널에서는 번호 메뉴(`menu.mjs`), 아니면 메인 페이지다.
 - 서버가 이미 떠 있으면 주소만 연다. `--no-open`은 주소만 찍는다. 원래 폴더면 main을 origin/main으로 빨리 감고, 작업 워크트리면 최신 main을 받는다. 미리 보기 자리를 다른 브랜치가 쓰면 알리고 멈춘다. 이 명령이 띄운 서버는 Ctrl+C로 끄고 자리도 돌려준다.
 - 손으로 열 때는 작업 워크트리에서 `npm run task:preview` 뒤 앱은 `preview_start {name: "preview"}`, 그 주소에 아래를 붙인다.
 
@@ -41,15 +40,15 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 메인 페이지 (게임기 보기) | `/?edit` |
 
 - 콘텐츠 위쪽 가운데의 설정 버튼(⚙), `&edit`, `` ` `` 키(숫자 1 왼쪽)로 열고 닫는다 (D3). 메인 페이지의 ⚙는 게임기 보기가 떠 있을 때만, 튜닝이 없는 콘텐츠에서는 숨는다. ⚙는 그림만 있다 (글자를 줄이는 컨셉의 예외).
-- 주소 상태 `&shader=<페이지 id>`, `&mode=objects`, `&object=<id>`는 저절로 붙어 다시 불러와도 그 자리로 열린다.
+- 주소 상태 `&shader=<페이지 id>`, `&mode=objects`, `&object=<id>`, `&view=abstract`는 저절로 붙어 다시 불러와도 그 자리로 열린다.
 - 편집기 입구는 콘텐츠를 연 뒤, 패널(`panel.ts`와 lil-gui)은 처음 열 때 내려받는다.
 
 ## 편집기 쓰는 법
 
-1. 왼쪽은 콘텐츠가 그대로 돌고 조작된다. 패널 맨 위 탭으로 **셰이더**와 **오브젝트**([editor/objects.md](editor/objects.md))를 오간다.
+1. 왼쪽은 콘텐츠가 그대로 돌고 조작된다. 패널 맨 위에서 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, [abstractView.md](abstractView.md))로 바꾸고, 그 아래 탭으로 **셰이더**와 **오브젝트**([editor/objects.md](editor/objects.md))를 오간다.
 2. 셰이더 탭: ◀ ▶(패널에 포커스가 있으면 `[` `]`, `PageUp`·`PageDown`)로 넘기고 바로 가기 목록(▾)으로 건너뛴다. 쓰이지 않는 페이지는 `(꺼짐)`. 경계를 끌어 패널 폭을 바꾼다 (이 브라우저에 기억).
 3. `live` 값은 끄는 동안, `rebuild`·`reload`는 손을 뗄 때 들어간다. 저장된 값과 다르면 `•`. 값마다 ↺(저장된 값)·⌂(기본값), 바닥에 **되돌리기**(모든 페이지)·**기본값**(이 페이지).
-4. **저장**은 모든 페이지를 `tuning.json`에 쓰고, 따로 두는 페이지가 바뀌었으면 그 파일(`layout.json`)도 쓴다. 다시 불러오지 않는다 (편집기가 쓴 지 2초 안의 변경은 HMR을 건너뛴다). `reload` 값을 바꿨으면 **다시 불러오기**가 나온다. 바닥에 저장 폴더가 보인다. 저장 단추는 저장된 값과 다른 값이 있어야 켜진다. 배치 앱(자동 저장)에서는 숨고 마지막 저장 시각을 보인다 ([layoutApp.md](layoutApp.md)).
+4. **저장은 둘로 나뉜다** (L9). 자리·메인 카메라처럼 따로 두는 페이지(`layout.json`)는 바뀌고 0.5초 더 바뀌지 않으면 저절로 저장하고 바닥에 시각을 보인다 (A/B 비교 중에는 하지 않는다. 실패하면 **다시 저장**). 셰이더·재질(`tuning.json`)은 **저장** 단추로만 쓴다: 자동 저장이 저장 안 한 셰이더 값을 함께 쓰지 않는다. 단추는 저장된 값과 다른 값이 있어야 켜지고, 남은 것을 모두 저장한다. 다시 불러오지 않는다 (편집기가 쓴 지 2초 안의 변경은 HMR을 건너뛴다). `reload` 값을 바꿨으면 **다시 불러오기**가 나온다. 바닥에 저장 폴더가 보인다.
 5. 보이는 모습이 바뀌었으면 미리 보기를 다시 찍는다 ([home.md](../content/home.md) "미리 보기 최신화"). `contents.json`의 `updated`는 원래 폴더에서 반영하면 저절로 고쳐지고, 작업 워크트리에서는 커밋할 때 고친다 (D6).
 
 ## 반영
@@ -77,14 +76,13 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 프리셋 | 바닥 접이 | 지금 값 전부를 이 브라우저(`gameblog.tuningEditor.presets.<id>`, 브랜치 이름 공간)에 담고 불러오고 두 번 눌러 지운다. 불러온 값은 저장해야 파일에 쓰인다 |
 | 화면 찍기 | 바닥 | 왼쪽 캔버스를 지금 미리 보기와 같은 이름·크기(없으면 900×600)의 JPEG(0.85)로 내려받는다. 비율이 다르면 가운데를 자른다 |
 | 미리 보기 자리에 | 바닥 | 같이 찍어 로컬 시험 자리(`.assets/local/preview/<콘텐츠>.jpg`)에 넣는다. 리소스 목록에 그 미리 보기가 있어야 한다 |
-| 배치 앱으로 | 바닥 (배치 앱에 올라간 콘텐츠만, 지금 메인 페이지) | 같은 창에서 `layout.html?content=<id>`로 넘어간다. 서버는 그대로다. 저장 안 한 값이 있으면 저장하고 넘어갈지 묻고, 취소하면 머문다 (`EditorHandle.leaveTo`, `panel.settleBeforeLeave`, 2026-12-12 사용자 요청). 배치 앱의 **셰이더 편집기로**가 반대 방향 |
 | 리소스 | 바닥 접이 (`assetsSection.ts`) | 이 페이지가 쓴 리소스와 상태. 바꾸기·되돌리기는 로컬 시험 자리, 확정은 `POST /__assets/_promote/<이름>` (main에서는 꺼짐). [assets.md](assets.md) |
 
 ## 구조·파일
 
 | 자리 | 하는 일 |
 |---|---|
-| `src/editor/index.ts` | 열고 닫기, ⚙, 패널 늦게 내려받기, 주소 상태, 폭, 입력 막기, 단축키, `setEditorOpen`. 선택지 `autoSave`·`onSaved`·`placement`(배치 앱). 돌려주는 `EditorHandle.leaveTo`(배치 앱 전환) |
+| `src/editor/index.ts` | 열고 닫기, ⚙, 패널 늦게 내려받기, 주소 상태, 폭, 입력 막기, 단축키, `setEditorOpen`. 그래픽스·추상화 전환(`applyView`)과 선택지 `abstract`(`AbstractScreen`) |
 | `src/editor/panel.ts` | 패널(`EditorPanel`): 모드 탭, 머리줄, 값 칸(lil-gui, D4), 목록 값, 저장 줄, 편의 기능, 실행 취소, 자동 저장 |
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
@@ -92,9 +90,9 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`) |
 | `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산. `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`) |
 | `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
-| `tools/dev/edit.mjs`, `menu.mjs` | `npm run edit` 실행기, 번호 메뉴 (배치 앱도 쓴다) |
+| `tools/dev/edit.mjs`, `menu.mjs` | `npm run edit` 실행기, 번호 메뉴 |
 
-테스트(`shared`): `src/lib/tuning/*.test.ts`, `src/lib/editable/*.test.ts`, `src/editor/*.test.ts`, `tools/tuning/save.test.mjs`, `tools/dev/edit.test.mjs`·`menu.test.mjs`, 콘텐츠마다 `TUNING.problems`가 빈 배열, `src/layers.test.ts`(편집기는 `lib/`과 `lil-gui`만 가져오고, 편집기를 가져오는 곳은 `main.ts`와 `layout/main.ts`뿐).
+테스트(`shared`): `src/lib/tuning/*.test.ts`, `src/lib/editable/*.test.ts`, `src/editor/*.test.ts`, `tools/tuning/save.test.mjs`, `tools/dev/edit.test.mjs`·`menu.test.mjs`, 콘텐츠마다 `TUNING.problems`가 빈 배열, `src/layers.test.ts`(편집기는 `lib/`과 `lil-gui`만 가져오고, 편집기를 가져오는 곳은 `main.ts`뿐).
 
 ## 함정·한계
 
@@ -106,9 +104,9 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 반영하면 "다른 곳에서 같은 파일이 바뀌었습니다" | 편집기를 연 뒤 다른 세션·PR이 같은 값 파일을 바꿨다 (M22). 값을 적어 두고 되돌리기 → 다시 불러오기 뒤 다시 고쳐 반영한다. 다른 폴더 파일이 바뀌었으면 바닥의 저장 폴더를 본다 |
 | 저장이 400 "받지 않는 경로" | 튜닝 파일이 콘텐츠 폴더나 그 한 단계 아래 폴더(`src/content/spheres/holo/` 같은 것)에 있지 않다. `defineTuning`의 경로와 파일 자리를 맞춘다 ([editor/tuning.md](editor/tuning.md) "저장 경로") |
 | 값을 바꿔도 화면이 그대로다 | `reload` 값(초원 너울 세기)이면 저장 뒤 **다시 불러오기**. 아니면 그 셰이더가 지금 안 쓰인다 (`(꺼짐)`) |
-| 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([layoutApp.md](layoutApp.md) "함정·한계"). 셰이더 탭은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
+| 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([abstractView.md](abstractView.md) "함정·한계"). 셰이더 탭은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
 | 저장이나 저장 뒤 화면이 잠깐 멈춘다 | 저장 경로(`tools/tuning/save.mjs`)는 개발 서버 안에서 동기로 돈다. 브랜치는 반영 단추가 쓰는 `info`·`pending`·`publish`에서만 보고, `currentBranch`(`tools/assets/paths.mjs`)는 `HEAD` 파일을 바로 읽는다(`headBranch`). git을 띄우면 Windows에서 요청마다 0.1~0.2초 서버가 멈췄다 (저장 230ms → 8ms, 2026-12-12). 요청마다 git을 띄우는 경로를 더하지 않는다 |
-| 메인 페이지에 자리 칸·메인 카메라 페이지가 없다 | 배치 앱에 올라간 콘텐츠라 재질만 바꾼다 (L8). `npm run edit -- --layout` |
+| 셰이더 값을 바꿔도 안 보인다 | 추상화 모드다. **그래픽스**로 바꾼다 |
 
 - 편집기가 열린 동안 콘텐츠는 마우스를 숨기거나 잡지 않는다. 엔진 걷기·날기 조작(`runtime/controls/walkFlyControls.ts`)이 `onEditorOpenChanged`로 열면 포인터 잠금만 풀고, 열린 동안 잠그지 않으며(시점은 왼쪽 끌기), 닫을 때 플레이 중이면 다시 잠근다. 커서를 숨기는 새 콘텐츠도 `isEditorOpen`을 따른다.
 
@@ -135,7 +133,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | C8 | 값을 따로 두는 페이지(`store`)는 편집기가 그 파일에 저장한다. 지금은 배치 파일 `layout.json` (L2) (2026-12-04, 2026-12-09) |
 | C9 | 실행 취소·다시 하기를 넣는다 (`Ctrl+Z`·`Ctrl+Shift+Z`, 모드 공용) (2026-12-02) |
 
-배치 앱의 결정 L1~L8은 [layoutApp.md](layoutApp.md).
+배치·추상화 보기의 결정 L1~L9는 [abstractView.md](abstractView.md).
 
 ## 남은 일
 
