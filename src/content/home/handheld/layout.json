@@ -88,7 +88,7 @@
       "id": "calendar",
       "kind": "calendar",
       "space": "desk",
-      "transform": [8.0009, -2.0463, -0.9586, 1.6927]
+      "transform": [8.0847, -1.9616, -0.9586, 1.6927]
     },
     {
       "id": "computer",
@@ -130,7 +130,7 @@
       "id": "phone",
       "kind": "phone",
       "space": "desk",
-      "transform": [2.5632, -3.7868, 0.7496, 1]
+      "transform": [2.712, -3.714, 0.7496, 1]
     },
     {
       "id": "powerStrip",
@@ -208,13 +208,13 @@
       "id": "businessCard",
       "kind": "businessCard",
       "space": "desk",
-      "transform": [1.4754, -4.3045, 0.2, 1]
+      "transform": [1.5267, -4.1603, 0.2, 1]
     },
     {
       "id": "stickyPads",
       "kind": "stickyPads",
       "space": "desk",
-      "transform": [5.7499, -4.3334, 0.15, 1]
+      "transform": [7.142, -2.9733, -0.0987, 1]
     },
     {
       "id": "robot",
