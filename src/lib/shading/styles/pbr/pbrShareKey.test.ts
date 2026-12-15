@@ -1,0 +1,25 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { pbrShareKey } from './pbrShareKey';
+import type { PbrOptions } from './pbrMaterial';
+
+const base = { lightDir: [0, 1, 0] } as unknown as PbrOptions;
+
+describe('PBR 노드 빌드 공유 키', () => {
+  it('색·거칠기·금속성·발광만 다르면 같은 키', () => {
+    const a = pbrShareKey({ ...base, baseColor: [1, 0, 0], roughness: 0.2, metallic: 0, emissive: [0, 0, 0] }, {});
+    const b = pbrShareKey({ ...base, baseColor: [0, 1, 0], roughness: 0.9, metallic: 1 }, {});
+    expect(a).toBe(b);
+  });
+
+  it('다른 옵션 값이나 틀이 다르면 다른 키', () => {
+    expect(pbrShareKey({ ...base, opacity: 0.5 }, {})).not.toBe(pbrShareKey(base, {}));
+    expect(pbrShareKey(base, { bakedLocal: true })).not.toBe(pbrShareKey(base, {}));
+  });
+
+  it('객체는 같은 객체일 때만 같다', () => {
+    const v = new Vector3(0, 1, 0);
+    expect(pbrShareKey({ ...base, up: v }, {})).toBe(pbrShareKey({ ...base, up: v }, {}));
+    expect(pbrShareKey({ ...base, up: v }, {})).not.toBe(pbrShareKey({ ...base, up: new Vector3(0, 1, 0) }, {}));
+  });
+});

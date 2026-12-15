@@ -119,6 +119,16 @@
 - **표면 무늬·해진 느낌 (3c):** `surface`·`wear`는 GLSL 때와 같은 식이다. 자리는 물체 자체 좌표(`positionGeometry` × 모델 배율)이고, 정적 묶음 메시는 정점에 구운 `aLocalPos`·`aLocalNormal`을 읽는다 (`PbrNodeBuild.bakedLocal`). 슬롯으로 무늬를 켤 재질은 `switchableSurface`로 만든다 (무늬 코드를 항상 넣는다).
 - **재질 슬롯·묶음:** `pbrNodeLookSlot`은 `pbrLookSlot`과 같이 프리셋 값(바탕색·거칠기·금속성·무늬)을 넣고 되돌린다. 정적 묶음(`batching`)은 무늬·해진 느낌을 쓰는 노드 재질에만 구운 좌표를 읽는 쌍둥이(`userData.batchTwin`)를 만들고, 슬롯 값 uniform은 나눠 쓴다. 쓰지 않는 재질은 그대로 묶는다.
 
+## 노드 빌드 공유
+
+three는 재질마다 노드 id로 캐시 키를 만들어, 모습이 같아도 재질마다 TSL → WGSL 변환(노드 빌드)을 다시 한다. 메인 페이지에는 구조가 같은 PBR 재질이 수십 개라 휴대폰 로딩 시간 대부분이 이 변환이었다 (노드 빌드 243번, 2026-12-15).
+
+- **키:** `pbr/pbrShareKey.ts`가 옵션에서 재질마다 다른 값(색·거칠기·금속성·발광·방 빛 세기·직사광 색·표면 번호·요철 세기·불투명도·해진 느낌 값·그림 세 장)을 뺀 나머지를 문자열로 만든다. 숫자·문자는 값으로, 객체(텍스처·Vector3·공유 uniform)는 객체 자체로 가르고, 뺀 값 중 틀을 가르는 것(무늬 유무, 요철 사용, 반투명)은 따로 넣는다. 그림은 틀을 가르는 모양(형식·색 공간·되풀이·필터)만 넣는다. 재질의 `customProgramCacheKey`가 이 키를 낸다.
+- **값 읽기:** 뺀 값은 `node/uniforms.ts`의 `objectFloat`·`objectVec3`·`objectVec4`·`objectTexture`로 그리기 직전에 그 물체의 재질(`userData.pbrParams`)에서 읽는다. 공유하는 재질끼리는 첫 재질의 노드 그래프를 쓰므로, 재질마다 다른 값은 모두 이렇게 읽거나 키에 들어 있어야 한다. 새 옵션을 더할 때 둘 중 하나를 꼭 고른다.
+- **슬롯:** `pbrNodeLookSlot`이 쓰는 보이는 값(`look`)도 그 물체의 재질에서 읽는다.
+- **늦게 생긴 공유 텍스처:** 값이 생기면 키의 `epoch`를 올려 공유하는 재질을 모두 다시 짓는다.
+- **효과(클라우드, CPU 렌더링):** 노드 빌드 342 → 143번, 컴파일+첫 그리기 약 12초 → 4.3초.
+
 ## 새 스타일·함수 더하기
 
 1. `styles/<이름>/<이름>Material.ts`에 옵션 타입과 기본값(`Vec3Input`, `FloatInput` 등으로 받아 공유 uniform을 쓸 수 있게)을, `<이름>NodeMaterial.ts`에 `create<이름>NodeMaterial(options)`를 둔다. 색공간을 주석에 밝힌다 (sRGB로 계산하면 `srgbToLinear`로 낸다, W2).

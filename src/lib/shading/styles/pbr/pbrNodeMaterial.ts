@@ -1,4 +1,4 @@
-import { DataTexture, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Matrix4, Vector3, Vector4, type CubeTexture, type Texture } from 'three';
+import { DataTexture, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Matrix4, Vector3, type CubeTexture, type Texture } from 'three';
 import {
   Break,
   clamp,
@@ -48,7 +48,9 @@ import { CubeRenderTarget, FrontSide, MeshBasicNodeMaterial, type Node, type Nod
 import { acesFilm, agxFilm, linearToSrgb, srgbToLinear } from '../../node/color';
 import { pbrAmbient, pbrAmbientLit, pbrDirect, pbrSheen, pbrSheenAmbient } from '../../node/pbr';
 import { surfaceBump, surfacePattern } from '../../node/surface';
-import { floatNode, vec3Node } from '../../node/uniforms';
+import { floatNode, objectFloat, objectTexture, objectVec3, objectVec4, vec3Node } from '../../node/uniforms';
+import type { FloatInput, Vec3Input } from '../../uniforms';
+import { pbrShareKey } from './pbrShareKey';
 import type { SharedUniform } from '../../uniforms';
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION } from '../../batching/bakedLocal';
 import type { PbrLook } from '../../materialPresets';
@@ -95,27 +97,50 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
   material.depthWrite = opacity >= 1;
 
   const look = build.look ?? { on: uniform(0), baseColor: uniform(new Vector3()), roughness: uniform(0), metallic: uniform(0), surface: uniform(-1) };
-  const lookOn = look.on.greaterThan(0.5);
-  const baseColor = select(lookOn, look.baseColor, vec3Node(options.baseColor ?? d.baseColor)) as V3;
-  const metallicU = select(lookOn, look.metallic, floatNode(options.metallic ?? d.metallic)) as F;
-  const roughnessU = select(lookOn, look.roughness, floatNode(options.roughness ?? d.roughness)) as F;
   const surfaceStatic = options.surface ?? d.surface;
+  // 같은 구조의 재질은 노드 빌드를 나눠 쓴다: 재질마다 다른 값은 그리기 직전에 그 물체의 재질에서 읽는다.
+  const params: PbrParams = {
+    baseColor: options.baseColor ?? d.baseColor,
+    metallic: options.metallic ?? d.metallic,
+    roughness: options.roughness ?? d.roughness,
+    emissive: options.emissive ?? d.emissive,
+    envIntensity: options.envIntensity ?? d.envIntensity,
+    lightColor: options.lightColor ?? d.lightColor,
+    surface: surfaceStatic,
+    mapBump: options.mapBump ?? d.mapBump,
+    opacity,
+    wearWeights: options.wear?.weights ?? [0, 0, 0, 0],
+    wearEdge: options.wear?.edge ?? 0,
+    wearStrength: options.wear?.strength ?? d.wearStrength,
+    wearTile: options.wear?.tile ?? d.wearTile,
+    map: options.map ?? undefined,
+    metalRoughMap: options.metalRoughMap ?? undefined,
+    normalMap: options.normalMap ?? undefined,
+  };
+  const paramsOf = (m: Material) => (m.userData as { pbrParams?: PbrParams }).pbrParams ?? params;
+  const lookOf = (m: Material) => (m.userData as { pbrNode?: PbrNodeInfo }).pbrNode?.look ?? look;
+  const lookOn = objectFloat(material, (m) => lookOf(m).on.value).greaterThan(0.5);
+  const baseColor = select(lookOn, objectVec3(material, (m) => lookOf(m).baseColor.value), objectVec3(material, (m) => paramsOf(m).baseColor)) as V3;
+  const metallicU = select(lookOn, objectFloat(material, (m) => lookOf(m).metallic.value), objectFloat(material, (m) => paramsOf(m).metallic)) as F;
+  const roughnessU = select(lookOn, objectFloat(material, (m) => lookOf(m).roughness.value), objectFloat(material, (m) => paramsOf(m).roughness)) as F;
   const hasSurface = surfaceStatic >= 0 || build.switchableSurface === true;
-  const surfaceU = select(lookOn, look.surface, float(surfaceStatic)) as F;
-  (material.userData as { pbrNode?: PbrNodeInfo; batchTwin?: () => Material }).pbrNode = { options, build, look };
+  const surfaceU = select(lookOn, objectFloat(material, (m) => lookOf(m).surface.value), objectFloat(material, (m) => paramsOf(m).surface)) as F;
+  (material.userData as { pbrNode?: PbrNodeInfo; batchTwin?: () => Material; pbrParams?: PbrParams }).pbrNode = { options, build, look };
+  (material.userData as { pbrParams?: PbrParams }).pbrParams = params;
+  shareProgram(material, pbrShareKey(options, build));
   // 정적 묶음(`lib/shading/batching`)이 물체 자체 좌표를 쓰는 재질에만 구운 좌표를 읽는 쌍둥이를 만든다
   if (hasSurface || options.wear) (material.userData as { batchTwin?: () => Material }).batchTwin = () => createPbrNodeMaterial(options, { ...build, bakedLocal: true, look });
-  const emissive = vec3Node(options.emissive ?? d.emissive);
+  const emissive = objectVec3(material, (m) => paramsOf(m).emissive);
   const lightDir = vec3Node(options.lightDir);
-  const lightColorU = vec3Node(options.lightColor ?? d.lightColor);
+  const lightColorU = objectVec3(material, (m) => paramsOf(m).lightColor);
   const skyColor = vec3Node(options.skyColor ?? d.skyColor);
   const groundColor = vec3Node(options.groundColor ?? d.groundColor);
   const up = vec3Node(options.up ?? d.up);
   const exposure = floatNode(options.exposure ?? d.exposure);
   const tone = vec3Node(PBR_TONE);
   const metersPerUnit = floatNode(options.metersPerUnit ?? d.metersPerUnit);
-  const opacityU = uniform(opacity);
-  const envIntensity = floatNode(options.envIntensity ?? d.envIntensity);
+  const opacityU = objectFloat(material, (m) => paramsOf(m).opacity);
+  const envIntensity = objectFloat(material, (m) => paramsOf(m).envIntensity);
   const envMaxLod = floatNode(options.envMaxLod ?? d.envMaxLod);
   const sheen = vec3Node(options.sheen ?? d.sheen);
   const sheenRoughness = floatNode(options.sheenRoughness ?? d.sheenRoughness);
@@ -129,7 +154,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
   const buildInputs = () => {
     const ready = () => {
       built = null;
-      material.needsUpdate = true;
+      rebuildShared();
     };
     return {
       envMap: cubeInput(options.envMap, ready),
@@ -177,27 +202,28 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
     const vUv = uv();
 
     if (options.map) {
-      const mapTexel = texture(options.map, vUv);
+      const mapTexel = objectTexture(material, (m) => paramsOf(m).map!).sample(vUv);
       const alphaTest = options.alphaTest ?? d.alphaTest;
       if (alphaTest > 0) Discard(mapTexel.a.lessThan(alphaTest));
       const texel = srgbToLinear(mapTexel.rgb);
       base.mulAssign(texel);
       const mapBump = options.mapBump ?? d.mapBump;
       if (mapBump > 0) {
+        const mapBumpU = objectFloat(material, (m) => paramsOf(m).mapBump);
         // 밝기는 선형이라 어두운 쪽이 몰리므로 제곱근으로 펴서 높이로 쓴다 (월드 단위).
         const lum = dot(texel, vec3(0.2126, 0.7152, 0.0722));
-        n.assign(surfaceBump(n, worldPos, sqrt(lum), float(mapBump).div(metersPerUnit)));
+        n.assign(surfaceBump(n, worldPos, sqrt(lum), mapBumpU.div(metersPerUnit)));
       }
     }
     if (options.metalRoughMap) {
-      const mr = texture(options.metalRoughMap, vUv);
+      const mr = objectTexture(material, (m) => paramsOf(m).metalRoughMap!).sample(vUv);
       roughness.mulAssign(mr.g);
       metallic.mulAssign(mr.b);
     }
     if (options.normalMap) {
       const scale = floatNode(options.normalScale ?? d.normalScale);
       // 화면 미분 접선 틀은 v가 그림 위쪽을 향하므로 glTF 그림의 초록을 뒤집는다 (three.js GLTFLoader와 같음).
-      const raw = texture(options.normalMap, vUv).xyz.mul(2).sub(1);
+      const raw = objectTexture(material, (m) => paramsOf(m).normalMap!).sample(vUv).xyz.mul(2).sub(1);
       const mapN = vec3(raw.xy.mul(vec2(scale, scale.negate())), raw.z);
       n.assign(perturbNormal(n, worldPos, vUv, mapN));
     }
@@ -222,9 +248,9 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
     }
     if (options.wear) {
       const wear = options.wear;
-      const weights = uniform(new Vector4(...wear.weights));
-      const edgeAmount = float(wear.edge ?? 0);
-      const strength = floatNode(wear.strength ?? d.wearStrength);
+      const weights = objectVec4(material, (m) => paramsOf(m).wearWeights);
+      const edgeAmount = objectFloat(material, (m) => paramsOf(m).wearEdge);
+      const strength = objectFloat(material, (m) => paramsOf(m).wearStrength);
       const localPos = (build.bakedLocal ? attribute(BAKED_LOCAL_POSITION, 'vec3') : positionGeometry.mul(modelScale.x)) as V3;
       const localNormal = (build.bakedLocal ? attribute(BAKED_LOCAL_NORMAL, 'vec3') : normalGeometry) as V3;
       let sample: Node<'vec4'>;
@@ -236,7 +262,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
         const wn = normalize(localNormal);
         const w3 = pow(wn.abs(), vec3(4)).toVar();
         w3.divAssign(max(w3.x.add(w3.y).add(w3.z), 1e-5));
-        const q = localPos.mul(metersPerUnit).div(floatNode(wear.tile ?? d.wearTile));
+        const q = localPos.mul(metersPerUnit).div(objectFloat(material, (m) => paramsOf(m).wearTile));
         sample = (wearMap!(q.zy.add(vec2(0.37, 0.11))) as unknown as Node<'vec4'>)
           .mul(w3.x)
           .add((wearMap!(q.xz.add(vec2(0.73, 0.59))) as unknown as Node<'vec4'>).mul(w3.y))
@@ -489,4 +515,44 @@ export function pbrNodeLookSlot(...materials: MeshBasicNodeMaterial[]): { apply(
       }
     },
   };
+}
+
+type PbrParams = {
+  baseColor: Vec3Input;
+  metallic: FloatInput;
+  roughness: FloatInput;
+  emissive: Vec3Input;
+  envIntensity: FloatInput;
+  lightColor: Vec3Input;
+  surface: number;
+  mapBump: number;
+  opacity: number;
+  wearWeights: readonly number[];
+  wearEdge: number;
+  wearStrength: FloatInput;
+  wearTile: FloatInput;
+  map?: Texture;
+  metalRoughMap?: Texture;
+  normalMap?: Texture;
+};
+
+/**
+ * 노드 빌드 공유: 구조 키가 같은 재질은 three의 노드 빌더 캐시(재질 키 + 물체 틀)가 같아 첫 재질의 빌드를 함께 쓴다.
+ * 늦게 생긴 공유 텍스처로 다시 지을 때는 키의 `epoch`가 바뀌고, 지금까지 만든 재질을 모두 다시 짓게 한다.
+ */
+let epoch = 0;
+const sharing = new Set<WeakRef<MeshBasicNodeMaterial>>();
+
+function shareProgram(material: MeshBasicNodeMaterial, key: string): void {
+  material.customProgramCacheKey = () => `${key}|${epoch}`;
+  sharing.add(new WeakRef(material));
+}
+
+function rebuildShared(): void {
+  epoch++;
+  for (const ref of sharing) {
+    const material = ref.deref();
+    if (material) material.needsUpdate = true;
+    else sharing.delete(ref);
+  }
 }
