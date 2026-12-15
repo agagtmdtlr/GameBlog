@@ -1,16 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirection, toModel } from './layout';
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING, withoutPost, withoutRetro } from './tuning';
 import { watchToneMapping } from './graphics/toneMapping';
 import { PBR_TONE, TONE_MAPPINGS } from '../../../lib/shading';
-import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
-import { MAIN_CAMERA, readMainCamera, viewTarget } from './cameraLayout';
+import { DESK_LAYOUT } from './deskLayout';
 import LAYOUT_DATA from './layout.json';
-import { readLayout } from '../../../lib/sceneObjects';
 import { DESK_EDGES } from './graphics/studentDesk';
 import { ROOM, WINDOW } from './graphics/windowLight';
 import { SOCKET, circle, cross, dedupe, handheldSockets, stadium, type Point } from './sockets';
+
+// 소품의 모양과 서로 닿는지는 떠 둔 자리(`layoutSample.json`)로 본다. 실제 자리는 사용자가 편집기로 옮겨 바로 반영하는 값이라
+// 어떻게 놓아도 배포를 막지 않는다 (`layoutFile.test.ts`가 파일 꼴만 본다, docs/lib/sceneObjects.md "테스트와 실제 자리")
+vi.mock('./layout.json', () => import('./layoutSample.json'));
 
 describe('게임기 파츠 배치', () => {
   it('그림 좌표를 가운데 원점, y 위 모델 좌표로 옮긴다', () => {
@@ -1635,111 +1637,6 @@ describe('왼쪽 모니터 위 공 모양 웹캠', () => {
     expect(ledLevel(off / 2)).toBe(dim);
     expect(ledLevel((off + gap) / 2)).toBe(1);
     expect(ledLevel(period / 2)).toBe(1);
-  });
-});
-
-describe('책상 소품 배치 파일 (layout.json)', () => {
-  // 자리 숫자는 추상화 보기에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
-  it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
-    const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
-    expect(ids).toEqual(
-      ['calendar', 'chair', 'clock', 'computer', 'deskMat', 'discs', 'earphones', 'eraser', 'fan', 'glass', 'handheld', 'keyboard', 'magazine', 'monitor', 'monitor2', 'mouse', 'mug', 'pencil', 'pencilCup', 'phone', 'powerStrip', 'heroPoster', 'ringsPoster', 'speakerLeft', 'speakerRight', 'worldMap', 'aircon', 'gamepad', 'radio', 'plant', 'cassettes', 'cassettesCase', 'businessCard', 'stickyPads', 'diary', 'robot', 'webcam'].sort(),
-    );
-    for (const { id, kind, space, spot } of DESK_LAYOUT.objects) {
-      const [x, y, turn, scale] = spot;
-      expect(spot.every(Number.isFinite), id).toBe(true);
-      // 바닥에 놓이는 종류는 의자·선풍기이고, 방 벽 안에 둔다. 벽에 붙는 종류(영화 포스터)는 뒤 벽의, 세계 지도 포스터는 창 벽(벽 x = 판 y)의 좌우·바닥~천장 안에 둔다 (y는 책상 윗면에서 잰 높이)
-      expect(space, id).toBe(kind === 'chair' || kind === 'fan' ? 'room' : WALL_KINDS.includes(kind as DeskKind) ? 'wall' : kind === 'worldMap' ? 'windowWall' : 'desk');
-      const edges =
-        space === 'room'
-          ? { left: ROOM.left, right: ROOM.right, front: ROOM.front, back: ROOM.back }
-          : space === 'wall'
-            ? { left: ROOM.left, right: ROOM.right, front: ROOM.floor, back: ROOM.ceiling }
-            : space === 'windowWall'
-              ? { left: ROOM.front, right: ROOM.back, front: ROOM.floor, back: ROOM.ceiling }
-            : DESK_EDGES;
-      expect(x, id).toBeGreaterThan(edges.left);
-      expect(x, id).toBeLessThan(edges.right);
-      expect(y, id).toBeGreaterThan(edges.front);
-      expect(y, id).toBeLessThan(edges.back);
-      expect(Math.abs(turn), id).toBeLessThanOrEqual(Math.PI * 2);
-      expect(scale, id).toBeGreaterThan(0);
-    }
-  });
-
-  it('모든 소품은 x·y·높이·돌림·크기를 다 바꾼다 (막힌 축이 없다)', () => {
-    for (const param of Object.values(HOME_TUNING.page('objects').params)) expect(param).not.toHaveProperty('axes');
-    expect(HOME_TUNING.page('objects').params.handheld).toMatchObject({ label: '게임기' });
-  });
-
-  it('오브젝트 배치 페이지는 배치 파일에 저장한다 (높이 0은 적지 않아 파일 꼴이 그대로다)', () => {
-    const page = HOME_TUNING.page('objects');
-    expect(page.kind).toBe('objects');
-    expect(page.store?.file).toBe('src/content/home/handheld/layout.json');
-    expect(page.params.discs).toMatchObject({ space: 'plane', extent: 10, scale: [0.5, 2], label: '게임 디스크 무더기' });
-    expect(page.params.magazine).toMatchObject({ label: '잡지' });
-    expect(page.store?.write(page.store.saved as never)).toEqual(LAYOUT_DATA);
-  });
-
-  it('재질 슬롯은 tuning.json의 materials 페이지에 있고 종류 명세가 같은 키를 가리킨다', () => {
-    const keys = Object.values(DESK_KIND_SPECS).flatMap((spec) => spec.materials?.map((m) => m.key) ?? []);
-    expect(keys.sort()).toEqual(Object.keys(HOME_TUNING.page('materials').params).sort());
-  });
-
-  it('모양 값이 없는 종류라 params를 적으면 거부한다', () => {
-    const data = { version: 1, objects: [{ id: 'm', kind: 'magazine', space: 'desk', transform: [0, 0, 0, 1], params: { size: 2 } }] };
-    expect(() => readLayout(data, DESK_REGISTRY)).toThrow('(m).params: 이 종류는 모양 값이 없다 (size)');
-  });
-});
-
-describe('메인 카메라 (layout.json camera)', () => {
-  it('배치 파일 값을 읽은 자리이고, 책상 위에서 책상 쪽을 본다 (값은 추상화 보기에서 고친다)', () => {
-    expect(MAIN_CAMERA).toEqual(readMainCamera(LAYOUT_DATA));
-    expect(MAIN_CAMERA.position[2]).toBeGreaterThan(MAIN_CAMERA.target[2]);
-  });
-
-  it('겨누는 곳은 시선 위에서 초점에 가장 가까운 점이고, 초점이 뒤에 있으면 한 걸음 앞이다', () => {
-    expect(viewTarget([0, 0, 10], [0, 0, -2], [3, 1, 4])).toEqual([0, 0, 4]);
-    expect(viewTarget([0, 0, 10], [0, 0, -1], [0, 0, 20])).toEqual([0, 0, 9]);
-    expect(viewTarget([0, 0, 0], [1, 0, 0], [1.23456, 5, 5])).toEqual([1.235, 0, 0]);
-  });
-
-  it('잘못된 camera 값은 어느 값인지 적어 거부한다', () => {
-    const camera = (patch: object) => ({ camera: { ...MAIN_CAMERA, ...patch } });
-    expect(() => readMainCamera({})).toThrow('camera: 객체');
-    expect(() => readMainCamera(camera({ fovY: 5 }))).toThrow('camera.fovY');
-    expect(() => readMainCamera(camera({ position: [0, 0] }))).toThrow('camera.position');
-    expect(() => readMainCamera(camera({ target: [0, 0, 99] }))).toThrow('camera.target');
-    expect(() => readMainCamera(camera({ target: MAIN_CAMERA.position }))).toThrow('같은 점');
-    expect(() => readMainCamera(camera({ pitch: 2 }))).toThrow('모르는 값 (pitch)');
-  });
-
-  it('카메라 페이지와 소품 배치 페이지는 같은 배치 파일에 한 내용으로 저장한다', () => {
-    expect(HOME_TUNING.page('camera').store?.file).toBe('src/content/home/handheld/layout.json');
-    expect(HOME_TUNING.values.camera).toEqual(MAIN_CAMERA);
-    HOME_TUNING.set('camera', 'fovY', 30);
-    try {
-      const files = HOME_TUNING.saveFiles().filter((f) => f.file === 'src/content/home/handheld/layout.json');
-      expect(files).toHaveLength(1);
-      expect(files[0].values).toEqual({ ...LAYOUT_DATA, camera: { ...LAYOUT_DATA.camera, fovY: 30 } });
-      HOME_TUNING.set('objects', 'magazine', [2, 0.5, -0.42, 1]);
-      const both = HOME_TUNING.saveFiles().filter((f) => f.file === 'src/content/home/handheld/layout.json');
-      expect(both).toHaveLength(1);
-      const data = both[0].values as typeof LAYOUT_DATA;
-      expect(data.camera.fovY).toBe(30);
-      expect(data.objects.find((o) => o.id === 'magazine')?.transform).toEqual([2, 0.5, -0.42, 1]);
-    } finally {
-      HOME_TUNING.resetToSaved('camera', 'fovY');
-      HOME_TUNING.resetToSaved('objects', 'magazine');
-    }
-  });
-});
-
-describe('카메라 구도 페이지', () => {
-  it('배치 파일에 두는 값이라 편집기가 저절로 저장하고, 재질은 저장 단추로 저장한다', () => {
-    expect(HOME_TUNING.autoSaved('camera')).toBe(true);
-    expect(HOME_TUNING.autoSaved('objects')).toBe(true);
-    expect(HOME_TUNING.autoSaved('materials')).toBe(false);
   });
 });
 

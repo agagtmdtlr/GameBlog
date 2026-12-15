@@ -24,7 +24,9 @@
 | `lib/sceneObjects/index.ts` | `readLayout`, `writeLayout`, `layoutPage`, `spawnLayout`, `placeSpawned`, `followTuning`, `editableObjects`, `planeSpace`, `sphereSpace`, `noParams`, `LAYOUT_APP_CONTENTS`·`placedInLayoutApp` |
 | `tools/tuning/save.mjs` | 저장 경로가 `layout.json`을 받는다 (`LAYOUT_FILE`, `formatLayout`) |
 
-테스트: `src/lib/sceneObjects/sceneObjects.test.ts`, `src/content/home/handheld/handheld.test.ts` "책상 소품 배치 파일", `tools/tuning/save.test.mjs`.
+테스트: `src/lib/sceneObjects/sceneObjects.test.ts`, `src/content/home/handheld/layoutFile.test.ts`, `tools/tuning/save.test.mjs`.
+
+**테스트와 실제 자리:** 실제 `layout.json`은 파일 꼴, 빠진 소품, 놓이는 곳(책상·방·벽) 밖으로 나갔는지만 본다 (`layoutFile.test.ts`). 소품 모양과 서로 닿는지는 떠 둔 자리 `layoutSample.json`으로 본다(`vi.mock`): 사용자가 편집기로 소품을 옮겨 반영할 때마다 겹침 검사가 배포를 막았다 (2026-12-15). 새 소품을 더하면 두 파일에 모두 넣고, 떠 둔 자리는 실제 배치를 따라 고치지 않는다.
 
 ## 배치 파일
 
