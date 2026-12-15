@@ -603,6 +603,8 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
       viewSettled = true;
       loadTrace.mark('home:view-ready');
       bootStep();
+      // 점진 공개의 2단: 막이 걷히는 동안·걷힌 뒤 작은 소품을 하나씩 컴파일해 나타낸다 (docs/plans/progressiveLoad.md)
+      void view.revealRest();
     })
     .catch(() => {
       if (disposed) return;

@@ -1,10 +1,12 @@
-import { Euler, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, } from 'three';
+import { Euler, Matrix4, Mesh, type Object3D, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { MAIN_CAMERA, type MainCamera } from '../cameraLayout';
 import type { HandheldControl } from './handheldModel';
 import type { MonitorSource } from './deskMonitor';
 import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
 import { createDeskScene } from './deskScene';
+import { deskGroup } from './deskObjects';
+import { FIRST_TIER_KINDS, progressiveRequested } from '../progressive';
 import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
 import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
@@ -81,6 +83,11 @@ export interface HandheldView {
    * 로딩 막 뒤로 옮긴다 (휴대폰 트레이스에서 첫 약 24초가 거의 멈춰 있었다). 실패해도 그리기는 그대로 컴파일한다.
    */
   warmUp(): Promise<void>;
+  /**
+   * 점진 공개의 2단: `warmUp`이 건너뛴 작은 소품을 하나씩 컴파일해 나타낸다 (docs/plans/progressiveLoad.md). 그리기는 멈추지 않는다.
+   * 끝나면 풀린다. 주소 `?progressive=off`면 처음부터 다 보이고 `warmUp`이 다 컴파일하므로 바로 풀린다.
+   */
+  revealRest(): Promise<void>;
   /** 프레임마다 실행 틀이 부른다 (`now`: ms). 움직일 것이 있을 때만 그린다 */
   draw(now: number): void;
   /** 입력·타이머를 끊고 장면을 지운다. 렌더러는 실행 틀의 것이라 그대로 둔다 (캔버스만 뗀다) */
@@ -91,8 +98,7 @@ export interface HandheldView {
 /** 재질 미리 컴파일을 기다리는 가장 긴 시간 (ms). 넘으면 포기하고 그리기가 직접 컴파일한다 */
 const WARM_UP_LIMIT_MS = 90_000;
 /** 로딩 기록에 따로 적는 첫 그리기 횟수 (`loadTrace`) */
-const FIRST_DRAWS = 3;
-const SWIPE_THRESHOLD = 24;
+const FIRST_DRAWS = 3;const SWIPE_THRESHOLD = 24;
 /** 마우스 버튼을 누른 채 이만큼(px) 넘게 움직이면 누른 채로 마우스를 끈다 (클릭 앤 드래그). 몸체를 잡으면 바로 끈다 */
 const MOUSE_DRAG_THRESHOLD = 8;
 /**
@@ -118,11 +124,24 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(MAIN_CAMERA.fovY, 1, 0.1, FAR);
+  let disposed = false;
 
   // 책상 장면 (게임기·학생 책상·소품·시계, `deskScene.ts`). 배치 앱도 같은 장면을 만든다.
   const deskScene = createDeskScene(options);
   const { root: table, model, floorZ, clock, focusOutline, screenCenter } = deskScene;
   scene.add(table);
+  // 점진 공개 (docs/plans/progressiveLoad.md): 1단이 아닌 소품은 숨겨 두어 `warmUp`·첫 그리기·묶음이 건너뛰게 하고, `revealRest`가 하나씩 컴파일해 나타낸다.
+  // 숨긴 동안 묶음(`StaticBatcher`)은 이 그룹 아래를 보지 않고, 그림자·그리기도 `visible`로 건너뛴다.
+  const laterGroups = progressiveRequested(typeof location === 'undefined' ? '' : location.search)
+    ? deskScene.deskObjects.filter((o) => !FIRST_TIER_KINDS.has(o.instance.kind)).map((o) => deskGroup(o.instance))
+    : [];
+  for (const group of laterGroups) group.visible = false;
+  const laterSet = new Set<Object3D>(laterGroups);
+  /** 아직 나타나지 않은 2단 소품 아래의 것인가 */
+  const isHeldBack = (object: Object3D): boolean => {
+    for (let node: Object3D | null = object; node; node = node.parent) if (laterSet.has(node) && !node.visible) return true;
+    return false;
+  };
   const magazineProp = deskScene.prop('magazine');
   const keyboard = deskScene.prop('keyboard');
   const mouse = deskScene.prop('mouse');
@@ -573,7 +592,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const pick = (event: PointerEvent): Target | null => {
     toPointer(event.clientX, event.clientY);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(pickables as never[], false)[0];
+    // 아직 나타나지 않은 2단 소품은 누를 수 없다 (레이캐스트는 `visible`을 보지 않는다)
+    const hit = raycaster.intersectObjects(pickables as never[], false).find((each) => !isHeldBack(each.object));
     if (!hit) return null;
     lastHit.copy(hit.point);
     if (hit.uv) lastUv.copy(hit.uv);
@@ -882,6 +902,35 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
         invalidate();
       }
     },
+    async revealRest() {
+      if (!laterGroups.length) return;
+      const end = loadTrace.begin('home:tier2');
+      let finished = false;
+      try {
+        for (const group of laterGroups) {
+          if (disposed) return;
+          // `compileAsync`는 보이는 것만 훑고 그 훑기는 부르는 즉시 동기로 끝난다. 켰다가 바로 꺼서 그동안 그리기가 이 소품을 건드리지 않게 한다.
+          group.visible = true;
+          const compiling = renderer.compileAsync(group, camera, scene);
+          group.visible = false;
+          try {
+            await compiling;
+          } catch (error) {
+            console.warn('소품 미리 컴파일에 실패했습니다', error);
+          }
+          if (disposed) return;
+          group.visible = true;
+          invalidate();
+          // 다음 소품 전에 한 프레임 쉰다: 나타난 소품이 그려지고 입력이 처리된다
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        }
+        finished = true;
+      } finally {
+        for (const group of laterGroups) group.visible = true;
+        end();
+        if (finished) loadTrace.mark('home:tier2-done');
+      }
+    },
     draw(now) {
       if (!active || warming) return;
       // 첫 그리기는 파이프라인(셰이더) 컴파일이 몰려 오래 걸린다. 따로 재어 로딩 기록에 남긴다 (docs/lib/loadTrace.md)
@@ -924,6 +973,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       flashTimers.add(timer);
     },
     dispose() {
+      disposed = true;
       observer.disconnect();
       window.removeEventListener('pointermove', onWindowPointer);
       window.removeEventListener('pointerdown', onWindowPointer);

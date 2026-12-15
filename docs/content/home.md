@@ -39,7 +39,7 @@
 | `handheld/layout.json`, `deskLayout.ts` | 배치 파일(`camera`, `objects`)과 소품 종류 명세, 놓이는 곳(책상 판 `desk`, 방 바닥 `room`, 뒤 벽 `wall`, 창 벽 `windowWall`) ([sceneObjects.md](../lib/sceneObjects.md)) |
 | `handheld/cameraLayout.ts`, `cameraShake.ts` | 메인 카메라 값, 손에 든 카메라 |
 | `handheld/tuning.ts`, `tuning.json` | 튜닝(id `home`): `objects`, `materials`, `camera`, `handheldCamera`, `screenLight`, `post`와 패스 값 |
-| `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw` |
+| `handheld/graphics/handheldView.ts` | 카메라·빛·그림자·스크린 패스·먼지·누르기·편집 대상, 프레임마다 `draw`. 점진 공개(`progressive.ts`)는 [plans/progressiveLoad.md](../plans/progressiveLoad.md) |
 | `handheld/graphics/deskScene.ts`, `objects.ts` | 책상 장면(보기와 배치 앱이 함께 씀) / 배치 앱 등록부, 단색 툰 (결정 L7, [layoutApp.md](../tools/layoutApp.md)) |
 | `handheld/graphics/deskRoom.ts`, `outsideView.ts`, `deskWindow.ts`, `deskCurtain.ts`, `curtainWeave.ts`, `duskRoom.ts`, `windowLight.ts`·`windowMaskGpu.ts`, `screenLight.ts`, `ceilingLight.ts`, `sunShadow.ts`·`shadowCasters.ts`, `dustMotes.ts`, `screenPasses.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`), 커튼 면 결, 노을 빛·환경 맵, 창 모양·방 치수·창빛 가림 그림(그늘은 GPU에서), 모니터 화면 빛, 천장 등([ceilingLight.md](home/ceilingLight.md)), 그림자 깊이 그림, 먼지, 스크린 패스 |
 | 그 밖의 `handheld/graphics/*` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md)) |

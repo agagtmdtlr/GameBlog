@@ -25,6 +25,7 @@
 | `home:create-view` | 3D 방 장면을 짓는 동기 구간 (모델·재질 만들기) |
 | `home:compile` | 로딩 막 뒤에서 재질을 미리 컴파일(`warmUp`, 그리는 동안은 그리지 않음, 최대 90초만 기다림). 이 시간만큼 `home:draw-N`이 줄어야 효과가 있다 |
 | `cache:hit/miss <id>`, `cache:init` | 코드로 만드는 그림의 저장본 읽기·다시 그리기 ([resourceCache.md](resourceCache.md)) |
+| `home:tier2`, `home:tier2-done` | 점진 공개의 2단: 막이 걷히는 동안·뒤에 작은 소품을 하나씩 컴파일해 나타내는 구간과 그 끝 표시 ([plans/progressiveLoad.md](../plans/progressiveLoad.md)). `?progressive=off`면 없다 |
 | `home:draw-1`~`3` | 처음 세 번 그리기: 명령을 보내는 JS 시간뿐이다 (WebGPU는 GPU가 뒤에서 돈다) |
 | `home:gpu-1`~`3` | 각 그리기를 보낸 뒤 GPU가 다 끝낼 때까지 (`queue.onSubmittedWorkDone`). `draw-N`과 겹쳐 다른 줄에 나온다. 클라우드에서 `draw-1`이 0.5초인데 `gpu-1`은 1.7초였다 |
 | `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 로딩 막이 걷힌 때 |
