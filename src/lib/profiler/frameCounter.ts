@@ -12,6 +12,8 @@ export const profiler = new Profiler();
 const DETAIL_KEY = 'gameblog.profile';
 /** 자세한 표시를 켜고 끄는 주소 쿼리: `?profile`(켜기), `?profile=0`(끄기) */
 const DETAIL_PARAM = 'profile';
+/** 자세한 표시를 접었는지 기억하는 열쇠 (`'1'`이면 접힘) */
+const COLLAPSE_KEY = 'gameblog.profile.collapsed';
 /** 배포된 버전을 다시 받는 간격 (docs/lib/profiler.md "버전") */
 const VERSION_CHECK_MS = 60_000;
 
@@ -56,6 +58,48 @@ function readDetailFlag(): boolean {
   }
 }
 
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(storageKey(COLLAPSE_KEY)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(collapsed: boolean): void {
+  try {
+    const key = storageKey(COLLAPSE_KEY);
+    if (collapsed) window.localStorage.setItem(key, '1');
+    else window.localStorage.removeItem(key);
+  } catch {
+    // 저장소를 막은 브라우저: 이번 방문에서만 접힌다.
+  }
+}
+
+/**
+ * 자세한 표시를 접고 펴는 단추를 첫 줄 밑에 둔다. 접으면 첫 줄만 남기고 단추는 그대로 남아 다시 펼 수 있다.
+ * 접힘은 localStorage에 기억한다 (2026-12-15 사용자 요청). 단추는 휴대폰에서도 누르기 쉽게 키웠다.
+ */
+function createCollapseButton(parent: HTMLElement, onChange: (collapsed: boolean) => void): void {
+  let collapsed = readCollapsed();
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'frame-counter-collapse';
+  const apply = () => {
+    parent.classList.toggle('is-collapsed', collapsed);
+    button.textContent = collapsed ? '▸ profile' : '▾ fold';
+    button.setAttribute('aria-expanded', String(!collapsed));
+    onChange(collapsed);
+  };
+  button.addEventListener('click', () => {
+    collapsed = !collapsed;
+    writeCollapsed(collapsed);
+    apply();
+  });
+  parent.append(button);
+  apply();
+}
+
 /**
  * 화면 왼쪽 위에 지금 프레임 수를 띄운다 (docs/lib/profiler.md). 메인 페이지·씬 모두 `main.ts`가 한 번 부른다.
  * 콘텐츠의 그리기 고리와 따로 requestAnimationFrame을 돌려 브라우저가 실제로 화면을 그리는 빠르기를 재고,
@@ -75,6 +119,8 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
   text.setAttribute('aria-hidden', 'true');
   text.textContent = '-- FPS';
   label.append(text);
+  let collapsed = false;
+  if (detailed) createCollapseButton(label, (value) => (collapsed = value));
   // 최근 프레임 간격 막대 그래프 (튄 프레임은 빨강, docs/lib/profiler.md "튄 프레임")
   const graph = detailed ? new FrameGraph(label) : null;
   const toggles = detailed ? createSectionToggles(label) : null;
@@ -98,7 +144,7 @@ export function showFrameCounter(host: HTMLElement = document.body): void {
       const tag = formatVersionTag(version, versionCheck);
       const lines = [tag ? `${formatFrameStats(stats)}  ${tag}` : formatFrameStats(stats)];
       if (detailed) lines.push(formatVersionLine(version, versionCheck), ...formatProfileLines(latestStats), ...loadTrace.formatLines());
-      text.textContent = lines.join('\n');
+      text.textContent = (collapsed ? lines.slice(0, 1) : lines).join('\n');
       toggles?.refresh();
     }
     requestAnimationFrame(loop);
