@@ -105,7 +105,7 @@ chain.end(renderer, camera);
 - **체인:** `NodeScreenPassChain`의 차례는 `planChain`이 정한다. 엔진 `setScreenPasses`는 `NodeScreenPass`(`tsl: true`)만 받는다.
 - **좌표:** `quad.ts`의 `vUv`·`fragCoord`·`quad.read(uv)`는 왼쪽 아래 원점(GL 방향)이다. WebGPU 화면·렌더 타깃은 왼쪽 위 원점이라 한 번 뒤집어 읽는다. 캔버스·이미지 텍스처(제목 그림)는 GL 방향으로, 렌더 타깃(입력·가림 그림)만 위에서 읽는다.
 - **모듈:** `NodePassQuad`에 `material.fragmentNode`를 채운다. 여러 패스가 얽힌 블룸·렌즈 플레어·SSAO·빛줄기는 모듈 안에 작은 `NodePassQuad`와 `RenderTarget`을 갖는다.
-- **깊이:** 깊이를 읽는 모듈(피사계 심도·빛줄기·SSAO)은 `createDepthReader`로 읽는다. NDC 깊이를 카메라 좌표계에 맞추고(WebGPU 0~1, WebGL2 대체 -1~1), 작은 타깃(SSAO)의 픽셀 가운데가 깊이 텍셀 경계에 걸려 이웃 텍셀로 뒤집히지 않게 1/4 텍셀 밀어 읽는다 (안 밀면 먼 바닥에 가로 줄무늬).
+- **깊이:** 깊이를 읽는 모듈(피사계 심도·빛줄기·SSAO)은 `createDepthReader`로 읽는다. NDC 깊이를 카메라 좌표계에 맞추고(WebGPU 0~1, WebGL2 대체 -1~1), 작은 타깃(SSAO)의 픽셀 가운데가 깊이 텍셀 경계에 걸려 이웃 텍셀로 뒤집히지 않게 1/4 텍셀 밀어 읽는다 (안 밀면 먼 바닥에 가로 줄무늬). SSAO는 반지름이 가림 텍셀 둘이 덮는 길이보다 짧아지는 먼 곳에서 서서히 빠진다: 거기서는 깊이 계단 때문에 비스듬한 면이 자기를 가려 통째로 어두워진다 (메인 페이지 창밖).
 - **TSL 함정:** 분기 안에서 읽는 텍스처는 `.level()`로 단계를 정해야 한다. 반복 횟수가 uniform이면 상한으로 `Loop`를 돌리고 안에서 `Break`한다.
 - **확인:** 헤드리스 Chromium(SwiftShader)에서 WebGPU·WebGL2 대체 모두 같은 입력 그림에 돌려 비교했다 (옛 GLSL 체인과 평균 차이 0.5/255 안쪽이었다).
 

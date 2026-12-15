@@ -130,6 +130,17 @@ describe('ResourceCache', () => {
     expect(two[0]).toBe(1);
   });
 
+  it('첫 방문에 받은 바이트를 저장 전에 고쳐도 저장본은 만든 그대로다', async () => {
+    const backend = createMemoryBackend();
+    const first = makeCache(backend);
+    await first.preload('home');
+    first.bytes({ id: 'home/a', key: 'k' }, () => new Uint8Array([1, 2]))[0] = 9;
+    await first.settle('home');
+    const second = makeCache(backend);
+    await second.preload('home');
+    expect([...second.bytes({ id: 'home/a', key: 'k' }, () => new Uint8Array(0))]).toEqual([1, 2]);
+  });
+
   it('저장 자리가 없으면 늘 만들고 아무것도 저장하지 않는다', async () => {
     const cache = makeCache(null);
     await cache.preload('home');
@@ -213,5 +224,23 @@ describe('cachedGeometry', () => {
     for (const name of ['position', 'normal', 'uv'] as const) expect([...read.getAttribute(name).array]).toEqual([...made.getAttribute(name).array]);
     expect([...read.getIndex()!.array]).toEqual([...made.getIndex()!.array]);
     read.translate(1, 1, 1); // 저장본과 따로 복사본이라 변형해도 된다
+  });
+
+  it('첫 방문에 받은 지오메트리를 저장 전에 변형해도 저장본은 만든 그대로다', async () => {
+    const { BoxGeometry } = await import('three');
+    const { cachedGeometry } = await import('./graphics/geometry');
+    const backend = createMemoryBackend();
+    const spec = { id: 'home/box', key: 'k' };
+    const build = () => new BoxGeometry(1, 2, 3);
+    const first = makeCache(backend);
+    await first.preload('home');
+    // `Parts.box`처럼 받자마자 자리를 옮긴다. 저장(`settle`)은 첫 화면 뒤다
+    cachedGeometry(first, spec, build).translate(0, 0, 5);
+    await first.settle('home');
+    const second = makeCache(backend);
+    await second.preload('home');
+    const read = cachedGeometry(second, spec, build);
+    expect(second.hits).toBe(1);
+    expect([...read.getAttribute('position').array]).toEqual([...build().getAttribute('position').array]);
   });
 });

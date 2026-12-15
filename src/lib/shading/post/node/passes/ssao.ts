@@ -29,6 +29,8 @@ export function createSsaoNode(values: SsaoValues): NodeScreenPass {
   const projectionInverse = uniform(new Matrix4());
   const texel = uniform(new Vector2());
   const occlusionSize = uniform(new Vector2(1, 1));
+  /** 뷰 거리 1에서 가림 텍셀 하나가 덮는 세로 길이 (월드) */
+  const texelSpread = uniform(0);
   const radius = uniform(0);
   const bias = uniform(0);
   const power = uniform(1);
@@ -101,7 +103,11 @@ export function createSsaoNode(values: SsaoValues): NodeScreenPass {
           occluded.addAssign(step(s.z.add(bias), sceneZ).mul(range));
         });
       });
-      const seen = pow(clamp(float(1).sub(occluded.div(samples)), 0, 1), power);
+      // 먼 곳은 가림 텍셀 하나가 반지름보다 넓은 자리를 덮어, 표본이 모두 자기 텍셀에 떨어지고 비스듬한 면이 깊이 계단으로 자기를 가린다
+      // (2026-12-15 사용자 보고: 창밖 집·하늘이 어둡다). 반지름이 텍셀 둘보다 작아지면 서서히 빼고, 하나보다 작으면 가리지 않는다
+      const footprint = p.z.negate().mul(texelSpread);
+      const resolved = smoothstep(1, 2, radius.div(footprint));
+      const seen = mix(1, pow(clamp(float(1).sub(occluded.div(samples)), 0, 1), power), resolved);
       out.assign(vec4(seen, packDistance(p.z.negate()), 1));
     });
     return out;
@@ -171,6 +177,7 @@ export function createSsaoNode(values: SsaoValues): NodeScreenPass {
       (projection.value as Matrix4).copy(ctx.camera.projectionMatrix);
       (texel.value as Vector2).set(1 / width, 1 / height);
       (occlusionSize.value as Vector2).set(width, height);
+      texelSpread.value = (2 * ctx.camera.projectionMatrixInverse.elements[5]) / height;
       radius.value = values.radius;
       bias.value = values.bias;
       power.value = values.power;
