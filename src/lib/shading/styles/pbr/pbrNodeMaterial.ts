@@ -51,6 +51,7 @@ import { surfaceBump, surfacePattern } from '../../node/surface';
 import { floatNode, objectFloat, objectTexture, objectVec3, objectVec4, vec3Node } from '../../node/uniforms';
 import type { FloatInput, Vec3Input } from '../../uniforms';
 import { pbrShareKey } from './pbrShareKey';
+import { pbrUber } from './uber';
 import type { SharedUniform } from '../../uniforms';
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION } from '../../batching/bakedLocal';
 import type { PbrLook } from '../../materialPresets';
@@ -124,13 +125,15 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
   const baseColor = select(lookOn, objectVec3(material, (m) => lookOf(m).baseColor.value), objectVec3(material, (m) => paramsOf(m).baseColor)) as V3;
   const metallicU = select(lookOn, objectFloat(material, (m) => lookOf(m).metallic.value), objectFloat(material, (m) => paramsOf(m).metallic)) as F;
   const roughnessU = select(lookOn, objectFloat(material, (m) => lookOf(m).roughness.value), objectFloat(material, (m) => paramsOf(m).roughness)) as F;
-  const hasSurface = surfaceStatic >= 0 || build.switchableSurface === true;
+  // 우버: 표면 무늬 코드를 모든 재질에 넣고 번호(-1이면 끔)로 켠다. 구운 좌표 쌍둥이는 무늬나 해진 느낌이 필요한 재질만 만든다.
+  const needsLocal = surfaceStatic >= 0 || build.switchableSurface === true;
+  const hasSurface = needsLocal || pbrUber();
   const surfaceU = select(lookOn, objectFloat(material, (m) => lookOf(m).surface.value), objectFloat(material, (m) => paramsOf(m).surface)) as F;
   (material.userData as { pbrNode?: PbrNodeInfo; batchTwin?: () => Material; pbrParams?: PbrParams }).pbrNode = { options, build, look };
   (material.userData as { pbrParams?: PbrParams }).pbrParams = params;
   shareProgram(material, pbrShareKey(options, build));
   // 정적 묶음(`lib/shading/batching`)이 물체 자체 좌표를 쓰는 재질에만 구운 좌표를 읽는 쌍둥이를 만든다
-  if (hasSurface || options.wear) (material.userData as { batchTwin?: () => Material }).batchTwin = () => createPbrNodeMaterial(options, { ...build, bakedLocal: true, look });
+  if (needsLocal || options.wear) (material.userData as { batchTwin?: () => Material }).batchTwin = () => createPbrNodeMaterial(options, { ...build, bakedLocal: true, look });
   const emissive = objectVec3(material, (m) => paramsOf(m).emissive);
   const lightDir = vec3Node(options.lightDir);
   const lightColorU = objectVec3(material, (m) => paramsOf(m).lightColor);

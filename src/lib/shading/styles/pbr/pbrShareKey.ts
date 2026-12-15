@@ -1,4 +1,5 @@
 import type { Texture } from 'three';
+import { pbrUber } from './uber';
 import { PBR_DEFAULTS, type PbrOptions } from './pbrMaterial';
 
 /**
@@ -71,6 +72,8 @@ export function pbrShareKey(options: PbrOptions, build: { readonly bakedLocal?: 
     rest.wear = wear;
   }
   // 값을 읽어 넣는 옵션도 구조를 가르는 것은 키에 넣는다: 무늬가 있는지, 요철을 쓰는지, 반투명인지
-  const flags = `${(options.surface ?? PBR_DEFAULTS.surface) >= 0}|${(options.mapBump ?? PBR_DEFAULTS.mapBump) > 0}|${(options.opacity ?? PBR_DEFAULTS.opacity) < 1}`;
-  return `pbr|${encode(rest, 0)}|${flags}|${build.bakedLocal === true}|${build.switchableSurface === true}`;
+  // 우버면 무늬 코드가 늘 있으므로 무늬 유무와 슬롯 여부는 구조를 가르지 않는다.
+  const uber = pbrUber();
+  const flags = `${uber ? 'u' : (options.surface ?? PBR_DEFAULTS.surface) >= 0}|${(options.mapBump ?? PBR_DEFAULTS.mapBump) > 0}|${(options.opacity ?? PBR_DEFAULTS.opacity) < 1}`;
+  return `pbr|${encode(rest, 0)}|${flags}|${build.bakedLocal === true}|${uber ? 'u' : build.switchableSurface === true}`;
 }
