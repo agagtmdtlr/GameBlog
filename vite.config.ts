@@ -4,6 +4,7 @@ import { tuningEditor } from './tools/tuning/vitePlugin.mjs';
 import { storageNamespace } from './tools/dev/namespace.mjs';
 import { buildVersion } from './tools/version/version.mjs';
 import { contentFolders } from './tools/test/projects.mjs';
+import { resourceSourceHash } from './tools/dev/resourceHash.mjs';
 
 const { contents } = contentFolders();
 const contentDirs = contents.map((name) => `content/${name}`);
@@ -19,6 +20,8 @@ export default defineConfig({
   // 사이트 버전과 version.json (docs/lib/profiler.md "버전")
   plugins: [assetStore(), tuningEditor(), storageNamespace(), buildVersion()],
   build: { target: 'es2022' },
+  // 코드로 만드는 리소스 캐시의 키: 그림 코드 파일의 해시 (docs/lib/resourceCache.md "키")
+  define: { __RESOURCE_SOURCE_HASH__: JSON.stringify(resourceSourceHash()) },
   // Rapier(WASM)는 미리 굽지 않는다. 구우면 JS 접착 코드와 .wasm이 따로 불려 어긋난다 (docs/lib/rapier.md "함정").
   optimizeDeps: { exclude: ['@dimforge/rapier3d'] },
   test: {
