@@ -8,7 +8,7 @@
 
 ## 쓰는 법
 
-- **보는 사람:** 어느 주소에든 `?profile`을 붙이면(`/?profile`, `/?content=meadow&profile`) 프레임 수 밑에 버전 줄(아래 "버전")과 측정 줄 여섯(렌더러 없는 콘텐츠는 다섯)이 더 뜨고, 콘텐츠가 구간을 재면 구간 줄과 끄고 켜는 단추가 붙는다. 이 브라우저가 `localStorage` 열쇠 `gameblog.profile`로 기억해 다른 콘텐츠와 메인 페이지가 연 콘텐츠 틀(iframe)에도 계속 뜬다. `?profile=0`(또는 `off`)으로 끈다. 기본은 꺼져 있어 배포 사이트에는 첫 줄(FPS와 버전명)만 뜬다.
+- **보는 사람:** 어느 주소에든 `?profile`을 붙이면(`/?profile`, `/?content=meadow&profile`) 프레임 수 밑에 버전 줄(아래 "버전")과 측정 줄 여섯(렌더러 없는 콘텐츠는 다섯)이 더 뜨고, 콘텐츠가 구간을 재면 구간 줄과 끄고 켜는 단추가 붙는다. 이 브라우저가 `localStorage` `gameblog.profile`로 기억해 콘텐츠 틀(iframe)에도 계속 뜬다(접힘은 `.collapsed`). `?profile=0`(또는 `off`)으로 끈다. `▾ fold`로 접고 편다. 기본은 꺼져 있어 배포 사이트에는 첫 줄(FPS와 버전명)만 뜬다.
 - **콘텐츠·디버그 보기:** 따로 재지 말고 `latestFrameStats()`(프레임 수)나 `latestProfile()`(`ProfileStats`)를 읽는다. 0.25초(`FRAME_WINDOW_SECONDS`)마다 바뀐다. GPU·메모리·그리기 호출·CPU 부담까지 필요하면 `profiler.enable()`을 한 번 부른다 (켜면 끄지 않는다). 예: 구체 들판 `debugPanel.ts`.
 - **실행 틀:** `runtime/app.ts`가 렌더러를 만든 뒤 `profiler.attach(webgl)`(렌더러 없는 콘텐츠는 `null`)을 부르고, 프레임마다 `beginFrame` → (콘텐츠 갱신) → `beginGpu` → (그리기) → `endGpu` → `endFrame`을 부른다. 콘텐츠가 예외를 던져도 `finally`로 닫는다. 콘텐츠는 이것을 부르지 않는다.
 - **표시:** `main.ts`가 `main()` 맨 앞에서 `showFrameCounter()`를 불러 메인 페이지·씬 모두에 붙인다.
