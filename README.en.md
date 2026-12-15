@@ -4,25 +4,51 @@
 
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-A static web app built with three.js (WebGL2) and TypeScript. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
+A static web app built with three.js (WebGPU) and TypeScript. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
 
 **Deployed at:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
 - PC browsers only. Input is keyboard and mouse; phones and tablets (touch) are not supported.
 - Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
-- Requires a browser with WebGL2 support.
+- Requires a browser with WebGPU or WebGL2 support. Without WebGPU, three.js draws the same shaders with WebGL2.
 
 ## Tech stack
 
 | Item | Details |
 |---|---|
-| Rendering | [three.js](https://threejs.org/) (WebGL2) with hand-written GLSL shaders |
+| Rendering | [three.js](https://threejs.org/) `WebGPURenderer` (WebGPU, falling back to WebGL2), with hand-written TSL (`three/tsl`) node shaders |
+| Physics | [Rapier](https://rapier.rs/) rigid-body physics engine (`@dimforge/rapier3d`, WASM), downloaded only by content that uses it |
 | Language and tools | TypeScript, Vite, Vitest |
 | Assets | Cloudflare R2 (see "Assets on Cloudflare R2" below) |
 | Deployment | When a change lands on `main`, GitHub Actions runs the asset check (`assets:check`), tests and build, then publishes to GitHub Pages |
 
-The only runtime dependency is `three`.
+There are two runtime dependencies, `three` and `@dimforge/rapier3d`. Rapier is imported only from `src/lib/rapier/`.
+
+### Graphics
+
+- **Renderer:** the runtime creates a single `WebGPURenderer` from `three/webgpu` once. In browsers without WebGPU, three.js draws the same node materials with its WebGL2 backend (there is no separate fallback path). The pixel ratio is capped at 2. The console prints `렌더러: WebGPU` or `렌더러: WebGL2 대체` (WebGL2 fallback).
+- **Shaders:** all are TSL node materials (the `NodeMaterial` family). There is no GLSL, `ShaderMaterial` or `#include` (`WebGPURenderer` can't draw `ShaderMaterial`).
+- **Color and tone mapping:** the renderer outputs sRGB with no tone mapping. The shared PBR material, which computes light in linear space, tone maps inside its shader (an ACES approximation or AgX); toon and outline output values computed in sRGB as they are.
+- **Shadows:** instead of three.js's built-in shadows, content draws its own light-space depth map and the shared PBR material reads it.
+- **Post-processing:** a shared screen pass chain (`src/lib/shading/post/`) applies modules picked in order (SSAO, depth of field, light shafts, bloom, lens flare, lens distortion, wet lens, retro degradation, film look, title card). With a chain, the main pass renders into a 4× MSAA render target, and can render smaller at an internal resolution (`renderScale`, a tuning value) and then upscale to the screen.
+- **Static batching:** meshes that don't move are merged into one mesh per material to cut draw calls (`src/lib/shading/batching/`).
+- **Profiler:** every page shows FPS and the deployed version name (e.g. `2026.12.15-34`) at the top left. Adding `?profile` to the address also shows CPU and GPU time, memory, draw calls and vertex counts, per-section times that content splits out, and buttons to switch sections off and on (`src/lib/profiler/`).
+
+Structure and decisions are in [docs/engine/rendering.md](docs/engine/rendering.md), [docs/lib/shading.md](docs/lib/shading.md), [docs/lib/screenPass.md](docs/lib/screenPass.md) and [docs/lib/profiler.md](docs/lib/profiler.md) (in Korean).
+
+**Address options** (for checking and comparing; join several with `&`)
+
+| Option | What it does |
+|---|---|
+| `?content=<id>` | Opens that content directly |
+| `?profile` / `?profile=0` | Turns the profiler's detailed view on and remembers it in this browser / turns it off |
+| `?retro=off` | Removes the retro modules (`retro`, `filmLook`) from the main page's post-processing |
+| `?post=off` | Removes the main page's post-processing except the title card (internal resolution and MSAA stay) |
+| `?batch=off` | Turns off static batching on the main page |
+| `?progressive=off` | Compiles all of the main page's props at once instead of revealing them in stages |
+| `?cache=off` / `clear` / `on` | Main page resource cache (IndexedDB): don't use it / clear and refill it / turn it on in the dev server too (by default only the deployed build uses it) |
+| `?uber=1` | Puts the surface pattern code in every opaque PBR material to reduce shader variants (off by default) |
 
 ## Content structure
 
@@ -44,21 +70,21 @@ flowchart LR
 - **Loaded on demand:** the registry fetches only the code of the content being opened. The main page is itself the entry content (`home`) running on the runtime and loads no scene code; its loading noise shows before the runtime arrives.
 - **The engine knows no content:** a content's `create(ctx)` registers its shader layers and post-processing through `ctx.graphics`, and the engine just runs the loop and draws them with the camera and light the content hands back.
 - **Isolated folders:** pieces of content don't import each other. The engine never imports content, and the main page counts as a piece of content, so it imports no other content. Anything shared goes in `lib/` as a module, and `lib/` imports none of the engine (except its contract types), content or main page. `src/layers.test.ts` checks these rules.
-- **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `runtime/render/`, `runtime/app.ts`, `lib/shading/`, and in `graphics/` folders and `*Graphics.ts` files.
+- **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `runtime/render/`, `runtime/app.ts`, `lib/shading/`, and in `graphics/` and `shaders/` folders and `*Graphics.ts` files.
 
 | Folder | Contents |
 |---|---|
 | `src/content/home/` | Main page (entry content `home`) and content list (`contents.json`) |
 | `src/runtime/` | Runtime: loop, clock and play state, renderer, raw input. Modules content picks: walk/fly controls (`controls/`), start/pause screen (`ui/playScreen.ts`) |
-| `src/content/<scene>/` | One scene: world and rules, objects, graphics registration, GLSL |
-| `src/lib/` | Modules content picks from: fly camera (`camera/`), character body and gait (`character/`), TV shape (`tv/`), math (`math/`), collision (`physics/`), shared shading engine and post-processing (`shading/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
+| `src/content/<scene>/` | One scene: world and rules, objects, graphics registration (`graphics/`), TSL shaders (`shaders/`) |
+| `src/lib/` | Modules content picks from: fly camera (`camera/`), character body and gait (`character/`), TV shape (`tv/`), math (`math/`), collision (`physics/`), Rapier physics (`rapier/`), shared shading engine and post-processing (`shading/`), profiler (`profiler/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
 | `src/editor/` | Dev-only shader editor (`npm run edit`, not in the deployed build) |
 | `src/layout/` | Abstract view of the dev-only editor (flat colors and outlines, not in the deployed build) |
 | `docs/` | Rules and architecture analysis per feature |
 
 **Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENT_LOADERS` in `src/content/index.ts`, then add a content entry (`"open": { "content": "<id>" }`) and its preview image to `src/content/home/contents.json`. Full steps are in [docs/engine/architecture.md](docs/engine/architecture.md) and [docs/content/home.md](docs/content/home.md).
 
-**Adding a shader:** don't write a new one per piece of content: first use the shared shading engine's styles (`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`) and GLSL chunks (`#include <shading/color>`, etc.). Only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules.md](docs/rules.md); structure and the steps to add a new style are in [docs/lib/shading.md](docs/lib/shading.md).
+**Adding a shader:** don't write a new one per piece of content: first use the shared shading engine's (`src/lib/shading/node.ts`) node materials (`createToonNodeMaterial`, `createOutlineNodeMaterial`, `createPbrNodeMaterial`) and TSL functions (`srgbToLinear`, `toonShade`, `pbrDirect`, etc.). Content-only shaders are written in TSL under `src/content/<scene>/shaders/`, and only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules.md](docs/rules.md); structure and the steps to add a new style are in [docs/lib/shading.md](docs/lib/shading.md).
 
 ## Assets on Cloudflare R2
 
