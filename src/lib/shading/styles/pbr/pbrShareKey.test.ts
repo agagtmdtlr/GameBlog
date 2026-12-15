@@ -31,4 +31,11 @@ describe('PBR 노드 빌드 공유 키', () => {
     expect(pbrShareKey({ ...base, map: a }, {})).toBe(pbrShareKey({ ...base, map: b }, {}));
     expect(pbrShareKey({ ...base, exposure: 2 }, {})).toBe(pbrShareKey(base, {}));
   });
+
+  it('우버: 표면 무늬 유무와 슬롯 여부는 키를 가르지 않는다', () => {
+    expect(pbrShareKey({ ...base, surface: 3 }, {})).toBe(pbrShareKey(base, {}));
+    expect(pbrShareKey(base, { switchableSurface: true })).toBe(pbrShareKey(base, {}));
+    // 구운 좌표 쌍둥이는 정점 틀이 달라 그대로 가른다
+    expect(pbrShareKey(base, { bakedLocal: true })).not.toBe(pbrShareKey(base, {}));
+  });
 });
