@@ -7,7 +7,7 @@ import { PBR_DEFAULTS, type PbrOptions } from './pbrMaterial';
  * 그 네 값은 그리기마다 재질에서 읽는 uniform으로 두고(`SHARED_PARAMS`), 나머지 옵션은 모두 키에 넣는다:
  * 숫자·문자·불리언은 값으로, 배열·일반 객체는 안을 돌며, 그 밖의 객체(텍스처·Vector3·공유 uniform·행렬)는 객체 자체(번호)로 가른다.
  */
-export const SHARED_PARAMS = ['baseColor', 'metallic', 'roughness', 'emissive', 'envIntensity', 'lightColor', 'surface', 'mapBump', 'opacity'] as const;
+export const SHARED_PARAMS = ['baseColor', 'metallic', 'roughness', 'emissive', 'envIntensity', 'lightColor', 'surface', 'mapBump', 'opacity', 'exposure'] as const;
 const TEXTURE_PARAMS = ['map', 'metalRoughMap', 'normalMap'] as const;
 const WEAR_PARAMS = ['weights', 'edge', 'strength', 'tile'] as const;
 
@@ -41,7 +41,7 @@ function encode(x: unknown, depth: number): string {
   // 공유 uniform(`{ value }`)은 나중에 값이 달라질 수 있어 객체로 가른다.
   if ((proto === Object.prototype || proto === null) && !('value' in object) && depth <= 6) {
     const entries = Object.entries(object as Record<string, unknown>)
-      .filter(([, value]) => value !== undefined)
+      .filter(([, value]) => value !== undefined && value !== null)
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([key, value]) => `${key}:${encode(value, depth + 1)}`);
     return `{${entries.join(',')}}`;
@@ -50,11 +50,11 @@ function encode(x: unknown, depth: number): string {
 }
 
 /**
- * 텍스처는 그리기마다 바꿔 끼우므로 셰이더 틀을 가르는 모양만 키에 넣는다 (자료 종류·형식·색 공간·되풀이·필터·좌표 채널).
+ * 텍스처는 그리기마다 바꿔 끼우므로 셰이더 틀을 가르는 모양만 키에 넣는다 (자료 종류·형식·색 공간·필터·좌표 채널). 되풀이 방식은 샘플러 값이라 셰이더가 같다.
  * 그림 크기·내용은 틀에 영향이 없다.
  */
 export function textureShape(t: Texture): string {
-  return [t.type, t.format, t.colorSpace, t.wrapS, t.wrapT, t.minFilter, t.magFilter, t.mapping, t.channel, t.generateMipmaps].join('/');
+  return [t.type, t.format, t.colorSpace, t.minFilter, t.magFilter, t.mapping, t.channel, t.generateMipmaps].join('/');
 }
 
 /** 재질 키: 공유하는 값 넷을 뺀 옵션과 만든 틀(`build`)을 합친 문자열 */

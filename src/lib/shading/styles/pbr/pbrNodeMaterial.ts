@@ -109,6 +109,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
     surface: surfaceStatic,
     mapBump: options.mapBump ?? d.mapBump,
     opacity,
+    exposure: options.exposure ?? d.exposure,
     wearWeights: options.wear?.weights ?? [0, 0, 0, 0],
     wearEdge: options.wear?.edge ?? 0,
     wearStrength: options.wear?.strength ?? d.wearStrength,
@@ -136,7 +137,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
   const skyColor = vec3Node(options.skyColor ?? d.skyColor);
   const groundColor = vec3Node(options.groundColor ?? d.groundColor);
   const up = vec3Node(options.up ?? d.up);
-  const exposure = floatNode(options.exposure ?? d.exposure);
+  const exposure = objectFloat(material, (m) => paramsOf(m).exposure);
   const tone = vec3Node(PBR_TONE);
   const metersPerUnit = floatNode(options.metersPerUnit ?? d.metersPerUnit);
   const opacityU = objectFloat(material, (m) => paramsOf(m).opacity);
@@ -527,6 +528,7 @@ type PbrParams = {
   surface: number;
   mapBump: number;
   opacity: number;
+  exposure: FloatInput;
   wearWeights: readonly number[];
   wearEdge: number;
   wearStrength: FloatInput;
