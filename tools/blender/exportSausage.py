@@ -13,6 +13,8 @@
 import sys
 
 import bpy
+from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 
 RIG = "Sausage_Rig"
 MOUTH = ["Mouth_Close", "Mouth_A", "Mouth_I", "Mouth_U", "Mouth_E", "Mouth_O"]
@@ -24,6 +26,9 @@ GROUPS = {
     "Eyes": (["Eye_L", "Eye_R"], EYES),
     "Mouth": (["Tongue", "Fang"], MOUTH),
 }
+
+# 몸통 겉에 붙은 부위. 달라붙기는 glb로 나가지 않으므로 바로 밑 몸통과 같은 뼈 무게를 주어, 휘어도 파묻히거나 뜨지 않게 한다
+ON_BODY = ("Peel_Stripe", "Blush_", "Back_Line_", "Eye_")
 
 out = sys.argv[sys.argv.index("--out") + 1]
 rig = bpy.data.objects[RIG]
@@ -71,18 +76,41 @@ def bake(obj, keys):
     return baked
 
 
+def stick(baked, body):
+    """가장 가까운 몸통 면의 뼈 무게를 옮긴다"""
+    mesh, names = body.data, [g.name for g in body.vertex_groups]
+    points = [v.co for v in mesh.vertices]
+    tree = BVHTree.FromPolygons(points, [p.vertices[:] for p in mesh.polygons])
+    baked.vertex_groups.clear()
+    groups = {name: baked.vertex_groups.new(name=name) for name in names}
+    for v in baked.data.vertices:
+        spot, _, index, _ = tree.find_nearest(v.co)
+        corners = mesh.polygons[index].vertices[:]
+        weights = {}
+        for corner, share in zip(corners, poly_3d_calc([points[c] for c in corners], spot)):
+            for g in mesh.vertices[corner].groups:
+                weights[names[g.group]] = weights.get(names[g.group], 0.0) + g.weight * share
+        for name, weight in weights.items():
+            if weight > 0.001:
+                groups[name].add([v.index], weight, "REPLACE")
+
+
 for obj in bpy.data.objects:
     for m in obj.modifiers:
         if m.type == "ARMATURE":
             m.show_viewport = False
 
 results, used = [], set()
+skin = bake(bpy.data.objects["Body"], [])
 for group, (patterns, keys) in GROUPS.items():
     members = [o for o in bpy.data.objects if o.type == "MESH"
                and any(o.name == p or (p.endswith("_") and o.name.startswith(p)) for p in patterns)]
     assert members, f"{group}: 원본에 오브젝트가 없다 {patterns}"
     used.update(o.name for o in members)
     baked = [bake(o, keys) for o in members]
+    for source, copy in zip(members, baked):
+        if source.name.startswith(ON_BODY):
+            stick(copy, skin)
     bpy.ops.object.select_all(action="DESELECT")
     for o in baked:
         o.select_set(True)
@@ -95,6 +123,7 @@ for group, (patterns, keys) in GROUPS.items():
     joined.modifiers.new("Armature", "ARMATURE").object = rig
     results.append(joined)
 
+bpy.data.objects.remove(skin)
 character = bpy.data.collections.get("Character")
 skipped = sorted(o.name for o in character.all_objects if o.type == "MESH" and o.name not in used and o.name != "Outline")
 if skipped:

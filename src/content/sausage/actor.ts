@@ -8,11 +8,15 @@ import { add, clamp, dot, scale, sub, type Vec3 } from '../../lib/math/math';
 
 /** 각은 캐릭터 축 기준 라디안: +X 캐릭터의 왼쪽, +Y 위, +Z 앞 */
 export const BONES = [
-  'Hips', 'Spine', 'Chest', 'Head', 'Knot',
+  'Hips', 'Spine', 'Chest', 'Head', 'Crown', 'Knot',
   'UpperArm.L', 'LowerArm.L', 'Hand.L', 'UpperArm.R', 'LowerArm.R', 'Hand.R',
   'UpperLeg.L', 'LowerLeg.L', 'Foot.L', 'UpperLeg.R', 'LowerLeg.R', 'Foot.R',
 ] as const;
 export type BoneName = (typeof BONES)[number];
+/** 몸통이 휘는 뼈. 무게가 고르게 이어져 같은 각을 나눠 주면 몸통 전체가 매끈하게 휜다 */
+const CURL: readonly BoneName[] = ['Spine', 'Chest', 'Head', 'Crown'];
+/** 눌려 흔들리는 각을 몸통 뼈 하나가 갖는 몫 */
+const LEAN_SHARE = 0.28;
 
 /** 모델의 셰이프 키 이름 (`tools/blender/exportSausage.py`) */
 export const MORPHS = [
@@ -153,7 +157,7 @@ export class SausageActor {
   /** 휘는 흔들림까지 더한 뼈 각 (층이 쓴다) */
   boneAngle(bone: BoneName): Vec3 {
     const angle = this.bones[bone];
-    const share = bone === 'Spine' || bone === 'Chest' ? 0.4 : bone === 'Head' ? 0.3 : bone === 'Knot' ? -1.4 : 0;
+    const share = CURL.includes(bone) ? LEAN_SHARE : bone === 'Knot' ? -1.4 : 0;
     return share === 0 ? angle : [angle[0] + this.leanX.value * share, angle[1], angle[2] + this.leanZ.value * share];
   }
 
@@ -211,6 +215,7 @@ export class SausageActor {
       bones['Hand.L'] = [0, 0, Math.sin(a * 12 - 0.6) * 0.25];
       bones.Chest = [0, 0, 0.07];
       bones.Head = [0, 0, 0.08];
+      bones.Crown = [0, 0, 0.08];
       morphs.Smile_Eyes = 1;
     } else if (this.action === 'dance') {
       const beat = a * BEATS * Math.PI;
@@ -219,7 +224,8 @@ export class SausageActor {
       bones.Hips = [0, 0, side * 0.08];
       bones.Spine = [0, side * 0.12, -side * 0.16];
       bones.Chest = [0, side * 0.1, -side * 0.12];
-      bones.Head = [0, 0, side * 0.16];
+      bones.Head = [0, 0, side * 0.1];
+      bones.Crown = [0, 0, side * 0.12];
       bones.Knot = [0, 0, side * 0.5];
       bones['UpperArm.L'] = [0, 0, 0.1 + up * 0.75];
       bones['UpperArm.R'] = [0, 0, -0.1 + up * 0.75];
@@ -257,7 +263,8 @@ export class SausageActor {
       const wiggle = Math.sin(a * 7);
       bones.Spine = [0, wiggle * 0.18, 0];
       bones.Chest = [0.06, wiggle * 0.16, 0];
-      bones.Head = [0.12, 0, 0.12];
+      bones.Head = [0.08, 0, 0.08];
+      bones.Crown = [0.08, 0, 0.08];
       bones['UpperArm.L'] = [0, -0.5, -0.8];
       bones['UpperArm.R'] = [0, 0.5, 0.8];
       bones['LowerArm.L'] = [0, -0.7, 0];
