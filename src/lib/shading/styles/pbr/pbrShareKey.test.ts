@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { RepeatWrapping, Texture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { pbrShareKey } from './pbrShareKey';
 import type { PbrOptions } from './pbrMaterial';
@@ -21,5 +21,14 @@ describe('PBR 노드 빌드 공유 키', () => {
     const v = new Vector3(0, 1, 0);
     expect(pbrShareKey({ ...base, up: v }, {})).toBe(pbrShareKey({ ...base, up: v }, {}));
     expect(pbrShareKey({ ...base, up: v }, {})).not.toBe(pbrShareKey({ ...base, up: new Vector3(0, 1, 0) }, {}));
+  });
+
+  it('없는 옵션과 null, 되풀이 방식만 다른 그림은 같은 키', () => {
+    const a = new Texture();
+    const b = new Texture();
+    b.wrapS = b.wrapT = RepeatWrapping;
+    expect(pbrShareKey({ ...base, normalMap: null }, {})).toBe(pbrShareKey(base, {}));
+    expect(pbrShareKey({ ...base, map: a }, {})).toBe(pbrShareKey({ ...base, map: b }, {}));
+    expect(pbrShareKey({ ...base, exposure: 2 }, {})).toBe(pbrShareKey(base, {}));
   });
 });
