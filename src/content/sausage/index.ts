@@ -5,8 +5,8 @@ import type { Input } from '../../runtime/input';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
-import { normalize, type Vec3 } from '../../lib/math/math';
-import { hitBody, SausageActor, type ActionName, type Vowel } from './actor';
+import { normalize, sub, type Vec3 } from '../../lib/math/math';
+import { hitBody, SausageActor, seatOrigin, type ActionName, type Vowel } from './actor';
 import { SausageLayer } from './graphics/sausageLayer';
 import { TUNED } from './tuning';
 
@@ -37,8 +37,8 @@ const NEAR = 0.05;
 const FAR = 40;
 
 /**
- * 접시 위의 소시지 캐릭터를 돌려 보고 누르고 몸짓을 시키는 공간 (docs/content/sausage.md).
- * 모델은 Blender 원본을 굳힌 리소스 `sausage/model`이다.
+ * 접시 위 게이밍 의자에 앉은 소시지 캐릭터를 돌려 보고 누르고 몸짓을 시키는 공간 (docs/content/sausage.md).
+ * 모델은 Blender 원본을 굳힌 리소스 `sausage/model`과 의자 `sausage/chair`다.
  */
 export const sausageContent: ContentDefinition = {
   id: 'sausage',
@@ -52,7 +52,7 @@ class SausageContent implements ContentInstance {
   private readonly input: Input;
   private readonly canvas: HTMLCanvasElement;
   private readonly camera = new OrbitCamera({
-    target: [0, 0.7, 0], distance: 4, minDistance: 1.4, maxDistance: 6, yaw: -0.25, pitch: 0.16, minPitch: 0.03,
+    target: [0, 0.98, 0.05], distance: 5.4, minDistance: 1.6, maxDistance: 8, yaw: -0.25, pitch: 0.16, minPitch: 0.03,
   });
   private readonly actor = new SausageActor();
   private readonly layer: SausageLayer;
@@ -77,7 +77,7 @@ class SausageContent implements ContentInstance {
     if (tap) {
       const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
       const ray = this.camera.ray(tap.x, tap.y, TUNED.environment.fovDegrees, aspect);
-      const height = hitBody(this.camera.position, ray, this.actor.lift);
+      const height = hitBody(sub(this.camera.position, seatOrigin(this.actor.yaw)), ray, this.actor.lift);
       if (height !== null) this.actor.poke(height, ray);
     }
     for (const [codes, action] of ACTION_KEYS) {

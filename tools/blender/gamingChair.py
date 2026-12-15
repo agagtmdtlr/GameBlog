@@ -688,8 +688,23 @@ print("CHAIR_INFO triangles", sum(counts.values()), counts)
 if option("--blend"):
     bpy.ops.wm.save_as_mainfile(filepath=option("--blend"), compress=True)
 if option("--out"):  # 외곽선·카메라·시트 그림은 뺀다
+    def merged(name, members, parent):
+        """모디파이어를 굳혀 한 메시로 합친다. 그리기 호출을 줄인다"""
+        copies = [bpy.data.objects.new(name, bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg)) for o in members]
+        bpy.ops.object.select_all(action="DESELECT")
+        for c in copies:
+            scene.collection.objects.link(c)
+            c.select_set(True)
+        bpy.context.view_layer.objects.active = copies[0]
+        bpy.ops.object.join()
+        copies[0].parent = parent
+        return copies[0]
+
+    models = [merged("Chair_Base_Mesh", [o for o in C_PARTS.objects if o.parent == root], root),
+              merged("Chair_Top_Mesh", [o for o in C_PARTS.objects if o.parent == swivel], swivel),
+              merged("Chair_Trim_Mesh", [*C_TRIM.objects, *C_LINES.objects], swivel)]  # 외곽선을 두르지 않는다
     bpy.ops.object.select_all(action="DESELECT")
-    for o in [root, swivel, anchor, *parts]:
+    for o in [root, swivel, anchor, *models]:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=option("--out"), export_format="GLB", use_selection=True, export_yup=True,
                               export_apply=True, export_animations=False, export_texcoords=False, export_cameras=False, export_lights=False)

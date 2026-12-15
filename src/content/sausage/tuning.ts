@@ -29,6 +29,17 @@ export const SAUSAGE_TUNING = defineTuning(
         inkWidth: { type: 'number', default: 0.0078, min: 0, max: 0.03, step: 0.0002, label: '외곽선 굵기(m)' },
       },
     },
+    chair: {
+      label: '의자',
+      params: {
+        white: { type: 'color', default: [0.941, 0.941, 0.941], space: 'srgb', label: '흰 가죽' },
+        black: { type: 'color', default: [0.243, 0.243, 0.251], space: 'srgb', label: '검은 가죽' },
+        plastic: { type: 'color', default: [0.3, 0.3, 0.314], space: 'srgb', label: '받침과 팔걸이' },
+        steel: { type: 'color', default: [0.769, 0.769, 0.776], space: 'srgb', label: '쇠' },
+        stitch: { type: 'color', default: [0.467, 0.467, 0.486], space: 'srgb', label: '박음질' },
+        ink: { type: 'color', default: [0.075, 0.075, 0.078], space: 'srgb', label: '선' },
+      },
+    },
     stage: {
       label: '접시',
       params: {

@@ -31,6 +31,15 @@ const DURATION: Record<ActionName, number> = { wave: 2.6, dance: Infinity, jump:
 
 /** 몸통 캡슐 (미터): 누르기 판정에 쓴다 */
 export const BODY = { bottom: 0.47, top: 1.01, radius: 0.29 };
+/**
+ * 의자에 앉은 자리 (미터): 캐릭터 원점(선 자세의 발바닥)이 오는 높이와 의자 축에서 앞으로 나온 거리.
+ * 모델의 `Seat_Anchor`에서 `SEAT_CONTACT`를 뺀 값이다 (`tools/blender/gamingChair.py`)
+ */
+export const SEAT = { height: 0.601, forward: 0.148 };
+/** 좌판에 닿는 몸통 바닥의 높이 (선 자세의 미터). 말랑하게 눌릴 때 이 높이가 그대로다 */
+export const SEAT_CONTACT = 0.184;
+/** 앉아서 다리를 앞으로 든 각 */
+const SIT = 1.7;
 const GRAVITY = 9.8;
 const JUMP_SPEED = 2.2;
 /** 뛰기 전에 웅크리는 시간 */
@@ -56,7 +65,12 @@ class Spring {
   }
 }
 
-/** 시선이 몸통 캡슐에 닿으면 닿은 높이(미터), 아니면 `null`. `lift`는 뛰어오른 높이 */
+/** 의자에 앉아 `yaw`만큼 돈 캐릭터의 원점 */
+export function seatOrigin(yaw: number): Vec3 {
+  return [Math.sin(yaw) * SEAT.forward, SEAT.height, Math.cos(yaw) * SEAT.forward];
+}
+
+/** 시선(캐릭터 원점 기준)이 몸통 캡슐에 닿으면 닿은 높이(미터), 아니면 `null`. `lift`는 뛰어오른 높이 */
 export function hitBody(origin: Vec3, direction: Vec3, lift = 0): number | null {
   // 시선과 세로 축 선분의 가장 가까운 두 점을 구해 거리를 반지름과 견준다.
   const bottom = BODY.bottom + lift;
@@ -197,8 +211,14 @@ export class SausageActor {
     const breath = Math.sin(t * 2.2);
     const sway = Math.sin(t * 1.1);
     const bones: Targets['bones'] = {
-      Spine: [0, 0, sway * 0.025],
-      Head: [0, sway * 0.04, -sway * 0.02],
+      // 등받이에 살짝 기대 앉는다
+      Spine: [-0.04, 0, sway * 0.025],
+      Chest: [-0.04, 0, 0],
+      Head: [-0.02, sway * 0.04, -sway * 0.02],
+      'UpperLeg.L': [-SIT, 0, 0],
+      'LowerLeg.L': [0.14, 0, 0],
+      'UpperLeg.R': [-SIT, 0, 0],
+      'LowerLeg.R': [0.14, 0, 0],
       Knot: [0, 0, -sway * 0.08],
       'UpperArm.L': [0, 0, -0.95 + breath * 0.04],
       'LowerArm.L': [0, 0, -0.18],
@@ -231,10 +251,10 @@ export class SausageActor {
       bones['UpperArm.R'] = [0, 0, -0.1 + up * 0.75];
       bones['LowerArm.L'] = [0, 0, 0.5];
       bones['LowerArm.R'] = [0, 0, -0.5];
-      bones['UpperLeg.L'] = [-Math.max(0, side) * 0.6, 0, 0];
-      bones['LowerLeg.L'] = [Math.max(0, side) * 0.6, 0, 0];
-      bones['UpperLeg.R'] = [-Math.max(0, -side) * 0.6, 0, 0];
-      bones['LowerLeg.R'] = [Math.max(0, -side) * 0.6, 0, 0];
+      bones['UpperLeg.L'] = [-SIT - Math.max(0, side) * 0.4, 0, 0];
+      bones['LowerLeg.L'] = [0.14 + Math.max(0, side) * 0.3, 0, 0];
+      bones['UpperLeg.R'] = [-SIT - Math.max(0, -side) * 0.4, 0, 0];
+      bones['LowerLeg.R'] = [0.14 + Math.max(0, -side) * 0.3, 0, 0];
       yaw = Math.sin(beat / 4) * 0.45;
       squash = Math.abs(Math.cos(beat)) * -0.06 + 0.03;
       // 네 박자마다 웃는 눈과 뜬 눈을 오간다
@@ -245,8 +265,8 @@ export class SausageActor {
       if (this.airborne) {
         bones['UpperArm.L'] = [0, 0, 0.8];
         bones['UpperArm.R'] = [0, 0, -0.8];
-        bones['UpperLeg.L'] = [0, 0, 0.3];
-        bones['UpperLeg.R'] = [0, 0, -0.3];
+        bones['UpperLeg.L'] = [-SIT * 0.45, 0, 0.3];
+        bones['UpperLeg.R'] = [-SIT * 0.45, 0, -0.3];
       }
       morphs.Mouth_A = this.airborne ? 1 : 0;
     } else if (this.action === 'surprise') {

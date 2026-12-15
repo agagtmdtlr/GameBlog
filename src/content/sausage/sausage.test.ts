@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BODY, BONES, hitBody, MORPHS, SausageActor } from './actor';
+import { BODY, BONES, hitBody, MORPHS, SausageActor, SEAT, seatOrigin } from './actor';
 import { SAUSAGE_TUNING } from './tuning';
 
 const DT = 1 / 120;
@@ -84,5 +84,25 @@ describe('소시지', () => {
     expect(hitBody([0, BODY.top + BODY.radius + 0.05, 4], [0, 0, -1], 0.3)).not.toBeNull();
     // 뒤쪽은 누르지 않는다
     expect(hitBody([0, middle, 4], [0, 0, 1])).toBeNull();
+  });
+});
+
+describe('앉은 자리', () => {
+  it('의자가 돌면 좌판 위 자리도 축 둘레로 돈다', () => {
+    expect(seatOrigin(0)).toEqual([0, SEAT.height, SEAT.forward]);
+    const [x, y, z] = seatOrigin(Math.PI / 2);
+    expect(x).toBeCloseTo(SEAT.forward);
+    expect(y).toBe(SEAT.height);
+    expect(z).toBeCloseTo(0);
+  });
+
+  it('춤출 때도 두 다리는 앞으로 들려 있다', () => {
+    const actor = new SausageActor();
+    actor.play('dance');
+    for (let i = 0; i < 240; i++) {
+      actor.step(1 / 60);
+      expect(actor.bones['UpperLeg.L'][0]).toBeLessThan(-1.5);
+      expect(actor.bones['UpperLeg.R'][0]).toBeLessThan(-1.5);
+    }
   });
 });
