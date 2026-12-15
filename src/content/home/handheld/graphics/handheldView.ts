@@ -583,8 +583,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const chairMeshes = new Set<object>(chair?.meshes ?? []);
   /** 마지막으로 고른 곳 (월드). 의자를 잡은 곳이 손가락을 따라가게 돌림 빠르기를 구하고, 마우스를 잡은 곳을 기억한다 */
   const lastHit = new Vector3();
-  /** 마지막으로 고른 곳의 uv (모니터 화면이면 화면 자리: u 왼쪽 → 오른쪽, v 아래 → 위) */
-  const lastUv = new Vector2();
+  /** 마지막으로 고른 모니터 화면 자리 (`DeskMonitor.screenUv`: u 왼쪽 → 오른쪽, v 아래 → 위) */
+  const lastScreenUv = new Vector2();
   /** 포인터 자리 → 화면 -1~1 (`pointer`) */
   const toPointer = (clientX: number, clientY: number) => {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -597,7 +597,6 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     const hit = raycaster.intersectObjects(pickables as never[], false).find((each) => !isHeldBack(each.object));
     if (!hit) return null;
     lastHit.copy(hit.point);
-    if (hit.uv) lastUv.copy(hit.uv);
     if (chairMeshes.has(hit.object)) return { kind: 'chair' };
     if (keyMeshes.has(hit.object)) return { kind: 'key', mesh: hit.object as Mesh };
     if (mouseParts.has(hit.object)) return { kind: 'mouse', mesh: hit.object as Mesh, button: mouseButtons.has(hit.object) };
@@ -607,6 +606,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     if (hit.object === deskWindow.handle) return { kind: 'window' };
     const hitMonitor = monitorMeshes.get(hit.object);
     if (hitMonitor) {
+      hitMonitor.screenUv(hit, lastScreenUv);
       const pressed = hitMonitor.controlAt(hit);
       return pressed ? { kind: 'monitor', control: pressed, side: hitMonitor === sideMonitor } : null;
     }
@@ -640,6 +640,31 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const WINDOW_DRAG_START = 6;
 
   let down: { id: number; target: Target; x: number; y: number; drag: WindowDrag | null } | null = null;
+  /** 왼쪽 모니터 화면 속 포인터를 마지막으로 고른 화면 자리(`lastScreenUv`)로 옮기고, 책상 마우스도 맞는 자리에 둔다 */
+  const pointLofiAtScreen = () => {
+    if (!lofi) return;
+    const u = lastScreenUv.x * 2 - 1;
+    const v = lastScreenUv.y * 2 - 1;
+    lofi.point(u, v);
+    mouse.place(...screenToSlide(u, v));
+    invalidate();
+  };
+  /**
+   * 왼쪽 모니터 화면의 머그를 바로 눌러 끄는 중인지 (2026-12-15 사용자 요청: "왼쪽 모니터의 스크린 커피 클릭하고 드래그해도 안옮겨져").
+   * 누른 곳이 머그면 집고, 끄는 동안 화면 속 포인터가 실제 포인터를 따라가며, 떼면 놓는다 (다음 콘텐츠로 넘기지 않는다).
+   * 끄는 사건은 레이캐스트가 들어 프레임마다 한 번만 고른다
+   */
+  let screenGrab: { event: PointerEvent | null; frame: number } | null = null;
+  const screenGrabStep = () => {
+    if (!screenGrab) return;
+    screenGrab.frame = 0;
+    const event = screenGrab.event;
+    screenGrab.event = null;
+    if (!event) return;
+    const target = pick(event);
+    // 화면 밖으로 나가면 마지막 자리에 둔다
+    if (target?.kind === 'monitor' && target.side && target.control === 'screen') pointLofiAtScreen();
+  };
   /**
    * 책상 마우스 끌기 (2026-12-14 사용자 요청: 마우스를 잡고 끌면 일정 범위 안에서 움직인다, docs/content/home/mouse.md "끌어 옮기기").
    * 몸체를 잡으면 바로, 버튼을 누른 채 `MOUSE_DRAG_THRESHOLD`를 넘게 움직이면 누른 채로 끈다 (모니터 속 클릭 앤 드래그). 끄는 동안의 포인터 자리(화면 px)를 둔다
@@ -674,6 +699,12 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     return (((turned.x - grabbed.x) / 2) * renderer.domElement.getBoundingClientRect().width) / step;
   };
   const release = () => {
+    if (screenGrab) {
+      if (screenGrab.frame) cancelAnimationFrame(screenGrab.frame);
+      screenGrab = null;
+      lofi?.press(false);
+      renderer.domElement.style.cursor = '';
+    }
     if (down?.target.kind === 'window') deskWindow.release();
     if (down?.target.kind === 'chair' || down?.target.kind === 'window') renderer.domElement.style.cursor = '';
     chairDrag = null;
@@ -764,6 +795,15 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       if (target.control !== 'screen') {
         options.onDeskClick('monitor', true);
         options.onPress(target.control);
+      } else if (target.side && lofi) {
+        // 왼쪽 모니터 화면: 누른 자리로 화면 속 포인터를 옮기고 (터치는 올려 둘 수 없어 여기서), 머그 위면 집는다
+        pointLofiAtScreen();
+        lofi.press(true);
+        if (lofi.play.held) {
+          screenGrab = { event: null, frame: 0 };
+          hint.hide();
+          renderer.domElement.style.cursor = 'grabbing';
+        }
       }
     } else if (target.control !== 'screen') {
       model.hold(target.control, true);
@@ -775,7 +815,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const onPointerUp = (event: PointerEvent) => {
     if (!down || event.pointerId !== down.id) return;
     const { target, x, y } = down;
+    const grabbed = screenGrab !== null;
     release();
+    // 머그를 끌어 놓았다: 넘기기·다음 콘텐츠가 아니다
+    if (grabbed) return;
     if (target.kind === 'key' || target.kind === 'mouse' || target.kind === 'speaker' || target.kind === 'robot' || target.kind === 'fan' || target.kind === 'chair' || target.kind === 'window' || target.control !== 'screen') return;
     const dx = event.clientX - x;
     if (Math.abs(dx) >= SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(event.clientY - y)) options.onSwipe(Math.sign(dx));
@@ -799,13 +842,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     const target = pick(event);
     // 실제 포인터를 왼쪽 모니터 화면에 올리면 화면 속 포인터가 그 자리로 따라오고, 책상 마우스도 맞는 자리로 옮긴다
     // (2026-12-14 사용자 요청: "왼쪽 모니터 스크린에 실제 마우스 포인터가 호버되면 스크린의 마우스 포인터와 동기화", docs/content/home/crtMonitor.md "포인터와 머그")
-    if (lofi && target?.kind === 'monitor' && target.side && target.control === 'screen') {
-      const u = lastUv.x * 2 - 1;
-      const v = lastUv.y * 2 - 1;
-      lofi.point(u, v);
-      mouse.place(...screenToSlide(u, v));
-      invalidate();
-    }
+    if (lofi && target?.kind === 'monitor' && target.side && target.control === 'screen') pointLofiAtScreen();
     const dragOnly = target?.kind === 'monitor' && !target.side && target.control === 'screen';
     renderer.domElement.style.cursor = !target ? '' : dragOnly || target.kind === 'chair' || target.kind === 'window' || (target.kind === 'mouse' && !target.button) ? 'grab' : 'pointer';
     const at = inFrame(event);
@@ -842,6 +879,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       dragWindow(event, down.drag, down);
       return;
     }
+    if (screenGrab && down && event.pointerId === down.id) {
+      screenGrab.event = event;
+      screenGrab.frame ||= requestAnimationFrame(screenGrabStep);
+      return;
+    }
     // 의자 끌기: 가로로 끈 만큼 돌 목표를 옮기고 그리기를 깨운다. 움직임 줄이기면 출렁임 없이 바로 그 자리로
     if (chairDrag && down && event.pointerId === down.id) {
       chairTurn.goal = dragSwivel(chairDrag.start, event.clientX - down.x, chairDrag.pixelsPerRadian);
@@ -875,7 +917,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     if (mouseDrag && event.cancelable) event.preventDefault();
   };
   const onTouchMove = (event: TouchEvent) => {
-    if ((mouseDrag || chairDrag || down?.drag) && event.cancelable) event.preventDefault();
+    if ((mouseDrag || chairDrag || down?.drag || screenGrab) && event.cancelable) event.preventDefault();
   };
   canvas.addEventListener('touchstart', onTouchStart, { passive: false });
   canvas.addEventListener('touchmove', onTouchMove, { passive: false });
