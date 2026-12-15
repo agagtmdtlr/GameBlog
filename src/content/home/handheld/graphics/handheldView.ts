@@ -219,6 +219,16 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const viewDirection = new Vector3();
   /** 틀이 숨었으면(크기 0) 그리지 않는다. 다시 보이면 `resize`가 다시 그린다 */
   const hidden = () => !container.clientWidth || !container.clientHeight;
+  /**
+   * `home:draw-N`은 명령을 보낸 JS 시간뿐이다 (WebGPU는 GPU가 뒤에서 도니 컴파일·그리기 끝이 안 들어간다). 보낸 일이 끝날 때까지를 `home:gpu-N`으로 따로 적는다.
+   * 겹치는 단계라 트레이스에서 별도 줄로 나온다. `onSubmittedWorkDone`이 없으면(WebGL2 대체) 적지 않는다.
+   */
+  const trackGpuDone = (n: number) => {
+    const queue = (renderer.backend as { device?: { queue?: { onSubmittedWorkDone?: () => Promise<unknown> } } }).device?.queue;
+    if (!queue?.onSubmittedWorkDone) return;
+    const end = loadTrace.begin(`home:gpu-${n}`);
+    void queue.onSubmittedWorkDone().then(end, end);
+  };
   const tick = (now: number) => {
     if (hidden()) {
       active = false;
@@ -856,11 +866,18 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       // 컴파일하는 동안 그리면 그리기가 같은 재질을 동기로 짓느라 미리 컴파일이 아무것도 못 한다 (2026-12-15 휴대폰 트레이스:
       // `home:compile`과 `home:draw-1`이 둘 다 약 31초). 끝날 때까지 그리지 않는다.
       warming = true;
+      let giveUp: ReturnType<typeof setTimeout> | undefined;
       try {
-        await Promise.race([renderer.compileAsync(scene, camera), new Promise((resolve) => setTimeout(resolve, WARM_UP_LIMIT_MS))]);
+        const timedOut = new Promise<'timeout'>((resolve) => {
+          giveUp = setTimeout(() => resolve('timeout'), WARM_UP_LIMIT_MS);
+        });
+        const result = await Promise.race([renderer.compileAsync(scene, camera).then(() => 'done' as const), timedOut]);
+        // 포기했으면 트레이스 머리에 남긴다: 이후 `home:draw-N`에 컴파일이 섞여 들어간다
+        if (result === 'timeout') loadTrace.setInfo('warmUp', `포기 (${WARM_UP_LIMIT_MS}ms)`);
       } catch (error) {
         console.warn('재질 미리 컴파일에 실패했습니다', error);
       } finally {
+        clearTimeout(giveUp);
         warming = false;
         invalidate();
       }
@@ -868,8 +885,11 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     draw(now) {
       if (!active || warming) return;
       // 첫 그리기는 파이프라인(셰이더) 컴파일이 몰려 오래 걸린다. 따로 재어 로딩 기록에 남긴다 (docs/lib/loadTrace.md)
-      if (firstDraws < FIRST_DRAWS) loadTrace.time(`home:draw-${++firstDraws}`, () => tick(now));
-      else tick(now);
+      if (firstDraws < FIRST_DRAWS) {
+        const n = ++firstDraws;
+        loadTrace.time(`home:draw-${n}`, () => tick(now));
+        trackGpuDone(n);
+      } else tick(now);
     },
     setPaused(value) {
       paused = value;

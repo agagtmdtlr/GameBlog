@@ -1,6 +1,6 @@
 import { Color, CubeTexture, Matrix4, PerspectiveCamera, SRGBColorSpace, Scene, Vector2 } from 'three';
 import type { RenderTarget, WebGPURenderer } from 'three/webgpu';
-import { loadTrace } from '../../lib/profiler';
+import { loadTrace, nodeBuilderTracer } from '../../lib/profiler';
 import type { FrameView } from '../frame';
 import type { Graphics, GraphicsOptions, RenderLayer } from './graphics';
 import type { NodeScreenPassChain } from '../../lib/shading/post/node/chain';
@@ -37,6 +37,8 @@ export async function createWebGPURenderer(
     trackTimestamp,
   });
   await loadTrace.time('renderer:init', () => renderer.init());
+  // 노드(TSL → WGSL) 빌드의 JS 시간을 단계별로 합산한다. 컴파일 시간에서 빼면 파이프라인(GPU) 대기가 남는다 (docs/lib/loadTrace.md)
+  renderer.debug.onNodeBuilderCreated = nodeBuilderTracer(loadTrace, renderer.debug.onNodeBuilderCreated);
   // 결정 W2: sRGB 변환은 렌더러 출력에서 한 번 한다 (출력 색공간 기본값). 렌더러 톤 매핑은 화면 전체에 걸려 재질마다 끌 수
   // 없으므로 끈 채(`NoToneMapping`) 두고, 빛을 선형으로 계산하는 PBR TSL판이 셰이더에서 톤 매핑한다.
   renderer.onDeviceLost = (info) => {
