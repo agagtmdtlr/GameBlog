@@ -77,7 +77,7 @@ describe('문서 색인', () => {
 describe('문서 크기와 나눈 문서', () => {
   it(`문서 하나가 ${DOC_BYTES_LIMIT}바이트를 넘지 않는다 (넘으면 <영역>/<기능>/<주제>.md로 나눈다)`, () => {
     const big = allDocs()
-      .map((file) => [file, Buffer.byteLength(readFileSync(join(docs, file), 'utf8'))])
+      .map((file) => [file, Buffer.byteLength(readFileSync(join(docs, file), 'utf8').replaceAll('\r\n', '\n'))])
       .filter(([, bytes]) => bytes > DOC_BYTES_LIMIT)
       .map(([file, bytes]) => `${file}: ${bytes}`);
     expect(big).toEqual([]);

@@ -200,28 +200,6 @@ export class ObjectsView {
   private readonly cameraHelp = el('p', 'te-chain-help');
   private lastFrame = 0;
   private readonly onBlur = () => this.camera.stopInput();
-  /** 자리를 여기서 바꾸지 않는 콘텐츠(배치 앱에 올라간 것, L8)에서 맨 위에 보이는 안내와 배치 앱 단추 */
-  private readonly layoutNote = el('div', 'te-layout-note');
-  /** 배치 앱으로 넘어가기 (`setLayoutApp`이 넣는다) */
-  private openLayoutApp: (() => void) | null = null;
-
-  /**
-   * 자리를 여기서 바꾸지 않을 때, 오브젝트 탭 맨 위에 "자리·카메라는 배치 앱에서" 안내와 넘어가는 단추를 보인다.
-   * 오브젝트 탭이 배치 앱과 같은 모양이라 끌어도 안 움직이는 까닭을 몰랐다 (2026-12-13 사용자 제보).
-   */
-  setLayoutApp(open: () => void): void {
-    if (this.placement) return;
-    this.openLayoutApp = open;
-    const go = document.createElement('button');
-    go.type = 'button';
-    go.className = 'te-action te-save';
-    go.textContent = '배치 앱으로 열기';
-    go.title = '같은 창에서 배치 조정 앱을 연다 (서버는 그대로). 저장 안 한 값은 저장할지 먼저 묻는다';
-    go.addEventListener('click', () => open());
-    this.layoutNote.replaceChildren(el('p', 'te-layout-note-text', '이 화면에서는 재질만 바꿉니다. 자리·카메라 구도는 배치 앱에서 옮깁니다.'), go);
-    this.layoutNote.hidden = false;
-  }
-
   constructor(
     private readonly onSelect: (id: string | null) => void,
     private readonly setStatus: (text: string, error?: boolean) => void,
@@ -229,8 +207,6 @@ export class ObjectsView {
     private readonly tuning: () => Tuning | null,
     /** 끌기를 시작하고 끝낼 때 (그동안의 바뀜을 실행 취소 한 묶음으로) */
     private readonly onDragging: (dragging: boolean) => void = () => {},
-    /** 자리를 여기서 바꾸는지. 거짓이면 고르기·재질만 (배치는 배치 앱에서, 결정 L8) */
-    private readonly placement = true,
     /** 셰이더 탭의 그 페이지를 연다 (카메라 개체의 "숫자로 고치기") */
     private readonly openPage: ((page: string) => void) | null = null,
   ) {
@@ -240,9 +216,7 @@ export class ObjectsView {
       (mode) => this.renderCamera(mode),
     );
     this.buildCameraRow();
-    this.layoutNote.hidden = true;
     this.root.append(
-      this.layoutNote,
       this.cameraRow,
       el('p', 'te-chain-help', '왼쪽 화면이나 목록에서 고른다. 같은 자리를 다시 누르면 뒤에 겹친 것, Esc는 고르기 풀기.'),
       this.list,
@@ -516,7 +490,6 @@ export class ObjectsView {
 
   /** 오브젝트의 기준 자리 연결과 그 값의 스키마. 튜닝에 맞는 값이 없으면 `null` */
   private placementOf(id: string | null): { link: EditablePlacement; param: TransformParam } | null {
-    if (!this.placement) return null;
     const link = this.objects().find((o) => o.id === id)?.placement;
     const tuning = this.tuning();
     if (!link || !tuning || !tuning.pageIds().includes(link.page)) return null;
@@ -535,7 +508,7 @@ export class ObjectsView {
 
   /** 카메라 개체 (자리를 여기서 바꿀 때만) */
   private rigOf(id: string | null): EditableRig | null {
-    if (!this.placement || id === null) return null;
+    if (id === null) return null;
     return this.objects().find((o) => o.id === id)?.rig ?? null;
   }
 
@@ -653,13 +626,6 @@ export class ObjectsView {
     const found = this.placementOf(this.selected);
     const lift = found && this.tool === 'move' ? this.liftDragAt(found, clientX, clientY) : null;
     if (lift) return lift;
-    if (!found && !this.placement && this.selected !== null && this.downHits.includes(this.selected)) {
-      // 배치 앱에 올라간 콘텐츠: 끌어도 움직이지 않는 까닭을 알린다
-      if (this.objects().find((o) => o.id === this.selected)?.placement) {
-        this.setStatus(this.openLayoutApp ? '자리는 배치 앱에서 옮깁니다. 오브젝트 탭 맨 위의 "배치 앱으로 열기"를 누릅니다.' : '자리는 배치 앱(npm run edit -- --layout)에서 옮깁니다.', true);
-      }
-      return null;
-    }
     if (!found || !this.downHits.includes(this.selected as string)) return null;
     const ray = this.rayAt(clientX, clientY);
     const space = placementSpace(found.link);
@@ -838,9 +804,8 @@ export class ObjectsView {
     this.placeButtons = null;
     this.shownValue = '';
     this.rigFacts = null;
-    if (object.rig && this.placement) return this.renderRig(object.rig);
+    if (object.rig) return this.renderRig(object.rig);
     const found = this.placementOf(object.id);
-    if (!found && object.placement && !this.placement) return el('p', 'te-chain-help', '자리는 배치 앱에서 바꾼다 (오브젝트 탭 맨 위 "배치 앱으로 열기"). 여기서는 재질만 바꾼다.');
     if (!found) return el('p', 'te-chain-help', object.placement ? '이 콘텐츠의 튜닝에 이 오브젝트의 자리 값이 없다.' : '이것은 자리를 바꾸지 않는다 (고르기만 된다).');
     const { link, param } = found;
     const wrap = el('section', 'te-place');
@@ -931,7 +896,7 @@ export class ObjectsView {
       rig.part === 'eye'
         ? 'W: 화살표를 끌면 그 축으로, 몸체를 끌면 화면과 나란히 (겨누는 곳도 함께). E: 파란 고리 좌우, 빨간 고리 숙이기, 몸체 끌기는 고개 돌리기. R: 몸체를 위로 끌면 시야각이 좁아지고 아래로 끌면 넓어진다. Shift는 맞춤(0.05, 5°, 0.5°).'
         : 'W: 화살표를 끌면 그 축으로, ✕를 끌면 화면과 나란히 옮긴다. 카메라는 제자리에서 이곳을 본다. R: 시야각. Shift는 맞춤(0.05, 0.5°).';
-    // 장면이 막을 때가 있다 (배치 앱은 그 카메라로 보는 동안): 그때 끌면 상태 줄에 까닭이 나온다
+    // 장면이 막을 때가 있다 (추상화 보기는 그 카메라로 보는 동안): 그때 끌면 상태 줄에 까닭이 나온다
     wrap.append(el('p', 'te-chain-help', `${help} 손잡이가 안 보이면 평면도나 자유 카메라로 본다.`));
     this.syncPlacement();
     return wrap;

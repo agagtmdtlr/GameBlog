@@ -11,7 +11,7 @@ export type Placement = readonly [x: number, y: number, turn: number, scale: num
 /**
  * 튜닝의 `transform` 값을 기준 자리로 읽는다 (수 넷·다섯이 아니면 `null`, 넷이면 높이 0). 새 배열로 복사한다:
  * 튜닝은 배열 값을 제자리에서 고쳐 쓰므로(uniform이 같은 배열을 쥔다) 끌기 시작 자리처럼 붙잡아 둘 값은 복사해야
- * 끄는 동안 함께 바뀌어 이동량이 쌓이지 않는다 (2026-12-09 배치 앱에서 끌기가 포인터보다 튀던 버그).
+ * 끄는 동안 함께 바뀌어 이동량이 쌓이지 않는다 (2026-12-09 추상화 보기에서 끌기가 포인터보다 튀던 버그).
  */
 export function readPlacement(value: unknown): Placement | null {
   if (!Array.isArray(value) || (value.length !== 4 && value.length !== 5) || !value.every((v) => typeof v === 'number')) return null;

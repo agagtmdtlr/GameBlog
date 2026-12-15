@@ -60,6 +60,9 @@ const storage = (): KeyValueStore | null => {
 /** 깜빡이기 한 번의 길이 (ms) */
 const FLASH_MS = 180;
 
+/** 배치 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저절로 저장한다 */
+const AUTO_SAVE_MS = 500;
+
 const SAVE_URL = '/__tuning/save';
 const INFO_URL = '/__tuning/info';
 const PENDING_URL = '/__tuning/pending';
@@ -82,6 +85,12 @@ const button = (className: string, text: string, title: string, onClick: () => v
 
 /** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/tools/editor.md) */
 export type EditorMode = 'shader' | 'objects';
+
+/**
+ * 왼쪽 화면을 어떻게 그려 볼지 (docs/tools/abstractView.md, 2026-12-15 사용자 결정으로 배치 앱을 합침).
+ * `graphics`는 콘텐츠의 실제 화면, `abstract`는 빛·재질 없이 단색과 외곽선으로 그린 화면. 고칠 수 있는 값은 둘이 같다.
+ */
+export type EditorView = 'graphics' | 'abstract';
 
 const copyValue = (value: Value): Value => (Array.isArray(value) ? ([...value] as Value) : value);
 
@@ -113,12 +122,12 @@ export class EditorPanel {
   /** 반영 안 한 값 파일 */
   private pendingFiles: string[] = [];
   private readonly saveButton: HTMLButtonElement;
-  /** 비교·화면 찍기 단추 줄 (배치 앱 전환 단추도 여기에 붙는다) */
-  private readonly toolsRow = el('div', 'te-actions te-tools');
-  /** 자동 저장(배치 앱)이면 저장 단추 대신 보이는 마지막 저장 시각 */
-  private readonly autoSaveNote = el('span', 'te-autosave', '놓으면 저절로 저장');
-  /** 자동 저장이 실패했는지. 실패한 동안만 저장 단추를 `다시 저장`으로 보인다 */
-  private autoSaveFailed = false;
+  /** 배치 값(자리·카메라)의 자동 저장 상태 줄. 셰이더·재질은 저장 단추로 저장한다 */
+  private readonly autoSaveNote = el('p', 'te-autosave', '자리·카메라는 놓으면 저절로 저장');
+  /** 마지막 저장이 실패했는지 */
+  private saveFailed = false;
+  /** 저장은 한 번에 하나씩 차례로 한다 */
+  private saving: Promise<void> = Promise.resolve();
   /** main에 반영하는 중 (단추를 다시 켜지 않는다) */
   private publishing = false;
   private readonly reloadButton: HTMLButtonElement;
@@ -157,6 +166,11 @@ export class EditorPanel {
   private readonly assets: AssetSection | null;
 
   // 모드, 오브젝트 고르기, 실행 취소 (docs/tools/editor.md)
+  private readonly viewRow = el('nav', 'te-modes te-views');
+  private readonly viewNote = el('p', 'te-view-note', '추상화는 단색으로 그려 셰이더·재질을 바꿔도 이 화면에는 보이지 않습니다. 그래픽스에서 확인하세요.');
+  private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
+  private viewValue: EditorView = 'graphics';
+  private readonly shotButtons: HTMLButtonElement[] = [];
   private readonly modes = el('nav', 'te-modes');
   private readonly shaderTab: HTMLButtonElement;
   private readonly objectTab: HTMLButtonElement;
@@ -184,23 +198,28 @@ export class EditorPanel {
   constructor(
     private readonly contentId: string | null,
     private readonly onPageChange: (pageId: string | null) => void,
-    /** 값이 바뀌고 이만큼(ms) 더 바뀌지 않으면 저장한다 (배치 앱, docs/tools/layoutApp.md). 없으면 저장 단추로만 */
-    private readonly autoSave: number | null = null,
-    /** 파일에 저장한 뒤 (배치 앱이 실제 보기 창을 다시 불러온다) */
-    private readonly onSaved: (() => void) | null = null,
-    /** 오브젝트 자리·카메라 구도를 여기서 바꾸는지 (배치 앱에 올라간 콘텐츠의 실제 화면 편집기는 끔, 결정 L8) */
-    private readonly placement = true,
+    /** 그리는 방식을 바꾼다. 추상화 보기가 없는 콘텐츠면 `null` (전환 단추를 숨긴다) */
+    private readonly onView: ((view: EditorView) => void) | null = null,
   ) {
-    this.root.setAttribute('aria-label', '셰이더 편집기');
+    this.root.setAttribute('aria-label', '편집기');
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
     this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
     this.modes.append(this.shaderTab, this.objectTab);
+    const views: [EditorView, string, string][] = [
+      ['graphics', '그래픽스', '빛·재질·후처리가 들어간 실제 화면을 보며 고친다'],
+      ['abstract', '추상화', '단색과 외곽선으로 그린 화면을 보며 고친다 (평면도·안내선·비율 띠·카메라 개체)'],
+    ];
+    for (const [view, text, help] of views) {
+      const item = button('te-mode', text, help, () => this.onView?.(view));
+      this.viewButtons.set(view, item);
+      this.viewRow.append(item);
+    }
+    this.viewRow.hidden = !this.onView;
     this.objects = new ObjectsView(
       () => this.onPageChange(this.page),
       (text, error) => this.setStatus(text, error),
       () => this.tuning,
       (dragging) => (this.action = dragging ? ++this.actions : undefined),
-      placement,
       (page) => {
         this.setMode('shader');
         this.show(page);
@@ -222,21 +241,13 @@ export class EditorPanel {
     const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
       if (this.tuning && this.pageId) this.tuning.resetToDefault(this.pageId);
     });
-    this.saveButton = button('te-action te-save', '저장', '이 콘텐츠의 tuning.json에 쓴다', () => void this.save());
+    this.saveButton = button('te-action te-save', '저장', '저장 안 한 셰이더·재질 값을 이 콘텐츠의 tuning.json에 쓴다 (자리·카메라는 저절로 저장된다)', () => void this.save());
     this.reloadButton = button('te-action', '다시 불러오기', '다시 불러와야 보이는 값을 적용한다', () => location.reload());
     this.reloadButton.hidden = true;
     this.undoButton = button('te-action te-undo', '↶', '실행 취소 (Ctrl+Z)', () => this.undo());
     this.redoButton = button('te-action te-undo', '↷', '다시 하기 (Ctrl+Shift+Z, Ctrl+Y)', () => this.redo());
     const actions = el('div', 'te-actions');
     actions.append(this.undoButton, this.redoButton, revert, defaults, this.saveButton, this.reloadButton);
-    // 자동 저장이면 저장 단추는 늘 꺼져 보여 헷갈린다 (2026-12-12 사용자 요청). 숨기고 마지막 저장 시각을 보인다.
-    if (autoSave !== null) {
-      this.saveButton.textContent = '다시 저장';
-      this.saveButton.title = '저절로 저장하지 못한 값을 다시 저장한다';
-      this.saveButton.hidden = true;
-      actions.append(this.autoSaveNote);
-    }
-
     this.compareButton = button('te-action te-compare', 'A/B 비교', '고친 값과 저장된 값을 번갈아 본다', () => this.toggleCompare());
     this.compareButton.title = `고친 값과 ${SAVED}을 번갈아 본다`;
     const shot = button('te-action', '화면 찍기', '왼쪽 화면을 메인 페이지 미리 보기 크기의 JPEG로 내려받는다', () => void this.capture('download'));
@@ -246,7 +257,8 @@ export class EditorPanel {
       '왼쪽 화면을 찍어 이 콘텐츠의 미리 보기 리소스로 로컬 시험 자리에 넣는다. 메인 페이지에서 보고 리소스 칸에서 확정한다',
       () => void this.capture('local'),
     );
-    const tools = this.toolsRow;
+    this.shotButtons.push(shot, shotLocal);
+    const tools = el('div', 'te-actions te-tools');
     tools.append(this.compareButton, shot, shotLocal);
 
     const presets = el('details', 'te-presets');
@@ -271,10 +283,12 @@ export class EditorPanel {
     );
     this.publishRow.hidden = true;
     this.publishRow.append(this.publishInfo, this.publishButton);
-    this.foot.append(actions, this.publishRow, tools, presets, this.assets.root, this.status);
+    this.autoSaveNote.hidden = true;
+    this.foot.append(actions, this.autoSaveNote, this.publishRow, tools, presets, this.assets.root, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.modes, this.head, this.meta, this.body, this.objects.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.viewRow, this.modes, this.viewNote, this.head, this.meta, this.body, this.objects.root, this.foot);
     this.renderModes();
+    this.setView('graphics');
     void this.loadInfo();
   }
 
@@ -292,7 +306,7 @@ export class EditorPanel {
     if (tuning) {
       this.unsubscribeAll = tuning.onChange((change) => {
         this.recordChange(change.page, change.key, change.value);
-        this.scheduleAutoSave();
+        if (tuning.autoSaved(change.page)) this.scheduleAutoSave();
         if (this.applying) return;
         // 저장된 값을 보다가 손으로 고치면 그 값이 새 편집이다.
         if (this.compare) {
@@ -301,15 +315,34 @@ export class EditorPanel {
         }
       });
     }
+    this.autoSaveNote.hidden = !tuning?.pageIds().some((id) => tuning.autoSaved(id));
     this.renderPresets();
     this.wanted = wantedPage ?? this.pageId ?? this.wanted;
     this.renderJump();
-    this.show(initialPage(shaderPageIds(tuning, this.placement), this.wanted));
+    this.show(initialPage(shaderPageIds(tuning), this.wanted));
   }
 
   /** 지금 보이는 페이지 */
   get page(): string | null {
     return this.pageId ?? this.wanted;
+  }
+
+  get view(): EditorView {
+    return this.viewValue;
+  }
+
+  /** 지금 그리는 방식을 패널에 보인다. 여는 중(`busy`)이면 단추를 막는다. 바꾸는 일은 `index.ts`가 한다 */
+  setView(view: EditorView, busy = false): void {
+    this.viewValue = view;
+    for (const [name, item] of this.viewButtons) {
+      item.classList.toggle('te-on', name === view);
+      item.setAttribute('aria-pressed', String(name === view));
+      item.disabled = busy;
+    }
+    const abstract = view === 'abstract';
+    this.root.classList.toggle('te-view-abstract', abstract);
+    // 화면 찍기는 실제 화면을 찍는다. 추상화로 보는 동안은 그 화면이 멈춰 있다
+    for (const item of this.shotButtons) item.disabled = abstract;
   }
 
   get mode(): EditorMode {
@@ -418,7 +451,7 @@ export class EditorPanel {
 
   step(direction: number): void {
     if (!this.tuning) return;
-    this.show(stepPage(shaderPageIds(this.tuning, this.placement), this.pageId, direction));
+    this.show(stepPage(shaderPageIds(this.tuning), this.pageId, direction));
   }
 
   /** 꺼진 셰이더·바뀐 값 표시처럼 저절로 바뀌는 것을 다시 그린다. */
@@ -426,21 +459,25 @@ export class EditorPanel {
     this.timer = window.setInterval(() => this.refreshMarks(), 500);
   }
 
-  /** 자동 저장이면 바뀜이 멈춘 뒤 저장한다. 저장된 값을 보는 동안(A/B 비교)에는 하지 않는다 */
+  /** 배치 값의 바뀜이 멈춘 뒤 배치 파일만 저장한다. 저장된 값을 보는 동안(A/B 비교)에는 하지 않는다 */
   private scheduleAutoSave(): void {
-    if (this.autoSave === null) return;
     window.clearTimeout(this.autoSaveTimer);
-    this.autoSaveTimer = window.setTimeout(() => {
-      if (!this.compare && this.tuning && this.tuning.dirtyPages().length > 0) void this.save();
-    }, this.autoSave);
+    this.autoSaveTimer = window.setTimeout(() => void this.flushAutoSave(), AUTO_SAVE_MS);
+  }
+
+  private async flushAutoSave(): Promise<void> {
+    const tuning = this.tuning;
+    window.clearTimeout(this.autoSaveTimer);
+    if (!this.compare && tuning?.dirtyPages().some((id) => tuning.autoSaved(id))) await this.save('stored');
   }
 
   dispose(): void {
-    window.clearTimeout(this.autoSaveTimer);
     this.objects.dispose();
     window.clearInterval(this.timer);
     this.stopFlash();
     if (this.compare) this.toggleCompare();
+    // 기다리던 자동 저장은 닫기 전에 보낸다
+    void this.flushAutoSave();
     this.unsubscribeAll?.();
     this.unsubscribe?.();
     this.gui?.destroy();
@@ -472,7 +509,7 @@ export class EditorPanel {
     }
 
     const page = tuning.page(pageId);
-    const ids = shaderPageIds(tuning, this.placement);
+    const ids = shaderPageIds(tuning);
     this.title.textContent = page.label;
     this.count.textContent = `${ids.indexOf(pageId) + 1} / ${ids.length}`;
     this.jump.value = pageId;
@@ -735,7 +772,7 @@ export class EditorPanel {
 
   private renderJump(): void {
     this.jump.replaceChildren();
-    for (const id of shaderPageIds(this.tuning, this.placement)) {
+    for (const id of shaderPageIds(this.tuning)) {
       const option = el('option', undefined, this.tuning?.page(id).label ?? id);
       option.value = id;
       this.jump.append(option);
@@ -778,7 +815,6 @@ export class EditorPanel {
     this.saveButton.disabled = dirty.size === 0;
     // 반영은 저장까지 해 주므로 저장 안 한 값만 있어도 켠다 (반영 중에는 publish()가 끈다)
     if (!this.publishing) this.publishButton.disabled = this.pendingFiles.length === 0 && dirty.size === 0;
-    if (this.autoSave !== null) this.saveButton.hidden = !(this.autoSaveFailed && dirty.size > 0);
     this.undoButton.disabled = !this.history.canUndo;
     this.redoButton.disabled = !this.history.canRedo;
     this.compareButton.disabled = !this.compare && dirty.size === 0;
@@ -984,40 +1020,20 @@ export class EditorPanel {
     );
   }
 
-  /** 배치 앱으로 넘어가는 길을 단다: 바닥 도구 줄 단추와, 오브젝트 탭 맨 위 안내 (자리를 여기서 바꾸지 않는 콘텐츠) */
-  linkLayoutApp(open: () => void): void {
-    this.addTool('배치 앱으로', '같은 창에서 배치 조정 앱을 연다. 저장 안 한 값은 저장할지 먼저 묻는다', open);
-    this.objects.setLayoutApp(open);
+  /** 저장한다. `'stored'`는 배치 파일만 (자동 저장), 없으면 바뀐 값 전부 */
+  private save(only?: 'stored'): Promise<void> {
+    this.saving = this.saving.then(() => this.write(only));
+    return this.saving;
   }
 
-  /** 도구 줄에 단추를 더한다 (셰이더 편집기 ↔ 배치 앱 전환, `index.ts`) */
-  addTool(label: string, title: string, onClick: () => void): HTMLButtonElement {
-    const added = button('te-action te-switch', label, title, onClick);
-    this.toolsRow.append(added);
-    return added;
-  }
-
-  /**
-   * 다른 화면으로 넘어가기 전에 저장 안 한 값을 정리한다. 넘어가도 되면 `true`.
-   * 자동 저장(배치 앱)이면 기다리던 저장을 바로 하고, 저장 단추로만 저장하면 저장할지 묻는다 (취소면 머문다).
-   */
-  async settleBeforeLeave(ask: (pages: number) => boolean = (pages) => window.confirm(`저장 안 한 값이 있습니다 (${pages}페이지).\n저장하고 넘어갈까요? 취소하면 이 화면에 머뭅니다.`)): Promise<boolean> {
-    if (this.compare) this.toggleCompare();
-    window.clearTimeout(this.autoSaveTimer);
-    const pages = this.tuning?.dirtyPages().length ?? 0;
-    if (pages === 0) return true;
-    if (this.autoSave === null && !ask(pages)) return false;
-    await this.save();
-    return !this.autoSaveFailed;
-  }
-
-  private async save(): Promise<void> {
+  private async write(only?: 'stored'): Promise<void> {
     const tuning = this.tuning;
     if (!tuning) return;
     this.saveButton.disabled = true;
     try {
       // tuning.json과, 값을 따로 두는 페이지(배치 파일 `layout.json`, 결정 C8) 중 바뀐 것. 하나라도 실패하면 저장 표시를 하지 않는다
-      const files = tuning.saveFiles();
+      const saved = tuning.toJSON();
+      const files = tuning.saveFiles(only);
       for (const { file, values } of files) {
         const response = await fetch(SAVE_URL, {
           method: 'POST',
@@ -1027,20 +1043,24 @@ export class EditorPanel {
         const result = (await response.json()) as { error?: string; path?: string };
         if (!response.ok) throw new Error(`${file}: ${result.error ?? `HTTP ${response.status}`}`);
       }
-      tuning.markSaved();
-      this.onSaved?.();
+      tuning.markSaved(only, saved);
       const time = new Date().toLocaleTimeString();
-      this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}.${this.publishRow.hidden ? ' 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.' : ' 다 고쳤으면 main에 반영한다.'}`);
-      this.reloadButton.hidden = !this.reloadPending;
-      this.autoSaveFailed = false;
-      this.autoSaveNote.textContent = `${time} 저장됨`;
+      this.saveFailed = false;
+      if (files.some(({ file }) => file !== tuning.file)) this.autoSaveNote.textContent = `자리·카메라 ${time} 저절로 저장됨`;
       this.autoSaveNote.classList.remove('te-error');
+      // 자동 저장은 위 줄에만 알린다 (방금 옮긴 값을 보이는 상태 줄을 덮지 않게)
+      if (!only) {
+        this.setStatus(`${time} 저장: ${files.map((f) => f.file).join(', ')}.${this.publishRow.hidden ? ' 보이는 모습이 바뀌었으면 커밋할 때 contents.json의 updated와 미리 보기를 고친다.' : ' 다 고쳤으면 main에 반영한다.'}`);
+        this.reloadButton.hidden = !this.reloadPending;
+      }
       void this.refreshPending();
     } catch (error) {
-      this.setStatus(`저장 실패: ${(error as Error).message}`, true);
-      this.autoSaveFailed = true;
-      this.autoSaveNote.textContent = '저장 안 됨';
-      this.autoSaveNote.classList.add('te-error');
+      this.setStatus(`저장 실패: ${(error as Error).message}. 저장 단추로 다시 저장한다.`, true);
+      this.saveFailed = true;
+      if (only) {
+        this.autoSaveNote.textContent = '자리·카메라를 저장하지 못함';
+        this.autoSaveNote.classList.add('te-error');
+      }
     }
     this.refreshMarks();
   }
@@ -1070,7 +1090,7 @@ export class EditorPanel {
     window.clearTimeout(this.autoSaveTimer);
     if ((this.tuning?.dirtyPages().length ?? 0) > 0) {
       await this.save();
-      if (this.autoSaveFailed) {
+      if (this.saveFailed) {
         this.publishing = false;
         await this.refreshPending();
         return;
@@ -1093,7 +1113,7 @@ export class EditorPanel {
     await this.refreshPending();
   }
 
-  private setStatus(text: string, error = false): void {
+  setStatus(text: string, error = false): void {
     this.status.textContent = text;
     this.status.classList.toggle('te-error', error);
   }
@@ -1146,12 +1166,8 @@ const imageSize = (url: string): Promise<{ width: number; height: number } | nul
     image.src = url;
   });
 
-/**
- * 셰이더 모드에서 넘기는 페이지. 오브젝트 배치 페이지(`kind: 'objects'`)는 오브젝트 모드에서 바꾸고,
- * 배치를 여기서 안 바꾸면(`placement` 거짓) 다른 배치 값 페이지(카메라 구도 같은 것)도 뺀다.
- */
-const shaderPageIds = (tuning: Tuning | null, placement: boolean): string[] =>
-  tuning?.pageIds().filter((id) => tuning.page(id).kind !== 'objects' && (placement || !tuning.page(id).placement)) ?? [];
+/** 셰이더 모드에서 넘기는 페이지. 오브젝트 배치 페이지(`kind: 'objects'`)는 오브젝트 모드에서 바꾼다. */
+const shaderPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind !== 'objects') ?? [];
 
 const isBright = (value: Value): boolean => Array.isArray(value) && (value as unknown[]).some((c) => typeof c === 'number' && c > 1);
 

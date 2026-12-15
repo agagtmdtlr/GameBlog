@@ -4,9 +4,9 @@ import LAYOUT_DATA from './layout.json';
 import { DESK_LAYOUT_FILE } from './deskLayout';
 
 /**
- * 메인 페이지 카메라 (결정 L5 docs/tools/layoutApp.md, docs/content/home.md).
+ * 메인 페이지 카메라 (결정 L5 docs/tools/abstractView.md, docs/content/home.md).
  * 카메라는 소품과 따로 서 있는 자리다 (2026-12-11 사용자 결정: 모니터를 따라가던 구도 규칙을 버림). 소품을 옮겨도 움직이지 않는다.
- * 값은 배치 파일 `layout.json`의 `camera`에 두고 튜닝 `camera` 페이지로 바꾼다. 배치 앱의 자유 카메라 시점을 그대로 넣을 수도 있다 (`viewTarget`).
+ * 값은 배치 파일 `layout.json`의 `camera`에 두고 튜닝 `camera` 페이지로 바꾼다. 추상화 보기의 자유 카메라 시점을 그대로 넣을 수도 있다 (`viewTarget`).
  * 화면 위쪽은 책상 면 법선에 맞춘다 (편집기 자유 카메라와 같은 기준이라 넣은 시점이 그대로 보인다).
  * 손떨림·포인터 고개(튜닝 `handheldCamera`)는 이 자리 위에 얹힌다. GPU·DOM 없음.
  */
@@ -24,7 +24,7 @@ type Vec3 = readonly [number, number, number];
 /** 튜닝 페이지 (값 범위). 기본값은 2026-12-11 구도 규칙이 4:3에서 만든 자리 그대로다 */
 const PARAMS = {
   fovY: { type: 'number', default: 26, min: 10, max: 60, step: 0.5, label: '세로 시야각 (°)', help: '작을수록 망원처럼 납작하게 보인다. 자리는 그대로다' },
-  position: { type: 'vec3', default: [0.54, -8.106, 16.202], min: -50, max: 50, step: 0.001, label: '카메라 자리', help: '월드 x·y·z. 배치 앱의 자유 카메라로 보기 좋은 자리를 잡고 "지금 시점을 카메라로"를 누르면 들어간다' },
+  position: { type: 'vec3', default: [0.54, -8.106, 16.202], min: -50, max: 50, step: 0.001, label: '카메라 자리', help: '월드 x·y·z. 추상화 보기의 자유 카메라로 보기 좋은 자리를 잡고 "지금 시점을 카메라로"를 누르면 들어간다' },
   target: { type: 'vec3', default: [0.54, 1.575, 1.295], min: -50, max: 50, step: 0.001, label: '겨누는 곳', help: '월드 x·y·z. 카메라가 이곳을 본다' },
 } as const;
 
@@ -64,7 +64,6 @@ export const MAIN_CAMERA = readMainCamera(LAYOUT_DATA);
 export function cameraPage(): ShaderPage {
   return {
     label: '메인 카메라',
-    placement: true,
     store: {
       file: DESK_LAYOUT_FILE,
       saved: { ...MAIN_CAMERA },

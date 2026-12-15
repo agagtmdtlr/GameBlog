@@ -5,7 +5,7 @@ import { HOME_TUNING, withoutPost, withoutRetro } from './tuning';
 import { watchToneMapping } from './graphics/toneMapping';
 import { PBR_TONE, TONE_MAPPINGS } from '../../../lib/shading';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, type DeskKind } from './deskLayout';
-import { MAIN_CAMERA, cameraPage, readMainCamera, viewTarget } from './cameraLayout';
+import { MAIN_CAMERA, readMainCamera, viewTarget } from './cameraLayout';
 import LAYOUT_DATA from './layout.json';
 import { readLayout } from '../../../lib/sceneObjects';
 import { DESK_EDGES } from './graphics/studentDesk';
@@ -1639,7 +1639,7 @@ describe('왼쪽 모니터 위 공 모양 웹캠', () => {
 });
 
 describe('책상 소품 배치 파일 (layout.json)', () => {
-  // 자리 숫자는 배치 앱에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
+  // 자리 숫자는 추상화 보기에서 고치고 바로 반영하는 값이라(M22) 박아 두지 않는다. 빠진 소품·책상 밖·꼴만 본다.
   it('소품이 모두 있고 책상 위에, 의자·선풍기는 방 바닥에, 영화 포스터·에어컨은 뒤 벽에, 세계 지도 포스터는 창 벽에 놓인다', () => {
     const ids = DESK_LAYOUT.objects.map((o) => o.id).sort();
     expect(ids).toEqual(
@@ -1693,7 +1693,7 @@ describe('책상 소품 배치 파일 (layout.json)', () => {
 });
 
 describe('메인 카메라 (layout.json camera)', () => {
-  it('배치 파일 값을 읽은 자리이고, 책상 위에서 책상 쪽을 본다 (값은 배치 앱에서 고친다)', () => {
+  it('배치 파일 값을 읽은 자리이고, 책상 위에서 책상 쪽을 본다 (값은 추상화 보기에서 고친다)', () => {
     expect(MAIN_CAMERA).toEqual(readMainCamera(LAYOUT_DATA));
     expect(MAIN_CAMERA.position[2]).toBeGreaterThan(MAIN_CAMERA.target[2]);
   });
@@ -1736,8 +1736,10 @@ describe('메인 카메라 (layout.json camera)', () => {
 });
 
 describe('카메라 구도 페이지', () => {
-  it('배치 값 페이지라 배치 앱에서 고친다 (실제 화면 편집기는 넘기기에서 뺀다)', () => {
-    expect(cameraPage().placement).toBe(true);
+  it('배치 파일에 두는 값이라 편집기가 저절로 저장하고, 재질은 저장 단추로 저장한다', () => {
+    expect(HOME_TUNING.autoSaved('camera')).toBe(true);
+    expect(HOME_TUNING.autoSaved('objects')).toBe(true);
+    expect(HOME_TUNING.autoSaved('materials')).toBe(false);
   });
 });
 

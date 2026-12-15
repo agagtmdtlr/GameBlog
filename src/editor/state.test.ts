@@ -4,10 +4,8 @@ import {
   clampPanelWidth,
   contentIdOf,
   displayColor,
-  editorHref,
   initialPage,
   insertWhereValid,
-  layoutAppHref,
   linearToSrgb,
   moveItem,
   readEditorState,
@@ -113,12 +111,15 @@ describe('목록 고치기', () => {
   });
 });
 
-describe('셰이더 편집기 ↔ 배치 앱 전환 주소', () => {
-  it('같은 서버의 상대 주소로 오간다', () => {
-    expect(layoutAppHref('home')).toBe('layout.html?content=home');
-    expect(editorHref('home')).toBe('./?edit');
-    expect(editorHref('meadow')).toBe('./?content=meadow&edit');
-    expect(new URL(layoutAppHref('home'), 'http://localhost:25180/?edit').href).toBe('http://localhost:25180/layout.html?content=home');
-    expect(new URL(editorHref('home'), 'http://localhost:25180/layout.html?content=home&edit&mode=objects').href).toBe('http://localhost:25180/?edit');
+describe('그리는 방식 주소 (그래픽스·추상화)', () => {
+  it('추상화일 때만 적고, 읽을 때는 둘 다 받는다', () => {
+    const base = 'http://localhost:25180/?edit';
+    const abstract = writeEditorState(base, { open: true, shader: null, view: 'abstract' });
+    expect(new URL(abstract).searchParams.get('view')).toBe('abstract');
+    expect(readEditorState(new URL(abstract).search).view).toBe('abstract');
+    expect(writeEditorState(abstract, { open: true, shader: null, view: 'graphics' })).toBe(base);
+    expect(writeEditorState(abstract, { open: false, shader: null, view: 'abstract' })).not.toContain('view=');
+    expect(readEditorState('?edit&view=graphics').view).toBe('graphics');
+    expect(readEditorState('?edit&view=nope').view).toBeUndefined();
   });
 });

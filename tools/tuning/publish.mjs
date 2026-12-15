@@ -1,5 +1,5 @@
 // 값 파일 바로 반영 (docs/dev/workflow.md M22, docs/tools/editor.md "반영").
-// 원래 폴더(main) 서버의 편집기·배치 앱이 저장한 값 파일(tuning.json·layout.json)만 골라 main에 커밋하고 push한다.
+// 원래 폴더(main) 서버의 편집기가 저장한 값 파일(tuning.json·layout.json)만 골라 main에 커밋하고 push한다.
 // 원래 폴더의 작업 파일은 건드리지 않는다: 임시 색인으로 origin/main 위에 그 파일만 갈아 끼운 커밋을 만들고,
 // push한 뒤 원래 폴더 main을 그 커밋으로 옮기고 그 경로의 색인만 맞춘다. 랜딩 잠금 안에서 한다.
 // 값 파일만 바뀌므로 테스트·빌드 대신 JSON 꼴만 본다 (배포 워크플로가 전체 테스트를 돈다).
@@ -10,7 +10,7 @@ import { LAND_ENV, TaskError, catchUpMain, context, dirtyFiles, fetchOrigin, has
 import { git, tryGit, tryLock } from '../git/state.mjs';
 import { LAYOUT_FILE, TUNING_FILE, formatLayout, formatTuning } from './save.mjs';
 
-/** 편집기·배치 앱이 저장하는 값 파일인가 */
+/** 편집기가 저장하는 값 파일인가 */
 export const isValueFile = (file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file);
 
 export class PublishError extends Error {

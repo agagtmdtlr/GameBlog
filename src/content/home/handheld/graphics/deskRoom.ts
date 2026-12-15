@@ -55,9 +55,11 @@ export function createDeskRoom(): DeskRoom {
   const outside = left - WINDOW.thickness;
   // 뒤 벽(책상이 붙은 벽), 오른쪽 벽, 앞 벽, 천장, 바닥
   room.box([outside, right + w], [back, back + w], [floor, ceiling], wall, 0, 8);
-  room.box([right, right + w], [front, back], [floor, ceiling], wall, 0, 8);
-  room.box([outside, right + w], [front - w, front], [floor, ceiling], wall, 0, 8);
-  room.box([outside, right + w], [front - w, back + w], [ceiling, ceiling + w], top, 0, 8);
+  const near = [
+    room.box([right, right + w], [front, back], [floor, ceiling], wall, 0, 8),
+    room.box([outside, right + w], [front - w, front], [floor, ceiling], wall, 0, 8),
+    room.box([outside, right + w], [front - w, back + w], [ceiling, ceiling + w], top, 0, 8),
+  ];
   room.box([outside, right + w], [front - w, back + w], [floor - 0.1, floor], flooring, 0, 6);
 
   // 왼쪽 벽: 창 구멍을 둘러싼 네 조각
@@ -98,6 +100,10 @@ export function createDeskRoom(): DeskRoom {
   flushWindowMask();
 
   room.group.traverse((mesh) => (mesh.castShadow = false));
+  // 편집기의 추상화 보기(`objects.ts`)는 평면도·자유 카메라로 밖에서도 보므로 앞을 가리는 벽·천장과 창밖 그림을 숨긴다
+  for (const mesh of near) mesh.userData.layoutHidden = true;
+  skyPanel.userData.layoutHidden = true;
+  view.group.traverse((mesh) => (mesh.userData.layoutHidden = true));
   return {
     group: room.group,
     window: deskWindow,

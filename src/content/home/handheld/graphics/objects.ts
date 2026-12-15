@@ -1,4 +1,4 @@
-import { Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, Color, InstancedMesh, Mesh, MeshToonMaterial, type Object3D, Vector2, Vector3 } from 'three';
 import type { EditableObject } from '../../../../lib/editable';
 import type { PickTarget } from '../../../../lib/editable/graphics/pixelPicker';
 import { pbrNodeModule, usePbrBackend } from './pbr';
@@ -8,7 +8,7 @@ import { deskGroup } from './deskObjects';
 import { createDeskScene, type DeskScene } from './deskScene';
 
 /**
- * 배치 앱(`src/layout/`, docs/tools/layoutApp.md)이 가져오는 메인 페이지 등록부. 앱은 콘텐츠 중 이 파일만 가져온다 (결정 L7).
+ * 편집기의 추상화 보기(`src/layout/`, docs/tools/abstractView.md)가 가져오는 메인 페이지 등록부. 추상화 보기는 콘텐츠 중 이 파일만 가져온다 (결정 L7).
  *
  * 게임기 보기와 같은 책상 장면(`deskScene.ts`)을 만들되 가볍게 그린다: 빛·그림자·후처리·텍스처 없이 단색 툰과 외곽선이고,
  * 소품마다 색을 달리해 겹침을 읽기 쉽게 한다 (게임기·책상·시계는 옅은 회색 기준 모양). 재질 슬롯을 바꿔도 이 그림에는 보이지 않는다.
@@ -50,9 +50,10 @@ const PROP_COLORS: Readonly<Record<string, number>> = {
 };
 const REFERENCE_COLOR = 0xc9c9c9;
 const DESK_COLOR = 0xe9e4da;
+const ROOM_COLOR = 0xdcd8d0;
 const INK = [0.16, 0.15, 0.17] as const;
 
-/** 배치 앱이 그릴 장면 하나 */
+/** 추상화 보기가 그릴 장면 하나 */
 export interface LayoutSceneView {
   /** 장면에 넣을 뿌리 */
   readonly root: Object3D;
@@ -62,7 +63,7 @@ export interface LayoutSceneView {
   readonly pickTargets: readonly PickTarget[];
   /** 콘텐츠 카메라 (월드, 세로 시야각은 도). 화면 비율과 무관한 한 자리다 */
   frame(): { position: readonly [number, number, number]; target: readonly [number, number, number]; up: readonly [number, number, number]; fovY: number };
-  /** 콘텐츠 카메라 값(자리·겨누는 곳·세로 시야각 도)을 그대로 넣는다. 배치 앱의 카메라 개체를 끌 때 (바뀐 값만 튜닝에 넣는다) */
+  /** 콘텐츠 카메라 값(자리·겨누는 곳·세로 시야각 도)을 그대로 넣는다. 추상화 보기의 카메라 개체를 끌 때 (바뀐 값만 튜닝에 넣는다) */
   setFrame(frame: { position: readonly [number, number, number]; target: readonly [number, number, number]; fovY: number }): void;
   /** 카메라 값을 숫자로 고칠 튜닝 페이지 id (패널의 "숫자로 고치기") */
   readonly cameraPage: string;
@@ -79,15 +80,18 @@ export interface LayoutSceneView {
   dispose(): void;
 }
 
-/** 배치 앱에 보일 이름 */
+/** 빛을 더하기만 하는 판 (시계·라디오 불빛)인지 */
+const isGlow = (mesh: Mesh): boolean => !Array.isArray(mesh.material) && mesh.material.blending === AdditiveBlending;
+
+/** 추상화 보기에 보일 이름 */
 export const LAYOUT_LABEL = '메인 페이지';
 /** 콘텐츠 id (튜닝·편집 장면) */
 export const LAYOUT_CONTENT = 'home';
 
-/** 배치 앱은 WebGPU로 그린다: 장면을 짓기 전에 재질을 TSL판으로 정한다 */
+/** 추상화 보기는 WebGPU로 그린다: 장면을 짓기 전에 재질을 TSL판으로 정한다 */
 export const ready = (): Promise<void> => usePbrBackend();
 
-/** 배치 앱의 메인 페이지 장면 */
+/** 추상화 보기의 메인 페이지 장면 */
 export function createLayoutScene(): LayoutSceneView {
   const blank = () => {
     const canvas = document.createElement('canvas');
@@ -113,8 +117,8 @@ export function createLayoutScene(): LayoutSceneView {
       if (object instanceof Mesh && !object.userData.layoutPainted) meshes.push(object);
     });
     for (const mesh of meshes) {
-      // 김 같은 효과 판은 칠하지 않고 숨긴다 (배치에서는 자리만 본다)
-      if (mesh.userData.layoutHidden) {
+      // 김·빛 번짐 같은 효과 판은 칠하지 않고 숨긴다 (배치에서는 자리만 본다)
+      if (mesh.userData.layoutHidden || isGlow(mesh)) {
         mesh.visible = false;
         continue;
       }
@@ -135,6 +139,7 @@ export function createLayoutScene(): LayoutSceneView {
   const paintAll = () => {
     paint(desk.model.root, REFERENCE_COLOR);
     paint(desk.desk, DESK_COLOR);
+    paint(desk.room.group, ROOM_COLOR);
     for (const { kind, instance } of desk.deskObjects) paint(deskGroup(instance), PROP_COLORS[kind] ?? REFERENCE_COLOR);
   };
   paintAll();

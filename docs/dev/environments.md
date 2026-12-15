@@ -5,7 +5,7 @@
 - **기준:** main `7f2c110` (2026-12-12)
 - **규칙:** [rules.md](../rules.md)의 "리소스", 작업 흐름은 [CLAUDE.md](../../CLAUDE.md) "작업 흐름"
 
-반영 절차는 [workflow.md](workflow.md), 클라우드 세션은 [cloud.md](cloud.md). 환경을 바꾸면(포트, `npm run` 명령, `.claude/launch.json`, 저장 경로, 배포 워크플로, 앱 창) 같은 변경에서 이 문서의 표를 고친다.
+반영 절차는 [workflow.md](workflow.md), 클라우드 세션은 [cloud.md](cloud.md). 환경을 바꾸면(포트, `npm run` 명령, `.claude/launch.json`, 저장 경로, 배포 워크플로) 같은 변경에서 이 문서의 표를 고친다.
 
 ## 한눈에
 
@@ -14,12 +14,11 @@
 | 배포 사이트 | 사람들이 보는 결과 | main에 push되면 저절로 | <https://agagtmdtlr.github.io/SlopBlog/> | 없음, 편집기 없음 |
 | 원래 폴더 개발 서버 | main을 보기, 값 파일 고치기 | 앱: `preview_start {name: "gameblog"}` | `localhost:25173` | 값 파일만 → 편집기의 main에 반영 (M22) |
 | 작업 워크트리 미리 보기 | 작업 브랜치 화면 | 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}` | `localhost:25180` | 그 워크트리 파일 |
-| 셰이더 편집기 | 셰이더·후처리·재질 값 | 바로가기 `GameBlog 편집`(아래 "원클릭 실행"), `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`) | 저장 단추 → 콘텐츠 `tuning.json`, 원래 폴더면 main에 반영 단추 |
-| 배치 조정 앱 | 오브젝트 자리·메인 카메라 | 바로가기 `GameBlog 편집`, `npm run edit -- --layout` (또는 `npm run edit` 메뉴) | `…/layout.html?content=home` (앱 창) | 저절로 → 콘텐츠 `layout.json`, 원래 폴더면 main에 반영 단추 |
+| 편집기 | 셰이더·후처리·재질 값, 오브젝트 자리·메인 카메라 | 바로가기 `GameBlog 편집`(아래 "원클릭 실행"), `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`, 단색 화면으로 `&view=abstract`) | 셰이더·재질은 저장 단추 → `tuning.json`, 자리·카메라는 저절로 → `layout.json`, 원래 폴더면 main에 반영 단추 |
 | 빌드 미리 보기 | 배포본과 같은 빌드 | `npm run build` 뒤 앱: `preview_start {name: "gameblog-production"}` | `localhost:4173` | 없음 |
 | 리소스 시험 자리 | 그림·모델·영상을 고쳐 볼 때 | `npm run assets:status`, 확정 `assets:promote` | 개발 서버 `/__assets/…` | 로컬 → 확정하면 R2 + `assets/manifest.json` |
 
-자세히: 편집기 [../tools/editor.md](../tools/editor.md), 배치 앱 [../tools/layoutApp.md](../tools/layoutApp.md), 리소스 [../tools/assets.md](../tools/assets.md), R2 [../tools/r2.md](../tools/r2.md), 테스트 명령 [../overview.md](../overview.md).
+자세히: 편집기 [../tools/editor.md](../tools/editor.md), 추상화 보기 [../tools/abstractView.md](../tools/abstractView.md), 리소스 [../tools/assets.md](../tools/assets.md), R2 [../tools/r2.md](../tools/r2.md), 테스트 명령 [../overview.md](../overview.md).
 
 ## 포트
 
@@ -35,7 +34,7 @@
 
 ## 폴더 두 가지
 
-- **원래 폴더** (`D:\AgentD\GameBlog`, `main`): 세션은 고치지 않는다(가드가 막는다). 작업 시작·상태와 서버를 쓴다. 사용자가 편집기·배치 앱으로 값 파일만 저장하고 반영한다 (M22). 리소스 시험 자리(`.assets\local\`), R2 키 경로 파일(`r2-keys-path.local`), 병합 대기열 상태(`.git\gameblog\`)가 여기에만 있다.
+- **원래 폴더** (`D:\AgentD\GameBlog`, `main`): 세션은 고치지 않는다(가드가 막는다). 작업 시작·상태와 서버를 쓴다. 사용자가 편집기로 값 파일만 저장하고 반영한다 (M22). 리소스 시험 자리(`.assets\local\`), R2 키 경로 파일(`r2-keys-path.local`), 병합 대기열 상태(`.git\gameblog\`)가 여기에만 있다.
 - **작업 워크트리** (`D:\AgentD\GameBlog-wt\<주제>`): `npm run task:start -- <feature|fix|docs>/<주제>`가 만든다. 고치기·저장·커밋은 모두 여기서 한다. `node_modules`는 원래 폴더로 이어진 정션이다 (M14).
 
 ## 원클릭 실행 (바로가기 `GameBlog 편집`)
@@ -43,28 +42,26 @@
 터미널 없이 아이콘 하나로 연다 (`tools/dev/launch.mjs`, 2026-12-11 사용자 요청).
 
 - **만들기:** 원래 폴더에서 한 번 `npm run launch:shortcut`. 바탕화면과 시작 메뉴에 `GameBlog 편집` 바로가기가 생긴다. 바로가기는 원래 폴더에서 `node tools/dev/launch.mjs`를 부른다 (npm을 거치지 않는다). node 경로가 바뀌면 다시 만든다.
-- **쓰기:** 더블클릭 → 묻지 않고 메인 페이지의 셰이더 편집기가 열린다 (2026-12-12 사용자 요청 "질문 없이 바로"). 배치 앱은 편집기 바닥의 **배치 앱으로**, 돌아올 때는 배치 앱의 **셰이더 편집기로** (같은 창, 서버는 그대로). 다른 콘텐츠는 화면에서 그 콘텐츠로 옮겨 가 ⚙로 연다. `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠로 연다. 원래 폴더 서버로 열리니 저장한 뒤 편집기의 **main에 반영**을 누른다. 터미널에서는 `npm run launch`(배치 앱부터는 `npm run launch -- --layout`). 번호 메뉴가 필요하면 `npm run edit`.
+- **쓰기:** 더블클릭 → 묻지 않고 메인 페이지의 편집기가 열린다 (2026-12-12 사용자 요청 "질문 없이 바로"). 자리만 볼 때는 패널 맨 위에서 **추상화**로 바꾼다. 다른 콘텐츠는 화면에서 그 콘텐츠로 옮겨 가 ⚙로 연다. `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠로 연다. 원래 폴더 서버로 열리니 저장한 뒤 편집기의 **main에 반영**을 누른다. 터미널에서는 `npm run launch`. 번호 메뉴가 필요하면 `npm run edit`.
 - **끄기:** 창을 닫으면 서버가 꺼지고 미리 보기 자리도 돌려준다 (`edit.mjs`·`slot.mjs`가 SIGHUP을 받아 정리). Ctrl+C도 같다.
 - 멈출 일(자리 대기 등)이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않는다.
 
 ## 고르기 메뉴 (`npm run edit`)
 
-콘텐츠 이름 없이 터미널에서 돌리면 번호로 묻는다 (`tools/dev/menu.mjs`, Enter는 1번). 셰이더 편집기와 배치 앱을 이 메뉴 하나에서 고른다 (2026-12-14 사용자 요청 "하나로 합쳐줘", 전에는 배치 앱이 `npm run layout`으로 따로였다).
+콘텐츠 이름 없이 터미널에서 돌리면 번호로 묻는다 (`tools/dev/menu.mjs`, Enter는 1번).
 
-**무엇을:** 메인 페이지 + `contents.json`에서 `open.content`가 있는 것의 셰이더 편집기, 그리고 배치 앱에 올라간 콘텐츠(`LAYOUT_APP_CONTENTS`, 지금 `home` 하나)는 바로 뒤에 배치 앱 줄이 하나 더 있다 (`startChoices`). 1번은 메인 페이지 셰이더 편집기다. `--layout`을 주면 배치 앱 콘텐츠만 묻는다(하나뿐이라 지금은 묻지 않는다). 작업 자리는 묻지 않는다: 원래 폴더에서 돌리면 원래 폴더 서버로 열어 저장·반영한다 (M22, 2026-12-12에 새 작업·이어서·보기만 고르기를 뺐다).
+**무엇을:** 메인 페이지 + `contents.json`에서 `open.content`가 있는 콘텐츠 (`editChoices`). 1번은 메인 페이지다. 작업 자리는 묻지 않는다: 원래 폴더에서 돌리면 원래 폴더 서버로 열어 저장·반영한다 (M22, 2026-12-12에 새 작업·이어서·보기만 고르기를 뺐다).
 
 | 쓰는 법 | 하는 일 |
 |---|---|
-| `npm run edit -- meadow` | 그 콘텐츠의 셰이더 편집기를 바로 연다 |
-| `--layout` | 셰이더 편집기 대신 배치 앱을 연다 (`npm run edit -- home --layout`). 배치 앱에 없는 콘텐츠면 멈춘다 |
+| `npm run edit -- meadow` | 그 콘텐츠의 편집기를 바로 연다 |
 | `--topic <주제>` | 원래 폴더에서 `feature/<주제>` 워크트리를 만들거나 있는 것을 쓴다 (코드도 같이 고칠 때) |
 | `--no-open` | 브라우저를 열지 않는다 |
 | 워크트리 안에서 | 그 워크트리 서버로 (`--topic`은 받지 않음) |
-| 터미널이 아님 | 묻지 않고 메인 페이지 (`--layout`이면 배치 앱) |
+| 터미널이 아님 | 묻지 않고 메인 페이지 |
 
 - 작업 자리면 미리 보기 자리(25180)를 받아 그 워크트리 서버를 띄운다. 못 받으면 순번을 알리고 멈춘다.
 - 포트에 서버가 이미 떠 있으면 그대로 쓴다. 이 명령이 띄운 서버는 Ctrl+C로 끄고, 그때 자리도 돌려준다.
-- 배치 앱은 Edge(없으면 Chrome)의 `--app` 창, 저장소 밖 프로필 `~/.gameblog/layout-app`으로 연다.
 
 ## 이어서 열 때 최신 main 받기
 

@@ -331,6 +331,22 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
     expect(tuning.toJSON().objects.tv).toEqual([60, 170, 0.25, 1, 0]);
   });
 
+  it('자동 저장은 따로 두는 파일만 저장하고, 저장하는 동안 더 바뀐 값은 안 저장된 것으로 남긴다', () => {
+    const tuning = new Tuning('t-store-auto', 'src/content/t/tuning.json', pages, { environment: { fog: 1 } });
+    tuning.set('environment', 'fog', 0.5);
+    tuning.set('objects', 'tv', [60, 170, 0.25, 1, 0]);
+    expect(tuning.autoSaved('objects')).toBe(true);
+    expect(tuning.autoSaved('environment')).toBe(false);
+    expect(tuning.saveFiles('stored').map((f) => f.file)).toEqual(['src/content/t/layout.json']);
+    const saving = tuning.toJSON();
+    tuning.markSaved('stored', saving);
+    expect(tuning.dirtyPages()).toEqual(['environment']);
+    expect(tuning.saveFiles('stored')).toEqual([]);
+    tuning.set('objects', 'tv', [61, 170, 0.25, 1, 0]);
+    tuning.markSaved('stored', saving);
+    expect(tuning.dirtyPages()).toEqual(['environment', 'objects']);
+  });
+
   it('같은 파일을 쓰는 페이지들은 하나만 바뀌어도 모든 페이지의 지금 값을 한 내용에 넣는다', () => {
     const file = 'src/content/t/layout.json';
     const shared = {

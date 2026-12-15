@@ -12,7 +12,7 @@ import { TaskError, catchUpMain, dirtyFiles, fetchOrigin, isAncestor, revParse, 
 import { LAND_QUEUE, git, readQueue, tryGit, tryLock } from '../git/state.mjs';
 import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
 
-/** 편집기·배치 앱이 저장하는 파일인가 (tools/tuning/save.mjs가 받는 경로) */
+/** 편집기가 저장하는 파일인가 (tools/tuning/save.mjs가 받는 경로) */
 export const isSaveFile = (file) => TUNING_FILE.test(file) || LAYOUT_FILE.test(file);
 
 /** 자동 저장 커밋 메시지 */

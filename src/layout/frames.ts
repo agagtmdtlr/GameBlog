@@ -1,5 +1,5 @@
 /**
- * 배치 앱의 비율 틀·안내선·평면도 계산 (docs/tools/layoutApp.md). three.js·DOM 없음.
+ * 추상화 보기의 비율 틀·안내선·평면도 계산 (docs/tools/abstractView.md). three.js·DOM 없음.
  */
 
 /** 아래 띠에 나란히 놓을 PC 화면 비율 (가로 ÷ 세로). PC 전용 (2026-12-12): 메인 페이지는 늘 4:3 틀에 그린다 */
