@@ -40,6 +40,26 @@ describe('ResourceCache', () => {
     expect((again as unknown as FakeCanvas).pixels).toEqual((canvas as unknown as FakeCanvas).pixels);
   });
 
+  it('워커가 미리 만든 바이트를 쓰면 만들지 않고, 저장은 새로 만든 것과 같다', async () => {
+    const backend = createMemoryBackend();
+    const first = makeCache(backend);
+    await first.preload('home');
+    const spec = { id: 'home/a', key: 'k1' };
+    expect(first.has(spec)).toBe(false);
+    first.provide(spec, new Uint8Array([1, 2]).buffer);
+    expect(first.takeMade({ id: 'home/a', key: 'old' }, Uint8Array)).toBeUndefined();
+    const build = () => first.takeMade(spec, Uint8Array) ?? new Uint8Array([9]);
+    expect(first.bytes(spec, build)).toEqual(new Uint8Array([1, 2]));
+    expect(first.takeMade(spec, Uint8Array)).toBeUndefined();
+    await first.settle('home');
+
+    const second = makeCache(backend);
+    await second.preload('home');
+    expect(second.has(spec)).toBe(true);
+    expect(second.has({ id: 'home/a', key: 'k2' })).toBe(false);
+    expect(second.bytes(spec, () => new Uint8Array([9]))).toEqual(new Uint8Array([1, 2]));
+  });
+
   it('키가 바뀌면 다시 만들고 같은 자리를 덮어쓴다 (항목이 늘지 않는다)', async () => {
     const backend = createMemoryBackend();
     for (const key of ['k1', 'k2', 'k3']) {

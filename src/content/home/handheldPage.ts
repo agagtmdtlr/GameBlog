@@ -5,7 +5,8 @@ import { BOOT_TICK_MS, BootCover, StaticVeil, bootTarget, easeProgress, takeBoot
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
 import { loadTrace, READY_MARK } from '../../lib/profiler';
-import { initResourceCache, resourceCache } from '../../lib/resourceCache';
+import { resourceCache } from '../../lib/resourceCache';
+import { takeHomeResources } from './homeResources';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
@@ -548,8 +549,8 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
   playVideo();
   redraw();
 
-  // 코드로 만드는 그림의 저장본은 모듈을 받는 동안 함께 읽어 둔다
-  const cacheReady = initResourceCache('home');
+  // 코드로 만드는 그림: 저장본 읽기와 워커로 미리 그리기를 `main.ts`가 모듈을 받는 동안 먼저 시작해 두었다
+  const resourcesReady = takeHomeResources();
 
   // 3D 모델(three.js)은 따로 내려받는다. WebGL을 못 쓰면 액정 그림만 평면으로 보여 준다.
   void loadTrace
@@ -560,7 +561,7 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
       // 재질·셰이더(TSL판) 모듈을 먼저 내려받는다
       const { usePbrBackend } = await loadTrace.time('home:pbr-import', () => import('./handheld/graphics/pbr'));
       await loadTrace.time('home:pbr-modules', () => usePbrBackend());
-      await cacheReady;
+      await loadTrace.time('home:resources', () => resourcesReady);
       if (disposed) return;
       // 던져도 단계를 적는다 (`time`)
       view = loadTrace.time('home:create-view', () =>

@@ -74,6 +74,8 @@ export class ResourceCache {
   /** 이번 방문에서 쓴(맞은) 항목과 새로 만든 항목의 id */
   private readonly used = new Set<string>();
   private readonly pending = new Map<string, Pending>();
+  /** 워커가 미리 만든 바이트 (id → 값). 한 번 쓰면 놓는다 */
+  private readonly made = new Map<string, { key: string; buffer: ArrayBuffer }>();
   private readonly preloaded = new Set<string>();
   hits = 0;
   misses = 0;
@@ -115,6 +117,24 @@ export class ResourceCache {
     } catch (error) {
       console.warn('[resourceCache] 읽기 실패, 모두 새로 만든다', error);
     }
+  }
+
+  /** 쓸 수 있는 저장본이 있는지 (`preload` 뒤). 없으면 미리 만들어 `provide`로 넣는다 */
+  has(spec: ResourceSpec): boolean {
+    return this.loaded.get(spec.id)?.entry.key === spec.key;
+  }
+
+  /** 메인 스레드 밖에서 미리 만든 바이트를 넣어 둔다. 만드는 함수가 `takeMade`로 꺼내 쓴다 (저장은 새로 만든 것과 같다) */
+  provide(spec: ResourceSpec, buffer: ArrayBuffer): void {
+    this.made.set(spec.id, { key: spec.key, buffer });
+  }
+
+  /** 미리 만든 바이트를 꺼낸다 (없거나 키가 다르면 `undefined`). 버퍼째 넘기므로 한 번만 나온다 */
+  takeMade<T>(spec: ResourceSpec, type: new (buffer: ArrayBuffer) => T): T | undefined {
+    const found = this.made.get(spec.id);
+    if (!found || found.key !== spec.key) return undefined;
+    this.made.delete(spec.id);
+    return new type(found.buffer);
   }
 
   private timed<T>(kind: 'hit' | 'miss', spec: ResourceSpec, run: () => T): T {
@@ -208,6 +228,7 @@ export class ResourceCache {
    * 합이 상한을 넘으면 오래 안 쓴 항목 지우기. 쓰이지 않은 읽어 둔 값은 메모리에서 놓는다.
    */
   async settle(scope: string): Promise<ResourceCacheReport> {
+    this.made.clear();
     const backend = this.backend;
     if (!backend) return { written: 0, removed: 0, bytes: 0 };
     const now = this.now();

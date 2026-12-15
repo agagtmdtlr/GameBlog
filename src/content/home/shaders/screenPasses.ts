@@ -1,4 +1,4 @@
-import { type Object3D, type PerspectiveCamera, type Scene, type Texture, Vector2, Vector3 } from 'three';
+import { type Object3D, type PerspectiveCamera, type RenderTarget, type Scene, type Texture, Vector2, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { profiler } from '../../../lib/profiler';
 import { ScreenPassList, titleCardRect } from '../../../lib/shading/post';
@@ -18,6 +18,8 @@ export const LIGHT_SHAFT_BOX = { x: [-8.5, 14], y: [-9, 4.2], z: [0, 15] } as co
 /** WebGPU 길 메인 페이지 스크린 패스 (`handheld/graphics/screenPasses.ts`의 TSL판, 단계 8c-2) */
 export interface HandheldNodeScreenPasses {
   render(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, blurScale: number): void;
+  /** 장면을 그리는 타깃 (지금 크기에 맞춘 것). 재질을 미리 컴파일할 때 이 타깃을 걸어야 같은 파이프라인이 만들어진다. 켜진 패스가 없으면 캔버스(`null`) */
+  sceneTarget(renderer: WebGPURenderer): RenderTarget | null;
   dispose(): void;
 }
 
@@ -66,7 +68,14 @@ export function createHandheldNodeScreenPasses(
   const forward = new Vector3();
   const sharp = new Vector3();
 
+  const sceneTarget = (renderer: WebGPURenderer): RenderTarget | null => {
+    chain.renderScale = TUNED.post.renderScale;
+    chain.upscaleSharpness = TUNED.post.sharpness;
+    return chain.begin(renderer);
+  };
+
   return {
+    sceneTarget,
     render(renderer, mainScene, camera, blurScale) {
       // 초점 구간 (GLSL판과 같다): 카메라 시선 방향으로 잰 초점 점들의 가장 가까운·먼 거리를 초점 가운데 쪽으로 줄인다.
       camera.updateMatrixWorld();
@@ -93,9 +102,7 @@ export function createHandheldNodeScreenPasses(
       depthOfField?.setBlurScale(blurScale);
       list.tick({ clock: still ? 0 : (performance.now() / 1000) % 1000, still });
 
-      chain.renderScale = TUNED.post.renderScale;
-      chain.upscaleSharpness = TUNED.post.sharpness;
-      const target = chain.begin(renderer);
+      const target = sceneTarget(renderer);
       profiler.time('scene', () => {
         renderer.setRenderTarget(target);
         renderer.render(mainScene, camera);

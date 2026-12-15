@@ -3,7 +3,8 @@ import { drawSunsetSky } from '../../sunsetSky';
 import { createDeskCurtain } from './deskCurtain';
 import { createDeskWindow, type DeskWindow } from './deskWindow';
 import { createOutsideView } from './outsideView';
-import { DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
+import { SPECKLES } from '../deskPaint';
+import { Parts, drawSpeckle, finish, textureOf } from './studentDesk';
 import { ROOM, WINDOW, flushWindowMask } from './windowLight';
 import { profiler } from '../../../../lib/profiler';
 
@@ -31,8 +32,6 @@ export const DESK_ROOM = {
   rod: 0x4a2e1e,
 } as const;
 
-/** 고운 점이 박힌 흰 천장 */
-const CEILING: Rgb = [226, 222, 212];
 
 export interface DeskRoom {
   readonly group: Group;
@@ -47,9 +46,9 @@ export function createDeskRoom(): DeskRoom {
   const w = DESK_ROOM.wall;
   const room = new Parts();
   room.group.name = 'room';
-  const wall = finish({ map: textureOf(drawSpeckle(DESK_COLORS.wallpaper, 0.04, 0.1, 71, 0.05)), roughness: 0.85, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
-  const flooring = finish({ map: textureOf(drawSpeckle(DESK_COLORS.floor, 0.12, 0.2, 83)), roughness: 0.45, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
-  const top = finish({ map: textureOf(drawSpeckle(CEILING, 0.03, 0.08, 97)), roughness: 0.9, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
+  const wall = finish({ map: textureOf(drawSpeckle(SPECKLES.wallpaper)), roughness: 0.85, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
+  const flooring = finish({ map: textureOf(drawSpeckle(SPECKLES.floor)), roughness: 0.45, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
+  const top = finish({ map: textureOf(drawSpeckle(SPECKLES.ceiling)), roughness: 0.9, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill });
   const wood = finish({ color: DESK_ROOM.rod, roughness: 0.4, boost: DESK_ROOM.sunBoost, fill: DESK_ROOM.fill, wear: 'painted' });
 
   const outside = left - WINDOW.thickness;

@@ -6,7 +6,8 @@ import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
-import { DESK, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
+import { SPECKLES } from '../deskPaint';
+import { DESK, drawSpeckle, finish, textureOf } from './studentDesk';
 import { wear } from './wear';
 import { SUN_SHADOW } from './sunShadow';
 import { WINDOW, sashGlass, sashSlide, setWindowOpenAmount, windowLightMask, windowOpenAmount, windowSashes, type Sash } from './windowLight';
@@ -28,8 +29,7 @@ export const WINDOW_TRIM = {
   apron: 0.45,
   /** 잠금쇠 높이 (창짝 아래 끝에서) */
   lockZ: 6.2,
-  /** 칠 (sRGB 0~255, 조금 바랜 흰색), 잠금쇠 (바랜 알루미늄) */
-  paint: [231, 224, 207] as Rgb,
+  /** 잠금쇠 (바랜 알루미늄). 칠 바탕은 `deskPaint.ts`의 `SPECKLES.windowPaint` */
   metal: 0xb4b0a6,
   /** 유리: 바탕색, 불투명도, 거칠기 */
   glass: { color: 0xe8f2f0, opacity: 0.06, roughness: 0.05 },
@@ -329,9 +329,12 @@ export function windowGeometries(): { paint: BufferGeometry; glass: BufferGeomet
 
 /** 칠 그림: 바랜 흰 칠에 u 방향(막대 길이)으로 옅은 붓 자국·나뭇결, 작은 얼룩과 칠 벗겨진 점 */
 function drawPaint(): HTMLCanvasElement {
-  const canvas = drawSpeckle(WINDOW_TRIM.paint, 0.035, 0.05, 131, 0, 512);
+  // 저장본이 되는 캔버스에 덧그리지 않게 새 캔버스로 옮긴다 (덧그리면 재방문 때 붓 자국이 두 번 쌓인다)
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SPECKLES.windowPaint.size;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
+  ctx.drawImage(drawSpeckle(SPECKLES.windowPaint), 0, 0);
   let seed = 17;
   const random = () => {
     seed = (seed * 16807) % 2147483647;

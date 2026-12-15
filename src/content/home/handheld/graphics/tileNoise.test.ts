@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tileNoise } from './studentDesk';
+import { tileNoise } from '../deskPaint';
 
 /** 최적화 전의 식 (같은 모서리 값을 두 번씩 구했다). 결과가 같아야 한다 */
 function reference(seed: number, px: number, py: number) {

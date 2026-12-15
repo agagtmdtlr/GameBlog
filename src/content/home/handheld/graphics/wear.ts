@@ -1,6 +1,7 @@
 import type { Texture } from 'three';
-import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
-import { createWearTexture, drawWearMap, SURFACE_KINDS, type PbrWear, type SharedUniform } from '../../../../lib/shading';
+import { resourceCache } from '../../../../lib/resourceCache';
+import { createWearTexture, SURFACE_KINDS, type PbrWear, type SharedUniform } from '../../../../lib/shading';
+import { runPaintJob, wearJob } from '../paintJobs';
 import { HOME_TUNING } from '../tuning';
 
 /**
@@ -15,10 +16,12 @@ import { HOME_TUNING } from '../tuning';
 const WEAR_MAP: SharedUniform<Texture | null> = { value: null };
 
 function wearMap(): SharedUniform<Texture | null> {
-  // 무거운 픽셀 루프라 재방문 때는 저장본을 쓴다 (docs/lib/resourceCache.md)
-  WEAR_MAP.value ??= createWearTexture(undefined, undefined, (size, seed) =>
-    resourceCache().bytes({ id: `home/wear-map-${size}`, key: resourceKey(size, seed) }, () => drawWearMap(size, seed)),
-  );
+  // 무거운 픽셀 루프라 저장본이나 워커가 미리 그린 것을 쓴다 (docs/lib/resourceCache.md)
+  WEAR_MAP.value ??= createWearTexture(undefined, undefined, (size, seed) => {
+    const job = wearJob(size, seed);
+    const cache = resourceCache();
+    return cache.bytes(job, () => cache.takeMade(job, Uint8Array) ?? (runPaintJob(job) as Uint8Array));
+  });
   return WEAR_MAP;
 }
 

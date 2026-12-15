@@ -22,6 +22,8 @@
 | `renderer:init`, `renderer:chain-import`, `renderer:create` | 장치·컨텍스트 준비와 후처리 체인 |
 | `content:create(id)` | 콘텐츠 `create` (메인 페이지는 `showHandheld`까지) |
 | `home:view-import`, `home:pbr-import`, `home:pbr-modules` | 게임기 보기·재질 모듈 내려받기와 TSL 모듈 준비 |
+| `home:resources` | 저장본 읽기와 워커 그림을 기다린 시간 ([resourceCache.md](resourceCache.md) "워커로 미리 그리기") |
+| `paint:worker <id>` | 워커가 그림 하나를 그려 돌려주기까지 |
 | `home:create-view` | 3D 방 장면을 짓는 동기 구간 (모델·재질 만들기) |
 | `home:compile` | 로딩 막 뒤에서 재질을 미리 컴파일(`warmUp`, 그리는 동안은 그리지 않음, 최대 90초만 기다림). 이 시간만큼 `home:draw-N`이 줄어야 효과가 있다 |
 | `cache:hit/miss <id>`, `cache:init` | 코드로 만드는 그림의 저장본 읽기·다시 그리기 ([resourceCache.md](resourceCache.md)) |
@@ -56,7 +58,18 @@ LCP는 로딩 화면의 `loading…` 글, `ready`는 막이 다 걷혀 3D 장면
 
 - **함정:** `loading…`(`style.css`의 `.home-boot-label`)에 opacity 0에서 시작하는 애니메이션을 걸지 않는다. Chrome은 그렇게 나타난 글을 세지 않다가 막을 걷느라 다시 그릴 때에야 세어, 글이 1초 안에 보였는데도 LCP가 7~11초로 나왔다. 제목·하늘·3D는 캔버스라 LCP 후보가 아니고, 제목의 페이드는 그대로 둔다.
 
-배포 사이트 `?profile` 한 번씩으로 본 `ready` 안쪽: 첫 방문 7.40초 = 모듈·렌더러 1.13 + `home:create-view` 2.43(그림 다시 그리기 약 1.5 포함) + `home:compile` 2.23 + 첫 그리기와 GPU 0.75 + 막 걷기 0.86. 재방문 4.73초 = 0.52 + 1.17 + 1.42 + 0.81 + 0.81.
+`ready`를 줄인 기록 (같은 PC·조건, 세 번씩, 2026-12-15. 그림을 워커로 + 아래 함정 고치기):
+
+| | `ready` 전 → 뒤 | `home:create-view` | `home:compile` |
+|---|---|---|---|
+| 첫 방문 | 7.14~7.47초 → 5.81~6.06초 | 2.34~2.45 → 1.01~1.07초 | 2.09~2.25 → 1.99~2.19초 |
+| 재방문 | 4.09~4.28초 → 3.73~4.01초 | 0.82~0.91 → 0.79~0.88초 | 1.16~1.18 → 0.99~1.04초 |
+
+- **함정: 미리 컴파일은 실제 장면 타깃을 걸고 한다.** 파이프라인은 타깃의 색 형식·깊이 형식·샘플 수마다 따로다. 타깃 없이 `compileAsync`를 부르면 화면용 파이프라인이 만들어지고, 첫 그리기가 장면용(`rgba16float`, 4샘플, `depth32float`)을 동기로 다시 만든다. `handheldView`의 `compile`이 `screenPasses.sceneTarget()`을 걸고, three.js가 나중에도 읽으므로 끝날 때까지 걸어 둔다 (파이프라인 95 → 65개).
+- **함정: 로컬 빌드는 4173 포트에서만 잰다.** R2가 그 밖의 포트(4174 등)를 CORS로 막아 모델·사진이 빠진 채 돌고, 재방문 LCP와 `ready`도 달라진다. 두 빌드는 같은 포트에 번갈아 띄워 견준다.
+- 시도했지만 넣지 않은 것은 [plans/progressiveLoad.md](../plans/progressiveLoad.md) "시도했지만 넣지 않은 것".
+
+고치기 전 배포 사이트 `?profile` 한 번씩으로 본 `ready` 안쪽: 첫 방문 7.40초 = 모듈·렌더러 1.13 + `home:create-view` 2.43(그림 다시 그리기 약 1.5 포함) + `home:compile` 2.23 + 첫 그리기와 GPU 0.75 + 막 걷기 0.86. 재방문 4.73초 = 0.52 + 1.17 + 1.42 + 0.81 + 0.81.
 
 ## 한계
 

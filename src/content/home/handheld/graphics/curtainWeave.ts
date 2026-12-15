@@ -1,6 +1,7 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
 import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
-import { smooth, textureOf, tileNoise } from './studentDesk';
+import { smooth, tileNoise } from '../deskPaint';
+import { textureOf } from './studentDesk';
 
 /**
  * 커튼 면 결 (2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게). 그림 한 장(uv 0 ~ 1, 커튼에서 약 20cm)에
