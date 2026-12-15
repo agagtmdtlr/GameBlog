@@ -7,6 +7,7 @@ import {
   LinearFilter,
   LinearSRGBColorSpace,
   Matrix4,
+  NearestFilter,
   Mesh,
   MeshBasicMaterial,
   OrthographicCamera,
@@ -16,7 +17,7 @@ import {
   Vector3,
   RenderTarget,
 } from 'three';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { homeNodeShaders, pbr } from './pbr';
@@ -100,8 +101,21 @@ export interface MonitorScreen {
   readonly average: Color;
 }
 
-/** 화면에 띄울 미리 보기 (그림, 영상, 직접 그리는 캔버스). 없으면 빈 화면. 캔버스는 픽셀 그림이라 키울 때 번지지 않게 그린다 */
-export type MonitorSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null;
+/**
+ * 직접 그리는 작은 4:3 픽셀 그림 (왼쪽 모니터의 로파이, `lofiLoop.ts`). 큰 화면 캔버스에 다시 그리지 않고 이 캔버스를 그대로
+ * 텍스처로 올려 CRT 셰이더가 가장 가까운 픽셀로 키워 읽는다. 화면 평균색도 그림을 읽지 않고 `average`로 받는다
+ * (2026-12-15 휴대폰 트레이스: 장마다 640×480 다시 그리기·업로드와 평균색 읽기가 한 번에 40~90ms였다, docs/lib/profiler/bottlenecks.md)
+ */
+export interface MonitorPixels {
+  readonly canvas: HTMLCanvasElement;
+  /** 지금 그림의 평균색 (선형 RGB) */
+  average(): readonly [number, number, number];
+}
+
+/** 화면에 띄울 미리 보기 (그림, 영상, 직접 그리는 캔버스·픽셀 그림). 없으면 빈 화면. 캔버스는 픽셀 그림이라 키울 때 번지지 않게 그린다 */
+export type MonitorSource = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | MonitorPixels | null;
+
+const isPixels = (source: MonitorSource): source is MonitorPixels => source !== null && 'average' in source && 'canvas' in source;
 
 export interface DeskMonitor {
   readonly group: Group;
@@ -119,7 +133,7 @@ export interface DeskMonitor {
   show(source: MonitorSource): void;
   /** 화면 오른쪽 아래 플레이 버튼을 그리고 누를 수 있게 한다 (오른쪽 주인공 모니터만, `../playButton.ts`). 미리 보기가 없으면 그리지 않는다 */
   setPlayButton(on: boolean): void;
-  /** 영상·캔버스 미리 보기의 새 장면을 읽어 다시 그린다 */
+  /** 영상·캔버스 미리 보기의 새 장면을 읽어 다시 그린다 (픽셀 그림은 텍스처만 다시 올린다) */
   frameChanged(): void;
   /** 화면 내용을 렌더 타깃에 다시 그린다. 메인 장면을 그리기 전에 부른다. 바꾸는 중이라 다음 프레임도 그려야 하면 true */
   render(renderer: WebGPURenderer, seconds: number): boolean;
@@ -295,11 +309,36 @@ function createScreen(): Screen {
       // 다른 출처 그림이라 읽을 수 없으면 그대로 둔다.
     }
   };
+  // 픽셀 그림 (`MonitorPixels`): 처음 띄울 때 그 캔버스를 읽는 CRT 재질을 따로 만들어 화면 메시에 바꿔 단다
+  let pixels: { texture: CanvasTexture; material: MeshBasicNodeMaterial } | null = null;
+  const paintPixels = (source: MonitorPixels) => {
+    if (pixels?.texture.image !== source.canvas) {
+      pixels?.texture.dispose();
+      pixels?.material.dispose();
+      const pixelTexture = new CanvasTexture(source.canvas);
+      pixelTexture.colorSpace = SRGBColorSpace;
+      // 예전 큰 캔버스에 번지지 않게 키워 그리던 것과 같은 그림: 가장 가까운 픽셀, 밉맵 없음
+      pixelTexture.magFilter = NearestFilter;
+      pixelTexture.minFilter = NearestFilter;
+      pixelTexture.generateMipmaps = false;
+      // 번지는 빛 탭 간격(`uSize`)은 화면 픽셀(640×480) 그대로 둔다
+      pixels = { texture: pixelTexture, material: homeNodeShaders().crt.createCrtNodeMaterial({ ...uniforms, uMap: { value: pixelTexture } }) };
+    }
+    pixels.texture.needsUpdate = true;
+    mesh.material = pixels.material;
+    const [r, g, b] = source.average();
+    average.setRGB(r, g, b, LinearSRGBColorSpace);
+  };
   const paint = () => {
+    const source = current;
+    if (isPixels(source)) {
+      paintPixels(source);
+      return;
+    }
+    mesh.material = material;
     if (!context) return;
     context.fillStyle = '#050607';
     context.fillRect(0, 0, width, height);
-    const source = current;
     if (source) {
       const sw = source instanceof HTMLVideoElement ? source.videoWidth : source instanceof HTMLImageElement ? source.naturalWidth || source.width : source.width;
       const sh = source instanceof HTMLVideoElement ? source.videoHeight : source instanceof HTMLImageElement ? source.naturalHeight || source.height : source.height;
@@ -316,16 +355,16 @@ function createScreen(): Screen {
     texture.needsUpdate = true;
     measure();
   };
-  paint();
-
   const uniforms = {
     uMap: { value: texture },
-    uSize: { value: [width, height] },
+    uSize: { value: [width, height] as [number, number] },
     uTime: { value: 0 },
     uSwitch: { value: 1 },
   };
   const material = homeNodeShaders().crt.createCrtNodeMaterial(uniforms);
-  scene.add(new Mesh(new PlaneGeometry(1, aspect), material));
+  const mesh = new Mesh(new PlaneGeometry(1, aspect), material);
+  scene.add(mesh);
+  paint();
   return {
     target,
     scene,
@@ -341,7 +380,7 @@ function createScreen(): Screen {
       playButton = on;
       paint();
     },
-    playButtonShown: () => playButton && current !== null,
+    playButtonShown: () => playButton && current !== null && !isPixels(current),
     setSwitch(t) {
       uniforms.uSwitch.value = t;
     },

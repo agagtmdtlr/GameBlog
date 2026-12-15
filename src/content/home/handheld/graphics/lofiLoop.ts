@@ -1,8 +1,10 @@
+import { averageLinearColor } from './screenLight';
+
 /**
  * 왼쪽 모니터의 로파이 반복 그림 (2026-12-13 사용자 요청: "lofi에 어울리는 gif를 반복 재생", docs/content/home/crtMonitor.md "로파이 반복 그림").
  * 남의 GIF 대신 직접 그린 픽셀 그림이다: 비 내리는 밤, 창밖 도시 불빛과 달, 창턱에서 자는 고양이와 김 나는 머그.
  * 리소스 없이 작은 캔버스(`LOFI.size`)에 GIF처럼 1초에 `fps`장, `frames`장마다 처음으로 돌아가게 그린다.
- * 왼쪽 모니터가 이 캔버스를 미리 보기처럼 받아 CRT 느낌을 얹는다 (`DeskMonitor.show`·`frameChanged`).
+ * 왼쪽 모니터가 이 캔버스를 픽셀 그림(`MonitorPixels`)으로 받아 텍스처로 올리고 CRT 셰이더가 키워 읽는다 (`DeskMonitor.show`·`frameChanged`).
  *
  * 모든 움직임은 장 번호만으로 정해지고 `frames`장 주기로 되풀이된다 (빗방울은 한 바퀴에 화면 높이의 정수 배만큼 떨어진다).
  *
@@ -424,6 +426,11 @@ export interface LofiLoop {
   press(down: boolean): void;
   /** 아직 그릴 것이 남았는지 (떨어지는 중이거나, 상한에 걸려 미룬 그림) */
   readonly busy: boolean;
+  /**
+   * 지금 장 배경의 평균색 (선형 RGB, 모니터 화면 빛의 색). 장마다 처음 한 번만 작은 배경 캔버스에서 재 둔다.
+   * 머그·포인터는 그림의 1%도 안 돼 넣지 않는다
+   */
+  average(): readonly [number, number, number];
 }
 
 export function createLofiLoop(): LofiLoop {
@@ -443,7 +450,8 @@ export function createLofiLoop(): LofiLoop {
       cached = document.createElement('canvas');
       cached.width = width;
       cached.height = height;
-      const cg = cached.getContext('2d');
+      // 평균색을 잴 때 읽으므로 CPU 쪽 캔버스로 둔다 (GPU 캔버스를 읽으면 그리기가 멈춘다)
+      const cg = cached.getContext('2d', { willReadFrequently: true });
       if (!cg) {
         drawLofiFrame(target, frame, play);
         return;
@@ -454,6 +462,13 @@ export function createLofiLoop(): LofiLoop {
     target.imageSmoothingEnabled = false;
     target.drawImage(cached, 0, 0);
     drawLofiPlay(target, f, play);
+  };
+  const averages: ([number, number, number] | null)[] = new Array<[number, number, number] | null>(LOFI.frames).fill(null);
+  const measure = (f: number): [number, number, number] => {
+    const cached = backgrounds[f];
+    const cg = cached?.getContext('2d', { willReadFrequently: true });
+    if (!cg) return [0, 0, 0];
+    return averageLinearColor(cg.getImageData(0, 0, width, height).data);
   };
   let shown = -1;
   let dirty = false;
@@ -483,6 +498,16 @@ export function createLofiLoop(): LofiLoop {
     },
     get busy() {
       return dirty || play.falling;
+    },
+    average() {
+      const f = Math.max(0, shown) % LOFI.frames;
+      let value = averages[f];
+      if (!value) {
+        value = measure(f);
+        // 배경을 아직 못 그렸으면(캔버스 없음) 다음에 다시 잰다
+        if (backgrounds[f]) averages[f] = value;
+      }
+      return value;
     },
   };
   if (g) drawFrame(g, 0);

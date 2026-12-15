@@ -141,7 +141,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   // 옆 모니터 화면: 로파이 반복 그림 (2026-12-13 사용자 요청, `lofiLoop.ts`). 위 공 모양 웹캠은 모양만 있는 소품이다
   // (렌즈에서 본 방을 띄우던 웹캠 화면은 로파이로 바꾼 뒤 쓰지 않아 2026-12-14 사용자 요청으로 지웠다).
   const lofi = sideMonitor ? createLofiLoop() : null;
-  if (lofi) sideMonitor?.show(lofi.canvas);
+  if (lofi) sideMonitor?.show(lofi);
   // 음악 기기: 스피커 한 쌍(`speakerLeft`·`speakerRight`)과 나무 라디오(`radio`, 2026-12-13 사용자 결정: 음악을 켜는 곳).
   // 어느 것을 눌러도 음악을 켜고 끄고, 스피커 음량 손잡이와 라디오 눈금판 불·바늘·손잡이가 함께 움직인다.
   const speakers = deskScene.deskObjects.flatMap((o) => (o.instance.kind === 'speaker' || o.instance.kind === 'radio' ? [o.instance.prop] : []));
