@@ -54,6 +54,13 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out, sources) => [blenderPath(), ['--background', '--factory-startup', sources['sausage-blend'], '--python-exit-code', '1', '--python', 'tools/blender/exportSausage.py', '--', '--out', out]],
   },
+  // 소시지가 앉는 게이밍 의자 (docs/content/sausage.md "의자 모델")
+  'sausage/chair': {
+    inputs: ['tools/blender/gamingChair.py'],
+    sources: [],
+    ext: 'glb',
+    command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/gamingChair.py', '--', '--out', out]],
+  },
   // Sponza 씬 모델: Khronos glTF Sponza 폴더 묶음(zip)의 그림을 줄여 GLB 하나로 (docs/content/sponza.md)
   'sponza/model': {
     inputs: ['tools/sponza/pack_sponza.py'],

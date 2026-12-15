@@ -8,7 +8,7 @@ import { createOutlineNodeMaterial, createToonNodeMaterial } from '../../../lib/
 import type { Vec3Input } from '../../../lib/shading/uniforms';
 import type { FrameView } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
-import { BONES, MORPHS, type BoneName, type SausageActor } from '../actor';
+import { BONES, MORPHS, SEAT_CONTACT, seatOrigin, type BoneName, type SausageActor } from '../actor';
 import { createCasingMaterial } from '../shaders/casing';
 import { SAUSAGE_TUNING, TUNED } from '../tuning';
 
@@ -19,8 +19,10 @@ const RIM_PROFILE = [[0.83, 0.053], [0.885, 0.0685]];
 const TABLE_Y = -0.05;
 /** 외곽선 껍데기를 뒤로 물리는 거리 (미터): 겨드랑이처럼 접힌 곳에서 잉크가 비치지 않을 만큼 */
 const INK_RECEDE = 0.012;
-/** 발바닥 외곽선이 접시에 묻히지 않게 띄우는 높이 */
-const FOOT_GAP = 0.011;
+/** 바퀴 외곽선이 접시에 묻히지 않게 의자를 띄우는 높이 */
+const FLOOR_GAP = 0.008;
+/** 얇은 끈과 박음질: 외곽선을 두르면 이중선이 된다 (`tools/blender/gamingChair.py`) */
+const CHAIR_TRIM = 'Chair_Trim_Mesh';
 
 /** 몸짓의 각을 뼈에 넣을 때 쓰는 기본 자세. `frame`은 뼈의 부모가 기본 자세에서 선 방향 */
 interface BoneRest {
@@ -31,7 +33,7 @@ interface BoneRest {
   unframe: Quaternion;
 }
 
-/** 소시지 캐릭터(리소스 `sausage/model`)와 접시를 그리는 층. 자세는 콘텐츠가 `sync`로 넘긴다 */
+/** 소시지 캐릭터(리소스 `sausage/model`)와 의자(`sausage/chair`), 접시를 그리는 층. 자세는 콘텐츠가 `sync`로 넘긴다 */
 export class SausageLayer implements RenderLayer {
   readonly object = new Group();
   readonly ready: Promise<void>;
@@ -39,7 +41,8 @@ export class SausageLayer implements RenderLayer {
   private readonly resolution = new Vector2(1, 1);
   private readonly inkWidth = { value: 1 };
   private readonly figure = new Group();
-  private readonly shadow: Mesh;
+  /** 의자에서 도는 부분 (받침은 가만히 있다) */
+  private swivel: Object3D | null = null;
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private readonly bones: BoneRest[] = [];
@@ -56,18 +59,24 @@ export class SausageLayer implements RenderLayer {
     this.outline = this.keep(
       createOutlineNodeMaterial({ thickness: this.inkWidth, resolution: this.resolution, ink: SAUSAGE_TUNING.uniform('look', 'ink'), recede: INK_RECEDE }),
     );
-    this.shadow = this.buildStage();
+    this.buildStage();
     this.object.add(this.figure);
-    this.ready = new GLTFLoader()
-      .loadAsync(assetUrl('sausage/model'))
-      .then((gltf) => this.adopt(gltf.scene))
+    const loader = new GLTFLoader();
+    this.ready = Promise.all([loader.loadAsync(assetUrl('sausage/model')), loader.loadAsync(assetUrl('sausage/chair'))])
+      .then(([model, chair]) => {
+        this.adopt(model.scene);
+        this.adoptChair(chair.scene);
+      })
       .catch((error: unknown) => onError(error));
   }
 
   /** 지금 자세와 표정을 뼈와 셰이프 키에 옮긴다 */
   sync(actor: SausageActor): void {
     const wide = 1 / Math.sqrt(actor.stretch);
-    this.figure.position.y = actor.lift + FOOT_GAP;
+    const [x, y, z] = seatOrigin(actor.yaw);
+    // 좌판에 닿은 자리를 붙박아 두고 늘어난다
+    this.figure.position.set(x, y + actor.lift + FLOOR_GAP + SEAT_CONTACT * (1 - actor.stretch), z);
+    if (this.swivel) this.swivel.rotation.y = actor.yaw;
     this.figure.rotation.y = actor.yaw;
     this.figure.scale.set(wide, actor.stretch, wide);
     for (const { bone, name, rest, frame, unframe } of this.bones) {
@@ -81,8 +90,6 @@ export class SausageLayer implements RenderLayer {
         if (at !== undefined) influences[at] = actor.morphs[MORPHS[i]];
       });
     }
-    // 높이 뛸수록 그림자가 작아진다
-    this.shadow.scale.setScalar(wide / (1 + actor.lift * 1.4));
   }
 
   update(view: FrameView): void {
@@ -110,12 +117,12 @@ export class SausageLayer implements RenderLayer {
     return this.keep(createToonNodeMaterial({ color, lightDir: this.sun, shadeLevels: [1, 1, 1], rim: 0 }));
   }
 
-  private shaded(color: Vec3Input): Material {
-    return this.keep(createToonNodeMaterial({ color, lightDir: this.sun, shadeEdges: [0.1, -0.5], shadeLevels: [1, 0.88, 0.82], rim: 0 }));
+  private shaded(color: Vec3Input, shadeLevels: [number, number, number] = [1, 0.88, 0.82]): Material {
+    return this.keep(createToonNodeMaterial({ color, lightDir: this.sun, shadeEdges: [0.1, -0.5], shadeLevels, rim: 0 }));
   }
 
-  /** 접시와 그림자. 캐릭터 그림자 메시를 돌려준다 */
-  private buildStage(): Mesh {
+  /** 접시와 의자 그림자 */
+  private buildStage(): void {
     const points = (profile: number[][]) => profile.map(([r, y]) => new Vector2(r, y)).reverse();
     const plate = new LatheGeometry(points(PLATE_PROFILE), 96);
     const rim = new LatheGeometry(points(RIM_PROFILE), 96);
@@ -128,10 +135,44 @@ export class SausageLayer implements RenderLayer {
     shadow.position.y = 0.002;
     const spot = new Group();
     spot.add(shadow);
-    spot.scale.set(0.36, 1, 0.27);
+    spot.scale.set(0.53, 1, 0.5);
     const ring = new Mesh(rim, this.flat(SAUSAGE_TUNING.uniform('stage', 'rim')));
     this.object.add(table, new Mesh(plate, this.shaded(SAUSAGE_TUNING.uniform('stage', 'plate'))), new Mesh(plate, this.outline), ring, spot);
-    return shadow;
+  }
+
+  /** 의자: 재질을 이름으로 툰 재질에 잇고, 얇은 부품이 아니면 외곽선 껍데기를 더한다 */
+  private adoptChair(scene: Object3D): void {
+    const meshes: Mesh[] = [];
+    scene.traverse((node) => {
+      if (node instanceof Mesh) meshes.push(node);
+    });
+    if (this.disposed) {
+      for (const mesh of meshes) mesh.geometry.dispose();
+      return;
+    }
+    const paints: Record<string, Material> = {
+      Chair_White: this.shaded(SAUSAGE_TUNING.uniform('chair', 'white')),
+      Chair_Black: this.shaded(SAUSAGE_TUNING.uniform('chair', 'black'), [1, 0.72, 0.64]),
+      Chair_Plastic: this.shaded(SAUSAGE_TUNING.uniform('chair', 'plastic'), [1, 0.74, 0.66]),
+      Chair_Steel: this.shaded(SAUSAGE_TUNING.uniform('chair', 'steel')),
+      Chair_Line: this.flat(SAUSAGE_TUNING.uniform('chair', 'stitch')),
+    };
+    const ink = this.keep(
+      createOutlineNodeMaterial({ thickness: this.inkWidth, resolution: this.resolution, ink: SAUSAGE_TUNING.uniform('chair', 'ink'), recede: INK_RECEDE }),
+    );
+    const trim = scene.getObjectByName(CHAIR_TRIM);
+    for (const mesh of meshes) {
+      const source = mesh.material as Material;
+      const paint = paints[source.name];
+      if (!paint) throw new Error(`의자 모델에 모르는 재질이 있습니다: ${source.name} (sausageLayer.ts)`);
+      source.dispose();
+      this.geometries.push(mesh.geometry);
+      mesh.material = paint;
+      if (mesh !== trim && mesh.parent !== trim) mesh.parent?.add(new Mesh(mesh.geometry, ink));
+    }
+    this.swivel = scene.getObjectByName('Chair_Swivel') ?? null;
+    scene.position.y = FLOOR_GAP;
+    this.object.add(scene);
   }
 
   /** glTF 재질을 이름으로 툰 재질에 잇고 외곽선 껍데기를 더한다 */

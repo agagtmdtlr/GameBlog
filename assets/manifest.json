@@ -88,8 +88,8 @@
       "kind": "texture"
     },
     "preview/sausage": {
-      "file": "9655129260e6676c0d0a266b8e3e657997b071975c17ea282485500f22960fa2.jpg",
-      "bytes": 29888,
+      "file": "b786759a0d6e5881830b24568a6018f0a07f6742afe363ef7cd90c0e2ac70af2.jpg",
+      "bytes": 35591,
       "kind": "texture"
     },
     "preview/spheres": {
@@ -101,6 +101,11 @@
       "file": "d09998591fd2f2964c81e1c4d35305711b2791513fcde03ac33f5a51127d71be.jpg",
       "bytes": 67039,
       "kind": "texture"
+    },
+    "sausage/chair": {
+      "file": "eaad5ef7390a6fa0ed7f55a4a89616b3e3086f1fbee8b0370cb98ca464764fba.glb",
+      "bytes": 747232,
+      "kind": "model"
     },
     "sausage/model": {
       "file": "5220eb817102ff253f3cbed6940a2eb304d48bcb2ec00d0b09e4f208cf1a0518.glb",
