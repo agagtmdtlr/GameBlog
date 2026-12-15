@@ -130,6 +130,7 @@ function createTraceButton(parent: HTMLElement, version: BuildVersion | null): v
       savedAt: at.toISOString(),
       userAgent: navigator.userAgent,
       screen: `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}`,
+      query: window.location.search || '(없음)',
       ...loadTrace.info,
     });
     // 로딩·초기화 단계, 힙 곡선, 내려받은 자원 (docs/lib/loadTrace.md)
