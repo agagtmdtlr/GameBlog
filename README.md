@@ -4,25 +4,51 @@
 
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-three.js(WebGL2)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
+three.js(WebGPU)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
 
 **배포 주소:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - PC 브라우저 전용입니다. 입력은 키보드와 마우스를 받고, 휴대폰·태블릿(터치)은 지원하지 않습니다.
 - 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
-- WebGL2를 지원하는 브라우저가 필요합니다.
+- WebGPU나 WebGL2를 지원하는 브라우저가 필요합니다. WebGPU가 없으면 three.js가 같은 셰이더를 WebGL2로 그립니다.
 
 ## 기술 구성
 
 | 항목 | 내용 |
 |---|---|
-| 렌더링 | [three.js](https://threejs.org/) (WebGL2), 직접 작성한 GLSL 셰이더 |
+| 렌더링 | [three.js](https://threejs.org/)의 `WebGPURenderer` (WebGPU, 없으면 WebGL2 대체), 셰이더는 TSL(`three/tsl`) 노드로 직접 작성 |
+| 물리 | 강체 물리 엔진 [Rapier](https://rapier.rs/) (`@dimforge/rapier3d`, WASM). 쓰는 콘텐츠만 내려받습니다 |
 | 언어와 도구 | TypeScript, Vite, Vitest |
 | 리소스 | Cloudflare R2 (아래 "리소스: Cloudflare R2" 참고) |
 | 배포 | `main`에 반영되면 GitHub Actions가 리소스 검사(`assets:check`), 테스트, 빌드를 거쳐 GitHub Pages에 올립니다 |
 
-런타임 의존성은 `three` 하나뿐입니다.
+런타임 의존성은 `three`와 `@dimforge/rapier3d` 둘입니다. Rapier는 `src/lib/rapier/`에서만 가져옵니다.
+
+### 그래픽스
+
+- **렌더러:** `three/webgpu`의 `WebGPURenderer` 하나를 실행 틀이 한 번 만들고, WebGPU가 없는 브라우저에서는 three.js가 같은 노드 재질을 WebGL2 백엔드로 그립니다 (따로 만든 대체 길은 없습니다). 픽셀 비율은 최대 2로 자릅니다. 콘솔에 `렌더러: WebGPU` 또는 `렌더러: WebGL2 대체`가 찍힙니다.
+- **셰이더:** 모두 TSL 노드 재질(`NodeMaterial` 계열)입니다. GLSL, `ShaderMaterial`, `#include`는 쓰지 않습니다 (`WebGPURenderer`는 `ShaderMaterial`을 그리지 못합니다).
+- **색과 톤 매핑:** 렌더러는 톤 매핑 없이 sRGB로만 냅니다. 빛을 선형으로 계산하는 공용 PBR이 셰이더 안에서 톤 매핑(ACES 근사식 또는 AgX)하고, 툰·외곽선은 sRGB로 계산한 값을 그대로 냅니다.
+- **그림자:** three.js 내장 그림자 대신 콘텐츠가 빛 쪽 깊이 그림을 직접 그리고 공용 PBR이 읽습니다.
+- **후처리:** 공용 스크린 패스 체인(`src/lib/shading/post/`)에서 모듈(SSAO, 피사계 심도, 빛줄기, 블룸, 렌즈 플레어, 렌즈 왜곡, 젖은 렌즈, 레트로 열화, 필름 룩, 제목 카드)을 골라 차례로 겁니다. 체인을 쓰면 메인 패스를 4× MSAA 렌더 타깃에 그리고, 내부 해상도(`renderScale`, 튜닝 값)로 작게 그린 뒤 화면 크기로 키울 수 있습니다.
+- **정적 묶음:** 움직이지 않는 메시는 재질별로 한 메시로 이어 그리기 호출을 줄입니다 (`src/lib/shading/batching/`).
+- **프로파일러:** 모든 화면 왼쪽 위에 FPS와 배포 버전명(예: `2026.12.15-34`)이 뜹니다. 주소에 `?profile`을 붙이면 CPU·GPU 시간, 메모리, 그리기 호출·정점 수, 콘텐츠가 나눈 구간별 시간과 구간을 끄고 켜는 단추가 더 뜹니다 (`src/lib/profiler/`).
+
+자세한 구조와 결정은 [docs/engine/rendering.md](docs/engine/rendering.md), [docs/lib/shading.md](docs/lib/shading.md), [docs/lib/screenPass.md](docs/lib/screenPass.md), [docs/lib/profiler.md](docs/lib/profiler.md)에 있습니다.
+
+**주소 옵션** (확인·비교용, 여러 개를 `&`로 이을 수 있습니다)
+
+| 옵션 | 하는 일 |
+|---|---|
+| `?content=<id>` | 그 콘텐츠를 바로 엽니다 |
+| `?profile` / `?profile=0` | 프로파일러 자세한 표시를 켜고 이 브라우저에 기억합니다 / 끕니다 |
+| `?retro=off` | 메인 페이지 후처리에서 레트로 모듈(`retro`, `filmLook`)을 뺍니다 |
+| `?post=off` | 메인 페이지 후처리를 제목 카드만 남기고 뺍니다 (내부 해상도와 MSAA는 그대로) |
+| `?batch=off` | 메인 페이지 정적 묶음을 끕니다 |
+| `?progressive=off` | 메인 페이지 소품을 나눠 보이지 않고 한 번에 컴파일합니다 |
+| `?cache=off` / `clear` / `on` | 메인 페이지 리소스 캐시(IndexedDB)를 쓰지 않음 / 지우고 다시 씀 / 개발 서버에서도 켬 (기본은 배포본만 켬) |
+| `?uber=1` | 표면 무늬 코드를 모든 불투명 PBR에 넣어 셰이더 종류를 줄입니다 (기본 꺼짐) |
 
 ## 콘텐츠 구조
 
@@ -44,21 +70,21 @@ flowchart LR
 - **필요할 때만 불러오기:** 등록부는 연 콘텐츠의 코드만 불러옵니다. 메인 페이지도 실행 틀에서 도는 진입 콘텐츠(`home`)이고 씬 코드는 받지 않습니다. 로딩 노이즈는 실행 틀을 받기 전에 먼저 뜹니다.
 - **엔진은 콘텐츠를 모릅니다:** 콘텐츠의 `create(ctx)`가 `ctx.graphics`로 셰이더 층과 후처리를 등록하고, 엔진은 루프를 돌며 콘텐츠가 넘긴 카메라·빛으로 그릴 뿐입니다.
 - **폴더끼리 독립:** 콘텐츠끼리 서로 가져다 쓰지 않습니다. 엔진은 콘텐츠를 가져오지 않고, 메인 페이지도 콘텐츠 하나로 쳐서 다른 콘텐츠를 가져오지 않습니다. 여러 곳이 함께 쓸 것은 `lib/`에 모듈로 두고, `lib/`은 엔진(약속 타입 말고)·콘텐츠·메인 페이지를 가져오지 않습니다. `src/layers.test.ts`가 이 규칙을 검사합니다.
-- **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, 그리고 `graphics/` 폴더와 `*Graphics.ts` 파일에서만 씁니다.
+- **브라우저 없이 테스트:** 월드와 오브젝트 상태는 GPU나 DOM에 기대지 않습니다. three.js는 `runtime/render/`, `runtime/app.ts`, `lib/shading/`, 그리고 `graphics/`·`shaders/` 폴더와 `*Graphics.ts` 파일에서만 씁니다.
 
 | 폴더 | 담는 것 |
 |---|---|
 | `src/content/home/` | 메인 페이지(진입 콘텐츠 `home`)와 콘텐츠 목록(`contents.json`) |
 | `src/runtime/` | 실행 틀: 고리·시계·놀이 상태, 렌더러, 원시 입력. 콘텐츠가 고르는 모듈: 걷기·나는 조작(`controls/`), 시작·멈춤 화면(`ui/playScreen.ts`) |
-| `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록, GLSL |
-| `src/lib/` | 여러 콘텐츠가 골라 쓰는 모듈: 나는 카메라(`camera/`), 캐릭터 몸·걸음(`character/`), 텔레비전 모양(`tv/`), 수학(`math/`), 충돌(`physics/`), 공용 셰이더 엔진·후처리(`shading/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
+| `src/content/<씬>/` | 씬 하나: 월드와 규칙, 오브젝트, 그래픽 등록(`graphics/`), TSL 셰이더(`shaders/`) |
+| `src/lib/` | 여러 콘텐츠가 골라 쓰는 모듈: 나는 카메라(`camera/`), 캐릭터 몸·걸음(`character/`), 텔레비전 모양(`tv/`), 수학(`math/`), 충돌(`physics/`), Rapier 물리(`rapier/`), 공용 셰이더 엔진·후처리(`shading/`), 프로파일러(`profiler/`), 플레이 기록 저장(`save/`), 리소스 주소(`assets/`), 튜닝 값(`tuning/`) 등 |
 | `src/editor/` | 개발 전용 셰이더 편집기 (`npm run edit`, 배포본에 없음) |
 | `src/layout/` | 개발 전용 편집기의 추상화 보기 (단색·외곽선 화면, 배포본에 없음) |
 | `docs/` | 기능별 규칙과 구조 분석 |
 
 **씬 더하기:** `src/content/<씬>/index.ts`에 `ContentDefinition`을 만들고, `src/content/index.ts`의 `CONTENT_LOADERS`에 더한 뒤, `src/content/home/contents.json`에 콘텐츠 항목(`"open": { "content": "<id>" }`)과 미리 보기 그림을 넣습니다. 전체 절차는 [docs/engine/architecture.md](docs/engine/architecture.md)와 [docs/content/home.md](docs/content/home.md)에 있습니다.
 
-**셰이더 더하기:** 콘텐츠마다 새로 만들지 말고 공용 셰이더 엔진의 스타일(`createToonMaterial`, `createOutlineMaterial`, `createPbrMaterial`)과 GLSL 조각(`#include <shading/color>` 등)을 먼저 씁니다. 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules.md](docs/rules.md), 구조와 새 스타일 추가 절차는 [docs/lib/shading.md](docs/lib/shading.md)에 있습니다.
+**셰이더 더하기:** 콘텐츠마다 새로 만들지 말고 공용 셰이더 엔진(`src/lib/shading/node.ts`)의 노드 재질(`createToonNodeMaterial`, `createOutlineNodeMaterial`, `createPbrNodeMaterial`)과 TSL 함수(`srgbToLinear`, `toonShade`, `pbrDirect` 등)를 먼저 씁니다. 콘텐츠만의 셰이더는 `src/content/<씬>/shaders/`에 TSL로 쓰고, 공용에 없는 스타일만 `src/lib/shading/styles/`에 더합니다. 규칙은 [docs/rules.md](docs/rules.md), 구조와 새 스타일 추가 절차는 [docs/lib/shading.md](docs/lib/shading.md)에 있습니다.
 
 ## 리소스: Cloudflare R2
 
