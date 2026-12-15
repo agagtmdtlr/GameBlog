@@ -12,3 +12,19 @@ r2-keys-path.local
 .env
 .env.*
 !.env.example
+
+# 로그·트레이스·계측 출력·임시 파일 (소스가 아니다). logs/landing/*.jsonl은 랜딩 기록(M25)이라 대상이 아니다.
+*.log
+npm-debug.log*
+*.cpuprofile
+*.heapsnapshot
+*.heapprofile
+*.trace
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+Thumbs.db
+coverage/
