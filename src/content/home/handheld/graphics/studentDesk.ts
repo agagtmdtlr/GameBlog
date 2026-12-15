@@ -88,8 +88,13 @@ export function tileNoise(seed: number, px: number, py: number) {
     const fy = y - y0;
     const sx = fx * fx * (3 - 2 * fx);
     const sy = fy * fy * (3 - 2 * fy);
-    const a = hash(x0, y0) + (hash(x0 + 1, y0) - hash(x0, y0)) * sx;
-    const b = hash(x0, y0 + 1) + (hash(x0 + 1, y0 + 1) - hash(x0, y0 + 1)) * sx;
+    // 모서리 네 값을 한 번씩만 구한다 (한 장에 백만 번 부르므로 같은 값을 다시 구하지 않는다)
+    const h00 = hash(x0, y0);
+    const h10 = hash(x0 + 1, y0);
+    const h01 = hash(x0, y0 + 1);
+    const h11 = hash(x0 + 1, y0 + 1);
+    const a = h00 + (h10 - h00) * sx;
+    const b = h01 + (h11 - h01) * sx;
     return a + (b - a) * sy;
   };
 }
