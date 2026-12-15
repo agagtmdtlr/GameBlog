@@ -109,9 +109,9 @@
 열 때마다 로파이 표지 같은 노을 화면으로 페이지 전체를 덮는다 (`bootCover.ts`의 `BootCover`, 2026-12-13 사용자 요청: 메인 페이지 테마에 맞춤). 2026-12-06~12-13에는 신호 없는 TV 노이즈였다.
 
 - **모습:** 창밖과 같은 노을 하늘(`drawSunsetSky`, 반 해상도로 그려 키움)에 움직이는 필름 알갱이와 가장자리 그늘. 장면 제목 카드와 같은 자리(`bootTitleBox`: 4:3 틀 안, 튜닝 `titleCard`의 `width`·`top`·`offsetX`)·같은 그림(`drawTitleCard`)으로 블로그 제목. 아래 지붕 그늘에 가는 크림색 진행 줄과 손글씨 `loading…`. 색과 크기는 `style.css`의 `.home-boot*`.
-- **글꼴:** 로딩 화면이 제목 글꼴을 먼저 부르고 장면 제목이 같은 것을 쓴다 (`loadTitleCardFonts`가 한 번만 받는다). 글꼴이 오기 전에는 제목과 글을 숨겨 대체 글꼴이 번쩍이지 않게 한다.
+- **글꼴:** 로딩 화면이 제목 글꼴을 먼저 부르고 장면 제목이 같은 것을 쓴다 (`loadTitleCardFonts`가 한 번만 받는다). 글꼴이 오기 전에는 제목과 글을 숨겨 대체 글꼴이 번쩍이지 않게 한다. `loading…`에는 페이드를 걸지 않는다 ([LCP](../lib/loadTrace.md)).
 - **진행:** 3D 0.45, 지금 그림 0.35, 제목 글꼴 0.1(늦으면 3초 뒤 채움), 최소 시간(1.2초) 0.1 몫(`bootTarget`). 다 차면 0.95초 동안 진행 줄, 하늘, 제목 순으로 빠지며(`revealOpacity`) 장면이 드러난다. 제목은 밑의 장면 제목과 같은 자리라 그대로 남는 것처럼 보인다. 움직임 줄이기면 바로 걷고 알갱이도 멈춘다. 끝날 때까지 입력을 받지 않는다.
-- 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다. 그래서 `bootCover.ts`와 가져오는 것(`sunsetSky.ts`, `titleCardStyle.ts`, `lib/titleCard`, 제목 카드 `params.ts`)은 three.js를 쓰지 않는다. 첫 화면 번들에 들어간다.
+- 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다. 그래서 `bootCover.ts`와 가져오는 것(`sunsetSky.ts`, `titleCardStyle.ts`, `lib/titleCard`, 제목 카드 `params.ts`)은 three.js를 쓰지 않는다 (첫 화면 번들).
 - **돌아올 때:** 콘텐츠에서 돌아오면 로딩 대신 짧은 노이즈 전환(`StaticVeil`, `staticScreen.ts`, 2026-12-08 사용자 결정)이 0.95초 동안 알갱이째 걷힌다.
 - **함정:** 장면 제목은 뒤 장면 밝기를 조금 따른다(튜닝 `sceneLight`). 그래서 걷힐 때 로딩 화면 제목과 색이 살짝 다를 수 있다. 제목 자리 튜닝을 바꾸면 로딩 화면은 저장된 `tuning.json` 값을 따른다.
 - **함정:** 로딩 화면이 가린 동안 3D는 첫 장면 한 장만 그리고 멈춘다(`setPaused`). GPU 없는 브라우저(랜딩 스크린샷의 swiftshader)는 가려진 장면을 계속 그리면 프레임이 넘어가지 않아 덮개가 남는다.
