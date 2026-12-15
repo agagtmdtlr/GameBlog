@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RATIOS, clipToRect, guideLines, planPose, stripCells } from './frames';
 
-describe('배치 앱 비율 틀', () => {
+describe('추상화 보기 비율 틀', () => {
   it('세 비율을 같은 높이로 나란히, 가운데에 놓는다', () => {
     const cells = stripCells(1000, 200, RATIOS.map((r) => r.aspect), 10, 18);
     const h = 200 - 18 - 20;

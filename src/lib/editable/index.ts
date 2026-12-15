@@ -44,7 +44,7 @@ export interface EditableObject {
   /** 재질 슬롯 (단계 4): 값이 있는 튜닝(페이지·키, 값 종류 `material`)과 패널에 보일 이름. 콘텐츠가 값 바뀜을 받아 재질을 바꾼다 */
   readonly materials?: readonly EditableMaterial[];
   /**
-   * 카메라 개체면 (배치 앱의 메인 카메라): 판 위 기준 자리 대신 3D로 옮기고(축 셋·화면 평면) 돌리고(좌우·숙이기) 시야각을 바꾼다.
+   * 카메라 개체면 (추상화 보기의 메인 카메라): 판 위 기준 자리 대신 3D로 옮기고(축 셋·화면 평면) 돌리고(좌우·숙이기) 시야각을 바꾼다.
    * `placement`와 함께 두지 않는다
    */
   readonly rig?: EditableRig;
@@ -85,6 +85,11 @@ export const placementSpace = (placement: EditablePlacement): PlacementSpace =>
 export interface EditScene {
   /** 콘텐츠 id (튜닝과 같은 `?content=` 값, 메인 페이지는 `home`) */
   readonly content: string;
+  /**
+   * 콘텐츠 화면을 덮는 다른 그림인지 (편집기의 추상화 보기, docs/tools/abstractView.md). 올라가 있는 동안 편집기는 이것을 쓰고,
+   * 콘텐츠가 올린 장면은 그대로 남아 이것을 내리면 돌아온다
+   */
+  readonly cover?: boolean;
   /** 고르기를 받고 표시를 겹쳐 그릴 캔버스. 지금 안 보이면 `null` */
   canvas(): HTMLCanvasElement | null;
   /** 지난 프레임을 그린 카메라의 투영 × 뷰 행렬 (열 우선 16개, three.js `elements`). 없으면 `null` */
@@ -121,6 +126,8 @@ export interface EditCamera {
 }
 
 const scenes = new Map<string, EditScene>();
+/** 콘텐츠 화면을 덮은 장면 (`cover`). 있으면 이것이 먼저다 */
+const covers = new Map<string, EditScene>();
 const listeners = new Set<() => void>();
 const changed = () => {
   for (const listener of listeners) listener();
@@ -128,16 +135,20 @@ const changed = () => {
 
 /** 편집 장면을 올린다. 같은 콘텐츠면 바꾼다. 내리는 함수를 돌려준다 (그사이 다른 장면으로 바뀌었으면 아무것도 안 한다). */
 export function defineEditScene(scene: EditScene): () => void {
-  scenes.set(scene.content, scene);
+  const map = scene.cover ? covers : scenes;
+  map.set(scene.content, scene);
   changed();
   return () => {
-    if (scenes.get(scene.content) !== scene) return;
-    scenes.delete(scene.content);
+    if (map.get(scene.content) !== scene) return;
+    map.delete(scene.content);
     changed();
   };
 }
 
-export const findEditScene = (content: string): EditScene | undefined => scenes.get(content);
+export const findEditScene = (content: string): EditScene | undefined => covers.get(content) ?? scenes.get(content);
+
+/** 다른 그림이 콘텐츠 화면을 덮었는지 (편집기의 추상화 보기). 콘텐츠는 그동안 그리지 않는다 */
+export const isContentCovered = (content: string): boolean => covers.has(content);
 
 /** 등록부가 바뀌면 부른다. 끊는 함수를 돌려준다. */
 export function onEditScenesChanged(listener: () => void): () => void {

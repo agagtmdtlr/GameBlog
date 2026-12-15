@@ -27,7 +27,7 @@ const ASPECT = 4 / 3;
 const BODY_BOX = { min: [-0.5, -0.36, -0.75] as Vec3, max: [0.5, 0.5, 0.35] as Vec3 };
 const MARKER_RADIUS = 0.2;
 
-/** 배치 앱 장면의 카메라 개체 (docs/tools/layoutApp.md "카메라 개체"). 배치 앱 작업 화면에만 그린다 */
+/** 추상화 보기 장면의 카메라 개체 (docs/tools/abstractView.md "카메라 개체"). 추상화 보기 작업 화면에만 그린다 */
 export interface CameraRig {
   /** 장면에 넣을 뿌리 (월드 좌표) */
   readonly root: Group;

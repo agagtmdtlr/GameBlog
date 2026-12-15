@@ -20,7 +20,7 @@ import { screenToSlide, slideToScreen } from './deskMouse';
 import { HOME_TUNING, TUNED } from '../tuning';
 import { scaledSize } from '../../../../lib/shading/post';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
-import { defineEditScene, type CameraPose } from '../../../../lib/editable';
+import { defineEditScene, isContentCovered, onEditScenesChanged, type CameraPose } from '../../../../lib/editable';
 import { StaticBatcher, batchRequested } from '../../../../lib/shading/batching/staticBatcher';
 import { loadTrace, profiler } from '../../../../lib/profiler';
 import { createTitleMask } from './titleMask';
@@ -126,7 +126,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const camera = new PerspectiveCamera(MAIN_CAMERA.fovY, 1, 0.1, FAR);
   let disposed = false;
 
-  // 책상 장면 (게임기·학생 책상·소품·시계, `deskScene.ts`). 배치 앱도 같은 장면을 만든다.
+  // 책상 장면 (게임기·학생 책상·소품·시계, `deskScene.ts`). 추상화 보기도 같은 장면을 만든다.
   const deskScene = createDeskScene(options);
   const { root: table, model, floorZ, clock, focusOutline, screenCenter } = deskScene;
   scene.add(table);
@@ -236,8 +236,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   let lastTime = 0;
   const focusOffset = new Vector3();
   const viewDirection = new Vector3();
-  /** 틀이 숨었으면(크기 0) 그리지 않는다. 다시 보이면 `resize`가 다시 그린다 */
-  const hidden = () => !container.clientWidth || !container.clientHeight;
+  /** 틀이 숨었거나(크기 0) 편집기의 추상화 보기가 덮었으면 그리지 않는다. 다시 보이면 `resize`·`stopCovering`이 다시 그린다 */
+  const hidden = () => !container.clientWidth || !container.clientHeight || isContentCovered('home');
   /**
    * `home:draw-N`은 명령을 보낸 JS 시간뿐이다 (WebGPU는 GPU가 뒤에서 도니 컴파일·그리기 끝이 안 들어간다). 보낸 일이 끝날 때까지를 `home:gpu-N`으로 따로 적는다.
    * 겹치는 단계라 트레이스에서 별도 줄로 나온다. `onSubmittedWorkDone`이 없으면(WebGL2 대체) 적지 않는다.
@@ -507,6 +507,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
           up: () => deskNormal.toArray(),
         },
       });
+  const stopCovering = onEditScenesChanged(() => invalidate());
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
   // 소품 자리가 바뀌면 `followTuning`이 옮기고(종류의 `place`), 잡지가 움직이면 무더기도 다시 떨어뜨려 쌓는다.
   const stopFollowing = deskScene.follow();
@@ -982,6 +983,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       stopFollowing();
       stopTuning();
       stopToneMapping();
+      stopCovering();
       stopEditing();
       picker.dispose();
       batcher.dispose();

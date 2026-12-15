@@ -10,6 +10,8 @@ export interface EditorUrlState {
   mode?: 'objects';
   /** 고른 오브젝트 id (`&object=`) */
   object?: string;
+  /** 그리는 방식 (`&view=graphics|abstract`, docs/tools/abstractView.md). 없으면 마지막에 쓴 것 */
+  view?: 'graphics' | 'abstract';
 }
 
 /** 주소의 검색 문자열에서 편집기 상태를 읽는다. `&edit`는 값이 없어도 켜짐이다. */
@@ -20,6 +22,8 @@ export function readEditorState(search: string): EditorUrlState {
   if (params.get('mode') === 'objects') state.mode = 'objects';
   const object = params.get('object');
   if (object) state.object = object;
+  const view = params.get('view');
+  if (view === 'graphics' || view === 'abstract') state.view = view;
   return state;
 }
 
@@ -35,6 +39,9 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
   else params.delete('mode');
   if (state.open && state.object) params.set('object', state.object);
   else params.delete('object');
+  // 실제 화면(`graphics`)이 기본이라 추상화일 때만 적는다
+  if (state.open && state.view === 'abstract') params.set('view', 'abstract');
+  else params.delete('view');
   // `edit=`보다 `edit`가 읽기 좋다.
   url.search = params.toString().replace(/(^|&)edit=(&|$)/, '$1edit$2');
   return url.toString();
@@ -42,13 +49,6 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
 
 /** 주소에서 콘텐츠 id: `?content=` (옛 `?scene=`도 읽는다, `lib/contentFrame`) */
 export { contentIdOf } from '../lib/contentFrame';
-
-/**
- * 셰이더 편집기 ↔ 배치 앱 전환 주소 (docs/tools/editor.md "편의 기능"). 두 화면은 같은 개발 서버에 있어 주소만 바꾼다.
- * 상대 주소라 `base: './'`인 어느 자리에서도 맞는다.
- */
-export const layoutAppHref = (contentId: string): string => `layout.html?content=${encodeURIComponent(contentId)}`;
-export const editorHref = (contentId: string): string => (contentId === 'home' ? './?edit' : `./?content=${encodeURIComponent(contentId)}&edit`);
 
 /** 페이지 넘기기. 끝에서 처음으로 돈다. 목록이 비면 null */
 export function stepPage(ids: readonly string[], current: string | null, step: number): string | null {

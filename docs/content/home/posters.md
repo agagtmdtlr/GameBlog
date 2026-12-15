@@ -7,7 +7,7 @@
 
 ## 고칠 곳
 
-- **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 배치 앱에서 벽 면을 따라 옮긴다. 놓이는 곳은 뒤 벽 `wall`(`wallSpace`)과 창 벽 `windowWall`(`windowWallSpace`)이고 둘 다 `deskLayout.ts`에 있다. 벽 범위 안(`ROOM`)에 있는지는 `handheld.test.ts`가 본다.
+- **자리:** 배치 파일 `handheld/layout.json`의 `objects`. 편집기에서 벽 면을 따라 옮긴다. 놓이는 곳은 뒤 벽 `wall`(`wallSpace`)과 창 벽 `windowWall`(`windowWallSpace`)이고 둘 다 `deskLayout.ts`에 있다. 벽 범위 안(`ROOM`)에 있는지는 `handheld.test.ts`가 본다.
 - **그림:** 모두 캔버스로 그린다. 리소스가 없다.
 
 ## 영화 포스터

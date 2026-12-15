@@ -233,7 +233,7 @@ export function createDeskGlass(): Group {
   const ice = new Mesh(iceGeometry(), iceMaterial);
   ice.name = 'glass-ice';
   ice.renderOrder = 0.5;
-  // 배치 앱에서는 유리가 단색으로 덮어 보이지 않으니 숨긴다 (`objects.ts`)
+  // 추상화 보기에서는 유리가 단색으로 덮어 보이지 않으니 숨긴다 (`objects.ts`)
   ice.userData.layoutHidden = true;
   // 컵 축을 따라 아주 느리게 오르내리고 돈다 (머그 김·선풍기처럼 그리기 직전에 시각으로 자세를 정한다)
   const still = reduceMotion();
@@ -265,6 +265,7 @@ export function createDeskGlass(): Group {
     new MeshBasicMaterial({ map: shadowTexture, transparent: true, opacity: GLASS.contactShadow, depthWrite: false, toneMapped: false }),
   );
   shadow.position.z = 0.002;
+  shadow.userData.layoutHidden = true;
   group.add(shadow);
   return group;
 }

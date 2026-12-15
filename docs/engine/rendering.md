@@ -16,7 +16,7 @@
 | 층 (`ContentInstance.render`) | 씬 넷 | `Renderer.render`가 배경 → 층 → 후처리 → 덧그리는 층 차례로 그린다. 자동 지우기를 끈다 |
 | 직접 (`ContentInstance.draw`) | 메인 페이지 | 콘텐츠가 `graphics.webgpu`(같은 `WebGPURenderer`)로 제 장면을 그린다. three.js 기본값(자동 지우기)이고, 후처리 체인도 직접 쓴다 ([content/home.md](../content/home.md)) |
 
-배치 앱(`layout/`)은 제 `WebGPURenderer` 둘(작업 화면·비율 띠)을 만든다.
+추상화 보기(`layout/`)는 제 `WebGPURenderer` 둘(작업 화면·비율 띠)을 만든다.
 
 ## 구조·파일
 

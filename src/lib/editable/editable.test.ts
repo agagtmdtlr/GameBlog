@@ -8,6 +8,7 @@ import {
   dragPlacement,
   readPlacement,
   findEditScene,
+  isContentCovered,
   placementFrameIn,
   placementSpace,
   spaceHit,
@@ -188,6 +189,26 @@ describe('고르기 계산', () => {
 
 describe('편집 장면 등록부', () => {
   const scene = (content: string): EditScene => ({ content, canvas: () => null, viewProjection: () => null, pick: () => [], objects: () => [] });
+
+  it('덮는 장면(추상화 보기)이 있는 동안 그것을 쓰고, 내리면 콘텐츠 장면이 돌아온다', () => {
+    const scene = (cover?: boolean): EditScene => ({ content: 'cover-test', cover, canvas: () => null, viewProjection: () => null, pick: () => [], objects: () => [] });
+    const own = scene();
+    const cover = scene(true);
+    const stopOwn = defineEditScene(own);
+    const stopCover = defineEditScene(cover);
+    expect(findEditScene('cover-test')).toBe(cover);
+    expect(isContentCovered('cover-test')).toBe(true);
+    // 덮은 동안 콘텐츠가 장면을 다시 올려도 덮은 것이 먼저다
+    const next = scene();
+    const stopNext = defineEditScene(next);
+    stopOwn();
+    expect(findEditScene('cover-test')).toBe(cover);
+    stopCover();
+    expect(findEditScene('cover-test')).toBe(next);
+    expect(isContentCovered('cover-test')).toBe(false);
+    stopNext();
+    expect(findEditScene('cover-test')).toBeUndefined();
+  });
 
   it('올리고 찾고 내리며, 바뀌면 알린다', () => {
     const listener = vi.fn();

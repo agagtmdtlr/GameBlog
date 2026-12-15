@@ -4,7 +4,6 @@ import {
   editableObjects,
   followTuning,
   layoutPage,
-  placedInLayoutApp,
   planeSpace,
   readLayout,
   sphereSpace,
@@ -131,22 +130,12 @@ describe('배치 파일 쓰기', () => {
   });
 });
 
-describe('배치 앱에 올라간 콘텐츠', () => {
-  it('메인 페이지만 앱에서 배치하고, 행성·색칠 놀이는 실제 화면 편집기에서 배치한다 (결정 L8)', () => {
-    expect(placedInLayoutApp('home')).toBe(true);
-    expect(placedInLayoutApp('planet')).toBe(false);
-    expect(placedInLayoutApp('coloring')).toBe(false);
-    expect(placedInLayoutApp(null)).toBe(false);
-  });
-});
-
 describe('튜닝 배치 페이지', () => {
   const layout = readLayout(DATA, registry);
   const page = layoutPage({ file: 'src/content/t/layout.json', layout, ...registry, label: '배치', help: '도움말' });
 
   it('오브젝트마다 놓이는 곳 꼴의 transform 값이고 저장은 배치 파일에 한다', () => {
     expect(page.kind).toBe('objects');
-    expect(page.placement).toBe(true);
     expect(page.params.cup).toEqual({ type: 'transform', space: 'plane', default: [0.5, -0.25, 0, 1, 0], extent: 2, axes: ['x', 'y', 'turn'], label: '물건', help: '도움말' });
     expect(page.params.flag).toMatchObject({ label: '깃발', space: 'sphere', axes: ['x', 'y', 'turn'], default: [30, 40, 0, 1, 0] });
     expect(page.params.pin).toMatchObject({ label: 'pin', help: '도움말' });
