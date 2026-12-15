@@ -11,7 +11,7 @@ type V3 = Node<'vec3'>;
 const surfaceHash = Fn(([p0]: [V3]) => {
   const p = fract(p0.mul(0.3183099).add(vec3(0.71, 0.113, 0.419))).mul(17).toVar();
   return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
-});
+}).setLayout({ name: 'surfaceHash', type: 'float', inputs: [{ name: 'p0', type: 'vec3' }] });
 
 /** 값 노이즈 0~1 */
 const surfaceNoise = Fn(([x]: [V3]) => {
@@ -22,7 +22,7 @@ const surfaceNoise = Fn(([x]: [V3]) => {
   const lower = mix(mix(h(0, 0, 0), h(1, 0, 0), f.x), mix(h(0, 1, 0), h(1, 1, 0), f.x), f.y);
   const upper = mix(mix(h(0, 0, 1), h(1, 0, 1), f.x), mix(h(0, 1, 1), h(1, 1, 1), f.x), f.y);
   return mix(lower, upper, f.z);
-});
+}).setLayout({ name: 'surfaceNoise', type: 'float', inputs: [{ name: 'x', type: 'vec3' }] });
 
 /** 네 겹 노이즈 0~1 */
 const surfaceFbm = Fn(([p0]: [V3]) => {
@@ -35,13 +35,13 @@ const surfaceFbm = Fn(([p0]: [V3]) => {
     amplitude *= 0.5;
   }
   return value.div(0.9375);
-});
+}).setLayout({ name: 'surfaceFbm', type: 'float', inputs: [{ name: 'p0', type: 'vec3' }] });
 
 /** 법선이 가장 크게 향하는 축에 맞춘 평면 좌표 (타일·천 무늬용) */
 const surfacePlane = Fn(([p, n]: [V3, V3]) => {
   const a = abs(n);
   return select(a.y.greaterThanEqual(a.x).and(a.y.greaterThanEqual(a.z)), p.xz, select(a.x.greaterThanEqual(a.z), p.zy, p.xy));
-});
+}).setLayout({ name: 'surfacePlane', type: 'vec2', inputs: [{ name: 'p', type: 'vec3' }, { name: 'n', type: 'vec3' }] });
 
 /**
  * 자리(미터)로 만든 표면 무늬 (GLSL `surfacePattern`). `kind`는 정수 노드(0 매끈한 칠 … 14 매끈한 플라스틱, 해당 없으면 아무것도 안 바뀐다).
