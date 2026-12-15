@@ -46,7 +46,7 @@
       "id": "diary",
       "kind": "diary",
       "space": "desk",
-      "transform": [-5.3, -4.14, 0, 1]
+      "transform": [-5.2668, -4.092, 0, 1]
     },
     {
       "id": "pencil",
@@ -76,7 +76,7 @@
       "id": "glass",
       "kind": "glass",
       "space": "desk",
-      "transform": [6.82, -2.72, 0.3, 2]
+      "transform": [7.1666, -3.914, 0.3, 2]
     },
     {
       "id": "deskMat",
@@ -124,13 +124,13 @@
       "id": "mug",
       "kind": "mug",
       "space": "desk",
-      "transform": [1.1, -3.7, 0.5, 1]
+      "transform": [0.1448, -3.7769, 0.5, 1]
     },
     {
       "id": "phone",
       "kind": "phone",
       "space": "desk",
-      "transform": [2.75, -3.92, 1.3, 1]
+      "transform": [2.5632, -3.7868, 0.7496, 1]
     },
     {
       "id": "powerStrip",
@@ -142,7 +142,7 @@
       "id": "gamepad",
       "kind": "gamepad",
       "space": "desk",
-      "transform": [-2.9, -3.92, 0.06, 1]
+      "transform": [-3.035, -3.9546, 0.2536, 1]
     },
     {
       "id": "chair",
@@ -208,13 +208,13 @@
       "id": "businessCard",
       "kind": "businessCard",
       "space": "desk",
-      "transform": [6.7947, -3.6788, 0.2, 1]
+      "transform": [1.4754, -4.3045, 0.2, 1]
     },
     {
       "id": "stickyPads",
       "kind": "stickyPads",
       "space": "desk",
-      "transform": [5.7, -4, 0.15, 1]
+      "transform": [5.7499, -4.3334, 0.15, 1]
     },
     {
       "id": "robot",
