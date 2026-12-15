@@ -27,28 +27,34 @@ There are two runtime dependencies, `three` and `@dimforge/rapier3d`. Rapier is 
 
 ### Graphics
 
-- **Renderer:** the runtime creates a single `WebGPURenderer` from `three/webgpu` once. In browsers without WebGPU, three.js draws the same node materials with its WebGL2 backend (there is no separate fallback path). The pixel ratio is capped at 2. The console prints `렌더러: WebGPU` or `렌더러: WebGL2 대체` (WebGL2 fallback).
-- **Shaders:** all are TSL node materials (the `NodeMaterial` family). There is no GLSL, `ShaderMaterial` or `#include` (`WebGPURenderer` can't draw `ShaderMaterial`).
-- **Color and tone mapping:** the renderer outputs sRGB with no tone mapping. The shared PBR material, which computes light in linear space, tone maps inside its shader (an ACES approximation or AgX); toon and outline output values computed in sRGB as they are.
-- **Shadows:** instead of three.js's built-in shadows, content draws its own light-space depth map and the shared PBR material reads it.
-- **Post-processing:** a shared screen pass chain (`src/lib/shading/post/`) applies modules picked in order (SSAO, depth of field, light shafts, bloom, lens flare, lens distortion, wet lens, retro degradation, film look, title card). With a chain, the main pass renders into a 4× MSAA render target, and can render smaller at an internal resolution (`renderScale`, a tuning value) and then upscale to the screen.
-- **Static batching:** meshes that don't move are merged into one mesh per material to cut draw calls (`src/lib/shading/batching/`).
-- **Profiler:** every page shows FPS and the deployed version name (e.g. `2026.12.15-34`) at the top left. Adding `?profile` to the address also shows CPU and GPU time, memory, draw calls and vertex counts, per-section times that content splits out, and buttons to switch sections off and on (`src/lib/profiler/`).
+```mermaid
+flowchart LR
+    R["WebGPURenderer<br/>WebGPU, else WebGL2"] --> layers
+    subgraph layers["Content layers: TSL node materials (no GLSL)"]
+        direction TB
+        toon["Toon · outline<br/>computed in sRGB"]
+        shadow["Light-space depth<br/>(shadows)"] --> pbr["PBR<br/>linear → ACES · AgX"]
+    end
+    batch["Static batching<br/>one mesh per material"] -.-> layers
+    layers --> main["Main target<br/>4× MSAA · internal resolution"]
+    main --> post["Post chain<br/>SSAO · DoF · light shafts · bloom · lens<br/>retro · film look · title card"]
+    post --> out["Screen<br/>sRGB · pixel ratio ≤ 2"]
+    layers -.->|no post| out
+    prof["?profile<br/>CPU · GPU · memory · sections"] -.-> out
+```
 
-Structure and decisions are in [docs/engine/rendering.md](docs/engine/rendering.md), [docs/lib/shading.md](docs/lib/shading.md), [docs/lib/screenPass.md](docs/lib/screenPass.md) and [docs/lib/profiler.md](docs/lib/profiler.md) (in Korean).
+More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/shading.md) · [screenPass](docs/lib/screenPass.md) · [profiler](docs/lib/profiler.md)
 
-**Address options** (for checking and comparing; join several with `&`)
-
-| Option | What it does |
+| Address option | What it does |
 |---|---|
-| `?content=<id>` | Opens that content directly |
-| `?profile` / `?profile=0` | Turns the profiler's detailed view on and remembers it in this browser / turns it off |
-| `?retro=off` | Removes the retro modules (`retro`, `filmLook`) from the main page's post-processing |
-| `?post=off` | Removes the main page's post-processing except the title card (internal resolution and MSAA stay) |
-| `?batch=off` | Turns off static batching on the main page |
-| `?progressive=off` | Compiles all of the main page's props at once instead of revealing them in stages |
-| `?cache=off` / `clear` / `on` | Main page resource cache (IndexedDB): don't use it / clear and refill it / turn it on in the dev server too (by default only the deployed build uses it) |
-| `?uber=1` | Puts the surface pattern code in every opaque PBR material to reduce shader variants (off by default) |
+| `?content=<id>` | Open content directly |
+| `?profile` / `=0` | Profiler on / off |
+| `?retro=off` | Drop main page retro post |
+| `?post=off` | Drop main page post (title card only) |
+| `?batch=off` | Static batching off |
+| `?progressive=off` | Compile all props at once |
+| `?cache=off` / `clear` / `on` | Resource cache off / clear / on in dev server |
+| `?uber=1` | Uber PBR shader on |
 
 ## Content structure
 
