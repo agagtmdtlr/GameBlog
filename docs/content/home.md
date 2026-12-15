@@ -110,6 +110,7 @@
 
 - **모습:** 창밖과 같은 노을 하늘(`drawSunsetSky`, 반 해상도로 그려 키움)에 움직이는 필름 알갱이와 가장자리 그늘. 장면 제목 카드와 같은 자리(`bootTitleBox`: 4:3 틀 안, 튜닝 `titleCard`의 `width`·`top`·`offsetX`)·같은 그림(`drawTitleCard`)으로 블로그 제목. 아래 지붕 그늘에 가는 크림색 진행 줄과 손글씨 `loading…`. 색과 크기는 `style.css`의 `.home-boot*`.
 - **글꼴:** 로딩 화면이 제목 글꼴을 먼저 부르고 장면 제목이 같은 것을 쓴다 (`loadTitleCardFonts`가 한 번만 받는다). 글꼴이 오기 전에는 제목과 글을 숨겨 대체 글꼴이 번쩍이지 않게 한다.
+- **나타나기와 LCP (2026-12-15):** 글꼴이 오면 제목은 0.6초 동안 서서히, `loading…`은 바로 나타난다. `loading…`이 이 페이지의 LCP 요소다(제목·하늘·3D는 캔버스라 LCP 후보가 아니다). 여기에 opacity 0에서 시작하는 애니메이션을 걸면 Chrome이 처음 나타난 때를 세지 않고 막이 걷힐 때에야 세어 LCP가 첫 방문 7~11초로 나온다. 이 LCP는 로딩 화면이 보인 때일 뿐이고 3D 장면이 보이는 때는 `ready`로 본다 ([lib/loadTrace.md](../lib/loadTrace.md) "LCP와 ready").
 - **진행:** 3D 0.45, 지금 그림 0.35, 제목 글꼴 0.1(늦으면 3초 뒤 채움), 최소 시간(1.2초) 0.1 몫(`bootTarget`). 다 차면 0.95초 동안 진행 줄, 하늘, 제목 순으로 빠지며(`revealOpacity`) 장면이 드러난다. 제목은 밑의 장면 제목과 같은 자리라 그대로 남는 것처럼 보인다. 움직임 줄이기면 바로 걷고 알갱이도 멈춘다. 끝날 때까지 입력을 받지 않는다.
 - 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다. 그래서 `bootCover.ts`와 가져오는 것(`sunsetSky.ts`, `titleCardStyle.ts`, `lib/titleCard`, 제목 카드 `params.ts`)은 three.js를 쓰지 않는다. 첫 화면 번들에 들어간다.
 - **돌아올 때:** 콘텐츠에서 돌아오면 로딩 대신 짧은 노이즈 전환(`StaticVeil`, `staticScreen.ts`, 2026-12-08 사용자 결정)이 0.95초 동안 알갱이째 걷힌다.

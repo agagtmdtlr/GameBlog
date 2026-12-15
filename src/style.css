@@ -388,8 +388,9 @@ kbd {
   visibility: hidden;
 }
 
-/* 글꼴이 오면 살며시 나타난다. backwards라 끝난 뒤에는 걷힐 때의 opacity를 막지 않는다 */
-.home-boot.is-ready :is(.home-boot-title, .home-boot-label) {
+/* 글꼴이 오면 제목이 살며시 나타난다. backwards라 끝난 뒤에는 걷힐 때의 opacity를 막지 않는다.
+   loading… 글에는 걸지 않는다: opacity 0에서 시작한 글을 Chrome이 LCP로 세지 않다가 막이 걷힐 때에야 세어 LCP가 몇 초 늦게 나온다 */
+.home-boot.is-ready .home-boot-title {
   animation: home-boot-in 0.6s ease-out backwards;
 }
 
@@ -399,7 +400,7 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .home-boot-grain,
-  .home-boot.is-ready :is(.home-boot-title, .home-boot-label) {
+  .home-boot.is-ready .home-boot-title {
     animation: none;
   }
 }
