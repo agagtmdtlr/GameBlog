@@ -14,6 +14,7 @@ import {
   PlaneGeometry,
   Scene,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   RenderTarget,
 } from 'three';
@@ -38,8 +39,9 @@ import { wear } from './wear';
  * (메시 `crt_case` 케이스·받침·버튼, `crt_screen` 볼록한 화면 유리).
  *
  * 화면(`crt_screen`)은 렌더 타깃(`screen.target`)을 그대로 입힌다. 모델의 UV는 보이는 화면 네 모서리에 0~1로 깔려 있고
- * 곡면을 따라 고르게 퍼진다. glTF는 v가 위에서 아래로 가므로 불러올 때 `v → 1 - v`로 뒤집어 렌더 타깃(아래가 v = 0)과 맞춘다.
+ * 곡면을 따라 고르게 퍼진다. glTF는 v가 위에서 아래로 가고, WebGPU 렌더 타깃도 읽을 때 v = 0이 위 행이라 uv를 뒤집지 않는다.
  * 그래서 `screen.scene`을 `screen.camera`로 그리면 화면 위아래·좌우가 그대로 모니터에 나온다.
+ * 누른 자리는 메시 uv(v 아래로)를 `screenUv`가 v 위로 바꿔 넘긴다 (플레이 버튼·로파이 포인터가 쓰는 방향).
  *
  * 모델은 미터 단위, glTF y 위·앞이 +z다. 월드 1 = 9cm로 키우고 눕힌 책상 판(z 위)에 세운다. 원점은 받침 바닥 가운데.
  * 세운 뒤 그룹 좌표는 Blender 좌표와 같다 (x 오른쪽, −y 앞, z 위) — 아래 `SHAPE`의 값이 그 좌표다.
@@ -129,6 +131,8 @@ export interface DeskMonitor {
   readonly screenCenter: Vector3;
   /** 누른 곳이 화면이나 버튼이면 그 동작 */
   controlAt(hit: Intersection): HandheldControl | null;
+  /** 누른 곳이 화면이면 화면 자리(u 왼쪽 → 오른쪽, v 아래 → 위, 0~1)를 `out`에 적고 true */
+  screenUv(hit: Intersection, out: Vector2): boolean;
   /** 화면에 띄울 미리 보기를 바꾼다. 바꿀 때 잠깐 화면이 번쩍인다 */
   show(source: MonitorSource): void;
   /** 화면 오른쪽 아래 플레이 버튼을 그리고 누를 수 있게 한다 (오른쪽 주인공 모니터만, `../playButton.ts`). 미리 보기가 없으면 그리지 않는다 */
@@ -211,6 +215,13 @@ export function createDeskMonitor(): DeskMonitor {
 
   const toGroup = new Matrix4();
   const local = new Vector3();
+  const at = new Vector2();
+  const screenUv = (hit: Intersection, out: Vector2): boolean => {
+    if (hit.object !== screenMesh || !hit.uv) return false;
+    // 메시 uv는 glTF 그대로 v가 아래로 간다 (WebGPU로 옮기며 불러올 때 뒤집지 않게 됐다). 누르기는 v 위로 잰다
+    out.set(hit.uv.x, 1 - hit.uv.y);
+    return true;
+  };
   let dirty = true;
   let switchStart = -1;
   return {
@@ -220,8 +231,9 @@ export function createDeskMonitor(): DeskMonitor {
     pickables,
     outline: SHAPE.outline.flat().map((v) => v * MONITOR.scale),
     screenCenter: new Vector3(...SHAPE.screenCenter).multiplyScalar(MONITOR.scale),
+    screenUv,
     controlAt(hit) {
-      if (hit.object === screenMesh) return screen.playButtonShown() && hit.uv && playButtonAt(hit.uv.x, hit.uv.y) ? 'play' : 'screen';
+      if (hit.object === screenMesh) return screen.playButtonShown() && screenUv(hit, at) && playButtonAt(at.x, at.y) ? 'play' : 'screen';
       group.updateWorldMatrix(true, false);
       local.copy(hit.point).applyMatrix4(toGroup.copy(group.matrixWorld).invert()).divideScalar(MONITOR.scale);
       if (local.y > -0.02) return null;
