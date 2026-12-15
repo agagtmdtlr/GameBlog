@@ -1,11 +1,16 @@
 /**
  * 불투명 PBR 우버 셰이더 켜짐 여부 (docs/lib/shading.md "노드 빌드 공유", docs/plans/progressiveLoad.md 결정 P7).
- * 켜지면 기능 유무(표면 무늬 코드)를 값으로 켜고 끄는 한 셰이더로 모아 재질 구조 가짓수를 줄인다. 같은 빌드로 폰에서
- * 견주려고 주소 `?uber=0`으로 끌 수 있다 (끄면 옛 구조: 무늬가 있는 재질만 무늬 코드를 갖는다).
+ * 켜면 표면 무늬 코드를 모든 재질에 넣어 구조 가짓수를 줄인다 (35 → 20종). 기본은 꺼짐이다: 폰 트레이스 한 쌍에서 이득이 확인되지 않았고
+ * (`home:compile` 켬 6.5초, 끔 4.9초, 표본 하나라 유의하지 않음) 셰이더가 커지는 위험이 있어 옛 동작을 기본으로 둔다. 비교하려고 주소 `?uber=1`로 켤 수 있다.
  */
 let enabled: boolean | null = null;
 
 export function pbrUber(): boolean {
-  enabled ??= typeof location === 'undefined' || new URLSearchParams(location.search).get('uber') !== '0';
+  enabled ??= typeof location !== 'undefined' && new URLSearchParams(location.search).get('uber') === '1';
   return enabled;
+}
+
+/** 테스트용: 켜짐 여부를 정한다 */
+export function setPbrUber(value: boolean | null): void {
+  enabled = value;
 }
