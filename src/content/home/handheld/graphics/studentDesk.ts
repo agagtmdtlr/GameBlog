@@ -16,6 +16,8 @@ import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
 import { cachedGeometry } from '../../../../lib/resourceCache/graphics/geometry';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
+import { type Speckle } from '../deskPaint';
+import { LAMINATE_SIZES, laminateJob, runPaintJob, speckleJob, type PaintJob } from '../paintJobs';
 import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
@@ -47,8 +49,6 @@ export const DESK = {
   pedestal: { width: 4.0, drawers: [1.6, 2.6, 3.7] },
   /** 라미네이트 결 그림 한 장이 덮는 길이 */
   tile: 5,
-  /** 결 그림 크기 (px) */
-  pixels: 1024,
   /**
    * 창 틈새 빛을 책상에서 더 밝게 받는 배율 (2026-11-30 사용자 요청, 짙은 호두나무 판 때 정한 꾀).
    * 밝은 라미네이트라 호두나무(5)보다 낮춘다. 벽·바닥·몸통은 `bodyBoost`.
@@ -74,117 +74,28 @@ export const DESK_EDGES = {
 
 // ---- 표면 그림 ----
 
-/** 되풀이해도 이음매가 없는 값 노이즈 (격자 주기 가로 `px`, 세로 `py`. 그림 한 장에 넣는 배율과 같게 준다) */
-export function tileNoise(seed: number, px: number, py: number) {
-  const hash = (x: number, y: number) => {
-    const ix = ((x % px) + px) % px;
-    const iy = ((y % py) + py) % py;
-    let h = (ix * 374761393 + iy * 668265263 + seed * 144665) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-  };
-  return (x: number, y: number) => {
-    const x0 = Math.floor(x);
-    const y0 = Math.floor(y);
-    const fx = x - x0;
-    const fy = y - y0;
-    const sx = fx * fx * (3 - 2 * fx);
-    const sy = fy * fy * (3 - 2 * fy);
-    // 모서리 네 값을 한 번씩만 구한다 (한 장에 백만 번 부르므로 같은 값을 다시 구하지 않는다)
-    const h00 = hash(x0, y0);
-    const h10 = hash(x0 + 1, y0);
-    const h01 = hash(x0, y0 + 1);
-    const h11 = hash(x0 + 1, y0 + 1);
-    const a = h00 + (h10 - h00) * sx;
-    const b = h01 + (h11 - h01) * sx;
-    return a + (b - a) * sy;
-  };
-}
-
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-export const smooth = (e0: number, e1: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
-};
-
-export type Rgb = readonly [number, number, number];
-
-export function paintCanvas(size: number, pixel: (u: number, v: number) => Rgb): HTMLCanvasElement {
+/** 불투명 RGBA 픽셀을 캔버스에 올린다 */
+function pixelCanvas(size: number, pixels: Uint8ClampedArray<ArrayBuffer>): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
-  const image = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const [r, g, b] = pixel(x / size, y / size);
-      const i = (y * size + x) * 4;
-      image.data[i] = r;
-      image.data[i + 1] = g;
-      image.data[i + 2] = b;
-      image.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
+  canvas.getContext('2d')?.putImageData(new ImageData(pixels, size, size), 0, 0);
   return canvas;
 }
 
 /**
- * 참나무 무늬를 인쇄한 라미네이트 (결 방향 x). 널 여섯 장 폭의 판결에 늦재 띠와 옅은 물관 점을 그린다.
- * 인쇄 무늬라 널 사이 홈은 거의 없고 결이 고르다.
+ * 표면 그림 한 장. 픽셀 루프라 느려 재방문 때는 저장본을, 첫 방문 때는 워커가 미리 그린 픽셀을 쓰고
+ * 둘 다 없으면 여기서 그린다 (docs/lib/resourceCache.md). 받은 캔버스에 덧그리지 않는다 (저장본에 들어간다).
  */
-export function drawLaminate(size: number = DESK.pixels): HTMLCanvasElement {
-  // 픽셀 루프라 느리다: 재방문 때는 저장본을 쓴다 (docs/lib/resourceCache.md)
-  return resourceCache().canvas({ id: `home/laminate-${size}`, key: resourceKey(size) }, size, () => paintLaminate(size));
+function paint(job: PaintJob): HTMLCanvasElement {
+  const cache = resourceCache();
+  return cache.canvas(job, job.size, () => pixelCanvas(job.size, cache.takeMade(job, Uint8ClampedArray) ?? (runPaintJob(job) as Uint8ClampedArray<ArrayBuffer>)));
 }
 
-function paintLaminate(size: number): HTMLCanvasElement {
-  const boards = 6;
-  const light: Rgb = [218, 180, 132];
-  const dark: Rgb = [178, 132, 86];
-  const warp = tileNoise(25, 3, 4 * boards);
-  const figure = tileNoise(37, 2, 3 * boards);
-  const pores = tileNoise(51, 40, 260 * boards);
-  const streak = tileNoise(55, 6, 160 * boards);
-  const sway = tileNoise(67, 3, boards);
-  return paintCanvas(size, (u, v) => {
-    const board = Math.floor(v * boards);
-    const across = v * boards - board;
-    const tone = board % 2 ? 0.95 : 1.02;
-    const center = board % 2 ? -0.7 : 1.6;
-    const rings = board % 2 ? 19 : 22;
-    const bend = 0.25 * (0.12 * Math.sin(2 * Math.PI * (u + board * 0.37)) + 0.22 * (sway(u * 3, board) - 0.5));
-    const t = Math.abs(across - center + bend + 0.1 * (warp(u * 3, v * 4 * boards) - 0.5)) * rings + 0.9 * figure(u * 2, v * 3 * boards);
-    const ring = t - Math.floor(t);
-    const late = smooth(0.7, 0.93, ring) * (1 - smooth(0.96, 1, ring));
-    const pore = smooth(0.8, 0.9, pores(u * 40, v * 260 * boards));
-    const line = streak(u * 6, v * 160 * boards);
-    const k = Math.min(1, Math.max(0, 0.12 + 0.28 * late + 0.3 * (line - 0.5) + 0.075 * pore));
-    const seam = 0.05 * (1 - smooth(0, 0.008, Math.min(across, 1 - across)));
-    const shade = (c: number) => mix(light[c], dark[c], k) * tone * (1 - 0.75 * seam);
-    return [shade(0), shade(1), shade(2)];
-  });
-}
+/** 참나무 무늬 라미네이트 (`deskPaint.ts`의 `laminatePixels`) */
+export const drawLaminate = (size: number): HTMLCanvasElement => paint(laminateJob(size));
 
-/** 고운 점과 큰 얼룩이 섞인 단색 면 (벽지·장판). `stripes`는 세로 줄무늬 세기(벽지) */
-export function drawSpeckle(base: Rgb, mottle: number, speckle: number, seed: number, stripes = 0, size = 512): HTMLCanvasElement {
-  // 씨앗이 그림마다 달라 이름이 된다. 색·세기 같은 인자는 키에 든다
-  return resourceCache().canvas({ id: `home/speckle-${seed}-${size}`, key: resourceKey(base, mottle, speckle, seed, stripes, size) }, size, () => paintSpeckle(base, mottle, speckle, seed, stripes, size));
-}
-
-function paintSpeckle(base: Rgb, mottle: number, speckle: number, seed: number, stripes: number, size: number): HTMLCanvasElement {
-  const big = tileNoise(seed, 6, 6);
-  const mid = tileNoise(seed + 7, 24, 24);
-  const fine = tileNoise(seed + 13, 160, 160);
-  return paintCanvas(size, (u, v) => {
-    const m = (big(u * 6, v * 6) - 0.5) * mottle + (mid(u * 24, v * 24) - 0.5) * mottle * 0.5;
-    const f = fine(u * 160, v * 160);
-    const dot = smooth(0.78, 0.86, f) * speckle - smooth(0, 0.12, 0.14 - f) * speckle * 0.6;
-    const stripe = stripes * smooth(0.35, 0.5, Math.abs(((u * 16) % 1) - 0.5));
-    const k = 1 + m - dot - stripe;
-    return [Math.min(255, base[0] * k), Math.min(255, base[1] * k), Math.min(255, base[2] * k)];
-  });
-}
+/** 단색 면 (`deskPaint.ts`의 `SPECKLES`) */
+export const drawSpeckle = (speckle: Speckle): HTMLCanvasElement => paint(speckleJob(speckle));
 
 export function textureOf(canvas: HTMLCanvasElement): CanvasTexture {
   const texture = new CanvasTexture(canvas);
@@ -286,9 +197,6 @@ export const DESK_COLORS = {
   handle: 0x5a3520,
   /** 서랍장·옆판·가림판 */
   ivory: 0xe6dfcc,
-  /** 벽지 (아이보리 세로 줄무늬), 장판 (누런 갈색) */
-  wallpaper: [214, 206, 186] as Rgb,
-  floor: [150, 104, 58] as Rgb,
 } as const;
 
 // ---- 모양 ----
@@ -329,8 +237,8 @@ export interface StudentDesk {
 export function createStudentDesk(): StudentDesk {
   const { left, right, back, front } = DESK_EDGES;
   const { thickness: t, height, pedestal } = DESK;
-  const laminate = finish({ map: textureOf(drawLaminate()), roughness: 0.3, bump: 0.0002, boost: DESK.sunBoost, wear: 'laminate' });
-  const sideLaminate = finish({ map: textureOf(drawLaminate(512)), roughness: 0.3, boost: DESK.bodyBoost, fill: DESK.fillBoost, wear: 'laminate' });
+  const laminate = finish({ map: textureOf(drawLaminate(LAMINATE_SIZES.top)), roughness: 0.3, bump: 0.0002, boost: DESK.sunBoost, wear: 'laminate' });
+  const sideLaminate = finish({ map: textureOf(drawLaminate(LAMINATE_SIZES.side)), roughness: 0.3, boost: DESK.bodyBoost, fill: DESK.fillBoost, wear: 'laminate' });
   const pvc = finish({ color: DESK_COLORS.pvc, roughness: 0.32, surface: SURFACE_KINDS.glossyPlastic, boost: DESK.sunBoost, fill: DESK.fillBoost });
   const ivory = finish({ color: DESK_COLORS.ivory, roughness: 0.4, surface: SURFACE_KINDS.plastic, boost: DESK.bodyBoost, fill: DESK.fillBoost, wear: 'painted' });
   const knob = finish({ color: DESK_COLORS.handle, roughness: 0.25, surface: SURFACE_KINDS.glossyPlastic, boost: DESK.bodyBoost, fill: DESK.fillBoost });

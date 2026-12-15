@@ -14,7 +14,8 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, textureOf, type Rgb } from './studentDesk';
+import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, textureOf } from './studentDesk';
+import { SPECKLES } from '../deskPaint';
 
 /**
  * 책상과 한 벌인 90년대 학생 회전의자 (2026-12-13 사용자 요청: 메인 페이지에 의자). 책상(`studentDesk.ts`)과 같은 아이보리 플라스틱 등판·좌판 받침,
@@ -31,8 +32,6 @@ export const CHAIR = {
   back: { bottom: 6.0, height: 3.4, width: 4.3, offset: 2.55, lean: 0.12 },
   /** 다섯 발 받침: 발 끝 반지름 (약 28cm), 바퀴 반지름 */
   base: { radius: 3.1, wheel: 0.3 },
-  /** 천 쿠션 바탕 (sRGB 0~255) */
-  fabric: [70, 96, 108] as Rgb,
   /** 짙은 플라스틱 받침·기둥 덮개, 가스 기둥 쇠 (sRGB) */
   dark: 0x2d2a28,
   steel: 0x9a9ca0,
@@ -41,7 +40,7 @@ export const CHAIR = {
    * 등판 두께 가운데 위로 반원을 그리며 넘어가 앞(쿠션 쪽)으로 `front`, 뒤(카메라 쪽)로 `back`만큼 늘어진다. x는 천의 좌우 끝,
    * `gap`은 등받이에서 떨어진 거리, `tile`은 골 무늬 그림 한 장의 월드 길이, `sleeve`는 오른쪽으로 늘어진 소매의 굵기.
    */
-  garment: { color: [184, 138, 58] as Rgb, x: [-1.85, 2.0] as const, front: 1.3, back: 2.1, gap: 0.12, tile: 1.6, sleeve: 0.3 },
+  garment: { x: [-1.85, 2.0] as const, front: 1.3, back: 2.1, gap: 0.12, tile: 1.6, sleeve: 0.3 },
 } as const;
 
 export interface DeskChair {
@@ -62,7 +61,7 @@ export function createDeskChair(): DeskChair {
   const lit = { boost: DESK.bodyBoost, fill: DESK.fillBoost };
   const ivory = finish({ color: DESK_COLORS.ivory, roughness: 0.4, surface: SURFACE_KINDS.plastic, wear: 'painted', ...lit });
   const pvc = finish({ color: DESK_COLORS.pvc, roughness: 0.32, surface: SURFACE_KINDS.glossyPlastic, ...lit });
-  const fabric = finish({ map: textureOf(drawSpeckle(CHAIR.fabric, 0.12, 0.25, 113)), roughness: 0.95, surface: SURFACE_KINDS.fabric, ...lit });
+  const fabric = finish({ map: textureOf(drawSpeckle(SPECKLES.chairFabric)), roughness: 0.95, surface: SURFACE_KINDS.fabric, ...lit });
   const dark = finish({ color: CHAIR.dark, roughness: 0.45, surface: SURFACE_KINDS.glossyPlastic, ...lit });
   const steel = finish({ color: CHAIR.steel, roughness: 0.3, wear: 'metal', ...lit });
 
@@ -129,7 +128,7 @@ export function createDeskChair(): DeskChair {
   rest.box([-bx, bx], [-0.35, 0], [0, back.height], ivory, 0.22);
   rest.box([-bx + 0.1, bx - 0.1], [-0.05, 0.5], [0.1, back.height - 0.1], fabric, 0.24);
   rest.box([-0.7, 0.7], [-0.4, -0.3], [back.height - 0.65, back.height - 0.4], dark, 0.05);
-  addGarment(rest.group, finish({ map: textureOf(drawSpeckle(CHAIR.garment.color, 0.1, 0.15, 211, 0.22, 256)), roughness: 0.97, surface: SURFACE_KINDS.fabric, side: DoubleSide, ...lit }), pvc);
+  addGarment(rest.group, finish({ map: textureOf(drawSpeckle(SPECKLES.garment)), roughness: 0.97, surface: SURFACE_KINDS.fabric, side: DoubleSide, ...lit }), pvc);
   rest.group.position.set(0, -back.offset, back.bottom);
   rest.group.rotation.x = back.lean;
   turning.add(rest.group);

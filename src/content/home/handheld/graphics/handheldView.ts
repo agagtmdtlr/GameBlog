@@ -881,6 +881,24 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
 
   const flashTimers = new Set<number>();
 
+  /** 미리 컴파일하는 동안 렌더러에 걸어 둘 타깃 (`undefined`면 컴파일 중이 아니다) */
+  let compileTarget: ReturnType<typeof screenPasses.sceneTarget> | undefined;
+  /**
+   * `object`의 재질을 실제로 그릴 타깃(멀티샘플·깊이 형식)에 맞춰 미리 컴파일한다. 타깃을 안 걸면 캔버스용 파이프라인이 만들어져
+   * 첫 그리기가 모두 다시 만든다 (2026-12-15에 고침). three.js는 사이사이 쉬면서 렌더러의 지금 타깃을 다시 읽으므로 끝날 때까지 걸어 둔다:
+   * 그 사이 그린 프레임은 `draw`가 끝에 되돌려 놓는다.
+   */
+  const compile = async (object: Object3D, targetScene: Scene | null = null): Promise<void> => {
+    compileTarget = screenPasses.sceneTarget(renderer);
+    renderer.setRenderTarget(compileTarget);
+    try {
+      await renderer.compileAsync(object, camera, targetScene);
+    } finally {
+      compileTarget = undefined;
+      renderer.setRenderTarget(null);
+    }
+  };
+
   return {
     async warmUp() {
       // 컴파일하는 동안 그리면 그리기가 같은 재질을 동기로 짓느라 미리 컴파일이 아무것도 못 한다 (2026-12-15 휴대폰 트레이스:
@@ -891,7 +909,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
         const timedOut = new Promise<'timeout'>((resolve) => {
           giveUp = setTimeout(() => resolve('timeout'), WARM_UP_LIMIT_MS);
         });
-        const result = await Promise.race([renderer.compileAsync(scene, camera).then(() => 'done' as const), timedOut]);
+        const result = await Promise.race([compile(scene).then(() => 'done' as const), timedOut]);
         // 포기했으면 트레이스 머리에 남긴다: 이후 `home:draw-N`에 컴파일이 섞여 들어간다
         if (result === 'timeout') loadTrace.setInfo('warmUp', `포기 (${WARM_UP_LIMIT_MS}ms)`);
       } catch (error) {
@@ -911,7 +929,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
           if (disposed) return;
           // `compileAsync`는 보이는 것만 훑고 그 훑기는 부르는 즉시 동기로 끝난다. 켰다가 바로 꺼서 그동안 그리기가 이 소품을 건드리지 않게 한다.
           group.visible = true;
-          const compiling = renderer.compileAsync(group, camera, scene);
+          const compiling = compile(group, scene);
           group.visible = false;
           try {
             await compiling;
@@ -933,12 +951,14 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     },
     draw(now) {
       if (!active || warming) return;
+      if (compileTarget !== undefined) renderer.setRenderTarget(null);
       // 첫 그리기는 파이프라인(셰이더) 컴파일이 몰려 오래 걸린다. 따로 재어 로딩 기록에 남긴다 (docs/lib/loadTrace.md)
       if (firstDraws < FIRST_DRAWS) {
         const n = ++firstDraws;
         loadTrace.time(`home:draw-${n}`, () => tick(now));
         trackGpuDone(n);
       } else tick(now);
+      if (compileTarget !== undefined) renderer.setRenderTarget(compileTarget);
     },
     setPaused(value) {
       paused = value;

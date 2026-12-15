@@ -1,4 +1,5 @@
 import { showBootCover } from './content/home/bootCover';
+import { startHomeResources } from './content/home/homeResources';
 import { HOME_CONTENT_ID, contentIdOf, isInContentFrame, modernizeContentUrl, routeHomeLinksToParent } from './lib/contentFrame';
 import { loadTrace, showFrameCounter } from './lib/profiler';
 import './style.css';
@@ -42,7 +43,10 @@ async function main(): Promise<void> {
     showBootCover(document.getElementById('home') as HTMLElement);
   }
   // 메인 페이지는 이어서 필요한 것(렌더러, 게임기 보기, 재질·셰이더)을 처음부터 함께 내려받는다. 차례로 기다리면 왕복이 쌓여 첫 화면이 늦다.
-  if (isHome) void prefetchHome();
+  if (isHome) {
+    startHomeResources();
+    void prefetchHome();
+  }
   const [{ loadContent }, { App }] = await loadTrace.time('boot:modules', () => Promise.all([import('./content'), import('./runtime/app')]));
   const definition = await loadTrace.time('boot:loadContent', () => loadContent(contentId));
   // 메인 페이지는 게임기 무대 안에 제 캔버스를 둔다 (`handheld-canvas`). 씬은 페이지 전체를 덮는 `#game`에 그린다.
