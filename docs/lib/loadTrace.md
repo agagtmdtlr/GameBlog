@@ -25,8 +25,18 @@
 | `home:create-view` | 3D 방 장면을 짓는 동기 구간 (모델·재질 만들기) |
 | `home:compile` | 로딩 막 뒤에서 재질을 미리 컴파일(`warmUp`, 그리는 동안은 그리지 않음, 최대 90초만 기다림). 이 시간만큼 `home:draw-N`이 줄어야 효과가 있다 |
 | `cache:hit/miss <id>`, `cache:init` | 코드로 만드는 그림의 저장본 읽기·다시 그리기 ([resourceCache.md](resourceCache.md)) |
-| `home:draw-1`~`3` | 처음 세 번 그리기. 파이프라인(셰이더) 컴파일이 몰리는 자리 |
+| `home:draw-1`~`3` | 처음 세 번 그리기: 명령을 보내는 JS 시간뿐이다 (WebGPU는 GPU가 뒤에서 돈다) |
+| `home:gpu-1`~`3` | 각 그리기를 보낸 뒤 GPU가 다 끝낼 때까지 (`queue.onSubmittedWorkDone`). `draw-N`과 겹쳐 다른 줄에 나온다. 클라우드에서 `draw-1`이 0.5초인데 `gpu-1`은 1.7초였다 |
 | `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 로딩 막이 걷힌 때 |
+
+## 노드 빌드 시간 (JS 변환 대 GPU 대기)
+
+`home:compile`은 JS(TSL → WGSL 변환, `NodeBuilder.build`)와 GPU 쪽 파이프라인 컴파일을 기다린 시간이 섞여 있다. 어느 쪽이 큰지 가르려고 `createWebGPURenderer`가 `renderer.debug.onNodeBuilderCreated`에 `nodeBuilderTracer`(`lib/profiler/nodeBuildTrace.ts`)를 건다.
+
+- 빌더마다 `build`·`buildAsync`를 감싸 단계(`setup`·`analyze`·`generate`·`other`)별 JS 시간을 `loadTrace.tally`로 더한다. `buildAsync`가 메인 스레드에 양보하는 동안(`compileAsync`가 쓴다)은 세지 않는다.
+- LOAD 줄: `node-build  N번 합 Xms`와 `node-build:setup|analyze|generate|other  합 Xms` (단계 합 = 전체). 트레이스: 머리 근처 `tally` 표시와, `node-build (JS)` 줄에 쉬지 않고 돈 구간마다 조각(최대 800개).
+- 읽는 법: `home:compile`의 길이에서 `node-build` 합을 빼면 대략 GPU·파이프라인 대기다 (컴파일 중 다른 JS가 끼면 조금 어긋난다). 트레이스에서는 `node-build (JS)` 조각 사이 빈틈이 GPU 대기다. 클라우드(SwiftShader) 한 쌍: 105번에 합 약 0.9~1.0초(setup 0.4~0.57, analyze 0.1~0.15, generate 0.3), `home:compile` 4.4~4.6초 중 메인 스레드는 거의 놀았다. 폰 값은 아직 없다.
+- 이 기록은 빌드 결과를 바꾸지 않는다 (값 읽기와 호출 감싸기뿐).
 
 ## 읽는 곳
 
@@ -36,8 +46,11 @@
 
 ## 한계
 
+- `MAX_STAGES`(200)를 넘는 단계는 조용히 버려진다. 지금은 약 50개다 (그림 캐시 `cache:*`가 반). 캐시 항목이 늘면 이 한도를 먼저 본다.
+- `?profile`의 LOAD 줄은 오래 걸린 단계 12개만 보인다. 작은 단계(`home:draw-2`·`home:gpu-2` 등)는 트레이스 파일에서 본다.
+- `@ready` 줄의 `net`은 `transferSize` 합이라 교차 출처 자원이 `Timing-Allow-Origin` 없이 오면 0으로 센다 (지금 메인 페이지는 같은 출처뿐).
 - 로딩 기록은 페이지 안 프레임 계측과 별개라 편집기·콘텐츠 틀(iframe) 안에서는 그 문서의 것을 본다.
-- 파이프라인 컴파일이 GPU 프로세스에서 비동기로 돌면 `home:draw-N`보다 뒤 프레임 정지로 나타난다. 그 정지는 프레임 줄의 `hitch`로 겹쳐 본다.
+- 파이프라인 컴파일이 GPU 프로세스에서 비동기로 돌면 `home:draw-N`에는 안 들어가고 `home:gpu-N`과 뒤 프레임 정지로 나타난다. 그 정지는 프레임 줄의 `hitch`로 겹쳐 본다.
 
 ## 알려진 병목 (2026-12-15 휴대폰 트레이스)
 

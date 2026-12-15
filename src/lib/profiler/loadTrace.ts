@@ -21,6 +21,13 @@ export interface LoadMark {
   readonly counters: Readonly<Record<string, number>>;
 }
 
+/** 이름별 합계 (`tally`): 짧은 일이 수백 번 일어나는 것을 단계 하나씩 적지 않고 횟수와 합으로 */
+export interface LoadTally {
+  readonly name: string;
+  readonly count: number;
+  readonly ms: number;
+}
+
 /** 힙 표본 (`sampleEveryMs`마다) */
 export interface HeapSample {
   readonly at: number;
@@ -49,6 +56,7 @@ export const READY_MARK = 'ready';
 export const MAX_SAMPLE_MS = 90_000;
 const MAX_STAGES = 200;
 const MAX_SAMPLES = 400;
+const MAX_SLICES = 800;
 
 const defaultResources = (): ResourceRecord[] => {
   if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return [];
@@ -70,6 +78,8 @@ export class LoadTrace {
   readonly stages: LoadStage[] = [];
   readonly marks: LoadMark[] = [];
   readonly samples: HeapSample[] = [];
+  private readonly tallies = new Map<string, { count: number; ms: number }>();
+  private readonly slices: { track: string; name: string; start: number; end: number }[] = [];
   /** 트레이스 파일 머리에 적을 값 (예: 렌더러 백엔드) */
   readonly info: Record<string, string> = {};
   private readonly now: () => number;
@@ -142,6 +152,30 @@ export class LoadTrace {
     }
     end();
     return result;
+  }
+
+  /**
+   * 짧은 일의 시간을 이름별로 더한다 (노드 빌드처럼 수백 번 도는 것). `count`가 `false`면 횟수는 올리지 않고 시간만 더한다 (같은 일을 쪼갠 몫).
+   * 합계는 `?profile`의 LOAD 줄 아래와 트레이스 머리·`tally` 표시에 나온다.
+   */
+  tally(name: string, ms: number, count = true): void {
+    const entry = this.tallies.get(name) ?? { count: 0, ms: 0 };
+    if (count) entry.count += 1;
+    entry.ms += ms;
+    this.tallies.set(name, entry);
+  }
+
+  /**
+   * 짧은 구간 하나를 `track` 줄에 점으로 적는다 (트레이스 파일에서 단계 줄과 겹쳐 본다: 노드 빌드 사이의 빈틈이 GPU 컴파일 대기다).
+   * 최대 `MAX_SLICES`개까지 적고 넘치면 버린다.
+   */
+  slice(track: string, name: string, start: number, end: number): void {
+    if (this.slices.length < MAX_SLICES) this.slices.push({ track, name, start, end });
+  }
+
+  /** 합계를 이름 순으로 */
+  tallyList(): LoadTally[] {
+    return [...this.tallies].map(([name, { count, ms }]) => ({ name, count, ms })).sort((a, b) => (a.name < b.name ? -1 : 1));
   }
 
   /** 지금 시각에 표시를 찍는다. `ready`면 로딩이 끝난 것으로 보고 힙 표본을 멈춘다 */
@@ -228,6 +262,17 @@ export class LoadTrace {
     for (const m of this.marks) {
       events.push({ ph: 'i', s: 'g', pid: 1, tid: 10, name: m.name, ts: us(m.at), args: { heapMB: round(m.heapMB), ...m.counters } });
     }
+    const tracks = [...new Set(this.slices.map((x) => x.track))];
+    tracks.forEach((track, i) => {
+      const tid = 7 - i; // 자원 줄(9) 아래에 둔다
+      events.push({ ph: 'M', pid: 1, tid, name: 'thread_name', args: { name: `${track} (JS)` } });
+      for (const x of this.slices) if (x.track === track) events.push({ ph: 'X', pid: 1, tid, name: x.name, ts: us(x.start), dur: us(x.end - x.start) });
+    });
+    const tallies = this.tallyList();
+    if (tallies.length > 0) {
+      const at = this.marks.length > 0 ? this.marks[this.marks.length - 1].at : Math.max(0, ...this.stages.map((s) => s.end));
+      events.push({ ph: 'i', s: 'g', pid: 1, tid: 10, name: 'tally', ts: us(at), args: Object.fromEntries(tallies.map((t) => [t.name, `${t.count}번 ${round(t.ms)}ms`])) });
+    }
     for (const sample of this.samples) {
       events.push({ ph: 'C', pid: 1, tid: 10, name: 'jsHeapMB', ts: us(sample.at), args: { MB: round(sample.heapMB) } });
     }
@@ -247,7 +292,7 @@ export class LoadTrace {
    * 단계는 `limit`개까지 (가장 오래 걸린 순으로 고르고 시작 순서로 보인다).
    */
   formatLines(limit = 12): string[] {
-    if (this.stages.length === 0 && this.marks.length === 0) return [];
+    if (this.stages.length === 0 && this.marks.length === 0 && this.tallies.size === 0) return [];
     const picked = [...this.stages].sort((a, b) => b.end - b.start - (a.end - a.start)).slice(0, limit);
     picked.sort((a, b) => a.start - b.start);
     const backend = this.info.backend ? `  렌더러 ${this.info.backend}` : '';
@@ -256,6 +301,7 @@ export class LoadTrace {
       const heap = s.heapStartMB !== null && s.heapEndMB !== null ? `  heap ${signed(s.heapEndMB - s.heapStartMB)}MB` : '';
       lines.push(`  ${s.name}  ${seconds(s.start)}→${seconds(s.end)} (${Math.round(s.end - s.start)}ms)${heap}`);
     }
+    for (const t of this.tallyList()) lines.push(`  ${t.name}  ${t.count > 0 ? `${t.count}번 ` : ''}합 ${Math.round(t.ms)}ms`);
     const last = this.marks.length > 0 ? this.marks[this.marks.length - 1] : null;
     if (last) {
       const bytes = this.resources().reduce((sum, r) => (r.startTime + r.duration <= last.at ? sum + Math.max(0, r.transferSize) : sum), 0);

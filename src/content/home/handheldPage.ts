@@ -562,33 +562,34 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
       await loadTrace.time('home:pbr-modules', () => usePbrBackend());
       await cacheReady;
       if (disposed) return;
-      const endView = loadTrace.begin('home:create-view');
-      view = createHandheldView(frameBox, renderer, {
-        lcdCanvas: lcd,
-        titleCanvas,
-        title: titleText,
-        onPress: (control) => ACTIONS[control](),
-        onSwipe: (direction) => goTo(index - direction),
-        onSideScreen: () => goTo(index + 1),
-        onSpeaker: () => {
-          if (!booting && !suspended) music.toggle();
-        },
-        onRobot: () => {
-          if (!booting && !suspended) clickSounds.playRobot();
-        },
-        onDeskClick: (kind, down) => {
-          if (!booting && !suspended) clickSounds.play(kind, down);
-        },
-        onChairGrab: () => {
-          if (!booting && !suspended) chairCreak.unlock();
-        },
-        onChairTurn: (delta, dt) => {
-          if (!booting && !suspended) chairCreak.turn(delta, dt);
-        },
-        onFan: (on) => fanWind.set(on),
-        onWindowOpen: (open) => outside.set(open),
-      });
-      endView();
+      // 던져도 단계를 적는다 (`time`)
+      view = loadTrace.time('home:create-view', () =>
+        createHandheldView(frameBox, renderer, {
+          lcdCanvas: lcd,
+          titleCanvas,
+          title: titleText,
+          onPress: (control) => ACTIONS[control](),
+          onSwipe: (direction) => goTo(index - direction),
+          onSideScreen: () => goTo(index + 1),
+          onSpeaker: () => {
+            if (!booting && !suspended) music.toggle();
+          },
+          onRobot: () => {
+            if (!booting && !suspended) clickSounds.playRobot();
+          },
+          onDeskClick: (kind, down) => {
+            if (!booting && !suspended) clickSounds.play(kind, down);
+          },
+          onChairGrab: () => {
+            if (!booting && !suspended) chairCreak.unlock();
+          },
+          onChairTurn: (delta, dt) => {
+            if (!booting && !suspended) chairCreak.turn(delta, dt);
+          },
+          onFan: (on) => fanWind.set(on),
+          onWindowOpen: (open) => outside.set(open),
+        }),
+      );
       // 덮개가 가린 동안 재질을 미리 컴파일한다 (로딩 단계로 재어 첫 그리기와 견준다). 컴파일 중에는 그리지 않는다
       // (`warmUp`이 오래 걸리면 스스로 포기한다).
       view.setPaused(true);
