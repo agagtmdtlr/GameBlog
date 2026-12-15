@@ -35,7 +35,7 @@
 | 스타일 | 모습 | 색공간 | 옵션 (기본값) |
 |---|---|---|---|
 | `toon` | N·L 세 단계 음영, 빛 쪽 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir`(필수), `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
-| `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수) |
+| `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수), `recede`(선택: 스킨 메시처럼 굴곡진 물체에서 껍데기가 접혀 비치는 것을 막는다) |
 | `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬), 직사광 하나 + 반구 앰비언트 또는 환경 맵 | 선형 입력, ACES·sRGB 출력 | 아래 표 |
 
 - 인스턴싱(`InstancedMesh`)이면 인스턴스마다의 행렬과 `instanceColor`를 쓴다.

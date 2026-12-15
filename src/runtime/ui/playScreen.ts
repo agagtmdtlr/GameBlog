@@ -1,5 +1,5 @@
 import type { PlayPhase, PlaySession } from '../session';
-import { ScreenCard } from './screenCard';
+import { ScreenCard, type ControlHint } from './screenCard';
 
 /** 놀이 상태마다 카드에 띄울 제목·안내·단추 글 */
 export type PlayScreenText = Readonly<Record<Exclude<PlayPhase, 'playing'>, readonly [title: string, message: string, action: string]>>;
@@ -24,7 +24,10 @@ export class PlayScreen {
   constructor(
     session: PlaySession,
     private readonly text: PlayScreenText = WALK_SCREEN_TEXT,
+    /** 걷기가 아닌 조작의 안내. 없으면 index.html의 걷기 안내를 그대로 쓴다 */
+    controls?: readonly ControlHint[],
   ) {
+    if (controls) this.card.setControls(controls);
     const onAction = () => session.play();
     const onKey = (event: KeyboardEvent) => {
       if (event.code === 'Escape') session.pause();

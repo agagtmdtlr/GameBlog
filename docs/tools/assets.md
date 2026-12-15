@@ -92,6 +92,7 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 | `character` | Blender `tools/blender/build_character.py` |
 | `handheld/crt-monitor` | Blender `tools/blender/crtMonitor.py` ([home.md](../content/home.md)) |
 | `sponza/model` | Python `tools/sponza/pack_sponza.py`, 원본 `sponza-source`를 먼저 `assets:pull -- --source` ([sponza.md](../content/sponza.md)) |
+| `sausage/model` | Blender `tools/blender/exportSausage.py`, 원본 `sausage-blend`를 먼저 `assets:pull -- --source` ([sausage.md](../content/sausage.md)) |
 
 Blender는 `BLENDER` → `C:/Program Files/Blender Foundation`의 가장 새 버전 → PATH, Python은 `PYTHON` → `python`. 새 빌더는 `BUILDERS`에 더하고 결과를 `--out` 경로에 쓰게 한다.
 
@@ -150,6 +151,7 @@ R2 공개 주소의 응답. `assets:check`가 확인한다.
 | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` (woff2) | `home/titleCardStyle.ts` (`FontFace`, 장면 제목과 로딩 화면, [titleCard.md](../lib/titleCard.md)) | 직접 (OFL 글꼴을 fontTools로 굳히고 줄임. `fonts/ultra-regular`는 2026-12-13에 쓰던 제목 글꼴로 지금은 쓰지 않는다) |
 | `sponza/model` (glb) | `sponza/graphics/sponzaLayer.ts` | 빌더 |
 | 원본 `sponza-source` (zip) | `sponza/model` 빌더 입력 | 직접 |
+| `sausage/model` (glb), 원본 `sausage-blend` (blend) | `sausage/graphics/sausageLayer.ts`, 빌더 입력 | 빌더, 직접 |
 
 ## 함정·한계
 
