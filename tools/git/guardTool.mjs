@@ -153,7 +153,7 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
       if (sub === 'add' && rest.some((word) => word === '-A' || word === '--all' || word === '.' || word === ':/' || word === '-u')) {
         return `git add ${rest.join(' ')}: 이 작업에서 바꾼 파일만 경로로 골라 담습니다 (다른 세션의 변경이 섞입니다)`;
       }
-      if (sub && MAIN_GIT.has(sub) && inMain(dir) && !(sub === 'stash' && ['list', 'show'].includes(rest[0]))) {
+      if (sub && MAIN_GIT.has(sub) && inMain(dir) && !(sub === 'pull' && rest.length === 1 && rest[0] === '--ff-only') && !(sub === 'stash' && ['list', 'show'].includes(rest[0]))) {
         return `원래 폴더(main)에서 git ${sub}는 하지 않습니다 (다른 세션이 쓰는 폴더입니다). ${ENQUEUE}. ${START}`;
       }
       if (sub === 'push' && pushTargetsMain(rest) && env.LANDING_AGENT !== '1') {
