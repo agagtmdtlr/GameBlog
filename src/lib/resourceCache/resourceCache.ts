@@ -169,10 +169,11 @@ export class ResourceCache {
       return this.timed('hit', spec, () => new Uint8Array(buffer.slice(0)));
     }
     const bytes = this.timed('miss', spec, build);
-    this.miss(spec, 'bytes', async () => {
+    // 부르는 쪽이 받은 배열을 바로 고칠 수 있으니, 저장할 값은 `settle`이 아니라 여기서 복사해 둔다
+    if (this.backend) {
       const copy = bytes.slice().buffer as ArrayBuffer;
-      return { value: copy, size: copy.byteLength };
-    });
+      this.miss(spec, 'bytes', async () => ({ value: copy, size: copy.byteLength }));
+    } else this.misses++;
     return bytes;
   }
 
@@ -188,7 +189,8 @@ export class ResourceCache {
       }
     }
     const built = this.timed('miss', spec, build);
-    this.miss(spec, 'arrays', async () => {
+    // `bytes`와 같다: 지오메트리는 받자마자 자리를 옮기므로(`Parts.box`) 나중에 복사하면 옮긴 정점이 저장된다
+    if (this.backend) {
       const out: StoredArrays = {};
       let size = 0;
       for (const [name, array] of Object.entries(built)) {
@@ -196,8 +198,8 @@ export class ResourceCache {
         out[name] = { type: array.constructor.name as TypedArrayName, buffer: copy };
         size += copy.byteLength;
       }
-      return { value: out, size };
-    });
+      this.miss(spec, 'arrays', async () => ({ value: out, size }));
+    } else this.misses++;
     return built;
   }
 
