@@ -27,28 +27,34 @@ three.js(WebGPU)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 ### 그래픽스
 
-- **렌더러:** `three/webgpu`의 `WebGPURenderer` 하나를 실행 틀이 한 번 만들고, WebGPU가 없는 브라우저에서는 three.js가 같은 노드 재질을 WebGL2 백엔드로 그립니다 (따로 만든 대체 길은 없습니다). 픽셀 비율은 최대 2로 자릅니다. 콘솔에 `렌더러: WebGPU` 또는 `렌더러: WebGL2 대체`가 찍힙니다.
-- **셰이더:** 모두 TSL 노드 재질(`NodeMaterial` 계열)입니다. GLSL, `ShaderMaterial`, `#include`는 쓰지 않습니다 (`WebGPURenderer`는 `ShaderMaterial`을 그리지 못합니다).
-- **색과 톤 매핑:** 렌더러는 톤 매핑 없이 sRGB로만 냅니다. 빛을 선형으로 계산하는 공용 PBR이 셰이더 안에서 톤 매핑(ACES 근사식 또는 AgX)하고, 툰·외곽선은 sRGB로 계산한 값을 그대로 냅니다.
-- **그림자:** three.js 내장 그림자 대신 콘텐츠가 빛 쪽 깊이 그림을 직접 그리고 공용 PBR이 읽습니다.
-- **후처리:** 공용 스크린 패스 체인(`src/lib/shading/post/`)에서 모듈(SSAO, 피사계 심도, 빛줄기, 블룸, 렌즈 플레어, 렌즈 왜곡, 젖은 렌즈, 레트로 열화, 필름 룩, 제목 카드)을 골라 차례로 겁니다. 체인을 쓰면 메인 패스를 4× MSAA 렌더 타깃에 그리고, 내부 해상도(`renderScale`, 튜닝 값)로 작게 그린 뒤 화면 크기로 키울 수 있습니다.
-- **정적 묶음:** 움직이지 않는 메시는 재질별로 한 메시로 이어 그리기 호출을 줄입니다 (`src/lib/shading/batching/`).
-- **프로파일러:** 모든 화면 왼쪽 위에 FPS와 배포 버전명(예: `2026.12.15-34`)이 뜹니다. 주소에 `?profile`을 붙이면 CPU·GPU 시간, 메모리, 그리기 호출·정점 수, 콘텐츠가 나눈 구간별 시간과 구간을 끄고 켜는 단추가 더 뜹니다 (`src/lib/profiler/`).
+```mermaid
+flowchart LR
+    R["WebGPURenderer<br/>WebGPU, 없으면 WebGL2"] --> layers
+    subgraph layers["콘텐츠 층: TSL 노드 재질 (GLSL 없음)"]
+        direction TB
+        toon["툰 · 외곽선<br/>sRGB 계산"]
+        shadow["빛 쪽 깊이 그림<br/>(그림자)"] --> pbr["PBR<br/>선형 → ACES · AgX"]
+    end
+    batch["정적 묶음<br/>재질별 한 메시"] -.-> layers
+    layers --> main["메인 타깃<br/>4× MSAA · 내부 해상도"]
+    main --> post["후처리 체인<br/>SSAO · DoF · 빛줄기 · 블룸 · 렌즈<br/>레트로 · 필름 룩 · 제목 카드"]
+    post --> out["화면<br/>sRGB · 픽셀 비율 ≤ 2"]
+    layers -.->|후처리 없으면| out
+    prof["?profile<br/>CPU · GPU · 메모리 · 구간"] -.-> out
+```
 
-자세한 구조와 결정은 [docs/engine/rendering.md](docs/engine/rendering.md), [docs/lib/shading.md](docs/lib/shading.md), [docs/lib/screenPass.md](docs/lib/screenPass.md), [docs/lib/profiler.md](docs/lib/profiler.md)에 있습니다.
+자세히: [rendering](docs/engine/rendering.md) · [shading](docs/lib/shading.md) · [screenPass](docs/lib/screenPass.md) · [profiler](docs/lib/profiler.md)
 
-**주소 옵션** (확인·비교용, 여러 개를 `&`로 이을 수 있습니다)
-
-| 옵션 | 하는 일 |
+| 주소 옵션 | 하는 일 |
 |---|---|
-| `?content=<id>` | 그 콘텐츠를 바로 엽니다 |
-| `?profile` / `?profile=0` | 프로파일러 자세한 표시를 켜고 이 브라우저에 기억합니다 / 끕니다 |
-| `?retro=off` | 메인 페이지 후처리에서 레트로 모듈(`retro`, `filmLook`)을 뺍니다 |
-| `?post=off` | 메인 페이지 후처리를 제목 카드만 남기고 뺍니다 (내부 해상도와 MSAA는 그대로) |
-| `?batch=off` | 메인 페이지 정적 묶음을 끕니다 |
-| `?progressive=off` | 메인 페이지 소품을 나눠 보이지 않고 한 번에 컴파일합니다 |
-| `?cache=off` / `clear` / `on` | 메인 페이지 리소스 캐시(IndexedDB)를 쓰지 않음 / 지우고 다시 씀 / 개발 서버에서도 켬 (기본은 배포본만 켬) |
-| `?uber=1` | 표면 무늬 코드를 모든 불투명 PBR에 넣어 셰이더 종류를 줄입니다 (기본 꺼짐) |
+| `?content=<id>` | 콘텐츠 바로 열기 |
+| `?profile` / `=0` | 프로파일러 켜기 / 끄기 |
+| `?retro=off` | 메인 페이지 레트로 후처리 빼기 |
+| `?post=off` | 메인 페이지 후처리 빼기 (제목 카드만) |
+| `?batch=off` | 정적 묶음 끄기 |
+| `?progressive=off` | 소품 한 번에 컴파일 |
+| `?cache=off` / `clear` / `on` | 리소스 캐시 끄기 / 비우기 / 개발 서버에서 켜기 |
+| `?uber=1` | 우버 PBR 셰이더 켜기 |
 
 ## 콘텐츠 구조
 
