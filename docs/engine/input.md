@@ -15,6 +15,7 @@ PC 전용이다 (2026-12-12 사용자 결정): 터치·가상 조이스틱·터�
 | [`src/runtime/input.ts`](../../src/runtime/input.ts) | `Input`: 누른 키(`isDown`), 포인터 이동을 듣는 모듈에 나눠 주기(`listen`), 지우기(`clear`). DOM 없이 만들 수 있다. `createDomInput(canvas)`가 브라우저 이벤트를 잇는다 |
 | [`src/runtime/controls/walkFly.ts`](../../src/runtime/controls/walkFly.ts) | `WalkFlyReader`(DOM 없음): 키·시점을 `Controls { forward, strafe, rise, fast, lookX, lookY }`로 |
 | [`src/runtime/controls/walkFlyControls.ts`](../../src/runtime/controls/walkFlyControls.ts) | `WalkFlyControls`: 읽기 + 포인터 잠금. 콘텐츠가 `create`에서 만든다 |
+| [`src/runtime/controls/pointerControls.ts`](../../src/runtime/controls/pointerControls.ts) | `PointerControls`: 포인터를 잠그지 않고 끌기·바퀴·누르기를 모은다 (소시지) |
 | [`src/runtime/ui/playScreen.ts`](../../src/runtime/ui/playScreen.ts), `ui/screenCard.ts` | `PlayScreen`: 놀이 상태마다 `#screen` 카드 글과 단추, Esc 멈춤 |
 | [`src/runtime/app.ts`](../../src/runtime/app.ts) | 시작·멈춤 때 입력 지우기, 캔버스 포커스, 탭이 가려지면 멈춤 |
 | 콘텐츠 `index.ts` (`beforeStep`) | `controls.read()`로 시점을 돌리고 카메라 기준 이동 방향을 정한다 |
@@ -43,7 +44,7 @@ PC 전용이다 (2026-12-12 사용자 결정): 터치·가상 조이스틱·터�
 ## 화면과 CSS
 
 - 조작 안내(`#screen-controls`)는 WASD·마우스·Esc 한 묶음이다. E·Q·Shift는 안내에 없다.
-- 시작·멈춤 글은 `WALK_SCREEN_TEXT` (`ready`: "걸어 보세요"/"시작하기", `paused`: "일시 정지"/"계속하기", `over`: "다시 하기"). 다른 글을 쓰려면 `new PlayScreen(session, text)`.
+- 시작·멈춤 글은 `WALK_SCREEN_TEXT` (`ready`: "걸어 보세요"/"시작하기", `paused`: "일시 정지"/"계속하기", `over`: "다시 하기"). 다른 글을 쓰려면 `new PlayScreen(session, text)`, 조작 안내도 바꾸려면 셋째 인자에 `ControlHint` 목록을 준다.
 - `body`는 `overscroll-behavior: none`.
 - 메인 페이지(`.is-home`)에서는 `#game`, `#screen`을 숨긴다.
 

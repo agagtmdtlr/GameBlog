@@ -12,13 +12,20 @@ export function createOutlineNodeMaterial(options: OutlineOptions): MeshBasicNod
   const thickness = floatNode(options.thickness);
   const resolution = vec2Node(options.resolution);
   const ink = vec3Node(options.ink);
+  const recede = options.recede === undefined ? null : floatNode(options.recede);
 
   const material = new MeshBasicNodeMaterial({ side: BackSide });
   material.vertexNode = Fn(() => {
-    const clip = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionLocal, 1)).toVar();
+    const view = modelViewMatrix.mul(vec4(positionLocal, 1));
+    const clip = cameraProjectionMatrix.mul(view).toVar();
+    if (recede) {
+      // 화면 자리는 그대로 두고 깊이만 물린다 (자리까지 물리면 원근으로 줄어들어 선이 얇아진다)
+      const behind = cameraProjectionMatrix.mul(view.sub(vec4(0, 0, recede, 0)));
+      clip.assign(vec4(clip.xy, behind.z.div(behind.w).mul(clip.w), clip.w));
+    }
     const dir = normalViewGeometry.xy;
     const len = dir.length();
-    const offset = select(len.greaterThan(1e-4), dir.div(len), vec2(0));
+    const offset = recede ? dir : select(len.greaterThan(1e-4), dir.div(len), vec2(0));
     clip.assign(vec4(clip.xy.add(offset.mul(thickness).mul(2).div(resolution).mul(clip.w)), clip.zw));
     return clip;
   })();

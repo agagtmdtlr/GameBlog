@@ -6,12 +6,32 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
+/** 조작 안내 한 줄: 키 이름들과 하는 일 */
+export type ControlHint = readonly [keys: readonly string[], action: string];
+
 export class ScreenCard {
   readonly screen = element('screen');
   readonly title = element('screen-title');
   readonly message = element('screen-message');
   readonly controls = element('screen-controls');
   readonly action = element<HTMLButtonElement>('screen-action');
+
+  /** 조작 안내를 index.html의 기본(걷기) 대신 이 줄들로 바꾼다 */
+  setControls(hints: readonly ControlHint[]): void {
+    this.controls.replaceChildren(
+      ...hints.flatMap(([keys, action]) => {
+        const term = document.createElement('dt');
+        for (const key of keys) {
+          const kbd = document.createElement('kbd');
+          kbd.textContent = key;
+          term.append(kbd);
+        }
+        const description = document.createElement('dd');
+        description.textContent = action;
+        return [term, description];
+      }),
+    );
+  }
 
   /** 제목·안내·조작 안내와 단추를 보인다 */
   show(title: string, message: string, action: string): void {

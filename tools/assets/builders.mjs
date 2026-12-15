@@ -47,6 +47,13 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python', 'tools/blender/crtMonitor.py', '--', '--out', out]],
   },
+  // 소시지 캐릭터: Blender 원본의 모디파이어와 표정을 굳혀 GLB로 (docs/content/sausage.md)
+  'sausage/model': {
+    inputs: ['tools/blender/exportSausage.py'],
+    sources: ['sausage-blend'],
+    ext: 'glb',
+    command: (out, sources) => [blenderPath(), ['--background', '--factory-startup', sources['sausage-blend'], '--python-exit-code', '1', '--python', 'tools/blender/exportSausage.py', '--', '--out', out]],
+  },
   // Sponza 씬 모델: Khronos glTF Sponza 폴더 묶음(zip)의 그림을 줄여 GLB 하나로 (docs/content/sponza.md)
   'sponza/model': {
     inputs: ['tools/sponza/pack_sponza.py'],

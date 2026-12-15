@@ -25,6 +25,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 | `train` | 초원에 멈춘 기차를 고정 카메라로 내려다보는 씬 (조작 없음) | [content/train.md](../content/train.md) |
 | `giant-hand` | 원화 구도를 큐브와 지형으로 잡는 고정 카메라 씬 | [content/giantHand.md](../content/giantHand.md) |
 | `box-stack` | 쌓인 상자를 공으로 무너뜨리는 Rapier 시험 씬 | [content/boxStack.md](../content/boxStack.md) |
+| `sausage` | 접시 위 소시지 캐릭터를 돌려 보고 찌르고 몸짓을 시키는 씬 | [content/sausage.md](../content/sausage.md) |
 
 ## 계층과 가져오기 규칙
 
@@ -100,6 +101,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 | 걷기·나는 조작 | `runtime/controls/walkFly.ts`(읽기, DOM 없음), `walkFlyControls.ts` | 원시 입력을 `Controls`로. 포인터 잠금 ([input.md](input.md)) |
 | 시작·멈춤 화면 | `runtime/ui/playScreen.ts` (`PlayScreen`, 글 `WALK_SCREEN_TEXT`) | 놀이 상태마다 `#screen` 카드 글·단추, Esc 멈춤. "메인으로"(`#screen-home`)도 이 카드에 있다 |
 | 나는 카메라 | `lib/camera/flyCamera.ts` (`FlyCamera`) | 중력 없는 1인칭 비행 (위쪽 +Y). `spheres`·`holo`·`sponza` |
+| 도는 카메라, 끌기·누르기 | `lib/camera/orbitCamera.ts` (`OrbitCamera`), `runtime/controls/pointerControls.ts` (`PointerControls`) | 한 점을 돌려 보고 바퀴로 다가간다. 포인터를 잠그지 않는다. `sausage` |
 | 캐릭터 몸·걸음, 텔레비전 모양 | `lib/character/`, `lib/tv/` | 초원이 플레이어 몸(`Player`)과 하늘 텔레비전에 쓴다 ([lib/character.md](../lib/character.md)) |
 | 수학·충돌 | `lib/math/`, `lib/physics/collision.ts` | 벡터·사원수·행렬, 씨앗 난수(`createRandom`), 구·상자·캡슐·땅 충돌 |
 | 물리 엔진 | `lib/rapier/` (`PhysicsWorld`) | Rapier 강체 물리를 고정 간격·보간에 붙인다. 상자 쌓기 ([lib/rapier.md](../lib/rapier.md)) |

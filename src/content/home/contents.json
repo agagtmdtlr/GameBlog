@@ -35,6 +35,13 @@
       "updated": "2026-12-14T22:27",
       "preview": { "draw": "box-stack" },
       "open": { "content": "box-stack" }
+    },
+    {
+      "title": "소시지",
+      "added": "2026-12-16",
+      "updated": "2026-12-16T00:36",
+      "preview": { "image": "preview/sausage" },
+      "open": { "content": "sausage" }
     }
   ]
 }

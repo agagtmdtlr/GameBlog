@@ -87,6 +87,11 @@
       "bytes": 99372,
       "kind": "texture"
     },
+    "preview/sausage": {
+      "file": "b4b05230a484737f79d0546abff16e98c44bca50c99e0322e725bb70915449d2.jpg",
+      "bytes": 29873,
+      "kind": "texture"
+    },
     "preview/spheres": {
       "file": "a3ab7d0229a0b4f6e7c3cca58efedad268acb8d85e1d0c735699d6b9a8dbb1cb.jpg",
       "bytes": 123637,
@@ -97,6 +102,11 @@
       "bytes": 67039,
       "kind": "texture"
     },
+    "sausage/model": {
+      "file": "e6d1b11a962b02c1cb62a8422391cf4353e81e4f9dc6246b81d2f57dc5ec1cde.glb",
+      "bytes": 2274492,
+      "kind": "model"
+    },
     "sponza/model": {
       "file": "0bc75db81a6559eb0b512c226abd93ac74c175ed28aa1d877cda4627aa493405.glb",
       "bytes": 21225736,
@@ -104,6 +114,11 @@
     }
   },
   "sources": {
+    "sausage-blend": {
+      "file": "0af06d0a8ff42185716ddadcf017d5a45a839879410fd664e65343d3c6b52524.blend",
+      "bytes": 254335,
+      "name": "sausage_vtuber.blend"
+    },
     "sponza-source": {
       "file": "6dadc1e9e69be09cb33a9a7daa32aaa336961175b3be691953e9b109a5ba4432.zip",
       "bytes": 52703930,
