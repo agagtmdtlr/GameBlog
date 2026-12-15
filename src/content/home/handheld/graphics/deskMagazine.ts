@@ -1,7 +1,7 @@
 import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, BoxGeometry } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr as createPbr, type PbrMaterial } from './pbr';
+import { pbrSlotted as createPbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';

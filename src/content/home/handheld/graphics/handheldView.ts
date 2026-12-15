@@ -88,6 +88,8 @@ export interface HandheldView {
 }
 
 /** 이만큼(px) 넘게 좌우로 움직여야 누르기가 아니라 밀기로 본다. */
+/** 재질 미리 컴파일을 기다리는 가장 긴 시간 (ms). 넘으면 포기하고 그리기가 직접 컴파일한다 */
+const WARM_UP_LIMIT_MS = 90_000;
 /** 로딩 기록에 따로 적는 첫 그리기 횟수 (`loadTrace`) */
 const FIRST_DRAWS = 3;
 const SWIPE_THRESHOLD = 24;
@@ -210,6 +212,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   let active = false;
   let paused = false;
   let firstDraws = 0;
+  /** `warmUp`이 도는 동안 true: 그리지 않는다 */
+  let warming = false;
   let lastTime = 0;
   const focusOffset = new Vector3();
   const viewDirection = new Vector3();
@@ -849,14 +853,20 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
 
   return {
     async warmUp() {
+      // 컴파일하는 동안 그리면 그리기가 같은 재질을 동기로 짓느라 미리 컴파일이 아무것도 못 한다 (2026-12-15 휴대폰 트레이스:
+      // `home:compile`과 `home:draw-1`이 둘 다 약 31초). 끝날 때까지 그리지 않는다.
+      warming = true;
       try {
-        await renderer.compileAsync(scene, camera);
+        await Promise.race([renderer.compileAsync(scene, camera), new Promise((resolve) => setTimeout(resolve, WARM_UP_LIMIT_MS))]);
       } catch (error) {
         console.warn('재질 미리 컴파일에 실패했습니다', error);
+      } finally {
+        warming = false;
+        invalidate();
       }
     },
     draw(now) {
-      if (!active) return;
+      if (!active || warming) return;
       // 첫 그리기는 파이프라인(셰이더) 컴파일이 몰려 오래 걸린다. 따로 재어 로딩 기록에 남긴다 (docs/lib/loadTrace.md)
       if (firstDraws < FIRST_DRAWS) loadTrace.time(`home:draw-${++firstDraws}`, () => tick(now));
       else tick(now);

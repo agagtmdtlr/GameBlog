@@ -1,6 +1,6 @@
 import { BufferGeometry, CatmullRomCurve3, Color, DataTexture, Float32BufferAttribute, Group, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoColorSpace, Plane, RGBAFormat, Ray, SRGBColorSpace, TubeGeometry, Vector2, Vector3, type Texture } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr, type PbrMaterial } from './pbr';
+import { pbrSlotted, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -482,7 +482,7 @@ function grimeTextures(): { map: Texture; metalRoughMap: Texture } {
 
 function material(color: number, roughness: number = MOUSE.roughness, surface?: number, maps?: { map: Texture; metalRoughMap: Texture }): PbrMaterial {
   const c = new Color(color);
-  return pbr({
+  return pbrSlotted({
     baseColor: [c.r, c.g, c.b],
     roughness,
     lightDir: LIGHT_DIRECTION,

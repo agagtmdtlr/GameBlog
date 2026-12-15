@@ -1,6 +1,6 @@
 import { BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, SRGBColorSpace, Shape, TubeGeometry, Vector3, type Texture } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { pbr, type PbrMaterial } from './pbr';
+import { pbrSlotted, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
 import { windowLightMask } from './windowLight';
@@ -380,7 +380,7 @@ const roomLight = {
 function material(options: { color: number; map?: Texture; surface?: number; roughness?: number; glow?: number; wear?: WearKind }): PbrMaterial {
   const c = new Color(options.color);
   const glow = options.glow ? new Color(KEYBOARD.colors.led).multiplyScalar(options.glow) : new Color(0, 0, 0);
-  return pbr({
+  return pbrSlotted({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness ?? KEYBOARD.roughness,
     emissive: [glow.r, glow.g, glow.b],
