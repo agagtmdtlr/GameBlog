@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { DESK_LAYOUT } from './deskLayout';
 import { BODY, MODEL_SCALE, POSE } from './layout';
@@ -19,6 +19,10 @@ import {
   type DecalSet,
   type NoteSpot,
 } from './graphics/monitorDecals';
+
+// 소품의 모양과 서로 닿는지는 떠 둔 자리(`layoutSample.json`)로 본다. 실제 자리는 사용자가 편집기로 옮겨 바로 반영하는 값이라
+// 어떻게 놓아도 배포를 막지 않는다 (`layoutFile.test.ts`가 파일 꼴만 본다, docs/lib/sceneObjects.md "테스트와 실제 자리")
+vi.mock('./layout.json', () => import('./layoutSample.json'));
 
 type P = [number, number];
 
