@@ -1,5 +1,6 @@
 import type { Texture } from 'three';
-import { createWearTexture, SURFACE_KINDS, type PbrWear, type SharedUniform } from '../../../../lib/shading';
+import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
+import { createWearTexture, drawWearMap, SURFACE_KINDS, type PbrWear, type SharedUniform } from '../../../../lib/shading';
 import { HOME_TUNING } from '../tuning';
 
 /**
@@ -14,7 +15,10 @@ import { HOME_TUNING } from '../tuning';
 const WEAR_MAP: SharedUniform<Texture | null> = { value: null };
 
 function wearMap(): SharedUniform<Texture | null> {
-  WEAR_MAP.value ??= createWearTexture();
+  // 무거운 픽셀 루프라 재방문 때는 저장본을 쓴다 (docs/lib/resourceCache.md)
+  WEAR_MAP.value ??= createWearTexture(undefined, undefined, (size, seed) =>
+    resourceCache().bytes({ id: `home/wear-map-${size}`, key: resourceKey(size, seed) }, () => drawWearMap(size, seed)),
+  );
   return WEAR_MAP;
 }
 

@@ -259,8 +259,9 @@ export function drawWearMap(size = WEAR_MAP_SIZE, seed = 20261213): Uint8Array {
 }
 
 /** 해진 느낌 그림 텍스처 (선형, 반복, 밉맵). 여러 재질이 한 장을 함께 쓴다 */
-export function createWearTexture(size = WEAR_MAP_SIZE, seed?: number): DataTexture {
-  const texture = new DataTexture(drawWearMap(size, seed), size, size, RGBAFormat, UnsignedByteType);
+/** `draw`로 픽셀을 바꿔 끼울 수 있다 (콘텐츠가 저장본을 쓰게: docs/lib/resourceCache.md) */
+export function createWearTexture(size = WEAR_MAP_SIZE, seed?: number, draw: (size: number, seed?: number) => Uint8Array = drawWearMap): DataTexture {
+  const texture = new DataTexture(draw(size, seed), size, size, RGBAFormat, UnsignedByteType);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;

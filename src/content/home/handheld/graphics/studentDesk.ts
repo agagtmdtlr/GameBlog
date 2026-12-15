@@ -12,6 +12,8 @@ import {
   type Texture,
   Vector3,
 } from 'three';
+import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
+import { cachedGeometry } from '../../../../lib/resourceCache/graphics/geometry';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr } from './pbr';
@@ -132,6 +134,11 @@ export function paintCanvas(size: number, pixel: (u: number, v: number) => Rgb):
  * 인쇄 무늬라 널 사이 홈은 거의 없고 결이 고르다.
  */
 export function drawLaminate(size: number = DESK.pixels): HTMLCanvasElement {
+  // 픽셀 루프라 느리다: 재방문 때는 저장본을 쓴다 (docs/lib/resourceCache.md)
+  return resourceCache().canvas({ id: `home/laminate-${size}`, key: resourceKey(size) }, size, () => paintLaminate(size));
+}
+
+function paintLaminate(size: number): HTMLCanvasElement {
   const boards = 6;
   const light: Rgb = [218, 180, 132];
   const dark: Rgb = [178, 132, 86];
@@ -161,6 +168,11 @@ export function drawLaminate(size: number = DESK.pixels): HTMLCanvasElement {
 
 /** 고운 점과 큰 얼룩이 섞인 단색 면 (벽지·장판). `stripes`는 세로 줄무늬 세기(벽지) */
 export function drawSpeckle(base: Rgb, mottle: number, speckle: number, seed: number, stripes = 0, size = 512): HTMLCanvasElement {
+  // 씨앗이 그림마다 달라 이름이 된다. 색·세기 같은 인자는 키에 든다
+  return resourceCache().canvas({ id: `home/speckle-${seed}-${size}`, key: resourceKey(base, mottle, speckle, seed, stripes, size) }, size, () => paintSpeckle(base, mottle, speckle, seed, stripes, size));
+}
+
+function paintSpeckle(base: Rgb, mottle: number, speckle: number, seed: number, stripes: number, size: number): HTMLCanvasElement {
   const big = tileNoise(seed, 6, 6);
   const mid = tileNoise(seed + 7, 24, 24);
   const fine = tileNoise(seed + 13, 160, 160);
@@ -289,7 +301,18 @@ export class Parts {
     const w = x[1] - x[0];
     const d = y[1] - y[0];
     const h = z[1] - z[0];
-    const geometry = radius > 0 ? new RoundedBoxGeometry(w, d, h, 4, Math.min(radius, w / 2, d / 2, h / 2)) : new BoxGeometry(w, d, h);
+    const corner = Math.min(radius, w / 2, d / 2, h / 2);
+    // 둥근 상자의 정점은 크기·반지름만으로 정해지므로 저장본을 쓴다 (docs/lib/resourceCache.md "메시").
+    // 합 계산의 부동소수 꼬리로 이름이 흔들리지 않게 1e-5로 맞춘 값으로 만든다
+    const q = (value: number) => Math.round(value * 1e5) / 1e5;
+    const geometry =
+      radius > 0
+        ? cachedGeometry(
+            resourceCache(),
+            { id: `home/rbox-${q(w)}x${q(d)}x${q(h)}-${q(corner)}`, key: resourceKey(q(w), q(d), q(h), q(corner)) },
+            () => new RoundedBoxGeometry(q(w), q(d), q(h), 4, q(corner)),
+          )
+        : new BoxGeometry(w, d, h);
     geometry.translate((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2);
     const mesh = new Mesh(planarUv(geometry, tile), material);
     mesh.castShadow = true;

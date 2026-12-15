@@ -5,6 +5,7 @@ import { BOOT_TICK_MS, BootCover, StaticVeil, bootTarget, easeProgress, takeBoot
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
 import { loadTrace, READY_MARK } from '../../lib/profiler';
+import { initResourceCache, resourceCache } from '../../lib/resourceCache';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
 import { previewFileUrl } from './previewMedia';
@@ -431,6 +432,19 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
     window.clearTimeout(signalTimer);
     curtain.remove();
     if (Number.isNaN(loadTrace.readyAt)) loadTrace.mark(READY_MARK);
+    settleResourceCache();
+  }
+
+  /** 첫 화면이 자리 잡은 뒤: 새로 만든 그림을 저장하고 쓰이지 않는 옛 항목을 지운다 (docs/lib/resourceCache.md "정리") */
+  function settleResourceCache(): void {
+    const cache = resourceCache();
+    const summary = () => `맞음 ${cache.hits}(${cache.hitMs.toFixed(0)}ms) / 빗나감 ${cache.misses}(${cache.missMs.toFixed(0)}ms)`;
+    loadTrace.setInfo('resourceCache', cache.enabled ? summary() : 'off');
+    console.info(`[resourceCache] ${cache.enabled ? summary() : 'off'}`);
+    if (!cache.enabled) return;
+    window.setTimeout(() => {
+      void cache.settle('home').then((report) => loadTrace.setInfo('resourceCache', `${summary()}, 저장 ${report.written}, 지움 ${report.removed}, 합 ${(report.bytes / 1024).toFixed(0)}KB`));
+    }, 1500);
   }
 
   const goTo = (next: number) => {
@@ -534,6 +548,9 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
   playVideo();
   redraw();
 
+  // 코드로 만드는 그림의 저장본은 모듈을 받는 동안 함께 읽어 둔다
+  const cacheReady = initResourceCache('home');
+
   // 3D 모델(three.js)은 따로 내려받는다. WebGL을 못 쓰면 액정 그림만 평면으로 보여 준다.
   void loadTrace
     .time('home:view-import', () => import('./handheld/graphics/handheldView'))
@@ -543,6 +560,7 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
       // 재질·셰이더(TSL판) 모듈을 먼저 내려받는다
       const { usePbrBackend } = await loadTrace.time('home:pbr-import', () => import('./handheld/graphics/pbr'));
       await loadTrace.time('home:pbr-modules', () => usePbrBackend());
+      await cacheReady;
       if (disposed) return;
       const endView = loadTrace.begin('home:create-view');
       view = createHandheldView(frameBox, renderer, {

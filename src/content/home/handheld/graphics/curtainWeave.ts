@@ -1,5 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
-import { paintCanvas, smooth, textureOf, tileNoise } from './studentDesk';
+import { resourceCache, resourceKey } from '../../../../lib/resourceCache';
+import { smooth, textureOf, tileNoise } from './studentDesk';
 
 /**
  * 커튼 면 결 (2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게). 그림 한 장(uv 0 ~ 1, 커튼에서 약 20cm)에
@@ -125,34 +126,69 @@ export function weaveField(size: number = WEAVE.normalSize): WeaveField {
  * 면 결 바탕 그림 (회색 sRGB, 되풀이): 올 사이 틈은 어둡고 실 꼭대기는 밝으며, 굵은 마디는 조금 더 밝고, 큰 얼룩과 실마다의 색 차가 있다.
  * 높이 마당(`field`, 이 그림과 같거나 정수 배 크기)을 칸마다 평균해 읽는다. 평균 선형 밝기를 함께 돌려준다 (바탕색을 그만큼 나눠 평균 색을 지킨다).
  */
-export function weaveTexture(field: WeaveField = weaveField()): { map: ReturnType<typeof textureOf>; average: number } {
+export function weaveTexture(source: WeaveSource = weaveField): { map: ReturnType<typeof textureOf>; average: number } {
+  const size = WEAVE.colorSize;
+  // 높이 마당을 만들어 읽는 일이 무거워 재방문 때는 회색 값만 저장본에서 읽는다 (docs/lib/resourceCache.md). 마당을 직접 넘기면 저장하지 않는다
+  const gray = cached(source, { id: 'home/curtain-weave-color', key: resourceKey(WEAVE, size) }, () => drawWeaveGray(fieldOf(source)));
+  // 평균 선형 밝기는 회색 값에서 구한다 (그릴 때와 같은 순서로 더한다)
+  let sum = 0;
+  for (let i = 0; i < gray.length; i++) {
+    const l = gray[i] / 255;
+    sum += l <= 0.04045 ? l / 12.92 : Math.pow((l + 0.055) / 1.055, 2.4);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const image = ctx.createImageData(size, size);
+    for (let i = 0; i < gray.length; i++) {
+      const k = i * 4;
+      image.data[k] = image.data[k + 1] = image.data[k + 2] = gray[i];
+      image.data[k + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+  return { map: textureOf(canvas), average: sum / (size * size) || 1 };
+}
+
+/** 높이 마당을 바로 주거나(저장 안 함), 만드는 함수를 준다 (저장함) */
+export type WeaveSource = WeaveField | (() => WeaveField);
+const fieldOf = (source: WeaveSource): WeaveField => (typeof source === 'function' ? source() : source);
+function cached(source: WeaveSource, spec: { id: string; key: string }, build: () => Uint8Array): Uint8Array {
+  return typeof source === 'function' ? resourceCache().bytes(spec, build) : build();
+}
+
+/** 면 결 바탕 그림의 회색 값 (칸마다 1바이트, 행 0이 v = 0) */
+function drawWeaveGray(field: WeaveField): Uint8Array {
   const size = WEAVE.colorSize;
   const scale = field.size / size;
-  let sum = 0;
-  const canvas = paintCanvas(size, (u, v) => {
-    const i0 = Math.round(u * size) * scale;
-    const j0 = Math.round(v * size) * scale;
-    let crown = 0;
-    let slub = 0;
-    for (let b = 0; b < scale; b++) {
-      for (let a = 0; a < scale; a++) {
-        const k = (j0 + b) * field.size + i0 + a;
-        crown += field.crown[k];
-        slub += field.slub[k];
+  const gray = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const i0 = Math.round(u * size) * scale;
+      const j0 = Math.round(v * size) * scale;
+      let crown = 0;
+      let slub = 0;
+      for (let b = 0; b < scale; b++) {
+        for (let a = 0; a < scale; a++) {
+          const k = (j0 + b) * field.size + i0 + a;
+          crown += field.crown[k];
+          slub += field.slub[k];
+        }
       }
+      crown /= scale * scale;
+      slub /= scale * scale;
+      const cu = u + 0.5 / size;
+      const cv = v + 0.5 / size;
+      const k =
+        0.93 + 0.07 * crown + 0.035 * slub + 0.025 * (tint(cu * WEAVE.threads, cv * WEAVE.threads) - 0.5) + 0.03 * (mottle(u * 4, v * 4) - 0.5);
+      // `paintCanvas`가 Uint8ClampedArray에 쓰던 것과 같은 반올림 (먼저 정수로 맞춘다)
+      gray[y * size + x] = Math.min(255, Math.max(0, Math.round(255 * k)));
     }
-    crown /= scale * scale;
-    slub /= scale * scale;
-    const cu = u + 0.5 / size;
-    const cv = v + 0.5 / size;
-    const k =
-      0.93 + 0.07 * crown + 0.035 * slub + 0.025 * (tint(cu * WEAVE.threads, cv * WEAVE.threads) - 0.5) + 0.03 * (mottle(u * 4, v * 4) - 0.5);
-    const g = Math.min(255, Math.max(0, Math.round(255 * k)));
-    const l = g / 255;
-    sum += l <= 0.04045 ? l / 12.92 : Math.pow((l + 0.055) / 1.055, 2.4);
-    return [g, g, g];
-  });
-  return { map: textureOf(canvas), average: sum / (size * size) || 1 };
+  }
+  return gray;
 }
 
 /**
@@ -180,9 +216,10 @@ export function drawWeaveNormals(tileMeters: number, field: WeaveField = weaveFi
 }
 
 /** 면 결 노멀 맵 텍스처 (선형, 반복, 밉맵) */
-export function weaveNormalMap(tileMeters: number, field: WeaveField = weaveField()): DataTexture {
-  const size = field.size;
-  const texture = new DataTexture(drawWeaveNormals(tileMeters, field), size, size, RGBAFormat, UnsignedByteType);
+export function weaveNormalMap(tileMeters: number, source: WeaveSource = weaveField): DataTexture {
+  const size = typeof source === 'function' ? WEAVE.normalSize : source.size;
+  const bytes = cached(source, { id: 'home/curtain-weave-normal', key: resourceKey(WEAVE, tileMeters, size) }, () => drawWeaveNormals(tileMeters, fieldOf(source)));
+  const texture = new DataTexture(bytes, size, size, RGBAFormat, UnsignedByteType);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;

@@ -34,6 +34,7 @@
 | 천 시뮬레이션 | `lib/cloth/`, 성긴 격자 위치 기반 동역학, 메시 천 묶기, 바람 `gust`·`flutter`, 메인 커튼·Sponza 천 | [lib/cloth.md](lib/cloth.md) |
 | 프로파일러 | `lib/profiler/`, FPS 표시, `?profile`, 사이트 버전·`version.json`, CPU·GPU 시간, 메모리, 그리기 호출·정점·폴리곤 | [lib/profiler.md](lib/profiler.md) |
 | 로딩·초기화 계측 | `lib/profiler/loadTrace.ts`, 단계별 시간·힙·자원, `?profile`의 LOAD 줄, 트레이스 `load` 줄 | [lib/loadTrace.md](lib/loadTrace.md) |
+| 코드로 만드는 리소스 캐시 | `lib/resourceCache/`, IndexedDB, `?cache=`, 그림 코드 해시 키, 안 쓴 항목 지우기·24MB 상한, `resourceKey` | [lib/resourceCache.md](lib/resourceCache.md) |
 | 오브젝트 배치 데이터 | `lib/sceneObjects/`, `layout.json`, 종류·놓이는 곳, `spawnLayout` | [lib/sceneObjects.md](lib/sceneObjects.md) |
 | 플레이어 캐릭터 | `lib/character/`, 구체 몸·다리, Blender 모델, 걷기, IK | [lib/character.md](lib/character.md) |
 | 오림 글자 | `lib/ransomText/`, 종이를 오려 붙인 제목 글자 | [lib/ransomText.md](lib/ransomText.md) |

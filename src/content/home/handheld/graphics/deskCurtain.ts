@@ -75,7 +75,9 @@ export interface DeskCurtain {
 export function createDeskCurtain(): DeskCurtain {
   const group = new Group();
   group.name = 'curtain';
-  const weave = weaveField();
+  // 높이 마당은 그림이 저장본에 없을 때만 만든다 (한 번 만든 것은 둘이 나눠 쓴다)
+  let field: ReturnType<typeof weaveField> | undefined;
+  const weave = () => (field ??= weaveField());
   const { map, average } = weaveTexture(weave);
   const base = linear(CURTAIN.cloth).map((c) => c / average) as [number, number, number];
   const material = pbr({
