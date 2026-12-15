@@ -28,7 +28,7 @@ export function bootTarget(viewReady: boolean, pictureReady: boolean, fontsReady
 
 /** 막대에 보이는 몫을 목표 쪽으로 한 걸음 (목표를 천천히 따라간다) */
 export function easeProgress(shown: number, target: number): number {
-  return Math.min(target, shown + Math.max(0.004, (target - shown) * 0.18));
+  return Math.min(target, shown + Math.max(0.02, (target - shown) * 0.35));
 }
 
 /** 화면 안의 사각형 (CSS 픽셀, 왼쪽 위 원점) */
