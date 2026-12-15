@@ -136,7 +136,7 @@
       "id": "powerStrip",
       "kind": "powerStrip",
       "space": "desk",
-      "transform": [8.3, -3.6, 0, 1]
+      "transform": [8.4642, -3.8222, 0, 1]
     },
     {
       "id": "gamepad",
@@ -214,7 +214,7 @@
       "id": "stickyPads",
       "kind": "stickyPads",
       "space": "desk",
-      "transform": [5.7, -4.0, 0.15, 1]
+      "transform": [5.7, -4, 0.15, 1]
     },
     {
       "id": "robot",
