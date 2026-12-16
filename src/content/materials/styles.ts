@@ -40,6 +40,27 @@ export function cellCenter(index: number): [number, number, number] {
   return [(col - (GRID_COLUMNS - 1) / 2) * GRID_SPACING, ((rows - 1) / 2 - row) * GRID_SPACING, 0];
 }
 
+/** 이름표 한 장의 크기 (월드 단위). 가로는 칸 간격보다 좁아 옆 칸 이름표와 닿지 않는다 */
+export const LABEL_SIZE = { width: 2.9, height: 0.36 } as const;
+/** 이름표 가운데의 칸 가운데로부터 높이: 몸(반지름 1)과 둘레 빛 껍데기(1.22배) 위, 윗칸 몸 아래 */
+export const LABEL_LIFT = 1.55;
+
+/** `index`번 칸 이름표의 가운데. 칸은 돌지만 이름표는 돌지 않고 카메라를 본다 */
+export function labelCenter(index: number): [number, number, number] {
+  const [x, y, z] = cellCenter(index);
+  return [x, y + LABEL_LIFT, z];
+}
+
+/** 이름표 그림(아홉 줄을 세로로 쌓은 한 장)에서 `index`번 줄의 uv 범위 [아래 v, 위 v]. 첫 줄이 그림 맨 위다 */
+export function labelRowV(index: number, count = MATERIAL_STYLES.length): [number, number] {
+  return [1 - (index + 1) / count, 1 - index / count];
+}
+
+/** 이름표 앞의 번호 (01 ~ 09) */
+export function labelNumber(index: number): string {
+  return String(index + 1).padStart(2, '0');
+}
+
 /** 고정 카메라: 격자 전체가 가로·세로 어느 비율에서도 다 들어오게 시야각을 맞춘다. `aspect`는 가로:세로 */
 export function cameraView(aspect: number): CameraView {
   const half = Math.max(HALF_EXTENT, HALF_EXTENT / Math.max(0.1, aspect));
