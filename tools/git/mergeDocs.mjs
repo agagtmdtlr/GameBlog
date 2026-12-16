@@ -1,7 +1,7 @@
 // 문서(.md) 병합 드라이버 (docs/rules.md "병렬 작업", docs/dev/workflow.md M29).
 // 문서 색인·기능 문서는 여러 세션이 같은 자리(표 끝, 절 끝)에 줄을 덧붙여 자주 부딪힌다. 충돌 덩이마다 공통 조상 쪽이 비었으면
 // (양쪽이 줄을 덧붙이기만 함) 이쪽 다음 저쪽 차례로 둘 다 살린다. 같은 줄을 서로 바꿨으면 보통 충돌로 남긴다.
-// git 병합 드라이버라 로컬 task:sync, 랜딩 에이전트의 rebase, CI(pr.yml)의 병합 모두에서 같게 돈다.
+// git 병합 드라이버라 로컬 task:sync와 CI(pr.yml)의 병합 모두에서 같게 돈다.
 // 등록: .gitattributes의 `*.md merge=docs-append`와 tools/git/setup.mjs가 넣는 git 설정.
 //   git이 부르는 꼴: node tools/git/mergeDocs.mjs %O %A %B %L %P   (%A에 결과를 쓴다. 충돌이면 1로 끝난다)
 import { spawnSync } from 'node:child_process';

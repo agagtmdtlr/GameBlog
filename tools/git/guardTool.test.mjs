@@ -44,8 +44,8 @@ describe('도구 가드', () => {
     ['git push --force origin +main', wt],
     ['git push origin :main', wt],
     ['git push --all origin', wt],
-    ['LANDING_AGENT=1 git push origin HEAD:main', wt],
-    ['$env:LANDING_AGENT = "1"', wt],
+    ['GAMEBLOG_PUSH_MAIN=1 git push origin HEAD:main', wt],
+    ['$env:GAMEBLOG_PUSH_MAIN = "1"', wt],
   ])('막는다: %s', (command, cwd) => {
     expect(bash(command, cwd)).toBeTypeOf('string');
   });
@@ -65,23 +65,22 @@ describe('도구 가드', () => {
     ['git commit -m "git add -A 금지"', wt],
     [`cd ${wt} && git commit -m x`, mainRoot],
     [`git -C ${wt} merge main`, mainRoot],
-    ['npm run task:land', wt],
+    ['npm run task:pr', wt],
     ['npm install', mainRoot],
     ['npm test', wt],
-    ['echo GAMEBLOG_LANDING', mainRoot],
+    ['echo GAMEBLOG_PUSH_MAIN', mainRoot],
     ['git push -u origin feature/x', wt],
     ['git push origin feature/main-menu', wt],
     ['git push', wt],
-    ['npm run task:enqueue', wt],
   ])('둔다: %s', (command, cwd) => {
     expect(bash(command, cwd)).toBeNull();
   });
 
-  it('main을 향한 push는 세션 환경에 LANDING_AGENT=1이 있을 때만 둔다', () => {
+  it('main을 향한 push는 세션 환경에 GAMEBLOG_PUSH_MAIN=1이 있을 때만 둔다', () => {
     const push = { tool_name: 'Bash', tool_input: { command: 'git push origin HEAD:main' }, cwd: wt };
     expect(checkTool(push, options)).toMatch(/task:pr/);
-    expect(checkTool(push, { ...options, env: { LANDING_AGENT: '1' } })).toBeNull();
-    expect(checkTool(push, { ...options, env: { LANDING_AGENT: '0' } })).toMatch(/task:pr/);
+    expect(checkTool(push, { ...options, env: { GAMEBLOG_PUSH_MAIN: '1' } })).toBeNull();
+    expect(checkTool(push, { ...options, env: { GAMEBLOG_PUSH_MAIN: '0' } })).toMatch(/task:pr/);
   });
 
   it('원래 폴더 안 파일은 고치지 않는다 (리소스 브랜치 자리는 제외)', () => {
@@ -112,6 +111,6 @@ describe('도구 가드', () => {
     expect(run('git push -u origin claude/topic')).toBeNull();
     expect(run('git push origin HEAD:main')).toMatch(/PR/);
     expect(run('git add -A')).toBeTypeOf('string');
-    expect(run('LANDING_AGENT=1 git push origin HEAD:main')).toBeTypeOf('string');
+    expect(run('GAMEBLOG_PUSH_MAIN=1 git push origin HEAD:main')).toBeTypeOf('string');
   });
 });

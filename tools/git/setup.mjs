@@ -2,7 +2,7 @@
 // - assets/manifest.json 병합 드라이버 (.gitattributes, tools/assets/mergeManifest.mjs, docs/tools/assets.md E7)
 // - .claude/launch.json 병합 드라이버 (설정 이름별, tools/git/mergeLaunch.mjs, docs/dev/workflow.md M10)
 // - 문서(.md) 덧붙이기 병합 드라이버, contents.json 콘텐츠별 병합 드라이버 (tools/git/mergeDocs.mjs·mergeContents.mjs, M29)
-// - git 훅 폴더 .githooks (main은 병합 대기열만 바꾼다, docs/dev/workflow.md "훅"). 상대 경로라 워크트리마다 자기 .githooks를 쓴다
+// - git 훅 폴더 .githooks (main은 PR·도구만 바꾼다, docs/dev/workflow.md "훅"). 상대 경로라 워크트리마다 자기 .githooks를 쓴다
 // 설정은 .git/config에 들어가 워크트리들도 함께 쓴다. git이 없거나 저장소가 아니면 조용히 넘어간다.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';

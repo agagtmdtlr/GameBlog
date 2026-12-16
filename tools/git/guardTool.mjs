@@ -3,8 +3,8 @@
 // 막는 것:
 // - `git add -A` / `--all` / `.` (다른 세션의 파일까지 담긴다)
 // - 원래 폴더(main)에서 브랜치·작업 폴더를 바꾸는 git 명령 (checkout, switch, restore, merge, rebase, reset, commit, pull, push, stash, cherry-pick, revert)
-// - GAMEBLOG_LAND=, LANDING_AGENT= (병합 대기열·랜딩 에이전트만 쓰는 열쇠)
-// - 어디서든 원격 main을 향한 git push (x:main, --all 등). 세션 환경에 LANDING_AGENT=1이 있을 때만 둔다. 반영은 npm run task:enqueue
+// - GAMEBLOG_LAND=, GAMEBLOG_PUSH_MAIN= (도구·PR 워크플로만 쓰는 열쇠)
+// - 어디서든 원격 main을 향한 git push (x:main, --all 등). 세션 환경에 GAMEBLOG_PUSH_MAIN=1이 있을 때만 둔다. 반영은 npm run task:pr
 // - node_modules가 원래 폴더의 연결(junction)인 워크트리에서 npm install류 (원래 폴더의 패키지가 바뀐다)
 // - node_modules가 연결인 워크트리의 git worktree remove (연결을 따라가 원래 폴더의 node_modules가 지워진다)
 // - 원래 폴더 안 파일의 Edit·Write (`.assets/local/@<브랜치>/`는 제외)
@@ -133,8 +133,8 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
   }
   if (tool !== 'Bash' && tool !== 'PowerShell') return null;
   const command = String(input.command ?? '');
-  if (/\bGAMEBLOG_LAND\s*=|\$env:GAMEBLOG_LAND\b/.test(command)) return `GAMEBLOG_LAND는 병합 대기열만 씁니다. ${ENQUEUE}`;
-  if (/\bLANDING_AGENT\s*=|\$env:LANDING_AGENT\b/.test(command)) return `LANDING_AGENT는 랜딩 에이전트만 씁니다. ${ENQUEUE}`;
+  if (/\bGAMEBLOG_LAND\s*=|\$env:GAMEBLOG_LAND\b/.test(command)) return `GAMEBLOG_LAND는 작업 흐름 도구만 씁니다. ${ENQUEUE}`;
+  if (/\bGAMEBLOG_PUSH_MAIN\s*=|\$env:GAMEBLOG_PUSH_MAIN\b/.test(command)) return `GAMEBLOG_PUSH_MAIN은 PR 워크플로와 편집기 반영만 씁니다. ${ENQUEUE}`;
   let here = cwd;
   for (let words of splitCommand(command)) {
     while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words = words.slice(1);
@@ -156,7 +156,7 @@ export function checkTool({ tool_name: tool, tool_input: input = {}, cwd = proce
       if (sub && MAIN_GIT.has(sub) && inMain(dir) && !(sub === 'pull' && rest.length === 1 && rest[0] === '--ff-only') && !(sub === 'stash' && ['list', 'show'].includes(rest[0]))) {
         return `원래 폴더(main)에서 git ${sub}는 하지 않습니다 (다른 세션이 쓰는 폴더입니다). ${ENQUEUE}. ${START}`;
       }
-      if (sub === 'push' && pushTargetsMain(rest) && env.LANDING_AGENT !== '1') {
+      if (sub === 'push' && pushTargetsMain(rest) && env.GAMEBLOG_PUSH_MAIN !== '1') {
         return cloud ? `${CLOUD_PR} (git push ${rest.join(' ')})` : `기능 워크트리 세션은 main에 push하지 않습니다 (git push ${rest.join(' ')}). ${ENQUEUE}`;
       }
       if (sub === 'worktree' && ['add', 'move', 'remove'].includes(rest[0]) && !cloud) {

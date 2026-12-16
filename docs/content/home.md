@@ -114,7 +114,7 @@
 - 실행 틀을 받기 전에 `main.ts`가 `showBootCover`로 띄우고 게임기 보기가 `takeBootCover`로 잇는다. 그래서 `bootCover.ts`와 가져오는 것(`sunsetSky.ts`, `titleCardStyle.ts`, `lib/titleCard`, 제목 카드 `params.ts`)은 three.js를 쓰지 않는다 (첫 화면 번들).
 - **돌아올 때:** 콘텐츠에서 돌아오면 로딩 대신 짧은 노이즈 전환(`StaticVeil`, `staticScreen.ts`, 2026-12-08 사용자 결정)이 0.95초 동안 알갱이째 걷힌다.
 - **함정:** 장면 제목은 뒤 장면 밝기를 조금 따른다(튜닝 `sceneLight`). 그래서 걷힐 때 로딩 화면 제목과 색이 살짝 다를 수 있다. 제목 자리 튜닝을 바꾸면 로딩 화면은 저장된 `tuning.json` 값을 따른다.
-- **함정:** 로딩 화면이 가린 동안 3D는 첫 장면 한 장만 그리고 멈춘다(`setPaused`). GPU 없는 브라우저(랜딩 스크린샷의 swiftshader)는 가려진 장면을 계속 그리면 프레임이 넘어가지 않아 덮개가 남는다.
+- **함정:** 로딩 화면이 가린 동안 3D는 첫 장면 한 장만 그리고 멈춘다(`setPaused`). GPU 없는 브라우저(swiftshader 같은 소프트웨어 렌더러)는 가려진 장면을 계속 그리면 프레임이 넘어가지 않아 덮개가 남는다.
 
 ## 콘텐츠 틀
 

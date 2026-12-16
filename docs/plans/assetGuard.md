@@ -21,14 +21,14 @@
 | `.gitignore` | `git add` | `.assets/`(캐시, 로컬 시험 자리, 빌드 중간 파일), `*.local`(키 경로 파일), `.env`, `.env.*`. 리소스 확장자는 막지 않는다 |
 | `.githooks/` (`core.hooksPath`, `prepare`가 등록) | 커밋·푸시 | `main` 참조 보호(`reference-transaction`, `pre-push`)뿐. 리소스는 보지 않는다 |
 | `repo` 테스트 (`tools/assets/repo.test.mjs`) | `npm test`, 모든 `test:only` | `git ls-files`에서 `FILE_TYPES` 확장자(gltf 빼고)와 blend, fbx, obj, psd, tga, tif, tiff. 남은 초안 |
-| `task:check` (세션, 랜딩 에이전트) | 로컬 흐름: 원격 `main`에 푸시하기 전 | 위 `repo` 테스트를 돌린다 |
+| `task:check`, `task:pr -- --test` (세션) | 로컬 흐름: 브랜치를 푸시하기 전 | 위 `repo` 테스트를 돌린다 |
 | CI `pr.yml`, `deploy.yml` | 클라우드 PR 브랜치 푸시 뒤, `main` 푸시 뒤 | `npm test`(위 `repo` 포함). `assets:check`는 초안만 본다 |
 
 git에 든 파일은 코드·셰이더·문서·JSON·스크립트뿐이고, 가장 큰 파일은 `package-lock.json`(약 52KB), 가장 큰 코드는 `src/editor/panel.ts`(약 46KB)다. 코드 안 base64 data URL은 없다. R2로 옮기기 전 리소스는 이력에 남아 있다 (계획을 세울 때 잰 값 약 7MB).
 
 ### 빈틈
 
-1. **커밋 전 검사가 없다.** 훅 폴더는 있지만 리소스 훅은 없다. 로컬 흐름은 랜딩 에이전트의 `task:check`가 푸시 전에 `repo` 테스트로 막아 GitHub에는 가지 않지만, 작업 브랜치 커밋에는 이미 들어가 있다. 클라우드 흐름은 `claude/` 브랜치를 푸시한 뒤 CI가 돌아, 걸려도 파일이 GitHub(PR 기록)에 올라가 있다 ([dev/cloud.md](../dev/cloud.md)). → 일부 남음
+1. **커밋 전 검사가 없다.** 훅 폴더는 있지만 리소스 훅은 없다. 로컬 흐름도 `task:pr`은 테스트를 CI에 맡겨(`--test`가 없으면) 브랜치를 푸시한 뒤에야 걸린다. `task:check`를 먼저 치면 푸시 전에 막지만, 작업 브랜치 커밋에는 이미 들어가 있다. 클라우드 흐름은 `claude/` 브랜치를 푸시한 뒤 CI가 돌아, 걸려도 파일이 GitHub(PR 기록)에 올라가 있다 ([dev/cloud.md](../dev/cloud.md)). → 일부 남음
 2. ~~게임·콘텐츠 하나만 바꾼 작업은 저장소 검사를 안 돈다.~~ → 해결: `repo` 프로젝트를 `test:only`가 늘 돌린다 (`tools/test/only.mjs`).
 3. **확장자 목록이 닫혀 있다.** 글꼴(ttf, otf, woff, woff2), bmp, ico, mov, m4a, flac, aac, zip, pdf, ktx, basis, dds, usdz, dae, stl, ply, abc와 목록에 없는 새 형식은 통과한다. → 남음
 4. **크기와 내용을 보지 않는다.** 큰 JSON·데이터 파일, 코드 안 base64 data URL은 이력을 무겁게 하지만 통과한다. → 남음

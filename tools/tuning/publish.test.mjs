@@ -129,7 +129,7 @@ describe('값 파일 바로 반영', { timeout: 60_000 }, () => {
     git(['checkout', '-q', '--', TUNING]);
   });
 
-  it('랜딩 잠금이 잡혀 있으면 기다리라고 한다', () => {
+  it('main 잠금이 잡혀 있으면 기다리라고 한다', () => {
     write(mainRoot, TUNING, values(9));
     const lock = tryLock(join(stateDir(mainRoot), 'lock'), { branch: 'feature/x' });
     try {
@@ -141,7 +141,7 @@ describe('값 파일 바로 반영', { timeout: 60_000 }, () => {
     expect(git(['status', '--porcelain', '--untracked-files=no'])).toBe('');
   });
 
-  it('랜딩 에이전트의 빨리 감기는 반영 안 한 값 파일과 겹치면 덮지 않고 멈춘다', () => {
+  it('main 빨리 감기는 반영 안 한 값 파일과 겹치면 덮지 않고 멈춘다', () => {
     pushFromOther(LAYOUT, layout(7));
     git(['fetch', '-q', 'origin']);
     write(mainRoot, LAYOUT, layout(8));

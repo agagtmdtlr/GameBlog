@@ -14,7 +14,7 @@ three.js로 그래픽스 작업을 플레이하는 공간으로 보여 주는 �
 
 1. 원래 폴더에서 `npm run task:start -- <feature|fix|docs>/<주제>`. 이후 모든 일은 `../GameBlog-wt/<주제>`에서 한다.
 2. 화면을 볼 때는 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}`. "N번째"로 끝나면 조금 뒤 다시. 끝나면 `preview_stop`.
-3. 다 했으면 스킬 [`/land`](.claude/skills/land/SKILL.md)로 마무리한다 (`npm run task:pr`을 백그라운드로 돌린다: 로컬 검사 → push → PR → CI가 main과 합쳐 검사·병합 → 정리). `check-failed`면 워크트리에서 고쳐 다시 친다. GitHub을 쓸 수 없을 때만 예비 길 `npm run task:enqueue`(랜딩 에이전트). `task:start`·`task:status`가 최근 배포 실패를 알리면 사용자에게 알린다.
+3. 다 했으면 스킬 [`/land`](.claude/skills/land/SKILL.md)로 마무리한다 (`npm run task:pr`을 백그라운드로 돌린다: 로컬 검사 → push → PR → CI가 main과 합쳐 검사·병합 → 정리). `check-failed`면 워크트리에서 고쳐 다시 친다. `task:start`·`task:status`가 최근 배포 실패를 알리면 사용자에게 알린다.
 
 사용자는 편집기(그래픽스·추상화)로 원래 폴더에서 값 파일(`tuning.json`·`layout.json`)을 저장하고 편집기의 "main에 반영"으로 바로 넣는다 (M22). 원래 폴더에 보이는 그 변경(`task:status`의 "편집기 반영 대기")은 사용자 것이니 건드리지 않는다.
 

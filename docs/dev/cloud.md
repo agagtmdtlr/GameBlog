@@ -1,11 +1,11 @@
 # 클라우드 세션: PR로 반영하기
 
-Claude Code 클라우드 세션이 병합 대기열 대신 `claude/` 브랜치 PR로 main에 반영하는 절차와 워크플로 (M20).
+Claude Code 클라우드 세션이 `task:*` 도구 대신 `claude/` 브랜치 PR로 main에 반영하는 절차와 워크플로 (M20).
 
-- **기준:** main `e391414` (2026-12-11)
+- **기준:** main `c64a952` (2026-12-16)
 - **규칙:** [CLAUDE.md](../../CLAUDE.md) "작업 흐름", [rules.md](../rules.md)의 "리소스"
 
-클라우드 세션(웹, 환경 변수 `CLAUDE_CODE_REMOTE=true`)은 저장소를 받아 그 폴더 하나에서 혼자 일한다. 로컬 PC의 원래 폴더·`-wt` 워크트리·`.git/gameblog`(잠금, 대기열, 미리 보기 자리)·R2 키가 없으므로 랜딩 에이전트를 쓰지 않는다. `npm run task:*`는 클라우드에서 바로 멈추고 이 절차를 알린다 (`tools/git/task.mjs`). 로컬 흐름은 [workflow.md](workflow.md).
+클라우드 세션(웹, 환경 변수 `CLAUDE_CODE_REMOTE=true`)은 저장소를 받아 그 폴더 하나에서 혼자 일한다. 로컬 PC의 원래 폴더·`-wt` 워크트리·`.git/gameblog`(잠금, 대기열, 미리 보기 자리)·R2 키가 없으므로 `task:*` 도구를 쓰지 않는다. `npm run task:*`는 클라우드에서 바로 멈추고 이 절차를 알린다 (`tools/git/task.mjs`). 로컬 흐름은 [workflow.md](workflow.md).
 
 ## 쓰는 법
 
@@ -31,14 +31,14 @@ Claude Code 클라우드 세션이 병합 대기열 대신 `claude/` 브랜치 P
 - 다른 이름의 브랜치에서 온 PR(사람이 연 것 등)은 검사만 하고 병합하지 않는다.
 - GitHub 자동 병합(auto-merge)·브랜치 보호는 쓰지 않는다. 워크플로 토큰으로 한 병합은 push 이벤트를 만들지 않아 배포 워크플로가 돌지 않는다. 그래서 병합 뒤 배포를 직접 부른다(`workflow_dispatch`는 워크플로 토큰으로도 돈다). 저장소 설정을 바꿀 필요도 없다.
 
-## 로컬 랜딩과 함께
+## 로컬 세션과 함께
 
-- 로컬 랜딩 에이전트는 반영할 때마다 `origin/main`을 받아 원래 폴더 main을 빨리 감고(`catchUpMain`), push가 거절되면 되돌린다. PR 병합으로 main이 움직여도 따로 맞출 것이 없다.
+- 로컬 세션도 같은 `pr.yml`로 반영한다 (M28). 로컬 `task:start`가 `origin/main`을 받아 원래 폴더 main을 빨리 감으므로(`catchUpMain`) 클라우드 PR 병합으로 main이 움직여도 따로 맞출 것이 없다.
 - 로컬 세션과 클라우드 브랜치가 부딪히면 각자 자기 길(`task:sync`, `git merge origin/main`)에서 푼다.
 
 ## 훅
 
-- 가드(`tools/git/guardTool.mjs`)는 클라우드에서 원래 폴더 규칙(고치기·커밋 금지), `.claude/launch.json` 규칙, 미리 보기 자리 훅을 두지 않는다. 열쇠 변수(`GAMEBLOG_LAND`, `LANDING_AGENT`), `git add -A`류, main을 향한 push는 그대로 막는다.
+- 가드(`tools/git/guardTool.mjs`)는 클라우드에서 원래 폴더 규칙(고치기·커밋 금지), `.claude/launch.json` 규칙, 미리 보기 자리 훅을 두지 않는다. 열쇠 변수(`GAMEBLOG_LAND`, `GAMEBLOG_PUSH_MAIN`), `git add -A`류, main을 향한 push는 그대로 막는다.
 - git 훅(`.githooks`)은 `npm ci`·`npm install`의 `prepare`가 켠다. 켜져 있으면 로컬 main·원격 main을 바꾸는 것을 막아 같은 길로 이끈다.
 
 ## 함정·한계
@@ -51,4 +51,4 @@ Claude Code 클라우드 세션이 병합 대기열 대신 `claude/` 브랜치 P
 
 | 번호 | 결정 (날짜) |
 |---|---|
-| M20 | 클라우드 세션(`CLAUDE_CODE_REMOTE=true`)은 `task:*`·랜딩 에이전트를 쓰지 않고 `claude/` 브랜치를 push해 PR을 연다. `pr.yml`이 검사하고, 통과하면 병합 커밋으로 병합한 뒤 배포를 부른다. GitHub 자동 병합·브랜치 보호는 쓰지 않는다 (2026-12-09) |
+| M20 | 클라우드 세션(`CLAUDE_CODE_REMOTE=true`)은 `task:*`를 쓰지 않고 `claude/` 브랜치를 push해 PR을 연다. `pr.yml`이 검사하고, 통과하면 병합 커밋으로 병합한 뒤 배포를 부른다. GitHub 자동 병합·브랜치 보호는 쓰지 않는다 (2026-12-09) |

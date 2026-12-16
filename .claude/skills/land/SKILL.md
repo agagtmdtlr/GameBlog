@@ -15,7 +15,6 @@ description: 로컬 세션에서 작업 워크트리 브랜치를 PR(npm run tas
    - `check-failed`: `gh run view --log-failed`로 원인을 본다. main과 부딪혔으면 `npm run task:sync`로 두 쪽의 의도를 모두 살려 풀고, 그 밖이면 고쳐서 커밋한 뒤 다시 `npm run task:pr` (같은 PR에 push된다). 확정 안 한 리소스 때문이면 확정할지 사용자에게 묻는다.
    - `blocked`·`closed`: 손대지 말고 사용자에게 알린다. 미리 보기 서버 때문에 정리가 미뤄지면 `preview_stop` 뒤 다시 친다.
    - `waiting`(종료 코드 75): 다시 `npm run task:pr`로 기다린다.
-   - GitHub에 닿지 않는 등으로 PR을 쓸 수 없으면 예비 길 `npm run task:enqueue`(랜딩 에이전트)를 쓴다.
 4. **보고.** 사용자에게 다음을 적는다.
    - PR 주소와 반영한 main 커밋
    - 바꾼 파일 (요약)
