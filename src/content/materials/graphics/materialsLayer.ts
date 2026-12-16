@@ -1,4 +1,4 @@
-import { BoxGeometry, CapsuleGeometry, Group, Matrix3, Matrix4, Mesh, SphereGeometry, Vector2, Vector3, type BufferGeometry, type Material, type Texture, type WebGPURenderer } from 'three/webgpu';
+import { BoxGeometry, CapsuleGeometry, Group, Matrix3, Matrix4, Mesh, SphereGeometry, Vector2, Vector3, type BufferGeometry, type Material, type CubeTexture, type WebGPURenderer } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { CameraView, FrameView } from '../../../runtime/frame';
@@ -8,6 +8,7 @@ import { SURFACE_KINDS } from '../../../lib/shading';
 import type { EnvironmentMap } from '../../../lib/shading';
 import { cellCenter, CUBE_RADIUS, CUBE_SIZE, MATERIAL_STYLES, type MaterialStyle, type MaterialStyleId } from '../styles';
 import { createGlowColorMaterial, createAuroraMaterial, createCathodeMaterial, createQuicksandMaterial, createSunsetMaterial } from '../shaders/emissive';
+import { createTitaniumMaterial } from '../shaders/metal';
 import { createFrostedMaterial, createJellyMaterial, jellyPosition, type JellyDeform } from '../shaders/glass';
 import { jellyIdle, JellySpring, pickRay, raySphere, squashMatrix } from '../jelly';
 import { createGlowShell } from '../shaders/common';
@@ -49,8 +50,8 @@ export class MaterialsLayer implements RenderLayer {
   readonly object = new Group();
   private readonly light = new Vector3();
   private readonly resolution = new Vector2(1, 1);
-  private readonly envMap = { value: null as Texture | null };
-  private readonly envIntensity = { value: 0 };
+  /** 티타늄 결 재질: 환경 맵은 렌더러가 생긴 뒤(`prepare`) 잇는다 */
+  private readonly titanium = createTitaniumMaterial(this.light);
   private environment: EnvironmentMap | null = null;
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
@@ -97,8 +98,7 @@ export class MaterialsLayer implements RenderLayer {
   prepare(renderer: WebGPURenderer): void {
     if (this.environment) return;
     this.environment = createNodeRoomEnvironment(renderer, { size: 128 });
-    this.envMap.value = this.environment.texture;
-    this.envIntensity.value = 1;
+    this.titanium.setEnvironment(this.environment.texture as CubeTexture, this.environment.maxLod);
   }
 
   update(view: FrameView): void {
@@ -156,6 +156,7 @@ export class MaterialsLayer implements RenderLayer {
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.style.cursor = '';
     this.environment?.dispose();
+    this.titanium.dispose();
     this.labels.dispose();
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
@@ -186,15 +187,7 @@ export class MaterialsLayer implements RenderLayer {
       case 'jelly':
         return createJellyMaterial(this.jellyDeform);
       case 'titanium':
-        return createPbrNodeMaterial({
-          baseColor: [0.62, 0.63, 0.66],
-          metallic: 1,
-          roughness: 0.22,
-          lightDir: this.light,
-          lightColor: [2.2, 2.2, 2.2],
-          envMap: this.envMap,
-          envIntensity: this.envIntensity,
-        });
+        return this.titanium.material;
       case 'clay':
         return createPbrNodeMaterial({
           baseColor: [0.62, 0.62, 0.6],
