@@ -70,7 +70,7 @@ export function openBrowser(url) {
   spawn(command, args, { stdio: 'ignore', detached: true }).unref();
 }
 
-async function waitForPort(port, child, { timeoutMs = 60_000 } = {}) {
+export async function waitForPort(port, child, { timeoutMs = 60_000 } = {}) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
     if (child.exitCode !== null) fail(`개발 서버가 뜨지 못하고 끝났습니다 (종료 코드 ${child.exitCode})`);

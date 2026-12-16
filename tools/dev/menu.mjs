@@ -35,6 +35,14 @@ export async function askChoice(title, choices, { input = process.stdin, output 
   }
 }
 
+/** 바로가기 창이 까닭을 보이기 전에 닫히지 않게 Enter를 기다린다. 터미널이 아니면 그냥 지나간다 */
+export async function waitEnter(message) {
+  if (!process.stdin.isTTY) return;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  await rl.question(message);
+  rl.close();
+}
+
 /** 저장소의 contents.json에서 읽은 콘텐츠 목록 */
 export function contentChoices(root) {
   return editChoices(JSON.parse(readFileSync(join(root, 'src/content/home/contents.json'), 'utf8')).contents);

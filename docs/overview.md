@@ -33,7 +33,8 @@
 ```bash
 npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
 npm run edit                    # 번호 메뉴로 콘텐츠를 골라 편집기를 서버(25173)와 함께 연다
-npm run launch                  # 묻지 않고 메인 페이지 셰이더 편집기 열기 (launch:shortcut은 바탕화면·시작 메뉴 바로가기를 만든다)
+npm run launch                  # 묻지 않고 메인 페이지 셰이더 편집기 열기 (launch:shortcut은 편집·PR 보기 바로가기를 만든다)
+npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보기 (4173, 번호가 없으면 가장 최근 PR)
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
 npm run build                   # 타입 검사 뒤 dist/ 생성
@@ -55,7 +56,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit·layout 메뉴, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/` |
+| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/` |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr` ([dev/workflow.md](dev/workflow.md), [dev/cloud.md](dev/cloud.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |
 

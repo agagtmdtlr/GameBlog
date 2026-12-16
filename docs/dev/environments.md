@@ -16,6 +16,7 @@
 | 작업 워크트리 미리 보기 | 작업 브랜치 화면 | 워크트리에서 `npm run task:preview` 뒤 `preview_start {name: "preview"}` | `localhost:25180` | 그 워크트리 파일 |
 | 편집기 | 셰이더·후처리·재질 값, 오브젝트 자리·메인 카메라 | 바로가기 `GameBlog 편집`(아래 "원클릭 실행"), `npm run edit`, 또는 주소에 `&edit`, `` ` `` 키 | 개발 서버 + `?content=<id>&edit` (메인 페이지 `?edit`, 단색 화면으로 `&view=abstract`) | 셰이더·재질은 저장 단추 → `tuning.json`, 자리·카메라는 저절로 → `layout.json`, 원래 폴더면 main에 반영 단추 |
 | 빌드 미리 보기 | 배포본과 같은 빌드 | `npm run build` 뒤 앱: `preview_start {name: "gameblog-production"}` | `localhost:4173` | 없음 |
+| PR 보기 | 열린 PR을 병합 전에 보기 | 바로가기 `GameBlog PR 보기`(아래 "PR 보기"), `npm run demo -- [PR 번호]` | `localhost:4173` | 없음, 편집기 없음 |
 | 리소스 시험 자리 | 그림·모델·영상을 고쳐 볼 때 | `npm run assets:status`, 확정 `assets:promote` | 개발 서버 `/__assets/…` | 로컬 → 확정하면 R2 + `assets/manifest.json` |
 
 자세히: 편집기 [../tools/editor.md](../tools/editor.md), 추상화 보기 [../tools/abstractView.md](../tools/abstractView.md), 리소스 [../tools/assets.md](../tools/assets.md), R2 [../tools/r2.md](../tools/r2.md), 테스트 명령 [../overview.md](../overview.md).
@@ -27,7 +28,7 @@
 | 25173 | 원래 폴더 서버 `gameblog`, 원래 폴더의 `npm run edit` | `.claude/launch.json`, `edit.mjs`의 `MAIN_PORT` |
 | 25174 | 원래 폴더 서버 하나 더 (`gameblog-dev-alt`) | `.claude/launch.json` |
 | 25180 | 미리 보기 자리 하나 (`preview`, M8) | `state.mjs`의 `PREVIEW_PORT` |
-| 4173 | 빌드 미리 보기 (`gameblog-production`) | `.claude/launch.json` |
+| 4173 | 빌드 미리 보기 (`gameblog-production`), PR 보기 | `.claude/launch.json`, `demo.mjs`의 `DEMO_PORT` |
 
 - 25000번대는 Windows 동적 포트 범위 밖이라 예약되지 않는다 ([workflow/preview.md](workflow/preview.md) "포트 예약"). 4173은 R2 CORS 정책에 들어 있어 옮기지 않는다.
 - `vite.config.ts`에는 포트가 없다. 인자 없이 `npm run dev`만 치면 vite 기본 5173으로 뜬다. 앱 실행 설정이나 `npm run edit`를 쓴다.
@@ -41,10 +42,21 @@
 
 터미널 없이 아이콘 하나로 연다 (`tools/dev/launch.mjs`, 2026-12-11 사용자 요청).
 
-- **만들기:** 원래 폴더에서 한 번 `npm run launch:shortcut`. 바탕화면과 시작 메뉴에 `GameBlog 편집` 바로가기가 생긴다. 바로가기는 원래 폴더에서 `node tools/dev/launch.mjs`를 부른다 (npm을 거치지 않는다). node 경로가 바뀌면 다시 만든다.
+- **만들기:** 원래 폴더에서 한 번 `npm run launch:shortcut`. 바탕화면과 시작 메뉴에 `GameBlog 편집`과 `GameBlog PR 보기`(아래) 바로가기가 생긴다. 편집 바로가기는 원래 폴더에서 `node tools/dev/launch.mjs`를 부른다 (npm을 거치지 않는다). node 경로가 바뀌면 다시 만든다.
 - **쓰기:** 더블클릭 → 묻지 않고 메인 페이지의 편집기가 열린다 (2026-12-12 사용자 요청 "질문 없이 바로"). 자리만 볼 때는 패널 맨 위에서 **추상화**로 바꾼다. 다른 콘텐츠는 화면에서 그 콘텐츠로 옮겨 가 ⚙로 연다. `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠로 연다. 원래 폴더 서버로 열리니 저장한 뒤 편집기의 **main에 반영**을 누른다. 터미널에서는 `npm run launch`. 번호 메뉴가 필요하면 `npm run edit`.
 - **끄기:** 창을 닫으면 서버가 꺼지고 미리 보기 자리도 돌려준다 (`edit.mjs`·`slot.mjs`가 SIGHUP을 받아 정리). Ctrl+C도 같다.
 - 멈출 일(자리 대기 등)이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않는다.
+
+## PR 보기 (바로가기 `GameBlog PR 보기`)
+
+열린 PR을 편집기 없이, 배포본과 같은 빌드로 본다 (`tools/dev/demo.mjs`, 2026-12-16 사용자 요청). 원래 폴더를 PR 브랜치로 바꾸지 않아도 된다.
+
+- **쓰기:** 더블클릭 → 묻지 않고 가장 최근에 바뀐 열린 PR(초안 포함)을 받아 빌드하고 `localhost:4173`을 연다. PR이 콘텐츠 하나를 바꿨으면 그 콘텐츠를 바로 열고(메인 페이지 목록에 아직 없는 새 콘텐츠 포함), 없거나 여럿이면 메인 페이지를 연다. 주소는 모두 창에 적는다. 터미널에서는 `npm run demo -- 188`처럼 번호를 준다.
+- **바꾸기:** 창에서 Enter는 같은 PR의 최신 커밋 다시 받기, PR 번호 + Enter는 그 PR로 바꾸기. 창을 닫으면 서버가 꺼진다.
+- **자리:** PR 커밋을 전용 폴더 `D:\AgentD\GameBlog-demo`(브랜치 없는 워크트리)에 꺼내 거기서 빌드한다. 원래 폴더·작업 워크트리·미리 보기 자리는 건드리지 않는다. 이 폴더는 도구 것이라 안에서 고친 것은 다음 실행 때 덮인다. 의존성이 main과 다른 PR이면 그 폴더에 `npm ci`를 한다.
+- **보이는 것:** PR 브랜치의 최신 커밋 그대로다. main과 합친 꼴이 아니다. 리소스는 R2에서 받으므로 확정 안 한 시험 자리 파일은 나오지 않는다.
+- 포트는 R2 CORS 때문에 4173만 쓴다. 이미 PR 보기 창이 있으면 그 화면을 열고, 다른 서버가 쓰면 알리고 멈춘다.
+- 포크에서 온 PR은 열지 않는다 (빌드가 그 코드를 이 PC에서 돌린다). 목록은 `gh`로 읽으므로 로그인돼 있어야 한다.
 
 ## 고르기 메뉴 (`npm run edit`)
 

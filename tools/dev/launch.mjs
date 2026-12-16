@@ -3,13 +3,14 @@
 // 묻지 않고 메인 페이지의 편집기를 바로 연다 (2026-12-12 사용자 요청 "질문 없이 바로").
 // 자리·카메라도 같은 편집기에서 고친다. 다른 콘텐츠는 화면에서 옮겨 가 ⚙로 연다. `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠.
 // 바로가기 창에서 돌기 때문에, 멈출 일이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않게 한다.
-// `--shortcut`: 바탕화면과 시작 메뉴에 바로가기를 만든다 (Windows만, 원래 폴더의 이 파일을 node로 부른다).
+// `--shortcut`: 바탕화면과 시작 메뉴에 바로가기 둘(편집, PR 보기 `demo.mjs`)을 만든다 (Windows만, 원래 폴더의 파일을 node로 부른다).
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TaskError, context } from '../git/task.mjs';
+import { DEMO_NAME } from './demo.mjs';
 import { EditError, HOME_ID, editTask } from './edit.mjs';
+import { waitEnter } from './menu.mjs';
 import { SlotError } from './slot.mjs';
 
 /** 바로가기 이름 (파일 이름은 `<이름>.lnk`) */
@@ -21,15 +22,13 @@ export function launchArgs(argv) {
   return named ? argv : [HOME_ID, ...argv];
 }
 
-/** 바로가기가 부를 명령: 원래 폴더에서 `node tools/dev/launch.mjs` */
-export function shortcutSpec(mainRoot, node = process.execPath) {
-  return {
-    name: SHORTCUT_NAME,
-    target: node,
-    args: `"${join(mainRoot, 'tools', 'dev', 'launch.mjs')}"`,
-    cwd: mainRoot,
-    description: 'GameBlog 편집기 열기',
-  };
+/** 바로가기들이 부를 명령: 원래 폴더에서 `node tools/dev/<파일>`. PR 보기는 지구본 그림으로 구별한다 */
+export function shortcutSpecs(mainRoot, node = process.execPath) {
+  const spec = (name, file, description, icon) => ({ name, target: node, args: `"${join(mainRoot, 'tools', 'dev', file)}"`, cwd: mainRoot, description, icon });
+  return [
+    spec(SHORTCUT_NAME, 'launch.mjs', 'GameBlog 편집기 열기', `${node},0`),
+    spec(DEMO_NAME, 'demo.mjs', '열린 PR을 빌드해 보기 (편집기 없음)', '%SystemRoot%\\System32\\shell32.dll,13'),
+  ];
 }
 
 // 경로는 환경 변수로 넘겨 PowerShell 따옴표가 깨지지 않게 한다. 바탕화면은 OneDrive로 옮겨져 있을 수 있어 GetFolderPath로 찾는다.
@@ -43,7 +42,7 @@ foreach ($folder in @([Environment]::GetFolderPath('Desktop'), [Environment]::Ge
   $link.Arguments = $env:GB_ARGS
   $link.WorkingDirectory = $env:GB_CWD
   $link.Description = $env:GB_DESC
-  $link.IconLocation = $env:GB_TARGET + ',0'
+  $link.IconLocation = $env:GB_ICON
   $link.Save()
   Write-Output $path
 }
@@ -53,23 +52,16 @@ export function createShortcuts(spec, { log = console.log } = {}) {
   if (process.platform !== 'win32') throw new EditError('바로가기 만들기는 Windows에서만 됩니다. 터미널에서 npm run launch를 씁니다');
   const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SHORTCUT_SCRIPT], {
     encoding: 'utf8',
-    env: { ...process.env, GB_NAME: spec.name, GB_TARGET: spec.target, GB_ARGS: spec.args, GB_CWD: spec.cwd, GB_DESC: spec.description },
+    env: { ...process.env, GB_NAME: spec.name, GB_TARGET: spec.target, GB_ARGS: spec.args, GB_CWD: spec.cwd, GB_DESC: spec.description, GB_ICON: spec.icon },
   });
   for (const path of out.split(/\r?\n/).filter(Boolean)) log(`바로가기를 만들었습니다: ${path}`);
-}
-
-async function waitEnter(message) {
-  if (!process.stdin.isTTY) return;
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  await rl.question(message);
-  rl.close();
 }
 
 export async function launch({ argv = [] } = {}) {
   // 바로가기가 어디서 부르든 원래 폴더(또는 이 파일이 든 워크트리)에서 돈다
   process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'));
   if (argv.includes('--shortcut')) {
-    createShortcuts(shortcutSpec(context(process.cwd()).mainRoot));
+    for (const spec of shortcutSpecs(context(process.cwd()).mainRoot)) createShortcuts(spec);
     return;
   }
   process.title = SHORTCUT_NAME;
