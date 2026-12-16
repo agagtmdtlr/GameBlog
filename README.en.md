@@ -90,86 +90,62 @@ New scenes follow "새 콘텐츠 추가 절차" in [docs/engine/architecture.md]
 
 ## Assets on Cloudflare R2
 
-Large files such as images, models and videos are not stored in git. Git keeps every past version of a file in its history, so large files would make the repository heavier with every change. Instead, the actual files live in Cloudflare R2, and git holds only **a list of which name points to which file**, `assets/manifest.json`.
-
-```json
-"character": { "file": "deb6ce17…5553.glb", "bytes": 43480, "kind": "model" }
-```
-
-Each file in R2 is named after a hash (SHA-256) of its contents. When the contents change, so does the name, so an uploaded file never changes and browsers can safely cache it for a long time. Code never deals with hashes; it asks by name, as in `assetUrl('character')`.
+Large files such as images, models and videos stay out of git and live in Cloudflare R2. Git holds only the list `assets/manifest.json`, which maps names to files. R2 file names are content hashes (SHA-256), so an uploaded file never changes, and code refers to files by name only, as in `assetUrl('character')`.
 
 ```mermaid
 flowchart LR
-    edit["1. Edit<br/>on the local PC only"] --> promote["2. Promote<br/>assets:promote"]
-    promote --> r2[("Upload file to R2")]
-    promote --> manifest["Update manifest.json<br/>→ commit"]
-    manifest --> deploy["3. Deploy<br/>read the list, fetch from R2"]
+    edit["1. Edit<br/>.assets/local/ (local PC)"] --> promote["2. Promote<br/>assets:promote"]
+    promote --> r2[("Upload to R2")]
+    promote --> manifest["Commit manifest.json"]
+    manifest --> deploy["3. Deploy<br/>fetch from R2 by the list"]
     r2 --> deploy
 ```
 
-1. **Edit:** nothing is uploaded while you work. Changed files stay in `.assets/local/` (the local trial spot) in the repository folder on the local PC, and the dev server serves them first. However many times you change a file, nothing piles up in R2.
-2. **Promote:** when you are happy with the result, run `npm run assets:promote -- <name>` once on the task branch. The file is uploaded to R2, the list is updated with the new hash, and you commit that list change.
-3. **Deploy:** the built site reads the list and fetches the files from the R2 public URL.
+| Step | Where | What happens |
+|---|---|---|
+| Edit | Local PC | Changed files sit in the local trial spot and the dev server shows them. Nothing goes to R2 |
+| Promote | A local session on the owner's PC, which holds the R2 key | `npm run assets:promote -- <name>` uploads the file, then the list change is committed |
+| Check and deploy | Cloud sessions, CI | They check and build from the list alone, with no key. Unpromoted files stop the check |
 
-The R2 upload keys live only on the repository owner's local PC, outside the repository, so promoting (uploading) happens only in a local session on that PC. Cloud sessions and the deploy CI check and build from the list alone, without keys. Checks stop if unpromoted files remain or an asset file ends up in git.
-
-Commands and details: [assets/README.md](assets/README.md), [docs/tools/assets.md](docs/tools/assets.md), [docs/tools/r2.md](docs/tools/r2.md).
+More: [assets/README.md](assets/README.md) (commands) · [docs/tools/assets.md](docs/tools/assets.md) (structure, local trial spot, checks) · [docs/tools/r2.md](docs/tools/r2.md) (keys, operations)
 
 ## Local editing tools
 
-Tools that attach only to the dev server: you adjust values while watching the screen, and they are saved to files in the content's folder. They are not included in the deployed build.
+An editor attached only to the dev server lets you change values while watching the screen. It is not part of the deployed build.
 
-| Command | What you adjust | Saved to |
+| What it changes | How to open | Saved to |
 |---|---|---|
-| `npm run edit` | Shader, post-processing and material values (panel next to the content) | Save button → `tuning.json` |
-| Objects tab of the same editor | Object position, rotation and scale, main camera framing | Automatically after 0.5 s → `layout.json` |
+| Shader, post-processing and material values | `npm run edit [content]` | Save button → `tuning.json` |
+| Object placement and the main camera | Objects tab of the same editor | Automatically → `layout.json` |
+| Preview of an open PR | `npm run demo -- <PR number>` | Nothing (same build as the site, no editor) |
 
-- The buttons at the top of the panel switch the screen between **그래픽스** (graphics: the real screen) and **추상화** (abstract: flat colors and outlines, with a plan view and the 4:3, 16:9 and 16:10 framings side by side). Nothing reloads, and the selection and undo history carry over. Only the home page has the abstract view.
-- Run it without a name to pick the content from a numbered menu, or give a name to open it directly, e.g. `npm run edit -- meadow`.
-- One click: run `npm run launch:shortcut` once to put a `GameBlog 편집` shortcut on the desktop and in the Start menu. Double-click it to open the home page's editor with no questions. Closing the window also stops the server.
-- View a PR: the same command also creates a `GameBlog PR 보기` shortcut. Double-click it to build the most recent open PR and view it without the editor (`npm run demo -- <PR number>`).
-- **Changing values only:** save on the main checkout's (`main`) server, with no worktree, then press **main에 반영** (publish to main) at the bottom of the editor. Under the main lock it commits just those value files (`tuning.json`, `layout.json`) on top of the latest `origin/main` and pushes, without touching the main checkout's working files. For a content's values it also bumps that entry's `updated` in `contents.json` in the same commit. Tests and the build are left to the deploy workflow.
-- **Changing code as well:** open a task worktree's server with `--topic <topic>`, e.g. `npm run edit -- meadow --topic <topic>`, and commit the saved files like any other change so they land through a PR (`npm run task:pr`).
+| Scope of the change | Server | How it reaches `main` |
+|---|---|---|
+| Value files only | Original folder (`main`) | **main에 반영** (publish to main) button at the bottom of the editor |
+| Code as well | Task worktree (`--topic <topic>`) | PR (`npm run task:pr`) |
 
-Ports and environments: [docs/dev/environments.md](docs/dev/environments.md).
+More: [docs/dev/environments.md](docs/dev/environments.md) (ports, shortcut `npm run launch:shortcut`, PR preview) · [docs/tools/editor.md](docs/tools/editor.md) (usage, publish to main) · [docs/tools/abstractView.md](docs/tools/abstractView.md) (graphics and abstract views)
 
 ## Parallel work with agents
 
-Several agent sessions work on this repository at the same time. No session works on `main` directly or pushes to it, and hooks block anything that goes around this path. Local and cloud sessions alike push a work branch and open a PR to `main`; the PR workflow checks each PR merged with the latest `main` and lands them one at a time.
-
-- **Local sessions** (on the repository owner's PC): each session gets its own branch and worktree and, when done, opens a PR with `npm run task:pr`. When the repository owner changes only value files in the editor, they use **main에 반영** from "Local editing tools" above.
-- **Cloud sessions** (Claude Code on the web): push a `claude/` branch and open a PR. See "Cloud sessions" below.
+Several agent sessions work at the same time. No session pushes to `main` directly (a hook blocks it); each sends its work branch as a PR. The PR workflow checks each PR merged onto the latest `main` and merges them one at a time, so nobody has to order the merges by hand.
 
 ```mermaid
-flowchart TB
-    subgraph sessions["Sessions working in parallel"]
-        a["Local session A<br/>task:start feature/x"] --> wa["worktree<br/>../GameBlog-wt/x"]
-        b["Local session B<br/>task:start fix/y"] --> wb["worktree<br/>../GameBlog-wt/y"]
-        c["Cloud session<br/>claude/z"]
-    end
-    wa -- "commit own files,<br/>task:pr" --> local
-    wb -- "commit own files,<br/>task:pr" --> local
-    local["local checks<br/>merge latest main, assets,<br/>hotspot notes"] -- "push, PR" --> pr
-    c -- "push, PR" --> pr
-    subgraph pr["PR workflow pr.yml (each PR in parallel)"]
-        direction LR
-        p1["merge the PR<br/>into origin/main"] --> p2["asset check<br/>npm test, build"] --> p3["push the merge<br/>commit to main"]
-    end
-    p1 -- "conflict" --> back["back to the session:<br/>task:sync, try again"]
-    p2 -- "failure" --> back
-    p3 -- "main moved<br/>(up to 3 tries)" --> p1
-    p3 --> deploy["deploy workflow<br/>GitHub Pages"]
+flowchart LR
+    local["Local session<br/>task:start → worktree"] -- "task:pr" --> pr
+    cloud["Cloud session<br/>claude/ branch"] -- "push, PR" --> pr
+    pr["PR workflow pr.yml<br/>merge onto latest main → check → push"] -- "conflict or failure" --> back["Session resolves with task:sync and retries"]
+    pr -- "passes" --> main["main"]
+    editor["Editor<br/>publish to main (value files only)"] --> main
+    main --> deploy["Deploy<br/>GitHub Pages"]
 ```
 
-1. **Start:** `npm run task:start -- <feature|fix|docs>/<topic>` creates a branch from the latest `main` in its own worktree (`../GameBlog-wt/<topic>`). Worktrees are created and removed only through these tools; a guard blocks a hand-run `git worktree add`/`remove` or deleting a worktree folder outright (a worktree's `node_modules` is a link to the main checkout's, so a wrong delete wipes the main checkout's packages).
-2. **Work:** the session edits only in its worktree and commits only the files it changed. A single local preview slot is shared by taking turns (`npm run task:preview`). Hotspots that several sessions edit together (doc indexes, the home page content list, the handheld folder, value files) have set rules ([docs/rules.md](docs/rules.md) "병렬 작업").
-3. **PR:** `npm run task:pr` merges the latest `main` into the branch, runs the checks only a local session can do (unpromoted assets, per-session overrides, the `updated` reminder, hotspot notes), pushes the branch and opens a PR. It then waits for the merge and cleans up the worktree. Tests and the build run in CI (`-- --test` also runs them locally). `-- --draft` opens a draft PR that is checked but not merged.
-4. **Merge:** the PR workflow (`.github/workflows/pr.yml`) merges the PR into the fetched `origin/main` with `--no-ff`, runs the asset check, the full `npm test` and the build on that merge commit (about 30 seconds on Linux), then pushes it to `main` without force. If another PR moved `main` in the meantime, the push is rejected and it merges and checks again on the new `main` (up to 3 tries). So two PRs that passed separately never break `main` together, and nobody merges by hand in a chosen order (a guard blocks `gh pr merge`). After merging it deletes the branch and triggers deployment. Draft PRs and PRs from other branches are only checked.
-5. **Conflicts:** merge drivers handle the files that clash most. For Markdown, when both sides only appended lines at the same spot, both are kept; the home page content list (`contents.json`) is merged per content with the later `updated`; the asset manifest and `.claude/launch.json` are merged by name. Any other conflict or a failed check goes back to the session untouched; the session resolves it with `npm run task:sync` and runs `task:pr` again. `npm run task:report` ranks the files that clashed most.
+| Session | Branch and place | How it lands | Procedure |
+|---|---|---|---|
+| Local (owner's PC) | `feature/…`, `fix/…`, `docs/…`, worktree `../GameBlog-wt/<topic>` | `npm run task:pr` | [workflow.md](docs/dev/workflow.md) · [workflow/pr.md](docs/dev/workflow/pr.md) |
+| Cloud (Claude Code on the web) | `claude/<topic>` | Push, then a PR. A non-draft PR merges by itself once checks pass | [cloud.md](docs/dev/cloud.md) |
 
-**Cloud sessions:** they have no local worktrees or R2 keys, so `npm run task:*` stops at once and points to the PR procedure. The session commits only the files it changed on a `claude/<topic>` branch, pushes it and opens a PR; the same PR workflow as step 4 checks and merges it. Promoting assets and retaking preview images are done in a local session.
-
-Full procedure: [CLAUDE.md](CLAUDE.md), [docs/dev/workflow.md](docs/dev/workflow.md), PR merging in [docs/dev/workflow/pr.md](docs/dev/workflow/pr.md), and for cloud sessions [docs/dev/cloud.md](docs/dev/cloud.md).
+Hotspots that several sessions edit are covered in [docs/rules.md](docs/rules.md) "병렬 작업" (parallel work), and the merge drivers that resolve conflicts in [docs/dev/workflow/internals.md](docs/dev/workflow/internals.md) "핫스팟과 병합 드라이버" (hotspots and merge drivers), both in Korean. [CLAUDE.md](CLAUDE.md) has the whole flow.
 
 ## Getting started
 
