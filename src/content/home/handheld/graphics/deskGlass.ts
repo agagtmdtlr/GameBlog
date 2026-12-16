@@ -1,4 +1,4 @@
-import { BufferGeometry, CanvasTexture, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector2, type Texture } from 'three';
+import { BufferGeometry, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, Vector2, type Texture } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
@@ -9,6 +9,7 @@ import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 탁상 시계 곁에 놓인 투명한 물컵 (2026-12-03 사용자 요청). 자리는 배치 파일 `layout.json`의 `glass`이고 편집기에서 옮긴다 (2026-12-10 사용자 요청, 전에는 시계 그룹 안에 고정).
@@ -225,9 +226,7 @@ export function createDeskGlass(): Group {
 
   // 얼음 → 물 → 유리 차례로 그린다. 물·유리는 깊이를 쓰지 않는 반투명이고, 얼음만 깊이를 써서
   // 물낯 위로 나온 얼음 뒤의 물낯은 가려지고 물에 잠긴 얼음은 그 위로 물낯·유리가 덮인다.
-  const frostTexture = new CanvasTexture(drawIceFrost());
-  frostTexture.colorSpace = SRGBColorSpace;
-  frostTexture.wrapS = frostTexture.wrapT = RepeatWrapping;
+  const frostTexture = canvasTexture(drawIceFrost(), { repeat: true });
   const iceMaterial = material(ICE.color, ICE.opacity, ICE.roughness, { map: frostTexture, bump: ICE.frostBump });
   iceMaterial.depthWrite = true;
   const ice = new Mesh(iceGeometry(), iceMaterial);
@@ -257,8 +256,7 @@ export function createDeskGlass(): Group {
   glass.renderOrder = 2;
   group.add(glass);
 
-  const shadowTexture = new CanvasTexture(drawContactShadow());
-  shadowTexture.colorSpace = SRGBColorSpace;
+  const shadowTexture = canvasTexture(drawContactShadow());
   const size = GLASS.bottomRadius * 2.6;
   const shadow = new Mesh(
     new PlaneGeometry(size, size),

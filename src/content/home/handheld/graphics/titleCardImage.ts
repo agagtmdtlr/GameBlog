@@ -1,6 +1,7 @@
-import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
+import { CanvasTexture } from 'three';
 import { drawTitleCard, loadTitleCardFonts } from '../../../../lib/titleCard';
 import { HOME_TITLE_CARD, homeTitleFonts } from '../../titleCardStyle';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 메인 페이지 제목 카드 그림 (글과 글꼴은 `titleCardStyle.ts`). 글꼴을 다 불러오면 그리고 `onReady`를 부른다.
@@ -9,10 +10,7 @@ import { HOME_TITLE_CARD, homeTitleFonts } from '../../titleCardStyle';
 export function createTitleCardImage(title: string, onReady: () => void): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.minFilter = LinearFilter;
-  texture.generateMipmaps = false;
+  const texture = canvasTexture(canvas, { mipmaps: false });
   void loadTitleCardFonts(homeTitleFonts()).then(() => {
     drawTitleCard(canvas, { title, titleUppercase: HOME_TITLE_CARD.titleUppercase, titleFont: HOME_TITLE_CARD.titleFont, subtitleFont: HOME_TITLE_CARD.subtitleFont });
     texture.needsUpdate = true;

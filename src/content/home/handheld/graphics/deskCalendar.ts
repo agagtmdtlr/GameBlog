@@ -1,14 +1,15 @@
-import { BoxGeometry, CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, TorusGeometry } from 'three';
+import { BoxGeometry, CanvasTexture, Color, Group, Mesh, PlaneGeometry, TorusGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
 import { type CalendarSheet, MONTH_NAMES, calendarSheet, sameSheet } from '../calendarPage';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 책상 위 스탠드 종이 달력 (2026-12-11 사용자 요청). 판지 두 장을 ㅅ자로 세운 탁상 달력이고, 앞쪽 판에 스프링으로 묶은 종이 묶음이
@@ -50,14 +51,7 @@ const SHEET = { width: CALENDAR.width * 0.96, height: SLANT * 0.86 };
 const CANVAS = { width: 1024, height: Math.round((1024 * SHEET.height) / SHEET.width) };
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * CALENDAR.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => CALENDAR.roomBoost);
 
 function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number; metallic?: number }): PbrMaterial {
   const c = new Color(options.color ?? 0xffffff).multiplyScalar(options.gain ?? 1);
@@ -212,9 +206,7 @@ export function createDeskCalendar(): DeskCalendar {
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS.width;
   canvas.height = CANVAS.height;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { anisotropy: 8 });
   const paper = material({ map: texture, gain: CALENDAR.paperGain, roughness: 0.85, surface: SURFACE_KINDS.paper });
   const page = new Mesh(new PlaneGeometry(SHEET.width, SHEET.height), paper);
   page.name = 'calendarPage';

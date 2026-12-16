@@ -1,8 +1,9 @@
-import { AdditiveBlending, BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
+import { AdditiveBlending, BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, RepeatWrapping } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { stepSpring } from '../cameraShake';
 import { caseMaterial } from './caseMaterial';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 책상 왼쪽 창가, 연필꽂이 앞에 둔 나무 탁상 라디오 (2026-12-13 사용자 요청·결정: 음악을 켜고 끄는 곳, 나무 탁상 라디오).
@@ -50,9 +51,7 @@ function canvasOf(width: number, height: number): [HTMLCanvasElement, CanvasRend
 }
 
 function textureOf(canvas: HTMLCanvasElement, repeat = false): CanvasTexture {
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
+  const texture = canvasTexture(canvas, { anisotropy: 4 });
   if (repeat) texture.wrapS = texture.wrapT = RepeatWrapping;
   return texture;
 }

@@ -7,13 +7,11 @@ import {
   LinearFilter,
   LinearSRGBColorSpace,
   Matrix4,
-  NearestFilter,
   Mesh,
   MeshBasicMaterial,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
-  SRGBColorSpace,
   Vector2,
   Vector3,
   RenderTarget,
@@ -25,12 +23,13 @@ import { homeNodeShaders, pbr } from './pbr';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS, SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { drawPlayButton, playButtonAt } from '../playButton';
 import { wear } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 책상 위 17인치급 CRT 모니터 (2026-12-10 사용자 요청, docs/content/home/crtMonitor.md). 메인 페이지의 주인공 장치다:
@@ -143,14 +142,7 @@ export interface DeskMonitor {
   render(renderer: WebGPURenderer, seconds: number): boolean;
 }
 
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * MONITOR.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => MONITOR.roomBoost);
 
 /** 미리 보기를 바꿀 때 번쩍이며 넘어가는 시간 (초) */
 const SWITCH_SECONDS = 0.35;
@@ -300,8 +292,7 @@ function createScreen(): Screen {
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
+  const texture = canvasTexture(canvas);
   let current: MonitorSource = null;
   let playButton = false;
   const average = new Color(0.3, 0.4, 0.6);
@@ -327,12 +318,8 @@ function createScreen(): Screen {
     if (pixels?.texture.image !== source.canvas) {
       pixels?.texture.dispose();
       pixels?.material.dispose();
-      const pixelTexture = new CanvasTexture(source.canvas);
-      pixelTexture.colorSpace = SRGBColorSpace;
       // 예전 큰 캔버스에 번지지 않게 키워 그리던 것과 같은 그림: 가장 가까운 픽셀, 밉맵 없음
-      pixelTexture.magFilter = NearestFilter;
-      pixelTexture.minFilter = NearestFilter;
-      pixelTexture.generateMipmaps = false;
+      const pixelTexture = canvasTexture(source.canvas, { pixelated: true });
       // 번지는 빛 탭 간격(`uSize`)은 화면 픽셀(640×480) 그대로 둔다
       pixels = { texture: pixelTexture, material: homeNodeShaders().crt.createCrtNodeMaterial({ ...uniforms, uMap: { value: pixelTexture } }) };
     }

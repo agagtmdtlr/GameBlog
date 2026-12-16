@@ -23,6 +23,18 @@ export const ENVIRONMENT = {
 /** 환경 맵을 넣었을 때의 빛 세기 (2026-12-13 사용자 요청으로 0.8에서 줄였다: 방 빛은 바탕만, 주인공 빛은 모니터 화면) */
 export const ENVIRONMENT_INTENSITY = 0.25;
 
+/** 공유 방 빛 세기(`ENVIRONMENT.intensity`)에 소품의 배율(`boost`, 보통 `roomBoost`)을 곱한 uniform. 맵을 나중에 넣어도, 배율을 튜닝해도 따라간다 */
+export function boostedRoomLight(boost: () => number): { value: number } {
+  return {
+    get value(): number {
+      return ENVIRONMENT.intensity.value * boost();
+    },
+    set value(_: number) {
+      // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
+    },
+  };
+}
+
 /** 월드 단위 1(몸체 너비)이 실제 몇 미터인지. 표면 결의 크기를 실제 기기(너비 9cm)에 맞춘다. */
 const METERS_PER_UNIT = 0.09;
 

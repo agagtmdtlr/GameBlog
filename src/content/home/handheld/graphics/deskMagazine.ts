@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, SRGBColorSpace, BoxGeometry } from 'three';
+import { CanvasTexture, Color, Group, Mesh, PlaneGeometry, BoxGeometry } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted as createPbr, type PbrMaterial } from './pbr';
@@ -9,6 +9,7 @@ import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor, type WearKind } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 게임기 옆 책상에 놓인 옛 게임 잡지 (2026-11-30 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -369,9 +370,7 @@ export function createDeskMagazine(title: string): DeskMagazine {
   pages.position.z = MAGAZINE.thickness / 2;
   group.add(pages);
 
-  const texture = new CanvasTexture(drawMagazineCover(title));
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(drawMagazineCover(title), { anisotropy: 8 });
   const loaded = paintCoverPhoto(texture);
   const cover = new Mesh(
     new PlaneGeometry(MAGAZINE.width, MAGAZINE.height),

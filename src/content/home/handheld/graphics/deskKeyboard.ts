@@ -1,13 +1,14 @@
-import { BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, SRGBColorSpace, Shape, TubeGeometry, Vector3, type Texture } from 'three';
+import { BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, Shape, TubeGeometry, Vector3, type Texture } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor, type WearKind } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 게임기 왼쪽 책상에 놓인 옛 키보드 (2026-12-01 사용자 요청). 화면 가장자리에 걸쳐 일부만 보이는 소품이다.
@@ -368,14 +369,7 @@ export function keycapGeometry(key: Key, cell: Cell, canvasSize: { width: number
 }
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * KEYBOARD.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => KEYBOARD.roomBoost);
 
 function material(options: { color: number; map?: Texture; surface?: number; roughness?: number; glow?: number; wear?: WearKind }): PbrMaterial {
   const c = new Color(options.color);
@@ -490,9 +484,7 @@ export function createDeskKeyboard(): DeskKeyboard {
 
   const keys = keyboardLayout();
   const { canvas, cells } = drawKeycaps(keys);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { anisotropy: 8 });
   const capMaterial = material({ color: 0xffffff, map: texture, surface: SURFACE_KINDS.glossyPlastic });
   const CAP_REST = KEYBOARD.capRest;
   const caps = keys.map((key, i) => {

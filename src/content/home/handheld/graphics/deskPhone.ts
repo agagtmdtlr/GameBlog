@@ -1,13 +1,11 @@
 import {
   BoxGeometry,
   type BufferGeometry,
-  CanvasTexture,
   Color,
   ExtrudeGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
-  SRGBColorSpace,
   Shape,
   ShapeGeometry,
 } from 'three';
@@ -15,11 +13,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 머그잔 옆에 화면이 위로 보이게 눕혀 둔 스마트폰 (2026-12-13 사용자 요청: 스마트폰을 만들어 머그잔 옆에, 화면부가 보이게 눕혀서).
@@ -85,14 +84,7 @@ export function lockText(time: Date): LockText {
 }
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * PHONE.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => PHONE.roomBoost);
 
 /** 가운데 원점, 폭 `w`·길이 `l`·모서리 반지름 `r`인 둥근 사각형 */
 function roundedRect(w: number, l: number, r: number): Shape {
@@ -361,9 +353,7 @@ export function createDeskPhone(): DeskPhone {
   const canvas = document.createElement('canvas');
   canvas.width = PHONE.canvasWidth;
   canvas.height = Math.round((PHONE.canvasWidth * glass.length) / glass.width);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { anisotropy: 8 });
   const screenMaterial = new MeshBasicMaterial({ map: texture, toneMapped: false });
   screenMaterial.color.setScalar(PHONE.screenGain);
   const screen = new Mesh(phoneGlassGeometry(), screenMaterial);

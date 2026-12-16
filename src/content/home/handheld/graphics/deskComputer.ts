@@ -1,9 +1,10 @@
-import { CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, SRGBColorSpace } from 'three';
+import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { digitSegments, type Segment } from '../clockFace';
 import { caseMaterial } from './caseMaterial';
 import { MONITOR } from './deskMonitor';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 주인공 모니터 밑에 깐 90년대 가로형 데스크톱 컴퓨터 본체 (2026-12-13 사용자 요청: 가로형 본체 위에 모니터).
@@ -130,9 +131,7 @@ export function createDeskComputer(): DeskComputer {
   const panelX = -width / 2 + 0.95;
   const displayZ = foot + bodyHeight - 0.4;
   box(0.66, 0.03, 0.36, 0.02, slot, panelX - 0.2, out(0.03), displayZ);
-  const texture = new CanvasTexture(drawMhzDisplay(COMPUTER.mhz));
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
+  const texture = canvasTexture(drawMhzDisplay(COMPUTER.mhz), { anisotropy: 4 });
   const display = new Mesh(new RoundedBoxGeometry(0.56, 0.02, 0.29, 1, 0.005), new MeshBasicMaterial({ map: texture, toneMapped: false }));
   display.position.set(panelX - 0.2, out(0.05), displayZ);
   group.add(display);

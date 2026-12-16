@@ -1,14 +1,15 @@
-import { AdditiveBlending, CanvasTexture, Color, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, SRGBColorSpace, Shape } from 'three';
+import { AdditiveBlending, Color, ExtrudeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Shape } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr, type PbrMaterial } from './pbr';
 import { type ClockReading, SEGMENTS, type Segment, clockReading, digitSegments, sameReading } from '../clockFace';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 책상 위 디지털 탁상 시계 (2026-12-02 사용자 요청). 자리는 배치 파일 `layout.json`의 `clock`이고(편집기에서 옮긴다),
@@ -48,14 +49,7 @@ const DISPLAY = { width: CLOCK.width * 0.76, height: FACE_LENGTH * 0.56 };
 const CANVAS = { width: 768, height: Math.round((768 * DISPLAY.height) / DISPLAY.width) };
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * CLOCK.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => CLOCK.roomBoost);
 
 function material(color: number, options: { surface?: number; roughness?: number; opacity?: number } = {}): PbrMaterial {
   const c = new Color(color);
@@ -272,9 +266,7 @@ export function createDeskClock(floorZ: number): DeskClock {
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS.width;
   canvas.height = CANVAS.height;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { anisotropy: 8 });
   const display = new Mesh(new PlaneGeometry(DISPLAY.width, DISPLAY.height), new MeshBasicMaterial({ map: texture, toneMapped: false }));
   display.name = 'clockDisplay';
   display.position.z = 0.0065;
@@ -298,8 +290,7 @@ export function createDeskClock(floorZ: number): DeskClock {
   group.add(snooze);
 
   // 숫자 빛이 앞 책상에 붉게 번진다 (더하기 섞기).
-  const spillTexture = new CanvasTexture(drawSpill());
-  spillTexture.colorSpace = SRGBColorSpace;
+  const spillTexture = canvasTexture(drawSpill());
   const spill = new Mesh(
     new PlaneGeometry(width * 1.5, 0.75),
     new MeshBasicMaterial({

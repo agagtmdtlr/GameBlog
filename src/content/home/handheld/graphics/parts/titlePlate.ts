@@ -1,12 +1,11 @@
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { TITLE, toModel } from '../../layout';
 import { DUSK } from '../duskRoom';
+import { canvasTexture } from '../canvasTexture';
 
 /** 상표 자리에 붙인 오림 글자 제목 스티커 */
 export function createTitlePlate(canvas: HTMLCanvasElement): Mesh {
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { anisotropy: 8 });
   const width = (TITLE.height * canvas.width) / Math.max(1, canvas.height);
   const mesh = new Mesh(
     new PlaneGeometry(width, TITLE.height),

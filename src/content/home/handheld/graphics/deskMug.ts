@@ -7,7 +7,6 @@ import {
   LatheGeometry,
   Mesh,
   PlaneGeometry,
-  SRGBColorSpace,
   TorusGeometry,
   Vector2,
   Vector3,
@@ -17,10 +16,11 @@ import { SURFACE_KINDS } from '../../../../lib/shading';
 import { homeNodeShaders, pbr, } from './pbr';
 import { wear } from './wear';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 키보드 앞에 놓인 커피 머그잔과 그 위로 오르는 김 (2026-12-13 사용자 요청: 커피를 채운 머그잔을 키보드 앞에, 김이 올라오는 효과).
@@ -84,14 +84,7 @@ export interface DeskMug {
 }
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * MUG.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => MUG.roomBoost);
 
 function material(options: { color?: number; map?: CanvasTexture; roughness: number }) {
   const c = new Color(options.color ?? 0xffffff);
@@ -252,9 +245,7 @@ function glazeTexture(): CanvasTexture {
       for (const glyph of layout.glyphs) drawGlyph(ctx, glyph, ox, oy);
     }
   }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { anisotropy: 8 });
   return texture;
 }
 
@@ -273,8 +264,7 @@ function coffeeTexture(): CanvasTexture {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
   }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
+  const texture = canvasTexture(canvas);
   return texture;
 }
 

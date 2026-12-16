@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, CylinderGeometry, type Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
+import { Color, CylinderGeometry, type Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { drawSunsetSky } from '../../sunsetSky';
 import { createDeskCurtain } from './deskCurtain';
 import { createDeskWindow, type DeskWindow } from './deskWindow';
@@ -7,6 +7,7 @@ import { SPECKLES } from '../deskPaint';
 import { Parts, drawSpeckle, finish, textureOf } from './studentDesk';
 import { ROOM, WINDOW, flushWindowMask } from './windowLight';
 import { profiler } from '../../../../lib/profiler';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 책상을 둘러싼 방 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽에 창, 반쯤 친 커튼, 해 질 녘 노을).
@@ -83,8 +84,7 @@ export function createDeskRoom(): DeskRoom {
 
   // 창밖 노을 하늘 (빛을 받지 않는 그림 판). 지붕은 3D 집이 그 앞에 서므로 그림 지붕 실루엣은 뺀다
   const { sky } = DESK_ROOM;
-  const texture = new CanvasTexture(drawSunsetSky(1024, 680, 0.3, 0.32, false));
-  texture.colorSpace = SRGBColorSpace;
+  const texture = canvasTexture(drawSunsetSky(1024, 680, 0.3, 0.32, false));
   const skyMaterial = new MeshBasicMaterial({ map: texture, toneMapped: false, color: new Color(sky.brightness, sky.brightness, sky.brightness) });
   const skyPanel = new Mesh(new PlaneGeometry(sky.width, sky.height), skyMaterial);
   skyPanel.position.set(outside - sky.distance, sky.centerY, sky.centerZ);
