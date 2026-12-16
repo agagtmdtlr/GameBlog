@@ -91,6 +91,7 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 |---|---|
 | `character` | Blender `tools/blender/build_character.py` |
 | `handheld/crt-monitor` | Blender `tools/blender/crtMonitor.py` ([home.md](../content/home.md)) |
+| `handheld/chair-cardigan` | Blender `tools/blender/chairCardigan.py`, 천 시뮬레이션 ([chair.md](../content/home/chair.md) "가디건") |
 | `sponza/model` | Python `tools/sponza/pack_sponza.py`, 원본 `sponza-source`를 먼저 `assets:pull -- --source` ([sponza.md](../content/sponza.md)) |
 | `sausage/model` | Blender `tools/blender/exportSausage.py`, 원본 `sausage-blend`를 먼저 `assets:pull -- --source` ([sausage.md](../content/sausage.md)) |
 
@@ -146,6 +147,7 @@ R2 공개 주소의 응답. `assets:check`가 확인한다.
 |---|---|---|
 | `character` (glb) | 없음 | 빌더 |
 | `handheld/crt-monitor`, `handheld/earphones` (glb) | `home/handheld/graphics/deskMonitor.ts`, `deskEarphones.ts` | 빌더, 직접 |
+| `handheld/chair-cardigan` (glb) | `home/handheld/graphics/deskChair.ts` | 빌더 |
 | `handheld/magazine-cover`, `case-*`, `disc-*` (jpg) | `deskMagazine.ts`, `deskDiscs.ts` (캔버스에 그려 `crossOrigin`) | 직접 |
 | `preview/<콘텐츠>` (jpg) | `home/contents.json`의 `preview` → `home/previewMedia.ts` | 편집기 미리 보기 찍기 ([home.md](../content/home.md)) |
 | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` (woff2) | `home/titleCardStyle.ts` (`FontFace`, 장면 제목과 로딩 화면, [titleCard.md](../lib/titleCard.md)) | 직접 (OFL 글꼴을 fontTools로 굳히고 줄임. `fonts/ultra-regular`는 2026-12-13에 쓰던 제목 글꼴로 지금은 쓰지 않는다) |

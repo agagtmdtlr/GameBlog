@@ -47,6 +47,13 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python', 'tools/blender/crtMonitor.py', '--', '--out', out]],
   },
+  // 메인 페이지 의자 등받이에 걸친 가디건: 천 시뮬레이션으로 늘어뜨린 모양을 굽는다 (docs/content/home/chair.md "가디건")
+  'handheld/chair-cardigan': {
+    inputs: ['tools/blender/chairCardigan.py'],
+    sources: [],
+    ext: 'glb',
+    command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/chairCardigan.py', '--', '--out', out]],
+  },
   // 소시지 캐릭터: Blender 원본의 모디파이어와 표정을 굳혀 GLB로 (docs/content/sausage.md)
   'sausage/model': {
     inputs: ['tools/blender/exportSausage.py'],

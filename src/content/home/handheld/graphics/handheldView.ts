@@ -581,6 +581,13 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const mouseButtons = new Set<object>(mouse.buttons);
   const mouseParts = new Set<object>(mouse.grabbables);
   const chairMeshes = new Set<object>(chair?.meshes ?? []);
+  // 의자에 걸친 옷은 따로 불러온다: 다 오면 의자처럼 잡히고 다시 그린다
+  void chair?.garment.then((meshes) => {
+    if (disposed) return;
+    pickables.push(...meshes);
+    for (const mesh of meshes) chairMeshes.add(mesh);
+    invalidate();
+  });
   /** 마지막으로 고른 곳 (월드). 의자를 잡은 곳이 손가락을 따라가게 돌림 빠르기를 구하고, 마우스를 잡은 곳을 기억한다 */
   const lastHit = new Vector3();
   /** 마지막으로 고른 모니터 화면 자리 (`DeskMonitor.screenUv`: u 왼쪽 → 오른쪽, v 아래 → 위) */
