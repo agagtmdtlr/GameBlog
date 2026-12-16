@@ -87,8 +87,8 @@ describe('카메라 개체 계산', () => {
     expect(roundRig({ position: [1.23456, -0.00001, 2], target: [0, 0.5555, 1], fovY: 21.456 })).toEqual({ position: [1.235, 0, 2], target: [0, 0.556, 1], fovY: 21.5 });
   });
 
-  it('도구별 손잡이: 옮기기는 축 셋, 돌리기는 몸체에만 고리 둘', () => {
-    expect(rigHandleWorld('move', 'target', POSE, AXES, 1).map((s) => s.handle)).toEqual(['x', 'y', 'z']);
+  it('도구별 손잡이: 옮기기는 축 셋과 면 셋, 돌리기는 몸체에만 고리 둘', () => {
+    expect(rigHandleWorld('move', 'target', POSE, AXES, 1).map((s) => s.handle)).toEqual(['x', 'y', 'z', 'xy', 'xz', 'yz']);
     expect(rigHandleWorld('turn', 'eye', POSE, AXES, 1).map((s) => s.handle)).toEqual(['yaw', 'pitch']);
     expect(rigHandleWorld('turn', 'target', POSE, AXES, 1)).toEqual([]);
     expect(rigHandleWorld('scale', 'eye', POSE, AXES, 1)).toEqual([]);

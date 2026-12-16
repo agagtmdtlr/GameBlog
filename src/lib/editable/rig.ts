@@ -14,7 +14,7 @@ export interface RigPose {
 }
 
 /** 끌 수 있는 손잡이: 옮기기 축 셋, 화면 평면으로 옮기기, 돌리기 고리 둘(좌우·숙이기), 몸체로 고개 돌리기, 시야각 */
-export type RigHandle = 'x' | 'y' | 'z' | 'free' | 'yaw' | 'pitch' | 'look' | 'fov';
+export type RigHandle = 'x' | 'y' | 'z' | 'xy' | 'xz' | 'yz' | 'free' | 'yaw' | 'pitch' | 'look' | 'fov';
 
 /** 시야각 범위 (도). 튜닝 `camera.fovY`와 같다 */
 export const RIG_FOV = { min: 10, max: 60 } as const;
@@ -134,7 +134,17 @@ export function rigHandleWorld(
 ): { handle: RigHandle; points: Vec3[]; closed: boolean }[] {
   const center = part === 'eye' ? pose.position : pose.target;
   if (tool === 'move') {
-    return (['x', 'y', 'z'] as const).map((handle, i) => ({ handle, points: [center, add(center, scale(axes[i], reach))], closed: false }));
+    const out: { handle: RigHandle; points: Vec3[]; closed: boolean }[] = (['x', 'y', 'z'] as const).map((handle, i) => ({
+      handle,
+      points: [center, add(center, scale(axes[i], reach))],
+      closed: false,
+    }));
+    // 축 둘의 면 (xy·xz·yz): 두 축 쪽으로 [0.25, 0.55]·reach인 네모
+    for (const [handle, a, b] of [['xy', 0, 1], ['xz', 0, 2], ['yz', 1, 2]] as const) {
+      const corner = (u: number, v: number) => add(center, add(scale(axes[a], u * reach), scale(axes[b], v * reach)));
+      out.push({ handle, points: [corner(0.25, 0.25), corner(0.55, 0.25), corner(0.55, 0.55), corner(0.25, 0.55)], closed: true });
+    }
+    return out;
   }
   if (tool !== 'turn' || part !== 'eye') return [];
   const ring = (axis: Vec3, handle: RigHandle) => {
@@ -176,12 +186,29 @@ function segmentDistance(p: readonly [number, number], a: readonly [number, numb
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 
+/** 점이 다각형 안인가 (짝홀 규칙) */
+function insidePolygon(p: readonly [number, number], points: readonly (readonly [number, number])[]): boolean {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i];
+    const [xj, yj] = points[j];
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 /** 화면 점에서 `slop`(px) 안에 있는 가장 가까운 손잡이. 없으면 `null` */
 export function rigHandleAt(shapes: readonly RigHandleShape[], point: readonly [number, number], slop: number): RigHandle | null {
   let best: RigHandle | null = null;
   let bestDistance = slop;
   for (const shape of shapes) {
     const n = shape.points.length;
+    // 면 손잡이(xy·xz·yz)는 네모 안을 눌러도 잡힌다
+    if (shape.closed && shape.handle.length === 2 && insidePolygon(point, shape.points)) {
+      bestDistance = 0;
+      best = shape.handle;
+      continue;
+    }
     const segments = shape.closed ? n : n - 1;
     for (let i = 0; i < segments; i++) {
       const d = segmentDistance(point, shape.points[i], shape.points[(i + 1) % n]);

@@ -19,6 +19,7 @@ import type { PlacementSpace, Sphere } from './place';
 import type { RigPose } from './rig';
 
 export * from './camera';
+export * from './gizmo';
 export * from './pick';
 export * from './place';
 export * from './rig';
