@@ -2,7 +2,7 @@
 
 화면 후처리를 모듈(`NodeScreenPass`)로 나눠 콘텐츠가 순서대로 늘어놓는 `src/lib/shading/post/`의 구조, 쓰는 법, 새 모듈을 더하는 절차를 다룬다.
 
-- **기준:** main (2026-12-14, WebGPU 전용)
+- **기준:** main (2026-12-14, three.js `WebGPURenderer` 전용)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더"
 - **결정:** 맨 아래 "결정" (P). 체인 순서 편집은 결정 C3·C7 ([tools/editor.md](../tools/editor.md))
 - **관련:** 엔진이 체인을 돌리는 자리는 [engine/rendering.md](../engine/rendering.md), 공용 셰이더는 [shading.md](shading.md)
@@ -32,7 +32,7 @@ chain.end(renderer, camera);
 | 자리 | 하는 일 |
 |---|---|
 | `post/screenPass.ts` | 타입(`PassTraits`·`PlanPass`), 순서 검사 `validatePassOrder`, GPU 없이 차례를 정하는 `planChain`, 내부 해상도 계산 |
-| `post/node.ts` | WebGPU 진입점 (`three/webgpu`를 받으므로 `post/index.ts`와 따로) |
+| `post/node.ts` | 노드 후처리 진입점 (`three/webgpu`를 받으므로 `post/index.ts`와 따로) |
 | `post/node/chain.ts` | `NodeScreenPassChain`(메인 타깃, 사이 타깃 두 자리 × 밉맵 여부, 입구 변환, 내부 해상도·키우기), 시험용 `createNodeCopyPass` |
 | `post/node/quad.ts` | `NodePassQuad`(`QuadMesh` + `MeshBasicNodeMaterial`), `vUv`·`fragCoord`·`quad.read(uv)` |
 | `post/node/types.ts`, `factories.ts`, `hash.ts` | `NodeScreenPass`·`NodePassContext`, 튜닝 값만으로 만드는 모듈 `standaloneNodePassFactories`, 고정 시드 난수 |

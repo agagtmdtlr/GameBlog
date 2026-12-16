@@ -1,6 +1,6 @@
 # Sponza
 
-Crytek Sponza 아트리움을 공용 PBR(TSL판, WebGPU 백엔드)로 그리고 자유 카메라로 둘러보는 씬 `sponza`(`src/content/sponza/`, `?content=sponza`)와 그 모델 리소스를 다룬다.
+Crytek Sponza 아트리움을 공용 PBR(TSL판)로 그리고 자유 카메라로 둘러보는 씬 `sponza`(`src/content/sponza/`, `?content=sponza`)와 그 모델 리소스를 다룬다.
 
 - **기준:** main `f45a7b9` (2026-12-14)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"

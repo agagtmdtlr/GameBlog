@@ -111,7 +111,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 
 ### 그래픽 등록
 
-`runtime/render/graphics.ts`의 `Graphics`. 구현과 그리기 순서는 [rendering.md](rendering.md).
+`runtime/render/graphics.ts`의 `Graphics`. 구현과 그리기 순서는 [rendering.md](rendering.md), three.js가 맡는 것과 실행 틀·콘텐츠가 맡는 것의 나눔은 [rendering.md](rendering.md) "three.js와 우리 코드의 경계".
 
 | 창구 | 하는 일 |
 |---|---|

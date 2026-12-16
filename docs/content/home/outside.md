@@ -56,6 +56,6 @@
 - **소리:** 열면 바깥 바람·나뭇잎·먼 동네 소리가 열린 몫만큼 커진다 ([sound.md](sound.md) "창밖 소리").
 - 열린 몫은 페이지를 다시 열면 처음 값으로 돌아간다. 실제 브라우저·휴대폰에서 아직 안 봤다 (2026-12-14, 클라우드 세션).
 
-창밖 풍경·먼지·머그 김은 WebGPU 길용 TSL판이 `content/home/shaders/{outside,dust,steam}.ts`에 있다 (단계 8b). 같은 uniform 객체를 읽는 TSL 재질로 만든다 (`usePbrBackend()`가 모듈을 미리 받는다). 먼지는 점 대신 화면 크기 네모 실례로 그리고, 나뭇가지 굽힘·떨림·잎 씨앗은 꼭짓점 버퍼 한도(8개) 때문에 `aBranch` 한 속성으로 묶어 읽는다.
+창밖 풍경·먼지·머그 김의 셰이더는 TSL로 `content/home/shaders/{outside,dust,steam}.ts`에 있다. 같은 uniform 객체를 읽는 TSL 재질로 만든다 (`usePbrBackend()`가 모듈을 미리 받는다). 먼지는 점 대신 화면 크기 네모 실례로 그리고, 나뭇가지 굽힘·떨림·잎 씨앗은 꼭짓점 버퍼 한도(8개) 때문에 `aBranch` 한 속성으로 묶어 읽는다.
 
-창빛 가림 그림과 햇빛 깊이 그림도 WebGPU 길이 있다 (단계 8c-1): `windowMask.ts`의 `WindowMaskNodeRenderer`가 그리고(WebGPU 렌더 타깃은 v=0이 위 행이라 그늘 층 y를 뒤집어 그린다), `sunShadow.ts`는 렌더러가 WebGPU면 `count: 0` 깊이 타깃에 멈춘 것·움직이는 것을 한꺼번에 다시 그린다.
+창빛 가림 그림과 햇빛 깊이 그림은 GPU 렌더 타깃에 그린다: `windowMask.ts`의 `WindowMaskNodeRenderer`가 그리고(렌더 타깃은 v=0이 위 행이라 그늘 층 y를 뒤집어 그린다), `sunShadow.ts`는 `count: 0` 깊이 타깃에 멈춘 것·움직이는 것을 한꺼번에 다시 그린다.

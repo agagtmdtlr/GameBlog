@@ -4,20 +4,20 @@
 
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-A static web app built with three.js (WebGPU) and TypeScript. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
+A static TypeScript web app that draws its 3D with three.js. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
 
 **Deployed at:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
 - PC browsers only. Input is keyboard and mouse; phones and tablets (touch) are not supported.
 - Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
-- Requires a browser with WebGPU or WebGL2 support. Without WebGPU, three.js draws the same shaders with WebGL2.
+- Requires a browser with WebGPU or WebGL2 support. three.js picks which one to draw with (WebGL2 when WebGPU is missing).
 
 ## Tech stack
 
 | Item | Details |
 |---|---|
-| Rendering | [three.js](https://threejs.org/) `WebGPURenderer` (WebGPU, falling back to WebGL2), with hand-written TSL (`three/tsl`) node shaders |
+| Rendering | Drawn by [three.js](https://threejs.org/). One `WebGPURenderer` uses WebGPU, or WebGL2 when WebGPU is missing. Shaders are written in TSL (`three/tsl`), and three.js turns them into WGSL or GLSL |
 | Physics | [Rapier](https://rapier.rs/) rigid-body physics engine (`@dimforge/rapier3d`, WASM), downloaded only by content that uses it |
 | Language and tools | TypeScript, Vite, Vitest |
 | Assets | Cloudflare R2 (see "Assets on Cloudflare R2" below) |
@@ -29,8 +29,8 @@ There are two runtime dependencies, `three` and `@dimforge/rapier3d`. Rapier is 
 
 ```mermaid
 flowchart LR
-    R["WebGPURenderer<br/>WebGPU, else WebGL2"] --> layers
-    subgraph layers["Content layers: TSL node materials (no GLSL)"]
+    R["three.js WebGPURenderer<br/>WebGPU or WebGL2 (three.js picks)"] --> layers
+    subgraph layers["Content layers: TSL node materials (no hand-written GLSL)"]
         direction TB
         toon["Toon · outline<br/>computed in sRGB"]
         shadow["Light-space depth<br/>(shadows)"] --> pbr["PBR<br/>linear → ACES · AgX"]
@@ -42,6 +42,8 @@ flowchart LR
     layers -.->|no post| out
     prof["?profile<br/>CPU · GPU · memory · sections"] -.-> out
 ```
+
+three.js handles the GPU APIs, pipelines and shader translation; our code decides the scene, the TSL shader contents, render targets, the post-processing order and when things are redrawn. The full split is in [rendering](docs/engine/rendering.md), section "three.js와 우리 코드의 경계" (in Korean).
 
 More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/shading.md) · [screenPass](docs/lib/screenPass.md) · [profiler](docs/lib/profiler.md)
 

@@ -46,7 +46,7 @@
 
 - 렌더링은 three.js로 한다 (2026-11-15 사용자 결정). 구조는 [engine/rendering.md](engine/rendering.md).
 - 엔진에 셰이더나 메시 그리기 경로를 두지 않는다. 콘텐츠는 지오메트리와 셰이더를 가진 층(`RenderLayer`)을 그 콘텐츠의 `graphics/`에서 `Graphics`로 등록한다. 정점 속성 이름을 렌더러에 박아 넣지 않는다 (2026-11-24 사용자 결정. 엔진 툰 셰이더·그림자 패스·CPU 스키닝은 2026-12-10에 지웠다, [engine/architecture.md](engine/architecture.md)의 "지운 엔진 그리기 경로").
-- 렌더러는 `three/webgpu`의 `WebGPURenderer` 하나다 (2026-12-14 사용자 결정, 계획서는 지웠고 결정은 [engine/rendering.md](engine/rendering.md)에 있다). GPU API(`gl.*`·WebGPU 직접 호출)를 직접 부르지 않는다.
+- 렌더러는 `three/webgpu`의 `WebGPURenderer` 하나다 (2026-12-14 사용자 결정, 계획서는 지웠고 결정은 [engine/rendering.md](engine/rendering.md)에 있다). GPU API(`gl.*`·WebGPU 직접 호출)를 직접 부르지 않는다. 그리는 API(WebGPU·WebGL2)는 three.js가 고르고, 우리 코드는 그 위에서 장면·셰이더 내용·렌더 타깃·후처리 순서를 정한다 (2026-12-16 사용자 확인, 경계는 [engine/rendering.md](engine/rendering.md) "three.js와 우리 코드의 경계").
 - 셰이더는 TSL(`three/tsl`) 노드 재질로 쓴다. 공용은 `lib/shading/`의 TSL 함수를 `import`하고, 콘텐츠만의 것은 `content/<id>/shaders/`(`.ts`)에 둔다 (W1). `ShaderMaterial`·GLSL은 쓰지 않는다 (렌더러가 못 그린다).
 - sRGB 변환은 렌더러 출력에서 한 번 한다. 렌더러 톤 매핑은 끄고(`NoToneMapping`), 빛을 선형으로 계산하는 셰이더(PBR)가 공용 톤 매핑 함수(`acesFilm`·`agxFilm`)로 한다. sRGB로 계산하는 셰이더(툰·외곽선)는 `srgbToLinear`로 낸다 (W2).
 - 그림자는 층이 `prepare`에서 빛 쪽 깊이 타깃을 직접 그리고 TSL 비교 샘플로 읽는다. 렌더러 그림자(`shadowMap`)는 쓰지 않는다 (W4, 2026-12-14 사용자 요청).
