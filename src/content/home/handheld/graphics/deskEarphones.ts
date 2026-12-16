@@ -25,7 +25,7 @@ export const EARPHONES = {
   /** 매끈한 플라스틱 */
   roughness: 0.3,
   /** 빛줄기 밖에서 묻히지 않게 방 빛(환경 맵)에 곱하는 몫 (키보드의 `roomBoost`와 같은 꾀) */
-  roomBoost: 1.6,
+  roomBoost: 1.1,
 } as const;
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */

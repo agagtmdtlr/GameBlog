@@ -36,6 +36,7 @@
     "darkenSpeed": 3,
     "mapping": "agx",
     "saturation": 1.1,
+    "contrast": 1,
     "vignette": 0.35
   },
   "bloom": {

@@ -54,7 +54,8 @@
   "toneMapping": {
     "mapping": "agx",
     "exposure": 1.4,
-    "saturation": 1.15
+    "saturation": 1.15,
+    "contrast": 1.3
   },
   "post": {
     "chain": ["ssao", "lightShafts", "titleCard", "retro", "filmLook"],

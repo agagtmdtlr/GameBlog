@@ -40,7 +40,7 @@ export const WEBCAM = {
   /** 표시등 색 (sRGB) */
   ledColor: 0xff3a2a,
   /** 방 빛(환경 맵)을 더 받는 배율 (화분과 같은 꾀) */
-  roomBoost: 1.8,
+  roomBoost: 1.3,
 } as const;
 
 /** 팔레트 칸: sRGB 색, 거칠기, 금속성. 3 × 3 칸, 왼쪽 위부터 채운다 */

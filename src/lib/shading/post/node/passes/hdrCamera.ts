@@ -87,6 +87,7 @@ export function createHdrCameraNode(values: HdrCameraValues): HdrCameraNodePass 
   const compensation = uniform(1);
   const agx = uniform(1);
   const saturation = uniform(1);
+  const contrast = uniform(1);
   const vignette = uniform(0);
   const tanHalfFov = uniform(0.5);
   const aspect = uniform(1);
@@ -100,7 +101,7 @@ export function createHdrCameraNode(values: HdrCameraValues): HdrCameraNodePass 
     const cos4 = float(1).div(t2.add(1).mul(t2.add(1)));
     const falloff = cos4.sub(1).mul(vignette).add(1);
     const color = min(scene.rgb.mul(exposure.mul(falloff)), 65000);
-    const mapped = select(agx.greaterThan(0.5), agxFilm(color, saturation), adjustSaturation(acesFilm(color), saturation).clamp(0, 1));
+    const mapped = select(agx.greaterThan(0.5), agxFilm(color, saturation, contrast), adjustSaturation(acesFilm(color), saturation).clamp(0, 1));
     return vec4(mapped, scene.a);
   })();
 
@@ -157,6 +158,7 @@ export function createHdrCameraNode(values: HdrCameraValues): HdrCameraNodePass 
       compensation.value = 2 ** values.compensation;
       agx.value = values.mapping === 'aces' ? 0 : 1;
       saturation.value = values.saturation;
+      contrast.value = values.contrast;
       vignette.value = values.vignette;
       const fov = (ctx.camera as Partial<PerspectiveCamera>).fov ?? 60;
       tanHalfFov.value = Math.tan(((fov * Math.PI) / 180) / 2);

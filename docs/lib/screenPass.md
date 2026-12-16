@@ -83,7 +83,7 @@ chain.end(renderer, camera);
 | `wetLens` | linear, `warps`, `needsMipmaps` | 매 프레임 `setTime` | 흐린 장면 위 빗방울 속은 또렷하게 (Élie Michel의 셰이더를 옮김, CC BY 3.0) |
 | `lensFlare` | linear | 없음 | 밝은 점 그림(Half-float, 밉맵) → 별빛 갈래·고스트·고리 → 더하기. `threshold`로 고른다 |
 | `bloom` | linear | 없음 | 문턱 거르기 → 단마다 반씩 줄이기(13탭, 최대 8단) → 텐트 필터로 키워 더하기. 단 타깃 Half-float. `threshold`로 고른다 |
-| `hdrCamera` | linear, `needsHdr` | 매 프레임 `setClock` | HDR 카메라 (2026-12-17 Sponza). 톤 매핑 전 밝기를 받아야 하므로 재질의 `PBR_TONE`을 없음으로 둔다. 측광: 입력을 64² 그림으로 줄이며 칸마다 16점 log2 휘도 × 가운데 무게 → 쌍선형 4탭으로 16·4·1 → 1² 두 장을 번갈아 지난 값에서 잰 값으로 시간만큼 지수 적응(밝아질 때·어두워질 때 빠르기 따로). 화면 한 장: 노출(중간 회색 / 2^적응 × 2^보정) × 렌즈 주변 감광(코사인 4제곱, 시야각을 따름) → AgX나 ACES → 채도. 자동 노출을 끄면 측광을 건너뛴다. 식은 `passes/hdrCamera/params.ts`의 CPU 함수와 같다. 블룸은 이 앞에 둔다 |
+| `hdrCamera` | linear, `needsHdr` | 매 프레임 `setClock` | HDR 카메라 (2026-12-17 Sponza). 톤 매핑 전 밝기를 받아야 하므로 재질의 `PBR_TONE`을 없음으로 둔다. 측광: 입력을 64² 그림으로 줄이며 칸마다 16점 log2 휘도 × 가운데 무게 → 쌍선형 4탭으로 16·4·1 → 1² 두 장을 번갈아 지난 값에서 잰 값으로 시간만큼 지수 적응(밝아질 때·어두워질 때 빠르기 따로). 화면 한 장: 노출(중간 회색 / 2^적응 × 2^보정) × 렌즈 주변 감광(코사인 4제곱, 시야각을 따름) → AgX(채도·대비 `contrast`, 메인 페이지의 공유 대비와 따로)나 ACES → 채도. 자동 노출을 끄면 측광을 건너뛴다. 식은 `passes/hdrCamera/params.ts`의 CPU 함수와 같다. 블룸은 이 앞에 둔다 |
 | `titleCard` | linear | 만들 때 제목 그림 텍스처 | 캔버스 제목 그림을 화면 위쪽에 덮는다. 뒤 모듈(렌즈 왜곡·필름 룩)이 글자에도 걸린다 ([titleCard.md](titleCard.md)) |
 | `retro` | linear, `warps` | 매 프레임 `setClock`, `setStill` | 레트로 열화. 셰이더 한 장(입력 8번 읽기)에 줄 흔들림 → 색 어긋남 → 밝기 흐림 → YIQ 색 번짐 → 화면 출력값 기준 색 단계 줄이기와 4×4 바이어 디더링. 밝은 곳을 1로 자르므로 linear 맨 뒤에. 픽셀 값은 기준 높이 화면 기준 (`filmLookUnit`) |
 | `filmLook` | display | 매 프레임 `setClock` | 그레인·주사선·비네트·물빠짐·밝기 떨림·트래킹 띠. 크기 단위 `filmLookUnit` |

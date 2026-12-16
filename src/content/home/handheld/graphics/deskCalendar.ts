@@ -32,7 +32,7 @@ export const CALENDAR = {
   /** 스프링 고리 수·반지름·굵기 */
   rings: { count: 24, radius: 0.045, tube: 0.007 },
   /** 방 빛(환경 맵)을 더 받는 배율 (키보드의 `roomBoost`와 같은 꾀) */
-  roomBoost: 2.2,
+  roomBoost: 1.5,
   /** 종이 바탕색 배수: 저녁 방의 남색 빛만으로는 흰 종이가 잿빛으로 묻혀 이만큼 곱한다 */
   paperGain: 4,
   /** sRGB 색: 판지, 종이 옆면, 스프링 */

@@ -43,6 +43,16 @@ export const HDR_CAMERA_PARAMS = {
     group: '톤',
   },
   saturation: { type: 'number', default: 1.1, min: 0, max: 2, step: 0.01, label: '채도', help: 'AgX 곡선 뒤 채도 배율 (1이면 기본)', group: '톤' },
+  contrast: {
+    type: 'number',
+    default: 1,
+    min: 0.5,
+    max: 2,
+    step: 0.01,
+    label: 'AgX 대비',
+    help: '1보다 크면 그늘만 가라앉는다 (메인 페이지 `PBR_TONE_CONTRAST`와 같은 식, 따로 둔다). aces에는 쓰지 않는다',
+    group: '톤',
+  },
   vignette: {
     type: 'number',
     default: 0.35,

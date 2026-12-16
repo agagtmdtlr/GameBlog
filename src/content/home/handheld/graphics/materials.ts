@@ -23,7 +23,11 @@ export const ENVIRONMENT = {
 /** 환경 맵을 넣었을 때의 빛 세기 (2026-12-13 사용자 요청으로 0.8에서 줄였다: 방 빛은 바탕만, 주인공 빛은 모니터 화면) */
 export const ENVIRONMENT_INTENSITY = 0.25;
 
-/** 공유 방 빛 세기(`ENVIRONMENT.intensity`)에 소품의 배율(`boost`, 보통 `roomBoost`)을 곱한 uniform. 맵을 나중에 넣어도, 배율을 튜닝해도 따라간다 */
+/**
+ * 공유 방 빛 세기(`ENVIRONMENT.intensity`)에 소품의 배율(`boost`, 보통 `roomBoost`)을 곱한 uniform. 맵을 나중에 넣어도, 배율을 튜닝해도 따라간다.
+ * 2026-12-17 사용자 요청(그늘이 밝다): 방 빛은 그림자가 없어 그늘을 채우므로 소품 배율을 모두 0.7배쯤으로 낮췄다 (1.6 → 1.1, 1.8·1.9 → 1.3,
+ * 2.2 → 1.5, 2.4 → 1.7). 그늘 속 소품은 그림자를 드리우는 모니터 화면 빛(`screenShadow.ts`)이 밝힌다.
+ */
 export function boostedRoomLight(boost: () => number): { value: number } {
   return {
     get value(): number {
