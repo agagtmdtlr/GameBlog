@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cameraView, cellCenter, GRID_COLUMNS, GRID_SPACING, LABEL_LIFT, LABEL_SIZE, labelCenter, labelNumber, labelRowV, MATERIAL_STYLES } from './styles';
+import { CATHODE_PIXEL, CATHODE_SHELL } from './shaders/emissive';
+import { cameraView, cellCenter, CUBE_SIZE, GRID_COLUMNS, GRID_SPACING, LABEL_LIFT, LABEL_SIZE, labelCenter, labelNumber, labelRowV, MATERIAL_STYLES } from './styles';
 
 describe('재질 격자', () => {
   it('스타일 아홉 가지가 겹치지 않고 3 × 3이다', () => {
@@ -47,5 +48,15 @@ describe('재질 격자', () => {
     for (let i = 1; i < rows.length; i++) expect(rows[i][1]).toBeCloseTo(rows[i - 1][0]);
     expect(labelNumber(0)).toBe('01');
     expect(labelNumber(8)).toBe('09');
+  });
+
+  it('Cathode 겉면은 좁은 폰 화면에서도 화소 칸 반 대각선보다 넓게 몸 밖으로 나온다', () => {
+    // 세로 폰(가로 320 CSS 픽셀): 몸 밖 여유가 칸 반 대각선보다 좁으면 윤곽 칸이 덜 찬다
+    const width = 320;
+    const view = cameraView(width / 700);
+    const halfW = Math.tan(view.fovY / 2) * view.position[2] * (width / 700);
+    const pxPerUnit = width / (2 * halfW);
+    const margin = (CATHODE_SHELL - 1) * (CUBE_SIZE / 2) * pxPerUnit;
+    expect(margin).toBeGreaterThan((CATHODE_PIXEL * Math.SQRT2) / 2);
   });
 });
