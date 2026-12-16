@@ -1,5 +1,7 @@
 import { abs, clamp, cross, dFdx, dFdy, dot, float, floor, fract, Fn, If, length, min, mix, normalize, select, sign, sin, smoothstep, vec3 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
+import { hash3 as surfaceHash } from './hash';
+import { fbm3 as surfaceFbm, valueNoise3 as surfaceNoise } from './noise';
 
 /**
  * 공용 표면 조각의 TSL판 (GLSL `chunks/surface.glsl`과 같은 식): 절차 무늬 `surfacePattern`과 화면 미분 범프 `surfaceBump`.
@@ -7,35 +9,6 @@ import type { Node } from 'three/webgpu';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
-
-const surfaceHash = Fn(([p0]: [V3]) => {
-  const p = fract(p0.mul(0.3183099).add(vec3(0.71, 0.113, 0.419))).mul(17).toVar();
-  return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)));
-}).setLayout({ name: 'surfaceHash', type: 'float', inputs: [{ name: 'p0', type: 'vec3' }] });
-
-/** 값 노이즈 0~1 */
-const surfaceNoise = Fn(([x]: [V3]) => {
-  const i = floor(x).toVar();
-  const f0 = fract(x);
-  const f = f0.mul(f0).mul(float(3).sub(f0.mul(2))).toVar();
-  const h = (x1: number, y1: number, z1: number) => surfaceHash(i.add(vec3(x1, y1, z1)));
-  const lower = mix(mix(h(0, 0, 0), h(1, 0, 0), f.x), mix(h(0, 1, 0), h(1, 1, 0), f.x), f.y);
-  const upper = mix(mix(h(0, 0, 1), h(1, 0, 1), f.x), mix(h(0, 1, 1), h(1, 1, 1), f.x), f.y);
-  return mix(lower, upper, f.z);
-}).setLayout({ name: 'surfaceNoise', type: 'float', inputs: [{ name: 'x', type: 'vec3' }] });
-
-/** 네 겹 노이즈 0~1 */
-const surfaceFbm = Fn(([p0]: [V3]) => {
-  const p = p0.toVar();
-  const value = float(0).toVar();
-  let amplitude = 0.5;
-  for (let i = 0; i < 4; i++) {
-    value.addAssign(surfaceNoise(p).mul(amplitude));
-    p.assign(p.mul(2.03).add(vec3(1.7, 9.2, 3.1)));
-    amplitude *= 0.5;
-  }
-  return value.div(0.9375);
-}).setLayout({ name: 'surfaceFbm', type: 'float', inputs: [{ name: 'p0', type: 'vec3' }] });
 
 /** 법선이 가장 크게 향하는 축에 맞춘 평면 좌표 (타일·천 무늬용) */
 const surfacePlane = Fn(([p, n]: [V3, V3]) => {

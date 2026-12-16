@@ -24,7 +24,7 @@
 | `shaders/terrain.ts` | `MeadowTerrain`: `MEADOW`로 TSL 높이·너울·점 함수를 만든다 (CPU와 같은 식). 너울 시각·세기는 uniform |
 | `graphics/groundLayer.ts`, `grassLayer.ts`, `shaders/ground.ts`, `grass.ts` | 땅 격자 / 잔디 격자 `GRASS_RINGS` / 잎 휘기·돌풍·꽃·색칠 |
 | `objects/skyTvs.ts`, `shaders/skyTv.ts` | `SKY_TVS`(칸, 층, 확률, 크기, 스폰 반경, 시드) / 광택·화면 무늬·방송 빛 |
-| `shaders/frame.ts`, `toon.ts` | 층들이 함께 쓰는 카메라·빛·안개 uniform(`MeadowFrame`, 톤 매핑·안개 섞기)과 툰 단계 |
+| `shaders/frame.ts`, `toon.ts` | 층들이 함께 쓰는 카메라·빛·안개 uniform(`MeadowFrame`: 공용 `DistanceFogFrame`에 빛을 더함, 흐린 날 툰 음영 `toonLit`)과 툰 단계 |
 | `shaders/giant.ts`, `rain.ts`, `lightning.ts`, `camcorder.ts` | 거인 / 비 / 번개 줄기·구름 번쩍임 / 캠코더 HUD |
 | `objects/lightning.ts`, `giants.ts`, `rain.ts`, `wind.ts`, `camcorder.ts` | `LIGHTNING`(거리, 구름 높이, 모양), `GIANTS`(수, 고리, 비키는 거리, 걸음), `RAIN`, `WIND`, HUD 도형 |
 | `firstPersonCamera.ts` | `FIRST_PERSON`: 눈 높이, 시야각, 감도 |

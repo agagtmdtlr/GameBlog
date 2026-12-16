@@ -2,7 +2,7 @@ import { Vector2, Vector4 } from 'three';
 import { abs, exp, floor, fract, length, max, pow, sin, smoothstep, step, uniform, vec2, vec3, vec4, Fn, float } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { linearToSrgb, srgbToLinear } from '../../../node/color';
-import { hash } from '../hash';
+import { hash } from '../../../node/hash';
 import { fragCoord, NodePassQuad, resolution, vUv } from '../quad';
 import type { NodeScreenPass } from '../types';
 import { filmLookUnit, type FilmLookValues } from '../../passes/filmLook/params';

@@ -4,7 +4,7 @@ import type { Node } from 'three/webgpu';
 import { linearToSrgb, srgbToLinear } from '../../../node/color';
 import { filmLookUnit } from '../../passes/filmLook/params';
 import type { RetroValues } from '../../passes/retro/params';
-import { hash } from '../hash';
+import { hash } from '../../../node/hash';
 import { fragCoord, NodePassQuad, resolution, vUv } from '../quad';
 import type { NodeScreenPass } from '../types';
 

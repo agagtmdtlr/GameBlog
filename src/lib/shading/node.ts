@@ -6,7 +6,11 @@
 export { createToonNodeMaterial } from './styles/toon/toonNodeMaterial';
 export { createOutlineNodeMaterial } from './styles/outline/outlineNodeMaterial';
 export { createPbrNodeMaterial, pbrNodeInfo, pbrNodeLookSlot, type PbrNodeBuild, type PbrNodeInfo } from './styles/pbr/pbrNodeMaterial';
-export { acesFilm, agxFilm, linearToSrgb, srgbToLinear } from './node/color';
+export { acesFilm, adjustSaturation, agxFilm, emitSrgb, linearToSrgb, luminance, srgbToLinear, toDisplay } from './node/color';
+export { hash, hash3, pcg, pcg2d, pcg3d, sinHash, sinHash2 } from './node/hash';
+export { fbm2, fbm3, valueNoise2, valueNoise3 } from './node/noise';
+export { aaStep, rotateByQuat } from './node/math';
+export { distanceFog, DistanceFogFrame } from './node/fogFrame';
 export { pbrAmbient, pbrAmbientLit, pbrDirect, pbrF0, pbrSheen, pbrSheenAmbient } from './node/pbr';
 export { surfaceBump, surfacePattern } from './node/surface';
 export { toonRim, toonShade } from './node/toon';

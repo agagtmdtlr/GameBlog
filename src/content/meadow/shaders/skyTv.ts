@@ -12,7 +12,6 @@ import {
   floor,
   Fn,
   fract,
-  fwidth,
   If,
   max,
   mix,
@@ -32,14 +31,12 @@ import {
   vec4,
 } from 'three/tsl';
 import { AdditiveBlending, DoubleSide, MeshBasicNodeMaterial, NormalBlending, type Node } from 'three/webgpu';
-import { linearToSrgb, srgbToLinear } from '../../../lib/shading/node';
+import { aaStep, linearToSrgb, rotateByQuat, sinHash, sinHash2 } from '../../../lib/shading/node';
 import { TV_CABINET_BOTTOM, TV_SHAPE, tvScreenDepths } from '../../../lib/tv/tvShape';
 import { desaturate, PI, toonDiffuse } from './toon';
 import type { MeadowFrame } from './frame';
 
 type F = Node<'float'>;
-type V3 = Node<'vec3'>;
-type V4 = Node<'vec4'>;
 
 /** 몸통 가운데의 높이. 지오메트리를 이만큼 내려 몸통 가운데가 원점에 오게 한다. */
 export const CABINET_CENTER_Y = (TV_CABINET_BOTTOM + 0.5) / 2;
@@ -74,31 +71,25 @@ export function createSkyTvUniforms() {
 }
 export type SkyTvUniforms = ReturnType<typeof createSkyTvUniforms>;
 
-const rotate = Fn(([q, v]: [V4, V3]) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2)));
-
 /** 위아래로 둥실거리는 높이. 크기가 클수록 느리다. */
 const tvBob = Fn(([time, scale, phase]: [F, F, F]) => sin(time.mul(scale.mul(0.2).add(0.6).reciprocal().mul(0.9)).add(phase)).mul(scale).mul(0.35 * 0.25));
-
-const signalHash = (n: F) => fract(sin(n.mul(12.9898)).mul(43758.5453));
 
 /**
  * 텔레비전마다 송출되는 화면의 빛 (선형 RGB). 몇 초마다 장면이 바뀌어 색과 밝기가 달라지고,
  * 장면이 바뀌는 순간 잠깐 꺼졌다 켜지며, 브라운관처럼 미세하게 깜빡인다. phase는 0~2π.
  */
 const tvSignal = Fn(([time, phase]: [F, F]) => {
-  const k = time.mul(signalHash(phase.mul(7.1)).mul(0.2).add(0.15)).add(phase.mul(3)).toVar();
+  const k = time.mul(sinHash(phase.mul(7.1)).mul(0.2).add(0.15)).add(phase.mul(3)).toVar();
   const id = floor(k);
   const f = fract(k);
-  const h = signalHash(id.mul(1.37).add(phase.mul(19.3)));
+  const h = sinHash(id.mul(1.37).add(phase.mul(19.3)));
   const hue = select(h.lessThan(0.35), vec3(0.42, 0.6, 1.0),
     select(h.lessThan(0.62), vec3(0.82, 0.88, 1.0), select(h.lessThan(0.82), vec3(0.4, 0.95, 0.85), vec3(1.0, 0.68, 0.42))));
-  const level = signalHash(id.mul(2.71).add(phase.mul(5.3))).mul(0.6).add(0.4);
+  const level = sinHash(id.mul(2.71).add(phase.mul(5.3))).mul(0.6).add(0.4);
   const cut = smoothstep(0, 0.02, f).mul(smoothstep(0.99, 1, f).oneMinus());
   const flicker = sin(time.mul(47).add(phase.mul(13))).mul(sin(time.mul(11).add(phase.mul(3)))).mul(0.07).add(0.93);
   return hue.mul(level).mul(cut).mul(flicker);
 });
-
-const hash2 = Fn(([p]: [Node<'vec2'>]) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)));
 
 /** 인스턴스 속성 (텔레비전 본체·줄·번짐이 같은 것을 쓴다) */
 const instance = () => {
@@ -133,9 +124,9 @@ export function createSkyTvMaterial(frame: MeadowFrame, u: SkyTvUniforms): MeshB
     const { position: iPosition, rotation: iRotation, scale: iScale, tint: iTint, phase: iPhase } = instance();
     const part = attribute('aPart', 'float');
     const bob = tvBob(u.time, iScale, iPhase);
-    const world = iPosition.add(rotate(iRotation, positionGeometry.mul(iScale))).add(vec3(0, bob, 0));
+    const world = iPosition.add(rotateByQuat(iRotation, positionGeometry.mul(iScale))).add(vec3(0, bob, 0));
     vWorldPos.assign(world);
-    vNormal.assign(rotate(iRotation, normalGeometry));
+    vNormal.assign(rotateByQuat(iRotation, normalGeometry));
     // 몸통 색만 텔레비전마다 조금씩 다르다.
     vColor.assign(attribute('color', 'vec3').mul(select(part.lessThan(0.5), iTint, 1)));
     vScreen.assign(step(2.5, part));
@@ -165,8 +156,7 @@ export function createSkyTvMaterial(frame: MeadowFrame, u: SkyTvUniforms): MeshB
     color.addAssign(frame.skyColor.mul(fresnel).mul(0.55).mul(gloss));
     const H = normalize(L.add(V));
     const hx = pow(dot(N, H).max(0), 48);
-    const w = fwidth(hx).max(1e-4);
-    const highlight = smoothstep(w.negate().add(0.5), w.add(0.5), hx);
+    const highlight = aaStep(0.5, hx);
     color.addAssign(frame.lightColor.mul(highlight).mul(0.05).mul(gloss));
 
     // 흐린 날 빛에 맞춰 채도를 낮춘다. 방송 빛은 그 뒤에 더해 제 색을 지킨다.
@@ -176,7 +166,7 @@ export function createSkyTvMaterial(frame: MeadowFrame, u: SkyTvUniforms): MeshB
     const uv = vLocal.xy.sub(screenCenter.xy).div(screenHalf);
     const cell = floor(vLocal.xy.mul(90));
     const frameNo = floor(u.time.mul(14).add(vPhase.mul(10)));
-    const noise = hash2(cell.add(frameNo));
+    const noise = sinHash2(cell.add(frameNo));
     const band = smoothstep(0.85, 1.0, sin(vLocal.y.mul(9).add(u.time.mul(1.3)).add(vPhase)));
     const picture = sin(uv.x.mul(2.6).add(vPhase.mul(4)).add(u.time.mul(0.4))).mul(sin(uv.y.mul(2.1).sub(vPhase.mul(2)).sub(u.time.mul(0.25)))).mul(0.25).add(0.75);
     const scan = sin(vLocal.y.mul(520)).mul(0.18).add(0.82);
@@ -216,9 +206,9 @@ export function createSkyTvGlowMaterial(frame: MeadowFrame, u: SkyTvUniforms): M
   material.vertexNode = Fn(() => {
     const corner = attribute('position', 'vec2');
     const { position: iPosition, rotation: iRotation, scale: iScale, phase: iPhase } = instance();
-    const center = iPosition.add(rotate(iRotation, screenCenter.add(vec3(0, 0, 0.06)).mul(iScale))).add(vec3(0, tvBob(u.time, iScale, iPhase), 0));
+    const center = iPosition.add(rotateByQuat(iRotation, screenCenter.add(vec3(0, 0, 0.06)).mul(iScale))).add(vec3(0, tvBob(u.time, iScale, iPhase), 0));
     const toCamera = normalize(frame.cameraPos.sub(center));
-    const screenNormal = rotate(iRotation, vec3(0, 0, 1));
+    const screenNormal = rotateByQuat(iRotation, vec3(0, 0, 1));
     const right = normalize(cross(vec3(0, 1, 0), toCamera));
     const up = cross(toCamera, right);
     const size = iScale.mul(1.5);
@@ -239,7 +229,7 @@ export function createSkyTvGlowMaterial(frame: MeadowFrame, u: SkyTvUniforms): M
     If(max(glow.r, max(glow.g, glow.b)).lessThan(0.002), () => {
       Discard();
     });
-    return vec4(srgbToLinear(glow), 1);
+    return frame.emit(glow);
   })();
   return material;
 }
@@ -263,7 +253,7 @@ export function createSkyTvStringMaterial(frame: MeadowFrame, u: SkyTvUniforms):
   material.vertexNode = Fn(() => {
     const corner = attribute('position', 'vec2'); // x: 폭 방향 -1~1, y: 묶인 곳 0 ~ 하늘 끝 1
     const { position: iPosition, rotation: iRotation, scale: iScale, phase: iPhase } = instance();
-    const attach = iPosition.add(rotate(iRotation, stringAttach.mul(iScale))).add(vec3(0, tvBob(u.time, iScale, iPhase), 0));
+    const attach = iPosition.add(rotateByQuat(iRotation, stringAttach.mul(iScale))).add(vec3(0, tvBob(u.time, iScale, iPhase), 0));
     const up = vec3(0, 1, 0);
     const center = attach.add(up.mul(corner.y.mul(u.stringLength)));
     const toCamera = frame.cameraPos.sub(center);

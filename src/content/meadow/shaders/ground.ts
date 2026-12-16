@@ -1,7 +1,7 @@
 import { Vector2, Vector3 } from 'three';
-import { attribute, cameraProjectionMatrix, cameraViewMatrix, dot, Fn, normalize, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraProjectionMatrix, cameraViewMatrix, Fn, normalize, uniform, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { desaturate, PI, toonDiffuse } from './toon';
+import { desaturate } from './toon';
 import type { MeadowFrame } from './frame';
 import type { MeadowTerrain } from './terrain';
 
@@ -41,10 +41,7 @@ export function createGroundMaterial(frame: MeadowFrame, terrain: MeadowTerrain,
   })();
 
   material.fragmentNode = Fn(() => {
-    const N = normalize(vNormal);
-    const NoL = dot(N, frame.lightDir).max(0);
-    const ambient = frame.groundColor.mul(0.4).add(frame.skyColor.mul(0.6));
-    const color = u.albedo.mul(frame.lightColor.div(PI).mul(toonDiffuse(NoL)).add(ambient));
+    const color = frame.toonLit(u.albedo, normalize(vNormal));
     return frame.finish(desaturate(color, u.saturation), frame.cameraPos.sub(vWorldPos).length());
   })();
   return material;

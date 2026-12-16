@@ -30,6 +30,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { DoubleSide, MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { pcg2d } from '../../../lib/shading/node';
 import { desaturate, PI, toonDiffuse } from './toon';
 import type { MeadowFrame } from './frame';
 import type { MeadowTerrain } from './terrain';
@@ -82,25 +83,6 @@ export function createGrassUniforms() {
   };
 }
 export type GrassUniforms = ReturnType<typeof createGrassUniforms>;
-
-// v ^ (v >> 16) (WGSL은 벡터를 벡터 칸 수만큼 밀어야 한다)
-const SHIFT16 = uvec2(uint(16), uint(16));
-const xorShift16 = (v: Node<'uvec2'>) => {
-  const bits = v as unknown as Node<'uint'>;
-  return bits.bitXor(bits.shiftRight(SHIFT16 as unknown as Node<'uint'>)) as unknown as Node<'uvec2'>;
-};
-
-// 정수 두 개에서 고르게 섞인 정수 두 개 (pcg2d)
-const pcg2d = Fn(([v0]: [Node<'uvec2'>]) => {
-  const v = v0.mul(uint(1664525)).add(uint(1013904223)).toVar();
-  v.x.addAssign(v.y.mul(uint(1664525)));
-  v.y.addAssign(v.x.mul(uint(1664525)));
-  v.assign(xorShift16(v));
-  v.x.addAssign(v.y.mul(uint(1664525)));
-  v.y.addAssign(v.x.mul(uint(1664525)));
-  v.assign(xorShift16(v));
-  return v;
-});
 
 const random2 = (cell: Node<'ivec2'>, salt: number): V2 =>
   vec2(pcg2d(uvec2(cell).add(uvec2(uint(salt * 7919), uint(salt * 104729))))).mul(1 / 4294967296);

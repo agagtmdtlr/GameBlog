@@ -17,7 +17,6 @@ import {
   vec4,
 } from 'three/tsl';
 import { AdditiveBlending, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
-import { srgbToLinear } from '../../../lib/shading/node';
 import type { MeadowFrame } from './frame';
 
 /** 번개 재질이 읽는 값 (uniform 노드). 줄기와 구름 속 번쩍임이 색·밝기를 함께 쓴다. */
@@ -85,7 +84,7 @@ export function createBoltMaterial(frame: MeadowFrame, u: LightningUniforms): Me
     If(max(light.r, max(light.g, light.b)).lessThan(0.002), () => {
       Discard();
     });
-    return vec4(srgbToLinear(light), 1);
+    return frame.emit(light);
   })();
   return material;
 }
@@ -116,7 +115,7 @@ export function createCloudGlowMaterial(frame: MeadowFrame, u: LightningUniforms
     If(max(light.r, max(light.g, light.b)).lessThan(0.002), () => {
       Discard();
     });
-    return vec4(srgbToLinear(light), 1);
+    return frame.emit(light);
   })();
   return material;
 }
