@@ -58,9 +58,7 @@ More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/sh
 
 ## Content structure
 
-All content today is a **scene** (a 3D space) running on the engine (`runtime/`). The engine owns the real-time loop, input and renderer; a scene registers its own world and graphics. Each piece of content lives in its own folder and does not know about the others, so new content is added by adding a folder and registering it in a list.
-
-The engine (runtime) now holds only the loop, clock, play state and raw input; walk/fly controls and the start/pause screen are modules each piece of content picks. Every piece of content, the main page included, is built on one runtime by combining control, interaction, simulation and navigation modules, whatever its play style (moved on 2026-12-10; decisions and open items in [docs/engine/architecture.md](docs/engine/architecture.md), in Korean). The separate mini game layer that bypassed the engine (`?game=`) has been removed.
+All content is a **scene** running on the engine (`runtime/`), each in its own folder and unaware of the others. Layers and steps are in [docs/engine/architecture.md](docs/engine/architecture.md) (in Korean).
 
 ```mermaid
 flowchart LR
@@ -73,24 +71,20 @@ flowchart LR
     lib -.-> engine
 ```
 
-- **Loaded on demand:** the registry fetches only the code of the content being opened. The main page is itself the entry content (`home`) running on the runtime and loads no scene code; its loading noise shows before the runtime arrives.
-- **The engine knows no content:** a content's `create(ctx)` registers its shader layers and post-processing through `ctx.graphics`, and the engine just runs the loop and draws them with the camera and light the content hands back.
-- **Isolated folders:** pieces of content don't import each other. The engine never imports content, and the main page counts as a piece of content, so it imports no other content. Anything shared goes in `lib/` as a module, and `lib/` imports none of the engine (except its contract types), content or main page. `src/layers.test.ts` checks these rules.
-- **Testable without a browser:** world and object state don't depend on the GPU or DOM. three.js is used only in `runtime/render/`, `runtime/app.ts`, `lib/shading/`, and in `graphics/` and `shaders/` folders and `*Graphics.ts` files.
+- **Loaded on demand:** only the opened content's code is fetched.
+- **Isolated folders:** content, engine and other content never import each other; shared code lives in `lib/` (checked by `src/layers.test.ts`).
+- **Testable without a browser:** world state doesn't depend on the GPU or DOM, and three.js is used only in set folders.
 
 | Folder | Contents |
 |---|---|
-| `src/content/home/` | Main page (entry content `home`) and content list (`contents.json`) |
-| `src/runtime/` | Runtime: loop, clock and play state, renderer, raw input. Modules content picks: walk/fly controls (`controls/`), start/pause screen (`ui/playScreen.ts`) |
-| `src/content/<scene>/` | One scene: world and rules, objects, graphics registration (`graphics/`), TSL shaders (`shaders/`) |
-| `src/lib/` | Modules content picks from: fly camera (`camera/`), character body and gait (`character/`), TV shape (`tv/`), math (`math/`), collision (`physics/`), Rapier physics (`rapier/`), shared shading engine and post-processing (`shading/`), profiler (`profiler/`), play record storage (`save/`), asset URLs (`assets/`), tuning values (`tuning/`), and more |
-| `src/editor/` | Dev-only shader editor (`npm run edit`, not in the deployed build) |
-| `src/layout/` | Abstract view of the dev-only editor (flat colors and outlines, not in the deployed build) |
-| `docs/` | Rules and architecture analysis per feature |
+| `src/runtime/` | Runtime: loop, clock, renderer, input, control and start-screen modules |
+| `src/content/home/` | Main page and content list (`contents.json`) |
+| `src/content/<scene>/` | One scene: world, graphics registration (`graphics/`), TSL shaders (`shaders/`) |
+| `src/lib/` | Shared modules: camera, physics, shading engine and post-processing (`shading/`), profiler, and more |
+| `src/editor/`, `src/layout/` | Dev-only editor (not in the deployed build) |
+| `docs/` | Rules and architecture per feature |
 
-**Adding a scene:** create a `ContentDefinition` in `src/content/<scene>/index.ts`, add it to `CONTENT_LOADERS` in `src/content/index.ts`, then add a content entry (`"open": { "content": "<id>" }`) and its preview image to `src/content/home/contents.json`. Full steps are in [docs/engine/architecture.md](docs/engine/architecture.md) and [docs/content/home.md](docs/content/home.md).
-
-**Adding a shader:** don't write a new one per piece of content: first use the shared shading engine's (`src/lib/shading/node.ts`) node materials (`createToonNodeMaterial`, `createOutlineNodeMaterial`, `createPbrNodeMaterial`) and TSL functions (`srgbToLinear`, `toonShade`, `pbrDirect`, etc.). Content-only shaders are written in TSL under `src/content/<scene>/shaders/`, and only styles missing from the shared engine are added under `src/lib/shading/styles/`. Rules are in [docs/rules.md](docs/rules.md); structure and the steps to add a new style are in [docs/lib/shading.md](docs/lib/shading.md).
+New scenes follow "새 콘텐츠 추가 절차" in [docs/engine/architecture.md](docs/engine/architecture.md); shaders follow [docs/lib/shading.md](docs/lib/shading.md) (both in Korean).
 
 ## Assets on Cloudflare R2
 
