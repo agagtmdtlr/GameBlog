@@ -195,6 +195,11 @@ export function createLayoutScene(): LayoutSceneView {
         paintAll();
         redraw();
       });
+      // 의자에 걸친 옷도 따로 불러온다
+      void desk.prop('chair').garment.then(() => {
+        paintAll();
+        redraw();
+      });
       return () => {
         stopObjects();
         stopTuning();
