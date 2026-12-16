@@ -18,6 +18,7 @@ export const CONTENT_LOADERS: Readonly<Record<string, ContentLoader>> = {
   'giant-hand': () => import('./giant-hand').then((m) => m.giantHandContent),
   'box-stack': () => import('./box-stack').then((m) => m.boxStackContent),
   sausage: () => import('./sausage').then((m) => m.sausageContent),
+  materials: () => import('./materials').then((m) => m.materialsContent),
 };
 
 /** 등록된 콘텐츠 id */
