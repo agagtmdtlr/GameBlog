@@ -63,7 +63,7 @@ type V3 = Node<'vec3'>;
 
 /**
  * 공용 PBR 재질의 TSL판 (WebGPU 길, docs/engine/rendering.md). `createPbrMaterial`과 같은 옵션, 같은 식이다.
- * 톤 매핑(`PBR_TONE`: ACES 근사식이나 AgX)과 노출은 셰이더에서 하고 선형 값을 낸다: 렌더러는 톤 매핑 없이(`NoToneMapping`)
+ * 톤 매핑(`PBR_TONE`: ACES 근사식, AgX, 없음)과 노출은 셰이더에서 하고 선형 값을 낸다: 렌더러는 톤 매핑 없이(`NoToneMapping`)
  * sRGB 변환만 하므로 GLSL판과 같은 색이 나온다 (결정 W2 고침, 2026-12-14).
  *
  * 표면 무늬(`surface`)와 해진 느낌(`wear`)도 받는다 (3c). 둘 다 물체 자체 좌표(미터)로 읽으므로 묶음 메시(`bakedLocal`)는
@@ -329,7 +329,8 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
       // 미리 곱한 알파: 퍼지는 빛은 alpha만큼, 반사는 그대로 더한다.
       color.assign(color.sub(reflection).mul(alpha).add(reflection));
     }
-    const mapped = select(tone.x.greaterThan(0.5), agxFilm(color.mul(tone.y), tone.z), acesFilm(color));
+    // 없음(2): 톤 매핑 전 밝기를 그대로 낸다 (HDR 타깃에 그리고 스크린 패스 `hdrCamera`가 노출·톤을 맡는다)
+    const mapped = select(tone.x.greaterThan(1.5), color, select(tone.x.greaterThan(0.5), agxFilm(color.mul(tone.y), tone.z), acesFilm(color)));
     // 렌더러가 sRGB로 바꾸므로 톤 매핑한 선형 값을 그대로 낸다.
     // 반투명은 예외: GLSL판은 sRGB로 바꾼 미리 곱한 색을 sRGB 값 위에 더해(반사가 크게 보인다) 유리 테두리·반사가 또렷하다.
     // 선형 프레임 버퍼에서 이를 비슷하게 맞추려고 sRGB로 바꾼 값을 선형 값처럼 낸다 (유리잔 테두리가 사라지지 않게).

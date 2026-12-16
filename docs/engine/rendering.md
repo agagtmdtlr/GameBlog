@@ -73,7 +73,7 @@ GPU를 다루는 일은 three.js가, 무엇을 어떤 순서로 그릴지는 우
 
 ## 색공간과 톤 매핑
 
-- W2: 렌더러는 톤 매핑 없이(`NoToneMapping`) sRGB로 낸다. 렌더러 톤 매핑은 화면 전체에 걸려 재질마다 끌 수 없고 three.js ACES 식이 우리 근사식과 달라서, 빛을 선형으로 계산하는 PBR이 셰이더에서 톤 매핑한다 (`PBR_TONE`, ACES 근사식·AgX). 툰·외곽선처럼 sRGB로 계산한 값은 `srgbToLinear`로 내서 렌더러가 다시 sRGB로 바꾸면 같은 색이 된다.
+- W2: 렌더러는 톤 매핑 없이(`NoToneMapping`) sRGB로 낸다. 렌더러 톤 매핑은 화면 전체에 걸려 재질마다 끌 수 없고 three.js ACES 식이 우리 근사식과 달라서, 빛을 선형으로 계산하는 PBR이 셰이더에서 톤 매핑한다 (`PBR_TONE`, ACES 근사식·AgX. 없음을 고르면 HDR 그대로 내고 스크린 패스 `hdrCamera`가 톤 매핑한다). 툰·외곽선처럼 sRGB로 계산한 값은 `srgbToLinear`로 내서 렌더러가 다시 sRGB로 바꾸면 같은 색이 된다.
 - 지우기 색(배경)도 렌더러 출력 변환을 거친다. `Environment.background`는 sRGB 값이므로 `Color.setRGB(r, g, b, SRGBColorSpace)`로 넣는다.
 - 알파 섞기는 프레임 버퍼에서 선형이다. 반투명·가산 층은 옛 sRGB 섞기보다 밝거나 투명하게 보인다. 반투명 PBR(유리)은 sRGB로 바꾼 값을 그대로 내 테두리가 보이게 했다.
 - 캔버스·이미지 텍스처는 GL 방향(아래 원점), 렌더 타깃은 위 원점(v=0이 위 행)이다. 렌더 타깃을 화면 메시에 붙일 때 `flipV`를 하지 않는다. 깊이·그림자 행렬은 좌표계별(`camera.coordinateSystem`)로 z·y를 맞춘다.

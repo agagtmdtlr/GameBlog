@@ -10,6 +10,7 @@ import { LIGHT_SHAFTS_PARAMS } from './lightShafts/params';
 import { WET_LENS_PARAMS } from './wetLens/params';
 import { TITLE_CARD_PARAMS } from './titleCard/params';
 import { RETRO_PARAMS } from './retro/params';
+import { HDR_CAMERA_PARAMS } from './hdrCamera/params';
 
 /**
  * 스크린 패스 모듈 목록 (docs/tools/editor.md). 만들지 않고도(GPU 없이) 순서를 검사하고 편집기에 보일 수 있게
@@ -100,6 +101,15 @@ export const PASS_MODULES = {
     params: TITLE_CARD_PARAMS,
     file: '../node/passes/titleCard.ts',
     standalone: false,
+  },
+  hdrCamera: {
+    name: 'hdrCamera',
+    label: 'HDR 카메라 (노출·톤)',
+    kind: 'linear',
+    needsHdr: true,
+    params: HDR_CAMERA_PARAMS,
+    file: '../node/passes/hdrCamera.ts',
+    standalone: true,
   },
   retro: {
     name: 'retro',

@@ -9,4 +9,5 @@ export * from './bloom';
 export * from './ssao';
 export * from './titleCard';
 export * from './retro';
+export * from './hdrCamera';
 export * from './modules';

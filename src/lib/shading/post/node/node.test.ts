@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Matrix4, Object3D, DataTexture, Vector3 } from 'three';
 import { PASS_MODULES, type PassModuleInfo } from '../passes/modules';
 import { BLOOM_PARAMS } from '../passes/bloom/params';
+import { HDR_CAMERA_PARAMS } from '../passes/hdrCamera/params';
 import { DEPTH_OF_FIELD_PARAMS } from '../passes/depthOfField/params';
 import { FILM_LOOK_PARAMS } from '../passes/filmLook/params';
 import { LENS_DISTORTION_PARAMS } from '../passes/lensDistortion/params';
@@ -15,6 +16,7 @@ import type { Param } from '../../../tuning/schema';
 import { planChain } from '../screenPass';
 import { standaloneNodePassFactories } from './factories';
 import { createBloomNode } from './passes/bloom';
+import { createHdrCameraNode } from './passes/hdrCamera';
 import { createDepthOfFieldNode } from './passes/depthOfField';
 import { createFilmLookNode } from './passes/filmLook';
 import { createLensDistortionNode } from './passes/lensDistortion';
@@ -74,6 +76,7 @@ describe('WebGPU 후처리 모듈', () => {
     createFilmLookNode(defaults(FILM_LOOK_PARAMS)),
     createTitleCardNode(defaults(TITLE_CARD_PARAMS), { texture }),
     createBloomNode(defaults(BLOOM_PARAMS)),
+    createHdrCameraNode(defaults(HDR_CAMERA_PARAMS)),
     createLensFlareNode(defaults(LENS_FLARE_PARAMS)),
     createSsaoNode(defaults(SSAO_PARAMS)),
     createDepthOfFieldNode(defaults(DEPTH_OF_FIELD_PARAMS)),
@@ -111,6 +114,7 @@ describe('WebGPU 후처리 모듈', () => {
       lensFlare: defaults(LENS_FLARE_PARAMS),
       bloom: defaults(BLOOM_PARAMS),
       ssao: defaults(SSAO_PARAMS),
+      hdrCamera: defaults(HDR_CAMERA_PARAMS),
     });
     expect(Object.keys(factories).sort()).toEqual(standalone);
   });
