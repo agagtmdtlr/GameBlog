@@ -27,6 +27,9 @@ export const MATERIAL_STYLES: readonly MaterialStyle[] = [
 export const GRID_COLUMNS = 3;
 /** 칸 사이 간격 (월드 단위) */
 export const GRID_SPACING = 3.4;
+/** 큐브 몸(둥근 큐브)의 한 변과 모서리 반지름 */
+export const CUBE_SIZE = 1.75;
+export const CUBE_RADIUS = 0.5;
 /** 카메라가 격자 가운데 앞에서 떨어진 거리 */
 const CAMERA_DISTANCE = 20;
 /** 격자 가장자리 바깥 여백까지 포함한 반 크기 */

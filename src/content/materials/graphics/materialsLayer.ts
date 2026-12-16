@@ -6,7 +6,7 @@ import type { RenderLayer } from '../../../runtime/render/graphics';
 import { createNodeRoomEnvironment, createOutlineNodeMaterial, createPbrNodeMaterial, createToonNodeMaterial } from '../../../lib/shading/node';
 import { SURFACE_KINDS } from '../../../lib/shading';
 import type { EnvironmentMap } from '../../../lib/shading';
-import { cellCenter, MATERIAL_STYLES, type MaterialStyle, type MaterialStyleId } from '../styles';
+import { cellCenter, CUBE_RADIUS, CUBE_SIZE, MATERIAL_STYLES, type MaterialStyle, type MaterialStyleId } from '../styles';
 import { createGlowColorMaterial, createAuroraMaterial, createCathodeMaterial, createQuicksandMaterial, createSunsetMaterial } from '../shaders/emissive';
 import { createFrostedMaterial, createJellyMaterial, jellyPosition, type JellyDeform } from '../shaders/glass';
 import { jellyIdle, JellySpring, pickRay, raySphere, squashMatrix } from '../jelly';
@@ -39,7 +39,6 @@ const EYES: Record<MaterialStyleId, Rgb> = {
 };
 
 const SHELL_SCALE = 1.22;
-const CUBE_SIZE = 1.75;
 
 /**
  * 재질 격자: 아홉 스타일을 3 × 3 칸에 하나씩 둔 층 (docs/content/materials.md).
@@ -77,7 +76,7 @@ export class MaterialsLayer implements RenderLayer {
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const sphere = this.keep(new SphereGeometry(1, 64, 40));
-    const cube = this.keep(new RoundedBoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE, 8, 0.5));
+    const cube = this.keep(new RoundedBoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE, 8, CUBE_RADIUS));
     const eye = this.keep(new CapsuleGeometry(0.075, 0.22, 6, 16));
     MATERIAL_STYLES.forEach((style, index) => {
       const cell = new Group();
@@ -179,7 +178,7 @@ export class MaterialsLayer implements RenderLayer {
       case 'quicksand':
         return createQuicksandMaterial();
       case 'cathode':
-        return createCathodeMaterial();
+        return createCathodeMaterial({ half: CUBE_SIZE / 2, radius: CUBE_RADIUS });
       case 'aurora':
         return createAuroraMaterial();
       case 'sunset':
