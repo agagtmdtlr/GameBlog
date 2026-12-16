@@ -1,9 +1,14 @@
 import {
+  applyGizmoDelta,
   axisParam,
   boxSize,
   clientToNdc,
   dragInSpace,
   fovRig,
+  gizmoDelta,
+  gizmoFrame,
+  gizmoGrab,
+  gizmoShapes,
   lookRig,
   LOOK_PER_PIXEL,
   moveRig,
@@ -35,6 +40,9 @@ import {
   type EditablePlacement,
   type EditableRig,
   type EditScene,
+  type GizmoFrame,
+  type GizmoGrab,
+  type GizmoHandle,
   type PlaceTool,
   type Placement,
   type PlacementSpace,
@@ -102,12 +110,19 @@ const RIG_COLORS: Readonly<Record<RigHandle, string>> = {
   x: '#ff6b6b',
   y: '#7ee08a',
   z: '#5a9bff',
+  // 면은 법선 축의 색
+  xy: '#5a9bff',
+  xz: '#7ee08a',
+  yz: '#ff6b6b',
   yaw: '#5a9bff',
   pitch: '#ff6b6b',
   free: '#ffcf5a',
   look: '#ffcf5a',
   fov: '#ffcf5a',
 };
+
+/** 카메라 개체의 면 손잡이가 수직인 축 번호 (xy는 z축, xz는 y축, yz는 x축) */
+const RIG_PLANE_NORMAL: Partial<Record<RigHandle, number>> = { xy: 2, xz: 1, yz: 0 };
 
 /** 시야각 끌기: 위로 이만큼(px) 끌면 시야각이 1/e배 */
 const FOV_PIXELS = 200;
@@ -148,12 +163,9 @@ interface PlaceDrag {
   readonly grab: SpacePoint;
   point: SpacePoint;
   moved: boolean;
-  /** 높이 화살표(파랑)를 잡았으면: 판 법선 축(월드, 단위)과 그 위 누른 자리, 판 단위 1의 월드 길이 */
-  readonly lift?: { readonly origin: Vec3; readonly axis: Vec3; readonly grabT: number; readonly unit: number };
+  /** 옮기기 기즈모(축·면)를 잡았으면: 손잡이와 누른 때의 기즈모, 누른 자리 */
+  readonly gizmo?: { readonly handle: GizmoHandle; readonly frame: GizmoFrame; readonly grab: GizmoGrab };
 }
-
-/** 높이 맞춤 (Shift) */
-const LIFT_SNAP = 0.05;
 
 /**
  * 편집기의 오브젝트 모드 (docs/tools/editor.md): 콘텐츠가 올린 편집 장면(`lib/editable`)의 오브젝트를
@@ -526,14 +538,20 @@ export class ObjectsView {
     return { shapes, center, reach };
   }
 
-  /** 화면 좌표(client px) 밑의 카메라 개체 손잡이 */
+  /** 화면 좌표(client px) 밑의 손잡이: 카메라 개체의 것, 또는 판 위 오브젝트의 옮기기 기즈모 */
   private rigHandleUnder(clientX: number, clientY: number): RigHandle | null {
-    const rig = this.rigOf(this.selected);
     const canvas = this.scene?.canvas();
-    if (!rig || !canvas) return null;
+    if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    const found = this.rigShapes(rig, rect.width, rect.height);
-    return found ? rigHandleAt(found.shapes, [clientX - rect.left, clientY - rect.top], HANDLE_SLOP) : null;
+    const point: [number, number] = [clientX - rect.left, clientY - rect.top];
+    const rig = this.rigOf(this.selected);
+    if (rig) {
+      const found = this.rigShapes(rig, rect.width, rect.height);
+      return found ? rigHandleAt(found.shapes, point, HANDLE_SLOP) : null;
+    }
+    const placement = this.placementOf(this.selected);
+    const gizmo = placement && this.tool === 'move' ? this.placeGizmo(placement, rect.width, rect.height) : null;
+    return gizmo ? rigHandleAt(gizmo.shapes, point, HANDLE_SLOP) : null;
   }
 
   /** 카메라 개체 끌기 시작: 손잡이를 눌렀으면 그것, 아니면 몸체를 누른 때 도구의 기본 손잡이 */
@@ -559,8 +577,9 @@ export class ObjectsView {
     const axis = handle === 'x' ? axes[0] : handle === 'y' ? axes[1] : handle === 'z' ? axes[2] : null;
     const grabT = axis ? axisParam(ray, center, axis) : null;
     if (axis && grabT === null) return null;
-    const grabPoint = handle === 'free' ? planePoint(ray, center, ray.direction) : null;
-    if (handle === 'free' && !grabPoint) return null;
+    const normal = RIG_PLANE_NORMAL[handle];
+    const grabPoint = handle === 'free' ? planePoint(ray, center, ray.direction) : normal !== undefined ? planePoint(ray, center, axes[normal]) : null;
+    if ((handle === 'free' || normal !== undefined) && !grabPoint) return null;
     return {
       kind: 'rig',
       rig,
@@ -594,8 +613,10 @@ export class ObjectsView {
       let delta: Vec3 = [axis[0] * amount, axis[1] * amount, axis[2] * amount];
       if (snap) delta = snapDelta(drag.center, delta);
       next = moveRig(start, drag.rig.part, delta);
-    } else if (handle === 'free') {
-      const hit = drag.grabPoint ? planePoint(ray, drag.grabPoint, drag.view) : null;
+    } else if (handle === 'free' || handle === 'xy' || handle === 'xz' || handle === 'yz') {
+      // 화면과 나란한 면(free) 또는 축 둘의 면: 누른 점을 지나는 면에서 움직인 만큼
+      const normal = RIG_PLANE_NORMAL[handle];
+      const hit = drag.grabPoint ? planePoint(ray, drag.grabPoint, normal !== undefined ? axes[normal] : drag.view) : null;
       if (!hit || !drag.grabPoint) return;
       let delta: Vec3 = [hit[0] - drag.grabPoint[0], hit[1] - drag.grabPoint[1], hit[2] - drag.grabPoint[2]];
       if (snap) delta = snapDelta(drag.center, delta);
@@ -624,8 +645,8 @@ export class ObjectsView {
     const rig = this.rigOf(this.selected);
     if (rig) return this.startRigDrag(rig, clientX, clientY);
     const found = this.placementOf(this.selected);
-    const lift = found && this.tool === 'move' ? this.liftDragAt(found, clientX, clientY) : null;
-    if (lift) return lift;
+    const gizmo = found && this.tool === 'move' ? this.gizmoDragAt(found, clientX, clientY) : null;
+    if (gizmo) return gizmo;
     if (!found || !this.downHits.includes(this.selected as string)) return null;
     const ray = this.rayAt(clientX, clientY);
     const space = placementSpace(found.link);
@@ -636,47 +657,40 @@ export class ObjectsView {
   }
 
   /**
-   * 판 위 오브젝트의 높이 화살표(파랑, 판 법선 쪽): 손잡이 그림과 같은 자리·길이. 화면 좌표(canvas px)로 준다.
-   * 판 위가 아니거나 높이를 바꿀 수 없으면 `null`.
+   * 판 위 오브젝트의 옮기기 기즈모: 판 축 x(빨강)·y(초록)·z(파랑)와 면 xy·xz·yz. 기준 자리(x, y, 높이)에 놓고
+   * 판 축 그대로(돌린 각과 상관없이) 그린다. 화면 좌표(canvas px)로 준다. 판 위가 아니면 `null`,
+   * 바꿀 수 없는 축(`axes`)이 낀 손잡이는 뺀다.
    */
-  private liftHandle(found: { link: EditablePlacement; param: TransformParam }, width: number, height: number) {
+  private placeGizmo(found: { link: EditablePlacement; param: TransformParam }, width: number, height: number) {
     const value = this.placementValue(found.link);
     const box = this.selected ? (this.boxes().get(this.selected) ?? null) : null;
     const viewProjection = this.scene?.viewProjection();
     const space = placementSpace(found.link);
-    if (!value || !box || !viewProjection || space.kind !== 'plane' || !transformAxisEditable(found.param, 'z')) return null;
-    const frame = placementFrameIn(space, value);
+    if (!value || !box || !viewProjection || space.kind !== 'plane') return null;
+    const place: Vec3 = [value[0], value[1], value[4]];
+    const frame = gizmoFrame(space.frame, place);
+    if (!frame) return null;
     const { size } = boxSize(box);
-    const reach = Math.max(0.3, Math.max(size[0], size[1]) * 0.6) * 0.8;
-    const world = (z: number): Vec3 => {
-      const [x, y, w, d] = transform4(frame, [0, 0, z]);
-      return [x / d, y / d, w / d];
-    };
-    const origin = world(0);
-    const tip = world(reach);
-    const unit = Math.hypot(tip[0] - origin[0], tip[1] - origin[1], tip[2] - origin[2]) / reach;
-    if (!(unit > 0)) return null;
-    const axis: Vec3 = [(tip[0] - origin[0]) / (unit * reach), (tip[1] - origin[1]) / (unit * reach), (tip[2] - origin[2]) / (unit * reach)];
-    const a = projectPoint(viewProjection, origin, width, height);
-    const b = projectPoint(viewProjection, tip, width, height);
-    return a && b ? { origin, axis, unit, screen: [a, b] as const } : null;
+    const reach = Math.max(0.3, Math.max(size[0], size[1]) * 0.6);
+    const editable = (component: number) => transformAxisEditable(found.param, (['x', 'y', 'z'] as const)[component]);
+    const shapes = projectRigHandles(gizmoShapes(frame, place, reach, editable), viewProjection, width, height);
+    return { frame, shapes };
   }
 
-  /** 누른 점이 높이 화살표 위면 높이 끌기를 시작한다 */
-  private liftDragAt(found: { link: EditablePlacement; param: TransformParam }, clientX: number, clientY: number): PlaceDrag | null {
+  /** 누른 점이 옮기기 기즈모의 축·면 위면 끌기를 시작한다 */
+  private gizmoDragAt(found: { link: EditablePlacement; param: TransformParam }, clientX: number, clientY: number): PlaceDrag | null {
     const canvas = this.scene?.canvas();
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    const handle = this.liftHandle(found, rect.width, rect.height);
-    if (!handle) return null;
-    const hit = rigHandleAt([{ handle: 'z', points: [...handle.screen], closed: false }], [clientX - rect.left, clientY - rect.top], HANDLE_SLOP);
+    const gizmo = this.placeGizmo(found, rect.width, rect.height);
+    const handle = gizmo ? (rigHandleAt(gizmo.shapes, [clientX - rect.left, clientY - rect.top], HANDLE_SLOP) as GizmoHandle | null) : null;
     const ray = this.rayAt(clientX, clientY);
     const start = this.placementValue(found.link);
-    const grabT = hit && ray ? axisParam(ray, handle.origin, handle.axis) : null;
-    if (grabT === null || !start) return null;
+    const grab = gizmo && handle && ray ? gizmoGrab(handle, gizmo.frame, ray) : null;
+    if (!gizmo || !handle || grab === null || !start) return null;
     const space = placementSpace(found.link);
-    const grab: SpacePoint = [start[0], start[1], 0];
-    return { kind: 'place', placement: found.link, param: found.param, space, start, grab, point: grab, moved: false, lift: { origin: handle.origin, axis: handle.axis, grabT, unit: handle.unit } };
+    const origin: SpacePoint = [start[0], start[1], 0];
+    return { kind: 'place', placement: found.link, param: found.param, space, start, grab: origin, point: origin, moved: false, gizmo: { handle, frame: gizmo.frame, grab } };
   }
 
   private moveDrag(drag: Drag, clientX: number, clientY: number, snap: boolean): void {
@@ -686,15 +700,12 @@ export class ObjectsView {
       this.moveRigDrag(drag, clientX, clientY, snap);
       return;
     }
-    if (drag.lift) {
-      const liftRay = this.rayAt(clientX, clientY);
-      const t = liftRay ? axisParam(liftRay, drag.lift.origin, drag.lift.axis) : null;
-      if (t === null) return;
+    if (drag.gizmo) {
+      const gizmoRay = this.rayAt(clientX, clientY);
+      const delta = gizmoRay ? gizmoDelta(drag.gizmo.handle, drag.gizmo.frame, gizmoRay, drag.gizmo.grab) : null;
+      if (!delta) return;
       drag.moved = true;
-      let lift = drag.start[4] + (t - drag.lift.grabT) / drag.lift.unit;
-      if (snap) lift = Math.round(lift / LIFT_SNAP) * LIFT_SNAP;
-      const [x, y, turn, scale] = drag.start;
-      this.setPlacement(drag.placement, [x, y, turn, scale, lift]);
+      this.setPlacement(drag.placement, applyGizmoDelta(drag.gizmo.handle, drag.start, delta, snap));
       return;
     }
     const ray = this.rayAt(clientX, clientY);
@@ -1036,29 +1047,18 @@ export class ObjectsView {
     const active = (tool: PlaceTool) => this.tool === tool;
     const circle = Array.from({ length: 64 }, (_, i): [number, number] => [Math.cos((i / 64) * Math.PI * 2) * reach, Math.sin((i / 64) * Math.PI * 2) * reach]);
     line(circle, active('turn') ? '#5ad1ff' : 'rgba(90, 209, 255, 0.35)', active('turn') ? 2 : 1, [], true);
-    const arrow = (x: number, y: number, color: string) => {
-      line([[0, 0], [x, y]], color, active('move') ? 2.5 : 1.2);
-      line([[x * 0.82 - y * 0.08, y * 0.82 + x * 0.08], [x, y], [x * 0.82 + y * 0.08, y * 0.82 - x * 0.08]], color, active('move') ? 2.5 : 1.2);
-    };
-    arrow(reach * 0.8, 0, active('move') ? '#ff6b6b' : 'rgba(255, 107, 107, 0.5)');
-    arrow(0, reach * 0.8, active('move') ? '#7ee08a' : 'rgba(126, 224, 138, 0.5)');
-    // 높이(파랑): 판 법선 쪽 화살표. 끌면 들어 올리거나 내린다
-    const lift = this.liftHandle(found, width, height);
-    if (lift) {
-      const [a, b] = lift.screen;
-      const lifting = this.drag?.kind === 'place' && this.drag.lift !== undefined;
-      context.save();
-      context.strokeStyle = active('move') ? '#6aa8ff' : 'rgba(106, 168, 255, 0.5)';
-      context.fillStyle = context.strokeStyle;
-      context.lineWidth = (lifting ? 4 : active('move') ? 2.5 : 1.2) * ratio;
-      context.beginPath();
-      context.moveTo(a[0], a[1]);
-      context.lineTo(b[0], b[1]);
-      context.stroke();
-      context.beginPath();
-      context.arc(b[0], b[1], (active('move') ? 5 : 3.5) * ratio, 0, Math.PI * 2);
-      context.fill();
-      context.restore();
+    const gizmo = this.placeGizmo(found, width, height);
+    if (gizmo) {
+      // 판 위: 옮기기 기즈모(축 셋과 면 셋). 옮기기 도구가 아니면 옅게 보이기만 한다
+      const lit = this.drag?.kind === 'place' ? (this.drag.gizmo?.handle ?? null) : this.hoverHandle;
+      this.drawShapes(context, gizmo.shapes, active('move') ? lit : null, ratio, active('move') ? 1 : 0.5);
+    } else {
+      const arrow = (x: number, y: number, color: string) => {
+        line([[0, 0], [x, y]], color, active('move') ? 2.5 : 1.2);
+        line([[x * 0.82 - y * 0.08, y * 0.82 + x * 0.08], [x, y], [x * 0.82 + y * 0.08, y * 0.82 - x * 0.08]], color, active('move') ? 2.5 : 1.2);
+      };
+      arrow(reach * 0.8, 0, active('move') ? '#ff6b6b' : 'rgba(255, 107, 107, 0.5)');
+      arrow(0, reach * 0.8, active('move') ? '#7ee08a' : 'rgba(126, 224, 138, 0.5)');
     }
     if (active('scale')) {
       const s = reach * 0.7;
@@ -1073,31 +1073,41 @@ export class ObjectsView {
     }
   }
 
-  /** 카메라 개체 손잡이: 옮기기 축 셋(빨강·초록·파랑), 돌리기 고리 둘, 시야각 글. 누른·가리킨 손잡이를 밝게 그린다 */
-  private drawRigHandles(context: CanvasRenderingContext2D, rig: EditableRig, viewProjection: readonly number[], width: number, height: number, ratio: number): void {
-    const found = this.rigShapes(rig, width, height);
-    if (!found) return;
-    const lit = this.drag?.kind === 'rig' ? this.drag.handle : this.hoverHandle;
-    for (const shape of found.shapes) {
+  /** 손잡이 모양을 그린다: 선은 축·고리, 닫힌 네모(면)는 옅게 채운다. `lit`은 밝게, `alpha`는 나머지의 투명도 */
+  private drawShapes(context: CanvasRenderingContext2D, shapes: readonly RigHandleShape[], lit: RigHandle | null, ratio: number, alpha: number): void {
+    for (const shape of shapes) {
       const on = shape.handle === lit;
+      const plane = shape.closed && shape.handle.length === 2;
       context.save();
       context.strokeStyle = RIG_COLORS[shape.handle];
-      context.globalAlpha = on ? 1 : 0.75;
+      context.fillStyle = RIG_COLORS[shape.handle];
+      context.globalAlpha = on ? 1 : 0.75 * alpha;
       context.lineWidth = (on ? 4 : 2.2) * ratio;
       context.beginPath();
       shape.points.forEach((p, i) => (i === 0 ? context.moveTo(p[0], p[1]) : context.lineTo(p[0], p[1])));
       if (shape.closed) context.closePath();
+      if (plane) {
+        context.globalAlpha = (on ? 0.55 : 0.25) * (on ? 1 : alpha);
+        context.fill();
+        context.globalAlpha = on ? 1 : 0.75 * alpha;
+      }
       context.stroke();
       if (!shape.closed) {
         // 화살촉: 끝점에 작은 점
         const [x, y] = shape.points[shape.points.length - 1];
-        context.fillStyle = RIG_COLORS[shape.handle];
         context.beginPath();
         context.arc(x, y, (on ? 6 : 4.5) * ratio, 0, Math.PI * 2);
         context.fill();
       }
       context.restore();
     }
+  }
+
+  /** 카메라 개체 손잡이: 옮기기 축 셋(빨강·초록·파랑), 돌리기 고리 둘, 시야각 글. 누른·가리킨 손잡이를 밝게 그린다 */
+  private drawRigHandles(context: CanvasRenderingContext2D, rig: EditableRig, viewProjection: readonly number[], width: number, height: number, ratio: number): void {
+    const found = this.rigShapes(rig, width, height);
+    if (!found) return;
+    this.drawShapes(context, found.shapes, this.drag?.kind === 'rig' ? this.drag.handle : this.hoverHandle, ratio, 1);
     const center = projectPoint(viewProjection, found.center, width, height);
     if (center && this.tool === 'scale') {
       context.save();
