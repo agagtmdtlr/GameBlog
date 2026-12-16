@@ -1,6 +1,5 @@
 // 이어서 열 때 최신 main 받기 (docs/dev/environments.md "이어서 열 때 최신 main 받기").
 // `npm run edit`이 작업 워크트리의 서버를 띄우기 전에 부른다. 다른 곳에서 반영된 변경 위에서 고치게 하려는 것이다.
-//   - 랜딩 대기열에 있는 브랜치는 건드리지 않는다: 에이전트가 같은 워크트리에서 rebase한다.
 //   - 이 워크트리 서버가 이미 떠 있으면 받지 않는다: 열린 편집기가 옛 값을 다시 저장해 받은 값을 덮을 수 있다 (edit.mjs가 판단).
 //   - 커밋 안 한 변경이 편집기 저장 파일(tuning.json·layout.json)뿐이면 그 경로만 커밋하고 받는다. 다른 파일이 섞였으면 받지 않고 알린다.
 //   - 부딪히면 병합을 되돌려(파일이 충돌 표시로 깨지지 않게) 그대로 열고 task:sync로 풀라고 알린다.
@@ -9,7 +8,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { TaskError, catchUpMain, dirtyFiles, fetchOrigin, isAncestor, revParse, syncModules } from '../git/task.mjs';
-import { LAND_QUEUE, git, readQueue, tryGit, tryLock } from '../git/state.mjs';
+import { git, tryGit, tryLock } from '../git/state.mjs';
 import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
 
 /** 편집기가 저장하는 파일인가 (tools/tuning/save.mjs가 받는 경로) */
@@ -34,13 +33,9 @@ const countBehind = (base, top) => Number(tryGit(['rev-list', '--count', `HEAD..
 
 /**
  * 작업 워크트리를 최신 main 위로 맞춘다. 멈추지 않고 결과만 돌려준다:
- * { status: 'queued' | 'busy' | 'dirty' | 'current' | 'merged' | 'conflict', behind, committed, files }
+ * { status: 'busy' | 'dirty' | 'current' | 'merged' | 'conflict', behind, committed, files }
  */
 export function resumeSync(ctx, { log = console.log, fetch = fetchOrigin } = {}) {
-  if (readQueue(ctx.dir, LAND_QUEUE).some((ticket) => ticket.branch === ctx.branch)) {
-    log('이 브랜치가 랜딩 대기열에 있어 최신 main을 받지 않습니다 (에이전트가 이 워크트리에서 rebase합니다)');
-    return { status: 'queued' };
-  }
   if (tryGit(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], ctx.top) !== null || existsSync(tryGit(['rev-parse', '--path-format=absolute', '--git-path', 'rebase-merge'], ctx.top) ?? '')) {
     log('이 워크트리가 병합·rebase 도중이라 최신 main을 받지 않습니다. 마저 풀고(git add, git commit) npm run task:sync');
     return { status: 'busy' };

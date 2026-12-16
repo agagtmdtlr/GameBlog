@@ -3,7 +3,7 @@
 #
 # 병합 커밋은 GitHub 병합 버튼 대신 여기서 직접 만든다: 받아 온 origin/main에 PR 머리를 --no-ff로 합치고(M2와 같은 꼴),
 # 그 병합 커밋으로 검사한 뒤 강제 아닌 push로 main에 올린다. 그사이 다른 PR이 main을 움직였으면 push가 거절되므로
-# 새 main 위에서 다시 합치고 검사한다 (최대 3번, 랜딩 에이전트의 M21과 같다). 그래서 따로 통과한 둘이 함께 들어가 깨지지 않는다.
+# 새 main 위에서 다시 합치고 검사한다 (최대 3번). 그래서 따로 통과한 둘이 함께 들어가 깨지지 않는다.
 # GitHub 병합 대기열(merge queue)은 개인 계정 저장소에서 쓸 수 없다. push한 커밋에 PR 머리가 들어 있으면 GitHub가 PR을 병합됨으로 닫는다.
 name: PR check and merge
 
@@ -53,7 +53,7 @@ jobs:
         id: land
         env:
           # .githooks/pre-push가 main을 향한 push를 막지 않게 한다 (이 워크플로가 main을 바꾸는 길이다)
-          LANDING_AGENT: '1'
+          GAMEBLOG_PUSH_MAIN: '1'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

@@ -22,7 +22,7 @@ preview_stop                       훅이 자리를 돌려준다 (손으로는 n
 | 받기 | `task:preview`가 `preview.lock`을 잠깐 잡고 `preview/owner.json`을 본다. 비었거나, 이미 내 자리거나, 넘겨받을 수 있으면 받는다. 아니면 순번(`preview-queue.json`)을 받는다. 조금 뒤 다시 친다. 15분 안 다시 오지 않은 순번은 버린다. 자리가 나면 순번 맨 앞 브랜치가 받는다 |
 | 넘겨받기 | 주인 워크트리가 없거나, 주인 서버가 꺼진 채 10분(`PREVIEW_IDLE_MS`)이 지나면 기다리던 다음 브랜치가 받는다. "꺼진 지 얼마"는 주인 기록의 `seen`(받은 때, 실행기가 서버를 띄운 때, 누군가 서버가 켜진 것을 본 때)으로 잰다 |
 | 켜짐 확인 | `task.mjs`의 `portInUse`가 `127.0.0.1`과 `::1`에 차례로 붙어 본다. vite는 `localhost`를 ::1로만 열 수 있어 IPv4만 보면 켜진 서버를 꺼진 것으로 본다 |
-| 돌려주기 | 확인이 끝나면 `preview_stop`. `PostToolUse` 훅이 이 세션이 받은 자리면 돌려준다. `--release`는 서버가 켜져 있으면 거절한다. 정리(`enqueue` 반영·`drop`)도 돌려주고 순번을 버린다 |
+| 돌려주기 | 확인이 끝나면 `preview_stop`. `PostToolUse` 훅이 이 세션이 받은 자리면 돌려준다. `--release`는 서버가 켜져 있으면 거절한다. 정리(`pr` 병합 뒤·`drop`)도 돌려주고 순번을 버린다 |
 | 실행 | `.claude/launch.json`의 `preview`가 원래 폴더에서 `node tools/dev/slot.mjs`를 부른다. 실행기는 자리 주인 워크트리를 작업 폴더로 그 워크트리의 `node_modules/vite/bin/vite.js`를 `<기록 인자> <명령 인자> --port 25180 --strictPort`로 띄운다. 환경 변수는 `{ 기록, 지금 환경, GAMEBLOG_BRANCH: <브랜치> }`. 첫 줄에 `preview: <브랜치> (<워크트리>)`를 찍는다 |
 
 - 워크트리의 설정·플러그인이 쓰이므로 튜닝 저장은 그 워크트리 파일로, 리소스는 그 브랜치 자리로 간다 (M12). 브라우저 저장소는 열쇠에 브랜치 이름 공간이 붙어 섞이지 않는다 (M13).

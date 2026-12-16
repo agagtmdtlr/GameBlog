@@ -183,7 +183,7 @@ describe('튜닝 저장 미들웨어', () => {
       pending: async () => ['src/content/meadow/tuning.json'],
       publish: async () => {
         calls.push('publish');
-        if (calls.length > 1) throw Object.assign(new Error('랜딩 중'), { reason: 'busy' });
+        if (calls.length > 1) throw Object.assign(new Error('main을 맞추는 중'), { reason: 'busy' });
         return { commit: 'abc', files: ['src/content/meadow/tuning.json'] };
       },
     };

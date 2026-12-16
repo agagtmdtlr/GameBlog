@@ -5,7 +5,7 @@ description: 클라우드 세션(CLAUDE_CODE_REMOTE=true)에서 claude/ 브랜�
 
 # pr
 
-클라우드 세션은 병합 대기열(`task:*`) 대신 `claude/` 브랜치 PR로 반영한다 ([docs/dev/cloud.md](../../../docs/dev/cloud.md)). 초안이 아닌 PR은 CI(`.github/workflows/pr.yml`)가 통과하면 저절로 병합되고 배포된다. 그래서 PR을 여는 것이 곧 배포 요청이다. 로컬 세션이면 이 스킬 대신 [/land](../land/SKILL.md)를 쓴다.
+클라우드 세션은 로컬 작업 흐름(`task:*`) 대신 `claude/` 브랜치 PR로 반영한다 ([docs/dev/cloud.md](../../../docs/dev/cloud.md)). 초안이 아닌 PR은 CI(`.github/workflows/pr.yml`)가 통과하면 저절로 병합되고 배포된다. 그래서 PR을 여는 것이 곧 배포 요청이다. 로컬 세션이면 이 스킬 대신 [/land](../land/SKILL.md)를 쓴다.
 
 1. **브랜치.** 지금 브랜치가 `main`이면 `git switch -c claude/<주제>`. 클라우드가 정해 준 `claude/…` 브랜치면 그대로 쓴다. main에는 push하지 않는다 (훅이 막는다).
 2. **커밋 확인.** `git status`로 이 작업에서 바꾼 파일만 경로로 골라 커밋한다 (`git add -A`·`.`는 막힌다). 모르는 변경이 보이면 커밋하지 말고 사용자에게 알린다.

@@ -1,11 +1,10 @@
-// 병합 대기열 CLI를 임시 저장소(원래 폴더 + 맨 원격)에서 돌려 본다. 테스트·빌드는 가짜 실행기로 바꾼다.
-// 랜딩 에이전트의 rebase·충돌·대기열·배포 확인은 agent.test.mjs가 본다.
+// 작업 흐름 CLI를 임시 저장소(원래 폴더 + 맨 원격)에서 돌려 본다. 테스트·빌드는 가짜 실행기로 바꾼다.
+// PR 열기·CI 기다리기는 pr.test.mjs가 본다.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enqueueTask } from './agent.mjs';
 import { addPromote } from './overlay.mjs';
 import { readCheck, readPreview, readPreviewQueue, readTasks, stateDir, updateTasks } from './state.mjs';
 import { TaskError, checkTask, deployLine, dropTask, previewTask, startTask, sweepWorktrees, syncTask } from './task.mjs';
@@ -28,18 +27,12 @@ const commit = (root, file, text) => {
 const runs = [];
 const runner = (args, cwd) => (runs.push({ args, cwd }), 0);
 const check = (cwd, extra = {}) => checkTask({ cwd, runner, folders, assetsPending: () => [], log: quiet, ...extra });
-// 반영은 랜딩 에이전트(agent.mjs)가 한다 (agent.test.mjs가 따로 본다).
-const land = (cwd) =>
-  enqueueTask({
-    cwd,
-    runner,
-    folders,
-    assetsPending: () => [],
-    checkPort: async () => false,
-    cleanupMode: 'inline',
-    pollMs: 10,
-    log: quiet,
-  });
+// 반영은 PR 워크플로(CI)가 한다. 여기서는 작업 브랜치를 원격 main에 빨리 감아 넣어 병합을 흉내 낸다.
+const merge = (cwd) => {
+  git(['push', '-q', 'origin', 'HEAD:main'], cwd);
+  return git(['rev-parse', 'HEAD'], cwd);
+};
+const drop = (branch) => dropTask({ branch, cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
 const start = (branch) => startTask({ branch, cwd: mainRoot, log: quiet }).path;
 
 beforeAll(() => {
@@ -64,7 +57,7 @@ describe('최근 배포 알림', () => {
   });
 });
 
-describe('병합 대기열', { timeout: 60_000 }, () => {
+describe('작업 흐름', { timeout: 60_000 }, () => {
   it('start는 원래 폴더 옆 -wt에 워크트리를 만들고 이름 꼴을 지킨다', () => {
     expect(() => startTask({ branch: 'feature/Bad', cwd: mainRoot, log: quiet })).toThrow(TaskError);
     const path = start('feature/start-only');
@@ -108,35 +101,38 @@ describe('병합 대기열', { timeout: 60_000 }, () => {
     commit(g, 'docs/a.md', 'g\n');
     commit(h, 'docs/a.md', 'h\n');
     expect(syncTask({ cwd: g, log: quiet }).overlaps).toEqual([{ branch: 'fix/clash-h', files: ['docs/a.md'] }]);
-    expect((await land(g)).status).toBe('landed');
+    merge(g);
+    await drop('fix/clash-g');
     expect(() => syncTask({ cwd: h, log: quiet })).toThrow(/docs\/a\.md/);
     expect(readFileSync(join(stateDir(mainRoot), 'conflicts.log'), 'utf8')).toMatch(/fix\/clash-h sync docs\/a\.md/);
     git(['merge', '--abort'], h);
     await dropTask({ branch: 'fix/clash-h', cwd: mainRoot, force: true, checkPort: async () => false, cleanupMode: 'inline', log: quiet });
   });
 
-  it('원래 폴더의 커밋 안 한 변경은 반영을 막지 않는다: 병합은 원래 폴더 밖에서 하고, 겹치면 원래 폴더 main만 뒤처진 채 둔다 (M23)', async () => {
+  it('원래 폴더의 커밋 안 한 변경은 반영을 막지 않는다: 겹치면 원래 폴더 main만 뒤처진 채 두고, 새 작업은 origin/main에서 시작한다 (M23)', async () => {
     const path = start('fix/dirty-main');
     commit(path, 'src/content/pond/a.ts', 'dirty-branch\n');
     write(mainRoot, 'src/content/pond/a.ts', 'someone else\n');
     const before = git(['rev-parse', 'main']);
-    const result = await land(path);
-    expect(result).toMatchObject({ status: 'landed' });
-    expect(git(['rev-parse', 'main'], remote)).toBe(result.merge);
-    expect(git(['show', `${result.merge}:src/content/pond/a.ts`])).toBe('dirty-branch');
+    const first = merge(path);
+    await drop('fix/dirty-main');
+    const next = start('fix/dirty-main-2');
+    expect(git(['rev-parse', 'HEAD'], next)).toBe(first);
     // 겹친 파일은 그대로, 원래 폴더 main은 뒤처진 채
     expect(readFileSync(join(mainRoot, 'src/content/pond/a.ts'), 'utf8')).toBe('someone else\n');
     expect(git(['rev-parse', 'main'])).toBe(before);
     git(['checkout', '--', 'src/content/pond/a.ts']);
     // 안 겹치면 원래 폴더 main도 따라온다
-    const other = start('fix/dirty-main-2');
-    commit(other, 'src/content/garden/a.ts', 'two\n');
+    commit(next, 'src/content/garden/a.ts', 'two\n');
     write(mainRoot, 'src/content/meadow/a.ts', 'someone else\n');
-    const second = await land(other);
-    expect(git(['rev-parse', 'main'])).toBe(second.merge);
+    const second = merge(next);
+    await drop('fix/dirty-main-2');
+    start('fix/dirty-main-3');
+    expect(git(['rev-parse', 'main'])).toBe(second);
     expect(readFileSync(join(mainRoot, 'src/content/meadow/a.ts'), 'utf8')).toBe('someone else\n');
     expect(readFileSync(join(mainRoot, 'src/content/pond/a.ts'), 'utf8').trim()).toBe('dirty-branch');
     git(['checkout', '--', 'src/content/meadow/a.ts']);
+    await drop('fix/dirty-main-3');
   });
 
   it('도구 밖에서 origin에 들어온 커밋은 원래 폴더의 main이 따라잡는다', async () => {

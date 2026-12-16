@@ -1,18 +1,18 @@
-# 작업 흐름: 브랜치와 병합 대기열
+# 작업 흐름: 브랜치와 PR
 
-로컬 세션이 작업 브랜치·워크트리에서 일하고 PR(또는 예비 길인 랜딩 에이전트)로 main에 반영하는 도구(`npm run task:*`)와 그 결정 M.
+로컬 세션이 작업 브랜치·워크트리에서 일하고 PR로 main에 반영하는 도구(`npm run task:*`)와 그 결정 M.
 
-- **기준:** main `2cc96b7` (2026-12-13)
+- **기준:** main `c64a952` (2026-12-16)
 - **규칙:** [CLAUDE.md](../../CLAUDE.md) "작업 흐름", [rules.md](../rules.md)의 "리소스"
 
-여러 세션이 한 저장소에서 동시에 일한다. main에서 직접 작업하지 않고, 세션마다 브랜치·워크트리를 따로 쓴다. main 반영은 PR로 한다: `task:pr`이 브랜치를 push해 PR을 열고, CI(`pr.yml`)가 main과 합친 꼴로 검사해 하나씩 병합·배포한다 (M28, [workflow/pr.md](workflow/pr.md)). 랜딩 에이전트(`task:enqueue`: 잠금 안에서 rebase → check → 병합·push, M19)는 GitHub을 쓸 수 없을 때의 예비 길이다. 상주 프로세스는 없다 (M1). 훅은 이 길 밖으로 나가는 것을 막는다. 클라우드 세션은 이 도구 대신 PR로 반영한다 ([cloud.md](cloud.md), M20).
+여러 세션이 한 저장소에서 동시에 일한다. main에서 직접 작업하지 않고, 세션마다 브랜치·워크트리를 따로 쓴다. main 반영은 PR로 한다: `task:pr`이 브랜치를 push해 PR을 열고, CI(`pr.yml`)가 main과 합친 꼴로 검사해 하나씩 병합·배포한다 (M28, [workflow/pr.md](workflow/pr.md)). 로컬 랜딩 에이전트(예비 길)는 걷어 냈다 (M30). 상주 프로세스는 없다 (M1). 훅은 이 길 밖으로 나가는 것을 막는다. 클라우드 세션은 이 도구 대신 PR로 반영한다 ([cloud.md](cloud.md), M20).
 
 ## 나눈 문서
 
 | 문서 | 담은 절 |
 |---|---|
-| 이 문서 | "쓰는 법", "명령", "check", "랜딩 에이전트", "정리", "결정" |
-| [workflow/pr.md](workflow/pr.md) | "쓰는 법", "task:pr", "pr.yml", "랜딩 에이전트와 다른 점" |
+| 이 문서 | "쓰는 법", "명령", "check", "배포 알림", "정리", "결정" |
+| [workflow/pr.md](workflow/pr.md) | "쓰는 법", "task:pr", "pr.yml" |
 | [workflow/preview.md](workflow/preview.md) | "미리 보기 자리", "포트 예약" |
 | [workflow/internals.md](workflow/internals.md) | "파일", "상태 폴더", "세션별 로컬 기록", "세션별 자료와 공용 자료", "훅", "켜기", "테스트" |
 
@@ -26,28 +26,25 @@ npm run task:overlay -- launch --arg …   이 세션의 미리 보기 실행 �
 … 워크트리에서 고치고, 바꾼 파일만 경로로 골라 커밋 …
 npm run task:check                       (골라서) sync → 바뀐 곳 테스트 → build → 통과 기록
 npm run task:pr                          백그라운드로. 로컬 검사 → push → PR → CI 병합 기다림 → 정리 (workflow/pr.md)
-npm run task:enqueue                     예비 길. 랜딩 대기열에 넣고 결과까지 기다린다
-npm run task:enqueue -- --no-wait        넣기만 한다 (다른 에이전트가 돌고 있으면 바로 끝남, 종료 코드 75)
-npm run task:status                      작업·대기열·랜딩 진행(늦음·멈춤 경고)·최근 결과·최근 배포·자리·남은 폴더
-npm run task:watch                       랜딩 진행을 2초마다 새로 그린다 (Ctrl+C)
-npm run task:report [-- --last N]        랜딩 기록으로 단계별 시간과 병목
+npm run task:status                      작업·열린 PR·최근 배포·자리·남은 폴더
+npm run task:report                      sync 충돌 기록으로 자주 부딪힌 파일 순위
 npm run task:drop -- [브랜치] [--force]  작업 버리기
 ```
 
-- 브랜치 이름은 `feature|fix|docs/<소문자-숫자>`다. `task:land`는 `task:enqueue`의 옛 이름이다. 명령은 워크트리 안에서 돌린다 (`start`·`status`·`drop`은 원래 폴더에서도 된다).
+- 브랜치 이름은 `feature|fix|docs/<소문자-숫자>`다. 명령은 워크트리 안에서 돌린다 (`start`·`status`·`drop`은 원래 폴더에서도 된다).
 - 마무리(커밋 확인 → 시각 변경 확인 → `task:pr` → 보고)는 프로젝트 스킬 [`/land`](../../.claude/skills/land/SKILL.md)가 묶는다. 스킬은 이 도구만 부르고 `git merge`·`push`를 손으로 하지 않는다.
 - `updated`·미리 보기 그림·리소스 확정 규칙은 CLAUDE.md "콘텐츠·리소스"다. 확정 안 한 리소스는 `check`가 막고, `updated`를 빠뜨린 콘텐츠는 알린다.
 
 ## 명령
 
-`check`·`enqueue`는 아래 절, `preview`는 [workflow/preview.md](workflow/preview.md), `overlay`는 [workflow/internals.md](workflow/internals.md) "세션별 로컬 기록".
+`check`는 아래 절, `pr`은 [workflow/pr.md](workflow/pr.md), `preview`는 [workflow/preview.md](workflow/preview.md), `overlay`는 [workflow/internals.md](workflow/internals.md) "세션별 로컬 기록".
 
 | 명령 | 하는 일 |
 |---|---|
-| start | `git fetch origin` → 잠금을 잠깐 잡고 원래 폴더 main을 `origin/main`으로 빨리 감기(푸시 안 한 커밋이 있거나 갈라졌으면 멈춤) → 남은 워크트리 치우기 → `git worktree add <-wt>/<주제> -b <브랜치> main` → `node_modules` 정션 → 작업 목록 등록. 최근 배포가 실패면 알린다 |
-| sync | 커밋 안 한 변경이 있으면 멈춤 → fetch → 최신 main(원래 폴더 main이 뒤처졌으면 `origin/main`)을 브랜치로 병합(에이전트가 rebase 전에 접는다, M26). 부딪히면 그대로 두고 파일을 알리며 `conflicts.log`에 적는다 → 정션 맞추기(M14) → 진행 중인 다른 브랜치와 `merge-tree`로 미리 합쳐 부딪힐 파일을 알린다(막지 않는다) |
-| status | 남은 워크트리 치우기 → 작업마다 상태(`check 전`·`check 통과`·`check 뒤 커밋 있음`·`폴더 없음`), 대기열, 랜딩 진행(브랜치마다 지금 단계·걸린 시간·평소 시간·지난 단계)과 경고, 최근 결과 5개, 최근 배포, 자리, 남은 폴더·워크트리와 까닭 |
-| watch, report | 랜딩 진행을 계속 보기, 형상의 랜딩 기록으로 병목 보고 ([internals.md](workflow/internals.md) "랜딩 진행") |
+| start | `git fetch origin` → 잠금을 잠깐 잡고 원래 폴더 main을 `origin/main`으로 빨리 감기(푸시 안 한 커밋이 있거나 갈라졌으면 멈춤) → 남은 워크트리 치우기 → `git worktree add <-wt>/<주제> -b <브랜치> origin/main` (M23) → `node_modules` 정션 → 작업 목록 등록. 최근 배포가 실패면 알린다 |
+| sync | 커밋 안 한 변경이 있으면 멈춤 → fetch → `origin/main`을 브랜치로 병합 (M23). 부딪히면 그대로 두고 파일을 알리며 `conflicts.log`에 적는다 → 정션 맞추기(M14) → 진행 중인 다른 브랜치와 `merge-tree`로 미리 합쳐 부딪힐 파일을 알린다(막지 않는다) |
+| status | 남은 워크트리 치우기 → 작업마다 상태(`check 전`·`check 통과`·`check 뒤 커밋 있음`·`폴더 없음`), 열린 PR, 최근 배포, 편집기 반영 대기, 자리, 남은 폴더·워크트리와 까닭 |
+| report | `conflicts.log`의 sync 충돌로 자주 부딪힌 파일 순위 ([internals.md](workflow/internals.md) "핫스팟과 병합 드라이버") |
 | drop | 커밋 안 한 변경이 있으면 멈춤(`--force`면 버림) → "정리" |
 
 ## check
@@ -73,64 +70,36 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 
 리소스 목록 `assets/manifest.json`은 범위를 넓히지 않는다 (자리 `assets`, M26). 리소스를 확정한 콘텐츠 브랜치는 그 콘텐츠만 돌리고, 목록만 바꿨으면 `shared`다. 목록을 읽는 검사는 `test:only`가 늘 함께 돌리는 `repo`(초안·공개 주소)와 홈의 미리 보기 이름 검사이고, 코드의 `assetUrl(이름)`은 목록에서 뽑은 타입이라 빌드의 `tsc`가 본다. 확정은 이름을 더하거나 파일만 바꾸고 지우지 않는다.
 
-`gitflow`(`tools/git/**/*.test.mjs`)는 git을 많이 돌려 느려(수십 초~2분) `shared`에서 뺐다. 에이전트는 이것을 돌릴 때만 `-- --no-file-parallelism`을 붙인다 (M16).
+`gitflow`(`tools/git/**/*.test.mjs`)는 git을 많이 돌려 느려(수십 초~2분) `shared`에서 뺐다. `task:pr -- --test`는 이것을 돌릴 때만 `-- --no-file-parallelism`을 붙인다.
 
-## 랜딩 에이전트
+## 배포 알림
 
-`npm run task:enqueue` (`tools/git/agent.mjs`의 `enqueueTask`)가 이 워크트리 브랜치를 랜딩 대기열(`land-queue.json`)에 넣는다. 이미 main에 들었으면 정리만 한다. 커밋 안 한 변경이 있거나 main과 다른 것이 없으면 거절한다. 줄에 서기 전에 **미리 check**(M24)를 이 세션이 잠금 밖에서 돌린다: sync·바뀐 곳 테스트·빌드(`checkTask`). 실패하면 줄에 서지 않고 `check-failed`를 돌려준다. main과 부딪히면(merge-tree) 미리 check를 건너뛰고 에이전트의 rebase에 맡긴다. 이미 줄에 있으면(넣기만 한 차례를 다시 칠 때) 건너뛴다. 그다음:
-
-- 잠금(`lock`)이 비었으면 이 명령이 **에이전트가 되어 대기열을 끝까지 비운다** (앞뒤 다른 브랜치도). 자기 브랜치를 반영한 뒤 다음 차례가 기다리는 명령(`--no-wait` 아님)의 것이면 잠금을 놓고, 그 명령이 5초 안에 이어받는다. 넣기만 한 차례는 끝까지 대신 처리한다 (M15).
-- 다른 명령이 에이전트이면 자기 결과(`results/<브랜치>.json`)를 5초마다 본다. 그 에이전트가 죽으면(pid가 죽음, 또는 잠금이 30분 안 움직임) 잠금이 풀려 이어받는다. 3시간 기다려도 결과가 없으면 알리고 끝난다.
-- 결과가 반영됨이면 자기 워크트리를 정리하고 끝난다(다른 세션의 워크트리는 지우지 않는다). 종료 코드: 반영됨 0, 반영 안 함 1, 아직 대기 75.
-
-에이전트는 잠금 안에서 브랜치 하나씩, 단계마다 잠금의 `at`과 단계 이름을 고쳐 쓴다.
-
-1. **따라잡기:** fetch. 기준은 받아 둔 origin/main이다 (`landingBase`, M23). 원래 폴더 main은 맞춰 보기만 하고(`syncMainFolder`), 사용자의 반영 안 한 값 파일과 겹치는 등으로 안 되면 알리고 그대로 둔다. 이미 main에 든 브랜치면 `already`. 한 시도 안의 check·병합은 이 fetch를 다시 쓴다 (`FETCH_REUSE_MS`).
-2. **rebase:** 그 브랜치 **워크트리에서** `git rebase --empty=drop <origin/main>` (M17). 넣은 뒤 세션은 그 워크트리를 고치지 않는다.
-   - 브랜치에 `task:sync`의 병합 커밋이 있으면 먼저 마지막으로 합친 main(merge-base) 위의 커밋 하나로 접는다 (`linearizeSyncs`, M26). 트리는 같고, 메시지는 병합 아닌 커밋들의 것을 차례로 잇는다. 그래야 sync에서 푼 충돌이 되살아나지 않는다. rebase를 되돌릴 때는 원래 커밋들로 돌려놓는다.
-   - 부딪힌 파일이 모두 `.md`이고 충돌 덩이마다 공통 조상 쪽이 비었으면(양쪽이 같은 자리에 줄을 덧붙이기만 함) `git merge-file --union`으로 main 쪽 다음 브랜치 쪽 차례로 둘 다 살려 풀고 이어 간다.
-   - 그 밖이면 `rebase --abort`로 브랜치를 그대로 두고, 파일마다 양쪽에서 그 파일을 바꾼 커밋 요약을 결과에 남긴다 (`conflict`).
-3. **check:** `checkTask({ serial: true, reuse: true })`. 같은 `HEAD`·main으로 통과한 기록이 있으면 그것을 쓴다 (M16). rebase 전 HEAD로 통과한 기록(미리 check)이 있고 그사이 main이 이 브랜치와 닿지 않는 곳만 바꿨으면(`checkCarries`) 기록을 새 HEAD·main으로 옮겨 적고 테스트를 다시 돌리지 않는다 (`carryCheck`, M24). 닿는 곳: 같은 콘텐츠 폴더·둘 다 문서, main 쪽 함께 쓰는 코드·테스트 설정, 브랜치 쪽 함께 쓰는 코드(main이 문서 말고 바꿨을 때), main 쪽 병합 대기열 도구(브랜치가 gitflow·shared·전체를 돌릴 때). 리소스 목록은 양쪽이 다 바꿨을 때만 닿는다 (M26). 덧붙이기 문서를 자동으로 풀었으면 옮기지 않는다. 실패하면 `check-failed`, push하지 않는다.
-4. **병합·push:** `mergeAndPush`. check 기록이 지금 `HEAD`·origin/main의 것인지 보고, `merge-tree --write-tree`로 병합 트리를 만들어 `commit-tree`로 두 부모 병합 커밋을 짓고(M2) `git push origin <커밋>:main`. **원래 폴더의 작업 파일·색인·main은 쓰지 않는다** (M23). push한 뒤 원래 폴더 main을 맞춰 본다. 원격이 없는 저장소만 원래 폴더 main을 빨리 감는다.
-5. **main이 움직였을 때 (M21):** check한 main 뒤로 main이 움직였거나(클라우드 PR이 GitHub에서 병합됨) push하는 사이 원격 main이 움직여 거절되면(`MainMovedError`) 1부터 다시 한다. 처음 것까지 `MAIN_MOVED_TRIES`(3)번이고, 그래도 움직이면 `blocked`("조금 뒤 다시 enqueue"). 결과의 `retries`가 다시 한 횟수다.
-
-| 결과 `status` | 뜻 | 세션이 할 일 |
-|---|---|---|
-| `landed` | push까지 끝남 | 보고 (배포는 기다리지 않는다) |
-| `already` | 이미 main에 있음 | 없음 (`landed`로 돌려준다) |
-| `conflict` | rebase 충돌, 브랜치 그대로 | 양쪽 요약을 읽고 `task:sync`로 두 의도를 살려 풀고 커밋한 뒤 다시 넣기 (손으로 접지 않아도 된다, M26) |
-| `check-failed` | 테스트·빌드·리소스·기록 실패 | 고쳐 커밋하고 다시. 확정 안 한 리소스면 사용자에게 묻기 |
-| `blocked` | 워크트리 없음·커밋 안 한 변경·원래 폴더 문제, main이 세 번 내리 움직임 등 | "사용자에게 알린다"면 알리기. main이 움직여서면 조금 뒤 다시 넣기. 미리 보기 서버 때문에 정리가 미뤄지면 `preview_stop` 뒤 다시 |
-| `error` | 예상 못 한 예외 | 사용자에게 알리기 |
-
-단계별 기록은 형상의 `logs/landing/`에 쌓인다 (M25, [internals.md](workflow/internals.md) "랜딩 기록"). 결과는 브랜치마다 `results/`에 덮어쓰고, 실패를 나중에 모아 보도록 `land.log`에 한 줄씩 쌓는다 (`landLogLine`: 브랜치, 결과, `retries`, `took`, 충돌 파일, 메시지 첫 줄). `took=wait:…,fetch:…,rebase:…,check:…,push:…,total:…`는 단계마다 걸린 초다 (`stepTimer`). 지금 도는 랜딩은 `task:status`·`task:watch`가, 쌓인 기록의 병목은 `task:report`가 보여 준다 (M27). 랜딩이 늦으면 먼저 이것을 본다: 보통 `check`가 거의 다이고, `tools/git`을 고친 브랜치는 gitflow 테스트를 파일 하나씩 돌려(M16) 4~5분 걸린다.
-
-배포 뒤 확인은 두지 않는다 (M19). `task:status`는 main의 가장 새 배포 결론을, `task:start`는 그것이 실패일 때 알린다 (`latestDeploy`, `gh run list`. `gh`가 없거나 원격이 GitHub이 아니면 건너뛴다).
+반영은 PR 병합에서 끝나고 배포 뒤 확인은 두지 않는다. `task:status`는 main의 가장 새 배포 결론을, `task:start`는 그것이 실패일 때 알린다 (`latestDeploy`, `gh run list`. `gh`가 없거나 원격이 GitHub이 아니면 건너뛴다).
 
 ## 정리
 
-`enqueue` 결과가 반영됨일 때와 `drop` 때 (`cleanupTask`).
+`task:pr`이 병합을 본 뒤와 `drop` 때 (`cleanupTask`).
 
 1. 자기 미리 보기 자리의 포트가 열려 있으면 미룬다 ("`preview_stop` 뒤 같은 명령을 다시").
-2. 자리 돌려주기 → 세션별 기록·통과 기록 지우기 → 랜딩 대기열 번호표 지우기 (대기열에 든 브랜치를 버려도 에이전트가 헛걸음하지 않는다).
+2. 자리 돌려주기 → 세션별 기록·통과 기록 지우기.
 3. 리소스 브랜치 자리에서 병합된 파일 지우기 (남은 것은 알림).
 4. **정션을 먼저 뗀다** (원래 폴더 `node_modules`를 지킨다) → 작업 목록에서 빼기 → `git worktree remove`, `git branch -d` (`drop --force`는 `-D`).
 5. Windows는 프로세스의 작업 폴더를 지우지 못한다. 명령이 그 워크트리 안에서 돌면 `cleanup.mjs`를 따로 띄워 명령이 끝난 뒤 지운다 (최대 60초, `cleanup.log`). 정리가 실패해도 반영은 되돌리지 않는다.
 
-**치우기** (`sweepWorktrees`): 떨어진 `cleanup.mjs`는 세션의 백그라운드 명령과 함께 꺼지는 일이 많아, `start`·`status`가 돌 때마다 남은 워크트리를 치운다. 작업 목록·대기열·자리에 없고, 브랜치가 main에 들었고, 커밋 안 한 변경(추적 안 하는 파일 포함)이 없고, 명령이 그 안에서 돌지 않는 것만 지운다. 나머지는 두고 `status`가 알린다.
+**치우기** (`sweepWorktrees`): 떨어진 `cleanup.mjs`는 세션의 백그라운드 명령과 함께 꺼지는 일이 많아, `start`·`status`가 돌 때마다 남은 워크트리를 치운다. 작업 목록·자리에 없고, 브랜치가 main에 들었고, 커밋 안 한 변경(추적 안 하는 파일 포함)이 없고, 명령이 그 안에서 돌지 않는 것만 지운다. 나머지는 두고 `status`가 알린다.
 
 ## 함정·한계
 
 - 세션은 main에 push하지 않는다. 로컬·원격 main은 git 훅이 지킨다 ([workflow/internals.md](workflow/internals.md) "훅").
-- `enqueue`는 백그라운드로 돌리고 다른 명령을 `&&`·`;`로 잇지 않는다.
+- `task:pr`은 백그라운드로 돌리고 다른 명령을 `&&`·`;`로 잇지 않는다.
 - 옛 브랜치 워크트리에서는 그 브랜치의 옛 도구가 돈다. `task:sync`로 새 도구를 받은 뒤 쓴다.
 
 ## 결정
 
 | 번호 | 결정 (날짜) |
 |---|---|
-| M1 | 상주 데몬 없이 잠금을 쓰는 명령 도구다. 랜딩 에이전트도 같다 |
-| M2 | 원래 폴더에서 잠금 안에 `git merge --no-ff`. rebase 뒤에도 병합 커밋을 남겨 `--first-parent` 기록을 지킨다 |
+| M1 | 상주 데몬 없이 잠금을 쓰는 명령 도구다 |
+| M2 | main 반영은 `--no-ff` 병합 커밋으로 남겨 `--first-parent` 기록을 지킨다 (지금은 `pr.yml`이 짓는다) |
 | M3 | (M23으로 바뀜) 원래 폴더의 커밋 안 한 변경은 병합할 파일과 겹칠 때만 멈춘다 |
 | M5 | 대기 순서는 번호표, 먼저 온 차례 |
 | M6 | 자주 부딪히는 파일 대책은 `conflicts.log`를 모은 뒤 정한다 |
@@ -142,24 +111,23 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M12 | 리소스 시험 자리는 브랜치 자리 `.assets/local/@<브랜치>/`, 찾는 차례는 브랜치 → 공용 → 캐시 → R2 |
 | M13 | 개발 서버에서만 브라우저 저장소 열쇠에 브랜치 이름 공간을 붙인다 |
 | M14 | `package-lock.json`이 main과 같을 때만 `node_modules` 정션, 정션 위 설치는 가드가 막는다. vite 캐시는 워크트리마다(`.vite/`) |
-| M15 | 랜딩 에이전트는 `task:enqueue`가 잠금을 잡으면 대기열을 비우는 꼴로 돈다. 따로 켜 두는 루프는 없다. 자기 브랜치를 반영한 뒤 다음 차례가 기다리는 명령의 것이면 잠금을 넘긴다 (2026-12-05, 넘기기 2026-12-09) |
-| M16 | 에이전트의 check는 `gitflow`를 돌릴 때만 테스트 파일을 하나씩 돌린다. 같은 `HEAD`·main의 통과 기록이 있으면 다시 돌리지 않는다 (2026-12-09) |
-| M17 | 반영 전에 브랜치를 그 워크트리에서 main 위로 rebase한다. `.md`의 덧붙이기끼리 충돌만 자동으로 풀고, 그 밖은 되돌리고 알린다 |
-| M19 | 반영은 push에서 끝난다. 배포 기다리기·사이트 스크린샷·랜딩 기록은 없다(한 건에 2분쯤 잠금을 붙잡으면서 그림 문제는 못 잡았다). 확인은 로컬 미리 보기, 배포 실패는 CI와 `task:status`·`task:start` 알림 (2026-12-09) |
-| M21 | 반영 중 main이 움직이면(클라우드 PR 병합) `blocked`로 멈추지 않고 새 main 위에서 rebase·check부터 다시 한다. 최대 3번. 결과는 `land.log`에도 쌓는다 (2026-12-12. 그전 랜딩 실패 분석: `blocked` 2건이 모두 이 까닭, 나머지는 실제 충돌 5건·해소된 테스트 실패 2건) |
-
-| M22 | 값 파일(`tuning.json`·`layout.json`)만 고칠 때는 워크트리 없이 원래 폴더 서버에서 저장하고 편집기의 **main에 반영**으로 넣는다 (`tools/tuning/publish.mjs`). 랜딩 잠금 안에서 그 파일만 origin/main 위에 커밋해 push하고, 원래 폴더 작업 파일은 건드리지 않는다. 테스트·빌드 대신 JSON 꼴만 본다(배포 워크플로가 전체 테스트를 돈다). 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에 고친다. 편집기를 연 뒤 같은 파일이 다른 곳에서 바뀌었으면 덮지 않는다. 반영 안 한 값 파일이 들어올 main과 겹치면 에이전트의 빨리 감기가 멈춘다. 테스트는 값 숫자를 박아 두지 않는다 (2026-12-12 사용자 요청: 값만 고치는데 워크트리가 쌓이고 테스트가 막았다) |
-
-| M25 | 랜딩마다 단계별 기록(대기, 미리 check, fetch·sync·rebase·check·merge·push의 걸린 시간과 한 일, 결과)을 `logs/landing/<YYYY-MM>.jsonl`로 형상에 쌓는다. 따로 커밋하지 않고 다음 랜딩의 병합 커밋에 싣는다 ([internals.md](workflow/internals.md) "랜딩 기록". 2026-12-12 사용자 요청: 랜딩 최적화를 위해 먼저 단계별 자료를 모으고 형상에 포함한다) |
+| M15 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
+| M16 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
+| M17 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
+| M19 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
+| M21 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
+| M22 | 값 파일(`tuning.json`·`layout.json`)만 고칠 때는 워크트리 없이 원래 폴더 서버에서 저장하고 편집기의 **main에 반영**으로 넣는다 (`tools/tuning/publish.mjs`). main 잠금 안에서 그 파일만 origin/main 위에 커밋해 push하고, 원래 폴더 작업 파일은 건드리지 않는다. 테스트·빌드 대신 JSON 꼴만 본다(배포 워크플로가 전체 테스트를 돈다). 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에 고친다. 편집기를 연 뒤 같은 파일이 다른 곳에서 바뀌었으면 덮지 않는다. 반영 안 한 값 파일이 들어올 main과 겹치면 원래 폴더 main의 빨리 감기가 멈춘다. 테스트는 값 숫자를 박아 두지 않는다 (2026-12-12 사용자 요청: 값만 고치는데 워크트리가 쌓이고 테스트가 막았다) |
+| M25 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
 | M29 | 병렬 작업 장치: 워크트리 손작업과 손 병합을 가드가 막고, 문서(`.md`)는 덧붙이기끼리 둘 다 살리는 병합 드라이버, `contents.json`은 콘텐츠별 병합 드라이버로 합친다. check가 핫스팟 알림, `task:report`가 충돌 순위를 보인다 ([internals.md](workflow/internals.md) "핫스팟과 병합 드라이버". 2026-12-13 사용자 요청) |
-| M24 | check는 enqueue하는 세션이 잠금 밖에서 미리 돌리고, 에이전트는 그 기록을 rebase 뒤로 이어 써 잠금 안에서는 rebase·병합·push만 한다. 그사이 main이 브랜치와 닿는 곳을 바꿨으면 다시 돌린다. 놓치는 것은 배포 워크플로의 전체 테스트가 막는다 (2026-12-12 사용자 요청 "랜딩 큐가 10배쯤 빨라지면": 에이전트가 브랜치마다 잠금을 쥔 채 테스트를 다시 돌려 뒤 차례가 그만큼 기다렸다. 잠금 안 시간이 check 시간(1~5분)에서 10~20초로 준다) |
-| M23 | 랜딩의 기준은 origin/main이고, 병합 커밋은 원래 폴더 밖에서(`merge-tree`·`commit-tree`) 만들어 push한다. 원래 폴더 main은 맞춰 보기만 하고 안 되면 뒤처진 채 둔다. 훅은 받아 온 origin/main으로 빨리 감기(`git pull`)를 누구에게나 둔다. 랜딩마다 단계별 걸린 시간을 `land.log`에 남긴다 (2026-12-12. 훅이 빨리 감기를 막으면 git이 작업 파일·색인을 이미 바꾼 뒤라 main만 옛 커밋에 남는 반쪽 상태가 생겼고, 원래 폴더의 사용자 변경이 다른 세션의 랜딩을 막았다) |
-| M26 | 리소스 목록 `assets/manifest.json`은 자리 `assets`로 따로 보고 테스트 범위를 넓히지 않는다(`repo`·`tsc`가 본다). 에이전트는 `task:sync`의 병합 커밋이 든 브랜치를 merge-base 위 커밋 하나로 접은 뒤 rebase한다. sync는 병합 그대로 둔다(충돌을 한 번에 푼다) (2026-12-13. 리소스를 더한 홈 브랜치가 `npm test`로 미리 check만 614초 걸렸고, sync에서 푼 충돌이 rebase에서 `conflict`로 되살아나 feature/lofi-music이 두 번 멈췄다. 그동안 세션들이 손으로 `reset --soft`해 접었다) |
-| M28 | 로컬 세션도 PR로 반영한다. `task:pr`은 로컬에서만 되는 검사 뒤 push·PR을 열고 병합을 기다려 정리한다. `pr.yml`은 origin/main에 PR을 `--no-ff`로 합친 커밋을 검사해 강제 아닌 push로 올리고, main이 움직여 거절되면 다시 한다(최대 3번). 테스트는 CI의 `npm test` 전체. 랜딩 에이전트는 예비 길로 남긴다 ([workflow/pr.md](workflow/pr.md). 2026-12-13 사용자 결정: 랜딩 기록에서 시간의 80%가 로컬 테스트(1~11분)였고 CI에서는 같은 테스트가 30초였다) |
-| M27 | 랜딩마다 지금 단계를 상태 폴더 `progress/`에 적고(미리 check·대기·에이전트 단계, 지난 단계), `task:status`·`task:watch`가 형상의 랜딩 기록에서 뽑은 평소 시간과 견줘 늦음·멈춤을 알린다. `task:report`가 단계별 시간과 병목을 모아 보여 준다 ([internals.md](workflow/internals.md) "랜딩 진행". 2026-12-13 사용자 요청: 랜딩이 어느 단계까지 했는지, 어디가 병목인지, 지연되는지 볼 수 있게) |
+| M24 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
+| M23 | 작업의 기준은 origin/main이다 (`mainTip`). 원래 폴더 main은 `start`가 맞춰 보기만 하고 안 되면 뒤처진 채 둔다. 훅은 받아 온 origin/main으로 빨리 감기(`git pull`)를 누구에게나 둔다 (2026-12-12. 훅이 빨리 감기를 막으면 git이 작업 파일·색인을 이미 바꾼 뒤라 main만 옛 커밋에 남는 반쪽 상태가 생겼고, 원래 폴더의 사용자 변경이 다른 세션의 반영을 막았다) |
+| M26 | 리소스 목록 `assets/manifest.json`은 자리 `assets`로 따로 보고 테스트 범위를 넓히지 않는다(`repo`·`tsc`가 본다) (2026-12-13. 리소스를 더한 홈 브랜치가 `npm test`로 check만 614초 걸렸다) |
+| M28 | 로컬 세션도 PR로 반영한다. `task:pr`은 로컬에서만 되는 검사 뒤 push·PR을 열고 병합을 기다려 정리한다. `pr.yml`은 origin/main에 PR을 `--no-ff`로 합친 커밋을 검사해 강제 아닌 push로 올리고, main이 움직여 거절되면 다시 한다(최대 3번). 테스트는 CI의 `npm test` 전체. ([workflow/pr.md](workflow/pr.md). 2026-12-13 사용자 결정: 랜딩 기록에서 시간의 80%가 로컬 테스트(1~11분)였고 CI에서는 같은 테스트가 30초였다) |
+| M27 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
+| M30 | 예비 길로 남긴 로컬 랜딩 에이전트(`task:enqueue`·`task:land`, 대기열, 랜딩 기록·진행, `task:watch`)를 코드·테스트·문서에서 걷어 낸다. `task:report`는 sync 충돌 순위만 남는다. 원격 main push 열쇠 변수는 `LANDING_AGENT`에서 `GAMEBLOG_PUSH_MAIN`으로 바꾼다. main 잠금은 `start`와 편집기 반영(M22)이 계속 쓴다 (2026-12-16 사용자 요청 "모두 걷어줘") |
+
 M20(클라우드 세션 PR)은 [cloud.md](cloud.md)에 있다.
 
 ## 남은 일
 
-- M28: PR 반영을 몇 건 해 본 뒤 랜딩 에이전트·잠금·대기열·랜딩 기록(M15~M27)을 걷어 낼지 정한다. 편집기 반영(M22)은 랜딩 잠금을 쓰므로 그때 함께 바꾼다.
 - M6: `conflicts.log`가 모이면 자주 부딪히는 파일에 병합 드라이버를 둘지 정한다.

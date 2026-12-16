@@ -1,8 +1,8 @@
 #!/bin/sh
-# 원격 main은 PR 워크플로(.github/workflows/pr.yml)와 예비 길인 랜딩 에이전트(npm run task:enqueue)만 바꾼다 (docs/dev/workflow.md "훅").
-# 둘은 LANDING_AGENT=1로 git push를 부른다. 그 밖에서 원격 refs/heads/main을 바꾸는 push(x:main, --all, 지우기)는 거절한다.
+# 원격 main은 PR 워크플로(.github/workflows/pr.yml)와 편집기의 main에 반영(tools/tuning/publish.mjs)만 바꾼다 (docs/dev/workflow/internals.md "훅").
+# 둘은 GAMEBLOG_PUSH_MAIN=1로 git push를 부른다. 그 밖에서 원격 refs/heads/main을 바꾸는 push(x:main, --all, 지우기)는 거절한다.
 # reference-transaction은 로컬 main만 지키므로, 작업 워크트리에서 `git push origin HEAD:main`처럼 로컬 main을 건드리지 않는 길을 여기서 막는다.
-[ "$LANDING_AGENT" = 1 ] && { cat >/dev/null; exit 0; }
+[ "$GAMEBLOG_PUSH_MAIN" = 1 ] && { cat >/dev/null; exit 0; }
 blocked=
 while read -r local_ref local_sha remote_ref remote_sha; do
   if [ "$remote_ref" = refs/heads/main ]; then blocked=1; fi

@@ -34,7 +34,7 @@
 
 ## 폴더 두 가지
 
-- **원래 폴더** (`D:\AgentD\GameBlog`, `main`): 세션은 고치지 않는다(가드가 막는다). 작업 시작·상태와 서버를 쓴다. 사용자가 편집기로 값 파일만 저장하고 반영한다 (M22). 리소스 시험 자리(`.assets\local\`), R2 키 경로 파일(`r2-keys-path.local`), 병합 대기열 상태(`.git\gameblog\`)가 여기에만 있다.
+- **원래 폴더** (`D:\AgentD\GameBlog`, `main`): 세션은 고치지 않는다(가드가 막는다). 작업 시작·상태와 서버를 쓴다. 사용자가 편집기로 값 파일만 저장하고 반영한다 (M22). 리소스 시험 자리(`.assets\local\`), R2 키 경로 파일(`r2-keys-path.local`), 작업 흐름 상태(`.git\gameblog\`)가 여기에만 있다.
 - **작업 워크트리** (`D:\AgentD\GameBlog-wt\<주제>`): `npm run task:start -- <feature|fix|docs>/<주제>`가 만든다. 고치기·저장·커밋은 모두 여기서 한다. `node_modules`는 원래 폴더로 이어진 정션이다 (M14).
 
 ## 원클릭 실행 (바로가기 `GameBlog 편집`)
@@ -69,7 +69,6 @@
 
 | 상태 | 하는 일 |
 |---|---|
-| 랜딩 대기열에 있음 | 받지 않는다 (에이전트가 이 워크트리에서 rebase한다) |
 | 병합·rebase 도중 | 받지 않는다. 마저 풀고 `task:sync` |
 | 이 워크트리 서버가 떠 있음 | 받지 않는다. 열린 편집기가 옛 값을 다시 저장해 받은 값을 덮을 수 있다 → Ctrl+C 뒤 다시 |
 | 원격을 못 받음 | 원래 폴더 main 기준으로 맞춘다 |
@@ -85,4 +84,4 @@
 ## 저장과 배포에서 알 것
 
 - 저장(`/__tuning/save`)은 개발 서버에만 붙는다 (`tools/tuning/save.mjs`). 원래 폴더 서버에서 저장한 값은 편집기의 **main에 반영**으로 넣는다 (M22, [../tools/editor.md](../tools/editor.md) "반영"). 작업 브랜치 서버의 리소스는 `.assets\local\@<브랜치>\`에 들어간다 (M12).
-- 배포는 `.github/workflows/deploy.yml`: `npm ci` → `assets:check` → `npm test` → `build` → GitHub Pages. 실패하면 사이트가 바뀌지 않는다 (Linux 대소문자, R2에 없는 리소스, 남은 초안이 여기서 걸린다). 반영은 push에서 끝나므로(M19) 보이는 모습은 반영 전에 미리 보기로 보고, 배포된 사이트에서만 드러나는 문제(`/GameBlog/` 경로, 운영 R2 주소)는 사용자가 가끔 사이트를 열어 본다. 열린 사이트가 어느 배포인지는 `?profile`의 버전 줄이나 콘솔로 본다 ([lib/profiler.md](../lib/profiler.md) "버전").
+- 배포는 `.github/workflows/deploy.yml`: `npm ci` → `assets:check` → `npm test` → `build` → GitHub Pages. 실패하면 사이트가 바뀌지 않는다 (Linux 대소문자, R2에 없는 리소스, 남은 초안이 여기서 걸린다). 반영은 PR 병합에서 끝나므로 보이는 모습은 반영 전에 미리 보기로 보고, 배포된 사이트에서만 드러나는 문제(`/GameBlog/` 경로, 운영 R2 주소)는 사용자가 가끔 사이트를 열어 본다. 열린 사이트가 어느 배포인지는 `?profile`의 버전 줄이나 콘솔로 본다 ([lib/profiler.md](../lib/profiler.md) "버전").

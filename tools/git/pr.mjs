@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { contentFolders } from '../test/projects.mjs';
 import { branchAssetsPending } from '../assets/cli.mjs';
 import { git } from './state.mjs';
-import { TaskError, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor, landingBase, portInUse, requireWorktree, revParse } from './task.mjs';
+import { TaskError, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor, mainTip, portInUse, requireWorktree, revParse } from './task.mjs';
 
 /** pr.yml의 작업 이름 (PR 검사 목록에서 찾는다) */
 export const PR_JOB = 'land';
@@ -93,7 +93,7 @@ export async function prTask({
   const dirty = dirtyFiles(ctx.top);
   if (dirty.length > 0) throw new TaskError(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}. 경로를 골라 커밋한 뒤 다시`);
   fetchOrigin(ctx.mainRoot);
-  if (isAncestor(revParse('HEAD', ctx.top), landingBase(ctx.mainRoot), ctx.mainRoot)) {
+  if (isAncestor(revParse('HEAD', ctx.top), mainTip(ctx.mainRoot), ctx.mainRoot)) {
     log(`${ctx.branch}는 이미 main에 들어 있습니다. 정리만 합니다`);
     await cleanup();
     return result('landed', '이미 main에 들어 있습니다', { already: true });

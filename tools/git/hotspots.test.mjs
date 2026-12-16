@@ -24,8 +24,8 @@ describe('핫스팟', () => {
     expect(hotspotNotes({ files: ['src/content/pond/a.ts'] })).toEqual([]);
   });
 
-  it('sync 충돌과 랜딩 충돌을 모아 순위를 낸다', () => {
-    const conflictsLog = '2026-12-13T00:00:00Z feature/a sync docs/README.md src/x.ts\n2026-12-13T01:00:00Z feature/b sync docs/README.md\n';
-    expect(conflictRanking({ conflictsLog, entries: [{ files: ['src/x.ts', 'src/x.ts'] }, {}] })).toEqual([['src/x.ts', 3], ['docs/README.md', 2]]);
+  it('sync 충돌 기록을 모아 순위를 낸다', () => {
+    const conflictsLog = '2026-12-13T00:00:00Z feature/a sync docs/README.md src/x.ts\n2026-12-13T01:00:00Z feature/b sync docs/README.md\n2026-12-13T02:00:00Z feature/c note src/x.ts\n';
+    expect(conflictRanking({ conflictsLog })).toEqual([['docs/README.md', 2], ['src/x.ts', 1]]);
   });
 });
