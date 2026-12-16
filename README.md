@@ -90,86 +90,62 @@ flowchart LR
 
 ## 리소스: Cloudflare R2
 
-그림, 모델, 영상 같은 큰 파일은 git에 넣지 않습니다. git은 파일을 고칠 때마다 이전 판을 모두 기록에 남기기 때문에, 큰 파일을 넣으면 저장소가 계속 무거워집니다. 그래서 실제 파일은 Cloudflare R2에 두고, git에는 **어떤 이름이 어느 파일인지 적은 목록** `assets/manifest.json` 하나만 둡니다.
-
-```json
-"character": { "file": "deb6ce17…5553.glb", "bytes": 43480, "kind": "model" }
-```
-
-R2의 파일 이름은 파일 내용으로 만든 해시(SHA-256)입니다. 내용이 바뀌면 이름도 바뀌므로 한 번 올라간 파일은 다시 바뀌지 않고, 브라우저가 오래 캐시해도 안전합니다. 코드는 해시를 몰라도 되고 `assetUrl('character')`처럼 이름으로만 부릅니다.
+그림·모델·영상 같은 큰 파일은 git에 넣지 않고 Cloudflare R2에 둡니다. git에는 이름과 파일을 잇는 목록 `assets/manifest.json`만 있습니다. R2의 파일 이름은 내용 해시(SHA-256)라 한 번 올린 파일은 바뀌지 않고, 코드는 `assetUrl('character')`처럼 이름으로만 부릅니다.
 
 ```mermaid
 flowchart LR
-    edit["1. 고치기<br/>내 PC에서만"] --> promote["2. 확정<br/>assets:promote"]
-    promote --> r2[("R2에 파일 업로드")]
-    promote --> manifest["manifest.json 수정<br/>→ 커밋"]
-    manifest --> deploy["3. 배포<br/>목록을 보고 R2에서 받기"]
+    edit["1. 고치기<br/>.assets/local/ (로컬 PC)"] --> promote["2. 확정<br/>assets:promote"]
+    promote --> r2[("R2 업로드")]
+    promote --> manifest["manifest.json 커밋"]
+    manifest --> deploy["3. 배포<br/>목록 보고 R2에서 받기"]
     r2 --> deploy
 ```
 
-1. **고치기:** 고치는 동안에는 R2에 올리지 않습니다. 바꾼 파일은 로컬 PC 저장소 폴더의 `.assets/local/`(로컬 시험 자리)에 두고, 개발 서버가 이 파일을 우선 보여 줍니다. 몇 번을 고쳐도 R2에는 아무것도 쌓이지 않습니다.
-2. **확정:** 결과가 마음에 들면 작업 브랜치에서 `npm run assets:promote -- <이름>`을 한 번 실행합니다. 파일이 R2에 올라가고 목록이 새 해시로 바뀌며, 이 목록 변경을 커밋합니다.
-3. **배포:** 빌드된 사이트는 목록을 보고 R2 공개 주소에서 파일을 받습니다.
+| 단계 | 어디서 | 하는 일 |
+|---|---|---|
+| 고치기 | 로컬 PC | 바꾼 파일을 로컬 시험 자리에 두고 개발 서버로 봅니다. R2에는 올리지 않습니다 |
+| 확정 | R2 키가 있는 저장소 주인 PC의 로컬 세션 | `npm run assets:promote -- <이름>`으로 올리고 목록 변경을 커밋합니다 |
+| 검사·배포 | 클라우드 세션, CI | 키 없이 목록만 보고 검사·빌드합니다. 확정 안 한 파일이 있으면 멈춥니다 |
 
-R2 업로드 키는 저장소 주인의 로컬 PC에서 저장소 밖에만 두므로, 확정(업로드)은 그 PC의 로컬 세션에서만 합니다. 클라우드 세션과 배포 CI는 키 없이 목록만 보고 검사·빌드합니다. 확정하지 않은 파일이 남았거나 리소스 파일이 git에 들어가면 검사가 멈춥니다.
-
-명령과 자세한 내용: [assets/README.md](assets/README.md), [docs/tools/assets.md](docs/tools/assets.md), [docs/tools/r2.md](docs/tools/r2.md).
+자세히: [assets/README.md](assets/README.md) (명령) · [docs/tools/assets.md](docs/tools/assets.md) (구조·로컬 시험 자리·검사) · [docs/tools/r2.md](docs/tools/r2.md) (키·운영)
 
 ## 로컬 편집 환경
 
-개발 서버에만 붙는 도구로, 화면을 보면서 값을 직접 고치고 콘텐츠 폴더의 파일에 저장합니다. 배포본에는 들어가지 않습니다.
+개발 서버에만 붙는 편집기로 화면을 보며 값을 고칩니다. 배포본에는 들어가지 않습니다.
 
-| 명령 | 고치는 것 | 저장 |
+| 고치는 것 | 여는 법 | 저장 |
 |---|---|---|
-| `npm run edit` | 셰이더, 후처리, 재질 값 (콘텐츠 화면 옆 패널) | 저장 단추 → `tuning.json` |
-| 같은 편집기의 오브젝트 탭 | 오브젝트 위치·회전·크기, 메인 카메라 구도 | 0.5초 뒤 자동 → `layout.json` |
+| 셰이더·후처리·재질 값 | `npm run edit [콘텐츠]` | 저장 단추 → `tuning.json` |
+| 오브젝트 자리·메인 카메라 | 같은 편집기의 오브젝트 탭 | 저절로 → `layout.json` |
+| 열린 PR 미리 보기 | `npm run demo -- <PR 번호>` | 없음 (편집기 없이 배포본과 같은 빌드) |
 
-- 패널 맨 위에서 화면을 **그래픽스**(실제 화면)와 **추상화**(단색·외곽선, 평면도와 4:3·16:9·16:10 비율을 나란히 표시)로 바꿉니다. 다시 불러오지 않으며 고른 것과 실행 취소 기록이 그대로 남습니다. 추상화는 메인 페이지에만 있습니다.
-- 이름 없이 실행하면 번호 메뉴에서 콘텐츠를 고르고, `npm run edit -- meadow`처럼 이름을 주면 바로 엽니다.
-- 원클릭: 한 번 `npm run launch:shortcut`을 실행하면 바탕화면과 시작 메뉴에 `GameBlog 편집` 바로가기가 생깁니다. 더블클릭하면 묻지 않고 메인 페이지 편집기가 열립니다. 창을 닫으면 서버도 꺼집니다.
-- PR 보기: 같은 명령이 `GameBlog PR 보기` 바로가기도 만듭니다. 더블클릭하면 가장 최근의 열린 PR을 빌드해 편집기 없이 보여 줍니다 (`npm run demo -- <PR 번호>`).
-- **값만 고칠 때:** 워크트리 없이 원래 폴더(`main`)의 서버에서 저장하고, 편집기 바닥의 **main에 반영**을 누릅니다. main 잠금 안에서 그 값 파일(`tuning.json`·`layout.json`)만 최신 `origin/main` 위에 커밋해 push하고, 원래 폴더의 작업 파일은 건드리지 않습니다. 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에서 고칩니다. 테스트와 빌드는 배포 워크플로가 돌립니다.
-- **코드도 같이 고칠 때:** `npm run edit -- meadow --topic <주제>`처럼 작업 워크트리의 서버로 열고, 저장된 파일을 다른 변경처럼 커밋해서 PR로 반영합니다(`npm run task:pr`).
+| 바꾸는 범위 | 서버 | main에 넣는 법 |
+|---|---|---|
+| 값 파일만 | 원래 폴더(`main`) | 편집기 바닥의 **main에 반영** 단추 |
+| 코드도 함께 | 작업 워크트리 (`--topic <주제>`) | PR (`npm run task:pr`) |
 
-포트와 환경별 정리: [docs/dev/environments.md](docs/dev/environments.md).
+자세히: [docs/dev/environments.md](docs/dev/environments.md) (포트, 바로가기 `npm run launch:shortcut`, PR 보기) · [docs/tools/editor.md](docs/tools/editor.md) (쓰는 법, main에 반영) · [docs/tools/abstractView.md](docs/tools/abstractView.md) (그래픽스·추상화 보기)
 
 ## 에이전트 병렬 작업과 병합
 
-여러 에이전트 세션이 이 저장소에서 동시에 일합니다. 어느 세션도 `main`에서 직접 작업하거나 `main`에 push하지 않으며, 이 길을 벗어나는 작업은 훅이 막습니다. 로컬 세션과 클라우드 세션 모두 작업 브랜치를 push해 `main`으로 PR을 열고, PR 워크플로가 PR을 최신 `main`과 합친 꼴로 검사해 하나씩 병합합니다.
-
-- **로컬 세션**(저장소 주인의 PC): 세션마다 브랜치와 워크트리를 따로 받고, 끝나면 `npm run task:pr`로 PR을 엽니다. 저장소 주인이 편집기로 값 파일만 고칠 때는 위 "로컬 편집 환경"의 **main에 반영**을 씁니다.
-- **클라우드 세션**(Claude Code 웹): `claude/` 브랜치를 push하고 PR을 엽니다. 아래 "클라우드 세션"을 봅니다.
+여러 에이전트 세션이 동시에 일합니다. 어느 세션도 `main`에 직접 push하지 않고(훅이 막습니다) 작업 브랜치를 PR로 보냅니다. PR 워크플로가 PR을 최신 `main`과 합친 꼴로 검사해 하나씩 병합하므로, 사람이 순서를 정하지 않습니다.
 
 ```mermaid
-flowchart TB
-    subgraph sessions["동시에 일하는 세션들"]
-        a["로컬 세션 A<br/>task:start feature/x"] --> wa["워크트리<br/>../GameBlog-wt/x"]
-        b["로컬 세션 B<br/>task:start fix/y"] --> wb["워크트리<br/>../GameBlog-wt/y"]
-        c["클라우드 세션<br/>claude/z"]
-    end
-    wa -- "자기 파일만 커밋,<br/>task:pr" --> local
-    wb -- "자기 파일만 커밋,<br/>task:pr" --> local
-    local["로컬 검사<br/>최신 main 합치기, 리소스,<br/>핫스팟 알림"] -- "push, PR" --> pr
-    c -- "push, PR" --> pr
-    subgraph pr["PR 워크플로 pr.yml (PR마다 동시에)"]
-        direction LR
-        p1["origin/main에<br/>PR을 병합"] --> p2["리소스 검사<br/>npm test, 빌드"] --> p3["병합 커밋을<br/>main에 push"]
-    end
-    p1 -- "충돌" --> back["세션으로 돌려보냄:<br/>task:sync로 풀고 다시"]
-    p2 -- "실패" --> back
-    p3 -- "main이 움직임<br/>(최대 3번)" --> p1
-    p3 --> deploy["배포 워크플로<br/>GitHub Pages"]
+flowchart LR
+    local["로컬 세션<br/>task:start → 워크트리"] -- "task:pr" --> pr
+    cloud["클라우드 세션<br/>claude/ 브랜치"] -- "push, PR" --> pr
+    pr["PR 워크플로 pr.yml<br/>최신 main과 합치기 → 검사 → push"] -- "충돌·실패" --> back["세션이 task:sync로 풀고 다시"]
+    pr -- "통과" --> main["main"]
+    editor["편집기<br/>main에 반영 (값 파일만)"] --> main
+    main --> deploy["배포<br/>GitHub Pages"]
 ```
 
-1. **시작:** `npm run task:start -- <feature|fix|docs>/<주제>`가 최신 `main`에서 브랜치와 워크트리(`../GameBlog-wt/<주제>`)를 만듭니다. 워크트리는 이 도구로만 만들고 지웁니다. 손으로 하는 `git worktree add`·`remove`나 워크트리 폴더 통째 지우기는 가드가 막습니다 (워크트리의 `node_modules`는 원래 폴더의 연결이라 잘못 지우면 원래 폴더의 패키지가 지워집니다).
-2. **작업:** 세션은 자기 워크트리에서만 고치고 바꾼 파일만 골라 커밋합니다. 로컬 미리 보기 자리는 하나를 차례로 나눠 씁니다(`npm run task:preview`). 여러 세션이 함께 고치는 핫스팟(문서 색인, 메인 페이지 콘텐츠 목록, 휴대 게임기 폴더, 값 파일)은 정한 쓰는 법이 있습니다 ([docs/rules.md](docs/rules.md) "병렬 작업").
-3. **PR:** `npm run task:pr`이 최신 `main`을 브랜치로 합치고 로컬에서만 되는 검사(확정 안 한 리소스, 세션별 기록, `updated` 알림, 핫스팟 알림)를 한 뒤, 브랜치를 push해 PR을 엽니다. 그다음 병합을 기다렸다가 워크트리를 정리합니다. 테스트와 빌드는 CI가 돌립니다 (`-- --test`면 로컬에서도). `-- --draft`는 검사만 하고 병합하지 않는 초안 PR입니다.
-4. **병합:** PR 워크플로(`.github/workflows/pr.yml`)가 받아 온 `origin/main`에 PR을 `--no-ff`로 합친 병합 커밋을 만들고, 그 커밋으로 리소스 검사·`npm test` 전체·빌드를 돌린 뒤(Linux에서 30초 안팎) 강제 아닌 push로 `main`에 올립니다. 그사이 다른 PR이 `main`을 움직였으면 push가 거절되어 새 `main` 위에서 다시 합치고 검사합니다(최대 3번). 그래서 따로 통과한 PR 둘이 함께 들어가 깨지는 일이 없고, 사람이 순서를 정해 병합하지 않습니다 (`gh pr merge`는 가드가 막습니다). 병합하면 브랜치를 지우고 배포를 부릅니다. 초안이나 작업 브랜치가 아닌 PR은 검사만 합니다.
-5. **충돌:** 병합 드라이버가 자주 부딪히는 파일을 합칩니다. 마크다운은 같은 자리에 양쪽이 줄을 덧붙이기만 했으면 둘 다 살리고, 메인 페이지 콘텐츠 목록(`contents.json`)은 콘텐츠별로 합쳐 `updated`는 늦은 시각을 쓰고, 리소스 목록과 `.claude/launch.json`은 이름별로 합칩니다. 그 밖의 충돌이나 검사 실패는 브랜치를 그대로 세션에 돌려보내고, 세션이 `npm run task:sync`로 풀어 다시 `task:pr`을 칩니다. 자주 부딪힌 파일 순위는 `npm run task:report`로 봅니다.
+| 세션 | 브랜치와 자리 | 반영 | 절차 |
+|---|---|---|---|
+| 로컬 (저장소 주인 PC) | `feature/…`·`fix/…`·`docs/…`, 워크트리 `../GameBlog-wt/<주제>` | `npm run task:pr` | [workflow.md](docs/dev/workflow.md) · [workflow/pr.md](docs/dev/workflow/pr.md) |
+| 클라우드 (Claude Code 웹) | `claude/<주제>` | push 뒤 PR. 초안이 아니면 통과 뒤 저절로 병합 | [cloud.md](docs/dev/cloud.md) |
 
-**클라우드 세션:** 로컬 워크트리·R2 키가 없으므로 `npm run task:*`는 바로 멈추고 PR 절차를 알립니다. 세션은 `claude/<주제>` 브랜치에 바꾼 파일만 커밋해 push하고 PR을 엽니다. 검사·병합은 위 4와 같은 PR 워크플로가 합니다. 리소스 확정과 미리 보기 그림 다시 찍기는 로컬 세션에서 합니다.
-
-전체 절차: [CLAUDE.md](CLAUDE.md), [docs/dev/workflow.md](docs/dev/workflow.md), PR 반영은 [docs/dev/workflow/pr.md](docs/dev/workflow/pr.md), 클라우드는 [docs/dev/cloud.md](docs/dev/cloud.md).
+여러 세션이 함께 고치는 핫스팟은 [docs/rules.md](docs/rules.md) "병렬 작업", 충돌을 푸는 병합 드라이버는 [docs/dev/workflow/internals.md](docs/dev/workflow/internals.md) "핫스팟과 병합 드라이버"에 있습니다. 전체 흐름은 [CLAUDE.md](CLAUDE.md)를 봅니다.
 
 ## 시작하기
 
