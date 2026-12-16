@@ -48,9 +48,9 @@
       "kind": "texture"
     },
     "handheld/chair-cardigan": {
-      "draft": true,
-      "kind": "model",
-      "ext": "glb"
+      "file": "e34439ed7e1236adeec965703a48cecb788f4efb97f8b9a8100e99903cf42bc9.glb",
+      "bytes": 220724,
+      "kind": "model"
     },
     "handheld/crt-monitor": {
       "file": "1e9a855f085997d273bb5878caac0f227da93bed524001ec46991268a393e347.glb",
