@@ -19,10 +19,10 @@
     "overscan": 0.015
   },
   "screenLight": {
-    "intensity": 320
+    "intensity": 200
   },
   "ceilingLight": {
-    "intensity": 60,
+    "intensity": 35,
     "color": [1, 0.52, 0.22]
   },
   "robotEyes": {
