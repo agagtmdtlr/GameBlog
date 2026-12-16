@@ -121,3 +121,4 @@ GPU를 다루는 일은 three.js가, 무엇을 어떤 순서로 그릴지는 우
 
 - 엔진 툰 셰이더와 메시 풀·그림자 패스는 2026-12-10에 지웠다 ([architecture.md](architecture.md) "지운 엔진 그리기 경로", 직전 커밋 `7cad6c5`).
 - WebGL 길(`WebGLRenderer`, GLSL, `ScreenPassChain`, `PixelPicker`, `?webgl`)과 디퍼드 시험(`?deferred`)은 2026-12-14 WebGPU 전환에서 지웠다 (PR #147~#150, 되살릴 때는 그 앞 커밋).
+- three.js를 걷어내고 WebGPU를 직접 쓰는 계획(`plans/threeRemoval.md`, 결정 T1~T10)은 2026-12-16 사용자 결정으로 접고 계획 문서를 지웠다. 잰 컴파일 시간의 대부분이 TSL 변환이 아니라 GPU·파이프라인 대기여서([lib/loadTrace.md](../lib/loadTrace.md) "노드 빌드 시간"), three.js를 빼도 계획 스스로 정한 계속 조건(T1: 컴파일 절반 이하)에 못 미친다고 봤다. 렌더러는 three.js WebGPU 렌더러로 둔다 (되살릴 때는 이 변경 앞 커밋).
