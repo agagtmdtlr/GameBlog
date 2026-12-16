@@ -21,7 +21,7 @@ export function runGh(args, cwd) {
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
-function ghJson(gh, args, cwd) {
+export function ghJson(gh, args, cwd) {
   const result = gh(args, cwd);
   if (result.status !== 0) throw new TaskError(`gh ${args.slice(0, 2).join(' ')}에 실패했습니다: ${result.stderr.trim() || result.stdout.trim()}`);
   return JSON.parse(result.stdout || 'null');
