@@ -7,6 +7,6 @@ export * from './materialPresets';
 export * from './uniforms';
 export { TOON_DEFAULTS, type ToonOptions } from './styles/toon/toonMaterial';
 export { type OutlineOptions } from './styles/outline/outlineMaterial';
-export { isPbrMaterial, PBR_DEFAULTS, PBR_TONE, TONE_MAPPINGS, PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS, type LightMask, type PbrLookSlot, type PbrOcclusion, type PbrOptions, type PbrScreenLights, type PbrShadow, type PbrWear } from './styles/pbr/pbrMaterial';
+export { isPbrMaterial, PBR_DEFAULTS, PBR_TONE, PBR_TONE_CONTRAST, TONE_MAPPINGS, PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS, PBR_SCREEN_SHADOWS, type LightMask, type PbrLookSlot, type PbrOcclusion, type PbrOptions, type PbrScreenLights, type PbrScreenShadow, type PbrShadow, type PbrWear } from './styles/pbr/pbrMaterial';
 export { createWearTexture, drawWearMap, WEAR_CHANNELS, WEAR_MAP_SIZE } from './wear';
 export type { EnvironmentMap, RoomEnvironmentOptions } from './environment';

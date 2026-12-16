@@ -24,7 +24,7 @@ export const STICKY_PADS = {
     { color: 'green', size: 0.051 / 0.09, height: 0.006 / 0.09, at: [-0.08, -0.03], turn: -0.2 },
   ],
   /** 방 빛(환경 맵)을 더 받는 배율 (명함·카세트테이프와 같은 꾀) */
-  roomBoost: 1.6,
+  roomBoost: 1.1,
   roughness: 0.7,
 } as const;
 

@@ -31,8 +31,15 @@ const AGX_REC2020_TO_SRGB = mat3(vec3(1.6605, -0.1246, -0.0182), vec3(-0.5876, 1
 const AGX_INSET = mat3(vec3(0.856627153315983, 0.137318972929847, 0.11189821299995), vec3(0.0951212405381588, 0.761241990602591, 0.0767994186031903), vec3(0.0482516061458583, 0.101439036467562, 0.811302368396859));
 const AGX_OUTSET = mat3(vec3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826), vec3(-0.11060664309660323, 1.157823702216272, -0.11060664309660294), vec3(-0.016493938717834573, -0.016493938717834257, 1.2519364065950405));
 
-/** AgX 톤 매핑 (GLSL `agxFilm`과 같은 식). 선형 sRGB를 받아 선형 sRGB(0~1)를 낸다. `saturation`은 시그모이드 뒤 채도 */
-export const agxFilm = Fn(([input, saturation]: [Node<'vec3'>, Node<'float'>]) => {
+/** AgX 대비(`agxFilm`의 `contrast`)가 움직이지 않는 시그모이드 값. 선형 0.2쯤(중간 밝기)이라 그보다 어두운 곳만 어두워지고 밝은 곳은 조금 밝아진다 */
+export const AGX_CONTRAST_PIVOT = 0.6;
+
+/**
+ * AgX 톤 매핑 (GLSL `agxFilm`과 같은 식). 선형 sRGB를 받아 선형 sRGB(0~1)를 낸다. `saturation`은 시그모이드 뒤 채도.
+ * `contrast`는 시그모이드 값을 `AGX_CONTRAST_PIVOT` 둘레로 거듭제곱한다 (1이면 그대로, Blender punchy의 power와 같은 꾀를 가운데에 고정).
+ * 2026-12-17 사용자 요청(그늘이 밝다): AgX는 어두운 쪽을 ACES보다 화면 값으로 두 배쯤 밝게 내서, 그늘만 눌러 대비를 되살린다.
+ */
+export const agxFilm = Fn(([input, saturation, contrast]: [Node<'vec3'>, Node<'float'>, Node<'float'>]) => {
   const minEv = -12.47393;
   const maxEv = 4.026069;
   const c = AGX_INSET.mul(AGX_SRGB_TO_REC2020.mul(input)).toVar();
@@ -40,6 +47,7 @@ export const agxFilm = Fn(([input, saturation]: [Node<'vec3'>, Node<'float'>]) =
   const x2 = c.mul(c);
   const x4 = x2.mul(x2);
   c.assign(x4.mul(x2).mul(15.5).sub(x4.mul(c).mul(40.14)).add(x4.mul(31.96)).sub(x2.mul(c).mul(6.868)).add(x2.mul(0.4298)).add(c.mul(0.1191)).sub(0.00232));
+  c.assign(pow(max(c, vec3(0)).div(AGX_CONTRAST_PIVOT), vec3(contrast)).mul(AGX_CONTRAST_PIVOT));
   const luma = luminance(c);
   c.assign(c.sub(luma).mul(saturation).add(luma));
   c.assign(pow(max(AGX_OUTSET.mul(c), vec3(0)), vec3(2.2)));

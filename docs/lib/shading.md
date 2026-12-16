@@ -18,7 +18,7 @@
 
 | 자리 | 하는 일 |
 |---|---|
-| `index.ts` | 공개 창구: 옵션 타입·기본값(`PBR_DEFAULTS`, `TOON_DEFAULTS`), 톤 매핑 `PBR_TONE`, 표면 무늬 번호, 재질 프리셋 |
+| `index.ts` | 공개 창구: 옵션 타입·기본값(`PBR_DEFAULTS`, `TOON_DEFAULTS`), 톤 매핑 `PBR_TONE`·`PBR_TONE_CONTRAST`, 표면 무늬 번호, 재질 프리셋 |
 | `node.ts`, `node/` | TSL판: `color`, `toon`, `pbr`(`pbrDirect`, 반구·환경 둘레 빛), `surface`(`surfacePattern`, `surfaceBump`), `uniforms`, `environment` (아래 "TSL 구현"), 조립 모듈 `hash`·`noise`·`fogFrame`·`math` ([shading/modules.md](shading/modules.md)) |
 | `uniforms.ts` | 옵션 값 타입 `Vec3Input`, `Vec2Input`, `FloatInput`, `SharedUniform` |
 | `surfaceKinds.ts`, `materialPresets.ts` | 표면 무늬 번호 `SURFACE_KINDS`, 재질 프리셋. three.js 없이 읽는다 (튜닝 스키마·편집기) |
@@ -51,7 +51,7 @@
 | 반투명 | `opacity`(1) | 1보다 작으면 미리 곱한 알파로 그린다. 몸체 색만 알파를 곱하고 반사는 그대로 더해, 비스듬히 볼수록 불투명하다. 투명한 판은 바탕색을 어둡게 두어야 뿌옇지 않다 |
 | 환경 맵 | `envMap`(공유 uniform 가능), `envIntensity`(0), `envMaxLod`(8) | `envIntensity` > 0이면 반구 앰비언트 대신 큐브 맵을 읽는다. 반사는 반사 방향을 `sqrt(거칠기) × envMaxLod` 밉에서, 퍼지는 빛은 법선 방향을 `envMaxLod - 2` 밉에서 |
 | 바탕 그림 | `map`, `mapBump`(0, 미터) | sRGB 그림을 메시 `uv`로 읽어 바탕색에 곱한다. 텍스처 `repeat`·`offset`은 쓰지 않으니 uv를 직접 늘린다. `mapBump` > 0이면 그림 밝기로 요철을 건다 |
-| 화면 빛 | `screenLights: { count, positions, normals, colors, size }` | 스스로 빛나는 판(모니터 화면)을 앞쪽으로만 퍼지는 작은 면 광원으로 본다. 판 앞쪽 몫(cos) × 1 / (거리² + `size`²). 최대 `PBR_SCREEN_LIGHTS`(3)개 (메인 페이지는 모니터 둘과 아래를 보는 천장 등 하나), 배열을 함께 참조해 값을 고치면 바로 따른다. 그림자·빛 가림은 받지 않는다 |
+| 화면 빛 | `screenLights: { count, positions, normals, colors, size }` | 스스로 빛나는 판(모니터 화면)을 앞쪽으로만 퍼지는 작은 면 광원으로 본다. 판 앞쪽 몫(cos) × 1 / (거리² + `size`²). 최대 `PBR_SCREEN_LIGHTS`(3)개 (메인 페이지는 모니터 둘과 아래를 보는 천장 등 하나), 배열을 함께 참조해 값을 고치면 바로 따른다. 빛 가림은 받지 않는다. `shadow`(`PbrScreenShadow`)를 주면 앞 `count`개 빛이 깊이 그림(가로 칸마다 빛 하나, 원근 행렬은 w로 나눔)으로 가린다 (최대 `PBR_SCREEN_SHADOWS` 2) |
 | 빛 가림 그림 | `lightMask: { texture, matrix }` | 월드 자리를 `matrix`로 옮긴 xy(0~1)에서 빨강 값을 직사광에 곱한다(라이트 쿠키). 그림 밖은 가린다. 물체가 스스로 가리는 그림자는 아니다 |
 | glTF 그림 | `normalMap`, `normalScale`(1), `metalRoughMap`, `alphaTest`(0) | 노멀 맵은 접선 속성 없이 위치·uv의 화면 미분으로 틀을 만들고 glTF 방향(초록 뒤집기)으로 읽는다. 금속성·거칠기 그림은 초록 거칠기·파랑 금속성을 곱한다. `alphaTest`는 alphaMode MASK |
 | 그림자 | `shadow: { texture, matrix, bias?, normalBias?, texel }` | 비교 함수 단 `DepthTexture`를 3 × 3 하드웨어 비교로 읽어 직사광을 가린다. 그림 밖은 가리지 않는다. 깊이 그림은 쓰는 쪽이 그린다 |
@@ -59,7 +59,7 @@
 | 해진 느낌 | `wear: { map, weights, edge?, tile?, uvScale?, strength? }` | 긁힘·손자국·올·닳음 그림과 모서리 닳음을 채널 무게로 거칠기에 더한다. 아래 "해진 느낌" |
 | 천 | `sheen`(0), `sheenRoughness`(0.5), `translucency`(0) | `sheen`은 보풀 광택(Charlie 분포, Neubelt 가림): 면·벨벳처럼 윤곽 쪽이 부옇게 밝다. 직사광·화면 빛에 더하고, 둘레 빛에는 어림값(정면 0.15 ~ 윤곽 0.75 몫)을 더한다. `translucency`는 얇은 천·종이의 비침: 뒤에서 든 직사광이 바탕색 × 이 값 × −N·L(요철 없는 면 법선)만큼 앞으로 배어 나온다. 빛 가림 그림·그림자를 그대로 받으므로 양면 판에 뒤쪽 빛 그림을 주면 뒤가 창인 자리만 밝다. 0이면 계산하지 않는다 |
 
-**톤 매핑:** 옵션이 아니라 모든 PBR 재질이 함께 읽는 공유 uniform `PBR_TONE`(x 종류 `TONE_MAPPINGS`: 0 ACES 근사식, 1 AgX / y AgX 노출 / z AgX 채도)이다. 기본은 ACES라 다른 콘텐츠는 그대로이고, 메인 페이지만 튜닝 `toneMapping`으로 AgX를 고른다 (`agxFilm`은 three.js `AgXToneMapping`과 같은 식에 채도 배율을 더했다).
+**톤 매핑:** 옵션이 아니라 모든 PBR 재질이 함께 읽는 공유 uniform `PBR_TONE`(x 종류 `TONE_MAPPINGS`: 0 ACES 근사식, 1 AgX / y AgX 노출 / z AgX 채도)이다. 기본은 ACES라 다른 콘텐츠는 그대로이고, 메인 페이지만 튜닝 `toneMapping`으로 AgX를 고른다 (`agxFilm`은 three.js `AgXToneMapping`과 같은 식에 채도 배율과 대비를 더했다). 대비는 공유 uniform `PBR_TONE_CONTRAST`(기본 1)로, 시그모이드 다음 화면값을 기준점 `AGX_CONTRAST_PIVOT`(0.6)에 대해 거듭제곱해 어두운 쪽만 가라앉힌다.
 
 배열 uniform 길이는 재질 `defines`의 `PBR_OCCLUSION_VIEWS`로 넣는다. 받은 배열 길이가 16이면 그 배열을 참조하고, 아니면 채운 새 배열을 쓴다.
 
@@ -90,7 +90,7 @@
 
 | 곳 | 쓰는 것 |
 |---|---|
-| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createNodeSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛(`screenLight.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`deskCurtain.ts`), 소품마다의 해진 느낌(`wear.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
+| 메인 페이지 책상·게임기 (`content/home/handheld/graphics/`) | `pbr` 스타일: 표면 무늬, 반투명 렌즈·유리, 해 질 녘 방 환경 맵(`createNodeSceneEnvironment`), 창 모양 빛 가림 그림(`windowLight.ts`), 모니터 화면 빛과 그 그림자(`screenLight.ts`·`screenShadow.ts`), 햇빛 그림자(`sunShadow.ts`), 바탕 그림, 커튼의 보풀 광택·비침(`deskCurtain.ts`), 소품마다의 해진 느낌(`wear.ts`). 재질 슬롯(`deskMaterials.ts`). [content/home.md](../content/home.md) |
 | 추상화 보기의 메인 페이지 장면 (`content/home/handheld/graphics/objects.ts`) | `outline` 스타일 (몸은 내장 `MeshToonMaterial`) |
 | Sponza (`content/sponza/graphics/sponzaLayer.ts`) | `pbr` 스타일: glTF 그림, 그림자, 하늘 가림 |
 | 구체 들판·홀로그램 들판 (`content/spheres/shaders/`) | `toon`·`pbr`·`surface` 함수 (`node.ts`). 재질 프리셋 값(`objects/materials.ts`의 `presetLook`) |

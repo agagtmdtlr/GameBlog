@@ -30,7 +30,7 @@ export const BUSINESS_CARD = {
   /** 앞 턱: 받침 위 앞쪽의 낮은 막대 (깊이, 높이, 앞면 y) */
   lip: { depth: 0.06, height: 0.05, front: -0.13 },
   /** 방 빛(환경 맵)을 더 받는 배율 (카세트테이프·필기도구와 같은 꾀) */
-  roomBoost: 1.6,
+  roomBoost: 1.1,
   roughness: 0.62,
 } as const;
 

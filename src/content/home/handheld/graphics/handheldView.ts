@@ -13,6 +13,7 @@ import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
 import { ROOM, renderWindowMask, windowMaskPending } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
+import { disposeScreenShadows, drawScreenShadows, placeScreenShadow, setScreenShadowCount } from './screenShadow';
 import { CEILING_LIGHT_AREA } from './ceilingLight';
 import { createTitleCardImage } from './titleCardImage';
 import { createLofiLoop } from './lofiLoop';
@@ -187,7 +188,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       SCREEN_LIGHTS.normals[i].set(0, -1, 0).transformDirection(each.group.matrixWorld);
       const { r, g, b } = each.screen.average;
       SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(TUNED.screenLight.intensity);
+      // 모니터 빛 그림자 카메라도 같은 자리·앞쪽에 둔다 (자리가 그대로면 아무것도 안 한다)
+      placeScreenShadow(i, SCREEN_LIGHTS.positions[i], SCREEN_LIGHTS.normals[i]);
     });
+    setScreenShadowCount(lit.length);
     const lamp = TUNED.ceilingLight;
     const [r, g, b] = lamp.color;
     ceiling.glow.set(r, g, b).multiplyScalar(lamp.intensity / CEILING_LIGHT_AREA);
@@ -307,7 +311,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       for (const each of monitors) if (each.render(renderer, now / 1000)) moving = true;
     });
     placeScreenLights();
-    profiler.time('shadow', () => drawSunShadow(renderer, scene));
+    profiler.time('shadow', () => {
+      drawSunShadow(renderer, scene);
+      drawScreenShadows(renderer, scene);
+    });
     // 장면·제목 가림·후처리는 `screenPasses.ts`가 구간을 나눠 잰다 (scene·mask·post).
     screenPasses.render(renderer, scene, camera, 1);
     active = moving && !paused;
@@ -1079,6 +1086,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       });
       screenPasses.dispose();
       disposeSunShadow();
+      disposeScreenShadows();
       environment.dispose();
       ENVIRONMENT.map.value = null;
       ENVIRONMENT.intensity.value = 0;

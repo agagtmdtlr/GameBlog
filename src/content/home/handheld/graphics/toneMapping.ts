@@ -1,4 +1,4 @@
-import { PBR_TONE, TONE_MAPPINGS } from '../../../../lib/shading';
+import { PBR_TONE, PBR_TONE_CONTRAST, TONE_MAPPINGS } from '../../../../lib/shading';
 import { HOME_TUNING, TUNED } from '../tuning';
 
 /**
@@ -8,13 +8,15 @@ import { HOME_TUNING, TUNED } from '../tuning';
  */
 export function watchToneMapping(): () => void {
   const apply = () => {
-    const { mapping, exposure, saturation } = TUNED.toneMapping;
+    const { mapping, exposure, saturation, contrast } = TUNED.toneMapping;
     PBR_TONE.value.set(TONE_MAPPINGS[mapping as keyof typeof TONE_MAPPINGS] ?? TONE_MAPPINGS.aces, exposure, saturation);
+    PBR_TONE_CONTRAST.value = contrast;
   };
   apply();
   const stop = HOME_TUNING.onChange(apply, 'toneMapping');
   return () => {
     stop();
     PBR_TONE.value.set(TONE_MAPPINGS.aces, 1, 1);
+    PBR_TONE_CONTRAST.value = 1;
   };
 }
