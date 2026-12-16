@@ -13,7 +13,7 @@
 1. 파일을 로컬 시험 자리 `<원래 저장소 폴더>/.assets/local/<이름>.<확장자>`에 둔다 (Blender 내보내기, 편집기 리소스 칸의 "바꾸기", `npm run assets:build -- <이름>`). 모든 워크트리가 원래 폴더의 것을 함께 쓴다.
 2. 개발 서버가 R2 대신 그 파일을 쓰고 페이지를 다시 불러온다. 왼쪽 아래에 "로컬 리소스"가 뜬다.
 3. 작업 브랜치 워크트리에서 `npm run assets:promote -- <이름>` (편집기 "확정"도 같다). R2에 한 번 올리고 `manifest.json`을 고친다. 이 파일을 커밋한다.
-4. 병합 뒤 브랜치 자리는 `task:enqueue`가, 공용 자리는 `npm run assets:status -- --prune`이 치운다.
+4. 병합 뒤 브랜치 자리는 `task:pr`의 정리가, 공용 자리는 `npm run assets:status -- --prune`이 치운다.
 
 새 리소스는 `npm run assets:draft -- <이름> <파일>`로 초안을 만든다. 남은 초안은 테스트와 배포가 막으니 병합 전에 확정한다. 이름은 영문 소문자·숫자·`-`, `/`로 묶는다 (예: `preview/meadow`). `manifest.json`은 손으로 고치지 않는다.
 

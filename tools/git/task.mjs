@@ -1,16 +1,13 @@
-// 병합 대기열 도구: npm run task:<명령> (docs/dev/workflow.md).
-// 여러 세션의 main 반영(병합·푸시·정리)을 도구 하나가 차례대로 한다. 충돌은 그 브랜치 세션이 자기 워크트리에서 푼다.
+// 작업 흐름 도구: npm run task:<명령> (docs/dev/workflow.md).
+// 세션마다 브랜치·워크트리를 따로 쓰고 PR로 main에 반영한다 (병합은 CI pr.yml). 충돌은 그 브랜치 세션이 자기 워크트리에서 푼다.
 //   start <feature|fix|docs/주제>  원래 폴더에서: 최신 main으로 워크트리·브랜치·node_modules 정션 만들기
 //   sync                          워크트리에서: 최신 main을 브랜치로 병합, 의존성 비교, 겹칠 파일 미리 알림
 //   check [--allow-local]         워크트리에서: sync → 바뀐 곳 테스트 → build → 리소스·기록 확인 → 통과 기록
 //   pr [--draft] [--test] [--no-wait]  워크트리에서: 로컬 검사 → push → main으로 PR → CI가 병합하면 정리 (pr.mjs, M28)
-//   enqueue [--no-wait]           워크트리에서: 랜딩 에이전트 대기열에 넣고, 잠금이 비면 대기열을 끝까지 비운다 (agent.mjs)
-//   land                          enqueue와 같다 (옛 이름)
 //   preview [--release]           워크트리에서: 미리 보기 자리(하나, 포트 25180) 받기·기다리기·돌려주기
 //   overlay [대상 --arg … --env K=V --clear | 대상 --promote '<JSON>' | promote]   세션별 로컬 기록
-//   status                        작업·대기·잠금·랜딩 진행·자리·남은 폴더
-//   watch                         랜딩 진행을 몇 초마다 새로 그린다 (progress.mjs)
-//   report [--last N]             랜딩 기록(M25)으로 단계별 시간과 병목
+//   status                        작업·열린 PR·최근 배포·자리·남은 폴더
+//   report                        sync 충돌 기록으로 자주 부딪힌 파일 순위 (hotspots.mjs)
 //   drop [브랜치] [--force]         작업 버리기
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs';
@@ -22,27 +19,23 @@ import { assetHome } from '../assets/paths.mjs';
 import { contentFolders } from '../test/projects.mjs';
 import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
 import { TARGETS, addPromote, effectiveRun, overlaySlugs, pendingPromotes, promoteOverlay, readOverlay, removeOverlay, setRun } from './overlay.mjs';
-import { dropRuns, treeWithRuns } from './runLog.mjs';
-import { bottleneckReport, listProgress, progressReport, readRunLog, removeProgress, stepStats } from './progress.mjs';
 import { contentsToRefresh, testPlan } from './scope.mjs';
 import { hotspotNotes, rankingLines } from './hotspots.mjs';
 import {
-  BRANCH_PATTERN, LAND_QUEUE, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, leaveQueue, mainRootOf, previewOf,
-  readCheck, readJson, readPreview, readPreviewQueue, readQueue, readResults, readTasks, releasePreview, removeCheck, stateDir, topLevel,
+  BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, appendLog, branchOf, branchSlug, claimPreview, git, mainRootOf, previewOf,
+  readCheck, readPreview, readPreviewQueue, readTasks, releasePreview, removeCheck, stateDir, topLevel,
   topicOf, tryGit, tryLock, updateTasks, worktreesHome, writeCheck,
 } from './state.mjs';
 
 /**
- * main을 바꿀 때 붙이는 환경 변수. .githooks/reference-transaction은 GAMEBLOG_LAND 없이는 로컬 main을,
- * .githooks/pre-push는 LANDING_AGENT 없이는 원격 main을 못 바꾸게 한다
+ * 도구가 main을 바꿀 때 붙이는 환경 변수 (원래 폴더 main 빨리 감기, 편집기의 main에 반영).
+ * .githooks/reference-transaction은 GAMEBLOG_LAND 없이는 로컬 main을, .githooks/pre-push는 GAMEBLOG_PUSH_MAIN 없이는 원격 main을 못 바꾸게 한다
  */
-export const LAND_ENV = { GAMEBLOG_LAND: '1', LANDING_AGENT: '1' };
+export const LAND_ENV = { GAMEBLOG_LAND: '1', GAMEBLOG_PUSH_MAIN: '1' };
 /** 아직 반영하지 않았을 때(차례를 기다림)의 종료 코드 */
 export const EXIT_WAIT = 75;
 
 export class TaskError extends Error {}
-/** check한 뒤(또는 push하는 사이) main이 움직였다. 랜딩 에이전트는 새 main 위에서 다시 한다 */
-export class MainMovedError extends TaskError {}
 const fail = (message) => {
   throw new TaskError(message);
 };
@@ -69,7 +62,7 @@ export function requireWorktree(ctx) {
   }
 }
 
-/** origin이 있는 저장소 (한 프로세스 안에서 되묻지 않는다. 랜딩 한 번에 10번 넘게 git을 띄우던 것, 2026-12-12) */
+/** origin이 있는 저장소 (한 프로세스 안에서 되묻지 않는다) */
 const withOrigin = new Set();
 export function hasOrigin(mainRoot) {
   const key = resolve(mainRoot).toLowerCase();
@@ -89,21 +82,11 @@ export const dirtyFiles = (cwd, { untracked = true } = {}) => {
   return out === '' ? [] : out.split('\n').map((line) => line.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
 };
 
-/**
- * 랜딩 에이전트가 한 번의 시도 안에서 이미 받은 것을 다시 받지 않는 시간(ms). 에이전트·sync·병합이 잇달아 fetch해
- * 한 번에 1~2초씩 쌓이던 것을 줄인다 (2026-12-12). 그사이 움직였으면 push가 밀려 알고 새로 받아 다시 한다.
- */
-export const FETCH_REUSE_MS = 60_000;
-const lastFetch = new Map();
-
-/** origin을 받는다. `maxAgeMs`를 주면 이 프로세스가 그 시간 안에 받았을 때 건너뛴다 (기본은 늘 받는다) */
-export function fetchOrigin(mainRoot, { maxAgeMs = 0, now = Date.now() } = {}) {
+/** origin을 받는다 */
+export function fetchOrigin(mainRoot) {
   if (!hasOrigin(mainRoot)) return;
-  const key = resolve(mainRoot).toLowerCase();
-  if (maxAgeMs > 0 && now - (lastFetch.get(key) ?? -Infinity) < maxAgeMs) return;
   try {
     git(['fetch', '--quiet', '--prune', 'origin'], mainRoot);
-    lastFetch.set(key, Date.now());
   } catch (error) {
     fail(`git fetch origin에 실패했습니다: ${error.message}`);
   }
@@ -129,9 +112,9 @@ export function catchUpMain(mainRoot) {
 
 /**
  * 작업을 얹고 반영할 기준: 받아 둔 origin/main (원격이 없으면 로컬 main).
- * 원래 폴더의 작업 파일·main 참조는 기준이 아니다: 사용자의 편집기 저장이나 반쪽 상태가 랜딩을 막지 않게 한다 (M23).
+ * 원래 폴더의 작업 파일·main 참조는 기준이 아니다: 사용자의 편집기 저장이나 반쪽 상태가 작업을 막지 않게 한다 (M23).
  */
-export function landingBase(mainRoot) {
+export function mainTip(mainRoot) {
   return revParse('origin/main', mainRoot) ?? revParse('main', mainRoot);
 }
 
@@ -208,7 +191,7 @@ export function startTask({ branch, cwd = process.cwd(), now = Date.now(), deplo
   const path = join(worktreesHome(mainRoot), topicOf(branch));
   if (existsSync(path)) fail(`${path}가 이미 있습니다. npm run task:status로 남은 작업을 봅니다`);
   if (revParse(`refs/heads/${branch}`, mainRoot)) fail(`${branch} 브랜치가 이미 있습니다`);
-  git(['worktree', 'add', '--quiet', path, '-b', branch, landingBase(mainRoot)], mainRoot);
+  git(['worktree', 'add', '--quiet', path, '-b', branch, mainTip(mainRoot)], mainRoot);
   const linked = linkModules(mainRoot, path);
   updateTasks(dir, (tasks) => {
     tasks[branch] = { path, startedAt: now };
@@ -216,7 +199,7 @@ export function startTask({ branch, cwd = process.cwd(), now = Date.now(), deplo
   log(`${branch} → ${path}${linked ? ' (node_modules 정션)' : ''}`);
   const line = deployLine(deploy(mainRoot));
   if (line?.startsWith('알림:')) log(line);
-  log('워크트리 경로에서 고치고 경로를 골라 커밋한 뒤 npm run task:enqueue (백그라운드로, push까지 기다린다)');
+  log('워크트리 경로에서 고치고 경로를 골라 커밋한 뒤 npm run task:pr (백그라운드로, 병합까지 기다린다)');
   return { path, branch };
 }
 
@@ -227,7 +210,7 @@ export const DEPLOY_WORKFLOW = 'deploy.yml';
 
 /**
  * main의 가장 새 배포 워크플로: { sha, status, conclusion, url } | null (gh가 없거나 원격이 GitHub이 아니면).
- * 반영은 push에서 끝나므로(랜딩 에이전트는 배포를 기다리지 않는다) 배포 실패는 status·start가 이것으로 알린다.
+ * 반영은 병합에서 끝나므로(task:pr은 배포를 기다리지 않는다) 배포 실패는 status·start가 이것으로 알린다.
  */
 export function latestDeploy(mainRoot) {
   if (!/github\.com/.test(tryGit(['remote', 'get-url', 'origin'], mainRoot) ?? '')) return null;
@@ -271,14 +254,14 @@ function overlaps(ctx) {
   return found;
 }
 
-export function syncTask({ cwd = process.cwd(), fetchMaxAgeMs = 0, log = console.log } = {}) {
+export function syncTask({ cwd = process.cwd(), log = console.log } = {}) {
   const ctx = context(cwd);
   requireWorktree(ctx);
   const dirty = dirtyFiles(ctx.top);
   if (dirty.length > 0) fail(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}. 경로를 골라 커밋하거나 되돌린 뒤 다시 합니다`);
-  fetchOrigin(ctx.mainRoot, { maxAgeMs: fetchMaxAgeMs });
+  fetchOrigin(ctx.mainRoot);
   // 기준은 origin/main이다 (원래 폴더 main이 뒤처졌거나 반쪽 상태여도 상관없다, M23)
-  const base = landingBase(ctx.mainRoot);
+  const base = mainTip(ctx.mainRoot);
   let merged = false;
   if (!isAncestor(base, 'HEAD', ctx.top)) {
     try {
@@ -333,14 +316,10 @@ export function checkTask({
   folders = contentFolders(),
   assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
   now = Date.now(),
-  fetchMaxAgeMs = 0,
   tests = true,
-  onStep = () => {},
   log = console.log,
 } = {}) {
-  // onStep(단계, 설명): sync·tests·build로 넘어갈 때 부른다. 랜딩 진행 기록(progress.mjs)이 쓴다
-  onStep('sync');
-  const { base } = syncTask({ cwd, fetchMaxAgeMs, log });
+  const { base } = syncTask({ cwd, log });
   const ctx = context(cwd);
   const files = changedFiles(base, 'HEAD', ctx.top);
   const plan = testPlan(files, folders);
@@ -357,48 +336,37 @@ export function checkTask({
   for (const note of hotspotNotesFor(ctx, base, files)) log(`알림: ${note}`);
   const head = revParse('HEAD', ctx.top);
   // tests: false면 테스트·빌드를 CI(pr.yml)에 맡기고 로컬에서만 되는 검사(위의 기록·리소스, 아래 updated 알림)만 한다 (task:pr, M28).
-  // 통과 기록은 남기지 않는다: 랜딩 에이전트가 테스트를 건너뛴 기록을 쓰지 않게
+  // 테스트를 돌리지 않았으니 통과 기록은 남기지 않는다
   if (!tests) {
     log(`테스트·빌드: CI(pr.yml)가 main과 합친 꼴로 npm test 전체를 돌립니다 (로컬에서 돌리려면 --test). 범위: ${plan.kind === 'only' ? plan.names.join(', ') : plan.kind}`);
     for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) log(refreshNote(folder, id));
     return { branch: ctx.branch, head, main: base, files, plan, tested: false, at: now };
   }
-  // reuse: 같은 HEAD·main으로 통과한 기록이 있으면 테스트·빌드를 다시 돌리지 않는다 (랜딩 에이전트가 rebase로 바뀐 것이 없을 때)
+  // reuse: 같은 HEAD·main으로 통과한 기록이 있으면 테스트·빌드를 다시 돌리지 않는다 (task:pr --test를 다시 칠 때)
   const earlier = reuse ? readCheck(ctx.dir, ctx.branch) : null;
   if (earlier && earlier.head === head && earlier.main === base) {
     log(`이미 통과한 check를 씁니다: ${head.slice(0, 7)} (main ${base.slice(0, 7)} 위)`);
     return { ...earlier, reused: true };
   }
-  // serial: 테스트 파일을 하나씩 돌린다. 랜딩 에이전트가 쓴다 (git을 띄우는 gitflow 테스트가 병렬 부하에서 시간 초과되지 않게).
+  // serial: 테스트 파일을 하나씩 돌린다. task:pr --test가 쓴다 (git을 띄우는 gitflow 테스트가 병렬 부하에서 시간 초과되지 않게).
   // gitflow를 돌리지 않으면 병렬로 둔다.
   const slow = plan.kind === 'all' || plan.names.includes('gitflow');
   const testArgs = [...(plan.kind === 'all' ? ['test'] : ['run', 'test:only', ...plan.names]), ...(serial && slow ? ['--', '--no-file-parallelism'] : [])];
   log(`테스트: npm ${testArgs.join(' ')}`);
-  // 걸린 시간은 기록에 남긴다 (랜딩 기록 M25). 실패도 TaskError에 실어 보낸다
-  const took = {};
-  const timed = (key, args, message) => {
-    onStep(key, `npm ${args.join(' ')}`);
-    const began = Date.now();
-    const status = runner(args, ctx.top);
-    took[key] = Date.now() - began;
-    if (status !== 0) {
-      const error = new TaskError(message);
-      error.took = took;
-      error.plan = plan;
-      throw error;
-    }
+  const step = (args, message) => {
+    if (runner(args, ctx.top) !== 0) fail(message);
   };
-  timed('tests', testArgs, '테스트가 실패했습니다');
+  step(testArgs, '테스트가 실패했습니다');
   // 문서(.md)만 바꿨으면 빌드에 들어가는 것이 없어 빌드를 건너뛴다
   if (files.every((file) => file.endsWith('.md'))) log('빌드: 문서만 바뀌어 건너뜁니다');
   else {
     log('빌드: npm run build');
-    timed('build', ['run', 'build'], '빌드가 실패했습니다');
+    step(['run', 'build'], '빌드가 실패했습니다');
   }
   for (const { folder, id } of contentsToRefresh(files, folders, contentsLists(base, ctx.top))) {
     log(refreshNote(folder, id));
   }
-  const record = { branch: ctx.branch, head, main: base, files, plan, took, at: now };
+  const record = { branch: ctx.branch, head, main: base, files, plan, at: now };
   writeCheck(ctx.dir, ctx.branch, record);
   log(`통과: ${record.head.slice(0, 7)} (main ${base.slice(0, 7)} 위)`);
   return record;
@@ -416,7 +384,7 @@ function hotspotNotesFor(ctx, base, files) {
   return hotspotNotes({ files, removedLines, others });
 }
 
-// ---------- 병합·push (랜딩 에이전트가 잠금 안에서 부른다) ----------
+// ---------- 포트 ----------
 
 /**
  * 포트에 서버가 떠 있는지. vite는 `localhost`를 ::1(IPv6)로만 열 수 있어 IPv4·IPv6 주소를 다 본다
@@ -438,54 +406,6 @@ function portOpen(port, host) {
     socket.once('connect', () => finish(true));
     socket.once('error', () => finish(false));
   });
-}
-
-/**
- * 잠금 안에서 브랜치를 origin/main에 --no-ff 병합 커밋으로 얹고 push한다 (M2). 병합 커밋을 돌려준다.
- * 병합 커밋은 원래 폴더의 작업 파일 없이 만든다(merge-tree, commit-tree, M23). push한 뒤 원래 폴더 main은 맞춰 보기만 한다.
- * 통과한 check가 지금 HEAD와 지금 origin/main 위의 것이어야 한다. origin/main이 움직였거나 push가 밀렸으면 MainMovedError (에이전트가 다시 한다).
- */
-export function mergeAndPush(ctx, log = console.log, { fetchMaxAgeMs = 0, runs = [], step = () => {} } = {}) {
-  // 에이전트는 방금 받았으면 다시 받지 않는다 (FETCH_REUSE_MS). 그사이 움직였으면 push가 밀려 알 수 있다
-  fetchOrigin(ctx.mainRoot, { maxAgeMs: fetchMaxAgeMs });
-  const tip = landingBase(ctx.mainRoot);
-  const head = revParse('HEAD', ctx.top);
-  const record = readCheck(ctx.dir, ctx.branch);
-  if (!record || record.head !== head) fail('지금 HEAD로 통과한 check가 없습니다');
-  // 클라우드 PR이 GitHub에서 병합되면 check하는 동안 main이 움직인다 (2026-12-10·12-12에 blocked로 멈춘 까닭)
-  if (record.main !== tip) throw new MainMovedError(`check한 main(${record.main.slice(0, 7)}) 뒤로 main이 ${tip.slice(0, 7)}까지 움직였습니다`);
-  let tree;
-  try {
-    tree = git(['merge-tree', '--write-tree', '--no-messages', tip, head], ctx.mainRoot).split('\n')[0];
-  } catch (error) {
-    if (error.status !== 1) throw error;
-    fail('main과 부딪힙니다. npm run task:sync로 이 워크트리에서 풀고 check를 다시');
-  }
-  // 앞선 랜딩들의 기록을 이 병합 커밋에 함께 싣는다 (랜딩 기록 M25)
-  tree = treeWithRuns(ctx.mainRoot, tree, runs.map((run) => run.entry));
-  const merge = git(['commit-tree', tree, '-p', tip, '-p', head, '-m', `Merge branch '${ctx.branch}'`], ctx.mainRoot);
-  step('push', { runs: runs.length });
-  if (hasOrigin(ctx.mainRoot)) {
-    try {
-      git(['push', '--quiet', 'origin', `${merge}:refs/heads/main`], ctx.mainRoot, { env: LAND_ENV });
-    } catch (error) {
-      // 원래 폴더 main은 건드리지 않았으니 되돌릴 것이 없다. 원격 main이 움직였으면 새 main 위에서 다시 하게 알린다
-      fetchOrigin(ctx.mainRoot);
-      if (landingBase(ctx.mainRoot) !== tip) throw new MainMovedError('push하는 사이 원격 main이 움직였습니다');
-      fail(`push가 거절되었습니다: ${error.message.split('\n')[0]}`);
-    }
-    git(['update-ref', 'refs/remotes/origin/main', merge], ctx.mainRoot);
-    syncMainFolder(ctx.mainRoot, log);
-  } else {
-    // 원격이 없으면 로컬 main이 기준이라 원래 폴더를 그 커밋으로 빨리 감는다 (겹치는 커밋 안 한 변경이 있으면 git이 거절한다)
-    try {
-      git(['merge', '--ff-only', '--quiet', merge], ctx.mainRoot, { env: LAND_ENV });
-    } catch (error) {
-      fail(`원래 폴더 main을 병합 커밋으로 옮기지 못했습니다. 사용자에게 알리고 멈춥니다: ${error.message.split('\n')[0]}`);
-    }
-  }
-  dropRuns(ctx.dir, runs.map((run) => run.name));
-  return merge;
 }
 
 // ---------- 정리 ----------
@@ -513,7 +433,7 @@ export function removeWorktree(mainRoot, path, branch, { force = false, deleteBr
   tryGit(['worktree', 'prune'], mainRoot);
   let branchDeleted = false;
   // 'merged': origin/main에 들었으면 지운다 (git branch -d는 원래 폴더 HEAD를 보므로, 원래 폴더 main이 뒤처져 있으면 지우지 못한다)
-  const merged = deleteBranch === 'merged' && isAncestor(branch, landingBase(mainRoot), mainRoot);
+  const merged = deleteBranch === 'merged' && isAncestor(branch, mainTip(mainRoot), mainRoot);
   if (deleteBranch && removed && (deleteBranch === 'force' || merged)) branchDeleted = tryGit(['branch', '-D', branch], mainRoot) !== null;
   return { removed, branchDeleted };
 }
@@ -526,8 +446,6 @@ export async function cleanupTask(ctx, { checkPort, mode, deleteBranch, force = 
   releasePreview(ctx.dir, ctx.branch);
   removeOverlay(ctx.dir, ctx.branch);
   removeCheck(ctx.dir, ctx.branch);
-  leaveQueue(ctx.dir, ctx.branch, LAND_QUEUE);
-  removeProgress(ctx.dir, ctx.branch);
   // 워크트리가 이미 없어도 되게 원래 폴더 기준으로 본다 (main의 목록·리소스 자리는 원래 폴더에 있다).
   const left = pruneBranchAssets({ root: ctx.mainRoot, home: assetHome({ root: ctx.mainRoot }), branch: ctx.branch });
   if (left.length > 0) log(`리소스 브랜치 자리에 병합 안 된 파일이 남아 지우지 않았습니다: ${left.join(', ')}`);
@@ -569,24 +487,23 @@ function listWorktrees(mainRoot) {
 }
 
 /**
- * 반영이 끝났는데 남은 워크트리를 지운다. 랜딩 뒤 정리는 떨어진 프로세스(cleanup.mjs)가 하는데, 세션의 백그라운드 명령이 끝날 때
+ * 반영이 끝났는데 남은 워크트리를 지운다. 반영 뒤 정리는 떨어진 프로세스(cleanup.mjs)가 하는데, 세션의 백그라운드 명령이 끝날 때
  * 함께 꺼져 거의 못 지웠다 (2026-12-09 확인: 72개). 그래서 원래 폴더에서 도는 start·status가 남은 것을 치운다.
- * 지우는 것: 작업 목록에 없고, 브랜치가 main에 들었고, 커밋 안 한 변경(추적 안 하는 파일 포함)이 없고, 랜딩 대기열·미리 보기 자리에 없고,
+ * 지우는 것: 작업 목록에 없고, 브랜치가 main에 들었고, 커밋 안 한 변경(추적 안 하는 파일 포함)이 없고, 미리 보기 자리에 없고,
  * 이 프로세스가 그 안에서 돌지 않는 워크트리. 정션을 먼저 떼고 지운다 (removeWorktree). 지우지 못하면(다른 프로세스가 쥠) 다음에 다시.
  * 돌려주는 것: { removed: [경로], kept: [{ path, reason }] }
  */
 export function sweepWorktrees({ mainRoot, cwd = process.cwd(), log = console.log } = {}) {
   const dir = stateDir(mainRoot);
   const tasks = readTasks(dir);
-  const queued = new Set(readQueue(dir, LAND_QUEUE).map((ticket) => ticket.branch));
   const preview = readPreview(dir)?.branch;
   const removed = [];
   const kept = [];
   for (const { path, branch } of listWorktrees(mainRoot)) {
-    if (!branch || tasks[branch] || queued.has(branch) || branch === preview) continue;
+    if (!branch || tasks[branch] || branch === preview) continue;
     if (isInside(cwd, path)) continue;
     if (existsSync(path)) {
-      if (!isAncestor(branch, landingBase(mainRoot), mainRoot)) {
+      if (!isAncestor(branch, mainTip(mainRoot), mainRoot)) {
         kept.push({ path, reason: 'main에 안 든 커밋이 있음' });
         continue;
       }
@@ -630,7 +547,7 @@ const minutesSince = (at, now) => Math.max(0, Math.round((now - at) / 60_000));
 
 /**
  * 미리 보기 자리(하나)를 받거나 돌려준다. 다른 브랜치가 쓰고 있으면 번호표를 받고 { waiting }을 돌려준다 (조금 뒤 다시).
- * 확인이 끝나면 preview_stop 뒤 --release로 돌려준다. land·drop도 돌려준다.
+ * 확인이 끝나면 preview_stop 뒤 --release로 돌려준다. pr·drop의 정리도 돌려준다.
  */
 export async function previewTask({ cwd = process.cwd(), release = false, checkPort = portInUse, now = Date.now(), log = console.log } = {}) {
   const ctx = context(cwd);
@@ -728,19 +645,10 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
     const state = !existsSync(task.path) ? '폴더 없음 (task:drop)' : !check ? 'check 전' : check.head === head ? 'check 통과' : 'check 뒤 커밋 있음';
     log(`  ${branch}  ${task.path}  ${state}${previewOf(dir, branch) ? '  미리 보기 자리' : ''}`);
   }
-  const queue = readQueue(dir, LAND_QUEUE);
-  if (queue.length > 0) log(`랜딩 대기열: ${queue.map((ticket) => ticket.branch).join(' → ')}`);
-  const lock = readJson(join(dir, 'lock'), null);
-  const landing = landingProgress({ mainRoot, dir, queue, lock });
-  if (landing.lines.length > 0) log(`랜딩 진행:\n${landing.lines.join('\n')}`);
-  if (landing.warnings.length > 0) log(`랜딩 경고 (사용자에게 알린다):\n${landing.warnings.map((line) => `  ${line}`).join('\n')}`);
-  const results = readResults(dir).slice(0, 5);
   // PR로 반영하는 작업 (M28). pr.mjs가 이 파일을 불러 쓰므로 동적으로 부른다
   const { openPrLines, runGh } = await import('./pr.mjs');
   const prs = openPrLines(gh ?? runGh, mainRoot);
   if (prs.length > 0) log(`열린 PR:\n${prs.join('\n')}`);
-  if (results.length > 0) log('최근 랜딩 결과:');
-  for (const result of results) log(`  ${result.branch}  ${result.status}  ${new Date(result.at).toLocaleString()}  ${result.message}`);
   const line = deployLine(deploy(mainRoot));
   if (line) log(line);
   // 원래 폴더 편집기가 저장만 하고 아직 반영하지 않은 값 파일 (M22). 세션이 고친 것이 아니므로 건드리지 않는다
@@ -772,43 +680,13 @@ export async function statusTask({ cwd = process.cwd(), checkPort = portInUse, d
   const knownSlugs = new Set(Object.keys(tasks).map(branchSlug));
   const strayOverlays = overlaySlugs(dir).filter((slug) => !knownSlugs.has(slug));
   if (strayOverlays.length > 0) log(`작업 없는 세션별 기록: ${strayOverlays.join(', ')}`);
-  return { tasks, queue, lock, leftovers, kept, landing };
+  return { tasks, leftovers, kept };
 }
 
-/** 진행 중인 랜딩과 평소 시간 견주기 (progress.mjs). 대기열에서 빠진 남은 대기 기록은 지운다 */
-export function landingProgress({ mainRoot, dir, queue = readQueue(dir, LAND_QUEUE), lock = readJson(join(dir, 'lock'), null), now = Date.now() }) {
-  const progress = listProgress(dir);
-  const stats = progress.length > 0 ? stepStats(readRunLog(mainRoot, dir)) : {};
-  const report = progressReport({ progress, queue, lock, stats, now });
-  for (const branch of report.stale) removeProgress(dir, branch);
-  return report;
-}
-
-/** npm run task:watch: 랜딩 진행·대기열·최근 결과를 몇 초마다 새로 그린다 (Ctrl+C로 끝) */
-export async function watchTask({ cwd = process.cwd(), intervalMs = 2000, log = console.log } = {}) {
-  const mainRoot = mainRootOf(cwd);
-  const dir = stateDir(mainRoot);
-  for (;;) {
-    const queue = readQueue(dir, LAND_QUEUE);
-    const lock = readJson(join(dir, 'lock'), null);
-    const { lines, warnings } = landingProgress({ mainRoot, dir, queue, lock });
-    const out = [`랜딩 진행 ${new Date().toLocaleTimeString()} (Ctrl+C로 끝)`, ''];
-    out.push(...(lines.length > 0 ? lines : ['  진행 중인 랜딩이 없습니다']));
-    if (warnings.length > 0) out.push('', '경고:', ...warnings.map((line) => `  ${line}`));
-    const results = readResults(dir).slice(0, 5);
-    if (results.length > 0) out.push('', '최근 결과:', ...results.map((r) => `  ${new Date(r.at).toLocaleTimeString()}  ${r.branch}  ${r.status}  ${String(r.message).split('\n')[0]}`));
-    log(`\x1b[2J\x1b[H${out.join('\n')}`);
-    await new Promise((done) => setTimeout(done, intervalMs));
-  }
-}
-
-/** npm run task:report [-- --last N]: 형상의 랜딩 기록으로 단계별 시간과 병목 */
-export function reportTask({ cwd = process.cwd(), last = 0, log = console.log } = {}) {
-  const mainRoot = mainRootOf(cwd);
-  const entries = readRunLog(mainRoot, stateDir(mainRoot));
-  const picked = last > 0 ? entries.slice(-last) : entries;
-  // 자주 부딪힌 파일 (M29): sync 충돌 기록과 랜딩 충돌
-  const lines = [...bottleneckReport(picked), ...rankingLines(stateDir(mainRoot), picked)];
+/** npm run task:report: sync 충돌 기록(conflicts.log)으로 자주 부딪힌 파일 순위 (M29) */
+export function reportTask({ cwd = process.cwd(), log = console.log } = {}) {
+  const lines = rankingLines(stateDir(mainRootOf(cwd)));
+  if (lines.length === 0) lines.push('sync 충돌 기록이 없습니다');
   log(lines.join('\n'));
   return lines;
 }
@@ -817,7 +695,7 @@ export function reportTask({ cwd = process.cwd(), last = 0, log = console.log } 
 
 async function main(argv) {
   const [command, ...rest] = argv;
-  // 클라우드 세션은 받은 저장소 하나뿐이라 워크트리·잠금·대기열을 쓰지 않는다. 반영은 PR (docs/dev/cloud.md)
+  // 클라우드 세션은 받은 저장소 하나뿐이라 워크트리·잠금·미리 보기 자리를 쓰지 않는다. 반영은 PR (docs/dev/cloud.md)
   if (process.env.CLAUDE_CODE_REMOTE === 'true') {
     fail('클라우드 세션에서는 task:* 명령을 쓰지 않습니다. 지금 브랜치(main이면 git switch -c claude/<주제>)에서 고치고 커밋한 뒤 브랜치를 push해 main으로 PR을 엽니다. CI가 통과하면 워크플로가 병합·배포합니다 (docs/dev/cloud.md)');
   }
@@ -835,15 +713,6 @@ async function main(argv) {
       else if (!['landed', 'opened'].includes(result.status)) process.exitCode = 1;
       return result;
     }
-    case 'land':
-    case 'enqueue': {
-      // agent.mjs가 이 파일을 불러 쓰므로 여기서는 동적으로 부른다.
-      const { enqueueTask } = await import('./agent.mjs');
-      const result = await enqueueTask({ wait: !flag('--no-wait') });
-      if (result.queued) process.exitCode = EXIT_WAIT;
-      else if (result.status !== 'landed') process.exitCode = 1;
-      return result;
-    }
     case 'preview': {
       const result = await previewTask({ release: flag('--release') });
       if (result?.waiting !== undefined) process.exitCode = EXIT_WAIT;
@@ -851,14 +720,10 @@ async function main(argv) {
     }
     case 'overlay': return overlayTask({ argv: rest });
     case 'status': return statusTask();
-    case 'watch': return watchTask();
-    case 'report': {
-      const at = rest.indexOf('--last');
-      return reportTask({ last: at >= 0 ? Number(rest[at + 1]) || 0 : 0 });
-    }
+    case 'report': return reportTask();
     case 'drop': return dropTask({ branch: positional[0], force: flag('--force') });
     default:
-      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | pr [--draft] [--test] [--no-wait] | enqueue [--no-wait] | preview [--release] | overlay … | status | watch | report [--last N] | drop [브랜치] [--force]`);
+      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | pr [--draft] [--test] [--no-wait] | preview [--release] | overlay … | status | report | drop [브랜치] [--force]`);
   }
 }
 

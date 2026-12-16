@@ -1,7 +1,7 @@
 // 값 파일 바로 반영 (docs/dev/workflow.md M22, docs/tools/editor.md "반영").
 // 원래 폴더(main) 서버의 편집기가 저장한 값 파일(tuning.json·layout.json)만 골라 main에 커밋하고 push한다.
 // 원래 폴더의 작업 파일은 건드리지 않는다: 임시 색인으로 origin/main 위에 그 파일만 갈아 끼운 커밋을 만들고,
-// push한 뒤 원래 폴더 main을 그 커밋으로 옮기고 그 경로의 색인만 맞춘다. 랜딩 잠금 안에서 한다.
+// push한 뒤 원래 폴더 main을 그 커밋으로 옮기고 그 경로의 색인만 맞춘다. main 잠금 안에서 한다.
 // 값 파일만 바뀌므로 테스트·빌드 대신 JSON 꼴만 본다 (배포 워크플로가 전체 테스트를 돈다).
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -91,17 +91,17 @@ const blobAt = (ref, file, cwd) => tryGit(['rev-parse', '-q', '--verify', `${ref
 
 /**
  * 원래 폴더의 값 파일 변경을 main에 반영한다. 돌려주는 것: { commit, files } (반영할 것이 없으면 commit은 null).
- * - 원래 폴더(main)에서만. 잠금이 잡혀 있으면(랜딩 중) 'busy'.
+ * - 원래 폴더(main)에서만. 잠금이 잡혀 있으면(다른 도구가 main을 맞추는 중) 'busy'.
  * - 편집기를 연 뒤(원래 폴더 main 이후) origin/main에서 같은 파일이 바뀌었으면 덮지 않고 'conflict'.
  * - 원래 폴더에 값 파일 밖의 커밋 안 한 변경이 있어도 그것은 담지 않는다.
  */
 export function publishValues(root, { log = () => {}, fetch = fetchOrigin, now = new Date() } = {}) {
   const ctx = context(root);
   if (ctx.branch !== 'main' || resolve(ctx.top).toLowerCase() !== resolve(ctx.mainRoot).toLowerCase()) {
-    throw new PublishError('반영은 원래 폴더(main) 서버에서만 합니다. 작업 워크트리는 커밋 뒤 npm run task:enqueue', 'refused');
+    throw new PublishError('반영은 원래 폴더(main) 서버에서만 합니다. 작업 워크트리는 커밋 뒤 npm run task:pr', 'refused');
   }
   const lock = tryLock(join(ctx.dir, 'lock'), { branch: 'editor:publish' });
-  if (!lock.release) throw new PublishError('랜딩 에이전트가 main에 반영하는 중입니다. 조금 뒤 다시 누릅니다', 'busy');
+  if (!lock.release) throw new PublishError('다른 도구가 main을 맞추는 중입니다. 조금 뒤 다시 누릅니다', 'busy');
   const index = join(tmpdir(), `gameblog-publish-${process.pid}-${Date.now()}.index`);
   try {
     let files = pendingValueFiles(root);

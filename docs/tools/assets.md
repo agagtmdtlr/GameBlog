@@ -33,7 +33,7 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 | `tools/assets/paths.mjs` | 저장소·브랜치·`.assets` 위치. `assetBranch`(`GAMEBLOG_BRANCH` → 체크아웃 브랜치), `assertWorkBranch`, `assetHome`(`GAMEBLOG_ASSET_HOME` → 원래 폴더) |
 | `tools/assets/manifest.mjs` | 목록 형식 검사, `ID_PATTERN`, 해시 이름, `FILE_TYPES`(확장자 → 종류·Content-Type), 초안, `formatManifest` |
 | `tools/assets/local.mjs` | 로컬 시험 자리 읽고 쓰기, 상태 `localState` |
-| `tools/assets/cli.mjs` | `assets:*` 명령. `branchAssetsPending`·`pruneBranchAssets`를 병합 대기열 도구에 내준다 |
+| `tools/assets/cli.mjs` | `assets:*` 명령. `branchAssetsPending`·`pruneBranchAssets`를 작업 흐름 도구에 내준다 |
 | `tools/assets/vitePlugin.mjs` | 개발 서버 `/__assets/` (`vite.config.ts`의 `assetStore()`) |
 | `tools/assets/builders.mjs` | 스크립트로 만드는 리소스 `BUILDERS` |
 | `tools/assets/r2.mjs` | 키 파일 찾기·검사, S3 호환 API(`aws4fetch`) |
@@ -68,10 +68,10 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 | `changed` | 목록과 내용이 다르다 |
 | `promoted` | 이 브랜치 목록과 같다. `merged`면 `main` 목록과도 같아 지워도 된다 |
 
-상태는 자리(`[브랜치]`·`[공용]`), 로컬 파일 없는 초안, 다른 브랜치 자리의 파일 수, 리소스 이름 꼴이 아닌 파일도 보여 준다. 병합 대기열과 이렇게 이어진다 ([workflow.md](../dev/workflow.md)):
+상태는 자리(`[브랜치]`·`[공용]`), 로컬 파일 없는 초안, 다른 브랜치 자리의 파일 수, 리소스 이름 꼴이 아닌 파일도 보여 준다. 작업 흐름 도구와 이렇게 이어진다 ([workflow.md](../dev/workflow.md)):
 
 - `task:check`는 이 브랜치 자리에 `promoted`가 아닌 파일이 있으면 멈춘다. 사용자에게 확정할지 묻고, 남기기로 하면 `--allow-local`.
-- `task:enqueue`(반영 뒤)·`task:drop`은 브랜치 자리에서 `main`에 병합된 파일만 지운다. 공용 자리는 `assets:status -- --prune`이 지운다 (E3).
+- `task:pr`(병합 뒤 정리)·`task:drop`은 브랜치 자리에서 `main`에 병합된 파일만 지운다. 공용 자리는 `assets:status -- --prune`이 지운다 (E3).
 
 ## assets:* 명령
 

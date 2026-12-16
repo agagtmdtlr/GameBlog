@@ -149,5 +149,5 @@ three.js `renderer.info.render`는 정점을 세지 않고, 삼각형은 `TRIANG
 - 기본 표시(한 줄, 버전 포함)는 콘텐츠의 왼쪽 위 버튼과 겹치지 않는다. 자세한 표시는 그 버튼과 디버그 패널을 덮지만 누르기는 막지 않는다.
 - 그리기 세기는 실행 틀 프레임 처음에 지우고 끝에 모은다 (여러 번 그려도 전체). WebGL은 `renderer.info`를 건드리지 않고 WebGPU는 `info`를 읽는다 ([engine/rendering.md](../engine/rendering.md) "렌더러 설정").
 - GPU 시간 쿼리(TIME_ELAPSED)는 한 번에 하나만 열 수 있다. 콘텐츠나 다른 모듈이 같은 쿼리를 쓰면 안 된다. 필요하면 이 모듈의 `GpuTimer`를 같이 쓰도록 키운다.
-- DOM 요소라 캔버스 `toDataURL`로 찍는 미리 보기 그림([content/home.md](../content/home.md) "미리 보기 최신화")에는 들지 않는다. 랜딩 에이전트의 사이트 스크린샷에는 첫 줄이 보인다.
+- DOM 요소라 캔버스 `toDataURL`로 찍는 미리 보기 그림([content/home.md](../content/home.md) "미리 보기 최신화")에는 들지 않는다.
 - 작업 브랜치 개발 서버에서는 기억 열쇠에 브랜치 이름 공간이 붙는다 ([save.md](save.md) "저장소 이름 공간").

@@ -1,7 +1,7 @@
 // 핫스팟: 여러 세션이 함께 고쳐 자주 부딪히는 곳 (docs/rules.md "병렬 작업", docs/dev/workflow.md M29).
-// 목록은 실제 충돌 기록(conflicts.log의 sync 충돌, 랜딩 기록의 rebase 충돌)에서 골랐다 (2026-12-13).
+// 목록은 실제 충돌 기록(conflicts.log의 sync 충돌, 그때 쓰던 반영 도구의 rebase 충돌)에서 골랐다 (2026-12-13).
 // check가 이 브랜치가 핫스팟을 어떻게 고쳤는지, 같은 핫스팟을 고치는 다른 진행 중 브랜치가 있는지 알린다 (막지 않는다).
-// task:report는 기록에서 자주 부딪힌 파일 순위를 보여 준다.
+// task:report는 sync 충돌 기록에서 자주 부딪힌 파일 순위를 보여 준다.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
@@ -55,27 +55,26 @@ export function hotspotNotes({ files, removedLines = () => 0, others = [] }) {
   return notes;
 }
 
-/** 기록에서 자주 부딪힌 파일 [[파일, 횟수]] (많은 순). conflicts.log 줄: `<시각> <브랜치> sync <파일> …`, 랜딩 기록의 `files` */
-export function conflictRanking({ conflictsLog = '', entries = [] }) {
+/** 기록에서 자주 부딪힌 파일 [[파일, 횟수]] (많은 순). conflicts.log 줄: `<시각> <브랜치> sync <파일> …` */
+export function conflictRanking({ conflictsLog = '' }) {
   const counts = new Map();
   const add = (file) => counts.set(file, (counts.get(file) ?? 0) + 1);
   for (const line of conflictsLog.split('\n')) {
     const words = line.trim().split(/\s+/);
     if (words[2] === 'sync') words.slice(3).forEach(add);
   }
-  for (const entry of entries) (entry.files ?? []).forEach(add);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 /** task:report에 붙일 줄: 자주 부딪힌 파일과 핫스팟 여부 */
-export function rankingLines(dir, entries, { top = 10 } = {}) {
+export function rankingLines(dir, { top = 10 } = {}) {
   let conflictsLog = '';
   try {
     conflictsLog = readFileSync(join(dir, 'conflicts.log'), 'utf8');
   } catch {
     // 기록 없음
   }
-  const ranking = conflictRanking({ conflictsLog, entries }).slice(0, top);
+  const ranking = conflictRanking({ conflictsLog }).slice(0, top);
   if (ranking.length === 0) return [];
-  return ['', '자주 부딪힌 파일 (sync 충돌 + 랜딩 충돌):', ...ranking.map(([file, count]) => `  ${String(count).padStart(3)}회  ${file}${hotspotOf(file) ? `  [핫스팟: ${hotspotOf(file).name}]` : ''}`)];
+  return ['자주 부딪힌 파일 (sync 충돌):', ...ranking.map(([file, count]) => `  ${String(count).padStart(3)}회  ${file}${hotspotOf(file) ? `  [핫스팟: ${hotspotOf(file).name}]` : ''}`)];
 }

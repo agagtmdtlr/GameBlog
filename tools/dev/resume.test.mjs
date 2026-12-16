@@ -4,7 +4,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { LAND_QUEUE, leaveQueue, takeTicket } from '../git/state.mjs';
 import { TaskError, context, startTask } from '../git/task.mjs';
 import { SAVE_MESSAGE, catchUpView, isSaveFile, resumeSync, splitDirty } from './resume.mjs';
 
@@ -112,19 +111,6 @@ describe('이어서 열 때 최신 main 받기', { timeout: 60_000 }, () => {
     expect(read(path, tuning)).toBe('mine\n');
     expect(() => git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], path)).toThrow();
     expect(git(['status', '--porcelain'], path)).toBe('');
-  });
-
-  it('랜딩 대기열에 있으면 건드리지 않는다', () => {
-    const path = start('queued');
-    landElsewhere('src/lib/x.ts', 'queued\n');
-    const ctx = ctxOf(path);
-    takeTicket(ctx.dir, ctx.branch, { ...LAND_QUEUE, path });
-    try {
-      expect(resumeSync(ctx, { log: quiet })).toEqual({ status: 'queued' });
-      expect(read(path, 'src/lib/x.ts')).not.toBe('queued\n');
-    } finally {
-      leaveQueue(ctx.dir, ctx.branch, LAND_QUEUE);
-    }
   });
 
   it('원격을 못 받으면 원래 폴더 main 기준으로 계속한다', () => {

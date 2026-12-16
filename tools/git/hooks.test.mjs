@@ -1,4 +1,4 @@
-// .githooks: 로컬 main은 GAMEBLOG_LAND=1인 git만(reference-transaction), 원격 main은 LANDING_AGENT=1인 push만(pre-push) 바꾼다.
+// .githooks: 로컬 main은 GAMEBLOG_LAND=1인 git만(reference-transaction), 원격 main은 GAMEBLOG_PUSH_MAIN=1인 push만(pre-push) 바꾼다.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,32 +13,32 @@ const git = (args, env = {}) => execFileSync('git', args, { cwd: repo, encoding:
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
 describe('main 참조 훅', { timeout: 30_000 }, () => {
-  it('손 커밋·리셋은 거절하고, 병합 대기열(GAMEBLOG_LAND=1)과 작업 브랜치는 둔다', () => {
+  it('손 커밋·리셋은 거절하고, 도구(GAMEBLOG_LAND=1)와 작업 브랜치는 둔다', () => {
     execFileSync('git', ['init', '-q', '-b', 'main', repo]);
     git(['config', 'user.name', 'test']);
     git(['config', 'user.email', 'test@example.invalid']);
     git(['commit', '-q', '--allow-empty', '-m', 'init']);
     git(['config', 'core.hooksPath', hooks]);
     const before = git(['rev-parse', 'main']);
-    expect(() => git(['commit', '-q', '--allow-empty', '-m', 'by hand'])).toThrow(/병합 대기열/);
+    expect(() => git(['commit', '-q', '--allow-empty', '-m', 'by hand'])).toThrow(/PR로 바꿉니다/);
     expect(git(['rev-parse', 'main'])).toBe(before);
     git(['commit', '-q', '--allow-empty', '-m', 'by land'], { GAMEBLOG_LAND: '1' });
-    expect(() => git(['reset', '-q', '--hard', before])).toThrow(/병합 대기열/);
+    expect(() => git(['reset', '-q', '--hard', before])).toThrow(/PR로 바꿉니다/);
     git(['switch', '-q', '-c', 'feature/x']);
     git(['commit', '-q', '--allow-empty', '-m', 'on branch']);
-    expect(() => git(['branch', '-f', 'main', 'feature/x'])).toThrow(/병합 대기열/);
+    expect(() => git(['branch', '-f', 'main', 'feature/x'])).toThrow(/PR로 바꿉니다/);
     git(['branch', '-q', 'fix/y', 'main']);
     expect(git(['log', '-1', '--format=%s', 'main'])).toBe('by land');
   });
 
-  it('원격 main으로 가는 push는 랜딩 에이전트(LANDING_AGENT=1)만 한다 (pre-push)', () => {
+  it('원격 main으로 가는 push는 PR 워크플로·편집기 반영(GAMEBLOG_PUSH_MAIN=1)만 한다 (pre-push)', () => {
     const remote = join(base, 'remote.git');
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]);
     git(['remote', 'add', 'origin', remote]);
-    git(['push', '-q', 'origin', 'feature/x'], { LANDING_AGENT: '' });
-    expect(() => git(['push', '-q', 'origin', 'feature/x:main'], { LANDING_AGENT: '' })).toThrow(/PR로 바꿉니다/);
-    expect(() => git(['push', '-q', '--all', 'origin'], { LANDING_AGENT: '' })).toThrow(/PR로 바꿉니다/);
-    git(['push', '-q', 'origin', 'feature/x:main'], { LANDING_AGENT: '1' });
+    git(['push', '-q', 'origin', 'feature/x'], { GAMEBLOG_PUSH_MAIN: '' });
+    expect(() => git(['push', '-q', 'origin', 'feature/x:main'], { GAMEBLOG_PUSH_MAIN: '' })).toThrow(/PR로 바꿉니다/);
+    expect(() => git(['push', '-q', '--all', 'origin'], { GAMEBLOG_PUSH_MAIN: '' })).toThrow(/PR로 바꿉니다/);
+    git(['push', '-q', 'origin', 'feature/x:main'], { GAMEBLOG_PUSH_MAIN: '1' });
     expect(git(['rev-parse', 'refs/remotes/origin/main'])).toBe(git(['rev-parse', 'feature/x']));
   });
 
@@ -52,6 +52,6 @@ describe('main 참조 훅', { timeout: 30_000 }, () => {
     git(['switch', '-q', 'feature/x']);
     git(['commit', '-q', '--allow-empty', '-m', 'not pushed']);
     git(['switch', '-q', 'main']);
-    expect(() => git(['merge', '-q', '--ff-only', 'feature/x'])).toThrow(/병합 대기열/);
+    expect(() => git(['merge', '-q', '--ff-only', 'feature/x'])).toThrow(/PR로 바꿉니다/);
   });
 });
