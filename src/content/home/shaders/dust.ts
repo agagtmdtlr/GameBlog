@@ -30,7 +30,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { AdditiveBlending, MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { floatNode, srgbToLinear, vec2Node, vec3Node } from '../../../lib/shading/node';
+import { emitSrgb, floatNode, vec2Node, vec3Node } from '../../../lib/shading/node';
 import type { FloatInput, Vec2Input, Vec3Input } from '../../../lib/shading';
 
 type F = Node<'float'>;
@@ -157,7 +157,7 @@ export function createDustNodeMaterial(u: DustInputs): MeshBasicNodeMaterial {
     If(strength.lessThan(minStrength), () => {
       Discard();
     });
-    return vec4(srgbToLinear(litColor.mul(strength)), 1);
+    return emitSrgb(litColor.mul(strength));
   })();
 
   return material;

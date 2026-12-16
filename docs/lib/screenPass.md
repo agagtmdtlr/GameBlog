@@ -35,7 +35,7 @@ chain.end(renderer, camera);
 | `post/node.ts` | 노드 후처리 진입점 (`three/webgpu`를 받으므로 `post/index.ts`와 따로) |
 | `post/node/chain.ts` | `NodeScreenPassChain`(메인 타깃, 사이 타깃 두 자리 × 밉맵 여부, 입구 변환, 내부 해상도·키우기), 시험용 `createNodeCopyPass` |
 | `post/node/quad.ts` | `NodePassQuad`(`QuadMesh` + `MeshBasicNodeMaterial`), `vUv`·`fragCoord`·`quad.read(uv)` |
-| `post/node/types.ts`, `factories.ts`, `hash.ts` | `NodeScreenPass`·`NodePassContext`, 튜닝 값만으로 만드는 모듈 `standaloneNodePassFactories`, 고정 시드 난수 |
+| `post/node/types.ts`, `factories.ts` | `NodeScreenPass`·`NodePassContext`, 튜닝 값만으로 만드는 모듈 `standaloneNodePassFactories`. 고정 시드 난수 `hash`는 공용 `node/hash.ts` ([shading/modules.md](shading/modules.md)) |
 | `post/node/passes/<이름>.ts` | 모듈 하나의 TSL 구현 (`create<이름>Node`). 깊이 읽기는 `depth.ts`의 `createDepthReader` |
 | `post/passList.ts` | `ScreenPassList`(이름 목록 → 모듈 배열) |
 | `post/passes/modules.ts` | 모듈 목록 `PASS_MODULES`(이름표, 성질, 튜닝 조각, 구현 파일, `standalone`), `passOrderProblem`, `passChainParam`. GPU 없음 |

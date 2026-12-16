@@ -4,6 +4,7 @@
 
 - **기준:** main (2026-12-14, 단계 9: GLSL 길 삭제)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더"
+- **조립 모듈:** 해시·노이즈·색·안개 마감·회전 같은 공용 TSL 조각과 짜 맞추는 법은 [shading/modules.md](shading/modules.md)
 - **관련:** 화면 후처리 체인은 [screenPass.md](screenPass.md), 렌더러·셰이더 규약·색공간은 [engine/rendering.md](../engine/rendering.md), 재질 바꾸기·튜닝은 [tools/editor.md](../tools/editor.md)
 
 ## 한눈에
@@ -18,7 +19,7 @@
 | 자리 | 하는 일 |
 |---|---|
 | `index.ts` | 공개 창구: 옵션 타입·기본값(`PBR_DEFAULTS`, `TOON_DEFAULTS`), 톤 매핑 `PBR_TONE`, 표면 무늬 번호, 재질 프리셋 |
-| `node.ts`, `node/` | TSL판: `color`(`acesFilm`, `agxFilm`, `linearToSrgb`, `srgbToLinear`), `toon`, `pbr`(`pbrDirect`, 반구·환경 둘레 빛), `surface`(`surfacePattern`, `surfaceBump`), `uniforms`, `environment` (아래 "TSL 구현") |
+| `node.ts`, `node/` | TSL판: `color`, `toon`, `pbr`(`pbrDirect`, 반구·환경 둘레 빛), `surface`(`surfacePattern`, `surfaceBump`), `uniforms`, `environment` (아래 "TSL 구현"), 조립 모듈 `hash`·`noise`·`fogFrame`·`math` ([shading/modules.md](shading/modules.md)) |
 | `uniforms.ts` | 옵션 값 타입 `Vec3Input`, `Vec2Input`, `FloatInput`, `SharedUniform` |
 | `surfaceKinds.ts`, `materialPresets.ts` | 표면 무늬 번호 `SURFACE_KINDS`, 재질 프리셋. three.js 없이 읽는다 (튜닝 스키마·편집기) |
 | `environment.ts` | 환경 맵 타입 `EnvironmentMap`, `RoomEnvironmentOptions` (만드는 함수는 `node/environment.ts`) |
@@ -142,7 +143,7 @@ three는 재질마다 노드 id로 캐시 키를 만들어, 모습이 같아도 
 - 환경 맵 밉맵이 상자 필터라 아주 거친 면의 반사는 실제 사전 필터보다 덜 고르다.
 - 공용 툰은 three.js 그림자 맵을 받지 않는다. 그림자가 필요한 툰은 내장 `MeshToonMaterial`을 쓴다.
 - 재질 `dispose`는 `map` 등 텍스처를 버리지 않는다. 넘긴 쪽이 버린다 (메인 페이지 `handheldView`의 정리가 그림을 버린다).
-- **`Fn`은 `setLayout` 없이는 부르는 자리마다 펼쳐진다.** 그 안에서 또 부르는 `Fn`도 펼쳐져, 여러 번 부르는 작은 함수(해시·노이즈·fbm)가 셰이더를 수십 배로 키운다. 표면 무늬 함수가 그랬다: `switchableSurface` PBR 조각 셰이더가 WGSL 약 21만 7천 자, 노드 빌드 약 100ms였고 메인 페이지 재질마다 따로 지어 첫 화면 셰이더 준비가 31초 걸렸다 (2026-12-15 휴대폰). `surfaceHash`·`surfaceNoise`·`surfaceFbm`·`surfacePlane`에 `setLayout`을 달아 진짜 셰이더 함수로 만들자 약 2만 2천 자, 약 11ms가 됐다 (같은 식이라 모습은 같다). 여러 번 부르는 공용 `Fn`에는 `setLayout`을 단다. 화면 미분(`dFdx`)을 쓰는 함수는 펼친 채 둔다.
+- **`Fn`은 `setLayout` 없이는 부르는 자리마다 펼쳐진다.** 그 안에서 또 부르는 `Fn`도 펼쳐져, 여러 번 부르는 작은 함수(해시·노이즈·fbm)가 셰이더를 수십 배로 키운다. 표면 무늬 함수가 그랬다: `switchableSurface` PBR 조각 셰이더가 WGSL 약 21만 7천 자, 노드 빌드 약 100ms였고 메인 페이지 재질마다 따로 지어 첫 화면 셰이더 준비가 31초 걸렸다 (2026-12-15 휴대폰). `surfaceHash`·`surfaceNoise`·`surfaceFbm`(지금 `hash3`·`valueNoise3`·`fbm3`)·`surfacePlane`에 `setLayout`을 달아 진짜 셰이더 함수로 만들자 약 2만 2천 자, 약 11ms가 됐다 (같은 식이라 모습은 같다). 여러 번 부르는 공용 `Fn`에는 `setLayout`을 단다. 화면 미분(`dFdx`)을 쓰는 함수는 펼친 채 둔다.
 - TSL `mat3`에 숫자 9개를 주면 행 순서다 (열 순서로 쓰려면 `vec3` 열 셋). 한 그리기에 꼭짓점 버퍼 8개 한도, WebGPU 점은 1px (네모 실례로 그린다).
 
 ## 남은 일

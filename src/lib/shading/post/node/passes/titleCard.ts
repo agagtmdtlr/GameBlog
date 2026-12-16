@@ -1,7 +1,7 @@
 import type { Texture } from 'three';
-import { clamp, dot, If, mix, texture, uniform, vec3, vec4, Fn } from 'three/tsl';
+import { clamp, If, mix, texture, uniform, vec4, Fn } from 'three/tsl';
 import { Vector4 } from 'three';
-import { srgbToLinear } from '../../../node/color';
+import { luminance, srgbToLinear } from '../../../node/color';
 import { titleCardRect, type TitleCardValues } from '../../passes/titleCard/params';
 import { flipUv, NodePassQuad, vUv } from '../quad';
 import type { NodeScreenPass } from '../types';
@@ -32,7 +32,7 @@ export function createTitleCardNode(values: TitleCardValues, source: TitleCardNo
       const t = title.sample(local);
       const color = srgbToLinear(t.rgb).toVar();
       // 뒤 장면 밝기를 조금 따라 글자가 빛에 물든다 (밝기 0.18을 기준 1로 본다)
-      const luma = dot(scene.rgb, vec3(0.2126, 0.7152, 0.0722));
+      const luma = luminance(scene.rgb);
       color.mulAssign(mix(1, clamp(luma.div(0.18).mul(0.45).add(0.55), 0.55, 1.6), sceneLight));
       // 장면 속 물건이 제목 글자를 앞에서 가린다
       const a = t.a.mul(opacity).mul(mask.sample(flipUv(vUv)).r.mul(hasMask).oneMinus());

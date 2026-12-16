@@ -3,7 +3,6 @@ import {
   cameraProjectionMatrix,
   cameraViewMatrix,
   cos,
-  cross,
   Fn,
   normalGeometry,
   normalize,
@@ -15,13 +14,11 @@ import {
   vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { rotateByQuat } from '../../../lib/shading/node';
 import type { FieldLook } from '../graphics/fieldMaterial';
 import type { FieldFrame } from './fieldFrame';
 
 type V3 = Node<'vec3'>;
-type V4 = Node<'vec4'>;
-
-const rotateByQuat = Fn(([q, v]: [V4, V3]) => v.add(cross(q.xyz, cross(q.xyz, v).add(v.mul(q.w))).mul(2)));
 
 const spinY = Fn(([angle, v]: [Node<'float'>, V3]) => {
   const c = cos(angle);

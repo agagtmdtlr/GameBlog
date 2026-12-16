@@ -4,7 +4,6 @@ import {
   cameraProjectionMatrix,
   cameraViewMatrix,
   cross,
-  dot,
   Fn,
   mix,
   normalGeometry,
@@ -18,7 +17,6 @@ import {
   vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { PI, toonDiffuse } from './toon';
 import type { MeadowFrame } from './frame';
 
 /** 거인 재질이 읽는 값 (uniform 노드). 층이 프레임마다 채운다. */
@@ -63,11 +61,7 @@ export function createGiantMaterial(frame: MeadowFrame, u: GiantUniforms): MeshB
   })();
 
   material.fragmentNode = Fn(() => {
-    const N = normalize(vNormal);
-    const NoL = dot(N, frame.lightDir).max(0);
-    const ambient = frame.groundColor.mul(0.4).add(frame.skyColor.mul(0.6));
-    const color = u.albedo.mul(frame.lightColor.div(PI).mul(toonDiffuse(NoL)).add(ambient));
-    const out = frame.display(color);
+    const out = frame.display(frame.toonLit(u.albedo, normalize(vNormal)));
 
     const range = frame.fogRange;
     const d = frame.cameraPos.sub(vWorldPos).length();

@@ -17,8 +17,8 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { DoubleSide, MeshBasicNodeMaterial, NormalBlending, type Node } from 'three/webgpu';
-import { srgbToLinear } from '../../../lib/shading/node';
+import { DoubleSide, MeshBasicNodeMaterial, NormalBlending } from 'three/webgpu';
+import { pcg3d } from '../../../lib/shading/node';
 import type { MeadowFrame } from './frame';
 
 /** 빗줄기 재질이 읽는 값 (uniform 노드). 층이 프레임마다 채운다. */
@@ -41,23 +41,6 @@ export function createRainUniforms() {
   };
 }
 export type RainUniforms = ReturnType<typeof createRainUniforms>;
-
-const SHIFT16 = uvec3(uint(16), uint(16), uint(16));
-const pcg3d = Fn(([v0]: [Node<'uvec3'>]) => {
-  const xorShift = (n: Node<'uvec3'>) => {
-    const bits = n as unknown as Node<'uint'>;
-    return bits.bitXor(bits.shiftRight(SHIFT16 as unknown as Node<'uint'>)) as unknown as Node<'uvec3'>;
-  };
-  const v = v0.mul(uint(1664525)).add(uint(1013904223)).toVar();
-  v.x.addAssign(v.y.mul(v.z));
-  v.y.addAssign(v.z.mul(v.x));
-  v.z.addAssign(v.x.mul(v.y));
-  v.assign(xorShift(v));
-  v.x.addAssign(v.y.mul(v.z));
-  v.y.addAssign(v.z.mul(v.x));
-  v.z.addAssign(v.x.mul(v.y));
-  return v;
-});
 
 /**
  * 빗줄기 (GLSL `rain.vert`·`rain.frag`의 TSL판). 줄기 하나는 속도 방향으로 늘인 얇은 사각형이고 카메라를 향해 돈다.
@@ -117,7 +100,7 @@ export function createRainMaterial(frame: MeadowFrame, u: RainUniforms): MeshBas
     If(alpha.lessThan(0.003), () => {
       Discard();
     });
-    return vec4(srgbToLinear(u.color), alpha);
+    return frame.emit(u.color, alpha);
   })();
   return material;
 }

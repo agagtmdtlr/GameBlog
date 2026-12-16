@@ -45,7 +45,7 @@ import {
 } from 'three/tsl';
 import type { Material } from 'three';
 import { CubeRenderTarget, FrontSide, MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu';
-import { acesFilm, agxFilm, linearToSrgb, srgbToLinear } from '../../node/color';
+import { acesFilm, agxFilm, linearToSrgb, luminance, srgbToLinear } from '../../node/color';
 import { pbrAmbient, pbrAmbientLit, pbrDirect, pbrSheen, pbrSheenAmbient } from '../../node/pbr';
 import { surfaceBump, surfacePattern } from '../../node/surface';
 import { floatNode, objectFloat, objectTexture, objectVec3, objectVec4, vec3Node } from '../../node/uniforms';
@@ -215,7 +215,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
       if (mapBump > 0) {
         const mapBumpU = objectFloat(material, (m) => paramsOf(m).mapBump);
         // 밝기는 선형이라 어두운 쪽이 몰리므로 제곱근으로 펴서 높이로 쓴다 (월드 단위).
-        const lum = dot(texel, vec3(0.2126, 0.7152, 0.0722));
+        const lum = luminance(texel);
         n.assign(surfaceBump(n, worldPos, sqrt(lum), mapBumpU.div(metersPerUnit)));
       }
     }

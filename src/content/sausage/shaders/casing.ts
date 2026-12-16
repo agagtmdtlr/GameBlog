@@ -1,6 +1,6 @@
-import { dot, Fn, mix, normalize, normalViewGeometry, normalWorldGeometry, positionGeometry, smoothstep, step, vec3, vec4 } from 'three/tsl';
+import { dot, Fn, mix, normalize, normalViewGeometry, normalWorldGeometry, positionGeometry, smoothstep, step, vec3 } from 'three/tsl';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { floatNode, srgbToLinear, vec3Node } from '../../../lib/shading/node';
+import { emitSrgb, floatNode, vec3Node } from '../../../lib/shading/node';
 import type { FloatInput, Vec3Input } from '../../../lib/shading/uniforms';
 
 export interface CasingOptions {
@@ -39,7 +39,7 @@ export function createCasingMaterial(options: CasingOptions): MeshBasicNodeMater
     const away = dot(normalize(normalViewGeometry), vec3(...HIGHLIGHT_DIRECTION)).oneMinus();
     const spot = smoothstep(size, size.mul(0.9), away).mul(step(HIGHLIGHT_ABOVE, positionGeometry.y));
     color.assign(mix(color, highlight, spot));
-    return vec4(srgbToLinear(color), 1);
+    return emitSrgb(color);
   })();
   return material;
 }
