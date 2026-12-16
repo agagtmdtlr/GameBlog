@@ -119,17 +119,18 @@ export const HOME_TUNING = defineTuning(
       },
     },
     // 천장 등 (`graphics/ceilingLight.ts`, 2026-12-13 사용자 요청: 천장에서 비추는 조명). 노을·모니터 빛을 덮지 않게 낮게 켠 전구색.
+    // 2026-12-17 사용자 요청("천장 조명도 밝기를 줄여줘")으로 60 → 35.
     ceilingLight: {
       label: '천장 등',
       params: {
         intensity: {
           type: 'number',
-          default: 60,
+          default: 35,
           min: 0,
           max: 600,
           step: 5,
           label: '세기',
-          help: '색에 곱한다. 갓 바로 아래 9cm가 받는 밝기이고 거리 제곱으로 준다. 60이면 책상 윗면이 해가 든 자리 밝기의 8분의 1쯤을 받는다 (그늘이 조금 밝아지는 정도). 0이면 끈다',
+          help: '색에 곱한다. 갓 바로 아래 9cm가 받는 밝기이고 거리 제곱으로 준다. 35면 책상 윗면이 해가 든 자리 밝기의 14분의 1쯤을 받는다 (그늘이 아주 조금 밝아지는 정도, 60이면 8분의 1쯤). 0이면 끈다',
           group: '빛',
         },
         color: {
