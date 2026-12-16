@@ -56,7 +56,7 @@ import type { SharedUniform } from '../../uniforms';
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION } from '../../batching/bakedLocal';
 import type { PbrLook } from '../../materialPresets';
 import type { UniformNode } from 'three/webgpu';
-import { PBR_DEFAULTS, PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS, PBR_TONE, type PbrOptions } from './pbrMaterial';
+import { PBR_DEFAULTS, PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS, PBR_SCREEN_SHADOWS, PBR_TONE, PBR_TONE_CONTRAST, type PbrOptions, type PbrScreenShadow } from './pbrMaterial';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -142,6 +142,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
   const up = vec3Node(options.up ?? d.up);
   const exposure = objectFloat(material, (m) => paramsOf(m).exposure);
   const tone = vec3Node(PBR_TONE);
+  const toneContrast = floatNode(PBR_TONE_CONTRAST);
   const metersPerUnit = floatNode(options.metersPerUnit ?? d.metersPerUnit);
   const opacityU = objectFloat(material, (m) => paramsOf(m).opacity);
   const envIntensity = objectFloat(material, (m) => paramsOf(m).envIntensity);
@@ -163,6 +164,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
     return {
       envMap: cubeInput(options.envMap, ready),
       shadowMap: textureInput(options.shadow?.texture, 'depth', ready),
+      screenShadowMap: textureInput(options.screenLights?.shadow?.texture, 'depth', ready),
       occlusionMap: textureInput(options.occlusion?.texture, 'depth', ready),
       wearMap: textureInput(options.wear?.map, 'color', ready),
     };
@@ -175,8 +177,11 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
   const screenColor = screen ? uniformArray(fixed(screen.colors, () => new Vector3(), PBR_SCREEN_LIGHTS), 'vec3') : null;
   const screenSize = screen ? floatNode(screen.size) : null;
 
-  /** 화면 빛을 모두 더한 직사광. base를 검게 주면 반사만 남는다 (보풀 광택도 빠진다) */
-  const screenLights = (n: V3, v: V3, worldPos: V3, base: V3, metallic: F, roughness: F, withSheen: boolean): V3 => {
+  /**
+   * 화면 빛을 모두 더한 직사광. base를 검게 주면 반사만 남는다 (보풀 광택도 빠진다).
+   * `shade`는 앞쪽 화면 빛들의 그림자 몫(`screenShadowFactors`, 1 = 다 받음)이다. 없으면 그림자 없이 비춘다.
+   */
+  const screenLights = (n: V3, v: V3, worldPos: V3, base: V3, metallic: F, roughness: F, withSheen: boolean, shade: readonly F[] | null): V3 => {
     const sum = vec3(0).toVar();
     Loop(PBR_SCREEN_LIGHTS, ({ i }: { i: Node<'int'> }) => {
       If(float(i).greaterThanEqual(screenCount!), () => {
@@ -186,7 +191,9 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
       const d2 = dot(toLight, toLight);
       const l = toLight.mul(inverseSqrt(max(d2, 1e-6)));
       const facing = max(dot(l.negate(), normalize(screenNormal!.element(i) as unknown as V3)), 0);
-      const color = (screenColor!.element(i) as unknown as V3).mul(facing).div(d2.add(screenSize!.mul(screenSize!)));
+      // i번째 그림자 몫 (그림자 없는 빛은 1). 반복 번호로 고르므로 앞에서부터 select를 겹친다
+      const lit = shade ? shade.reduceRight<F>((rest, s, k) => select(float(i).equal(k), s, rest), float(1)) : float(1);
+      const color = (screenColor!.element(i) as unknown as V3).mul(facing.mul(lit)).div(d2.add(screenSize!.mul(screenSize!)));
       sum.addAssign(pbrDirect(n, v, l, base, metallic, roughness, color));
       if (withSheen && hasSheen) sum.addAssign(pbrSheen(n, v, l, sheen, sheenRoughness, color));
     });
@@ -194,7 +201,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
   };
 
   material.fragmentNode = Fn((_inputs: [], builder: NodeBuilder) => {
-    const { envMap, shadowMap, occlusionMap, wearMap } = inputs();
+    const { envMap, shadowMap, screenShadowMap, occlusionMap, wearMap } = inputs();
     const worldPos = positionWorld;
     const geometryNormal = select(frontFacing, normalWorldGeometry, normalWorldGeometry.negate()).toVar();
     const n = vec3(geometryNormal).toVar();
@@ -292,7 +299,9 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
     if (hasSheen) direct.addAssign(pbrSheen(n, v, l, sheen, sheenRoughness, lightColor));
     // 비침: 요철을 넣지 않은 면 법선으로 뒤에서 든 몫을 잰다.
     if (hasTranslucency) direct.addAssign(base.mul(translucency).mul(lightColor).mul(max(dot(geometryNormal.negate(), l), 0)));
-    if (screen) direct.addAssign(screenLights(n, v, worldPos, base, metallic, roughness, true));
+    // 화면 빛 그림자는 한 번만 읽어 퍼지는 빛과 반사(반투명)가 함께 쓴다
+    const screenShade = screen?.shadow ? screenShadowFactors(screen.shadow, screenShadowMap!, worldPos, geometryNormal) : null;
+    if (screen) direct.addAssign(screenLights(n, v, worldPos, base, metallic, roughness, true, screenShade));
 
     // 하늘 가림: 하늘 빛은 보이는 몫만큼, 땅에서 되비친 빛은 그 절반만큼만 줄인다.
     const sky = options.occlusion ? mix(float(1), skyVisibility(options.occlusion, occlusionMap!, worldPos, geometryNormal), floatNode(options.occlusion.strength ?? d.occlusionStrength)) : float(1);
@@ -320,7 +329,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
       const black = vec3(0);
       const zero = float(0);
       const reflection = pbrDirect(n, v, l, black, zero, roughness, lightColor).toVar();
-      if (screen) reflection.addAssign(screenLights(n, v, worldPos, black, zero, roughness, false));
+      if (screen) reflection.addAssign(screenLights(n, v, worldPos, black, zero, roughness, false, screenShade));
       const hemiReflection = pbrAmbient(n, v, up, black, zero, roughness, skyColor, groundColor);
       reflection.addAssign(envMap ? select(envIntensity.greaterThan(0), pbrAmbientLit(n, v, black, zero, roughness, diffuseLight, specularLight), hemiReflection) : hemiReflection);
       reflection.mulAssign(exposure);
@@ -329,7 +338,7 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
       // 미리 곱한 알파: 퍼지는 빛은 alpha만큼, 반사는 그대로 더한다.
       color.assign(color.sub(reflection).mul(alpha).add(reflection));
     }
-    const mapped = select(tone.x.greaterThan(0.5), agxFilm(color.mul(tone.y), tone.z), acesFilm(color));
+    const mapped = select(tone.x.greaterThan(0.5), agxFilm(color.mul(tone.y), tone.z, toneContrast), acesFilm(color));
     // 렌더러가 sRGB로 바꾸므로 톤 매핑한 선형 값을 그대로 낸다.
     // 반투명은 예외: GLSL판은 sRGB로 바꾼 미리 곱한 색을 sRGB 값 위에 더해(반사가 크게 보인다) 유리 테두리·반사가 또렷하다.
     // 선형 프레임 버퍼에서 이를 비슷하게 맞추려고 sRGB로 바꾼 값을 선형 값처럼 낸다 (유리잔 테두리가 사라지지 않게).
@@ -382,6 +391,44 @@ function shadowFactor(shadow: NonNullable<PbrOptions['shadow']>, map: NonNullabl
     });
     return result;
   })();
+}
+
+/**
+ * 화면 빛 그림자 몫 (`PbrScreenLights.shadow`, 2026-12-17): 앞쪽 화면 빛 i마다 원근 깊이 그림(가로 i번째 칸)으로 본 받는 몫 (1 = 다 받음).
+ * 칸 밖(카메라 시야 밖)과 그림자를 쓰지 않는 빛(`count` 넘는 것)은 1이다. 화면 빛은 넓은 판이라 네 점을 1.5칸 간격으로 읽어 무르게 한다.
+ */
+function screenShadowFactors(shadow: NonNullable<PbrScreenShadow>, map: NonNullable<ReturnType<typeof textureInput>>, worldPos: V3, n: V3): F[] {
+  const matrices = uniformArray(fixed(shadow.matrices, () => new Matrix4(), PBR_SCREEN_SHADOWS), 'mat4');
+  const count = floatNode(shadow.count);
+  const bias = floatNode(shadow.bias);
+  const normalBias = floatNode(shadow.normalBias);
+  const texel = floatNode(shadow.texel);
+  const tiles = PBR_SCREEN_SHADOWS;
+  return Array.from({ length: tiles }, (_, i) =>
+    Fn(() => {
+      const result = float(1).toVar();
+      If(float(i).lessThan(count), () => {
+        const clip = (matrices.element(i) as unknown as Node<'mat4'>).mul(vec4(worldPos.add(n.mul(normalBias)), 1)).toVar();
+        If(clip.w.greaterThan(1e-4), () => {
+          const p = clip.xyz.div(clip.w).toVar();
+          // 칸 하나의 픽셀 크기 (그림 자리): 가로는 칸 수로 나눈다
+          const step = vec2(texel.div(tiles), texel).mul(1.5);
+          const lo = vec2(i / tiles, 0).add(step);
+          const hi = vec2((i + 1) / tiles, 1).sub(step);
+          const inside = p.x.greaterThan(lo.x).and(p.x.lessThan(hi.x)).and(p.y.greaterThan(lo.y)).and(p.y.lessThan(hi.y)).and(p.z.lessThan(1));
+          If(inside, () => {
+            const depth = p.z.sub(bias);
+            const sum = float(0).toVar();
+            for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+              sum.addAssign(map(p.xy.add(vec2(x, y).mul(step)), (t) => t.compare(depth)) as unknown as F);
+            }
+            result.assign(sum.div(4));
+          });
+        });
+      });
+      return result;
+    })(),
+  );
 }
 
 /** 하늘 여러 방향의 깊이 그림 묶음으로 본 하늘이 보이는 몫 */

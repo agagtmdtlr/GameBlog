@@ -25,7 +25,7 @@ export const CASSETTES = {
   /** 알맹이 테이프: 길이 10cm, 폭 6.4cm, 두께 1.2cm */
   tape: { length: 1.115, width: 0.71, height: 0.133 },
   /** 방 빛(환경 맵)을 더 받는 배율 (필기도구·화분과 같은 꾀) */
-  roomBoost: 1.6,
+  roomBoost: 1.1,
   roughness: 0.38,
 } as const;
 

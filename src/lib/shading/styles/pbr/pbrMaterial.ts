@@ -42,6 +42,9 @@ export const PBR_DEFAULTS = {
  */
 export const PBR_TONE: SharedUniform<Vector3> = { value: new Vector3(0, 1, 1) };
 
+/** 모든 PBR 재질이 함께 읽는 AgX 대비 (`agxFilm`의 `contrast`). 1이면 그대로다 (2026-12-17, 메인 페이지는 튜닝 `toneMapping.contrast`) */
+export const PBR_TONE_CONTRAST: SharedUniform<number> = { value: 1 };
+
 /** `PBR_TONE.value.x`에 넣는 톤 매핑 번호 */
 export const TONE_MAPPINGS = { aces: 0, agx: 1 } as const;
 
@@ -50,6 +53,9 @@ export const PBR_OCCLUSION_VIEWS = 16;
 
 /** 화면 빛(`PbrOptions.screenLights`)의 가장 많은 수 (셰이더의 배열 길이). 메인 페이지는 모니터 둘과 천장 등 하나를 넣는다 */
 export const PBR_SCREEN_LIGHTS = 3;
+
+/** 그림자를 쓰는 화면 빛의 가장 많은 수 (`PbrScreenShadow`, 앞쪽 화면 빛부터). 메인 페이지는 모니터 둘 (2026-12-17) */
+export const PBR_SCREEN_SHADOWS = 2;
 
 export interface PbrOptions {
   /** 바탕색 (선형 RGB). `InstancedMesh`에 `instanceColor`가 있으면 그 색을 쓴다. */
@@ -202,6 +208,25 @@ export interface PbrScreenLights {
   readonly colors: readonly Vector3[];
   /** 판 크기 (월드). 가까운 곳의 감쇠 1 / (거리² + 크기²)가 끝없이 커지지 않게 한다 */
   readonly size: FloatInput;
+  /** 앞쪽 화면 빛의 그림자 (없으면 그림자 없이 비춘다) */
+  readonly shadow?: PbrScreenShadow;
+}
+
+/**
+ * 화면 빛 그림자 (`PbrScreenLights.shadow`, 2026-12-17): 화면 빛 i(앞 `count`개, 최대 `PBR_SCREEN_SHADOWS`)의 원근 깊이 그림.
+ * 깊이 그림 한 장을 가로로 `PBR_SCREEN_SHADOWS`칸으로 나눠 i번째 칸에 그린다. `matrices[i]`는 월드 자리를 그 그림 자리(x는 칸 자리까지,
+ * xyz를 w로 나누면 0~1)로 옮긴다. 재질은 그 배열·객체를 함께 참조한다.
+ */
+export interface PbrScreenShadow {
+  readonly texture: Texture | SharedUniform<Texture | null>;
+  readonly matrices: readonly Matrix4[];
+  readonly count: FloatInput;
+  /** 깊이 비교에서 빼는 값 (그림 깊이 0~1 단위) */
+  readonly bias: FloatInput;
+  /** 법선 쪽으로 밀어 읽는 거리 (월드 단위) */
+  readonly normalBias: FloatInput;
+  /** 칸 한 픽셀 크기 (1 / 칸 한 변) */
+  readonly texel: FloatInput;
 }
 
 /** 직사광을 가리는 그림과 그 자리를 정하는 행렬 (`PbrOptions.lightMask`). 행렬은 그 객체를 함께 참조한다. */

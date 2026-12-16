@@ -36,7 +36,7 @@ export const CLOCK = {
   /** 앞 책상에 번지는 붉은 빛의 세기 (더하기 섞기 불투명도) */
   spill: 0.32,
   /** 방 빛(환경 맵)을 더 받는 배율. 몸체가 노을 그늘에 묻히지 않게 한다 (`GAMEPAD.roomBoost`와 같은 값) */
-  roomBoost: 1.6,
+  roomBoost: 1.1,
 } as const;
 
 /** 앞면 기울기에 따른 앞 윗가장자리의 뒤로 물러난 거리 */

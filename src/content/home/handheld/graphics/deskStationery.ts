@@ -28,7 +28,7 @@ export const STATIONERY = {
   /** 지우개: 가로·세로·높이 (약 4.5 × 2.2 × 1.1cm), 종이 띠 너비 */
   eraser: { width: 0.5, depth: 0.24, height: 0.12, sleeve: 0.3 },
   /** 방 빛(환경 맵)을 더 받는 배율 (탁상 시계와 같은 꾀) */
-  roomBoost: 1.6,
+  roomBoost: 1.1,
 } as const;
 
 /**

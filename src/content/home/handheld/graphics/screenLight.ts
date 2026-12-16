@@ -1,10 +1,12 @@
 import { Vector3 } from 'three';
 import { PBR_SCREEN_LIGHTS, type PbrScreenLights } from '../../../../lib/shading';
+import { SCREEN_SHADOW } from './screenShadow';
 
 /**
  * 모니터 화면 빛 (2026-12-13 사용자 요청: 창빛·방 빛은 줄이고 모니터 화면 빛이 장면의 주인공 빛이 되게).
  * 두 CRT 화면을 공용 PBR의 화면 빛(앞쪽으로만 퍼지는 작은 면 광원)으로 넣는다. 빛 색은 화면 그림의 평균색을 따른다.
  * 세기는 튜닝 `screenLight.intensity`다 (노을 창빛과 함께 보이게, 2026-12-13 사용자 요청).
+ * 두 모니터 빛은 그림자를 드리운다 (`screenShadow.ts`, 2026-12-17 사용자 요청). 천장 등은 그림자 없이 비춘다.
  */
 export const SCREEN_LIGHT = {
   /** 판 크기 (월드, 화면 너비의 반쯤). 화면 바로 앞이 지나치게 밝지 않게 한다 */
@@ -18,6 +20,7 @@ export const SCREEN_LIGHTS: PbrScreenLights & { count: { value: number } } = {
   normals: Array.from({ length: PBR_SCREEN_LIGHTS }, () => new Vector3(0, 0, 1)),
   colors: Array.from({ length: PBR_SCREEN_LIGHTS }, () => new Vector3()),
   size: SCREEN_LIGHT.size,
+  shadow: SCREEN_SHADOW,
 };
 
 /** 화면 그림의 평균색을 잴 때 줄여 그리는 크기 (픽셀). 한 점으로 줄이면 가운데 몇 픽셀만 읽혀 평균이 아니다 */

@@ -249,6 +249,15 @@ export const HOME_TUNING = defineTuning(
           label: 'AgX 채도',
           help: '곡선 뒤 채도 배율. AgX는 밝은 주황을 덜 짙게 내므로 조금 올렸다 (1이면 기본, 1.4가 Blender punchy)',
         },
+        contrast: {
+          type: 'number',
+          default: 1.3,
+          min: 0.5,
+          max: 2,
+          step: 0.01,
+          label: 'AgX 대비',
+          help: '중간 밝기를 두고 어두운 쪽을 누르는 몫 (1이면 기본 AgX). AgX는 그늘을 ACES보다 두 배쯤 밝게 내서 올렸다 (2026-12-17 사용자 요청: 그늘이 밝다)',
+        },
       },
     },
     post: {

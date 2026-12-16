@@ -3,7 +3,7 @@ import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE, PILLS, SCREEN, dpadDirect
 import { LCD_INK, LCD_TEXEL, lcdBackground, paintLcd } from './lcdPaint';
 import { HOME_TUNING, withoutPost, withoutRetro } from './tuning';
 import { watchToneMapping } from './graphics/toneMapping';
-import { PBR_TONE, TONE_MAPPINGS } from '../../../lib/shading';
+import { PBR_TONE, PBR_TONE_CONTRAST, TONE_MAPPINGS } from '../../../lib/shading';
 import { DESK_LAYOUT } from './deskLayout';
 import LAYOUT_DATA from './layout.json';
 import { DESK_EDGES } from './graphics/studentDesk';
@@ -1895,7 +1895,13 @@ describe('톤 매핑', () => {
     const stop = watchToneMapping();
     expect(PBR_TONE.value.x).toBe(TONE_MAPPINGS.agx);
     expect(PBR_TONE.value.y).toBe(HOME_TUNING.values.toneMapping.exposure);
+    expect(PBR_TONE_CONTRAST.value).toBe(HOME_TUNING.values.toneMapping.contrast);
     stop();
     expect(PBR_TONE.value.toArray()).toEqual([TONE_MAPPINGS.aces, 1, 1]);
+    expect(PBR_TONE_CONTRAST.value).toBe(1);
+  });
+
+  it('어두운 쪽 대비를 올려 그늘이 더 가라앉는다 (2026-12-17)', () => {
+    expect(HOME_TUNING.values.toneMapping.contrast).toBeGreaterThan(1);
   });
 });
