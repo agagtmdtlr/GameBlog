@@ -1,12 +1,13 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 책상 위 포스트잇 더미 (2026-12-13 사용자 요청: "책상위에 포스트잇 더미도 올려두자", docs/content/home/stickyPads.md).
@@ -229,14 +230,7 @@ export function stickyPadsGeometry(): BufferGeometry {
 
 // ---- 재질 ----
 
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * STICKY_PADS.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => STICKY_PADS.roomBoost);
 
 function atlasTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -244,10 +238,7 @@ function atlasTexture(): CanvasTexture {
   canvas.height = ATLAS.height;
   const ctx = canvas.getContext('2d');
   if (ctx) drawStickyPadsAtlas(ctx);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { anisotropy: 8 });
   return texture;
 }
 

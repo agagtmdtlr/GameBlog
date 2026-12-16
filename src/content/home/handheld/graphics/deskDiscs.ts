@@ -1,4 +1,4 @@
-import { BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, Mesh, PlaneGeometry, Quaternion, RingGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, Mesh, PlaneGeometry, Quaternion, RingGeometry, Vector3 } from 'three';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr as createPbr, type PbrMaterial } from './pbr';
@@ -12,6 +12,7 @@ import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { deskPlacement, type DeskPlacement } from './deskPlacement';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor, type WearKind } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 게임기 옆 책상에 어지럽게 쌓인 옛 게임 디스크 무더기 (2026-12-01 사용자 요청).
@@ -422,9 +423,7 @@ function pbr(options: {
 }
 
 function texture(canvas: HTMLCanvasElement): CanvasTexture {
-  const t = new CanvasTexture(canvas);
-  t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 8;
+  const t = canvasTexture(canvas, { anisotropy: 8 });
   return t;
 }
 

@@ -11,12 +11,12 @@ import {
   type Object3D,
   PlaneGeometry,
   Scene,
-  SRGBColorSpace,
   Vector3,
 } from 'three';
 import { POSE } from '../layout';
 import { drawSunsetSky } from '../../sunsetSky';
 import { ROOM, SUN_ON_DESK, WINDOW } from './windowLight';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 해 질 녘 방 (2026-12-13 사용자 요청: 벽으로 감싼 방의 왼쪽 벽 창으로 노을빛이 든다. 노을과 모니터 화면 빛이 비슷한 몫으로 방을 밝힌다).
@@ -57,8 +57,7 @@ const panel = (width: number, height: number, color: readonly number[], map?: Ca
 };
 
 const skyTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
+  const texture = canvasTexture(canvas);
   return texture;
 };
 

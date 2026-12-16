@@ -1,9 +1,10 @@
-import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, Matrix4, type Texture, Vector3, } from 'three';
+import { CanvasTexture, Matrix4, NoColorSpace, type Texture, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { LightMask } from '../../../../lib/shading';
 import { POSE } from '../layout';
 import { homeNodeShaders, } from './pbr';
 import { type ShadowTriangles } from './windowMaskGpu';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 왼쪽 벽 창으로 드는 노을빛 (2026-12-13 사용자 요청: 벽으로 감싼 방, 책상 왼쪽 벽의 창으로 빛이 든다. 반쯤 친 커튼).
@@ -515,11 +516,7 @@ function redrawBehindCurtain(seconds: number): void {
 }
 
 const maskTexture = (canvas: HTMLCanvasElement): CanvasTexture => {
-  const texture = new CanvasTexture(canvas);
-  texture.minFilter = LinearFilter;
-  texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
-  texture.generateMipmaps = false;
-  return texture;
+  return canvasTexture(canvas, { colorSpace: NoColorSpace, mipmaps: false });
 };
 
 /**

@@ -6,8 +6,6 @@ import {
   Group,
   type Material,
   Mesh,
-  RepeatWrapping,
-  SRGBColorSpace,
   type Side,
   type Texture,
   Vector3,
@@ -25,6 +23,7 @@ import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor, type WearKind } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 90년대 학생 책상 (2026-12-13 사용자 요청: 레트로 샘플 시트에서 5번을 골랐다. 전에는 화면을 덮는 호두나무 판 한 장).
@@ -98,10 +97,7 @@ export const drawLaminate = (size: number): HTMLCanvasElement => paint(laminateJ
 export const drawSpeckle = (speckle: Speckle): HTMLCanvasElement => paint(speckleJob(speckle));
 
 export function textureOf(canvas: HTMLCanvasElement): CanvasTexture {
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { repeat: true, anisotropy: 8 });
   return texture;
 }
 

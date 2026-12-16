@@ -1,12 +1,10 @@
-import { type BufferGeometry, BoxGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, NearestFilter, NoColorSpace, Path, Quaternion, SRGBColorSpace, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
+import { type BufferGeometry, BoxGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, Path, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { ROOM, windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import type { PbrMaterial } from './pbr';
+import { boostedRoomLight } from './materials';
+import { ROOM } from './windowLight';
+import { paletteAtlas, paletteMaterial, type PaletteMaps } from './paletteAtlas';
 
 /**
  * 책상 위 2구 멀티탭과 꽂힌 휴대폰 충전기 (2026-12-13 사용자 요청: 보낸 사진처럼 콘센트와 충전기 장비를 만들어 배치).
@@ -48,13 +46,11 @@ const PALETTE = {
 } as const;
 
 export type PowerSwatch = keyof typeof PALETTE;
-const SWATCHES = Object.keys(PALETTE) as PowerSwatch[];
-const GRID = 3;
+const ATLAS = paletteAtlas(PALETTE, 3);
 
 /** 팔레트 칸 가운데의 uv (그림은 위 줄이 v 1 쪽이다: `CanvasTexture.flipY`) */
 export function powerSwatchUv(swatch: PowerSwatch): [number, number] {
-  const i = SWATCHES.indexOf(swatch);
-  return [((i % GRID) + 0.5) / GRID, 1 - (Math.floor(i / GRID) + 0.5) / GRID];
+  return ATLAS.uv(swatch);
 }
 
 /** 지오메트리의 모든 uv를 한 칸으로 찍는다 (index 없는 지오메트리로 바꿔 합치기 좋게) */
@@ -310,59 +306,14 @@ export function powerStripGeometry(): BufferGeometry {
 // ---- 재질 ----
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * POWER_STRIP.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => POWER_STRIP.roomBoost);
 
-function paletteTexture(pixel: (swatch: (typeof PALETTE)[PowerSwatch]) => string, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = GRID;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    SWATCHES.forEach((name, i) => {
-      ctx.fillStyle = pixel(PALETTE[name]);
-      ctx.fillRect(i % GRID, Math.floor(i / GRID), 1, 1);
-    });
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = colorSpace;
-  texture.magFilter = texture.minFilter = NearestFilter;
-  texture.generateMipmaps = false;
-  return texture;
-}
-
-let palette: { map: CanvasTexture; metalRoughMap: CanvasTexture } | null = null;
+let palette: PaletteMaps | null = null;
 
 /** 팔레트 색 그림과 거칠기·금속성 그림 (glTF 규약: 초록 거칠기, 파랑 금속성). 그림은 함께 쓰고 재질은 만들 때마다 새로 (추상화 보기가 갈아 끼우고 버린다) */
 function powerStripMaterial(): PbrMaterial {
-  palette ??= {
-    map: paletteTexture((s) => `#${s.color.toString(16).padStart(6, '0')}`, SRGBColorSpace),
-    metalRoughMap: paletteTexture((s) => `rgb(0, ${Math.round(s.roughness * 255)}, ${Math.round(s.metal * 255)})`, NoColorSpace),
-  };
-  const { map, metalRoughMap } = palette;
-  return pbr({
-    baseColor: [1, 1, 1],
-    roughness: 1,
-    metallic: 1,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
-    metersPerUnit: 0.09,
-    map,
-    metalRoughMap,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
-  });
+  palette ??= ATLAS.maps();
+  return paletteMaterial(palette, undefined, roomLight);
 }
 
 export interface DeskPowerStrip {

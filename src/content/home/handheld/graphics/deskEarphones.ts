@@ -4,7 +4,7 @@ import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
@@ -29,14 +29,7 @@ export const EARPHONES = {
 } as const;
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * EARPHONES.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => EARPHONES.roomBoost);
 
 function material(map: Texture | null): PbrMaterial {
   return pbrSlotted({

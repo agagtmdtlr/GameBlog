@@ -1,12 +1,13 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 나무 명함꽂이에 세운 내 명함 (2026-12-13 사용자 요청·결정: 마우스와 달력 사이, 아이보리 종이, 새로 그린 픽셀 노을 마크).
@@ -319,14 +320,7 @@ export function businessCardFootprint(): { x: number; y: number }[] {
 
 // ---- 재질 ----
 
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * BUSINESS_CARD.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => BUSINESS_CARD.roomBoost);
 
 function atlasTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -334,10 +328,7 @@ function atlasTexture(): CanvasTexture {
   canvas.height = ATLAS.height;
   const ctx = canvas.getContext('2d');
   if (ctx) drawBusinessCardAtlas(ctx);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(canvas, { anisotropy: 8 });
   return texture;
 }
 

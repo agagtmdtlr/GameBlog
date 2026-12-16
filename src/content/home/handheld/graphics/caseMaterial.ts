@@ -1,7 +1,7 @@
 import type { CanvasTexture } from 'three';
 import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { MONITOR } from './deskMonitor';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
@@ -14,14 +14,7 @@ import { wearFor, type WearKind } from './wear';
  */
 
 /** 공유 방 빛 세기에 모니터와 같은 배율을 곱한 값 */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * MONITOR.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => MONITOR.roomBoost);
 
 export interface CaseMaterialOptions {
   /** 선형 바탕색. 없으면 `srgb` */

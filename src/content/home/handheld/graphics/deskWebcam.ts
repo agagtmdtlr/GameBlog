@@ -1,12 +1,9 @@
-import { type BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, NearestFilter, NoColorSpace, RingGeometry, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3 } from 'three';
+import { type BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, RingGeometry, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import type { PbrMaterial } from './pbr';
+import { boostedRoomLight } from './materials';
 import { wear } from './wear';
-import { windowLightMask } from './windowLight';
+import { paletteAtlas, paletteMaterial } from './paletteAtlas';
 
 /**
  * 왼쪽 모니터 위 공 모양 웹캠 (2026-12-13 사용자 결정: 왼쪽 모니터 위에 올릴 기계 장치 후보 다섯 가지 중 "공 모양 웹캠").
@@ -58,13 +55,11 @@ const PALETTE = {
 } as const;
 
 export type WebcamSwatch = keyof typeof PALETTE;
-const SWATCHES = Object.keys(PALETTE) as WebcamSwatch[];
-const GRID = 3;
+const ATLAS = paletteAtlas(PALETTE, 3);
 
 /** 팔레트 칸 가운데의 uv (그림은 위 줄이 v 1 쪽이다: `CanvasTexture.flipY`) */
 export function webcamSwatchUv(swatch: WebcamSwatch): [number, number] {
-  const i = SWATCHES.indexOf(swatch);
-  return [((i % GRID) + 0.5) / GRID, 1 - (Math.floor(i / GRID) + 0.5) / GRID];
+  return ATLAS.uv(swatch);
 }
 
 function paint<G extends BufferGeometry>(geometry: G, swatch: WebcamSwatch): G {
@@ -193,52 +188,10 @@ export function ledLevel(t: number): number {
 
 // ---- 재질 ----
 
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * WEBCAM.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
-
-function paletteTexture(pixel: (swatch: (typeof PALETTE)[WebcamSwatch]) => string, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = GRID;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    SWATCHES.forEach((name, i) => {
-      ctx.fillStyle = pixel(PALETTE[name]);
-      ctx.fillRect(i % GRID, Math.floor(i / GRID), 1, 1);
-    });
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = colorSpace;
-  texture.magFilter = texture.minFilter = NearestFilter;
-  texture.generateMipmaps = false;
-  return texture;
-}
+const roomLight = boostedRoomLight(() => WEBCAM.roomBoost);
 
 function webcamMaterial(): PbrMaterial {
-  return pbr({
-    baseColor: [1, 1, 1],
-    roughness: 1,
-    metallic: 1,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
-    metersPerUnit: 0.09,
-    map: paletteTexture((s) => `#${s.color.toString(16).padStart(6, '0')}`, SRGBColorSpace),
-    metalRoughMap: paletteTexture((s) => `rgb(0, ${Math.round(s.roughness * 255)}, ${Math.round(s.metal * 255)})`, NoColorSpace),
-    wear: wear('plasticGlossy'),
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
-  });
+  return paletteMaterial(ATLAS.maps(), wear('plasticGlossy'), roomLight);
 }
 
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

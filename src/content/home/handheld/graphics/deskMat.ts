@@ -1,14 +1,15 @@
-import { CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor } from './wear';
 import { paintDeskMatArt } from './deskMatArt';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 키보드 밑에 깐 긴 천 장패드 (2026-12-11 사용자 요청). 윗면에 노을 풍경 일러스트를 인쇄한 모습이다.
@@ -79,14 +80,7 @@ export interface DeskMat {
 }
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * DESK_MAT.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => DESK_MAT.roomBoost);
 
 function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number }): PbrMaterial {
   const c = new Color(options.color ?? 0xffffff).multiplyScalar(options.gain ?? 1);
@@ -130,9 +124,7 @@ export function createDeskMat(): DeskMat {
   const uv = top.attributes.uv;
   for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / width + 0.5, position.getY(i) / depth + 0.5);
   uv.needsUpdate = true;
-  const texture = new CanvasTexture(drawPrint());
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const texture = canvasTexture(drawPrint(), { anisotropy: 8 });
   const loaded = Promise.resolve();
   const print = new Mesh(top, material({ map: texture, gain: DESK_MAT.printGain, roughness: DESK_MAT.roughness, surface: SURFACE_KINDS.fabric }));
   print.position.z = thickness;

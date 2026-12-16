@@ -1,12 +1,13 @@
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Vector3 } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
+import { canvasTexture } from './canvasTexture';
 
 /**
  * 카세트테이프 더미 둘 (2026-12-13 사용자 요청·결정): 라디오 위 화분 옆(`radio`)과 컴퓨터 본체 윗면 큰 모니터 받침 옆(`case`).
@@ -372,14 +373,7 @@ export function cassettesGeometry(stack: CassetteStack = 'radio'): BufferGeometr
 
 // ---- 재질 ----
 
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * CASSETTES.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => CASSETTES.roomBoost);
 
 function atlasTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -387,10 +381,7 @@ function atlasTexture(): CanvasTexture {
   canvas.height = ATLAS.height;
   const ctx = canvas.getContext('2d');
   if (ctx) drawCassetteAtlas(ctx);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.anisotropy = 4;
+  const texture = canvasTexture(canvas, { anisotropy: 4 });
   return texture;
 }
 

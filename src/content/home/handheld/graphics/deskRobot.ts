@@ -1,15 +1,16 @@
-import { type BufferGeometry, BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, NearestFilter, NoColorSpace, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { type BufferGeometry, BoxGeometry, CylinderGeometry, Group, Mesh, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { ROBOT_SECONDS, ROBOT_VOICE } from '../../clickSounds';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { TUNED } from '../tuning';
 import { wear } from './wear';
 import { windowLightMask } from './windowLight';
+import { paletteAtlas, paletteMaterial } from './paletteAtlas';
 
 /**
  * 주인공 CRT 모니터 위 태엽 양철 로봇 (2026-12-13 사용자 결정: 모니터 위 고양이 스탠드 대신 올릴 후보 다섯 가지 중
@@ -76,13 +77,11 @@ const PALETTE = {
 } as const;
 
 export type RobotSwatch = keyof typeof PALETTE;
-const SWATCHES = Object.keys(PALETTE) as RobotSwatch[];
-const GRID = 3;
+const ATLAS = paletteAtlas(PALETTE, 3);
 
 /** 팔레트 칸 가운데의 uv (그림은 위 줄이 v 1 쪽이다: `CanvasTexture.flipY`) */
 export function robotSwatchUv(swatch: RobotSwatch): [number, number] {
-  const i = SWATCHES.indexOf(swatch);
-  return [((i % GRID) + 0.5) / GRID, 1 - (Math.floor(i / GRID) + 0.5) / GRID];
+  return ATLAS.uv(swatch);
 }
 
 function paint<G extends BufferGeometry>(geometry: G, swatch: RobotSwatch): G {
@@ -273,52 +272,10 @@ export function robotBlink(t: number): 0 | 1 {
 
 // ---- 재질 ----
 
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * ROBOT.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
-
-function paletteTexture(pixel: (swatch: (typeof PALETTE)[RobotSwatch]) => string, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = GRID;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    SWATCHES.forEach((name, i) => {
-      ctx.fillStyle = pixel(PALETTE[name]);
-      ctx.fillRect(i % GRID, Math.floor(i / GRID), 1, 1);
-    });
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = colorSpace;
-  texture.magFilter = texture.minFilter = NearestFilter;
-  texture.generateMipmaps = false;
-  return texture;
-}
+const roomLight = boostedRoomLight(() => ROBOT.roomBoost);
 
 function robotMaterial(): PbrMaterial {
-  return pbr({
-    baseColor: [1, 1, 1],
-    roughness: 1,
-    metallic: 1,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
-    metersPerUnit: 0.09,
-    map: paletteTexture((s) => `#${s.color.toString(16).padStart(6, '0')}`, SRGBColorSpace),
-    metalRoughMap: paletteTexture((s) => `rgb(0, ${Math.round(s.roughness * 255)}, ${Math.round(s.metal * 255)})`, NoColorSpace),
-    wear: wear('painted'),
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
-  });
+  return paletteMaterial(ATLAS.maps(), wear('painted'), roomLight);
 }
 
 /** 눈동자 재질: 짙은 유리알에 스스로 내는 빛(`glow`, 선형 RGB)을 더한다. `glow`는 재질의 `emissive`가 함께 참조한다 */

@@ -2,7 +2,7 @@ import { BufferGeometry, CatmullRomCurve3, Color, DataTexture, Float32BufferAttr
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { deskSlot, type DeskSlots } from './deskMaterials';
@@ -456,14 +456,7 @@ export function bootProfile(): [number, number][] {
 }
 
 /** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = {
-  get value(): number {
-    return ENVIRONMENT.intensity.value * MOUSE.roomBoost;
-  },
-  set value(_: number) {
-    // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-  },
-};
+const roomLight = boostedRoomLight(() => MOUSE.roomBoost);
 
 /** 손때 그림 둘 (색, 거칠기). 마우스 하나라 만들 때마다 새로 그린다 */
 function grimeTextures(): { map: Texture; metalRoughMap: Texture } {
