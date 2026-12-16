@@ -2,7 +2,7 @@
 
 무엇을 만드는지, 무엇으로 만드는지, 어디에 무엇이 있는지 적는 지도다. 기능별 세부는 [README.md](README.md) 색인의 문서에 있다.
 
-- **기준:** main `e391414` (2026-12-11)
+- **기준:** main `9121f7a` (2026-12-17)
 - **공개 사이트:** <https://agagtmdtlr.github.io/SlopBlog/>
 - **관리:** 폴더 지도, 명령, 테스트 프로젝트, 공용 한계가 바뀌면 같은 변경에서 고친다. 콘텐츠 하나의 세부는 그 콘텐츠 문서에만 적는다.
 
@@ -10,10 +10,10 @@
 
 그래픽스 작업을 글이 아니라 직접 플레이하는 공간으로 보여 주는 개인 사이트다 ([rules.md](rules.md)의 "컨셉").
 
-- **메인 페이지:** 책상 위 휴대용 게임기와 CRT 모니터에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
-- **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)), 초원에 멈춘 기차를 내려다보는 배치 단계 씬([content/train.md](content/train.md)), 원화 구도를 큐브로 잡는 거인의 손([content/giantHand.md](content/giantHand.md)), 소시지 캐릭터를 돌려 보고 노는 공간([content/sausage.md](content/sausage.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
+- **메인 페이지:** 해 질 녘 방의 책상 3D 장면. CRT 모니터와 휴대용 게임기에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
+- **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판과 그 홀로그램판([content/spheres.md](content/spheres.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)), 초원에 멈춘 기차를 내려다보는 배치 단계 씬([content/train.md](content/train.md)), 원화 구도를 큐브로 잡는 거인의 손([content/giantHand.md](content/giantHand.md)), 소시지 캐릭터를 돌려 보고 노는 공간([content/sausage.md](content/sausage.md)), Rapier로 상자를 쌓고 공을 던지는 시험([content/boxStack.md](content/boxStack.md)), 스타일 재질 아홉 가지를 늘어놓은 재질 격자([content/materials.md](content/materials.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
 - **새 콘텐츠:** 씬이든 게임이든 실행 틀 위의 콘텐츠 하나로 더한다 ([engine/architecture.md](engine/architecture.md)).
-- **지원 환경:** PC 브라우저 전용, 키보드·마우스 (2026-12-12 사용자 결정. 휴대폰·태블릿은 지원하지 않고 확인하지 않는다, [engine/input.md](engine/input.md)). WebGPU도 WebGL2도 없으면 안내 화면.
+- **지원 환경:** 조작은 PC 브라우저의 키보드·마우스 전용이고 터치 조작은 없다 (2026-12-12 사용자 결정, [engine/input.md](engine/input.md)). 메인 페이지는 휴대폰에서도 열고 성능을 잰다 (아래 "공용 한계"의 성능). WebGPU도 WebGL2도 없으면 안내 화면.
 
 ## 기술 구성
 
@@ -33,7 +33,7 @@
 ```bash
 npm run dev                     # 개발 서버. 인자 없이 치면 vite 기본 포트 5173 (편집기 주소는 &edit 또는 ` 키)
 npm run edit                    # 번호 메뉴로 콘텐츠를 골라 편집기를 서버(25173)와 함께 연다
-npm run launch                  # 묻지 않고 메인 페이지 셰이더 편집기 열기 (launch:shortcut은 편집·PR 보기 바로가기를 만든다)
+npm run launch                  # 묻지 않고 메인 페이지 편집기 열기 (launch:shortcut은 편집·PR 보기 바로가기를 만든다)
 npm run demo -- [PR 번호]       # 열린 PR을 빌드해 편집기 없이 보기 (4173, 번호가 없으면 가장 최근 PR)
 npm test                        # 테스트 전부
 npm run test:only <이름…>       # 테스트 프로젝트 몇 개만 (이름 없이 치면 목록)
@@ -50,13 +50,14 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 |---|---|
 | `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다(없으면 메인 페이지). 개발 서버에서는 편집기를 붙인다 |
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
-| `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`, `train/`, `giant-hand/`. 등록부 `index.ts` |
-| `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `ransomText/`, `character/`, `camera/`, `physics/`, `math/`, `tv/`, `linkMap/`, `contentFrame/` |
+| `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`(`holo/` 포함), `sponza/`, `train/`, `giant-hand/`, `box-stack/`, `sausage/`, `materials/`. 등록부 `index.ts` |
+| `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/` |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장 경로), `blender/`, `sponza/` |
+| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 미리 보기 자리), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `blender/`, `sponza/` |
+| `.github/workflows/` | `deploy.yml`(main 검사·빌드·배포), `pr.yml`(클라우드 PR 검사·병합) |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr` ([dev/workflow.md](dev/workflow.md), [dev/cloud.md](dev/cloud.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |
 
@@ -66,7 +67,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
-| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `sponza`, `train`, `giant-hand`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
+| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `sponza`, `train`, `giant-hand`, `box-stack`, `sausage`, `materials`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | `shared` | 콘텐츠·`layers`·`repo`·`gitflow`를 뺀 나머지: `runtime/`, `lib/`, `editor/`, `layout/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `gitflow` | `tools/git/**/*.test.mjs` (임시 저장소에서 git을 많이 돌려 느리다) | `npm run test:only gitflow` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
@@ -82,6 +83,6 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 | 항목 | 내용 |
 |---|---|
-| 성능 | 내장 그래픽의 60fps는 재지 않았다 |
+| 성능 | 모바일 목표는 30fps (2026-12-14 사용자 결정). 메인 페이지 모바일 측정과 병목 기록은 [lib/profiler/bottlenecks.md](lib/profiler/bottlenecks.md), 휴대폰 로딩 5초 계획은 [plans/progressiveLoad.md](plans/progressiveLoad.md). 내장 그래픽 PC는 재지 않았다 |
 | 리소스 주소 | R2의 r2.dev 개발 주소라 요청 수 제한이 있고 CDN 캐시를 거치지 않는다 ([tools/r2.md](tools/r2.md)) |
 | 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, WebGPU·WebGL2 모두 없을 때의 안내 화면 |

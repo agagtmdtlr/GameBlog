@@ -9,7 +9,7 @@ A static TypeScript web app that draws its 3D with three.js. Picking a 3D scene 
 **Deployed at:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
-- PC browsers only. Input is keyboard and mouse; phones and tablets (touch) are not supported.
+- Controls are keyboard and mouse in a PC browser only; there are no touch controls. The main page also opens on phones and is measured against a 30fps mobile target.
 - Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
 - Requires a browser with WebGPU or WebGL2 support. three.js picks which one to draw with (WebGL2 when WebGPU is missing).
 

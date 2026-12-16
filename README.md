@@ -9,7 +9,7 @@ three.js로 3D를 그리는 TypeScript 정적 웹 앱입니다. 메인 페이지
 **배포 주소:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
-- PC 브라우저 전용입니다. 입력은 키보드와 마우스를 받고, 휴대폰·태블릿(터치)은 지원하지 않습니다.
+- 조작은 PC 브라우저의 키보드와 마우스 전용이며 터치 조작은 없습니다. 메인 페이지는 휴대폰에서도 열리고 모바일 30fps를 목표로 잽니다.
 - 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
 - WebGPU나 WebGL2를 지원하는 브라우저가 필요합니다. 어느 쪽으로 그릴지는 three.js가 고릅니다 (WebGPU가 없으면 WebGL2).
 
