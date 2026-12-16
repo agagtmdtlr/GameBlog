@@ -108,9 +108,10 @@ export function createDeskCurtain(): DeskCurtain {
     side: DoubleSide,
   });
   const { panels } = WINDOW.curtain;
-  // 앞 자락이 바람을 다 받고, 트인 자리 바로 옆에 모아 둔 뒤 자락은 덜 움직인다 (2026-12-17 앞 자락도 모아 둬 두 자락 폭이 비슷하다)
+  // 가장 넓은 자락이 바람을 다 받고, 모아 둔 좁은 자락은 덜 움직인다
+  const widest = Math.max(...panels.map((p) => p.y[1] - p.y[0]));
   const parts = panels.map((panel, i) =>
-    curtainPanel(panel.y[0], panel.y[1], panel.fold, panel.depth, i * 7 + 3, i ? CURTAIN.gatheredSway : 1, material),
+    curtainPanel(panel.y[0], panel.y[1], panel.fold, panel.depth, i * 7 + 3, panel.y[1] - panel.y[0] < widest ? CURTAIN.gatheredSway : 1, material),
   );
   for (const part of parts) {
     part.mesh.position.x = WINDOW.curtain.x;

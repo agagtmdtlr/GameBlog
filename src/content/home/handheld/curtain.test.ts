@@ -89,8 +89,7 @@ describe('창가 커튼', () => {
     expect(least).toBeLessThan(0.4);
     // 봉 줄은 움직이지 않는다
     const moved = panel.mesh.geometry.attributes.position.array;
-    const front = WINDOW.curtain.panels[0];
-    const fine = Math.round(((front.y[1] - front.y[0]) / front.fold) * CURTAIN.foldSegments) + 1;
+    const fine = Math.round((6.2 / 1.4) * CURTAIN.foldSegments) + 1;
     const top = CURTAIN.rows * fine;
     for (let i = 0; i < fine; i++) expect(Math.abs(moved[(top + i) * 3] - rest[(top + i) * 3])).toBeLessThan(0.02);
   });
