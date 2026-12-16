@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameraView, cellCenter, GRID_COLUMNS, MATERIAL_STYLES } from './styles';
+import { cameraView, cellCenter, GRID_COLUMNS, GRID_SPACING, LABEL_LIFT, LABEL_SIZE, labelCenter, labelNumber, labelRowV, MATERIAL_STYLES } from './styles';
 
 describe('재질 격자', () => {
   it('스타일 아홉 가지가 겹치지 않고 3 × 3이다', () => {
@@ -28,5 +28,24 @@ describe('재질 격자', () => {
       expect(halfW).toBeGreaterThan(Math.abs(x) + 1);
       expect(halfH).toBeGreaterThan(Math.abs(y) + 1);
     }
+  });
+
+  it('이름표는 몸과 둘레 빛 위, 윗칸 몸 아래에 있고 옆 칸 이름표와 닿지 않는다', () => {
+    const shellTop = 1.22;
+    expect(LABEL_LIFT - LABEL_SIZE.height / 2).toBeGreaterThan(shellTop);
+    expect(LABEL_LIFT + LABEL_SIZE.height / 2).toBeLessThan(GRID_SPACING - 1);
+    expect(LABEL_SIZE.width).toBeLessThan(GRID_SPACING);
+    const [x, y, z] = labelCenter(4);
+    expect([x, z]).toEqual([0, 0]);
+    expect(y).toBeCloseTo(LABEL_LIFT);
+  });
+
+  it('이름표 그림의 줄은 겹치지 않고 그림 전체를 덮는다', () => {
+    const rows = MATERIAL_STYLES.map((_, i) => labelRowV(i));
+    expect(rows[0][1]).toBe(1);
+    expect(rows[rows.length - 1][0]).toBeCloseTo(0);
+    for (let i = 1; i < rows.length; i++) expect(rows[i][1]).toBeCloseTo(rows[i - 1][0]);
+    expect(labelNumber(0)).toBe('01');
+    expect(labelNumber(8)).toBe('09');
   });
 });

@@ -9,6 +9,7 @@ import { cellCenter, MATERIAL_STYLES, type MaterialStyle, type MaterialStyleId }
 import { createGlowColorMaterial, createAuroraMaterial, createCathodeMaterial, createQuicksandMaterial, createSunsetMaterial } from '../shaders/emissive';
 import { createFrostedMaterial, createJellyMaterial } from '../shaders/glass';
 import { createGlowShell } from '../shaders/common';
+import { createMaterialLabels } from './labels';
 
 type Rgb = readonly [number, number, number];
 
@@ -40,7 +41,7 @@ const CUBE_SIZE = 1.75;
 
 /**
  * 재질 격자: 아홉 스타일을 3 × 3 칸에 하나씩 둔 층 (docs/content/materials.md).
- * 칸마다 몸(구 또는 둥근 큐브) + 눈 둘 + 스타일에 따라 둘레 빛 껍데기·뒤 장식·속 물체가 붙는다.
+ * 칸마다 몸(구 또는 둥근 큐브) + 눈 둘 + 스타일에 따라 둘레 빛 껍데기·뒤 장식·속 물체가 붙고, 몸 위에 이름표가 뜬다.
  */
 export class MaterialsLayer implements RenderLayer {
   readonly object = new Group();
@@ -52,6 +53,7 @@ export class MaterialsLayer implements RenderLayer {
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private readonly cells: Group[] = [];
+  private readonly labels = createMaterialLabels();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const sphere = this.keep(new SphereGeometry(1, 64, 40));
@@ -66,6 +68,8 @@ export class MaterialsLayer implements RenderLayer {
       this.object.add(cell);
       this.cells.push(cell);
     });
+    // 이름표는 칸 밖(돌지 않는 자리)에 한 메시로 둔다
+    this.object.add(this.labels.mesh);
   }
 
   /** 환경 맵(티타늄 반사)은 렌더러가 있어야 그릴 수 있어 첫 그리기 전에 만든다 */
@@ -88,6 +92,7 @@ export class MaterialsLayer implements RenderLayer {
 
   dispose(): void {
     this.environment?.dispose();
+    this.labels.dispose();
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
   }
