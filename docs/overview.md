@@ -19,7 +19,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 그래픽스 | three.js(`WebGPURenderer`, WebGPU 없으면 WebGL2 대체), 셰이더는 TSL로 직접 작성 ([engine/rendering.md](engine/rendering.md)). 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading.md](lib/shading.md), [lib/screenPass.md](lib/screenPass.md)) |
+| 그래픽스 | three.js가 그린다. 렌더러는 `WebGPURenderer` 하나이고 WebGPU·WebGL2는 three.js가 고른다. 셰이더는 TSL로 직접 쓰고 three.js가 WGSL·GLSL로 바꾼다. three.js와 우리 코드가 맡는 것은 [engine/rendering.md](engine/rendering.md) "three.js와 우리 코드의 경계". 공용 셰이더와 후처리는 `lib/shading/` ([lib/shading.md](lib/shading.md), [lib/screenPass.md](lib/screenPass.md)) |
 | 물리 | 강체 물리 엔진 Rapier(WASM), 쓰는 콘텐츠만 내려받는다 ([lib/rapier.md](lib/rapier.md)) |
 | 개발 도구 | TypeScript, Vite, Vitest. 편집기 패널은 three.js 패키지의 lil-gui |
 | 리소스 | 그림·모델·영상은 git이 아니라 Cloudflare R2에 두고 `assets/manifest.json`으로 부른다 ([tools/assets.md](tools/assets.md)) |

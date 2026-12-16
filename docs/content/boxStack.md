@@ -27,4 +27,4 @@
 - 공은 처음에 꺼 둔 몸(`setEnabled(false)`)으로 땅 아래에 있다. 던질 때 켜고 `snap`해야 땅 아래에서 끌려 올라오는 보간이 안 보인다.
 - 다시 쌓기는 세계를 통째로 새로 만들고 옛 세계를 `dispose`한다. 상자 수가 바뀌면 층이 인스턴스 메시를 새로 만든다.
 - 공용 툰 스타일은 그림자를 받지 않는다. 상자 그림자는 없다.
-- WebGPU 렌더러와 툰 TSL판(`createToonNodeMaterial`)으로 그린다 ([engine/rendering.md](../engine/rendering.md)).
+- 실행 틀의 three.js 렌더러와 툰 TSL판(`createToonNodeMaterial`)으로 그린다 ([engine/rendering.md](../engine/rendering.md)).

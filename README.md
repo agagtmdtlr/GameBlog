@@ -4,20 +4,20 @@
 
 [![한국어](https://img.shields.io/badge/lang-%ED%95%9C%EA%B5%AD%EC%96%B4-red.svg)](README.md) [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-three.js(WebGPU)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
+three.js로 3D를 그리는 TypeScript 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
 
 **배포 주소:** <https://agagtmdtlr.github.io/SlopBlog/>
 
 - 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - PC 브라우저 전용입니다. 입력은 키보드와 마우스를 받고, 휴대폰·태블릿(터치)은 지원하지 않습니다.
 - 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
-- WebGPU나 WebGL2를 지원하는 브라우저가 필요합니다. WebGPU가 없으면 three.js가 같은 셰이더를 WebGL2로 그립니다.
+- WebGPU나 WebGL2를 지원하는 브라우저가 필요합니다. 어느 쪽으로 그릴지는 three.js가 고릅니다 (WebGPU가 없으면 WebGL2).
 
 ## 기술 구성
 
 | 항목 | 내용 |
 |---|---|
-| 렌더링 | [three.js](https://threejs.org/)의 `WebGPURenderer` (WebGPU, 없으면 WebGL2 대체), 셰이더는 TSL(`three/tsl`) 노드로 직접 작성 |
+| 렌더링 | [three.js](https://threejs.org/)가 그립니다. 렌더러 `WebGPURenderer` 하나가 WebGPU, 없으면 WebGL2를 씁니다. 셰이더는 TSL(`three/tsl`)로 쓰고 three.js가 WGSL·GLSL로 바꿉니다 |
 | 물리 | 강체 물리 엔진 [Rapier](https://rapier.rs/) (`@dimforge/rapier3d`, WASM). 쓰는 콘텐츠만 내려받습니다 |
 | 언어와 도구 | TypeScript, Vite, Vitest |
 | 리소스 | Cloudflare R2 (아래 "리소스: Cloudflare R2" 참고) |
@@ -29,8 +29,8 @@ three.js(WebGPU)와 TypeScript로 만든 정적 웹 앱입니다. 메인 페이�
 
 ```mermaid
 flowchart LR
-    R["WebGPURenderer<br/>WebGPU, 없으면 WebGL2"] --> layers
-    subgraph layers["콘텐츠 층: TSL 노드 재질 (GLSL 없음)"]
+    R["three.js WebGPURenderer<br/>WebGPU 또는 WebGL2 (three.js가 고름)"] --> layers
+    subgraph layers["콘텐츠 층: TSL 노드 재질 (손으로 쓴 GLSL 없음)"]
         direction TB
         toon["툰 · 외곽선<br/>sRGB 계산"]
         shadow["빛 쪽 깊이 그림<br/>(그림자)"] --> pbr["PBR<br/>선형 → ACES · AgX"]
@@ -42,6 +42,8 @@ flowchart LR
     layers -.->|후처리 없으면| out
     prof["?profile<br/>CPU · GPU · 메모리 · 구간"] -.-> out
 ```
+
+GPU API·파이프라인·셰이더 변환은 three.js가 맡고, 우리 코드는 장면·TSL 셰이더 내용·렌더 타깃·후처리 순서·다시 그리는 때를 정합니다. 경계 표는 [rendering](docs/engine/rendering.md) "three.js와 우리 코드의 경계"에 있습니다.
 
 자세히: [rendering](docs/engine/rendering.md) · [shading](docs/lib/shading.md) · [screenPass](docs/lib/screenPass.md) · [profiler](docs/lib/profiler.md)
 

@@ -1,13 +1,13 @@
 # three.js 렌더러
 
-실행 틀의 렌더러 구조와 그리기 순서, 셰이더(TSL) 규약, 색공간·톤 매핑, 새 재질을 만들 때와 브라우저로 확인하는 방법. WebGPU 전환(2026-12-14)에서 정한 결정과 함정도 여기에 남긴다.
+실행 틀의 렌더러 구조, three.js가 맡는 것과 우리 코드가 맡는 것의 경계, 그리기 순서, 셰이더(TSL) 규약, 색공간·톤 매핑, 새 재질을 만들 때와 브라우저로 확인하는 방법. WebGPU 렌더러로 옮길 때(2026-12-14) 정한 결정과 함정도 여기에 남긴다.
 
-- **기준:** main (2026-12-14), `three`·`@types/three` 0.187
+- **기준:** main `c64a952` (2026-12-16), `three`·`@types/three` 0.187
 - **규칙:** [rules.md](../rules.md)의 "three.js"
 
 ## 한눈에
 
-렌더링은 three.js로만 한다. 렌더러는 `three/webgpu`의 `WebGPURenderer` 하나이고, WebGPU가 없는 브라우저에서는 three.js가 같은 노드 재질을 WebGL2 백엔드로 그린다 (따로 폴백을 만들지 않는다). 컨텍스트·파이프라인·버퍼·렌더 타깃·상태 전환은 three.js가 맡는다. 실행 틀의 `Renderer`는 콘텐츠를 모르고, 콘텐츠가 `Graphics`로 등록한 하늘 상자·층·후처리를 프레임마다 받은 카메라와 빛(`FrameView`)으로 그린다 ([architecture.md](architecture.md) "그래픽 등록"). 지오메트리·셰이더·uniform은 모두 콘텐츠 층(`RenderLayer`)이 갖는다.
+렌더링은 three.js가 한다. 우리 코드는 GPU API(WebGPU·WebGL2)를 직접 부르지 않고, three.js 위에서 장면·재질·렌더 타깃·후처리 순서를 짠다 (아래 "three.js와 우리 코드의 경계"). 렌더러는 `three/webgpu`의 `WebGPURenderer` 하나이고, 이름과 달리 그리는 API는 three.js가 고른다: WebGPU가 있으면 WebGPU로, 없으면 같은 노드 재질을 WebGL2 백엔드로 그린다. 우리 쪽에는 백엔드를 고르는 코드나 주소 옵션이 없다. 실행 틀의 `Renderer`는 콘텐츠를 모르고, 콘텐츠가 `Graphics`로 등록한 하늘 상자·층·후처리를 프레임마다 받은 카메라와 빛(`FrameView`)으로 그린다 ([architecture.md](architecture.md) "그래픽 등록"). 지오메트리·셰이더·uniform은 모두 콘텐츠 층(`RenderLayer`)이 갖는다.
 
 그리는 길은 둘이다.
 
@@ -17,6 +17,22 @@
 | 직접 (`ContentInstance.draw`) | 메인 페이지 | 콘텐츠가 `graphics.webgpu`(같은 `WebGPURenderer`)로 제 장면을 그린다. three.js 기본값(자동 지우기)이고, 후처리 체인도 직접 쓴다 ([content/home.md](../content/home.md)) |
 
 추상화 보기(`layout/`)는 제 `WebGPURenderer` 둘(작업 화면·비율 띠)을 만든다.
+
+## three.js와 우리 코드의 경계
+
+GPU를 다루는 일은 three.js가, 무엇을 어떤 순서로 그릴지는 우리 코드가 정한다 (2026-12-16 사용자 요청: 두 영역을 나눠 적는다). 그래서 three.js 안에서 드는 비용(TSL 변환·파이프라인 컴파일, 장면 훑기)은 우리가 직접 줄이기 어렵고, 줄일 수 있는 것은 그리는 양·횟수·타깃 크기다.
+
+| 영역 | three.js가 하는 일 | 우리 코드가 하는 일 (자리) |
+|---|---|---|
+| 그래픽 API | `init()`에서 WebGPU·WebGL2 백엔드 고르기, 장치·컨텍스트, 장치 손실 알림 | 렌더러를 한 번 만들기(`createWebGPURenderer`). 둘 다 없을 때 안내 화면(`webgpuBackendAvailable`, 고르지는 않음). 고른 백엔드를 콘솔·로딩 트레이스에 적기 |
+| 셰이더 | TSL 노드 그래프를 WGSL(WebGPU)·GLSL(WebGL2)로 바꾸고 처음 그릴 때 컴파일, 파이프라인 캐시 | 셰이더 내용을 TSL로 쓰기(`lib/shading/`, `content/<id>/shaders/`). uniform 값을 프레임마다 채우기(`update(view)`) |
+| GPU 자원 | 버퍼·텍스처·바인드 그룹·파이프라인 만들기와 올리기, 상태 전환, 명령 만들기·제출 | 지오메트리·텍스처 만들기와 `dispose`, 갱신 표시(`needsUpdate`), 꼭짓점 속성 묶기(8개 한도) |
+| 장면 그리기 | 장면 훑기, 행렬 갱신, 화면 밖 버리기, 불투명·반투명 정렬, 인스턴싱 | 층과 그 순서(`addLayer`), 하늘 상자 → 층 → 후처리 → `overlay` 차례(`Renderer.render`), 정적 묶음(`?batch`), 움직인 것이 없으면 안 그리기(메인 페이지) |
+| 렌더 타깃 | 타깃 텍스처 만들기, MSAA 풀기, 크기 바꾸기 실행 | 어떤 타깃을 얼마 크기로 둘지(픽셀 비율 ≤ 2, 메인 페이지 내부 해상도 튜닝 `renderScale`), 언제 지울지(`autoClear`) |
+| 후처리 | 노드 패스 실행 | 체인 구성과 순서(SSAO·빛줄기·레트로 등), 모듈 셰이더 ([lib/screenPass.md](../lib/screenPass.md)) |
+| 그림자·창빛 | 깊이 타깃에 그리기 실행 (내장 `shadowMap`은 안 씀) | 빛 쪽 깊이 타깃을 언제 다시 그릴지(바뀔 때만), 범위 맞추기, 창빛 가림을 초당 몇 번 그릴지(W4, [content/home/outside.md](../content/home/outside.md)) |
+| 색 | 마지막 sRGB 출력 변환 | 톤 매핑을 셰이더에서 하기(렌더러 톤 매핑은 끔, W2) |
+| 측정 | `info.render` 세기, GPU 타임스탬프 | 프로파일러 구간·표시(`?profile`, [lib/profiler.md](../lib/profiler.md)) |
 
 ## 구조·파일
 
