@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { assetStatus, branchAssetsPending, draftAsset, promoteAsset, pruneBranchAssets } from './cli.mjs';
+import { assetStatus, branchAssetsPending, draftAsset, mainManifest, promoteAsset, pruneBranchAssets } from './cli.mjs';
 import { findLocal, writeLocal } from './local.mjs';
 import { formatManifest, readManifest, sha256 } from './manifest.mjs';
 
@@ -78,6 +78,24 @@ describe('리소스 명령', { timeout: 30_000 }, () => {
     expect(pruneBranchAssets({ ...ws, branch: 'feature/x', main: { assets: { character: entry } } })).toEqual(['wip.png']);
     expect(findLocal(ws.home, 'character', 'feature/x')).toBeNull();
     expect(findLocal(ws.home, 'wip', 'feature/x')).not.toBeNull();
+  });
+
+  it('병합된 것은 받아 둔 origin/main의 목록으로 본다: 원래 폴더 main이 뒤처져 있어도 확정한 파일을 치운다', () => {
+    const { root } = workspace('main');
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: root, encoding: 'utf8' }).trim();
+    const save = (bytes) => {
+      mkdirSync(join(root, 'assets'), { recursive: true });
+      writeFileSync(join(root, 'assets/manifest.json'), formatManifest({ version: 1, baseUrl: 'https://r2.example.com/', assets: { character: { ...OLD, bytes } }, sources: {} }));
+      git('add', '--', 'assets/manifest.json');
+      git('commit', '-q', '-m', `bytes ${bytes}`);
+    };
+    save(1);
+    const old = git('rev-parse', 'HEAD');
+    expect(mainManifest(root).assets.character.bytes).toBe(1);
+    save(2);
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('reset', '-q', '--hard', old);
+    expect(mainManifest(root).assets.character.bytes).toBe(2);
   });
 
   it('main에서는 확정·초안을 거절한다 (원래 폴더의 목록이 커밋 안 된 채 바뀌지 않게)', async () => {
