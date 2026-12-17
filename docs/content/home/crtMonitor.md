@@ -42,7 +42,7 @@
 
 값은 `duskRoom.ts`의 `DUSK`·`ROOM_LIGHT`와 `style.css`의 `.handheld-frame` 벽 그러데이션에 있다.
 
-- **모니터 화면 빛 (2026-12-13 사용자 요청):** 노을 창빛과 함께 소품을 비춘다 (방 빛 `ENVIRONMENT_INTENSITY` 0.25). 두 화면은 공용 PBR 화면 빛(`screenLight.ts`의 `SCREEN_LIGHTS`, [lib/shading.md](../../lib/shading.md))으로 앞쪽 소품(키캡 윗면, 받침, 잡지, 책상 광택, 옆 모니터)을 비춘다. `handheldView`가 매 프레임 화면 가운데·앞쪽·평균색 × 튜닝 `screenLight.intensity`(편집기 "모니터 화면 빛", 기본 200. 2026-12-17 사용자 요청 "crt모니터 화면 빛세기를 줄여줘"로 320에서 낮췄다)를 넣는다. 평균색은 화면 그림을 32 × 24로 줄여 그린 뒤 픽셀마다 선형으로 풀어 평균한다(`averageLinearColor`). 왼쪽 로파이 픽셀 그림은 그리는 쪽이 장마다 재 둔 값을 넘긴다. 새 PBR 소품 재질에도 `screenLights: SCREEN_LIGHTS`를 넣는다. 두 화면 빛은 그림자를 드리운다 ([screenShadow.md](screenShadow.md), 2026-12-17).
+- **모니터 화면 빛 (2026-12-13 사용자 요청):** 노을 창빛과 함께 소품을 비춘다 (방 빛은 튜닝 `windowSun.room` 0.25). 두 화면은 공용 PBR 화면 빛(`screenLight.ts`의 `SCREEN_LIGHTS`, [lib/shading.md](../../lib/shading.md))으로 앞쪽 소품(키캡 윗면, 받침, 잡지, 책상 광택, 옆 모니터)을 비춘다. `handheldView`가 매 프레임 화면 가운데·앞쪽·평균색 × 튜닝 `screenLight.intensity`(편집기 "모니터 화면 빛", 기본 200. 2026-12-17 사용자 요청 "crt모니터 화면 빛세기를 줄여줘"로 320에서 낮췄다)를 넣는다. 평균색은 화면 그림을 32 × 24로 줄여 그린 뒤 픽셀마다 선형으로 풀어 평균한다(`averageLinearColor`). 왼쪽 로파이 픽셀 그림은 그리는 쪽이 장마다 재 둔 값을 넘긴다. 새 PBR 소품 재질에도 `screenLights: SCREEN_LIGHTS`를 넣는다. 두 화면 빛은 그림자를 드리운다 ([screenShadow.md](screenShadow.md), 2026-12-17).
 - **함정 (빛 균형):** 창빛과 화면 빛은 같은 재질에서 더해지므로, 한쪽 세기만 바꾸면 다른 쪽이 묻힌다. 창빛 `sunColor`(빨강 약 2)를 바꾸면 화면 빛 세기도 맞춘다. 미리 보기 평균색은 선형 0.03~0.1쯤이라 세기 수백이라야 30~40cm 떨어진 소품에 창빛과 견줄 빛이 닿는다. 캔버스를 한 점으로 줄여 평균을 재면 가운데 몇 픽셀만 읽혀 어두운 그림에서 빛이 꺼진다.
 - **창빛:** 왼쪽 벽 창으로 노을빛(`sunColor`)이 든다 ([home.md](../home.md) "게임기와 책상 보기"). 빛줄기(`lightShafts`)도 같은 색이다.
 - **케이스:** 공용 PBR 유광 플라스틱에 방 빛 배수 `roomBoost`와 아주 옅은 중립 자체광 `caseFill`. 앞면은 옆 모니터 화면 빛을 받는다.

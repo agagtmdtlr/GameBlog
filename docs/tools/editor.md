@@ -78,6 +78,21 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 미리 보기 자리에 | 바닥 | 같이 찍어 로컬 시험 자리(`.assets/local/preview/<콘텐츠>.jpg`)에 넣는다. 리소스 목록에 그 미리 보기가 있어야 한다 |
 | 리소스 | 바닥 접이 (`assetsSection.ts`) | 이 페이지가 쓴 리소스와 상태. 바꾸기·되돌리기는 로컬 시험 자리, 확정은 `POST /__assets/_promote/<이름>` (main에서는 꺼짐). [assets.md](assets.md) |
 
+## 렌더 모드
+
+그래픽스 화면을 확인용 그림으로 바꿔 그린다 (2026-12-17 사용자 요청: 광원만 보이고 조절하는 모드, 와이어프레임, 노멀 색). 패널 맨 위 그리는 방식 줄 아래의 **실제 | 광원 | 와이어 | 노멀** 단추, 주소 `&render=lighting|wireframe|normals`. 편집 장면이 `renderModes`(`lib/editable`의 `EditRenderModes`)를 밝힌 콘텐츠에만 보이고(지금 메인 페이지), 추상화 보기에서는 숨는다. 편집기를 닫으면 실제 화면으로 돌아간다 (D10).
+
+| 모드 | 보이는 것 |
+|---|---|
+| 실제 | 빛·재질·후처리가 다 들어간 화면 |
+| 광원 | 공용 PBR 재질이 모두 같은 회색 흙(바탕 0.6, 거칠기 0.85, 금속 0, `PBR_CLAY`)이 되어 받은 빛·그림자만 보인다. 스스로 내는 빛(로봇 눈)과 PBR이 아닌 빛나는 것(모니터 화면·하늘·창밖)은 그대로다. 광원 자리를 공과 빛 나가는 방향 선으로 표시한다 (콘텐츠가 넘기는 `DebugLight`: 메인 페이지는 모니터 화면 빛 둘·천장 등·창 가운데의 노을 창빛). 셰이더 넘기기(◀ ▶·바로 가기)는 광원 페이지(`lightPages`)만 돈다. 메인 페이지는 노을 창빛(`windowSun`)·모니터 화면 빛·천장 등·로봇 눈 빛·창밖·톤 매핑 |
+| 와이어 | 삼각형 선만. 카메라를 마주한 면일수록 밝다 |
+| 노멀 | 월드 면 법선을 색으로 (x 빨강, y 초록, z 파랑, -1~1을 0~1로). 뒷면은 뒤집어 앞쪽 법선이다 |
+
+- 확인용 그림은 후처리 없이 캔버스에 바로 그린다 (`lib/editable/graphics/debugView.ts`). 그리는 동안만 메시 재질을 바꿔 끼우고 돌려놓으며, 정적 묶음 대신 원래 메시로 그린다 (`StaticBatcher.withSources`). 셰이더에서 정점을 옮기는 재질은 그 `positionNode`를 넘기고, 정점 단계를 통째로 쓰는 재질(`vertexNode`: 먼지·김·창밖)과 더하는 빛판·추상화에서 숨는 것(`userData.layoutHidden`)은 와이어·노멀에서 숨긴다 (`debugPlan.ts`).
+- 배포에 들지 않는다: 콘텐츠는 렌더 모드를 개발 서버에서만 밝히고 그리는 모듈은 처음 켤 때 내려받는다. PBR 셰이더의 회색 흙 분기도 `import.meta.env.DEV`일 때만 넣는다.
+- 노을 창빛은 튜닝 `windowSun`(편집기 "노을 창빛": 세기 2.1, 색, 방 빛 0.25)으로 뺐다. 값을 바꾸면 모든 소품·커튼·창밖·빛줄기가 함께 참조하는 `DUSK.sunColor`를 제자리에서 고치고 방 빛 세기(`ENVIRONMENT.intensity`)를 넣는다. 방 반사 그림(환경 맵)은 처음 한 번 그린 그대로다.
+
 ## 구조·파일
 
 | 자리 | 하는 일 |
@@ -88,7 +103,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, ⚙ |
 | `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`) |
-| `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산. `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`) |
+| `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`), `debugView.ts`·`debugPlan.ts`는 렌더 모드 그리기와 그 계획 |
 | `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
 | `tools/dev/edit.mjs`, `menu.mjs` | `npm run edit` 실행기, 번호 메뉴 |
 
@@ -107,6 +122,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([abstractView.md](abstractView.md) "함정·한계"). 셰이더 탭은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
 | 저장이나 저장 뒤 화면이 잠깐 멈춘다 | 저장 경로(`tools/tuning/save.mjs`)는 개발 서버 안에서 동기로 돈다. 브랜치는 반영 단추가 쓰는 `info`·`pending`·`publish`에서만 보고, `currentBranch`(`tools/assets/paths.mjs`)는 `HEAD` 파일을 바로 읽는다(`headBranch`). git을 띄우면 Windows에서 요청마다 0.1~0.2초 서버가 멈췄다 (저장 230ms → 8ms, 2026-12-12). 요청마다 git을 띄우는 경로를 더하지 않는다 |
 | 셰이더 값을 바꿔도 안 보인다 | 추상화 모드다. **그래픽스**로 바꾼다 |
+| 후처리·재질 색이 안 보이고 회색·선·무지개색이다 | 렌더 모드가 켜져 있다 (`&render=`). **실제**를 누른다 |
 
 - 편집기가 열린 동안 콘텐츠는 마우스를 숨기거나 잡지 않는다. 엔진 걷기·날기 조작(`runtime/controls/walkFlyControls.ts`)이 `onEditorOpenChanged`로 열면 포인터 잠금만 풀고, 열린 동안 잠그지 않으며(시점은 왼쪽 끌기), 닫을 때 플레이 중이면 다시 잠근다. 커서를 숨기는 새 콘텐츠도 `isEditorOpen`을 따른다.
 
@@ -132,6 +148,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | C7 | 어느 콘텐츠에나 더할 수 있는 후처리 모듈은 튜닝 값만으로 도는 것(`standalone`)뿐. 장면이 값을 먹이는 모듈은 그 콘텐츠의 `options`에서만 (2026-12-02) |
 | C8 | 값을 따로 두는 페이지(`store`)는 편집기가 그 파일에 저장한다. 지금은 배치 파일 `layout.json` (L2) (2026-12-04, 2026-12-09) |
 | C9 | 실행 취소·다시 하기를 넣는다 (`Ctrl+Z`·`Ctrl+Shift+Z`, 모드 공용) (2026-12-02) |
+| D10 | 그래픽스 화면에 렌더 모드(실제·광원·와이어·노멀)를 둔다. 개발 서버 전용이고 콘텐츠가 받는 모드만 켜진다. 광원 보기는 받은 음영만 보이고 광원 페이지만 넘긴다 (2026-12-17 사용자 요청) |
 
 배치·추상화 보기의 결정 L1~L9는 [abstractView.md](abstractView.md).
 

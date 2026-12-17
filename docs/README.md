@@ -46,7 +46,7 @@
 
 | 기능 | 키워드 | 문서 |
 |---|---|---|
-| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 픽셀 고르기, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
+| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 렌더 모드, 픽셀 고르기, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
 | 추상화 보기 | 편집기의 그래픽스·추상화 전환, `src/layout/`, 등록부 `objects.ts`, 카메라 개체, 결정 L | [tools/abstractView.md](tools/abstractView.md) |
 | 리소스 저장소 | R2, `assets/manifest.json`, `assets:*`, 로컬 시험 자리, `assetUrl`, 결정 S·E | [tools/assets.md](tools/assets.md) |
 | R2 운영 | Cloudflare 설정, 키 파일, 새 PC에서 시작, 토큰, 비용 | [tools/r2.md](tools/r2.md) |

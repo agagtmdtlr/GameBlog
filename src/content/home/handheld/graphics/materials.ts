@@ -20,8 +20,6 @@ export const ENVIRONMENT = {
   intensity: { value: 0 },
 };
 
-/** 환경 맵을 넣었을 때의 빛 세기 (2026-12-13 사용자 요청으로 0.8에서 줄였다: 방 빛은 바탕만, 주인공 빛은 모니터 화면) */
-export const ENVIRONMENT_INTENSITY = 0.25;
 
 /**
  * 공유 방 빛 세기(`ENVIRONMENT.intensity`)에 소품의 배율(`boost`, 보통 `roomBoost`)을 곱한 uniform. 맵을 나중에 넣어도, 배율을 튜닝해도 따라간다.

@@ -45,6 +45,13 @@ export const PBR_TONE: SharedUniform<Vector3> = { value: new Vector3(0, 1, 1) };
 /** 모든 PBR 재질이 함께 읽는 AgX 대비 (`agxFilm`의 `contrast`). 1이면 그대로다 (2026-12-17, 메인 페이지는 튜닝 `toneMapping.contrast`) */
 export const PBR_TONE_CONTRAST: SharedUniform<number> = { value: 1 };
 
+/**
+ * 편집기의 광원 보기 (개발 서버에서만, docs/tools/editor.md "렌더 모드"): 1이면 모든 PBR 재질이 바탕색·무늬·금속성을 버리고
+ * 같은 회색 흙(바탕 0.6, 거칠기 0.85, 금속 0)으로 받은 빛만 보인다. 스스로 내는 빛(`emissive`)은 그대로다.
+ * 배포 빌드에는 이 분기가 셰이더에 들어가지 않는다 (`import.meta.env.DEV`).
+ */
+export const PBR_CLAY: SharedUniform<number> = { value: 0 };
+
 /** `PBR_TONE.value.x`에 넣는 톤 매핑 번호 */
 export const TONE_MAPPINGS = { aces: 0, agx: 1 } as const;
 

@@ -101,6 +101,41 @@ export const HOME_TUNING = defineTuning(
         overscan: { type: 'number', default: 0.015, min: 0, max: 0.08, step: 0.005, label: '화면 확대', help: '흔들려도 가장자리가 비지 않게 키우는 몫 (0.015면 1.5%)', group: '화면' },
       },
     },
+    // 노을 창빛과 방 빛 (`graphics/duskRoom.ts`의 `DUSK.sunColor`, `materials.ts`의 `ENVIRONMENT`). 편집기의 광원 보기에서 고치려고 튜닝으로 뺐다
+    // (2026-12-17 사용자 요청: 광원만 보이고 조절하는 렌더 모드). 기본값은 그 전 상수 그대로다 (세기 2.1 × 색 = [2.1, 0.78, 0.3], 방 빛 0.25).
+    windowSun: {
+      label: '노을 창빛',
+      params: {
+        intensity: {
+          type: 'number',
+          default: 2.1,
+          min: 0,
+          max: 6,
+          step: 0.05,
+          label: '세기',
+          help: '창으로 드는 노을빛의 밝기 (색에 곱한다, 선형). 소품·커튼·창밖 지붕·빛줄기가 함께 따른다. 2.1이 처음 정한 노을이고 0이면 끈다. 방 반사 그림(환경 맵)은 처음 한 번 그린 그대로다',
+          group: '해',
+        },
+        color: {
+          type: 'color',
+          default: [1, 0.78 / 2.1, 0.3 / 2.1],
+          space: 'linear',
+          label: '색',
+          help: '노을빛 색 (선형, 가장 밝은 성분을 1로). 기본은 붉은 주황',
+          group: '해',
+        },
+        room: {
+          type: 'number',
+          default: 0.25,
+          min: 0,
+          max: 1.5,
+          step: 0.01,
+          label: '방 빛',
+          help: '방 둘레에서 되비친 빛(환경 맵)의 세기. 그림자가 없어 그늘을 채운다. 0.25면 바탕만 은은하게 (2026-12-13 사용자 요청으로 0.8에서 줄였다)',
+          group: '방',
+        },
+      },
+    },
     // 모니터 화면 빛 (`graphics/screenLight.ts`). 노을 창빛(세기 약 2)과 함께 소품을 비추게 맞춘 세기 (2026-12-13 사용자 요청).
     // 2026-12-17 사용자 요청("crt모니터 화면 빛세기를 줄여줘")으로 320 → 200.
     screenLight: {
@@ -343,3 +378,6 @@ export const HOME_TUNING = defineTuning(
 
 /** 페이지별 값 */
 export const TUNED = HOME_TUNING.values;
+
+/** 편집기의 광원 보기에서 넘겨 볼 페이지 (광원의 세기·색과 그것을 누르는 톤 매핑, docs/tools/editor.md "렌더 모드") */
+export const HOME_LIGHT_PAGES = ['windowSun', 'screenLight', 'ceilingLight', 'robotEyes', 'outside', 'toneMapping'] as const;

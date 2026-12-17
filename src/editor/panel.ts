@@ -9,7 +9,7 @@ import {
   type TuningFile,
   type Value,
 } from '../lib/tuning';
-import type { EditScene, PlaceTool } from '../lib/editable';
+import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes, type EditScene, type PlaceTool, type RenderMode } from '../lib/editable';
 import { AssetSection, putLocalAsset } from './assetsSection';
 import { ObjectsView } from './objectsView';
 import { UndoHistory, type UndoChange } from './undo';
@@ -170,6 +170,12 @@ export class EditorPanel {
   private readonly viewNote = el('p', 'te-view-note', '추상화는 단색으로 그려 셰이더·재질을 바꿔도 이 화면에는 보이지 않습니다. 그래픽스에서 확인하세요.');
   private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
   private viewValue: EditorView = 'graphics';
+  /** 렌더 모드 (docs/tools/editor.md "렌더 모드"): 그래픽스 화면을 광원·와이어프레임·노멀로 그린다 */
+  private readonly renderRow = el('nav', 'te-modes te-renders');
+  private readonly renderButtons = new Map<RenderMode, HTMLButtonElement>();
+  private renderValue: RenderMode = 'lit';
+  /** 렌더 모드를 받는 콘텐츠 장면. 추상화 보기가 덮어도 잊지 않는다 (돌아오면 같은 모드로 그린다) */
+  private renderScene: EditRenderModes | null = null;
   private readonly shotButtons: HTMLButtonElement[] = [];
   private readonly modes = el('nav', 'te-modes');
   private readonly shaderTab: HTMLButtonElement;
@@ -215,6 +221,18 @@ export class EditorPanel {
       this.viewRow.append(item);
     }
     this.viewRow.hidden = !this.onView;
+    const renderHelp: Record<RenderMode, string> = {
+      lit: '빛·재질·후처리가 모두 들어간 실제 화면',
+      lighting: '광원 보기: 재질 색을 버린 회색으로 받은 빛·그림자만 보인다. 광원 자리를 표시하고, 셰이더 넘기기는 광원 페이지만 돈다',
+      wireframe: '삼각형 선만 그린다 (후처리 없이)',
+      normals: '면 법선(월드)을 색으로: x 빨강, y 초록, z 파랑 (후처리 없이)',
+    };
+    for (const mode of RENDER_MODES) {
+      const item = button('te-mode', RENDER_MODE_LABELS[mode], renderHelp[mode], () => this.setRenderMode(mode));
+      this.renderButtons.set(mode, item);
+      this.renderRow.append(item);
+    }
+    this.renderRow.hidden = true;
     this.objects = new ObjectsView(
       () => this.onPageChange(this.page),
       (text, error) => this.setStatus(text, error),
@@ -286,7 +304,7 @@ export class EditorPanel {
     this.autoSaveNote.hidden = true;
     this.foot.append(actions, this.autoSaveNote, this.publishRow, tools, presets, this.assets.root, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.viewRow, this.modes, this.viewNote, this.head, this.meta, this.body, this.objects.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.body, this.objects.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
@@ -319,7 +337,7 @@ export class EditorPanel {
     this.renderPresets();
     this.wanted = wantedPage ?? this.pageId ?? this.wanted;
     this.renderJump();
-    this.show(initialPage(shaderPageIds(tuning), this.wanted));
+    this.show(initialPage(this.pageIds(), this.wanted));
   }
 
   /** 지금 보이는 페이지 */
@@ -341,6 +359,7 @@ export class EditorPanel {
     }
     const abstract = view === 'abstract';
     this.root.classList.toggle('te-view-abstract', abstract);
+    this.renderRow.hidden = abstract || !this.renderScene;
     // 화면 찍기는 실제 화면을 찍는다. 추상화로 보는 동안은 그 화면이 멈춰 있다
     for (const item of this.shotButtons) item.disabled = abstract;
   }
@@ -356,6 +375,14 @@ export class EditorPanel {
 
   /** 콘텐츠의 편집 장면(`lib/editable`)을 붙인다. 없으면 오브젝트 탭이 꺼진다. */
   attachScene(scene: EditScene | null, wantedObject: string | null = null): void {
+    // 추상화 보기(덮는 장면)는 렌더 모드가 없다: 그동안 단추만 숨기고 콘텐츠 장면은 기억한다
+    if (!scene?.cover) {
+      const modes = scene?.renderModes ?? null;
+      if (this.renderScene && this.renderScene !== modes) this.renderScene.set('lit');
+      this.renderScene = modes;
+      this.applyRenderMode();
+    }
+    this.renderRow.hidden = this.viewValue === 'abstract' || !!scene?.cover || !this.renderScene;
     if (wantedObject) this.wantedObject = wantedObject;
     this.objects.attach(scene, this.wantedObject ?? this.objects.selection);
     if (scene && this.objects.selection) this.wantedObject = null;
@@ -367,6 +394,41 @@ export class EditorPanel {
     } else if (scene && this.wantedMode === 'objects' && this.modeValue !== 'objects') {
       this.setMode('objects');
     }
+  }
+
+  /** 지금 렌더 모드 (`lit`이면 실제 화면) */
+  get render(): RenderMode {
+    return this.renderValue;
+  }
+
+  /** 렌더 모드를 바꾼다. 콘텐츠가 받지 않는 모드면 실제 화면이다 */
+  setRenderMode(mode: RenderMode): void {
+    this.renderValue = mode;
+    this.applyRenderMode();
+    // 광원 보기는 광원 페이지만 넘긴다: 지금 페이지가 빠지면 첫 광원 페이지로 간다
+    this.renderJump();
+    const ids = this.pageIds();
+    if (this.tuning && (!this.pageId || !ids.includes(this.pageId))) this.show(initialPage(ids, this.pageId));
+    else if (this.pageId) this.count.textContent = `${ids.indexOf(this.pageId) + 1} / ${ids.length}`;
+    this.onPageChange(this.page);
+  }
+
+  private applyRenderMode(): void {
+    const supported = this.renderScene?.supported ?? [];
+    const mode = supported.includes(this.renderValue) ? this.renderValue : 'lit';
+    this.renderScene?.set(mode);
+    for (const [name, item] of this.renderButtons) {
+      item.classList.toggle('te-on', name === mode);
+      item.setAttribute('aria-pressed', String(name === mode));
+      item.disabled = !supported.includes(name);
+    }
+    this.root.classList.toggle('te-render-debug', mode !== 'lit');
+  }
+
+  /** 넘겨 볼 셰이더 페이지 (렌더 모드가 광원 보기면 광원 페이지만) */
+  private pageIds(): string[] {
+    const mode = this.renderScene?.supported.includes(this.renderValue) ? this.renderValue : 'lit';
+    return renderModePages(shaderPageIds(this.tuning), mode, this.renderScene?.lightPages);
   }
 
   setMode(mode: EditorMode): void {
@@ -451,7 +513,7 @@ export class EditorPanel {
 
   step(direction: number): void {
     if (!this.tuning) return;
-    this.show(stepPage(shaderPageIds(this.tuning), this.pageId, direction));
+    this.show(stepPage(this.pageIds(), this.pageId, direction));
   }
 
   /** 꺼진 셰이더·바뀐 값 표시처럼 저절로 바뀌는 것을 다시 그린다. */
@@ -472,6 +534,9 @@ export class EditorPanel {
   }
 
   dispose(): void {
+    // 편집기를 닫으면 실제 화면으로 돌린다
+    this.renderScene?.set('lit');
+    this.renderScene = null;
     this.objects.dispose();
     window.clearInterval(this.timer);
     this.stopFlash();
@@ -509,7 +574,7 @@ export class EditorPanel {
     }
 
     const page = tuning.page(pageId);
-    const ids = shaderPageIds(tuning);
+    const ids = this.pageIds();
     this.title.textContent = page.label;
     this.count.textContent = `${ids.indexOf(pageId) + 1} / ${ids.length}`;
     this.jump.value = pageId;
@@ -772,7 +837,7 @@ export class EditorPanel {
 
   private renderJump(): void {
     this.jump.replaceChildren();
-    for (const id of shaderPageIds(this.tuning)) {
+    for (const id of this.pageIds()) {
       const option = el('option', undefined, this.tuning?.page(id).label ?? id);
       option.value = id;
       this.jump.append(option);

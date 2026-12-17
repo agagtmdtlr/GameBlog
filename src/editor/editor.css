@@ -468,6 +468,17 @@
   border-bottom: 1px solid var(--te-line);
 }
 
+/* 렌더 모드 (그래픽스 화면을 실제·광원·와이어프레임·노멀로, docs/tools/editor.md "렌더 모드") */
+.te-renders {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--te-line);
+}
+
+.te .te-renders .te-mode {
+  height: 24px;
+  font-size: 12px;
+}
+
 .te-view-note {
   display: none;
   margin: 8px 10px 0;

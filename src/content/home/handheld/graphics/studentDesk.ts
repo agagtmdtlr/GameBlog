@@ -155,6 +155,17 @@ export interface FinishOptions {
   readonly emissive?: readonly [number, number, number] | Vector3;
 }
 
+/** 노을 창빛에 배율을 곱한 값. 튜닝(`windowSun`)이 `DUSK.sunColor`를 고치면 그리기마다 따라간다 */
+function boostedSun(boost: number): { readonly value: readonly number[] } {
+  const out = [0, 0, 0];
+  return {
+    get value() {
+      for (let i = 0; i < 3; i++) out[i] = DUSK.sunColor[i] * boost;
+      return out;
+    },
+  };
+}
+
 export function finish(o: FinishOptions): Material {
   return pbr({
     baseColor: o.color === undefined ? [1, 1, 1] : linear(o.color),
@@ -164,7 +175,7 @@ export function finish(o: FinishOptions): Material {
     surface: o.surface ?? -1,
     wear: wearFor(o.surface, o.wear),
     lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor.map((v) => v * o.boost) as [number, number, number],
+    lightColor: boostedSun(o.boost),
     skyColor: DUSK.skyColor,
     groundColor: DUSK.groundColor,
     metersPerUnit: DESK.metersPerUnit,

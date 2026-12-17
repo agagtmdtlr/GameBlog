@@ -18,6 +18,11 @@
     "follow": 1,
     "overscan": 0.015
   },
+  "windowSun": {
+    "intensity": 2.1,
+    "color": [1, 0.37142857142857144, 0.14285714285714285],
+    "room": 0.25
+  },
   "screenLight": {
     "intensity": 200
   },

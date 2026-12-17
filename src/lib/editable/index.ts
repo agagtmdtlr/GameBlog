@@ -105,6 +105,39 @@ export interface EditScene {
   objects(): readonly EditableObject[];
   /** 편집기 자유 카메라를 받으면 (오브젝트 모드의 카메라 바꾸기). 없으면 콘텐츠 카메라만 쓴다 */
   readonly camera?: EditCamera;
+  /** 그래픽스 화면을 다른 렌더 모드(광원·와이어프레임·노멀)로 그릴 수 있으면 (docs/tools/editor.md "렌더 모드"). 없으면 단추가 숨는다 */
+  readonly renderModes?: EditRenderModes;
+}
+
+/**
+ * 편집기의 렌더 모드 (개발 서버에서만, 2026-12-17 사용자 요청). `lit`은 실제 화면이고 나머지는 확인용 그림이다.
+ * - `lighting`: 광원 보기. 재질 색·무늬를 버린 회색으로 받은 빛(그림자 포함)만 보이고, 광원(스스로 빛나는 것과 광원 표시)만 제 색이다
+ * - `wireframe`: 삼각형 선만
+ * - `normals`: 면 법선(월드)을 색으로 (x→빨강, y→초록, z→파랑, -1~1을 0~1로)
+ */
+export const RENDER_MODES = ['lit', 'lighting', 'wireframe', 'normals'] as const;
+export type RenderMode = (typeof RENDER_MODES)[number];
+
+/** 렌더 모드 이름 (편집기 단추) */
+export const RENDER_MODE_LABELS: Readonly<Record<RenderMode, string>> = { lit: '실제', lighting: '광원', wireframe: '와이어', normals: '노멀' };
+
+export const isRenderMode = (value: unknown): value is RenderMode => (RENDER_MODES as readonly unknown[]).includes(value);
+
+/** 콘텐츠가 렌더 모드를 받는 창구. 편집기를 닫으면 `lit`으로 돌린다 */
+export interface EditRenderModes {
+  /** 받는 모드 (`lit` 포함, 단추 차례) */
+  readonly supported: readonly RenderMode[];
+  /** 이 모드로 그린다 (다음 프레임부터) */
+  set(mode: RenderMode): void;
+  /** 광원 보기에서 넘겨 볼 셰이더 페이지 (광원 세기·색을 고치는 페이지). 없으면 모든 페이지 */
+  readonly lightPages?: readonly string[];
+}
+
+/** 렌더 모드에서 넘겨 볼 페이지: 광원 보기면 `lightPages`에 든 것만 (그 차례는 `ids`를 따른다). 하나도 없으면 모두 */
+export function renderModePages(ids: readonly string[], mode: RenderMode, lightPages: readonly string[] | undefined): string[] {
+  if (mode !== 'lighting' || !lightPages?.length) return [...ids];
+  const picked = ids.filter((id) => lightPages.includes(id));
+  return picked.length ? picked : [...ids];
 }
 
 /**
