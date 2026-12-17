@@ -1,12 +1,12 @@
 import { Group, LatheGeometry, Mesh, Vector2 } from 'three';
 import { FACE_BUTTONS, toModel } from '../../layout';
-import { COLORS, plastic } from '../materials';
+import { COLORS, type HandheldSkin } from '../skin';
 
 /**
  * 둥근 버튼(A·B): 얕은 접시 속 둥근 구멍(`sockets.ts`)에서 윗면이 살짝 볼록한 원기둥이 나온다. 옆모양을 돌려(lathe) 만든다.
  * `cap`을 z로 내리면 눌린다. `cap.position.z`가 윗면 높이다.
  */
-export function createFaceButton(at: { readonly x: number; readonly y: number }): { group: Group; cap: Mesh } {
+export function createFaceButton(skin: HandheldSkin, at: { readonly x: number; readonly y: number }): { group: Group; cap: Mesh } {
   const group = new Group();
   const [x, y] = toModel(at.x, at.y);
   group.position.set(x, y, 0);
@@ -25,7 +25,7 @@ export function createFaceButton(at: { readonly x: number; readonly y: number })
   const geometry = new LatheGeometry(profile.reverse(), 48);
   // 돌린 축(y)을 앞(z)으로 세운다.
   geometry.rotateX(Math.PI / 2);
-  const cap = new Mesh(geometry, plastic({ color: COLORS.faceButton, finish: 'glossy' }));
+  const cap = new Mesh(geometry, skin.plastic({ color: COLORS.faceButton, finish: 'glossy' }));
   cap.position.z = FACE_BUTTONS.lift;
   cap.castShadow = true;
   group.add(cap);

@@ -42,6 +42,13 @@
       "updated": "2026-12-16T01:12",
       "preview": { "image": "preview/sausage" },
       "open": { "content": "sausage" }
+    },
+    {
+      "title": "이끼 낀 게임기",
+      "added": "2026-12-17",
+      "updated": "2026-12-17T22:00",
+      "preview": { "image": "preview/overgrown" },
+      "open": { "content": "overgrown" }
     }
   ]
 }

@@ -1,118 +1,35 @@
-import { Group, type Intersection, type Mesh, type Object3D, Vector3 } from 'three';
-import { DPAD, type DpadDirection, FACE_BUTTONS, MODEL_SCALE, PILLS, dpadDirection } from '../layout';
-import { createBezel } from './parts/bezel';
-import { createCase } from './parts/caseShell';
-import { createDisplay } from './parts/display';
-import { createDpad } from './parts/dpad';
-import { createFaceButton } from './parts/faceButton';
-import { createLed } from './parts/led';
-import { createLens } from './parts/lens';
-import { createPillButton } from './parts/pillButton';
-import { createSockets } from './parts/sockets';
-import { createTitlePlate } from './parts/titlePlate';
+import { MeshBasicMaterial } from 'three';
+import { createHandheldModel as createModel, type HandheldControl as ModelControl, type HandheldModel as Model } from '../../../../lib/handheld/graphics/handheldModel';
+import type { HandheldSkin } from '../../../../lib/handheld/graphics/skin';
+import { canvasTexture } from './canvasTexture';
+import { DUSK } from './duskRoom';
+import { plastic } from './materials';
 
-/** 누를 수 있는 곳 */
-/** `play`는 오른쪽 모니터 화면 오른쪽 아래 플레이 버튼 (`../playButton.ts`) */
-export type HandheldControl = DpadDirection | 'a' | 'b' | 'select' | 'start' | 'screen' | 'play';
+/** 누를 수 있는 곳. `play`는 오른쪽 모니터 화면 오른쪽 아래 플레이 버튼 (`../playButton.ts`) */
+export type HandheldControl = ModelControl | 'play';
 
-export interface HandheldModel {
-  /** 몸체 너비 1로 줄인 모델 (앞면이 +z, 위가 +y) */
-  readonly root: Group;
-  /** 고를 수 있는 메시. 누른 곳은 `controlAt`으로 찾는다. */
-  readonly pickables: readonly Object3D[];
-  /** 액정 캔버스를 다시 그린 뒤 부른다. */
-  lcdChanged(): void;
-  controlAt(hit: Intersection): HandheldControl | null;
-  /** 버튼을 누르고 있는지 정한다. 움직임은 `update`가 따라간다. */
+export interface HandheldModel extends Omit<Model, 'hold'> {
+  /** 버튼을 누르고 있는지 정한다. 게임기에 없는 `play`는 무시한다 */
   hold(control: HandheldControl, held: boolean): void;
-  /** 버튼 움직임을 한 프레임 나아간다. 아직 움직이는 중이면 true */
-  update(dt: number): boolean;
 }
 
-/** 다가가는 빠르기 (1/초) */
-const PRESS_SPEED = 30;
+/** 노을 지는 방의 빛을 받는 게임기 재질 */
+const SKIN: HandheldSkin = {
+  plastic,
+  picture(canvas, transparent) {
+    const texture = canvasTexture(canvas, { anisotropy: 8 });
+    const material = new MeshBasicMaterial({ map: texture, toneMapped: false, color: DUSK.unlitTint, ...(transparent ? { transparent: true, depthWrite: false } : {}) });
+    return { material, texture };
+  },
+};
 
-/**
- * 파츠를 따로 만들어 한 몸으로 합친다: 케이스, 화면 테두리, 액정, 표시등, 화면 렌즈, 제목, 십자 버튼, A·B, SELECT·START, 버튼·스피커 구멍 속.
- * 파츠는 모두 앞면(z 0) 기준 모델 좌표로 만들어지므로 그대로 붙이면 된다.
- */
+/** 책상 위 휴대용 게임기: 공용 모델(`lib/handheld`)에 이 방의 재질을 입힌다 */
 export function createHandheldModel(lcdCanvas: HTMLCanvasElement, titleCanvas: HTMLCanvasElement): HandheldModel {
-  const root = new Group();
-  root.name = 'handheld';
-  root.scale.setScalar(MODEL_SCALE);
-
-  const display = createDisplay(lcdCanvas);
-  const dpad = createDpad();
-  const faceButtons = { a: createFaceButton(FACE_BUTTONS.a), b: createFaceButton(FACE_BUTTONS.b) };
-  const pills = { select: createPillButton(PILLS.select), start: createPillButton(PILLS.start) };
-
-  root.add(
-    createCase(),
-    createBezel(),
-    display.mesh,
-    createLed(),
-    createLens(),
-    createTitlePlate(titleCanvas),
-    dpad.group,
-    faceButtons.a.group,
-    faceButtons.b.group,
-    pills.select.group,
-    pills.start.group,
-    createSockets(),
-  );
-
-  const controls = new Map<Object3D, HandheldControl | 'dpad'>([
-    [display.mesh, 'screen'],
-    [faceButtons.a.cap, 'a'],
-    [faceButtons.b.cap, 'b'],
-    [pills.select.cap, 'select'],
-    [pills.start.cap, 'start'],
-    ...dpad.hitMeshes.map((mesh): [Mesh, 'dpad'] => [mesh, 'dpad']),
-  ]);
-
-  /** 누를 수 있는 캡과 그 높이(놓음·누름) */
-  const caps = [
-    { id: 'a', mesh: faceButtons.a.cap, up: FACE_BUTTONS.lift, down: FACE_BUTTONS.pressedLift },
-    { id: 'b', mesh: faceButtons.b.cap, up: FACE_BUTTONS.lift, down: FACE_BUTTONS.pressedLift },
-    { id: 'select', mesh: pills.select.cap, up: PILLS.lift, down: PILLS.pressedLift },
-    { id: 'start', mesh: pills.start.cap, up: PILLS.lift, down: PILLS.pressedLift },
-  ] as const;
-
-  const held = new Set<HandheldControl>();
-  const local = new Vector3();
-
+  const model = createModel(SKIN, { lcdCanvas, titleCanvas });
   return {
-    root,
-    pickables: [...controls.keys()],
-    lcdChanged: () => {
-      display.texture.needsUpdate = true;
-    },
-    controlAt(hit) {
-      const control = controls.get(hit.object);
-      if (control !== 'dpad') return control ?? null;
-      local.copy(hit.point);
-      dpad.group.worldToLocal(local);
-      return dpadDirection(local.x, local.y);
-    },
-    hold(control, isHeld) {
-      if (isHeld) held.add(control);
-      else held.delete(control);
-    },
-    update(dt) {
-      const k = 1 - Math.exp(-dt * PRESS_SPEED);
-      let moving = false;
-      const approach = (value: number, target: number) => {
-        const next = Math.abs(target - value) < 1e-3 ? target : value + (target - value) * k;
-        if (next !== target) moving = true;
-        return next;
-      };
-      for (const cap of caps) cap.mesh.position.z = approach(cap.mesh.position.z, held.has(cap.id) ? cap.down : cap.up);
-      // 십자 버튼은 누른 팔 쪽이 내려가게 기운다 (오른쪽을 누르면 y축으로 +, 위를 누르면 x축으로 -).
-      const tiltY = held.has('right') ? DPAD.tilt : held.has('left') ? -DPAD.tilt : 0;
-      const tiltX = held.has('up') ? -DPAD.tilt : held.has('down') ? DPAD.tilt : 0;
-      dpad.pivot.rotation.y = approach(dpad.pivot.rotation.y, tiltY);
-      dpad.pivot.rotation.x = approach(dpad.pivot.rotation.x, tiltX);
-      return moving;
+    ...model,
+    hold(control, held) {
+      if (control !== 'play') model.hold(control, held);
     },
   };
 }
