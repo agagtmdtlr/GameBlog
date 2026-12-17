@@ -46,7 +46,7 @@ import {
 import type { Material } from 'three';
 import { CubeRenderTarget, FrontSide, MeshBasicNodeMaterial, type Node, type NodeBuilder } from 'three/webgpu';
 import { acesFilm, agxFilm, linearToSrgb, luminance, srgbToLinear } from '../../node/color';
-import { pbrAmbient, pbrAmbientLit, pbrDirect, pbrSheen, pbrSheenAmbient } from '../../node/pbr';
+import { grazing, pbrAmbient, pbrAmbientLit, pbrDirect, pbrSheen, pbrSheenAmbient } from '../../node/pbr';
 import { surfaceBump, surfacePattern } from '../../node/surface';
 import { floatNode, objectFloat, objectTexture, objectVec3, objectVec4, vec3Node } from '../../node/uniforms';
 import type { FloatInput, Vec3Input } from '../../uniforms';
@@ -344,7 +344,7 @@ export function createPbrNodeMaterial(input: PbrOptions, build: PbrNodeBuild = {
       const hemiReflection = pbrAmbient(n, v, up, black, zero, roughness, skyColor, groundColor);
       reflection.addAssign(envMap ? select(envIntensity.greaterThan(0), pbrAmbientLit(n, v, black, zero, roughness, diffuseLight, specularLight), hemiReflection) : hemiReflection);
       reflection.mulAssign(exposure);
-      const fresnel = pow(max(dot(n, v), 0).oneMinus(), 5);
+      const fresnel = grazing(max(dot(n, v), 0), 5);
       alpha.assign(mix(opacityU, float(1), fresnel));
       // 미리 곱한 알파: 퍼지는 빛은 alpha만큼, 반사는 그대로 더한다.
       color.assign(color.sub(reflection).mul(alpha).add(reflection));
