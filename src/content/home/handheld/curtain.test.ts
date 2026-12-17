@@ -159,6 +159,26 @@ describe('커튼 면 결 노멀 맵', () => {
   });
 });
 
+describe('열린 정도에 따른 바람', () => {
+  it('활짝 열수록 같은 자리의 바람이 세다', () => {
+    const before = windowOpenAmount();
+    const out: [number, number, number] = [0, 0, 0];
+    const at = (open: number) => {
+      setWindowOpenAmount(open);
+      let sum = 0;
+      for (let s = 0; s < 60; s += 0.5) {
+        windAt(-4, 8, s, 1, 1, out);
+        sum += Math.abs(out[0]);
+      }
+      return sum;
+    };
+    const half = at(0.5);
+    const full = at(1);
+    expect(full).toBeGreaterThan(half * 1.2);
+    setWindowOpenAmount(before);
+  });
+});
+
 describe('닫힌 창 앞 커튼', () => {
   it('창이 닫혀 있으면 바람이 들지 않아 커튼이 늘어진 채 가만히 있다', () => {
     const before = windowOpenAmount();
