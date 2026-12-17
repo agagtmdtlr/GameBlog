@@ -3,13 +3,9 @@ import { ROBOT_SECONDS, ROBOT_VOICE } from '../../clickSounds';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { TUNED } from '../tuning';
 import { wear } from './wear';
-import { windowLightMask } from './windowLight';
 import { paletteAtlas, paletteMaterial } from './paletteAtlas';
 
 /**
@@ -57,7 +53,7 @@ export const ROBOT = {
    */
   walk: { period: 7, active: 2.6, steps: 2.2, roll: 0.09, yaw: 0.06, hop: 0.0012, arms: 0.55, key: 2.5, ease: 0.3 },
   /** 방 빛(환경 맵)을 더 받는 배율 (웹캠과 같은 꾀) */
-  roomBoost: 1.3,
+  roomBoost: ROOM_BOOST.robot,
   /**
    * 눈동자: 반지름, 얼굴 가운데에서 좌우 거리, 얼굴 가운데보다 위 (미터). 짙은 유리알이 스스로 은은하게 빛난다 (2026-12-13 사용자 요청:
    * 얼굴을 비추던 점 광원을 빼고 눈이 약하게 빛나게). 빛 세기·색은 튜닝 `robotEyes`(편집기 "로봇 눈 빛")
@@ -272,10 +268,8 @@ export function robotBlink(t: number): 0 | 1 {
 
 // ---- 재질 ----
 
-const roomLight = boostedRoomLight(() => ROBOT.roomBoost);
-
 function robotMaterial(): PbrMaterial {
-  return paletteMaterial(ATLAS.maps(), wear('painted'), roomLight);
+  return paletteMaterial(ATLAS.maps(), wear('painted'), ROBOT.roomBoost);
 }
 
 /** 눈동자 재질: 짙은 유리알에 스스로 내는 빛(`glow`, 선형 RGB)을 더한다. `glow`는 재질의 `emissive`가 함께 참조한다 */
@@ -285,17 +279,9 @@ function eyeMaterial(glow: Vector3): PbrMaterial {
     emissive: glow,
     roughness: 0.15,
     metallic: 0,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     metersPerUnit: 0.09,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: ROBOT.roomBoost,
   });
 }
 

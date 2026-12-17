@@ -51,12 +51,13 @@ import { surfaceBump, surfacePattern } from '../../node/surface';
 import { floatNode, objectFloat, objectTexture, objectVec3, objectVec4, vec3Node } from '../../node/uniforms';
 import type { FloatInput, Vec3Input } from '../../uniforms';
 import { pbrShareKey } from './pbrShareKey';
+import { resolveSceneLights } from '../../sceneLights';
 import { pbrUber } from './uber';
 import type { SharedUniform } from '../../uniforms';
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION } from '../../batching/bakedLocal';
 import type { PbrLook } from '../../materialPresets';
 import type { UniformNode } from 'three/webgpu';
-import { PBR_DEFAULTS, PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS, PBR_SCREEN_SHADOWS, PBR_TONE, PBR_TONE_CONTRAST, type PbrOptions, type PbrScreenShadow } from './pbrMaterial';
+import { PBR_DEFAULTS, PBR_OCCLUSION_VIEWS, PBR_SCREEN_LIGHTS, PBR_SCREEN_SHADOWS, PBR_CLAY, PBR_TONE, PBR_TONE_CONTRAST, type PbrOptions, type PbrScreenShadow } from './pbrMaterial';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -87,7 +88,9 @@ export interface PbrNodeInfo {
   readonly look: { readonly on: UniformNode<'float'>; readonly baseColor: UniformNode<'vec3'>; readonly roughness: UniformNode<'float'>; readonly metallic: UniformNode<'float'>; readonly surface: UniformNode<'float'> };
 }
 
-export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild = {}): MeshBasicNodeMaterial {
+export function createPbrNodeMaterial(input: PbrOptions, build: PbrNodeBuild = {}): MeshBasicNodeMaterial {
+  // 장면 광원 묶음(`lights`)을 낱낱의 빛 옵션으로 편다. 아래(공유 키·쌍둥이 재질 포함)는 편 옵션만 본다
+  const options = resolveSceneLights(input);
   const d = PBR_DEFAULTS;
   const opacity = options.opacity ?? d.opacity;
   const material = new MeshBasicNodeMaterial();
@@ -286,6 +289,14 @@ export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild =
       roughness.assign(clamp(roughness.add(dot(weights, sample).add(edgeAmount.mul(edge)).mul(strength)), 0.04, 1));
     }
 
+    // 편집기의 광원 보기: 받은 빛만 보이게 같은 회색 흙으로 바꾼다 (개발 서버에서만 셰이더에 넣는다)
+    if (import.meta.env.DEV) {
+      If(floatNode(PBR_CLAY).greaterThan(0.5), () => {
+        base.assign(vec3(0.6));
+        metallic.assign(float(0));
+        roughness.assign(float(0.85));
+      });
+    }
     const l = normalize(lightDir);
     const lightColor = vec3(lightColorU).toVar();
     if (options.lightMask) {

@@ -3,11 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr, type PbrMaterial } from './pbr';
 import { type ClockReading, SEGMENTS, type Segment, clockReading, digitSegments, sameReading } from '../clockFace';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wearFor } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -36,7 +32,7 @@ export const CLOCK = {
   /** 앞 책상에 번지는 붉은 빛의 세기 (더하기 섞기 불투명도) */
   spill: 0.32,
   /** 방 빛(환경 맵)을 더 받는 배율. 몸체가 노을 그늘에 묻히지 않게 한다 (`GAMEPAD.roomBoost`와 같은 값) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.clock,
 } as const;
 
 /** 앞면 기울기에 따른 앞 윗가장자리의 뒤로 물러난 거리 */
@@ -48,28 +44,17 @@ const DISPLAY = { width: CLOCK.width * 0.76, height: FACE_LENGTH * 0.56 };
 /** 숫자 창 그림 크기 (px) */
 const CANVAS = { width: 768, height: Math.round((768 * DISPLAY.height) / DISPLAY.width) };
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => CLOCK.roomBoost);
-
 function material(color: number, options: { surface?: number; roughness?: number; opacity?: number } = {}): PbrMaterial {
   const c = new Color(color);
   return pbr({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness ?? 0.5,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: options.surface,
     wear: wearFor(options.surface),
     metersPerUnit: 0.09,
     opacity: options.opacity ?? 1,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: CLOCK.roomBoost,
   });
 }
 

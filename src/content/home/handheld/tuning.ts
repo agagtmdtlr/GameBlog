@@ -101,6 +101,52 @@ export const HOME_TUNING = defineTuning(
         overscan: { type: 'number', default: 0.015, min: 0, max: 0.08, step: 0.005, label: '화면 확대', help: '흔들려도 가장자리가 비지 않게 키우는 몫 (0.015면 1.5%)', group: '화면' },
       },
     },
+    // 노을 창빛과 방 빛 (`graphics/duskRoom.ts`의 `DUSK.sunColor`, `materials.ts`의 `ENVIRONMENT`). 편집기의 광원 보기에서 고치려고 튜닝으로 뺐다
+    // (2026-12-17 사용자 요청: 광원만 보이고 조절하는 렌더 모드). 기본값은 그 전 상수 그대로다 (세기 2.1 × 색 = [2.1, 0.78, 0.3], 방 빛 0.25).
+    windowSun: {
+      label: '노을 창빛',
+      params: {
+        intensity: {
+          type: 'number',
+          default: 2.1,
+          min: 0,
+          max: 6,
+          step: 0.05,
+          label: '세기',
+          help: '창으로 드는 노을빛의 밝기 (색에 곱한다, 선형). 소품·커튼·창밖 지붕·빛줄기가 함께 따른다. 2.1이 처음 정한 노을이고 0이면 끈다. 방 반사 그림(환경 맵)은 처음 한 번 그린 그대로다',
+          group: '해',
+        },
+        direction: {
+          type: 'vec3',
+          default: [-0.871, -0.317, 0.375],
+          min: -1,
+          max: 1,
+          step: 0.005,
+          label: '해 쪽 방향',
+          help: '책상 판 좌표에서 해가 있는 쪽 (x 오른쪽, y 뒤, z 위, 길이는 상관없다). 기본은 왼쪽 앞에서 약 22° 낮게. 창빛 가림 그림·그림자·창밖 그림을 처음에 한 번 맞추므로 저장한 뒤 다시 불러와야 보인다',
+          group: '해',
+          apply: 'reload',
+        },
+        color: {
+          type: 'color',
+          default: [1, 0.78 / 2.1, 0.3 / 2.1],
+          space: 'linear',
+          label: '색',
+          help: '노을빛 색 (선형, 가장 밝은 성분을 1로). 기본은 붉은 주황',
+          group: '해',
+        },
+        room: {
+          type: 'number',
+          default: 0.25,
+          min: 0,
+          max: 1.5,
+          step: 0.01,
+          label: '방 빛',
+          help: '방 둘레에서 되비친 빛(환경 맵)의 세기. 그림자가 없어 그늘을 채운다. 0.25면 바탕만 은은하게 (2026-12-13 사용자 요청으로 0.8에서 줄였다)',
+          group: '방',
+        },
+      },
+    },
     // 모니터 화면 빛 (`graphics/screenLight.ts`). 노을 창빛(세기 약 2)과 함께 소품을 비추게 맞춘 세기 (2026-12-13 사용자 요청).
     // 2026-12-17 사용자 요청("crt모니터 화면 빛세기를 줄여줘")으로 320 → 200.
     screenLight: {
@@ -115,6 +161,26 @@ export const HOME_TUNING = defineTuning(
           label: '세기',
           help: '화면 그림의 평균색(선형)에 곱한다. 화면 정면 9cm가 받는 밝기이고 거리 제곱으로 준다. 200이면 보통 미리 보기에서 키보드 윗면이 노을 창빛의 3분의 1쯤을 받는다 (320이면 절반쯤)',
           group: '빛',
+        },
+        size: {
+          type: 'number',
+          default: 1.6,
+          min: 0.2,
+          max: 6,
+          step: 0.05,
+          label: '판 크기',
+          help: '빛을 내는 판의 크기 (월드, 화면 너비의 반쯤). 클수록 화면 바로 앞이 덜 타고 빛이 부드럽게 퍼진다. 천장 등도 함께 쓴다',
+          group: '빛',
+        },
+        deskGlow: {
+          type: 'number',
+          default: 0.25,
+          min: 0,
+          max: 1,
+          step: 0.01,
+          label: '책상 번짐',
+          help: '화면 앞 책상에 더해 그리는 옅은 빛 자국의 세기 (화면 평균색에 곱함). 2026-12-17 사용자 요청으로 화면 빛과 같은 비율로 0.4에서 0.25로 줄였다',
+          group: '번짐',
         },
       },
     },
@@ -343,3 +409,6 @@ export const HOME_TUNING = defineTuning(
 
 /** 페이지별 값 */
 export const TUNED = HOME_TUNING.values;
+
+/** 편집기의 광원 보기에서 넘겨 볼 페이지 (광원의 세기·색과 그것을 누르는 톤 매핑, docs/tools/editor.md "렌더 모드") */
+export const HOME_LIGHT_PAGES = ['windowSun', 'screenLight', 'ceilingLight', 'robotEyes', 'outside', 'toneMapping'] as const;

@@ -122,4 +122,15 @@ describe('그리는 방식 주소 (그래픽스·추상화)', () => {
     expect(readEditorState('?edit&view=graphics').view).toBe('graphics');
     expect(readEditorState('?edit&view=nope').view).toBeUndefined();
   });
+
+  it('렌더 모드는 실제 화면이 아닐 때만 주소에 적는다', () => {
+    const base = 'https://x.test/?content=home&edit';
+    const lit = writeEditorState(base, { open: true, shader: null, render: 'normals' });
+    expect(new URL(lit).searchParams.get('render')).toBe('normals');
+    expect(readEditorState(new URL(lit).search).render).toBe('normals');
+    expect(writeEditorState(lit, { open: true, shader: null })).toBe(base);
+    expect(writeEditorState(lit, { open: false, shader: null, render: 'normals' })).not.toContain('render=');
+    expect(readEditorState('?edit&render=lit').render).toBeUndefined();
+    expect(readEditorState('?edit&render=xray').render).toBeUndefined();
+  });
 });

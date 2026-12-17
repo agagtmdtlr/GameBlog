@@ -133,6 +133,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     if (panel?.mode === 'objects') state.mode = 'objects';
     if (panel?.object) state.object = panel.object;
     state.view = view;
+    if (panel && panel.render !== 'lit') state.render = panel.render;
     history.replaceState(history.state, '', writeEditorState(location.href, state));
   };
 
@@ -140,7 +141,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     document.documentElement.style.setProperty('--te-width', `${width}px`);
   };
 
-  const open = async (wantedPage: string | null, initial: Pick<EditorUrlState, 'mode' | 'object'> = {}) => {
+  const open = async (wantedPage: string | null, initial: Pick<EditorUrlState, 'mode' | 'object' | 'render'> = {}) => {
     if (panel || opening) return;
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
@@ -170,6 +171,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     // 오브젝트 모드: 콘텐츠가 올린 편집 장면 (메인 페이지는 보기를 바꾸면 내려가고 다시 올라온다)
     panel.attachScene(contentId ? (findEditScene(contentId) ?? null) : null, initial.object ?? null);
     if (initial.mode === 'objects') panel.setMode('objects');
+    if (initial.render) panel.setRenderMode(initial.render);
     stopScenes = onEditScenesChanged(() => {
       if (panel && contentId) panel.attachScene(findEditScene(contentId) ?? null);
     });
@@ -295,7 +297,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
 
   const state = readEditorState(location.search);
   if (state.view && options.abstract) view = state.view;
-  if (state.open) void open(state.shader, { mode: state.mode, object: state.object });
+  if (state.open) void open(state.shader, { mode: state.mode, object: state.object, render: state.render });
 }
 
 /** 콘텐츠 위쪽의 설정 버튼(⚙). 누르면 편집기를 열고 닫는다. */

@@ -18,10 +18,7 @@ import { type Speckle } from '../deskPaint';
 import { LAMINATE_SIZES, laminateJob, runPaintJob, speckleJob, type PaintJob } from '../paintJobs';
 import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS } from './materials';
 import { wearFor, type WearKind } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -155,6 +152,17 @@ export interface FinishOptions {
   readonly emissive?: readonly [number, number, number] | Vector3;
 }
 
+/** 노을 창빛에 배율을 곱한 값. 튜닝(`windowSun`)이 `DUSK.sunColor`를 고치면 그리기마다 따라간다 */
+function boostedSun(boost: number): { readonly value: readonly number[] } {
+  const out = [0, 0, 0];
+  return {
+    get value() {
+      for (let i = 0; i < 3; i++) out[i] = DUSK.sunColor[i] * boost;
+      return out;
+    },
+  };
+}
+
 export function finish(o: FinishOptions): Material {
   return pbr({
     baseColor: o.color === undefined ? [1, 1, 1] : linear(o.color),
@@ -163,10 +171,8 @@ export function finish(o: FinishOptions): Material {
     emissive: o.emissive instanceof Vector3 ? o.emissive : o.emissive ? [...o.emissive] : undefined,
     surface: o.surface ?? -1,
     wear: wearFor(o.surface, o.wear),
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor.map((v) => v * o.boost) as [number, number, number],
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
+    lightColor: boostedSun(o.boost),
     metersPerUnit: DESK.metersPerUnit,
     map: o.map ?? null,
     mapBump: o.bump ?? 0,
@@ -174,12 +180,7 @@ export function finish(o: FinishOptions): Material {
     normalScale: o.normalScale,
     sheen: o.sheen ? [o.sheen, o.sheen, o.sheen] : undefined,
     sheenRoughness: o.sheenRoughness,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: o.fill ? { get value() { return ENVIRONMENT.intensity.value * o.fill!; } } : ENVIRONMENT.intensity,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: o.fill || undefined,
     opacity: o.opacity,
     side: o.side,
     alphaTest: o.alphaTest,

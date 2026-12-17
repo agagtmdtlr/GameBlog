@@ -3,6 +3,8 @@
  * DOM에 의존하지 않아 테스트할 수 있다.
  */
 
+import { isRenderMode, type RenderMode } from '../lib/editable';
+
 export interface EditorUrlState {
   open: boolean;
   shader: string | null;
@@ -12,6 +14,8 @@ export interface EditorUrlState {
   object?: string;
   /** 그리는 방식 (`&view=graphics|abstract`, docs/tools/abstractView.md). 없으면 마지막에 쓴 것 */
   view?: 'graphics' | 'abstract';
+  /** 렌더 모드 (`&render=lighting|wireframe|normals`, docs/tools/editor.md "렌더 모드"). 없으면 실제 화면 */
+  render?: Exclude<RenderMode, 'lit'>;
 }
 
 /** 주소의 검색 문자열에서 편집기 상태를 읽는다. `&edit`는 값이 없어도 켜짐이다. */
@@ -24,6 +28,8 @@ export function readEditorState(search: string): EditorUrlState {
   if (object) state.object = object;
   const view = params.get('view');
   if (view === 'graphics' || view === 'abstract') state.view = view;
+  const render = params.get('render');
+  if (isRenderMode(render) && render !== 'lit') state.render = render;
   return state;
 }
 
@@ -42,6 +48,8 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
   // 실제 화면(`graphics`)이 기본이라 추상화일 때만 적는다
   if (state.open && state.view === 'abstract') params.set('view', 'abstract');
   else params.delete('view');
+  if (state.open && state.render) params.set('render', state.render);
+  else params.delete('render');
   // `edit=`보다 `edit`가 읽기 좋다.
   url.search = params.toString().replace(/(^|&)edit=(&|$)/, '$1edit$2');
   return url.toString();

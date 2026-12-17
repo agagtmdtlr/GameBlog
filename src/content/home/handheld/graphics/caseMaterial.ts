@@ -1,20 +1,13 @@
 import type { CanvasTexture } from 'three';
 import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
+import { HOME_LIGHTS } from './materials';
 import { MONITOR } from './deskMonitor';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
 import { wearFor, type WearKind } from './wear';
 
 /**
  * 모니터 케이스와 한 벌인 회백색 플라스틱 소품(스피커, 컴퓨터 본체)의 공용 PBR 재질.
  * 방 빛은 모니터와 같은 배율(`MONITOR.roomBoost`)로 받아 남색 그늘에서도 케이스끼리 같은 밝기로 보인다.
  */
-
-/** 공유 방 빛 세기에 모니터와 같은 배율을 곱한 값 */
-const roomLight = boostedRoomLight(() => MONITOR.roomBoost);
 
 export interface CaseMaterialOptions {
   /** 선형 바탕색. 없으면 `srgb` */
@@ -35,21 +28,13 @@ export function caseMaterial(options: CaseMaterialOptions): PbrMaterial {
     baseColor: options.color ? [...options.color] : options.srgb !== undefined ? srgbToLinear(options.srgb) : [0.5, 0.5, 0.5],
     emissive: options.emissive ? [...options.emissive] : [0, 0, 0],
     roughness: options.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: options.surface,
     wear: wearFor(options.surface, options.wear),
     metersPerUnit: 0.09,
     map: options.map ?? null,
     mapBump: options.bump ?? 0,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: MONITOR.roomBoost,
   });
 }
 

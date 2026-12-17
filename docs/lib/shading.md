@@ -20,6 +20,7 @@
 |---|---|
 | `index.ts` | 공개 창구: 옵션 타입·기본값(`PBR_DEFAULTS`, `TOON_DEFAULTS`), 톤 매핑 `PBR_TONE`·`PBR_TONE_CONTRAST`, 표면 무늬 번호, 재질 프리셋 |
 | `node.ts`, `node/` | TSL판: `color`, `toon`, `pbr`(`pbrDirect`, 반구·환경 둘레 빛), `surface`(`surfacePattern`, `surfaceBump`), `uniforms`, `environment` (아래 "TSL 구현"), 조립 모듈 `hash`·`noise`·`fogFrame`·`math` ([shading/modules.md](shading/modules.md)) |
+| `sceneLights.ts` | 장면 광원 묶음 `SceneLights`와 펴기 ([sceneLights.md](sceneLights.md)) |
 | `uniforms.ts` | 옵션 값 타입 `Vec3Input`, `Vec2Input`, `FloatInput`, `SharedUniform` |
 | `surfaceKinds.ts`, `materialPresets.ts` | 표면 무늬 번호 `SURFACE_KINDS`, 재질 프리셋. three.js 없이 읽는다 (튜닝 스키마·편집기) |
 | `environment.ts` | 환경 맵 타입 `EnvironmentMap`, `RoomEnvironmentOptions` (만드는 함수는 `node/environment.ts`) |
@@ -35,7 +36,7 @@
 
 | 스타일 | 모습 | 색공간 | 옵션 (기본값) |
 |---|---|---|---|
-| `toon` | N·L 세 단계 음영, 빛 쪽 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir`(필수), `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
+| `toon` | N·L 세 단계 음영, 빛 쪽 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir` 또는 `lights`, `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
 | `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수), `recede`(선택: 스킨 메시처럼 굴곡진 물체에서 껍데기가 접혀 비치는 것을 막는다) |
 | `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬), 직사광 하나 + 반구 앰비언트 또는 환경 맵 | 선형 입력, ACES·sRGB 출력 | 아래 표 |
 
@@ -46,7 +47,7 @@
 
 | 묶음 | 옵션 (기본값) | 하는 일 |
 |---|---|---|
-| 기본 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5, 0.04 아래는 0.04), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side` | 직사광과 반구 앰비언트 |
+| 기본 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5, 0.04 아래는 0.04), `emissive`(0), `lightDir` 또는 장면 묶음 `lights`([sceneLights.md](sceneLights.md)), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side` | 직사광과 반구 앰비언트 |
 | 표면 무늬 | `surface`(-1 없음), `metersPerUnit`(1) | 무늬 번호를 주면 무늬가 밝기·요철·거칠기·금속성을 정하고 바탕색이 곱해진다. 무늬 자리는 물체 좌표 × 모델 배율 × `metersPerUnit`(미터) |
 | 반투명 | `opacity`(1) | 1보다 작으면 미리 곱한 알파로 그린다. 몸체 색만 알파를 곱하고 반사는 그대로 더해, 비스듬히 볼수록 불투명하다. 투명한 판은 바탕색을 어둡게 두어야 뿌옇지 않다 |
 | 환경 맵 | `envMap`(공유 uniform 가능), `envIntensity`(0), `envMaxLod`(8) | `envIntensity` > 0이면 반구 앰비언트 대신 큐브 맵을 읽는다. 반사는 반사 방향을 `sqrt(거칠기) × envMaxLod` 밉에서, 퍼지는 빛은 법선 방향을 `envMaxLod - 2` 밉에서 |
@@ -59,7 +60,7 @@
 | 해진 느낌 | `wear: { map, weights, edge?, tile?, uvScale?, strength? }` | 긁힘·손자국·올·닳음 그림과 모서리 닳음을 채널 무게로 거칠기에 더한다. 아래 "해진 느낌" |
 | 천 | `sheen`(0), `sheenRoughness`(0.5), `translucency`(0) | `sheen`은 보풀 광택(Charlie 분포, Neubelt 가림): 면·벨벳처럼 윤곽 쪽이 부옇게 밝다. 직사광·화면 빛에 더하고, 둘레 빛에는 어림값(정면 0.15 ~ 윤곽 0.75 몫)을 더한다. `translucency`는 얇은 천·종이의 비침: 뒤에서 든 직사광이 바탕색 × 이 값 × −N·L(요철 없는 면 법선)만큼 앞으로 배어 나온다. 빛 가림 그림·그림자를 그대로 받으므로 양면 판에 뒤쪽 빛 그림을 주면 뒤가 창인 자리만 밝다. 0이면 계산하지 않는다 |
 
-**톤 매핑:** 옵션이 아니라 모든 PBR 재질이 함께 읽는 공유 uniform `PBR_TONE`(x 종류 `TONE_MAPPINGS`: 0 ACES 근사식, 1 AgX, 2 없음 / y AgX 노출 / z AgX 채도)이다. 기본은 ACES라 다른 콘텐츠는 그대로이고, 메인 페이지는 튜닝 `toneMapping`으로 AgX를, Sponza는 없음(HDR 그대로 내고 스크린 패스 `hdrCamera`가 톤 매핑)을 고른다 (`agxFilm`은 three.js `AgXToneMapping`과 같은 식에 채도 배율과 대비를 더했다). 대비는 공유 uniform `PBR_TONE_CONTRAST`(기본 1)로, 시그모이드 다음 화면값을 기준점 `AGX_CONTRAST_PIVOT`(0.6)에 대해 거듭제곱해 어두운 쪽만 가라앉힌다.
+**톤 매핑:** 옵션이 아니라 모든 PBR 재질이 함께 읽는 공유 uniform `PBR_TONE`(x 종류 `TONE_MAPPINGS`: 0 ACES 근사식, 1 AgX, 2 없음 / y AgX 노출 / z AgX 채도)이다. 기본은 ACES라 다른 콘텐츠는 그대로이고, 메인 페이지는 튜닝 `toneMapping`으로 AgX를, Sponza는 없음(스크린 패스 `hdrCamera`가 톤 매핑)을 고른다 (`agxFilm`은 three.js `AgXToneMapping` 식에 채도·대비를 더했다). 대비는 공유 uniform `PBR_TONE_CONTRAST`(기본 1)로, 시그모이드 값을 `AGX_CONTRAST_PIVOT`(0.6) 둘레로 거듭제곱해 어두운 쪽만 누른다.
 
 배열 uniform 길이는 재질 `defines`의 `PBR_OCCLUSION_VIEWS`로 넣는다. 받은 배열 길이가 16이면 그 배열을 참조하고, 아니면 채운 새 배열을 쓴다.
 

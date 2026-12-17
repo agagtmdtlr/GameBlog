@@ -1,12 +1,8 @@
 import { CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { SUN_SHADOW } from './sunShadow';
 import { wearFor } from './wear';
 import { paintDeskMatArt } from './deskMatArt';
 import { canvasTexture } from './canvasTexture';
@@ -31,7 +27,7 @@ export const DESK_MAT = {
   /** 천의 거칠기 */
   roughness: 0.85,
   /** 빛줄기 밖에서 묻히지 않게 방 빛에 곱하는 몫 (키보드의 `roomBoost`와 같은 꾀) */
-  roomBoost: 1.7,
+  roomBoost: ROOM_BOOST.mat,
   /** 인쇄면 바탕색 배수: 방 빛만으로는 그림이 검게 묻혀, 그림 밝기를 이만큼 곱한다 (노을 그림의 평균 밝기는 전 사진과 거의 같게 맞췄다) */
   printGain: 6,
   /** 옆면 고무 색, 박음질 색 (sRGB) */
@@ -79,28 +75,17 @@ export interface DeskMat {
   readonly slots: DeskSlots;
 }
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => DESK_MAT.roomBoost);
-
 function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number }): PbrMaterial {
   const c = new Color(options.color ?? 0xffffff).multiplyScalar(options.gain ?? 1);
   return pbrSlotted({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: options.surface,
     wear: wearFor(options.surface),
     metersPerUnit: 0.09,
     map: options.map,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: DESK_MAT.roomBoost,
   });
 }
 

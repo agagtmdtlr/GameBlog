@@ -3,7 +3,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { MAIN_CAMERA, type MainCamera } from '../cameraLayout';
 import type { HandheldControl } from './handheldModel';
 import type { MonitorSource } from './deskMonitor';
-import { ENVIRONMENT, ENVIRONMENT_INTENSITY } from './materials';
+import { ENVIRONMENT } from './materials';
 import { createDeskScene } from './deskScene';
 import { deskGroup } from './deskObjects';
 import { FIRST_TIER_KINDS, progressiveRequested } from '../progressive';
@@ -11,23 +11,24 @@ import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials
 import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
 import { createDustMotes } from './dustMotes';
-import { ROOM, renderWindowMask, windowMaskPending } from './windowLight';
+import { ROOM, WINDOW, renderWindowMask, windowMaskPending } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { disposeScreenShadows, drawScreenShadows, placeScreenShadow, setScreenShadowCount } from './screenShadow';
 import { CEILING_LIGHT_AREA } from './ceilingLight';
 import { createTitleCardImage } from './titleCardImage';
 import { createLofiLoop } from './lofiLoop';
 import { screenToSlide, slideToScreen } from './deskMouse';
-import { HOME_TUNING, TUNED } from '../tuning';
+import { HOME_LIGHT_PAGES, HOME_TUNING, TUNED } from '../tuning';
 import { scaledSize } from '../../../../lib/shading/post';
 import { FOLLOW_SPRING, type Spring, followTarget, idleShake, stepSpring } from '../cameraShake';
-import { defineEditScene, isContentCovered, onEditScenesChanged, type CameraPose } from '../../../../lib/editable';
+import { defineEditScene, isContentCovered, onEditScenesChanged, RENDER_MODES, type CameraPose, type RenderMode } from '../../../../lib/editable';
+import type { DebugLight, DebugView } from '../../../../lib/editable/graphics/debugView';
 import { StaticBatcher, batchRequested } from '../../../../lib/shading/batching/staticBatcher';
 import { loadTrace, profiler } from '../../../../lib/profiler';
 import { createTitleMask } from './titleMask';
 import { homeNodeShaders, pbrNodeModule } from './pbr';
 import { RayPicker } from '../../../../lib/editable/graphics/rayPicker';
-import { REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
+import { DUSK, sunColorOf, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
 import { createSwivel, dragSwivel, stepSwivel } from '../chairSwivel';
 import { watchToneMapping } from './toneMapping';
@@ -229,7 +230,12 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   disposeRoom(room);
   ENVIRONMENT.map.value = environment.texture;
   ENVIRONMENT.maxLod.value = environment.maxLod;
-  ENVIRONMENT.intensity.value = ENVIRONMENT_INTENSITY;
+  // 노을 창빛·방 빛 (튜닝 `windowSun`): 소품·커튼·창밖·빛줄기가 함께 참조하는 `DUSK.sunColor`를 제자리에서 고친다
+  const applyWindowSun = () => {
+    sunColorOf(TUNED.windowSun, DUSK.sunColor);
+    ENVIRONMENT.intensity.value = TUNED.windowSun.room;
+  };
+  applyWindowSun();
 
   // 움직일 것이 있을 때만 그린다. `active`면 다음 `draw`에 한 장 그리고, 그때 아직 움직이면 다음 프레임도 그린다.
   let active = false;
@@ -316,8 +322,45 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       drawScreenShadows(renderer, scene);
     });
     // 장면·제목 가림·후처리는 `screenPasses.ts`가 구간을 나눠 잰다 (scene·mask·post).
-    screenPasses.render(renderer, scene, camera, 1);
+    // 편집기의 렌더 모드(개발 서버에서만)면 후처리 없이 확인용 그림을 그린다. 묶음 대신 원래 메시로 그린다 (재질을 메시마다 바꾸므로)
+    const debug = import.meta.env.DEV && renderMode !== 'lit' ? debugView : null;
+    if (debug) {
+      const mode = renderMode as Exclude<RenderMode, 'lit'>;
+      batcher.withSources(() => debug.render(renderer, scene, camera, mode, mode === 'lighting' ? debugLights() : []));
+    } else screenPasses.render(renderer, scene, camera, 1);
     active = moving && !paused;
+  };
+  /** 편집기의 렌더 모드 (docs/tools/editor.md "렌더 모드", 개발 서버에서만). 그리는 모듈은 처음 켤 때 내려받는다 */
+  let renderMode: RenderMode = 'lit';
+  let debugView: DebugView | null = null;
+  const sunMarker = new Vector3();
+  /** 광원 보기의 광원 표시: 모니터 화면 빛·천장 등(앞쪽으로 퍼지는 면 광원)과, 창 가운데에서 방으로 드는 노을 창빛 (월드) */
+  const debugLights = (): DebugLight[] => {
+    const lights: DebugLight[] = [];
+    for (let i = 0; i < SCREEN_LIGHTS.count.value; i++) {
+      const { x, y, z } = SCREEN_LIGHTS.colors[i];
+      lights.push({ position: SCREEN_LIGHTS.positions[i].toArray(), direction: SCREEN_LIGHTS.normals[i].toArray(), color: [x, y, z], radius: 0.4, length: 4 });
+    }
+    const [y0, y1] = WINDOW.y;
+    const [z0, z1] = WINDOW.z;
+    table.localToWorld(sunMarker.set(WINDOW.wallX, (y0 + y1) / 2, (z0 + z1) / 2 + floorZ));
+    // 해 쪽 방향(`sunDirection`)의 반대가 빛이 나가는 쪽이다. 공은 커튼에 가리지 않게 창에서 조금 방 안으로 들인다
+    const [dx, dy, dz] = DUSK.sunDirection.toArray();
+    sunMarker.addScaledVector(DUSK.sunDirection, -2);
+    lights.push({ position: sunMarker.toArray(), direction: [-dx, -dy, -dz], color: [DUSK.sunColor[0], DUSK.sunColor[1], DUSK.sunColor[2]], radius: 0.8, length: 14 });
+    return lights;
+  };
+  const setRenderMode = (mode: RenderMode) => {
+    if (mode === renderMode) return;
+    renderMode = mode;
+    // 배포 빌드에서는 이 분기가 사라져 그리는 모듈이 번들에 들지 않는다
+    if (import.meta.env.DEV && mode !== 'lit' && !debugView) {
+      void import('../../../../lib/editable/graphics/debugView').then(({ createDebugView }) => {
+        debugView ??= createDebugView();
+        invalidate();
+      });
+    }
+    invalidate();
   };
   const invalidate = () => {
     if (active || paused || hidden()) return;
@@ -513,6 +556,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
           // 책상 장면은 판째 눕혀 있다(`POSE.tiltX`): 월드 +Y가 아니라 책상 면 법선을 위로 삼아야 둘러볼 때 책상이 기울어 보이지 않는다
           up: () => deskNormal.toArray(),
         },
+        // 렌더 모드 (개발 서버에서만): 광원 보기는 광원 세기·색 페이지만 넘긴다
+        renderModes: import.meta.env.DEV ? { supported: RENDER_MODES, lightPages: HOME_LIGHT_PAGES, set: setRenderMode } : undefined,
       });
   const stopCovering = onEditScenesChanged(() => invalidate());
   // 편집기에서 값을 바꾸면 다시 그린다 (먼지가 멈춰 있으면 움직일 것이 없어 그리지 않으므로).
@@ -524,6 +569,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     if (change.page === 'handheldCamera' && !editorPose) setZoom(restZoom());
     // 카메라 값이 바뀌면 다시 놓는다 (햇빛 그림자 범위·먼지 크기도 함께). 모니터를 옮겨도 카메라는 그대로다 (초점만 `follow`가 고친다).
     if (change.page === 'camera' || (change.page === 'post' && change.key === 'renderScale')) resize();
+    if (change.page === 'windowSun') applyWindowSun();
     if (change.page === 'materials') {
       const slot = slots[change.key as DeskSlotKey] ?? earphones.slots[change.key as DeskSlotKey];
       if (slot) applyDeskSlot(slot, change.key as DeskSlotKey);
@@ -1085,6 +1131,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
         }
       });
       screenPasses.dispose();
+      debugView?.dispose();
       disposeSunShadow();
       disposeScreenShadows();
       environment.dispose();

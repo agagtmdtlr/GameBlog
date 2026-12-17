@@ -9,6 +9,8 @@ import {
   readPlacement,
   findEditScene,
   isContentCovered,
+  isRenderMode,
+  renderModePages,
   placementFrameIn,
   placementSpace,
   spaceHit,
@@ -367,5 +369,21 @@ describe('끌기 시작 자리 읽기', () => {
     expect(readPlacement([1, 2, 3])).toBeNull();
     expect(readPlacement('x')).toBeNull();
     expect(readPlacement([1, 2, 3, '4'])).toBeNull();
+  });
+});
+
+describe('렌더 모드', () => {
+  it('광원 보기면 광원 페이지만 원래 차례로 넘긴다', () => {
+    const ids = ['camera', 'screenLight', 'post', 'sunLight'];
+    expect(renderModePages(ids, 'lighting', ['sunLight', 'screenLight'])).toEqual(['screenLight', 'sunLight']);
+    expect(renderModePages(ids, 'normals', ['sunLight'])).toEqual(ids);
+    expect(renderModePages(ids, 'lighting', undefined)).toEqual(ids);
+    expect(renderModePages(ids, 'lighting', ['nope'])).toEqual(ids);
+  });
+
+  it('모르는 이름은 렌더 모드가 아니다', () => {
+    expect(isRenderMode('wireframe')).toBe(true);
+    expect(isRenderMode('xray')).toBe(false);
+    expect(isRenderMode(null)).toBe(false);
   });
 });

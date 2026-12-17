@@ -2,7 +2,7 @@ import { type BufferGeometry, BoxGeometry, CatmullRomCurve3, CylinderGeometry, E
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
-import { boostedRoomLight } from './materials';
+import { ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { paletteAtlas, paletteMaterial, type PaletteMaps } from './paletteAtlas';
 
@@ -44,7 +44,7 @@ export const GAMEPAD = {
   /** 플러그: 손잡이 길이·너비·높이, 쇠 끝 길이·너비·높이 */
   plug: { grip: [0.24, 0.17, 0.09] as const, shell: [0.08, 0.13, 0.05] as const },
   /** 방 빛(환경 맵)을 더 받는 배율 (필기도구·멀티탭과 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.gamepad,
 } as const;
 
 /** 팔레트 칸: sRGB 색, 거칠기, 금속성. 3 × 3 칸, 왼쪽 위부터 채운다 (가장 가까운 픽셀로 읽어 칸끼리 섞이지 않는다) */
@@ -248,9 +248,6 @@ export function gamepadGeometry(): BufferGeometry {
 
 // ---- 재질 ----
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => GAMEPAD.roomBoost);
-
 let palette: PaletteMaps | null = null;
 
 /**
@@ -259,7 +256,7 @@ let palette: PaletteMaps | null = null;
  */
 function gamepadMaterial(): PbrMaterial {
   palette ??= ATLAS.maps();
-  return paletteMaterial(palette, wear('plasticMatte'), roomLight);
+  return paletteMaterial(palette, wear('plasticMatte'), GAMEPAD.roomBoost);
 }
 
 export interface DeskGamepad {

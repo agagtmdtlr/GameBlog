@@ -1,6 +1,7 @@
 import { Vector3, type Material, type Matrix4, type Side, type Texture } from 'three';
 import { type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
 import type { PbrLook } from '../../materialPresets';
+import type { RoomBoost, SceneLights } from '../../sceneLights';
 
 /** 공용 PBR 재질인지 (`createPbrNodeMaterial`이 만든 재질) */
 export function isPbrMaterial(material: Material): boolean {
@@ -46,6 +47,13 @@ export const PBR_TONE: SharedUniform<Vector3> = { value: new Vector3(0, 1, 1) };
 /** 모든 PBR 재질이 함께 읽는 AgX 대비 (`agxFilm`의 `contrast`). 1이면 그대로다 (2026-12-17, 메인 페이지는 튜닝 `toneMapping.contrast`) */
 export const PBR_TONE_CONTRAST: SharedUniform<number> = { value: 1 };
 
+/**
+ * 편집기의 광원 보기 (개발 서버에서만, docs/tools/editor.md "렌더 모드"): 1이면 모든 PBR 재질이 바탕색·무늬·금속성을 버리고
+ * 같은 회색 흙(바탕 0.6, 거칠기 0.85, 금속 0)으로 받은 빛만 보인다. 스스로 내는 빛(`emissive`)은 그대로다.
+ * 배포 빌드에는 이 분기가 셰이더에 들어가지 않는다 (`import.meta.env.DEV`).
+ */
+export const PBR_CLAY: SharedUniform<number> = { value: 0 };
+
 /** `PBR_TONE.value.x`에 넣는 톤 매핑 번호 */
 export const TONE_MAPPINGS = { aces: 0, agx: 1, none: 2 } as const;
 
@@ -67,8 +75,15 @@ export interface PbrOptions {
   roughness?: FloatInput;
   /** 스스로 내는 빛 (선형 RGB) */
   emissive?: Vec3Input;
-  /** 표면에서 빛 쪽을 가리키는 방향 (월드 공간, 길이는 상관없다) */
-  lightDir: Vec3Input;
+  /**
+   * 장면 광원 묶음 (`SceneLights`, docs/lib/sceneLights.md). 주면 빛 옵션(아래 `lightDir`부터 방 빛·그림자·가림 그림·화면 빛까지)을
+   * 묶음에서 채운다. 따로 준 빛 옵션이 묶음보다 이긴다.
+   */
+  lights?: SceneLights;
+  /** 묶음의 방 빛 세기에 곱하는 이 재질의 배율 (그늘에 묻히는 소품을 띄운다). `lights`의 방 빛이 있을 때만 쓴다. 기본 1 */
+  roomBoost?: RoomBoost;
+  /** 표면에서 빛 쪽을 가리키는 방향 (월드 공간, 길이는 상관없다). `lights`가 없으면 꼭 준다 */
+  lightDir?: Vec3Input;
   /** 직사광 색과 세기 (선형 RGB) */
   lightColor?: Vec3Input;
   /** 위를 보는 면이 받는 앰비언트 (선형 RGB) */

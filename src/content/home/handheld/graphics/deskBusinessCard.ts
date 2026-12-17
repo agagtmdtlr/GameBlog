@@ -1,11 +1,7 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -30,7 +26,7 @@ export const BUSINESS_CARD = {
   /** 앞 턱: 받침 위 앞쪽의 낮은 막대 (깊이, 높이, 앞면 y) */
   lip: { depth: 0.06, height: 0.05, front: -0.13 },
   /** 방 빛(환경 맵)을 더 받는 배율 (카세트테이프·필기도구와 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.businessCard,
   roughness: 0.62,
 } as const;
 
@@ -320,8 +316,6 @@ export function businessCardFootprint(): { x: number; y: number }[] {
 
 // ---- 재질 ----
 
-const roomLight = boostedRoomLight(() => BUSINESS_CARD.roomBoost);
-
 function atlasTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS.width;
@@ -337,19 +331,11 @@ function businessCardMaterial(): PbrMaterial {
     baseColor: [1, 1, 1],
     roughness: BUSINESS_CARD.roughness,
     metallic: 0,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     metersPerUnit: 0.09,
     map: atlasTexture(),
     wear: wear('paper'),
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: BUSINESS_CARD.roomBoost,
   });
 }
 
