@@ -464,6 +464,8 @@ export function createDeskWindow(light: { boost: number; fill: number }): DeskWi
   const sash = new Group();
   sash.name = 'window-sash';
   const sashPane = new Mesh(shapes.sashGlass, pane);
+  // 편집기의 노멀 보기는 면을 불투명하게 칠한다: 창밖이 보이게 유리만 뺀다 (`debugPlan.ts`)
+  for (const mesh of [meshes[2], sashPane]) mesh.userData.debugClear = true;
   sashPane.renderOrder = 1;
   sash.add(new Mesh(shapes.sashPaint, paint), sashPane);
   for (const mesh of [...meshes, ...sash.children]) mesh.castShadow = false;

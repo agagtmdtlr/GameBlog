@@ -27,7 +27,7 @@ export { debugLightColor, planDebugDraw, type DebugDraw } from './debugPlan';
  *
  * - `lighting`: 공용 PBR 재질이 회색 흙이 된다 (`PBR_CLAY`). 빛·그림자·스스로 내는 빛은 그대로라 받은 음영만 보인다.
  *   PBR이 아닌 재질(빛나는 화면·하늘 같은 조명을 받지 않는 것)은 그대로 두고, 광원 표시(`DebugLight`)를 더한다
- * - `wireframe`·`normals`: 메시마다 선 재질·법선 색 재질로 바꾼다. 점(먼지)·더하는 빛판·추상화에서 숨는 것(`userData.layoutHidden`)은 숨긴다
+ * - `wireframe`·`normals`: 메시마다 선 재질·법선 색 재질로 바꾼다. 점(먼지)·더하는 빛판·추상화에서 숨는 것(`userData.layoutHidden`, `debugDrawn`이면 그린다)은 숨긴다
  *
  * 정점을 셰이더에서 옮기는 재질(`positionNode`)은 그 노드를 새 재질에 넘겨 같은 모양으로 그린다. 정점 단계를 통째로 쓰는 재질(`vertexNode`)은 숨긴다.
  */
