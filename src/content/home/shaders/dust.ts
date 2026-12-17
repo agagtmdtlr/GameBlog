@@ -1,7 +1,8 @@
-import { InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, type Matrix4, type Texture } from 'three';
+import { InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, type Matrix4, type Texture, type Vector3 } from 'three';
 import {
   abs,
   attribute,
+  Break,
   cameraProjectionMatrix,
   cameraViewMatrix,
   clamp,
@@ -12,11 +13,13 @@ import {
   float,
   Fn,
   If,
+  Loop,
   max,
   min,
   mix,
   mod,
   modelWorldMatrix,
+  normalize,
   positionGeometry,
   pow,
   screenSize,
@@ -25,13 +28,14 @@ import {
   step,
   texture,
   uniform,
+  uniformArray,
   varyingProperty,
   vec3,
   vec4,
 } from 'three/tsl';
 import { AdditiveBlending, MeshBasicNodeMaterial, type Node } from 'three/webgpu';
-import { emitSrgb, floatNode, vec2Node, vec3Node } from '../../../lib/shading/node';
-import type { FloatInput, Vec2Input, Vec3Input } from '../../../lib/shading';
+import { emitSrgb, floatNode, linearToSrgb, vec2Node, vec3Node } from '../../../lib/shading/node';
+import type { FloatInput, PbrScreenLights, Vec2Input, Vec3Input } from '../../../lib/shading';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -55,6 +59,8 @@ export interface DustInputs {
   readonly uLitIntensity: FloatInput;
   readonly uShadeIntensity: FloatInput;
   readonly uMinStrength: FloatInput;
+  /** 화면 빛을 받은 먼지의 밝기 배수 */
+  readonly uScreenGain: FloatInput;
 }
 
 /**
@@ -77,8 +83,10 @@ export function createDustQuadGeometry(ratio: Float32Array, sizes: Float32Array,
  * 공중 먼지 (`dustMotes.ts`의 GLSL판 TSL 번역, 단계 8b). 움직임·빛줄기 판정은 같고, 알갱이는 점 대신 화면 크기 `pixels`로 키운 네모다.
  * 가산 혼합이 선형 프레임 버퍼에서 일어나 GLSL판(sRGB 값 그대로 더함)과 겹친 자리가 조금 다르게 밝다.
  * `uLightMask`는 창 빛줄기 그림이다 (WebGPU 길에서는 `windowMask.ts`가 그린다).
+ * `panels`는 먼지를 비추는 판 광원(모니터 화면)이다. 판 앞쪽 먼지가 그 색으로 반짝이고, 감쇠는 공용 PBR의 화면 빛과 같다.
+ * 알갱이가 작아 꼭짓점에서 한 번만 잰다. 그림자는 받지 않는다.
  */
-export function createDustNodeMaterial(u: DustInputs): MeshBasicNodeMaterial {
+export function createDustNodeMaterial(u: DustInputs, panels: PbrScreenLights): MeshBasicNodeMaterial {
   const time = floatNode(u.uTime);
   const scale = floatNode(u.uScale);
   const minPixels = floatNode(u.uMinPixels);
@@ -95,6 +103,12 @@ export function createDustNodeMaterial(u: DustInputs): MeshBasicNodeMaterial {
   const minStrength = floatNode(u.uMinStrength);
   const maskMatrix = uniform(u.uLightMaskMatrix.value);
   const mask = texture(u.uLightMask.value);
+  const screenGain = floatNode(u.uScreenGain);
+  const panelCount = floatNode(panels.count);
+  const panelSize = floatNode(panels.size);
+  const panelPos = uniformArray(panels.positions as Vector3[], 'vec3');
+  const panelNormal = uniformArray(panels.normals as Vector3[], 'vec3');
+  const panelColor = uniformArray(panels.colors as Vector3[], 'vec3');
 
   const aRatio = attribute('aRatio', 'vec3') as V3;
   const aSize = attribute('aSize', 'float') as F;
@@ -103,12 +117,14 @@ export function createDustNodeMaterial(u: DustInputs): MeshBasicNodeMaterial {
   const vFade = varyingProperty('float', 'vDustFade');
   const vTwinkle = varyingProperty('float', 'vDustTwinkle');
   const vQuad = varyingProperty('vec2', 'vDustQuad');
+  const vScreen = varyingProperty('vec3', 'vDustScreen');
 
   const material = new MeshBasicNodeMaterial();
   material.blending = AdditiveBlending;
   material.transparent = true;
-  // 피사계 심도가 깊이로 흐림을 정하므로 깊이를 쓴다 (GLSL판과 같다)
-  material.depthWrite = true;
+  // 깊이를 쓰면 SSAO가 알갱이 둘레를 어둡게 칠해 검은 점이 박힌다 (2026-12-17). 피사계 심도를 체인에 다시 넣으면
+  // 먼지가 뒤 배경의 깊이로 흐려지지만, 초점 깊이 구간의 먼지만 그려(`uFocusFade`) 크게 번지지 않는다.
+  material.depthWrite = false;
 
   material.vertexNode = Fn(() => {
     const t = time;
@@ -126,6 +142,21 @@ export function createDustNodeMaterial(u: DustInputs): MeshBasicNodeMaterial {
     const fade = clamp(min(min(edge.x, edge.y), edge.z), 0, 1).toVar();
     const world = modelWorldMatrix.mul(vec4(boxMin.add(inBox), 1));
     vWorld.assign(world.xyz);
+    // 판 광원이 이 자리에 주는 빛: 판 앞쪽 몫(cos) × 1 / (거리² + 크기²)
+    const screenLight = vec3(0).toVar();
+    Loop(panels.positions.length, ({ i }: { i: Node<'int'> }) => {
+      If(float(i).greaterThanEqual(panelCount), () => {
+        Break();
+      });
+      const fromPanel = world.xyz.sub(panelPos.element(i) as unknown as V3);
+      const d2 = dot(fromPanel, fromPanel);
+      const facing = max(dot(fromPanel, normalize(panelNormal.element(i) as unknown as V3)), 0).div(max(d2, 1e-6).sqrt());
+      screenLight.addAssign((panelColor.element(i) as unknown as V3).mul(facing).div(d2.add(panelSize.mul(panelSize))));
+    });
+    screenLight.mulAssign(screenGain);
+    // 화면 바로 앞에서도 흰 점으로 타지 않고 화면 색이 남게 가장 밝은 채널로 누르고, 창빛 먼지와 같은 sRGB 값·세기로 맞춘다
+    const pressed = screenLight.div(max(max(screenLight.x, screenLight.y), screenLight.z).add(1));
+    vScreen.assign(linearToSrgb(pressed).mul(litIntensity));
     vTwinkle.assign(float(1).sub(twinkleParams.x.mul(pow(sin(t.mul(twinkleParams.y).mul(aSeed.w.add(0.5)).add(aSeed.z.mul(6.283))), 2))));
     const view = cameraViewMatrix.mul(world);
     const clip = cameraProjectionMatrix.mul(view).toVar();
@@ -152,12 +183,14 @@ export function createDustNodeMaterial(u: DustInputs): MeshBasicNodeMaterial {
     const maskUv = maskMatrix.mul(vec4(vWorld, 1)).xy;
     const inside = step(0, maskUv.x).mul(step(maskUv.x, 1)).mul(step(0, maskUv.y)).mul(step(maskUv.y, 1));
     const lit = mask.sample(clamp(maskUv, 0, 1)).r.mul(inside);
-    const strength = mix(shadeIntensity, litIntensity.mul(vTwinkle), lit).mul(disc).mul(vFade);
-    // 깊이를 쓰므로 거의 보이지 않는 픽셀은 버린다 (남기면 그 자리만 흐림이 빠져 뒤의 흐린 책상에 점이 박힌다)
+    const shape = disc.mul(vFade);
+    const color = litColor.mul(mix(shadeIntensity, litIntensity.mul(vTwinkle), lit)).add(vScreen.mul(vTwinkle)).mul(shape).toVar();
+    const strength = max(max(color.x, color.y), color.z);
+    // 거의 보이지 않는 픽셀은 버린다
     If(strength.lessThan(minStrength), () => {
       Discard();
     });
-    return emitSrgb(litColor.mul(strength));
+    return emitSrgb(color);
   })();
 
   return material;

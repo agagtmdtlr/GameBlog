@@ -1,10 +1,14 @@
 import { Color, Matrix4, Mesh, Vector3, type Camera, type Object3D } from 'three';
 import { homeNodeShaders, } from './pbr';
+import { SCREEN_LIGHTS } from './screenLight';
+import { SCREEN_SHADOW } from './screenShadow';
 import { windowLightMask } from './windowLight';
+import { TUNED } from '../tuning';
 
 /**
  * 공기 중에 떠다니는 먼지 (2026-12-01 사용자 요청): 책상 위 공간에 작은 먼지 알갱이를 흩어 두고 천천히 떠돌게 한다.
- * 창 틈새 빛줄기(`windowLight.ts`)를 지나는 먼지만 노을빛으로 반짝이고, 빛줄기 밖 먼지는 거의 보이지 않는다.
+ * 창 틈새 빛줄기(`windowLight.ts`)를 지나는 먼지는 노을빛으로, 모니터 화면 앞 먼지는 화면 빛(`screenLight.ts`)의 색으로 반짝인다
+ * (2026-12-17 사용자 요청). 둘 다 닿지 않는 먼지는 거의 보이지 않는다.
  *
  * 자리는 눕힌 책상 판 좌표(x·y는 판 위, z는 판에서 위로)다. 움직임은 셰이더가 시간으로 계산하고,
  * 상자 밖으로 나간 먼지는 반대쪽으로 돌아 들어온다 (상자 가장자리에서는 옅어져 튀지 않는다).
@@ -21,8 +25,8 @@ export const DUST_MOTES = {
   box: { x: [-1.1, 1.1], y: [-1.3, 1.1], z: [0.02, 1.2] },
   /** `fit`이 시야를 잴 때 화면 가장자리 밖으로 더 넓히는 몫 (손에 든 카메라 흔들림 여유) */
   fitMargin: 0.1,
-  /** 먼지 크기 범위 (월드 길이) */
-  size: [0.008, 0.024],
+  /** 먼지 크기 범위 (월드 길이). 메인 카메라(거리 약 23)에서 내부 해상도로 1.5~4px가 되게 키웠다 (2026-12-17, 전 값 0.008~0.024는 1px도 안 돼 사라졌다) */
+  size: [0.04, 0.11],
   /** 화면에서 먼지 한 알의 최소 크기 (px). 이보다 작으면 깜빡이며 사라진다. */
   minPixels: 2,
   /** 한쪽으로 흐르는 빠르기 (월드/초, 책상 판 좌표). 방 공기가 천천히 오르며 창 반대쪽으로 흐른다. */
@@ -34,7 +38,7 @@ export const DUST_MOTES = {
   litIntensity: 2.2,
   /** 빛줄기 밖 먼지 세기 (방 빛만 받아 아주 옅다) */
   shadeIntensity: 0.08,
-  /** 이보다 옅은 먼지 픽셀은 그리지 않는다 (깊이를 쓰므로, 아래 `depthWrite` 참고) */
+  /** 이보다 옅은 먼지 픽셀은 그리지 않는다 */
   minStrength: 0.05,
   /** 먼지가 돌며 빛을 받았다 놓쳤다 하는 반짝임의 깊이 (0~1)와 빠르기 (rad/초) */
   twinkle: { depth: 0.55, speed: 1.6 },
@@ -44,6 +48,19 @@ export const DUST_MOTES = {
    */
   focusFade: { from: 0.05, to: 0.12 },
 } as const;
+
+/** 먼지를 비추는 판 광원: 모니터 화면만 (그림자를 드리우는 앞쪽 빛들). 천장 등은 방 전체 먼지를 하얗게 밝혀서 뺀다 */
+const DUST_PANELS = { ...SCREEN_LIGHTS, count: SCREEN_SHADOW.count };
+
+/** 화면 빛을 받은 먼지의 밝기 배수 (튜닝 `screenLight.dustGlow`). 재질이 그리기마다 읽는다 */
+const SCREEN_GAIN = {
+  get value(): number {
+    return TUNED.screenLight.dustGlow;
+  },
+  set value(_: number) {
+    // 값은 튜닝에서만 바꾼다
+  },
+};
 
 export interface DustMotes {
   readonly points: Object3D;
@@ -110,10 +127,11 @@ export function createDustMotes(floorZ: number, random: () => number = Math.rand
     uLitIntensity: { value: DUST_MOTES.litIntensity },
     uShadeIntensity: { value: DUST_MOTES.shadeIntensity },
     uMinStrength: { value: DUST_MOTES.minStrength },
+    uScreenGain: SCREEN_GAIN,
   };
   // WebGPU 점은 1px로만 그려져 알갱이를 화면 크기로 키운 네모(실례)로 그린다
   const { createDustNodeMaterial, createDustQuadGeometry } = homeNodeShaders().dust;
-  const points: Object3D = new Mesh(createDustQuadGeometry(positions, sizes, seeds), createDustNodeMaterial(uniforms));
+  const points: Object3D = new Mesh(createDustQuadGeometry(positions, sizes, seeds), createDustNodeMaterial(uniforms, DUST_PANELS));
   points.name = 'dust-motes';
   // 흔들림·흐름으로 자리가 상자 안 어디로든 가므로 잘라 내지 않는다.
   points.frustumCulled = false;

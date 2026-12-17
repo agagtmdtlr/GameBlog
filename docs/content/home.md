@@ -92,7 +92,7 @@
 - **제목 카드 (2026-12-13 사용자 요청):** 로파이 영상 표지처럼 화면 위쪽에 블로그 제목(Fraunces, 겨자색의 평평한 글자, 2026-12-14에 레트로 블록 글자에서 되돌림)을 얹는다. 손글씨 부제 `stay a while`은 2026-12-14 사용자 요청으로 뺐다 (`titleCardImage.ts`, 글·글꼴은 `titleCardStyle.ts`, [titleCard.md](../lib/titleCard.md)). 자리·크기·불투명도는 튜닝 `titleCard`(가로 자리 `offsetX`는 0, 가운데). 주인공 모니터 위 태엽 로봇이 글자 끝을 앞에서 가린다 (2026-12-13 사용자 요청, `titleMask.ts`, [crtMonitor.md](home/crtMonitor.md) "태엽 양철 로봇").
 - **톤 매핑:** PBR 재질은 AgX (튜닝 `toneMapping`, 2026-12-13 사용자 선택, [shading.md](../lib/shading.md)). 화면·그림 같은 내장 재질은 하지 않는다.
 - **스크린 패스:** 튜닝 `post.chain`(처음 `[ssao, lightShafts, titleCard, retro, filmLook]`, [screenPass.md](../lib/screenPass.md)). 끝 둘은 레트로 느낌(2026-12-13 사용자 요청)이고 `?retro=off`면 뺀다. `?post=off`면 제목 카드만 남기고 모두 뺀다(2026-12-14 성능 비교). 피사계 심도는 2026-12-12에 사용자 요청으로 뺐다. 내부 해상도 `post.renderScale`(기본 0.75, 편집기 "후처리 순서 → 내부 해상도")로 장면·SSAO·빛줄기를 작게 그리고 제목 카드 앞에서 키운다(`post.sharpness`, 2026-12-14 GPU 줄이기). 먼지 점 크기도 그 크기에 맞춘다. 편집기에서 순서에 `depthOfField`를 다시 넣으면 초점은 오른쪽 모니터 화면이고 모니터가 걸친 깊이를 `focusSpread`만큼 선명하게 두며, 시계 숫자 창은 늘 선명하다(`keepSharp`).
-- **먼지:** 4000알이 빛줄기 안에서만 반짝인다. 상자는 화면 크기가 바뀔 때 `fit`이 메인 카메라 시야 중 초점(모니터) 깊이 구간을 덮게 맞춘다 (2026-12-12). 움직임 줄이기가 아니면 늘 다시 그린다.
+- **먼지:** 4000알이 창 빛줄기와 모니터 빛(`screenLight.dustGlow`) 안에서 반짝인다. 상자는 `fit`이 메인 카메라 시야의 초점(모니터) 깊이 구간에 맞춘다. 움직임 줄이기가 아니면 늘 다시 그린다.
 - **그리기 호출 (2026-12-14):** 30프레임 멈춘 소품 메시를 재질별로 한 메시로 이어 그린다 ([batching.md](../lib/batching.md), `?batch=off`면 끔).
 
 ## 소리
