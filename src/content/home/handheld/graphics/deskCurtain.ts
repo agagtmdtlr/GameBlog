@@ -47,9 +47,10 @@ export const CURTAIN = {
   /**
    * 바람 (2026-12-13 사용자 요청: 바람에 휘날리게, 공용 천 시뮬레이션 `lib/cloth`).
    * 창으로 드는 바람의 빠르기 (판 좌표/s, 약 1.1m/s), 가장 잔잔할 때 남는 몫, 옆으로 쏠리는 몫, 자리·때마다 들쭉날쭉한 몫,
-   * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫, 창을 다 닫았을 때 그 몫에 남는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
+   * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫, 창을 다 닫았을 때 그 몫에 남는 몫,
+   * 창이 열린 몫에 따른 바람 세기 배수 [살짝 열었을 때(0 근처), 끝까지 열었을 때] (2026-12-17 사용자 요청: 활짝 열수록 더 펄럭인다). 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
    */
-  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35, closed: 0 },
+  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35, closed: 0, openGain: [0.5, 1.9] },
   gatheredSway: 0.45,
   /**
    * 시뮬레이션 격자: 점 사이 (월드, 약 6cm), 방 쪽으로 나갈 수 있는 끝 (봉 아래 걸린 자리에서 월드, 약 14cm: 옆 의자 등받이에 닿지 않게),
@@ -218,11 +219,13 @@ export function gust(seconds: number): number {
  * 세기는 `gust`로 세졌다 잦아들고, 천을 타고 오르는 물결 두 개로 자리마다 들쭉날쭉하다 (천이 펄럭인다).
  */
 export function windAt(y: number, z: number, seconds: number, seed: number, scale: number, out: [number, number, number]): void {
-  const { speed, calm, across, turbulence, outside: through, closed } = CURTAIN.wind;
+  const { speed, calm, across, turbulence, outside: through, closed, openGain } = CURTAIN.wind;
+  const amount = windowOpenAmount();
+  const gain = openGain[0] + (openGain[1] - openGain[0]) * smooth(0, 1, amount);
   const open = windowOpening();
-  const outside = through * (closed + (1 - closed) * smooth(0, 0.2, windowOpenAmount()));
+  const outside = through * (closed + (1 - closed) * smooth(0, 0.2, amount));
   const inside = open.y[1] <= open.y[0] ? 0 : smooth(open.y[0] - 1.5, open.y[0], y) * (1 - smooth(open.y[1], open.y[1] + 1.5, y)) * smooth(open.z[0] - 1.5, open.z[0], z) * (1 - smooth(open.z[1], open.z[1] + 1.5, z));
-  const v = speed * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter(z, y, seconds, seed, turbulence);
+  const v = speed * gain * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter(z, y, seconds, seed, turbulence);
   out[0] = v;
   out[1] = v * across * Math.sin(0.23 * seconds + seed);
   out[2] = 0;
