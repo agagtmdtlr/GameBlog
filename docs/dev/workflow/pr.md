@@ -19,13 +19,13 @@ npm run task:pr -- --no-wait     PR을 열고(또는 push하고) 바로 끝낸�
 
 ## task:pr
 
-`prTask` (`tools/git/pr.mjs`). main을 바꾸지 않는다.
+`prTask` (`tools/git/pr.mjs`). 원격 main을 바꾸지 않는다.
 
 1. 커밋 안 한 변경이 있으면 멈춤 → fetch. 이미 main에 들었으면 정리만.
 2. **로컬에서만 되는 검사:** `checkTask({ tests: false })`. sync(최신 origin/main 병합, 부딪히면 멈춤), 반영 안 한 세션별 기록(M11), 확정 안 한 리소스, `updated` 알림. 테스트·빌드는 CI가 돌리고 통과 기록은 남기지 않는다 (테스트를 건너뛴 기록이 `task:check`의 재사용에 쓰이지 않게). `--test`면 바뀐 곳 테스트·빌드도 돌린다.
 3. `git push -u origin HEAD:refs/heads/<브랜치>` (강제 아님).
 4. 그 브랜치의 열린 PR이 없으면 `gh pr create` (제목: 병합 아닌 첫 커밋 제목, 여럿이면 "… 외 N개". 본문: 커밋 목록).
-5. 초안이면 끝. 아니면 15초마다 `gh pr view`: 병합됨 → fetch, 정리(`cleanupTask`, "정리"와 같다). 닫힘 → `closed`. pr.yml 작업(`land`)이 실패 → `check-failed`. 통과했는데 2분 안에 병합되지 않음 → `blocked`.
+5. 초안이면 끝. 아니면 15초마다 `gh pr view`: 병합됨 → fetch, 원래 폴더 main 맞추기(M31, 안 되면 알리고 넘어간다), 정리(`cleanupTask`, "정리"와 같다). 닫힘 → `closed`. pr.yml 작업(`land`)이 실패 → `check-failed`. 통과했는데 2분 안에 병합되지 않음 → `blocked`.
 
 `task:status`는 main으로 가는 열린 PR을 브랜치·초안·CI 상태와 함께 보여 준다 (`openPrLines`).
 

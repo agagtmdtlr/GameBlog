@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TaskError, context, portInUse, startTask } from '../git/task.mjs';
+import { TaskError, context, mainServerPort, portInUse, startTask } from '../git/task.mjs';
 import { BRANCH_PATTERN, PREVIEW_IDLE_MS, PREVIEW_PORT, claimPreview, releasePreview, touchPreview, worktreesHome } from '../git/state.mjs';
 import { askChoice, contentChoices } from './menu.mjs';
 import { catchUpView, resumeSync } from './resume.mjs';
@@ -81,7 +81,7 @@ export async function waitForPort(port, child, { timeoutMs = 60_000 } = {}) {
 }
 
 /** 원래 폴더에서 --topic이면 워크트리를 만들거나 찾아 그 경로를 돌려준다 */
-function worktreeFor(ctx, topic, log) {
+async function worktreeFor(ctx, topic, log) {
   const branch = `feature/${topic}`;
   if (!BRANCH_PATTERN.test(branch)) fail('주제는 소문자·숫자·-로 씁니다 (예: --topic meadow-grass)');
   const path = join(worktreesHome(ctx.mainRoot), topic);
@@ -89,14 +89,14 @@ function worktreeFor(ctx, topic, log) {
     log(`있는 워크트리를 씁니다: ${path}`);
     return path;
   }
-  return startTask({ branch, cwd: ctx.mainRoot, log }).path;
+  return startTask({ branch, cwd: ctx.mainRoot, mainServer: await mainServerPort(), log }).path;
 }
 
 /** 서버를 띄울 계획: { port, cwd, start(), stop() } */
 async function plan(options, log) {
   let ctx = context(process.cwd());
   const inMain = ctx.branch === 'main' || !ctx.branch;
-  if (inMain && options.topic) ctx = context(worktreeFor(ctx, options.topic, log));
+  if (inMain && options.topic) ctx = context(await worktreeFor(ctx, options.topic, log));
   else if (!inMain && options.topic) fail('--topic은 원래 폴더에서 씁니다. 워크트리에서는 빼고 돌립니다');
 
   if (ctx.branch === 'main' || !ctx.branch) {

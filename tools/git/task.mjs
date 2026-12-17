@@ -133,11 +133,53 @@ export function mainTip(mainRoot) {
 /** 원래 폴더 main을 origin/main으로 맞춰 본다. 안 되면(겹치는 커밋 안 한 변경 등) 까닭을 알리고 그대로 둔다. 맞췄으면 true */
 export function syncMainFolder(mainRoot, log = console.log) {
   try {
-    catchUpMain(mainRoot);
+    const before = revParse('main', mainRoot);
+    const after = catchUpMain(mainRoot);
+    if (before !== after && lockBlob(before, mainRoot) !== lockBlob(after, mainRoot)) {
+      log('알림: 원래 폴더가 받은 main에서 package-lock.json이 바뀌었습니다. 원래 폴더의 node_modules는 그대로입니다. 사용자에게 원래 폴더에서 npm ci를 돌려 달라고 알립니다');
+    }
     return true;
   } catch (error) {
     log(`알림: 원래 폴더 main은 뒤처진 채 둡니다 (반영에는 지장 없음): ${error.message.split('\n')[0]}`);
     return false;
+  }
+}
+
+/** 원래 폴더 개발 서버가 쓰는 포트: npm run edit·launch.json의 gameblog, gameblog-dev-alt, 그냥 npm run dev */
+export const MAIN_SERVER_PORTS = [25173, 25174, 5173];
+
+/** 원래 폴더 개발 서버가 떠 있으면 그 포트, 아니면 null (포트만 보므로 다른 프로젝트 서버여도 떠 있는 것으로 본다) */
+export async function mainServerPort(checkPort = portInUse) {
+  for (const port of MAIN_SERVER_PORTS) if (await checkPort(port)) return port;
+  return null;
+}
+
+/** 서버가 떠 있는 원래 폴더의 파일을 바꾸면 열린 편집기가 다시 불러와져 저장 안 한 값을 잃거나, 옛 값을 다시 저장해 받은 값을 덮는다 (M31) */
+const serverNotice = (port) => `알림: 원래 폴더 main은 뒤처진 채 둡니다 (반영에는 지장 없음): 포트 ${port}에 개발 서버가 켜져 있습니다. 서버를 끈 뒤 원래 폴더에서 git pull --ff-only, 또는 다음 task:start가 맞춥니다`;
+
+/**
+ * 반영이 끝난 뒤 원래 폴더 main을 최신으로 맞춘다 (M31). fetch는 부르는 쪽이 한다. 안 되면 까닭만 알리고 넘어간다.
+ * 돌려주는 것: 'current'(이미 최신) | 'moved' | 'server'(서버가 켜져 있음) | 'locked' | 'stuck'
+ */
+export async function refreshMainFolder(ctx, { checkPort = portInUse, log = console.log } = {}) {
+  const before = revParse('main', ctx.mainRoot);
+  if (mainTip(ctx.mainRoot) === before) return 'current';
+  const port = await mainServerPort(checkPort);
+  if (port !== null) {
+    log(serverNotice(port));
+    return 'server';
+  }
+  const lock = tryLock(join(ctx.dir, 'lock'), { branch: ctx.branch });
+  if (!lock.release) {
+    log('알림: 다른 명령이 원래 폴더 main을 쓰는 중이라 맞추지 않습니다. 다음 task:start가 맞춥니다');
+    return 'locked';
+  }
+  try {
+    if (!syncMainFolder(ctx.mainRoot, log)) return 'stuck';
+    log(`원래 폴더 main을 ${revParse('main', ctx.mainRoot).slice(0, 7)}로 맞췄습니다`);
+    return 'moved';
+  } finally {
+    lock.release();
   }
 }
 
@@ -188,14 +230,16 @@ export function syncModules(ctx, log) {
 
 // ---------- start ----------
 
-export function startTask({ branch, cwd = process.cwd(), now = Date.now(), deploy = latestDeploy, log = console.log } = {}) {
+/** `mainServer`: 원래 폴더 개발 서버가 떠 있는 포트 (`mainServerPort`). 있으면 원래 폴더를 맞추지 않는다 (작업은 origin/main에서 시작한다) */
+export function startTask({ branch, cwd = process.cwd(), mainServer = null, now = Date.now(), deploy = latestDeploy, log = console.log } = {}) {
   if (!branch || !BRANCH_PATTERN.test(branch)) fail('사용법: npm run task:start -- <feature|fix|docs>/<주제> (주제는 소문자·숫자·-)');
   const mainRoot = mainRootOf(cwd);
   const dir = stateDir(mainRoot);
   fetchOrigin(mainRoot);
   const lock = tryLock(join(dir, 'lock'), { branch: 'task:start' });
   try {
-    if (lock.release) syncMainFolder(mainRoot, log);
+    if (mainServer !== null && revParse('main', mainRoot) !== mainTip(mainRoot)) log(serverNotice(mainServer));
+    else if (lock.release) syncMainFolder(mainRoot, log);
   } finally {
     lock.release?.();
   }
@@ -714,7 +758,7 @@ async function main(argv) {
   const flag = (name) => rest.includes(name);
   const positional = rest.filter((arg) => !arg.startsWith('--'));
   switch (command) {
-    case 'start': return startTask({ branch: positional[0] });
+    case 'start': return startTask({ branch: positional[0], mainServer: await mainServerPort() });
     case 'sync': return syncTask();
     case 'check': return checkTask({ allowLocal: flag('--allow-local') });
     case 'pr': {

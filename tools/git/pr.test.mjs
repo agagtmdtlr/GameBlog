@@ -1,7 +1,7 @@
 // task:pr를 임시 저장소(원래 폴더 + 맨 원격)와 가짜 gh로 돌려 본다. 가짜 gh는 PR 목록·상태를 흉내 내고,
 // "병합"은 pr.yml처럼 원격 main에 --no-ff 병합 커밋을 push한다. 진짜 GitHub은 건드리지 않는다.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -97,6 +97,50 @@ describe('task:pr', { timeout: 60_000 }, () => {
     expect(existsSync(top)).toBe(false);
     expect(git(['branch', '--list', 'feature/pond-a'])).toBe('');
     expect(git(['log', '-1', '--format=%s', 'origin/main'])).toBe("Merge branch 'feature/pond-a'");
+    // 원래 폴더 main도 파일까지 따라온다 (M31)
+    expect(git(['rev-parse', 'main'])).toBe(result.merge);
+    expect(readFileSync(join(mainRoot, 'src/content/pond/a.ts'), 'utf8').trim()).toBe('a');
+    expect(git(['status', '--porcelain'])).toBe('');
+  });
+
+  it('원래 폴더 서버가 켜져 있거나 반영 안 한 변경과 겹치면 원래 폴더는 그대로 두고 알리며, 반영과 정리는 끝난다 (M31)', async () => {
+    const mergeNow = () =>
+      fakeGh((pr) => {
+        if (pr.state !== 'MERGED') Object.assign(pr, { state: 'MERGED', mergeCommit: { oid: ciMerge(pr.branch) } });
+      }).gh;
+    const before = git(['rev-parse', 'main']);
+
+    const served = startTask({ branch: 'fix/pond-served', cwd: mainRoot, log: quiet }).path;
+    commit(served, 'src/content/pond/a.ts', 'served\n');
+    const lines = [];
+    expect(await run(served, mergeNow(), { checkPort: async (port) => port === 25173, log: (line) => lines.push(line) })).toMatchObject({ status: 'landed' });
+    expect(lines.join('\n')).toMatch(/포트 25173에 개발 서버/);
+    expect(git(['rev-parse', 'main'])).toBe(before);
+    expect(existsSync(served)).toBe(false);
+
+    // 서버가 켜진 채 새 작업을 시작해도 원래 폴더는 그대로이고 작업은 최신에서 시작한다
+    const next = startTask({ branch: 'fix/pond-dirty', cwd: mainRoot, mainServer: 25173, log: quiet }).path;
+    expect(git(['rev-parse', 'main'])).toBe(before);
+    expect(git(['rev-parse', 'HEAD'], next)).toBe(git(['rev-parse', 'origin/main']));
+    commit(next, 'src/content/pond/a.ts', 'again\n');
+    writeFileSync(join(mainRoot, 'src/content/pond/a.ts'), 'mine\n');
+    lines.length = 0;
+    expect(await run(next, mergeNow(), { log: (line) => lines.push(line) })).toMatchObject({ status: 'landed' });
+    expect(lines.join('\n')).toMatch(/겹칩니다: src\/content\/pond\/a\.ts/);
+    expect(readFileSync(join(mainRoot, 'src/content/pond/a.ts'), 'utf8')).toBe('mine\n');
+    expect(git(['rev-parse', 'main'])).toBe(before);
+    expect(existsSync(next)).toBe(false);
+    git(['checkout', '--', 'src/content/pond/a.ts']);
+  });
+
+  it('받은 main에서 package-lock.json이 바뀌었으면 원래 폴더에서 npm ci를 하라고 알린다', async () => {
+    const top = startTask({ branch: 'fix/deps', cwd: mainRoot, log: quiet }).path;
+    commit(top, 'package-lock.json', '{}\n');
+    const { gh } = fakeGh((pr) => Object.assign(pr, { state: 'MERGED', mergeCommit: { oid: ciMerge(pr.branch) } }));
+    const lines = [];
+    await run(top, gh, { log: (line) => lines.push(line) });
+    expect(lines.join('\n')).toMatch(/npm ci/);
+    expect(git(['rev-parse', 'main'])).toBe(git(['rev-parse', 'origin/main']));
   });
 
   it('초안은 열기만 하고, --test면 로컬에서도 테스트한다', async () => {

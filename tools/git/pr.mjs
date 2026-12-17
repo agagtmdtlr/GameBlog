@@ -1,13 +1,13 @@
 // npm run task:pr: 로컬 작업 브랜치를 PR로 반영한다 (docs/dev/workflow.md "PR로 반영", M28).
 // 워크트리에서: 로컬에서만 되는 검사(sync, 세션별 기록, 리소스 시험 자리, updated 알림) → 브랜치 push → main으로 PR 열기(있으면 그대로)
-// → CI(.github/workflows/pr.yml)가 main과 합친 꼴로 검사해 병합·배포할 때까지 기다림 → 병합되면 워크트리 정리.
+// → CI(.github/workflows/pr.yml)가 main과 합친 꼴로 검사해 병합·배포할 때까지 기다림 → 병합되면 원래 폴더 main 맞추기, 워크트리 정리.
 // 테스트·빌드는 CI가 npm test 전체로 돌린다 (Linux에서 30초 안팎, 로컬 Windows에서는 1~11분). 로컬에서도 돌리려면 --test.
-// 병합 커밋·하나씩 병합·main이 움직였을 때 다시 하기는 pr.yml이 한다. 이 명령은 main을 바꾸지 않는다.
+// 병합 커밋·하나씩 병합·main이 움직였을 때 다시 하기는 pr.yml이 한다. 이 명령은 원격 main을 바꾸지 않는다.
 import { spawnSync } from 'node:child_process';
 import { contentFolders } from '../test/projects.mjs';
 import { branchAssetsPending } from '../assets/cli.mjs';
 import { git } from './state.mjs';
-import { TaskError, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor, mainTip, portInUse, requireWorktree, revParse } from './task.mjs';
+import { TaskError, checkTask, cleanupTask, context, dirtyFiles, fetchOrigin, isAncestor, mainTip, portInUse, refreshMainFolder, requireWorktree, revParse } from './task.mjs';
 
 /** pr.yml의 작업 이름 (PR 검사 목록에서 찾는다) */
 export const PR_JOB = 'land';
@@ -89,7 +89,11 @@ export async function prTask({
   const ctx = context(cwd);
   requireWorktree(ctx);
   const result = (status, message, extra = {}) => ({ branch: ctx.branch, status, message, ...extra });
-  const cleanup = () => cleanupTask(ctx, { checkPort, mode: cleanupMode, deleteBranch: 'merged', log });
+  /** 병합된 뒤: 원래 폴더 main을 맞추고(M31, 안 되면 알리고 넘어간다) 워크트리를 정리한다 */
+  const cleanup = async () => {
+    await refreshMainFolder(ctx, { checkPort, log });
+    await cleanupTask(ctx, { checkPort, mode: cleanupMode, deleteBranch: 'merged', log });
+  };
   const dirty = dirtyFiles(ctx.top);
   if (dirty.length > 0) throw new TaskError(`커밋 안 한 변경이 있습니다: ${dirty.join(', ')}. 경로를 골라 커밋한 뒤 다시`);
   fetchOrigin(ctx.mainRoot);
