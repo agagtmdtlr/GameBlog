@@ -1,0 +1,37 @@
+{
+  "light": {
+    "sunDirection": [0.3, 0.75, 0.5],
+    "sunColor": [1, 0.93, 0.82],
+    "sunStrength": 1.75,
+    "sky": [0.52, 0.62, 0.8],
+    "ground": [0.2, 0.24, 0.12],
+    "ambient": 0.55,
+    "screenGlow": 0.08,
+    "background": [0.135, 0.1, 0.115]
+  },
+  "camera": {
+    "fovDegrees": 22
+  },
+  "post": {
+    "chain": ["ssao", "bloom"]
+  },
+  "ssao": {
+    "enabled": true,
+    "intensity": 0.9,
+    "power": 1.6,
+    "radius": 0.12,
+    "bias": 0.004,
+    "samples": 16,
+    "resolution": 0.5,
+    "blurDepth": 40
+  },
+  "bloom": {
+    "enabled": true,
+    "intensity": 0.25,
+    "tint": [1, 1, 1],
+    "threshold": 0.75,
+    "knee": 0.3,
+    "levels": 6,
+    "radius": 1.2
+  }
+}

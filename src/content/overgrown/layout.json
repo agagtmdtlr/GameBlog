@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "objects": [
+    {"id": "handheld", "kind": "handheld", "space": "ground", "transform": [0.1, 0.1, 0, 1]},
+    {"id": "rockBack", "label": "돌 (왼쪽 뒤, 높은 것)", "kind": "rock", "space": "ground", "transform": [-0.63, 0.24, 0.3, 1], "params": {"seed": 3, "size": [0.62, 0.86, 0.6]}},
+    {"id": "rockMid", "label": "돌 (왼쪽 가운데)", "kind": "rock", "space": "ground", "transform": [-0.7, -0.14, 1.1, 1], "params": {"seed": 11, "size": [0.56, 0.6, 0.54]}},
+    {"id": "rockFront", "label": "돌 (왼쪽 앞)", "kind": "rock", "space": "ground", "transform": [-0.6, -0.46, 2.0, 1], "params": {"seed": 7, "size": [0.46, 0.36, 0.42]}},
+    {"id": "rockLow", "label": "돌 (왼쪽 끝)", "kind": "rock", "space": "ground", "transform": [-0.98, 0.08, 0.7, 1], "params": {"seed": 19, "size": [0.4, 0.36, 0.38]}},
+    {"id": "rockRight", "label": "돌 (오른쪽)", "kind": "rock", "space": "ground", "transform": [0.78, 0.06, 0.5, 1], "params": {"seed": 23, "size": [0.42, 0.5, 0.42]}},
+    {"id": "rockRightLow", "label": "돌 (오른쪽 앞)", "kind": "rock", "space": "ground", "transform": [0.9, -0.2, 1.4, 1], "params": {"seed": 29, "size": [0.3, 0.26, 0.28]}},
+    {"id": "pebble", "label": "조약돌 (앞)", "kind": "rock", "space": "ground", "transform": [0.46, -0.78, 1.4, 1], "params": {"seed": 31, "size": [0.17, 0.12, 0.15]}},
+    {"id": "log", "kind": "log", "space": "ground", "transform": [0.27, -0.42, 0.16, 1], "params": {"length": 1.02, "radius": 0.15}},
+    {"id": "fern", "label": "넓은 잎 (왼쪽 뒤)", "kind": "sprout", "space": "ground", "transform": [-0.92, 0.5, 0.4, 1], "params": {"seed": 5, "leaves": 12, "length": 0.62, "tone": "deep"}},
+    {"id": "limeFront", "label": "연둣빛 풀포기 (앞)", "kind": "sprout", "space": "ground", "transform": [-0.28, -0.68, 0, 1], "params": {"seed": 8, "leaves": 13, "length": 0.25, "tone": "lime"}},
+    {"id": "limeRight", "label": "연둣빛 풀포기 (오른쪽)", "kind": "sprout", "space": "ground", "transform": [0.86, 0.36, 0, 1], "params": {"seed": 13, "leaves": 14, "length": 0.4, "tone": "lime"}}
+  ]
+}
