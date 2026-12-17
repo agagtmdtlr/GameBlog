@@ -216,11 +216,28 @@ export function drawWeaveNormals(tileMeters: number, field: WeaveField = weaveFi
   return bytes;
 }
 
-/** 면 결 노멀 맵 텍스처 (선형, 반복, 밉맵) */
-export function weaveNormalMap(tileMeters: number, source: WeaveSource = weaveField): DataTexture {
-  const size = typeof source === 'function' ? WEAVE.normalSize : source.size;
-  const bytes = cached(source, { id: 'home/curtain-weave-normal', key: resourceKey(WEAVE, tileMeters, size) }, () => drawWeaveNormals(tileMeters, fieldOf(source)));
-  const texture = new DataTexture(bytes, size, size, RGBAFormat, UnsignedByteType);
+/** RGBA 그림 한 장(한 변 `size`)을 가로·세로 `repeat`번 이어 붙인다 */
+export function repeatTile(tile: Uint8Array, size: number, repeat: number): Uint8Array {
+  if (repeat === 1) return tile;
+  const row = size * 4;
+  const out = new Uint8Array(tile.length * repeat * repeat);
+  for (let j = 0; j < size * repeat; j++) {
+    const from = (j % size) * row;
+    const line = tile.subarray(from, from + row);
+    for (let i = 0; i < repeat; i++) out.set(line, (j * repeat + i) * row);
+  }
+  return out;
+}
+
+/**
+ * 면 결 노멀 맵 텍스처 (선형, 반복, 밉맵). `repeat`면 그 수만큼 이어 붙인다: 날염 무늬 그림이 결보다 넓은 자리를 덮는데
+ * 공용 PBR은 그림마다 uv를 따로 늘리지 않아, 노멀 맵을 무늬 그림과 같은 넓이로 맞춘다 (`deskCurtain.ts`의 `PRINT`).
+ */
+export function weaveNormalMap(tileMeters: number, source: WeaveSource = weaveField, repeat = 1): DataTexture {
+  const one = typeof source === 'function' ? WEAVE.normalSize : source.size;
+  const tile = cached(source, { id: 'home/curtain-weave-normal', key: resourceKey(WEAVE, tileMeters, one) }, () => drawWeaveNormals(tileMeters, fieldOf(source)));
+  const size = one * repeat;
+  const texture = new DataTexture(repeatTile(tile, one, repeat), size, size, RGBAFormat, UnsignedByteType);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;

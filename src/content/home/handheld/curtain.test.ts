@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MeshBasicMaterial } from 'three';
 import { CURTAIN, type CurtainPanel, curtainPanel, gust, windAt } from './graphics/deskCurtain';
 import { WINDOW, setWindowOpenAmount, windowOpenAmount } from './graphics/windowLight';
-import { drawWeaveNormals, weaveField } from './graphics/curtainWeave';
+import { drawWeaveNormals, repeatTile, weaveField } from './graphics/curtainWeave';
 import { DESK } from './graphics/studentDesk';
 import { HOME_TUNING } from './tuning';
 
@@ -144,6 +144,14 @@ describe('커튼 면 결 노멀 맵', () => {
       if (Math.abs(bytes[k] - 128) > 20 || Math.abs(bytes[k + 1] - 128) > 20) tilted++;
     }
     expect(tilted / (bytes.length / 4)).toBeGreaterThan(0.2);
+  });
+
+  it('날염 무늬 넓이에 맞춰 이어 붙여도 칸마다 같은 결이다', () => {
+    const tile = Uint8Array.from({ length: 2 * 2 * 4 }, (_, i) => i);
+    const out = repeatTile(tile, 2, 2);
+    expect(out.length).toBe(4 * 4 * 4);
+    for (let j = 0; j < 4; j++)
+      for (let i = 0; i < 4; i++) for (let c = 0; c < 4; c++) expect(out[(j * 4 + i) * 4 + c]).toBe(tile[((j % 2) * 2 + (i % 2)) * 4 + c]);
   });
 
   it('세기를 편집기에서 바꾼다', () => {
