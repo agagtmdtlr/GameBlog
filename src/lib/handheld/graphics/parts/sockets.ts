@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, Path, Shape, ShapeGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dedupe, handheldSockets, type Point, type Socket } from '../../sockets';
-import { COLORS, plastic } from '../materials';
+import { COLORS, type HandheldSkin } from '../skin';
 
 /** 윤곽을 three.js 경로로 (같은 점이 이어지면 하나로) */
 export function socketPath(points: readonly Point[], into: Path = new Path()): Path {
@@ -58,14 +58,14 @@ function socketParts(socket: Socket): { dish: BufferGeometry[]; wall: BufferGeom
  * 게임기 앞면의 구멍 속 (2026-12-06): 버튼 둘레의 얕은 접시와 좁은 틈, 스피커 긴 구멍.
  * 앞면 뚜껑은 케이스(`caseShell.ts`)가 같은 `rim` 윤곽으로 뚫는다. 재질마다 하나로 합쳐 그린다.
  */
-export function createSockets(): Group {
+export function createSockets(skin: HandheldSkin): Group {
   const group = new Group();
   group.name = 'sockets';
   const parts = handheldSockets().map(socketParts);
 
-  const dish = new Mesh(mergeGeometries(parts.flatMap((p) => p.dish)), plastic({ color: COLORS.well, finish: 'rough' }));
-  const wall = new Mesh(mergeGeometries(parts.map((p) => p.wall)), plastic({ color: COLORS.well, finish: 'rough' }));
-  const bottom = new Mesh(mergeGeometries(parts.map((p) => p.bottom)), plastic({ color: COLORS.slot, finish: 'rough' }));
+  const dish = new Mesh(mergeGeometries(parts.flatMap((p) => p.dish)), skin.plastic({ color: COLORS.well, finish: 'rough' }));
+  const wall = new Mesh(mergeGeometries(parts.map((p) => p.wall)), skin.plastic({ color: COLORS.well, finish: 'rough' }));
+  const bottom = new Mesh(mergeGeometries(parts.map((p) => p.bottom)), skin.plastic({ color: COLORS.slot, finish: 'rough' }));
   dish.castShadow = true;
   wall.castShadow = true;
   group.add(dish, wall, bottom);

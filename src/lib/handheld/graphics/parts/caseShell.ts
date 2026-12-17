@@ -1,7 +1,7 @@
 import { BoxGeometry, BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, ShapeGeometry } from 'three';
 import { BODY, RIDGE_Y, SWITCH, toModel } from '../../layout';
 import { handheldSockets } from '../../sockets';
-import { COLORS, plastic } from '../materials';
+import { COLORS, type HandheldSkin } from '../skin';
 import { insetRect, roundedRectShape } from '../shapes';
 import { socketPath } from './sockets';
 
@@ -31,18 +31,18 @@ function withoutFrontLid(geometry: BufferGeometry, frontZ: number): BufferGeomet
 
 /**
  * 케이스: 오른쪽 아래만 크게 둥근 몸체를 두께만큼 밀어 내고 앞뒤 모서리를 둥글게 깎는다.
- * 앞면이 z 0에 오게 놓는다. 앞면 위의 테두리 홈과 전원 스위치 자리도 함께 둔다.
+ * 앞면이 z 0에 오게 놓는다. 그래서 두께 `depth`를 바꿔도 뒤로만 늘고 앞면 파츠는 그대로 맞는다. 앞면 위의 테두리 홈과 전원 스위치 자리도 함께 둔다.
  *
  * 앞면 뚜껑은 버튼·스피커 구멍(`sockets.ts`의 `rim`)을 뚫은 면으로 바꿔 끼운다 (2026-12-06). 몸체 밀기의 둥근 깎기(`bevel`)가
  * 구멍 가장자리까지 깎지 않게, 밀어 낸 몸체에서는 앞 뚜껑만 빼고 같은 윤곽(같은 `curveSegments`)의 뚫린 면을 그 자리에 둔다.
  * 구멍 속은 `parts/sockets.ts`가 그린다.
  */
-export function createCase(): Group {
+export function createCase(skin: HandheldSkin, depth: number = BODY.depth): Group {
   const group = new Group();
   group.name = 'case';
 
   const outline = insetRect({ x: 0, y: 0, width: BODY.width, height: BODY.height, radii: BODY.radii }, BODY.bevel);
-  const core = BODY.depth - BODY.bevel * 2;
+  const core = depth - BODY.bevel * 2;
   const solid = new ExtrudeGeometry(roundedRectShape(outline), {
     depth: core,
     bevelEnabled: true,
@@ -53,7 +53,7 @@ export function createCase(): Group {
   });
   solid.computeBoundingBox();
   const frontZ = solid.boundingBox!.max.z;
-  const material = plastic({ color: COLORS.body, finish: 'rough' });
+  const material = skin.plastic({ color: COLORS.body, finish: 'rough' });
 
   const shell = new Mesh(withoutFrontLid(solid, frontZ), material);
   solid.dispose();
@@ -67,7 +67,7 @@ export function createCase(): Group {
   lid.castShadow = true;
   group.add(lid);
 
-  const grooveMaterial = plastic({ color: COLORS.groove, finish: 'rough' });
+  const grooveMaterial = skin.plastic({ color: COLORS.groove, finish: 'rough' });
   const ridge = new Mesh(new BoxGeometry(BODY.width - BODY.bevel * 2, 0.5, 0.2), grooveMaterial);
   ridge.position.set(0, toModel(0, RIDGE_Y)[1], 0.02);
   group.add(ridge);

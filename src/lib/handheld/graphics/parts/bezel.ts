@@ -1,10 +1,10 @@
 import { BoxGeometry, ExtrudeGeometry, Group, Mesh } from 'three';
 import { BEZEL, SCREEN, STRIPES, toModel } from '../../layout';
-import { COLORS, plastic } from '../materials';
+import { COLORS, type HandheldSkin } from '../skin';
 import { roundedRectShape } from '../shapes';
 
 /** 화면 테두리: 액정 자리에 창을 뚫은 짙은 판과, 그 위의 두 줄 */
-export function createBezel(): Group {
+export function createBezel(skin: HandheldSkin): Group {
   const group = new Group();
   group.name = 'bezel';
 
@@ -16,14 +16,14 @@ export function createBezel(): Group {
     bevelSegments: 2,
     curveSegments: 24,
   });
-  const plate = new Mesh(geometry, plastic({ color: COLORS.bezel, finish: 'rough' }));
+  const plate = new Mesh(geometry, skin.plastic({ color: COLORS.bezel, finish: 'rough' }));
   plate.castShadow = true;
   group.add(plate);
 
   STRIPES.forEach((stripe, i) => {
     const mesh = new Mesh(
       new BoxGeometry(stripe.width, stripe.height, 0.1),
-      plastic({ color: i === 0 ? COLORS.stripeTop : COLORS.stripeBottom, roughness: 0.5 }),
+      skin.plastic({ color: i === 0 ? COLORS.stripeTop : COLORS.stripeBottom, roughness: 0.5 }),
     );
     const [x, y] = toModel(stripe.x + stripe.width / 2, stripe.y + stripe.height / 2);
     mesh.position.set(x, y, BEZEL.depth + 0.05);

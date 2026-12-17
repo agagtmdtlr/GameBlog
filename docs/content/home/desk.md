@@ -19,7 +19,7 @@
 
 | 소품 | 파일 | 요점 |
 |---|---|---|
-| 게임기 | `handheldModel.ts`, `parts/` | 아래 "게임기". x·y·돌림만 |
+| 게임기 | `handheld/graphics/handheldModel.ts`(재질), 모양은 `lib/handheld/` ([lib/handheld.md](../../lib/handheld.md)) | 아래 "게임기". x·y·돌림만 |
 | 옛 키보드 | `deskKeyboard.ts` | 101키, 키캡이 눌린다. 윗 케이스 테두리(`topCase`)에 키가 한 단 내려앉고, 키캡은 `capRest`만큼 떠 끝까지 눌러도 밑판에 닿지 않는다 |
 | 볼 마우스 | `deskMouse.ts` | [mouse.md](mouse.md). 키보드 오른쪽, 버튼 둘이 눌린다 |
 | 장패드 | `deskMat.ts` | 아래 |
@@ -64,7 +64,7 @@
 ## 게임기
 
 - **모델:** 파츠 자리를 정면 그림 좌표(몸체 100 × 164)로 `layout.ts`에 적고 `toModel`로 옮겨 파츠(케이스, 테두리, 액정, 표시등, 제목, 십자, A·B, SELECT·START, 스피커, 렌즈)가 그대로 합쳐진다. 0.01배(몸체 너비 1). 책상 판은 36° 눕힌다(`POSE`). 상표·글은 없다.
-- **구멍 (`sockets.ts`, `parts/sockets.ts`):** 버튼은 앞면 구멍에서 나온다: 테두리 → 입술 → 얕은 접시 → 버튼과 틈(`SOCKET.gap`)을 둔 벽 → 짙은 밑바닥(`depth`). 윤곽은 three.js 없는 점 목록이라 테스트가 겹침·틈·깊이를 본다.
+- **구멍 (`lib/handheld/`의 `sockets.ts`, `graphics/parts/sockets.ts`):** 버튼은 앞면 구멍에서 나온다: 테두리 → 입술 → 얕은 접시 → 버튼과 틈(`SOCKET.gap`)을 둔 벽 → 짙은 밑바닥(`depth`). 윤곽은 three.js 없는 점 목록이라 테스트가 겹침·틈·깊이를 본다.
 - **함정:** 케이스 밀기의 둥근 깎기(`bevel`)는 `Shape.holes`에도 걸려 구멍이 좁아진다. 그래서 밀어 낸 몸체에서 앞 뚜껑만 빼고 같은 윤곽(같은 `curveSegments`)에 구멍을 뚫은 면을 끼운다(`caseShell.ts`).
 
 ## 장패드
