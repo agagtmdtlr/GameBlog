@@ -1,5 +1,6 @@
 import { Vector3, type Material, type Matrix4, type Side, type Texture } from 'three';
 import { type FloatInput, type SharedUniform, type Vec3Input } from '../../uniforms';
+import type { Node } from 'three/webgpu';
 import type { PbrLook } from '../../materialPresets';
 import type { RoomBoost, SceneLights } from '../../sceneLights';
 
@@ -152,8 +153,25 @@ export interface PbrOptions {
   translucency?: Vec3Input;
   /** 해진 느낌 거칠기 (긁힘·손자국·올·닳음 그림과 모서리 닳음, `createWearTexture`). 기본 없음 */
   wear?: PbrWear;
+  /**
+   * 겉에 덧입히는 막 (이끼, 녹물, 먼지): 표면 무늬 다음, 빛 계산 앞에서 바탕색·거칠기·금속성을 고친다. 노드 재질만 받는다.
+   * 같은 함수 객체를 준 재질끼리만 셰이더를 나눠 쓰므로 재질마다 새로 만들지 말고 하나를 함께 준다.
+   */
+  coat?: PbrCoat;
+  /** 정점을 옮기는 노드 (바람 등, 인스턴스 행렬을 곱한 뒤의 물체 좌표). 노드 재질만 받는다. 그림자 깊이 그림에는 들어가지 않는다 */
+  position?: Node<'vec3'>;
   side?: Side;
 }
+
+/** 막이 고치는 표면. `base`·`roughness`·`metallic`은 변수라 `assign`으로 바꾼다. 자리와 법선은 월드 좌표다 */
+export interface PbrCoatSurface {
+  readonly base: Node<'vec3'>;
+  readonly roughness: Node<'float'>;
+  readonly metallic: Node<'float'>;
+  readonly worldPos: Node<'vec3'>;
+  readonly normal: Node<'vec3'>;
+}
+export type PbrCoat = (surface: PbrCoatSurface) => void;
 
 /**
  * 해진 느낌 거칠기 (`PbrOptions.wear`, docs/lib/shading.md "해진 느낌"). 그림(`createWearTexture`)의 네 채널

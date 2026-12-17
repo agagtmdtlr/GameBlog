@@ -9,6 +9,12 @@
     "screenGlow": 0.08,
     "background": [0.135, 0.1, 0.115]
   },
+  "wind": {
+    "strength": 0.6
+  },
+  "weather": {
+    "moss": 1
+  },
   "camera": {
     "fovDegrees": 22
   },

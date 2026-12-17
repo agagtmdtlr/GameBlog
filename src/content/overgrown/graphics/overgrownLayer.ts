@@ -1,5 +1,6 @@
 import {
   Box3,
+  BoxGeometry,
   CanvasTexture,
   Color,
   DepthTexture,
@@ -12,19 +13,22 @@ import {
   type Object3D,
   OrthographicCamera,
   PerspectiveCamera,
+  Raycaster,
   RenderTarget,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   WebGLCoordinateSystem,
   WebGPUCoordinateSystem,
   type BufferGeometry,
   type Material,
 } from 'three';
+import { uniform } from 'three/tsl';
 import { MeshBasicNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import { defineEditScene } from '../../../lib/editable';
 import { RayPicker } from '../../../lib/editable/graphics/rayPicker';
-import { createHandheldModel, type HandheldModel } from '../../../lib/handheld/graphics/handheldModel';
-import type { HandheldSkin } from '../../../lib/handheld/graphics/skin';
+import { createHandheldModel, type HandheldControl, type HandheldModel } from '../../../lib/handheld/graphics/handheldModel';
+import { COLORS, type HandheldSkin } from '../../../lib/handheld/graphics/skin';
 import { BEZEL, BODY, MODEL_SCALE, SCREEN, toModel } from '../../../lib/handheld/layout';
 import { createRandom } from '../../../lib/math/random';
 import { createRansomCanvas } from '../../../lib/ransomText';
@@ -34,12 +38,15 @@ import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import type { FrameView } from '../../../runtime/frame';
 import type { Graphics, RenderLayer } from '../../../runtime/render/graphics';
 import { DEVICE, DEVICE_HALF_DEPTH, DEVICE_HALF_WIDTH } from '../objects/device';
+import { PlantToy } from '../objects/plantToy';
 import { groundHeight, onIsland } from '../objects/terrain';
 import { KIND_SPECS, LAYOUT, SPACES, type LogShape, type RockShape, type SproutShape } from '../placement';
+import { deviceCoat, natureCoat } from '../shaders/weather';
+import { windPosition } from '../shaders/wind';
 import { OVERGROWN_TUNING, TUNED } from '../tuning';
 import { GREENS, leafInstances, type Leaf } from './foliage';
 import { createGrowth } from './growth';
-import { createLcdCanvas } from './lcd';
+import { createLcdCanvas, paintLcd } from './lcd';
 import { islandGeometry, leafGeometry, logGeometry, rockGeometry, tuftGeometry } from './shapes';
 
 /** 게임기 너비 1이 9cm (플라스틱 결의 크기) */
@@ -48,6 +55,9 @@ const SHADOW_SIZE = 2048;
 /** 그림자가 덮는 반 너비 (섬 전체) */
 const SHADOW_HALF = 2.2;
 const GRASS_TUFTS = 4200;
+/** 버튼을 누르면 이는 돌풍의 세기와 잦아드는 빠르기 (1/초) */
+const PRESS_GUST = 1.4;
+const GUST_DECAY = 1.1;
 
 const linear = (hex: number): [number, number, number] => {
   const c = new Color(hex);
@@ -81,13 +91,23 @@ export class OvergrownLayer implements RenderLayer {
   /** 편집기 고르기가 쓰는, 지난 프레임과 같은 카메라 */
   private readonly pickCamera = new PerspectiveCamera();
   private readonly leafShapes = {
-    leaf: leafGeometry(0.62, 0.3, 0.22),
-    broad: leafGeometry(0.36, 0.35, 0.55, 12),
-    blade: leafGeometry(0.2, 0.4, 0.5, 9),
-    tuft: tuftGeometry(),
+    leaf: leafGeometry(0.62, 0.3, 0.22, 0.014),
+    broad: leafGeometry(0.36, 0.35, 0.55, 0.045, 12),
+    blade: leafGeometry(0.2, 0.4, 0.5, 0.03, 9),
+    tuft: tuftGeometry(0.024),
+    moss: tuftGeometry(0.004),
   };
   private readonly foliage: Material;
   private model: HandheldModel | null = null;
+  private readonly lcd = createLcdCanvas();
+  readonly toy = new PlantToy();
+  private readonly raycaster = new Raycaster();
+  private readonly wind = { time: uniform(0), strength: uniform(0) };
+  private gust = 0;
+  private readonly toDevice = uniform(new Matrix4());
+  private readonly moss = uniform(1);
+  private readonly deviceCoat = deviceCoat(this.toDevice, this.moss);
+  private readonly natureCoat = natureCoat(this.moss);
 
   constructor(private readonly graphics: Graphics) {
     const depth = new DepthTexture(SHADOW_SIZE, SHADOW_SIZE);
@@ -103,7 +123,7 @@ export class OvergrownLayer implements RenderLayer {
       ambient: { sky: this.sky, ground: this.ground },
       panels: { count: 1, ...this.glow, size: 0.35 },
     };
-    this.foliage = this.material({ roughness: 0.62 });
+    this.foliage = this.material({ roughness: 0.62, position: windPosition(this.wind) });
     for (const shape of Object.values(this.leafShapes)) this.disposables.add(shape);
 
     this.object.add(this.createIsland());
@@ -129,13 +149,45 @@ export class OvergrownLayer implements RenderLayer {
     );
   }
 
+  /** 시간을 나아간다: 바람, 버튼 움직임. `calm`이면 바람을 멈춘다 (움직임 줄이기) */
+  step(seconds: number, calm: boolean): void {
+    this.wind.time.value += seconds;
+    this.gust *= Math.exp(-seconds * GUST_DECAY);
+    this.wind.strength.value = calm ? 0 : TUNED.wind.strength + this.gust;
+    this.model?.update(seconds);
+  }
+
+  /** 화면의 한 점에 보이는 버튼. 통나무나 돌이 가리면 없다. 풀과 잎은 비켜 누른다 */
+  controlAt(x: number, y: number): HandheldControl | null {
+    const { model } = this;
+    if (!model) return null;
+    const meshes = new Set<Object3D>(model.pickables);
+    this.object.traverse((o) => {
+      if (o instanceof Mesh && !(o as { isInstancedMesh?: boolean }).isInstancedMesh && !(o.material as Material).transparent) meshes.add(o);
+    });
+    this.raycaster.setFromCamera(new Vector2(x, y), this.pickCamera);
+    const hit = this.raycaster.intersectObjects([...meshes], false)[0];
+    return hit ? model.controlAt(hit) : null;
+  }
+
+  /** 버튼을 누르거나 뗀다. 누르는 순간 액정의 화분이 반응하고 섬에 바람이 한 번 인다 */
+  hold(control: HandheldControl, held: boolean): void {
+    this.model?.hold(control, held);
+    if (!held) return;
+    this.gust = PRESS_GUST;
+    if (!this.toy.press(control)) return;
+    paintLcd(this.lcd, this.toy);
+    this.model?.lcdChanged();
+  }
+
   update({ camera, environment }: FrameView): void {
     const l = TUNED.light;
     this.sunDirection.set(...environment.lightDirection);
     this.sunColor.set(...l.sunColor).multiplyScalar(l.sunStrength);
     this.sky.set(...l.sky).multiplyScalar(l.ambient);
     this.ground.set(...l.ground).multiplyScalar(l.ambient);
-    this.updateGlow();
+    this.moss.value = TUNED.weather.moss;
+    this.updateDevice();
 
     const pick = this.pickCamera;
     const { clientWidth, clientHeight } = this.graphics.canvas;
@@ -149,11 +201,12 @@ export class OvergrownLayer implements RenderLayer {
     pick.updateMatrixWorld();
   }
 
-  /** 액정이 앞을 비추는 초록빛: 게임기를 옮기면 따라간다 */
-  private updateGlow(): void {
+  /** 게임기를 따라다니는 것: 겉면 얼룩의 좌표와, 액정이 앞을 비추는 초록빛 */
+  private updateDevice(): void {
     if (!this.model) return;
     const { root } = this.model;
     root.updateWorldMatrix(true, false);
+    this.toDevice.value.copy(root.parent!.matrixWorld).invert();
     const [x, y] = toModel(SCREEN.x + SCREEN.width / 2, SCREEN.y + SCREEN.height / 2);
     this.glow.positions[0].set(x, y, BEZEL.depth).applyMatrix4(root.matrixWorld);
     this.glow.normals[0].set(0, 0, 1).transformDirection(root.matrixWorld);
@@ -249,8 +302,8 @@ export class OvergrownLayer implements RenderLayer {
         return { min: box.min.toArray(), max: box.max.toArray(), matrix: group.matrixWorld.elements };
       },
     });
-    const stone = this.material({ baseColor: linear(0x6f7391), surface: SURFACE_KINDS.plaster });
-    const bark = this.material({ baseColor: linear(0x8f4b2c), roughness: 0.85 });
+    const stone = this.material({ baseColor: linear(0x6f7391), surface: SURFACE_KINDS.plaster, coat: this.natureCoat });
+    const bark = this.material({ baseColor: linear(0x8f4b2c), roughness: 0.85, coat: this.natureCoat });
     const wood = this.material({ baseColor: linear(0xd39a5e), roughness: 0.8 });
     return {
       handheld: kind(KIND_SPECS.handheld, () => this.createDevice()),
@@ -316,7 +369,7 @@ export class OvergrownLayer implements RenderLayer {
       const position = new Vector3(cx + Math.cos(a) * r * size[0], size[1] * 0.69, cz + Math.sin(a) * r * size[2]);
       return { position, up: new Vector3(0, 1, 0), spin: random() * 6.3, scale: [0.045, 0.03, 0.045], tint: random() };
     });
-    return this.leaves('tuft', spots, GREENS.moss);
+    return this.leaves('moss', spots, GREENS.moss);
   }
 
   /** 통나무 등의 이끼 */
@@ -328,7 +381,7 @@ export class OvergrownLayer implements RenderLayer {
       const up = new Vector3(0, Math.cos(a), Math.sin(a));
       return { position: up.clone().multiplyScalar(radius).setX(x), up, spin: random() * 6.3, scale: [0.045, 0.032, 0.045], tint: random() };
     });
-    return this.leaves('tuft', spots, GREENS.moss);
+    return this.leaves('moss', spots, GREENS.moss);
   }
 
   /** 묻힌 게임기와 붙어 자란 것. 밑동 가운데가 원점이다 */
@@ -342,6 +395,7 @@ export class OvergrownLayer implements RenderLayer {
           surface: { rough: SURFACE_KINDS.plastic, glossy: SURFACE_KINDS.glossyPlastic, lens: SURFACE_KINDS.glass, flat: -1 }[finish],
           metersPerUnit: DEVICE_METERS,
           opacity: finish === 'lens' ? 0.14 : 1,
+          ...(finish === 'rough' ? { coat: this.deviceCoat } : {}),
         }),
       picture: (canvas, transparent) => {
         const texture = new CanvasTexture(canvas);
@@ -352,8 +406,9 @@ export class OvergrownLayer implements RenderLayer {
         return { material, texture };
       },
     };
+    paintLcd(this.lcd, this.toy);
     const model = createHandheldModel(skin, {
-      lcdCanvas: createLcdCanvas(),
+      lcdCanvas: this.lcd,
       titleCanvas: createRansomCanvas('Slop Blog', { letterSize: 72 }),
       depth: DEVICE.depth,
     });
@@ -371,9 +426,26 @@ export class OvergrownLayer implements RenderLayer {
       mesh: (geometry, material) => this.mesh(geometry, material),
       leaves: (shape, leaves, palette) => this.leaves(shape, leaves, palette),
     });
-    const body = new Group().add(model.root, ...growth);
+    const body = new Group().add(model.root, this.createBack(skin), ...growth);
     body.rotation.set(-DEVICE.leanBack, 0, DEVICE.leanSide);
     return new Group().add(body);
+  }
+
+  /** 뒷면: 건전지 뚜껑과 손가락 홈 줄 (게임기 좌표) */
+  private createBack(skin: HandheldSkin): Group {
+    const plate = skin.plastic({ color: COLORS.body, finish: 'rough' });
+    const groove = skin.plastic({ color: COLORS.groove, finish: 'rough' });
+    const group = new Group();
+    const box = (material: Material, width: number, height: number, depth: number, x: number, y: number) => {
+      const mesh = this.mesh(new BoxGeometry(width, height, depth), material);
+      mesh.position.set(x, y, -DEVICE_HALF_DEPTH);
+      group.add(mesh);
+    };
+    box(groove, 0.7, 0.56, 0.012, 0, 0.52);
+    box(plate, 0.68, 0.54, 0.03, 0, 0.52);
+    for (let i = 0; i < 4; i++) box(groove, 0.2, 0.012, 0.036, 0, 0.66 + i * 0.03);
+    for (let i = 0; i < 5; i++) box(groove, 0.62, 0.014, 0.008, 0, 1.0 + i * 0.05);
+    return group;
   }
 
   dispose(): void {

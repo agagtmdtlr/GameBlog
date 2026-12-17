@@ -57,7 +57,8 @@
 | glTF 그림 | `normalMap`, `normalScale`(1), `metalRoughMap`, `alphaTest`(0) | 노멀 맵은 접선 속성 없이 위치·uv의 화면 미분으로 틀을 만들고 glTF 방향(초록 뒤집기)으로 읽는다. 금속성·거칠기 그림은 초록 거칠기·파랑 금속성을 곱한다. `alphaTest`는 alphaMode MASK |
 | 그림자 | `shadow: { texture, matrix, bias?, normalBias?, texel }` | 비교 함수 단 `DepthTexture`를 3 × 3 하드웨어 비교로 읽어 직사광을 가린다. 그림 밖은 가리지 않는다. 깊이 그림은 쓰는 쪽이 그린다 |
 | 하늘 가림 | `occlusion: { texture, matrices, directions, views, bias?, strength? }` | 하늘 여러 방향(최대 `PBR_OCCLUSION_VIEWS` 16)의 깊이 그림을 한 텍스처에 모아, 방향마다 보이는지를 N·방향 무게로 평균한 몫을 둘레 빛에 곱한다 (반구 앰비언트는 하늘에 그 몫, 땅에 그 반) |
-| 해진 느낌 | `wear: { map, weights, edge?, tile?, uvScale?, strength? }` | 긁힘·손자국·올·닳음 그림과 모서리 닳음을 채널 무게로 거칠기에 더한다. 아래 "해진 느낌" |
+| 해진 느낌 | `wear: { map, weights, edge?, tile?, uvScale?, strength? }` | 긁힘·닳음을 거칠기에. 아래 "해진 느낌" |
+| 막, 정점 | `coat`, `position` | [modules.md](shading/modules.md) |
 | 천 | `sheen`(0), `sheenRoughness`(0.5), `translucency`(0) | `sheen`은 보풀 광택(Charlie 분포, Neubelt 가림): 면·벨벳처럼 윤곽 쪽이 부옇게 밝다. 직사광·화면 빛에 더하고, 둘레 빛에는 어림값(정면 0.15 ~ 윤곽 0.75 몫)을 더한다. `translucency`는 얇은 천·종이의 비침: 뒤에서 든 직사광이 바탕색 × 이 값 × −N·L(요철 없는 면 법선)만큼 앞으로 배어 나온다. 빛 가림 그림·그림자를 그대로 받으므로 양면 판에 뒤쪽 빛 그림을 주면 뒤가 창인 자리만 밝다. 0이면 계산하지 않는다 |
 
 **톤 매핑:** 옵션이 아니라 모든 PBR 재질이 함께 읽는 공유 uniform `PBR_TONE`(x 종류 `TONE_MAPPINGS`: 0 ACES 근사식, 1 AgX, 2 없음 / y AgX 노출 / z AgX 채도)이다. 기본은 ACES라 다른 콘텐츠는 그대로이고, 메인 페이지는 튜닝 `toneMapping`으로 AgX를, Sponza는 없음(스크린 패스 `hdrCamera`가 톤 매핑)을 고른다 (`agxFilm`은 three.js `AgXToneMapping` 식에 채도·대비를 더했다). 대비는 공유 uniform `PBR_TONE_CONTRAST`(기본 1)로, 시그모이드 값을 `AGX_CONTRAST_PIVOT`(0.6) 둘레로 거듭제곱해 어두운 쪽만 누른다.

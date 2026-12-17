@@ -15,13 +15,13 @@ export interface GrowthKit {
   readonly orange: Material;
   readonly pale: Material;
   mesh(geometry: BufferGeometry, material: Material): Mesh;
-  leaves(shape: 'leaf' | 'tuft', leaves: readonly Leaf[], palette: readonly number[]): Object3D;
+  leaves(shape: 'leaf' | 'moss', leaves: readonly Leaf[], palette: readonly number[]): Object3D;
 }
 
 /** 게임기에 붙어 자란 덩굴·덤불·이끼·버섯 (`objects/growth.ts`의 자리, 게임기 좌표) */
 export function createGrowth(kit: GrowthKit): Object3D[] {
   const random = createRandom(9);
-  return [...vines(kit, random), kit.leaves('leaf', bushes(random), GREENS.bush), kit.leaves('tuft', moss(random), GREENS.moss), ...toadstools(kit, random), ...shelves(kit)];
+  return [...vines(kit, random), kit.leaves('leaf', bushes(random), GREENS.bush), kit.leaves('moss', moss(random), GREENS.moss), ...toadstools(kit, random), ...shelves(kit)];
 }
 
 function vines(kit: GrowthKit, random: () => number): Object3D[] {

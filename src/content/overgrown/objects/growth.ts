@@ -32,6 +32,15 @@ export const VINES: readonly Vine[] = [
     path: at([['top', 0.82, 0.3], ['top', 0.93, 0.06, 0.03], ['front', 0.965, 0.96, 0.03], ['front', 0.955, 0.86], ['front', 0.975, 0.76], ['front', 0.96, 0.68]]),
     radius: 0.01, spacing: 0.06, leaf: 0.085,
   },
+  // 뒷면을 비스듬히 가로질러 덤불로 올라가는 굵은 줄기와 곁가지
+  {
+    path: at([['back', 0.12, -0.06], ['back', 0.18, 0.16], ['back', 0.36, 0.3], ['back', 0.34, 0.5], ['back', 0.56, 0.64], ['back', 0.6, 0.84], ['back', 0.74, 0.97, 0.03], ['top', 0.78, 0.86, 0.02]]),
+    radius: 0.016, spacing: 0.085, leaf: 0.135,
+  },
+  {
+    path: at([['back', 0.35, 0.42], ['back', 0.2, 0.56], ['back', 0.22, 0.72], ['back', 0.1, 0.86], ['left', 0.93, 0.95]]),
+    radius: 0.009, spacing: 0.06, leaf: 0.095,
+  },
 ];
 
 /** 잎 덤불: 겉면에서 부푼 반구에 잎을 채운다 */
@@ -48,6 +57,7 @@ export const BUSHES: readonly Bush[] = [
   { at: onDevice('top', 0.8, 0.4, -0.04), radius: 0.3, rise: 0.75, leaves: 330, leaf: 0.1 },
   { at: onDevice('top', 0.95, 0.1, -0.05), radius: 0.19, rise: 0.8, leaves: 170, leaf: 0.085 },
   { at: onDevice('top', 0.6, 0.72, -0.04), radius: 0.17, rise: 0.6, leaves: 110, leaf: 0.08 },
+  { at: onDevice('top', 0.84, 0.9, -0.06), radius: 0.22, rise: 0.7, leaves: 170, leaf: 0.09 },
 ];
 
 /** 빨간 갓 버섯: 덤불에서 솟는다 */
@@ -96,6 +106,8 @@ export const MOSS: readonly MossBand[] = [
   { face: 'left', from: [0.4, 0.94], to: [0.9, 1], count: 45, size: 0.045 },
   { face: 'right', from: [0, 0], to: [1, 0.2], count: 220, size: 0.07 },
   { face: 'right', from: [0.1, 0.9], to: [0.8, 1], count: 70, size: 0.05 },
+  { face: 'back', from: [0, 0], to: [1, 0.2], count: 200, size: 0.07 },
+  { face: 'back', from: [0.5, 0.9], to: [1, 1], count: 60, size: 0.055 },
   { face: 'top', from: [0.02, 0.5], to: [0.55, 0.98], count: 110, size: 0.045 },
   { face: 'top', from: [0.5, 0.1], to: [0.98, 0.95], count: 130, size: 0.055 },
 ];

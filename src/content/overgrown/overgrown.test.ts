@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEZEL, BODY, DPAD, FACE_BUTTONS, MODEL_SCALE } from '../../lib/handheld/layout';
 import { DEVICE, DEVICE_HALF_WIDTH, DEVICE_TOP, onDevice } from './objects/device';
 import { BUSHES, MOSS, SHELVES, TOADSTOOLS, VINES } from './objects/growth';
+import { COLUMNS, LAST_STAGE, PlantToy, ROWS } from './objects/plantToy';
 import { groundHeight, islandEdge, onIsland } from './objects/terrain';
 import { LAYOUT } from './placement';
 
@@ -52,5 +53,27 @@ describe('게임기에 붙은 것', () => {
 
   it('이끼 띠는 겉면 안에 있다', () => {
     for (const { from, to } of MOSS) for (const v of [...from, ...to]) expect(v >= 0 && v <= 1).toBe(true);
+  });
+});
+
+describe('화분 놀이', () => {
+  it('A로 꽃까지 자라고 B로 씨앗까지 줄어든다', () => {
+    const toy = new PlantToy();
+    for (let i = 0; i < 9; i++) toy.press('a');
+    expect(toy.stage).toBe(LAST_STAGE);
+    expect(toy.press('a')).toBe(false);
+    for (let i = 0; i < 9; i++) toy.press('b');
+    expect(toy.stage).toBe(0);
+  });
+
+  it('START는 씨앗으로 되돌리고, 그림은 늘 액정 칸에 맞는다', () => {
+    const toy = new PlantToy();
+    for (const button of ['left', 'left', 'left', 'a', 'a', 'select'] as const) toy.press(button);
+    expect(toy.lean).toBe(-2);
+    const cells = toy.cells();
+    expect(cells).toHaveLength(COLUMNS * ROWS);
+    expect(cells.every((tone) => tone >= 0 && tone <= 3)).toBe(true);
+    toy.press('start');
+    expect([toy.stage, toy.lean]).toEqual([0, 0]);
   });
 });

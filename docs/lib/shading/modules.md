@@ -38,3 +38,10 @@
 - 거인(`content/meadow/shaders/giant.ts`)의 두 겹 안개는 `distanceFog`와 모양이 달라 그대로 두었다.
 - 캔버스로 그리는 텍스처의 설정(`CanvasTexture` + 색 공간·필터·이방성)이 메인 페이지 소품 약 25곳에 되풀이된다. 셰이더가 아니라 이 모듈 밖이고, 책상 장면 파일을 많이 건드려 따로 한다.
 - CPU 쪽 해시·값 노이즈(`cameraShake.ts`, `deskWorldMap.ts`, `deskPaint.ts`)는 식이 서로 달라 하나로 모으면 그림이 바뀐다. 모으려면 화면이 바뀌는 변경으로 한다.
+
+## 재질에 끼우는 노드
+
+`createPbrNodeMaterial`의 두 옵션이다. 쓰는 곳은 [content/overgrown.md](../../content/overgrown.md).
+
+- **`coat: (surface) => void`:** 이끼·녹물처럼 겉에 덧입힌 막. 표면 무늬 다음, 빛 계산 앞에서 `base`·`roughness`·`metallic`을 `assign`으로 고친다. 자리와 법선은 월드 좌표다. 같은 함수 객체끼리만 셰이더를 나눠 쓰므로 재질마다 새로 만들지 않는다.
+- **`position: Node<'vec3'>`:** 바람처럼 정점을 옮긴다. 인스턴스 행렬을 곱한 뒤의 물체 좌표다. 콘텐츠가 따로 그리는 그림자 깊이 그림에는 들어가지 않는다.

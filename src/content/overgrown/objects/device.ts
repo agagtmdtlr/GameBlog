@@ -20,7 +20,7 @@ export const DEVICE_HALF_DEPTH = (DEVICE.depth * MODEL_SCALE) / 2;
 export const DEVICE_TOP = BODY.height * MODEL_SCALE - DEVICE.buried;
 
 /** 게임기의 겉면 */
-export type DeviceFace = 'front' | 'left' | 'right' | 'top';
+export type DeviceFace = 'front' | 'back' | 'left' | 'right' | 'top';
 
 export interface SurfacePoint {
   readonly position: Vec3;
@@ -29,7 +29,7 @@ export interface SurfacePoint {
 
 /**
  * 겉면의 한 점 (게임기 좌표: 밑동이 땅에 닿는 가운데가 원점, y 위, 앞이 +z).
- * - 앞: `u` 왼쪽에서 오른쪽 0~1, `v` 땅 0에서 꼭대기 1
+ * - 앞·뒤: `u` (앞에서 볼 때) 왼쪽에서 오른쪽 0~1, `v` 땅 0에서 꼭대기 1
  * - 왼쪽·오른쪽: `u` 앞에서 뒤 0~1, `v` 땅 0에서 꼭대기 1
  * - 위: `u` 왼쪽에서 오른쪽 0~1, `v` 앞에서 뒤 0~1
  * `lift`만큼 겉면에서 띄운다.
@@ -40,6 +40,8 @@ export function onDevice(face: DeviceFace, u: number, v: number, lift = 0): Surf
   switch (face) {
     case 'front':
       return { position: [across, v * DEVICE_TOP, DEVICE_HALF_DEPTH + lift], normal: [0, 0, 1] };
+    case 'back':
+      return { position: [across, v * DEVICE_TOP, -DEVICE_HALF_DEPTH - lift], normal: [0, 0, -1] };
     case 'left':
       return { position: [-DEVICE_HALF_WIDTH - lift, v * DEVICE_TOP, back], normal: [-1, 0, 0] };
     case 'right':

@@ -26,6 +26,16 @@ export const OVERGROWN_TUNING = defineTuning(
         background: { type: 'color', default: [0.135, 0.1, 0.115], space: 'srgb', label: '배경 색' },
       },
     },
+    wind: {
+      label: '바람',
+      files: ['shaders/wind.ts'],
+      params: { strength: { type: 'number', default: 0.6, min: 0, max: 3, step: 0.05, label: '세기' } },
+    },
+    weather: {
+      label: '이끼와 얼룩',
+      files: ['shaders/weather.ts'],
+      params: { moss: { type: 'number', default: 1, min: 0, max: 1, step: 0.05, label: '짙기' } },
+    },
     camera: {
       label: '구도',
       params: {

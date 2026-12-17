@@ -99,6 +99,7 @@ export function createPbrNodeMaterial(input: PbrOptions, build: PbrNodeBuild = {
   // 반투명하면 미리 곱한 알파로 내서 반사가 흐려지지 않는다.
   material.premultipliedAlpha = opacity < 1;
   material.depthWrite = opacity >= 1;
+  if (options.position) material.positionNode = options.position;
 
   const look = build.look ?? { on: uniform(0), baseColor: uniform(new Vector3()), roughness: uniform(0), metallic: uniform(0), surface: uniform(-1) };
   const surfaceStatic = options.surface ?? d.surface;
@@ -288,6 +289,8 @@ export function createPbrNodeMaterial(input: PbrOptions, build: PbrNodeBuild = {
       const edge = smoothstep(120, 600, turn.div(max(move, 1e-7))).mul(clamp(sample.a.add(sample.r).add(0.45), 0, 1));
       roughness.assign(clamp(roughness.add(dot(weights, sample).add(edgeAmount.mul(edge)).mul(strength)), 0.04, 1));
     }
+
+    options.coat?.({ base, roughness, metallic, worldPos, normal: geometryNormal });
 
     // 편집기의 광원 보기: 받은 빛만 보이게 같은 회색 흙으로 바꾼다 (개발 서버에서만 셰이더에 넣는다)
     if (import.meta.env.DEV) {

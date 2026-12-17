@@ -167,19 +167,21 @@ export function shelfGeometry(radius: number): { top: BufferGeometry; rim: Buffe
   };
 }
 
-/** 양면으로 보이게 삼각형을 뒤집어 한 벌 더 넣는다. 법선은 그대로라 뒤에서 봐도 어둡게 뒤집히지 않는다 */
-function bothSides(points: number[], normals: number[], faces: number[]): BufferGeometry {
+/** 양면으로 보이게 삼각형을 뒤집어 한 벌 더 넣는다. 법선은 그대로라 뒤에서 봐도 어둡게 뒤집히지 않는다. `sway`는 바람에 흔들리는 거리(`shaders/wind.ts`) */
+function bothSides(points: number[], normals: number[], faces: number[], sway: number[]): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('sway', new Float32BufferAttribute(sway, 1));
   const back: number[] = [];
   for (let i = 0; i < faces.length; i += 3) back.push(faces[i], faces[i + 2], faces[i + 1]);
   geometry.setIndex([...faces, ...back]);
   return geometry;
 }
 
-/** 잎 한 장: 밑동이 원점, +z로 길이 1, 위가 +y. 가운데 맥을 따라 접히고 끝이 `droop`만큼 처진다 */
-export function leafGeometry(width: number, fold: number, droop: number, segments = 5): BufferGeometry {
+/** 잎 한 장: 밑동이 원점, +z로 길이 1, 위가 +y. 가운데 맥을 따라 접히고 끝이 `droop`만큼 처지고, 바람에 `flex`만큼 흔들린다 */
+export function leafGeometry(width: number, fold: number, droop: number, flex: number, segments = 5): BufferGeometry {
+  const sway: number[] = [];
   const points: number[] = [];
   const normals: number[] = [];
   const faces: number[] = [];
@@ -190,6 +192,7 @@ export function leafGeometry(width: number, fold: number, droop: number, segment
     const slope = 0.4 * Math.cos(t * Math.PI * 0.8) - 2 * droop * t;
     for (const side of [-1, 0, 1]) {
       points.push(side * half, y + Math.abs(side) * half * fold, t);
+      sway.push(flex * t * t);
       const n = new Vector3(-side * fold, 1, -slope).normalize();
       normals.push(n.x, n.y, n.z);
     }
@@ -198,11 +201,12 @@ export function leafGeometry(width: number, fold: number, droop: number, segment
       for (const k of [0, 1]) faces.push(a + k, a + k + 3, a + k + 1, a + k + 1, a + k + 3, a + k + 4);
     }
   }
-  return bothSides(points, normals, faces);
+  return bothSides(points, normals, faces, sway);
 }
 
-/** 풀 한 포기: 잎 다섯이 밑동에서 벌어진다. 키 1. 법선은 위를 봐 풀밭이 한 덩어리로 부드럽게 보인다 */
-export function tuftGeometry(): BufferGeometry {
+/** 풀 한 포기: 잎 다섯이 밑동에서 벌어진다. 키 1. 법선은 위를 봐 풀밭이 한 덩어리로 부드럽게 보인다. 바람에 끝이 `flex`만큼 흔들린다 */
+export function tuftGeometry(flex: number): BufferGeometry {
+  const sway: number[] = [];
   const points: number[] = [];
   const normals: number[] = [];
   const faces: number[] = [];
@@ -219,6 +223,7 @@ export function tuftGeometry(): BufferGeometry {
       const reach = 0.06 + t * t * 0.42;
       for (const s of [-1, 1]) {
         points.push(out.x * reach + side.x * half * s, t * height, out.z * reach + side.z * half * s);
+        sway.push(flex * t * t);
         const n = new Vector3(out.x * 0.45, 1, out.z * 0.45).normalize();
         normals.push(n.x, n.y, n.z);
       }
@@ -228,5 +233,5 @@ export function tuftGeometry(): BufferGeometry {
       }
     }
   }
-  return bothSides(points, normals, faces);
+  return bothSides(points, normals, faces, sway);
 }
