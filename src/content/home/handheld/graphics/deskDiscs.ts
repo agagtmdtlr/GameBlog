@@ -2,15 +2,11 @@ import { BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, Mesh, Plane
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr as createPbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
 import { MAGAZINE } from './deskMagazine';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
+import { HOME_LIGHTS } from './materials';
 import { dropPile, type PileItem, type PileShape, type PileSupport } from './discPile';
 import { BODY, MODEL_SCALE, POSE } from '../layout';
 import { deskPlacement, type DeskPlacement } from './deskPlacement';
-import { SUN_SHADOW } from './sunShadow';
 import { wearFor, type WearKind } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -404,21 +400,12 @@ function pbr(options: {
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness ?? 0.5,
     metallic: options.metallic ?? 0,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: options.surface,
     wear: wearFor(options.surface, options.wear),
     metersPerUnit: 0.09,
     map: options.map,
     opacity: options.opacity,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: ENVIRONMENT.intensity,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
   });
 }
 

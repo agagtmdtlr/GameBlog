@@ -28,6 +28,7 @@
 | 입력과 조작 | 키보드·마우스(PC 전용), `WalkFlyControls`, 일시 정지 화면 | [engine/input.md](engine/input.md) |
 | three.js 렌더러 | `runtime/render/`, `Graphics`, `RenderLayer`, three.js와 우리 코드의 경계, 셰이더 규약, 색공간, 브라우저 확인 | [engine/rendering.md](engine/rendering.md) |
 | 공용 셰이더 | `lib/shading/`, 툰·외곽선·PBR, TSL 조립 모듈(해시·노이즈·안개), 재질 프리셋·`pbrLookSlot`, 해진 느낌 `wear` | [lib/shading.md](lib/shading.md) |
+| 장면 광원 묶음 | `SceneLights`, `lights`, `roomBoost`, `HOME_LIGHTS`·`ROOM_BOOST`, 해·방 빛·판 광원 한곳에 | [lib/sceneLights.md](lib/sceneLights.md) |
 | 스크린 스페이스 후처리 | `lib/shading/post/`, `NodeScreenPassChain`, `post.chain`, SSAO·DOF·빛줄기·블룸, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
 | 멈춘 메시 묶기 | `lib/shading/batching/`, `StaticBatcher`, `BatchPlanner`, 그리기 호출 줄이기, `PBR_BAKED_LOCAL`, `?batch=off` | [lib/batching.md](lib/batching.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid` | [lib/culling.md](lib/culling.md) |
@@ -46,7 +47,7 @@
 
 | 기능 | 키워드 | 문서 |
 |---|---|---|
-| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 픽셀 고르기, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
+| 편집기와 튜닝 | `src/editor/`, `lib/tuning/`, `lib/editable/`, `tuning.json`, `&edit`, 오브젝트 모드, 렌더 모드, 픽셀 고르기, main에 반영, 결정 C·D | [tools/editor.md](tools/editor.md) |
 | 추상화 보기 | 편집기의 그래픽스·추상화 전환, `src/layout/`, 등록부 `objects.ts`, 카메라 개체, 결정 L | [tools/abstractView.md](tools/abstractView.md) |
 | 리소스 저장소 | R2, `assets/manifest.json`, `assets:*`, 로컬 시험 자리, `assetUrl`, 결정 S·E | [tools/assets.md](tools/assets.md) |
 | R2 운영 | Cloudflare 설정, 키 파일, 새 PC에서 시작, 토큰, 비용 | [tools/r2.md](tools/r2.md) |

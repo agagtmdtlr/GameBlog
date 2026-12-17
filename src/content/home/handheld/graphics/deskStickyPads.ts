@@ -1,11 +1,7 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -24,7 +20,7 @@ export const STICKY_PADS = {
     { color: 'green', size: 0.051 / 0.09, height: 0.006 / 0.09, at: [-0.08, -0.03], turn: -0.2 },
   ],
   /** 방 빛(환경 맵)을 더 받는 배율 (명함·카세트테이프와 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.stickyPads,
   roughness: 0.7,
 } as const;
 
@@ -230,8 +226,6 @@ export function stickyPadsGeometry(): BufferGeometry {
 
 // ---- 재질 ----
 
-const roomLight = boostedRoomLight(() => STICKY_PADS.roomBoost);
-
 function atlasTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS.width;
@@ -247,19 +241,11 @@ function stickyPadsMaterial(): PbrMaterial {
     baseColor: [1, 1, 1],
     roughness: STICKY_PADS.roughness,
     metallic: 0,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     metersPerUnit: 0.09,
     map: atlasTexture(),
     wear: wear('paper'),
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: STICKY_PADS.roomBoost,
   });
 }
 

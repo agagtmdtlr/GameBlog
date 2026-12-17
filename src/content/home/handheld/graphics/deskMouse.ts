@@ -1,12 +1,8 @@
 import { BufferGeometry, CatmullRomCurve3, Color, DataTexture, Float32BufferAttribute, Group, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoColorSpace, Plane, RGBAFormat, Ray, SRGBColorSpace, TubeGeometry, Vector2, Vector3, type Texture } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { SUN_SHADOW } from './sunShadow';
 import { wearFor } from './wear';
 
 /**
@@ -85,7 +81,7 @@ export const MOUSE = {
   /** 손때 그림 크기 (가로, 세로 텍셀) */
   grimeSize: [48, 80] as const,
   /** 방 빛(환경 맵)을 더 받는 배율 (키보드의 `roomBoost`와 같은 꾀: 노을 그늘에 묻히지 않게) */
-  roomBoost: 1.3,
+  roomBoost: ROOM_BOOST.mouse,
   /**
    * 끌어 옮기기 (2026-12-14 사용자 요청: 마우스를 잡고 끌면 일정 범위 안에서 움직인다): 놓인 자리에서 마우스 제 좌표로 왼쪽(−x)·오른쪽·앞(−y, 손바닥 쪽)·뒤로
    * 갈 수 있는 거리. 네 사분면을 반지름이 다른 타원 조각으로 이어 모서리를 깎는다 (`clampSlide`). 왼쪽은 키보드, 오른쪽은 물컵, 앞은 포스트잇,
@@ -455,9 +451,6 @@ export function bootProfile(): [number, number][] {
   return points;
 }
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => MOUSE.roomBoost);
-
 /** 손때 그림 둘 (색, 거칠기). 마우스 하나라 만들 때마다 새로 그린다 */
 function grimeTextures(): { map: Texture; metalRoughMap: Texture } {
   const { width, height, color, roughness } = grimePixels();
@@ -478,19 +471,11 @@ function material(color: number, roughness: number = MOUSE.roughness, surface?: 
   return pbrSlotted({
     baseColor: [c.r, c.g, c.b],
     roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface,
     wear: wearFor(surface),
     metersPerUnit: 0.09,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: MOUSE.roomBoost,
     map: maps?.map,
     metalRoughMap: maps?.metalRoughMap,
   });

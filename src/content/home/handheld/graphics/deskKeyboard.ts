@@ -1,12 +1,8 @@
 import { BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, Shape, TubeGeometry, Vector3, type Texture } from 'three';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { SUN_SHADOW } from './sunShadow';
 import { wearFor, type WearKind } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -57,7 +53,7 @@ export const KEYBOARD = {
    * 방 빛(환경 맵)을 게임기보다 더 받는 배율 (2026-12-01). 키보드는 창 틈새 빛줄기 밖이라 방 빛만으로는
    * 노을 그늘에 묻혀 초콜릿색으로 보여, 바랜 베이지색이 드러나게 키운다 (책상의 `DESK.sunBoost`와 같은 꾀).
    */
-  roomBoost: 1.3,
+  roomBoost: ROOM_BOOST.keyboard,
   /**
    * 누르기 (2026-12-03 사용자 요청): 키를 누르고 있는 동안 키캡이 `travel`(월드, 약 5mm. 실제 4mm보다 조금 과장해 멀리서도 보이게)만큼 내려가고, 떼면 올라온다.
    * 내려갈 때는 `downSpeed`, 올라올 때는 `upSpeed`(1/초)로 다가간다 (스프링이 밀어 올리는 듯 조금 느리게).
@@ -368,9 +364,6 @@ export function keycapGeometry(key: Key, cell: Cell, canvasSize: { width: number
   return geometry;
 }
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => KEYBOARD.roomBoost);
-
 function material(options: { color: number; map?: Texture; surface?: number; roughness?: number; glow?: number; wear?: WearKind }): PbrMaterial {
   const c = new Color(options.color);
   const glow = options.glow ? new Color(KEYBOARD.colors.led).multiplyScalar(options.glow) : new Color(0, 0, 0);
@@ -378,20 +371,12 @@ function material(options: { color: number; map?: Texture; surface?: number; rou
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness ?? KEYBOARD.roughness,
     emissive: [glow.r, glow.g, glow.b],
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: options.surface,
     wear: wearFor(options.surface, options.wear),
     metersPerUnit: 0.09,
     map: options.map,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: KEYBOARD.roomBoost,
   });
 }
 

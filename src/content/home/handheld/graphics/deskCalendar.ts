@@ -2,12 +2,8 @@ import { BoxGeometry, CanvasTexture, Color, Group, Mesh, PlaneGeometry, TorusGeo
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
 import { type CalendarSheet, MONTH_NAMES, calendarSheet, sameSheet } from '../calendarPage';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { SUN_SHADOW } from './sunShadow';
 import { wearFor } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -32,7 +28,7 @@ export const CALENDAR = {
   /** 스프링 고리 수·반지름·굵기 */
   rings: { count: 24, radius: 0.045, tube: 0.007 },
   /** 방 빛(환경 맵)을 더 받는 배율 (키보드의 `roomBoost`와 같은 꾀) */
-  roomBoost: 1.5,
+  roomBoost: ROOM_BOOST.calendar,
   /** 종이 바탕색 배수: 저녁 방의 남색 빛만으로는 흰 종이가 잿빛으로 묻혀 이만큼 곱한다 */
   paperGain: 4,
   /** sRGB 색: 판지, 종이 옆면, 스프링 */
@@ -50,29 +46,18 @@ const SHEET = { width: CALENDAR.width * 0.96, height: SLANT * 0.86 };
 /** 달력 장 그림 크기 (px) */
 const CANVAS = { width: 1024, height: Math.round((1024 * SHEET.height) / SHEET.width) };
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => CALENDAR.roomBoost);
-
 function material(options: { color?: number; gain?: number; map?: CanvasTexture; roughness: number; surface: number; metallic?: number }): PbrMaterial {
   const c = new Color(options.color ?? 0xffffff).multiplyScalar(options.gain ?? 1);
   return pbrSlotted({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness,
     metallic: options.metallic,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: options.surface,
     wear: wearFor(options.surface),
     metersPerUnit: 0.09,
     map: options.map,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: CALENDAR.roomBoost,
   });
 }
 

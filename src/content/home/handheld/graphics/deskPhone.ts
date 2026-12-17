@@ -12,11 +12,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -51,7 +47,7 @@ export const PHONE = {
   /** 케이스 거칠기 (무광 실리콘) */
   roughness: 0.62,
   /** 방 빛(환경 맵)을 더 받는 배율. 키보드 앞은 창 빛줄기 밖이라 머그와 같은 꾀를 쓴다 */
-  roomBoost: 1.3,
+  roomBoost: ROOM_BOOST.phone,
 } as const;
 
 /** 유리(화면 그림 판)의 폭·길이·모서리 반지름 */
@@ -82,9 +78,6 @@ export function lockText(time: Date): LockText {
     date: `${time.getMonth() + 1}월 ${time.getDate()}일 ${WEEKDAYS[time.getDay()]}요일`,
   };
 }
-
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => PHONE.roomBoost);
 
 /** 가운데 원점, 폭 `w`·길이 `l`·모서리 반지름 `r`인 둥근 사각형 */
 function roundedRect(w: number, l: number, r: number): Shape {
@@ -331,19 +324,11 @@ export function createDeskPhone(): DeskPhone {
   const caseMaterial = pbr({
     baseColor: [c.r, c.g, c.b],
     roughness: PHONE.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: SURFACE_KINDS.plastic,
     wear: wear('plasticMatte'),
     metersPerUnit: 0.09,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: PHONE.roomBoost,
   });
   const body = new Mesh(phoneCaseGeometry(), caseMaterial);
   body.castShadow = true;

@@ -1,11 +1,7 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, NoColorSpace, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -30,7 +26,7 @@ export const DIARY = {
   /** 가름끈: 책장 밑에서 나와 앞으로 눕는 길이, 아래로 늘어지는 길이, 너비, 두께, 가운데 x */
   ribbon: { out: 0.09, drop: 0.3, width: 0.045, thickness: 0.004, x: 0.12 },
   /** 방 빛(환경 맵)을 더 받는 배율 (포스트잇·명함과 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.diary,
 } as const;
 
 /** 표지 위에 놓인 것(연필·지우개)이 앉는 높이: 바닥에서 윗 표지 윗면, 고무줄 두께까지 */
@@ -286,8 +282,6 @@ export function diaryGeometry(): BufferGeometry {
 
 // ---- 재질 ----
 
-const roomLight = boostedRoomLight(() => DIARY.roomBoost);
-
 function atlasTexture(draw: (ctx: CanvasRenderingContext2D) => void, colorSpace: typeof SRGBColorSpace | typeof NoColorSpace): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS.width;
@@ -307,20 +301,12 @@ function diaryMaterial(): PbrMaterial {
     baseColor: [1, 1, 1],
     roughness: 1,
     metallic: 1,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     metersPerUnit: 0.09,
     map: atlas.map,
     metalRoughMap: atlas.metalRoughMap,
     wear: wear('fabric'),
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: DIARY.roomBoost,
   });
 }
 

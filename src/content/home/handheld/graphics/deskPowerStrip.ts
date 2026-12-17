@@ -2,7 +2,7 @@ import { type BufferGeometry, BoxGeometry, CatmullRomCurve3, CircleGeometry, Cyl
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
-import { boostedRoomLight } from './materials';
+import { ROOM_BOOST } from './materials';
 import { ROOM } from './windowLight';
 import { paletteAtlas, paletteMaterial, type PaletteMaps } from './paletteAtlas';
 
@@ -29,7 +29,7 @@ export const POWER_STRIP = {
   /** 멀티탭 전선 반지름, 책상 끝까지 거리(원점에서 +x로, 놓인 자리 8.3에서 책상 오른쪽 끝 9.55까지) */
   cord: { radius: 0.03, edge: 1.25 },
   /** 방 빛(환경 맵)을 더 받는 배율 (필기도구와 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.powerStrip,
 } as const;
 
 /** 팔레트 칸: sRGB 색, 거칠기, 금속성. 3 × 3 칸, 왼쪽 위부터 채운다 (가장 가까운 픽셀로 읽어 칸끼리 섞이지 않는다) */
@@ -305,15 +305,12 @@ export function powerStripGeometry(): BufferGeometry {
 
 // ---- 재질 ----
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => POWER_STRIP.roomBoost);
-
 let palette: PaletteMaps | null = null;
 
 /** 팔레트 색 그림과 거칠기·금속성 그림 (glTF 규약: 초록 거칠기, 파랑 금속성). 그림은 함께 쓰고 재질은 만들 때마다 새로 (추상화 보기가 갈아 끼우고 버린다) */
 function powerStripMaterial(): PbrMaterial {
   palette ??= ATLAS.maps();
-  return paletteMaterial(palette, undefined, roomLight);
+  return paletteMaterial(palette, undefined, POWER_STRIP.roomBoost);
 }
 
 export interface DeskPowerStrip {

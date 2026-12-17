@@ -14,6 +14,7 @@ import {
   Vector3,
 } from 'three';
 import { POSE } from '../layout';
+import { TUNED } from '../tuning';
 import { drawSunsetSky } from '../../sunsetSky';
 import { ROOM, SUN_ON_DESK, WINDOW } from './windowLight';
 import { canvasTexture } from './canvasTexture';
@@ -24,11 +25,20 @@ import { canvasTexture } from './canvasTexture';
  * 창 모양과 해 방향은 `windowLight.ts`(`WINDOW`, `SUN_ON_DESK`)에 있다. 실제 벽·창·커튼은 `deskRoom.ts`.
  * 직사광(창빛)과 환경 큐브 맵(방)의 색·밝기를 여기에 모은다. 밝기는 선형 값이다.
  */
+/** 튜닝 `windowSun`의 색 × 세기 (선형 RGB) */
+export function sunColorOf(sun: { readonly color: readonly number[]; readonly intensity: number }, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
+  for (let i = 0; i < 3; i++) out[i] = sun.color[i] * sun.intensity;
+  return out;
+}
+
 export const DUSK = {
   /** 해가 비추는 방향 (월드, 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. 판 좌표 `SUN_ON_DESK`를 판 기울기만큼 돌린 것 */
   sunDirection: SUN_ON_DESK.clone().applyAxisAngle(new Vector3(1, 0, 0), -POSE.tiltX),
-  /** 노을빛의 색과 세기 (2026-12-06까지의 노을과 같다) */
-  sunColor: [2.1, 0.78, 0.3] as [number, number, number],
+  /**
+   * 노을빛의 색과 세기 (선형). 튜닝 `windowSun`의 색 × 세기이고(기본 [2.1, 0.78, 0.3], 2026-12-06까지의 노을과 같다),
+   * 편집기에서 바꾸면 `handheldView`가 이 배열에 다시 넣는다. 재질·창밖·빛줄기가 이 배열을 함께 참조한다
+   */
+  sunColor: sunColorOf(TUNED.windowSun),
   /** 환경 맵을 넣기 전의 하늘·땅 반구 앰비언트 (노을 진 방의 따뜻한 그늘) */
   skyColor: [0.12, 0.09, 0.12] as [number, number, number],
   groundColor: [0.05, 0.035, 0.035] as [number, number, number],

@@ -1,12 +1,8 @@
 import { type CanvasTexture, NoColorSpace, SRGBColorSpace } from 'three';
 import type { PbrOptions } from '../../../../lib/shading';
 import { canvasTexture } from './canvasTexture';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
+import { HOME_LIGHTS } from './materials';
 import { pbr, type PbrMaterial } from './pbr';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
-import { windowLightMask } from './windowLight';
 
 /** 팔레트 칸 하나: sRGB 색(16진), 거칠기, 금속성 */
 export interface Swatch {
@@ -59,24 +55,16 @@ export function paletteAtlas<K extends string>(palette: Readonly<Record<K, Swatc
 }
 
 /** 팔레트 그림을 쓰는 공용 PBR 재질: 색·거칠기·금속성은 그림이 정하고, 해진 느낌과 방 빛 세기만 소품마다 다르다 */
-export function paletteMaterial(maps: PaletteMaps, wear: PbrOptions['wear'], envIntensity: PbrOptions['envIntensity']): PbrMaterial {
+export function paletteMaterial(maps: PaletteMaps, wear: PbrOptions['wear'], roomBoost?: number): PbrMaterial {
   return pbr({
     baseColor: [1, 1, 1],
     roughness: 1,
     metallic: 1,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     metersPerUnit: 0.09,
     map: maps.map,
     metalRoughMap: maps.metalRoughMap,
     wear,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost,
   });
 }

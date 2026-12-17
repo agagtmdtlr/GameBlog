@@ -2,7 +2,7 @@ import { type BufferGeometry, BoxGeometry, CylinderGeometry, Group, LatheGeometr
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
-import { boostedRoomLight } from './materials';
+import { ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { paletteAtlas, paletteMaterial, type PaletteMaps } from './paletteAtlas';
 
@@ -28,7 +28,7 @@ export const STATIONERY = {
   /** 지우개: 가로·세로·높이 (약 4.5 × 2.2 × 1.1cm), 종이 띠 너비 */
   eraser: { width: 0.5, depth: 0.24, height: 0.12, sleeve: 0.3 },
   /** 방 빛(환경 맵)을 더 받는 배율 (탁상 시계와 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.stationery,
 } as const;
 
 /**
@@ -321,9 +321,6 @@ export function eraserGeometry(): BufferGeometry {
 
 // ---- 재질 ----
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => STATIONERY.roomBoost);
-
 let palette: PaletteMaps | null = null;
 
 /**
@@ -332,7 +329,7 @@ let palette: PaletteMaps | null = null;
  */
 function stationeryMaterial(): PbrMaterial {
   palette ??= ATLAS.maps();
-  return paletteMaterial(palette, wear('stationery'), roomLight);
+  return paletteMaterial(palette, wear('stationery'), STATIONERY.roomBoost);
 }
 
 export interface DeskStationery {

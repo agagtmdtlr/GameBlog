@@ -15,6 +15,7 @@ import {
 import type { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { createToonNodeMaterial } from '../../../lib/shading/node';
+import type { SceneLights } from '../../../lib/shading';
 import { BLOCKS, POND, type Block, type Kind } from '../objects/composition';
 import { COLUMNS, groundHeight, MOUNTAIN_Z, ROWS } from '../objects/terrain';
 import { CAMERA, type Vec3 } from '../objects/view';
@@ -96,7 +97,10 @@ export class BlockoutLayer implements RenderLayer {
   private readonly edges = new EdgesGeometry(this.box);
   private readonly lines = new LineBasicMaterial();
   private readonly geometries: BufferGeometry[];
-  private readonly lightDir = new Vector3(...TUNED.blockout.lightDirection).normalize();
+  /** 장면 광원 묶음 (`lib/shading`의 `SceneLights`): 블록아웃은 툰 음영이라 해 방향만 쓴다 (튜닝 `blockout.lightDirection`) */
+  private readonly lights: SceneLights = {
+    sun: { direction: new Vector3(...TUNED.blockout.lightDirection).normalize(), color: [1, 1, 1] },
+  };
 
   constructor() {
     for (const block of BLOCKS) {
@@ -132,7 +136,7 @@ export class BlockoutLayer implements RenderLayer {
     if (!material) {
       material = createToonNodeMaterial({
         color: GIANT_HAND_TUNING.uniform('blockout', surface),
-        lightDir: this.lightDir,
+        lights: this.lights,
         shadeLevels: [1, 0.78, 0.58],
         rim: 0,
         side: DoubleSide,

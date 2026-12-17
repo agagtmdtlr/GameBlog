@@ -3,11 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -67,10 +63,7 @@ function material(color: number, opacity: number, roughness: number, frost?: { m
   return pbr({
     baseColor: [c.r, c.g, c.b],
     roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     // 얼음은 유리 무늬 대신 서리 그림의 요철과 제 거칠기를 쓰고, 해진 느낌도 넣지 않는다 (매끈하게 녹는 면)
     surface: frost ? SURFACE_KINDS.plain : SURFACE_KINDS.glass,
     map: frost?.map,
@@ -78,12 +71,6 @@ function material(color: number, opacity: number, roughness: number, frost?: { m
     wear: frost ? undefined : wear('glass'),
     metersPerUnit: 0.09,
     opacity,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: ENVIRONMENT.intensity,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
   });
 }
 

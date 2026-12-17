@@ -23,7 +23,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { CameraView, FrameView } from '../../../runtime/frame';
 import type { RenderLayer } from '../../../runtime/render/graphics';
 import { assetUrl } from '../../../lib/assets/assetUrl';
-import { PBR_OCCLUSION_VIEWS } from '../../../lib/shading';
+import { PBR_OCCLUSION_VIEWS, type SceneLights } from '../../../lib/shading';
 import { createPbrNodeMaterial } from '../../../lib/shading/node';
 import { SPONZA_TUNING, TUNED } from '../tuning';
 import { SPONZA_CLOTH, SponzaCloth, sponzaClothKind } from './sponzaCloth';
@@ -174,6 +174,22 @@ export class SponzaLayer implements RenderLayer {
     occlusionViews: { value: 0 },
   };
 
+  /** 장면 광원 묶음 (`lib/shading`의 `SceneLights`): 해(방향·색·그림자)와 하늘·땅 앰비언트. 모든 재질이 이 묶음 하나를 참조하고 `update`가 튜닝 값으로 채운다 */
+  private readonly lights: SceneLights = {
+    sun: {
+      direction: this.uniforms.lightDir,
+      color: this.uniforms.lightColor,
+      shadow: {
+        texture: this.shadowTarget.depthTexture!,
+        matrix: this.shadowMatrix,
+        bias: this.uniforms.shadowBias,
+        normalBias: this.uniforms.shadowNormalBias,
+        texel: 1 / SHADOW_SIZE,
+      },
+    },
+    ambient: { sky: this.uniforms.skyColor, ground: this.uniforms.groundColor },
+  };
+
   constructor(onError: (error: unknown) => void) {
     this.ready = new GLTFLoader()
       .loadAsync(assetUrl('sponza/model'))
@@ -215,18 +231,8 @@ export class SponzaLayer implements RenderLayer {
       metalRoughMap: source.roughnessMap,
       alphaTest: source.alphaTest,
       side: source.side,
-      lightDir: u.lightDir,
-      lightColor: u.lightColor,
-      skyColor: u.skyColor,
-      groundColor: u.groundColor,
+      lights: this.lights,
       exposure: u.exposure,
-      shadow: {
-        texture: this.shadowTarget.depthTexture!,
-        matrix: this.shadowMatrix,
-        bias: u.shadowBias,
-        normalBias: u.shadowNormalBias,
-        texel: 1 / SHADOW_SIZE,
-      },
       occlusion: {
         texture: this.occlusionTarget.depthTexture!,
         matrices: this.occlusionMatrices,

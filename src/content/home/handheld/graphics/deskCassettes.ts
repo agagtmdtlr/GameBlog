@@ -1,11 +1,7 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -25,7 +21,7 @@ export const CASSETTES = {
   /** 알맹이 테이프: 길이 10cm, 폭 6.4cm, 두께 1.2cm */
   tape: { length: 1.115, width: 0.71, height: 0.133 },
   /** 방 빛(환경 맵)을 더 받는 배율 (필기도구·화분과 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.cassettes,
   roughness: 0.38,
 } as const;
 
@@ -373,8 +369,6 @@ export function cassettesGeometry(stack: CassetteStack = 'radio'): BufferGeometr
 
 // ---- 재질 ----
 
-const roomLight = boostedRoomLight(() => CASSETTES.roomBoost);
-
 function atlasTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS.width;
@@ -393,19 +387,11 @@ function cassettesMaterial(): PbrMaterial {
     baseColor: [1, 1, 1],
     roughness: CASSETTES.roughness,
     metallic: 0,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     metersPerUnit: 0.09,
     map: atlasTexture(),
     wear: wear('plasticGlossy'),
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: CASSETTES.roomBoost,
   });
   return shared;
 }

@@ -1,11 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
 import { pbr } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { SCREEN_LIGHTS } from './screenLight';
+import { HOME_LIGHTS } from './materials';
 import { smooth } from '../deskPaint';
 import { DESK } from './studentDesk';
-import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
 import { type Cloth, type WindField, bindCloth, createCloth, flutter, gust as windGust } from '../../../../lib/cloth';
 import { weaveField, weaveNormalMap, weaveTexture } from './curtainWeave';
@@ -84,10 +81,7 @@ export function createDeskCurtain(): DeskCurtain {
   const material = pbr({
     baseColor: base,
     roughness: CURTAIN.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     metersPerUnit: DESK.metersPerUnit,
     map,
     // 면 결 요철: 바탕 그림과 같은 높이로 만든 노멀 맵. 세기는 튜닝 `curtain.weave`(편집기 "커튼 → 결 요철 세기")
@@ -100,11 +94,6 @@ export function createDeskCurtain(): DeskCurtain {
     translucency: [CURTAIN.translucency, CURTAIN.translucency, CURTAIN.translucency],
     // 커튼 뒤 창 구멍: 창이면 노을이 비치고 벽이면 어둡다
     lightMask: curtainLightMask(),
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: ENVIRONMENT.intensity,
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
     side: DoubleSide,
   });
   const { panels } = WINDOW.curtain;

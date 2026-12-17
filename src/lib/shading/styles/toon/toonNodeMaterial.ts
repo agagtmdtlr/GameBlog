@@ -12,7 +12,9 @@ import { TOON_DEFAULTS, type ToonOptions } from './toonMaterial';
  */
 export function createToonNodeMaterial(options: ToonOptions): MeshBasicNodeMaterial {
   const color = vec3Node(options.color ?? [1, 1, 1]);
-  const lightDir = vec3Node(options.lightDir);
+  const direction = options.lightDir ?? options.lights?.sun.direction;
+  if (direction === undefined) throw new Error('툰 재질에는 lightDir나 lights가 있어야 한다');
+  const lightDir = vec3Node(direction);
   const shadeEdges = vec2Node(options.shadeEdges ?? TOON_DEFAULTS.shadeEdges);
   const shadeLevels = vec3Node(options.shadeLevels ?? TOON_DEFAULTS.shadeLevels);
   const rim = floatNode(options.rim ?? TOON_DEFAULTS.rim);
