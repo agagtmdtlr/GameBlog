@@ -10,11 +10,12 @@
  * 편집기는 콘텐츠를 모르고 공용 튜닝 등록부(`lib/tuning/`)만 본다. 콘텐츠 id는 주소의 `?content=`이고,
  * 메인 페이지는 `home`을 넘긴다 (게임기 보기를 그릴 때 튜닝이 등록된다).
  */
+import { isInContentFrame } from '../lib/contentFrame';
 import { storageKey } from '../lib/storage/namespace';
 import { findEditScene, onEditScenesChanged, setEditorOpen, type PlaceTool } from '../lib/editable';
 import { findTuning, onTuningsChanged } from '../lib/tuning';
 import type { EditorPanel, EditorView } from './panel';
-import { clampPanelWidth, contentIdOf, readEditorState, writeEditorState, type EditorUrlState } from './state';
+import { clampPanelWidth, contentIdOf, readEditorState, sceneEditHref, writeEditorState, type EditorUrlState, type SceneChoice } from './state';
 import './editor.css';
 
 const WIDTH_KEY = storageKey('gameblog.tuningEditor.width');
@@ -68,6 +69,8 @@ export interface AbstractScreen {
 export interface EditorOptions {
   /** 추상화 화면을 만든다 (처음 켤 때 한 번). 없는 콘텐츠면 전환 단추를 숨긴다 */
   readonly abstract?: () => Promise<AbstractScreen>;
+  /** 패널 맨 위 씬 메뉴에 보일 콘텐츠. 없으면 메뉴를 숨긴다 */
+  readonly scenes?: readonly SceneChoice[];
 }
 
 /** 편집기를 설치한다. 주소에 `&edit`가 있으면 바로 연다. `contentId`를 안 주면 주소에서 읽는다. */
@@ -126,6 +129,11 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     updateUrl();
     void applyView();
   };
+  // 씬은 페이지를 새로 열어 바꾼다 (실행 틀은 한 페이지에 콘텐츠 하나). 메인 페이지가 띄운 틀 안이면 틀이 아니라 바깥 페이지를 옮긴다
+  const goToScene = (id: string) => {
+    const target = isInContentFrame() ? window.parent : window;
+    target.location.assign(sceneEditHref(location.pathname, id));
+  };
   const launcher = createLauncher(() => (panel ? close() : void open(lastPage)));
 
   const updateUrl = () => {
@@ -146,7 +154,7 @@ export function installEditor(contentId: string | null = contentIdOf(location.se
     opening = true;
     const { EditorPanel } = await import('./panel').finally(() => (opening = false));
     if (panel) return;
-    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null);
+    panel = new EditorPanel(contentId, () => updateUrl(), options.abstract ? chooseView : null, options.scenes ?? [], goToScene);
     launcher.setAttribute('aria-pressed', 'true');
     const root = panel.root;
     // 패널 안의 입력이 게임(창·문서에 건 키·마우스 듣기)으로 가지 않게 막는다.
