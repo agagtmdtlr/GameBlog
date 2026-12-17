@@ -11,6 +11,12 @@ type V3 = Node<'vec3'>;
 
 const PI = 3.14159265;
 
+/**
+ * 비스듬할수록 1로 가는 `(1 - cos)^power` (Schlick 프레넬 등). 단위 벡터끼리의 내적도 반올림으로 1을 살짝 넘고, WGSL `pow`는 밑이
+ * 음수면 NaN이다. NaN 픽셀 하나가 블룸을 타고 화면에 하얀 사각형으로 번지므로 0에서 자른다.
+ */
+export const grazing = (cos: F, power: number): F => pow(max(cos.oneMinus(), 0), power);
+
 /** 정면 반사율: 유전체는 4%, 금속은 바탕색 */
 export const pbrF0 = Fn(([base, metallic]: [V3, F]) => mix(vec3(0.04), base, metallic));
 
@@ -29,7 +35,7 @@ export const pbrDirect = Fn(([n, v, l, base, metallic, roughness, lightColor]: [
   const k = rough.add(1).mul(rough.add(1)).div(8);
   const G = NoV.div(NoV.mul(k.oneMinus()).add(k)).mul(NoL.div(NoL.mul(k.oneMinus()).add(k)));
   const F0 = pbrF0(base, metallic);
-  const Fr = F0.add(F0.oneMinus().mul(pow(VoH.oneMinus(), 5)));
+  const Fr = F0.add(F0.oneMinus().mul(grazing(VoH, 5)));
   const specular = Fr.mul(D.mul(G)).div(NoV.mul(4).mul(max(NoL, 1e-4)));
   const diffuse = Fr.oneMinus().mul(metallic.oneMinus()).mul(base).div(PI);
   return diffuse.add(specular).mul(lightColor).mul(NoL).mul(PI);
@@ -40,7 +46,7 @@ export const pbrAmbientLit = Fn(([n, v, base, metallic, roughness, diffuseLight,
   const rough = clamp(roughness, 0.04, 1);
   const NoV = max(dot(n, v), 1e-4);
   const F0 = pbrF0(base, metallic);
-  const Fr = F0.add(max(vec3(rough.oneMinus()), F0).sub(F0).mul(pow(NoV.oneMinus(), 5)));
+  const Fr = F0.add(max(vec3(rough.oneMinus()), F0).sub(F0).mul(grazing(NoV, 5)));
   return diffuseLight.mul(Fr.oneMinus()).mul(metallic.oneMinus()).mul(base).add(specularLight.mul(Fr).mul(rough.mul(0.7).oneMinus()));
 });
 
@@ -75,5 +81,5 @@ export const pbrSheen = Fn(([n, v, l, sheenColor, sheenRoughness, lightColor]: [
 /** 둘레 빛이 내는 보풀 광택의 어림값: 정면에서 옅고 윤곽에서 짙다 */
 export const pbrSheenAmbient = Fn(([n, v, sheenColor, diffuseLight]: [V3, V3, V3, V3]) => {
   const NoV = max(dot(n, v), 0);
-  return sheenColor.mul(diffuseLight).mul(pow(NoV.oneMinus(), 3).mul(0.6).add(0.15));
+  return sheenColor.mul(diffuseLight).mul(grazing(NoV, 3).mul(0.6).add(0.15));
 });
