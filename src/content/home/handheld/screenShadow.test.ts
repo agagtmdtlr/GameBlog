@@ -15,6 +15,9 @@ const renderer = {
 } as unknown as Parameters<typeof drawScreenShadows>[0];
 const scene = { traverseVisible: () => undefined } as unknown as Parameters<typeof drawScreenShadows>[1];
 
+/** 책상 면 법선 */
+const UP = new Vector3(0, 1, 0);
+
 /** 월드 자리를 칸 `i`의 그림 자리(x, y 0~1, 깊이)로 옮긴다 */
 const project = (i: number, point: Vector3) => {
   const clip = new Vector4(point.x, point.y, point.z, 1).applyMatrix4(SCREEN_SHADOW.matrices[i]);
@@ -27,9 +30,9 @@ describe('모니터 화면 빛 그림자', () => {
     expect(SCREEN_SHADOW.texel).toBeGreaterThan(0);
   });
 
-  it('화면 바로 앞의 점은 그 모니터 칸 가운데에 맺힌다', () => {
-    placeScreenShadow(0, new Vector3(0, 0, 0), new Vector3(0, 0, 1));
-    placeScreenShadow(1, new Vector3(5, 0, 0), new Vector3(0, 0, 1));
+  it('화면에서 45° 아래 앞의 점은 그 모니터 칸 가운데에 맺힌다', () => {
+    placeScreenShadow(0, new Vector3(0, 0, 0), new Vector3(0, 0, 1), UP);
+    placeScreenShadow(1, new Vector3(5, 0, 0), new Vector3(0, 0, 1), UP);
     setScreenShadowCount(2);
     expect(SCREEN_SHADOW.count).toEqual({ value: 2 });
     drawScreenShadows(renderer, scene); // 좌표계를 정하고 행렬을 채운다
@@ -37,11 +40,22 @@ describe('모니터 화면 빛 그림자', () => {
       [0, 0],
       [1, 5],
     ] as const) {
-      const p = project(i, new Vector3(x, 0, 3));
+      // 카메라는 화면 앞 0.25에서 아래로 45° 기울어 본다
+      const p = project(i, new Vector3(x, -3, 3.25));
       expect(p.x).toBeCloseTo((i + 0.5) / PBR_SCREEN_SHADOWS, 5);
       expect(p.y).toBeCloseTo(0.5, 5);
       expect(p.z).toBeGreaterThan(0);
       expect(p.z).toBeLessThan(1);
+    }
+  });
+
+  it('책상 밑처럼 가파른 아래쪽과 화면 앞 수평까지 그림 안에 든다', () => {
+    for (const point of [new Vector3(0, -8, 0.5), new Vector3(0, -8, 2), new Vector3(0, 0, 8), new Vector3(-7, -8, 2)]) {
+      const p = project(0, point);
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.x).toBeLessThan(1 / PBR_SCREEN_SHADOWS);
+      expect(p.y).toBeGreaterThan(0);
+      expect(p.y).toBeLessThan(1);
     }
   });
 
@@ -50,7 +64,7 @@ describe('모니터 화면 빛 그림자', () => {
     drawScreenShadows(renderer, scene);
     drawScreenShadows(renderer, scene);
     expect(renders).toBe(before);
-    placeScreenShadow(0, new Vector3(0, 1, 0), new Vector3(0, 0, 1)); // 모니터가 옮기면 두 칸을 다시 그린다
+    placeScreenShadow(0, new Vector3(0, 1, 0), new Vector3(0, 0, 1), UP); // 모니터가 옮기면 두 칸을 다시 그린다
     drawScreenShadows(renderer, scene);
     expect(renders).toBe(before + 2);
   });

@@ -49,7 +49,7 @@ V_DEPTH = -0.22                    # 앞섶이 만나는 높이 (V 목)
 OPENING = 0.008                    # 앞섶 사이 반 틈
 BAND = {"hem": 0.05, "cuff": 0.05, "front": 0.028}   # 고무단 너비
 PINCH = {"hem": 0.9, "cuff": 0.86}                    # 고무단이 조이는 몫 (쉬는 길이)
-TILE = 0.144                       # 골 무늬 그림 한 장의 길이 (deskChair.ts의 `garment.tile`)
+TILE = (0.144, 0.192)              # 니트 그림 한 장이 덮는 가로·세로 길이 (src/content/home/handheld/knitPaint.ts의 `KNIT.tile`)
 
 ALONG = Vector((math.cos(SLEEVE_ANGLE), -math.sin(SLEEVE_ANGLE)))
 ACROSS = Vector((-math.sin(SLEEVE_ANGLE), -math.cos(SLEEVE_ANGLE)))
@@ -388,40 +388,119 @@ settled = last
 bm = bmesh.new()
 verts = [bm.verts.new(p) for p in settled]
 uv_layer = bm.loops.layers.uv.new("UVMap")
-
-
-def band_of(p, side):
-    """고무단 종류: hem·cuff·front(앞섶과 목둘레)"""
-    if abs(p.x) > SHOULDER.x:
-        return "cuff" if (Vector((abs(p.x), p.y)) - SHOULDER).dot(ALONG) > SLEEVE - BAND["cuff"] else None
-    if p.y < HEM.y + BAND["hem"]:
-        return "hem"
-    if side > 0 and min(distance(Vector((abs(p.x), p.y)), front_edge), distance(Vector((abs(p.x), p.y)), front_neck)) < BAND["front"]:
-        return "front"
-    if side <= 0 and distance(p, back_neck) < BAND["front"]:
-        return "front"
-    return None
-
-
-def uv_of(p, sleeve):
-    """골이 몸판에서는 세로로, 소매에서는 소매 길이로 흐른다 (그림의 줄은 v 방향)"""
-    if sleeve:
-        local = Vector((abs(p.x), p.y)) - SHOULDER
-        return (local.dot(ACROSS) / TILE, local.dot(ALONG) / TILE)
-    return (p.x / TILE, p.y / TILE)
-
-
+back_layer = bm.faces.layers.int.new("back")
+spot = {v: flat[k] for k, v in enumerate(verts)}       # 점마다 옷본 자리
+facing = {v: side_of[k] for k, v in enumerate(verts)}  # 점마다 앞(+1)·뒤(-1)·솔기(0)
 for a, b, d, panel in faces:
     face = bm.faces.new((verts[a], verts[b], verts[d]))
     face.smooth = True
-    sleeve = abs((flat[a].x + flat[b].x + flat[d].x) / 3) > SHOULDER.x
-    for corner, k in zip(face.loops, (a, b, d)):
-        corner[uv_layer].uv = uv_of(flat[k], sleeve)
-bm.verts.ensure_lookup_table()
+    face[back_layer] = panel == "back"
 bm.normal_update()
 
 # 시뮬레이션의 잔 떨림만 한 번 고른다
 bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.25, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+
+# ---- 고무단: 색과 짜임이 달라 경계를 따라 면을 자른다 (모양은 그대로, 경계가 톱니로 보이지 않게) ----
+front_line = front_edge + front_neck[1:]
+
+
+def neck_gap(v):
+    """앞섶·목둘레 고무단의 바깥 끝까지 (안이면 음수)"""
+    p = spot[v]
+    q = Vector((abs(p.x), p.y))
+    near = []
+    if facing[v] >= 0:
+        near.append(distance(q, front_line))
+    if facing[v] <= 0:
+        near.append(distance(p, back_neck))
+    return min(near) - BAND["front"]
+
+
+def hem_gap(v):
+    return spot[v].y - HEM.y - BAND["hem"]
+
+
+def cuff_gap(v):
+    q = Vector((abs(spot[v].x), spot[v].y))
+    return SLEEVE - BAND["cuff"] - (q - SHOULDER).dot(ALONG) if q.x > SHOULDER.x + 1e-6 else 1.0
+
+
+def cut_along(gap_of):
+    gap = {v: gap_of(v) for v in bm.verts}
+    gap = {v: 0.0 if abs(g) < 0.0008 else g for v, g in gap.items()}
+    for edge in [e for e in bm.edges if gap[e.verts[0]] * gap[e.verts[1]] < 0]:
+        a, b = edge.verts
+        t = gap[a] / (gap[a] - gap[b])
+        _, v = bmesh.utils.edge_split(edge, a, t)
+        spot[v] = spot[a].lerp(spot[b], t)
+        facing[v] = facing[a] or facing[b]
+        gap[v] = 0.0
+    for face in list(bm.faces):
+        on = [v for v in face.verts if gap[v] == 0.0]
+        if len(on) == 2 and not bm.edges.get(on):
+            bmesh.utils.face_split(face, *on)
+    return gap
+
+
+gaps = {name: cut_along(gap_of) for name, gap_of in (("neck", neck_gap), ("hem", hem_gap), ("cuff", cuff_gap))}
+for name, gap_of in (("neck", neck_gap), ("hem", hem_gap), ("cuff", cuff_gap)):
+    for v in bm.verts:
+        if v not in gaps[name]:
+            gaps[name][v] = gap_of(v)
+
+
+def part_of(face):
+    """면이 드는 부분: neck(앞섶과 목둘레)·rib(밑단과 소맷부리)·body"""
+    def within(name):
+        return sum(gaps[name][v] for v in face.verts) < 0
+    return "neck" if within("neck") else "rib" if within("hem") or within("cuff") else "body"
+
+
+def along(p, points):
+    """선에서 가장 가까운 자리까지 선을 따라 잰 길이"""
+    best, run = (1e9, 0.0), 0.0
+    for a, b in zip(points, points[1:]):
+        d = b - a
+        t = max(0.0, min(1.0, (p - a).dot(d) / d.length_squared))
+        best = min(best, ((p - a - d * t).length, run + d.length * t))
+        run += d.length
+    return best[1]
+
+
+def length(points):
+    return sum((b - a).length for a, b in zip(points, points[1:]))
+
+
+FRONT_RUN, BACK_RUN = length(front_line), length(back_neck)
+
+
+def uv_of(p, part, sleeve, back, left):
+    """무늬가 몸판에서는 세로로, 소매에서는 소매 길이로 흐른다. 목둘레 고무단의 골은 가장자리에 수직이다
+    (u는 오른 앞섶 밑에서 목 뒤를 돌아 왼 앞섶 밑까지 잰 길이, v는 가장자리에서 들어온 거리). glTF가 v를 뒤집어 내므로 여기서 한 번 뒤집어, 페이지의 그림에서 위가 위가 되게 한다"""
+    if part == "neck":
+        q = Vector((abs(p.x), p.y))
+        if back:
+            run, depth = FRONT_RUN + BACK_RUN - along(p, back_neck), distance(p, back_neck)
+        else:
+            run, depth = along(q, front_line), distance(q, front_line)
+            if left:
+                run = 2 * FRONT_RUN + BACK_RUN - run
+        return (run / TILE[0], 1 - depth / TILE[1])
+    if sleeve:
+        local = Vector((abs(p.x), p.y)) - SHOULDER
+        return (local.dot(ACROSS) / TILE[0], 1 - local.dot(ALONG) / TILE[1])
+    return (p.x / TILE[0], 1 - p.y / TILE[1])
+
+
+PARTS = ("body", "rib", "neck")
+for face in bm.faces:
+    part = part_of(face)
+    face.material_index = PARTS.index(part)
+    middle = sum((spot[v] for v in face.verts), Vector((0, 0))) / len(face.verts)
+    for corner in face.loops:
+        corner[uv_layer].uv = uv_of(spot[corner.vert], part, abs(middle.x) > SHOULDER.x, face[back_layer], middle.x < 0)
+bm.verts.ensure_lookup_table()
+bm.verts.index_update()
 bm.normal_update()
 
 # 연결: 팔·몸통이 한 덩어리인지, 끊긴 변이 트인 곳(목둘레+앞섶+밑단, 소맷부리 둘)뿐인지
@@ -450,13 +529,12 @@ while left:
                 stack.append(n)
 assert openings == 3, f"트인 곳이 {openings}곳 (앞섶·밑단 둘레 1, 소맷부리 2이어야 한다)"
 
-# 고무단은 도톰하게 (경계에서 부드럽게 오른다)
-normals = [v.normal.copy() for v in bm.verts]
-for k, v in enumerate(bm.verts):
-    if band_of(flat[k], side_of[k]):
-        v.co += normals[k] * 0.0022
+# 고무단은 도톰하게 (경계의 점은 그대로 두어 몸판과 이어진다)
+normals = {v: v.normal.copy() for v in bm.verts}
+for v in bm.verts:
+    if all(face.material_index for face in v.link_faces):
+        v.co += normals[v] * 0.0022
 bm.normal_update()
-smooth_normals = [v.normal.copy() for v in bm.verts]
 
 # 가장자리 단면: 트인 변에서 안쪽으로 두께만큼 접어 넣는다 (종이처럼 얇아 보이지 않게)
 boundary = [e for e in bm.edges if e.is_boundary]
@@ -471,29 +549,43 @@ for edge in boundary:
     uvs = {a: existing[uv_layer].uv.copy(), b: existing.link_loop_next[uv_layer].uv.copy()}
     face = bm.faces.new((b, a, inner[a], inner[b]))
     face.smooth = True
+    face.material_index = existing.face.material_index
     for corner, source in zip(face.loops, (b, a, a, b)):
         corner[uv_layer].uv = uvs[source] + Vector((0.02, 0.02)) * (corner.vert in inner.values())
 bm.normal_update()
 
-baked = bpy.data.meshes.new("cardigan_baked")
-bm.to_mesh(baked)
-bm.free()
-result = bpy.data.objects.new("cardigan", baked)
+# 부분마다 한 메시로 낸다 (재질이 다르다). 법선은 이어진 메시에서 구한 것을 나눠 가져 경계가 꺾여 보이지 않는다
+bm.verts.index_update()
+results = []
+for k, name in enumerate(("cardigan", "cardigan_rib", "cardigan_neck")):
+    mine = [face for face in bm.faces if face.material_index == k]
+    used = sorted({v for face in mine for v in face.verts}, key=lambda v: v.index)
+    at = {v: i for i, v in enumerate(used)}
+    part_mesh = bpy.data.meshes.new(name)
+    part_mesh.from_pydata([v.co for v in used], [], [[at[v] for v in face.verts] for face in mine])
+    layer = part_mesh.uv_layers.new(name="UVMap")
+    for polygon, face in zip(part_mesh.polygons, mine):
+        polygon.use_smooth = True
+        for i, corner in zip(polygon.loop_indices, face.loops):
+            layer.data[i].uv = corner[uv_layer].uv
+    part_mesh.normals_split_custom_set_from_vertices([v.normal for v in used])
+    results.append(bpy.data.objects.new(name, part_mesh))
 cloth_object.name = "cardigan_sim"
-result.name = "cardigan"
+results[0].name = "cardigan"
 
 # ---- 단추: 오른쪽 앞섶을 따라 다섯, 굳은 천의 자리와 방향으로 ----
 button_bm = bmesh.new()
 for i in range(5):
-    spot = Vector((OPENING + BAND["front"] / 2, HEM.y + 0.03 + i * (V_DEPTH - HEM.y - 0.04) / 4))
-    k = min((k for k in range(len(flat)) if side_of[k] > 0), key=lambda k: (flat[k] - spot).length)
-    n = smooth_normals[k]
+    place = Vector((OPENING + BAND["front"] / 2, HEM.y + 0.03 + i * (V_DEPTH - HEM.y - 0.04) / 4))
+    v = min((v for v in spot if facing[v] > 0), key=lambda v: (spot[v] - place).length)
+    n = v.normal
     turn = n.to_track_quat("Z", "Y").to_matrix().to_4x4()
     bmesh.ops.create_cone(button_bm, cap_ends=True, segments=14, radius1=0.0085, radius2=0.0075, depth=0.0035,
-                          matrix=Matrix.Translation(baked.vertices[k].co + n * 0.002) @ turn)
+                          matrix=Matrix.Translation(v.co + n * 0.002) @ turn)
 button_mesh = bpy.data.meshes.new("cardigan_buttons")
 button_bm.to_mesh(button_mesh)
 button_bm.free()
+bm.free()
 buttons = bpy.data.objects.new("cardigan_buttons", button_mesh)
 
 # ---- 검사 ----
@@ -514,8 +606,8 @@ for obj in chair:
         if hit:
             deepest = max(deepest, -(inverse @ p - where).dot(normal))
 info = {
-    "verts": len(baked.vertices),
-    "tris": sum(len(p.vertices) - 2 for p in baked.polygons),
+    "verts": sum(len(o.data.vertices) for o in results),
+    "tris": {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in results},
     "openings": openings,
     "stretch": {"p1": round(stretch[len(stretch) // 100], 3), "p50": round(stretch[len(stretch) // 2], 3), "p99": round(stretch[-len(stretch) // 100], 3)},
     "lastMoveMm": round(speed * 1000, 2),
@@ -525,11 +617,11 @@ info = {
 print("CARDIGAN_INFO " + json.dumps(info), flush=True)
 
 # ---- 내보내기 ----
-scene.collection.objects.link(result)
-scene.collection.objects.link(buttons)
+for obj in (*results, buttons):
+    scene.collection.objects.link(obj)
 for obj in scene.objects:
-    obj.select_set(obj in (result, buttons))
-bpy.context.view_layer.objects.active = result
+    obj.select_set(obj in (*results, buttons))
+bpy.context.view_layer.objects.active = results[0]
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_yup=True, export_apply=False,
                           export_animations=False, export_materials="NONE", export_morph=False)
 

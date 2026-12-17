@@ -17,3 +17,10 @@ test('굽는 스크립트의 의자 치수가 deskChair.ts의 CHAIR와 같다', 
   expect(numbers(script, 'SEAT =')).toEqual(numbers(chair, 'seat:'));
   expect(numbers(script, 'BACK =')).toEqual(numbers(chair, 'back:'));
 });
+
+test('굽는 스크립트의 니트 그림 크기가 knitPaint.ts의 KNIT.tile과 같다', () => {
+  const tile = (text, pattern) => pattern.exec(text)?.slice(1).map(Number);
+  const baked = tile(read('tools/blender/chairCardigan.py'), /TILE = \(([\d.]+), ([\d.]+)\)/);
+  expect(baked).toHaveLength(2);
+  expect(tile(read('src/content/home/handheld/knitPaint.ts'), /tile: \[([\d.]+), ([\d.]+)\]/)).toEqual(baked);
+});
