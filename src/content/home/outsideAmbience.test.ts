@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUST_WAVES, ambienceLevel, leafRustle, loopedBrownNoise, nextCarDelay, outsideAudible, rustleCurve } from './outsideAmbience';
+import { CRICKETS, GUST_WAVES, ambienceLevel, cricketChirps, loopedBrownNoise, nextCarDelay, outsideAudible } from './outsideAmbience';
 import { soundDefaults } from './soundTuning';
 
 const OUTSIDE = soundDefaults('soundOutside');
@@ -55,26 +55,28 @@ describe('창밖 소리 (outsideAmbience.ts)', () => {
     expect(rough / power).toBeLessThan(0.05);
   });
 
-  it('나뭇잎은 알갱이로 끊긴 잡음이라 조용한 틈이 있다', () => {
-    const data = leafRustle(48000 * 2, 48000);
-    expect(Math.max(...data.map(Math.abs))).toBeCloseTo(1, 5);
-    const quiet = data.filter((x) => Math.abs(x) < 0.02).length / data.length;
-    expect(quiet).toBeGreaterThan(0.1);
+  it('풀벌레는 잡음 없는 맑은 음이고, 울음 사이가 조용하며 되풀이 이음매가 0이다', () => {
+    const rate = 48000;
+    const data = cricketChirps(rate * 8, rate);
+    expect(data.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0)).toBeCloseTo(1, 5);
+    expect(data[0]).toBe(0);
+    expect(data[data.length - 1]).toBe(0);
+    // 대부분의 시간은 조용하다 (울음은 짧고 드문드문하다)
+    const quiet = data.filter((x) => x === 0).length / data.length;
+    expect(quiet).toBeGreaterThan(0.6);
+    // 잡음이 아니라 음이다: 이웃 표본 걸음이 가장 높은 울음의 사인 걸음(겹쳐 울어도 크기의 합만큼)을 넘지 않는다
+    const top = Math.max(...CRICKETS.map(([pitch]) => pitch));
+    const together = CRICKETS.reduce((sum, [, , size]) => sum + size, 0);
+    let largest = 0;
+    for (let i = 1; i < data.length; i++) largest = Math.max(largest, Math.abs(data[i] - data[i - 1]));
+    expect(largest).toBeLessThanOrEqual(2 * Math.sin((Math.PI * top) / rate) * together * 1.05);
   });
 
-  it('나뭇잎은 돌풍이 셀 때만 스치고, 잔잔할 때는 조금만 난다', () => {
-    const curve = rustleCurve(OUTSIDE.leavesThreshold, OUTSIDE.leavesCalm);
-    expect(curve[0]).toBeCloseTo(OUTSIDE.leavesCalm, 5);
-    expect(curve[curve.length - 1]).toBeCloseTo(1, 5);
-    for (let i = 1; i < curve.length; i++) expect(curve[i]).toBeGreaterThanOrEqual(curve[i - 1]);
-    const middle = curve[Math.floor((curve.length - 1) * ((OUTSIDE.leavesThreshold + 1) / 2))];
-    expect(middle).toBeCloseTo(OUTSIDE.leavesCalm, 2);
-  });
-
-  it('바람은 낮고, 나뭇잎은 높은 쪽을 깎아 쉬익거리지 않는다 (2026-12-17 사용자 요청)', () => {
+  it('바람은 낮고, 높은 잡음 줄기가 없다 (2026-12-17 사용자 요청)', () => {
     expect(OUTSIDE.windCutoff).toBeLessThan(600);
-    expect(OUTSIDE.leavesCenter).toBeLessThan(3000);
-    expect(OUTSIDE.leavesTop).toBeLessThan(6000);
+    expect(OUTSIDE.townCutoff).toBeLessThan(600);
+    expect(Object.keys(OUTSIDE).some((key) => key.startsWith('leaves'))).toBe(false);
+    expect(OUTSIDE.cricketGain).toBeLessThan(OUTSIDE.windGain);
     expect(GUST_WAVES.reduce((sum, [, share]) => sum + share, 0)).toBeCloseTo(1, 5);
   });
 });

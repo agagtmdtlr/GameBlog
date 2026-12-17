@@ -1,3 +1,4 @@
+import { openChannel, type AudioChannel } from './audioMixer';
 import { TUNED } from './handheld/tuning';
 
 /**
@@ -51,40 +52,41 @@ export interface ClickSounds {
 }
 
 export function createClickSounds(): ClickSounds {
-  let context: AudioContext | null = null;
+  let channel: AudioChannel | null = null;
   let noise: AudioBuffer | null = null;
   let disposed = false;
   /** 로봇 소리가 끝나는 때 (`AudioContext` 시각) */
   let robotUntil = 0;
 
   /** 처음 누를 때 만든다 */
-  const ensure = (): AudioContext | null => {
-    if (context || disposed) return context;
-    const Ctor = window.AudioContext as typeof AudioContext | undefined;
-    if (!Ctor) return null;
-    context = new Ctor();
+  const ensure = (): AudioChannel | null => {
+    if (channel || disposed) return channel;
+    channel = openChannel();
+    if (!channel) return null;
+    const { context } = channel;
     noise = context.createBuffer(1, Math.ceil(context.sampleRate * NOISE_SECONDS), context.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    return context;
+    return channel;
   };
 
   /** 그 음량에서 `seconds` 동안 사라지는 `GainNode` */
-  const envelope = (ctx: AudioContext, gain: number, now: number, seconds: number): GainNode => {
-    const node = ctx.createGain();
+  const envelope = (ch: AudioChannel, gain: number, now: number, seconds: number): GainNode => {
+    const node = ch.context.createGain();
     node.gain.setValueAtTime(gain, now);
     // 크기 0이면 0인 채로 둔다
     if (gain > 0.001) node.gain.exponentialRampToValueAtTime(0.001, now + seconds);
-    node.connect(ctx.destination);
+    node.connect(ch.input);
     return node;
   };
 
   return {
     play(kind, down) {
-      const ctx = ensure();
-      if (!ctx || !noise) return;
-      void ctx.resume();
+      const ch = ensure();
+      if (!ch || !noise) return;
+      const ctx = ch.context;
       const recipe = clickRecipe(kind, down);
+      ch.hold(Math.max(recipe.noise.seconds, recipe.body.seconds));
       const pitch = 1 + (Math.random() * 2 - 1) * TUNED[CLICK_PAGES[kind]].spread;
       const now = ctx.currentTime;
 
@@ -94,23 +96,24 @@ export function createClickSounds(): ClickSounds {
       filter.type = 'bandpass';
       filter.frequency.value = recipe.noise.frequency * pitch;
       filter.Q.value = recipe.noise.q;
-      source.connect(filter).connect(envelope(ctx, recipe.noise.gain, now, recipe.noise.seconds));
+      source.connect(filter).connect(envelope(ch, recipe.noise.gain, now, recipe.noise.seconds));
       source.start(now);
       source.stop(now + recipe.noise.seconds);
 
       const tone = ctx.createOscillator();
       tone.frequency.value = recipe.body.frequency * pitch;
-      tone.connect(envelope(ctx, recipe.body.gain, now, recipe.body.seconds));
+      tone.connect(envelope(ch, recipe.body.gain, now, recipe.body.seconds));
       tone.start(now);
       tone.stop(now + recipe.body.seconds);
     },
     playRobot() {
-      const ctx = ensure();
-      if (!ctx) return;
-      void ctx.resume();
+      const ch = ensure();
+      if (!ch) return;
+      const ctx = ch.context;
       const now = ctx.currentTime;
       if (now < robotUntil) return;
       robotUntil = now + robotSeconds();
+      ch.hold(robotSeconds());
       const { frequency, depth, wobble, detune, volume, cutoff, ...edge } = TUNED.soundRobot;
       // 커지고 사라지는 시간이 소리보다 길면 소리 안에 들어가게 줄인다
       const fit = Math.min(1, robotSeconds() / (edge.attack + edge.release));
@@ -126,7 +129,7 @@ export function createClickSounds(): ClickSounds {
       filter.type = 'lowpass';
       filter.frequency.value = cutoff;
       filter.Q.value = 6;
-      filter.connect(output).connect(ctx.destination);
+      filter.connect(output).connect(ch.input);
 
       const lfo = ctx.createOscillator();
       lfo.frequency.value = wobble;
@@ -147,8 +150,8 @@ export function createClickSounds(): ClickSounds {
     },
     dispose() {
       disposed = true;
-      void context?.close();
-      context = null;
+      channel?.release();
+      channel = null;
       noise = null;
     },
   };
