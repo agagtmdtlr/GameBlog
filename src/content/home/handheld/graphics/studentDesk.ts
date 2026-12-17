@@ -18,10 +18,7 @@ import { type Speckle } from '../deskPaint';
 import { LAMINATE_SIZES, laminateJob, runPaintJob, speckleJob, type PaintJob } from '../paintJobs';
 import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS } from './materials';
 import { wearFor, type WearKind } from './wear';
 import { canvasTexture } from './canvasTexture';
 
@@ -174,10 +171,8 @@ export function finish(o: FinishOptions): Material {
     emissive: o.emissive instanceof Vector3 ? o.emissive : o.emissive ? [...o.emissive] : undefined,
     surface: o.surface ?? -1,
     wear: wearFor(o.surface, o.wear),
-    lightDir: LIGHT_DIRECTION,
+    lights: HOME_LIGHTS,
     lightColor: boostedSun(o.boost),
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
     metersPerUnit: DESK.metersPerUnit,
     map: o.map ?? null,
     mapBump: o.bump ?? 0,
@@ -185,12 +180,7 @@ export function finish(o: FinishOptions): Material {
     normalScale: o.normalScale,
     sheen: o.sheen ? [o.sheen, o.sheen, o.sheen] : undefined,
     sheenRoughness: o.sheenRoughness,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: o.fill ? { get value() { return ENVIRONMENT.intensity.value * o.fill!; } } : ENVIRONMENT.intensity,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: o.fill || undefined,
     opacity: o.opacity,
     side: o.side,
     alphaTest: o.alphaTest,

@@ -91,7 +91,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 
 - 확인용 그림은 후처리 없이 캔버스에 바로 그린다 (`lib/editable/graphics/debugView.ts`). 그리는 동안만 메시 재질을 바꿔 끼우고 돌려놓으며, 정적 묶음 대신 원래 메시로 그린다 (`StaticBatcher.withSources`). 셰이더에서 정점을 옮기는 재질은 그 `positionNode`를 넘기고, 정점 단계를 통째로 쓰는 재질(`vertexNode`: 먼지·김·창밖)과 더하는 빛판·추상화에서 숨는 것(`userData.layoutHidden`)은 와이어·노멀에서 숨긴다 (`debugPlan.ts`).
 - 배포에 들지 않는다: 콘텐츠는 렌더 모드를 개발 서버에서만 밝히고 그리는 모듈은 처음 켤 때 내려받는다. PBR 셰이더의 회색 흙 분기도 `import.meta.env.DEV`일 때만 넣는다.
-- 노을 창빛은 튜닝 `windowSun`(편집기 "노을 창빛": 세기 2.1, 색, 방 빛 0.25)으로 뺐다. 값을 바꾸면 모든 소품·커튼·창밖·빛줄기가 함께 참조하는 `DUSK.sunColor`를 제자리에서 고치고 방 빛 세기(`ENVIRONMENT.intensity`)를 넣는다. 방 반사 그림(환경 맵)은 처음 한 번 그린 그대로다.
+- 노을 창빛은 튜닝 `windowSun`(편집기 "노을 창빛": 세기 2.1, 색, 방 빛 0.25, 해 쪽 방향)으로 뺐다. 값을 바꾸면 모든 소품·커튼·창밖·빛줄기가 함께 참조하는 `DUSK.sunColor`를 제자리에서 고치고 방 빛 세기(`ENVIRONMENT.intensity`)를 넣는다. 해 쪽 방향은 창빛 가림 그림·그림자 카메라·창밖이 처음에 한 번 읽어 다시 불러야 따른다(`reload`). 방 반사 그림(환경 맵)은 처음 한 번 그린 그대로다. "모니터 화면 빛" 페이지의 판 크기(`size`)와 책상 번짐(`deskGlow`)도 같은 날 박힌 값에서 뺐다. 재질은 모두 장면 빛 묶음 `HOME_LIGHTS` 하나를 읽는다 ([lib/sceneLights.md](../lib/sceneLights.md)).
 
 ## 구조·파일
 

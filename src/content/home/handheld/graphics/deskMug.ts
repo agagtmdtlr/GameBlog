@@ -15,11 +15,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { homeNodeShaders, pbr, } from './pbr';
 import { wear } from './wear';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { canvasTexture } from './canvasTexture';
 
 /**
@@ -69,7 +65,7 @@ export const MUG = {
   roughness: 0.22,
   coffeeRoughness: 0.08,
   /** 방 빛(환경 맵)을 더 받는 배율. 키보드 앞은 창 빛줄기 밖이라 키보드(`roomBoost` 1.9)와 같은 꾀를 쓴다 */
-  roomBoost: 1.3,
+  roomBoost: ROOM_BOOST.mug,
   /**
    * 김: 판 너비·높이(커피 면에서 위로, 약 8 × 19cm), 색(sRGB, 노을빛이 도는 흰색), 가장 짙은 불투명도,
    * 오르는 빠르기(그림 높이/초), 옆으로 흔들리는 폭(월드).
@@ -83,28 +79,17 @@ export interface DeskMug {
   readonly steam: Mesh;
 }
 
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => MUG.roomBoost);
-
 function material(options: { color?: number; map?: CanvasTexture; roughness: number }) {
   const c = new Color(options.color ?? 0xffffff);
   return pbr({
     baseColor: [c.r, c.g, c.b],
     roughness: options.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: SURFACE_KINDS.glossyPlastic,
     wear: wear('ceramic'),
     metersPerUnit: 0.09,
     map: options.map ?? null,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: MUG.roomBoost,
   });
 }
 

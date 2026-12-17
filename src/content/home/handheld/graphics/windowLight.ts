@@ -2,6 +2,7 @@ import { CanvasTexture, Matrix4, NoColorSpace, type Texture, Vector3 } from 'thr
 import type { WebGPURenderer } from 'three/webgpu';
 import type { LightMask } from '../../../../lib/shading';
 import { POSE } from '../layout';
+import { TUNED } from '../tuning';
 import { homeNodeShaders, } from './pbr';
 import { type ShadowTriangles } from './windowMaskGpu';
 import { canvasTexture } from './canvasTexture';
@@ -77,9 +78,10 @@ export const ROOM = {
 
 /**
  * 해가 있는 쪽 (판 좌표, 정규화). 왼쪽 앞에서 낮게(약 22°) 들어와 빛이 책상을 오른쪽 뒤로 비스듬히 가로질러 뒤 벽에 닿는다.
+ * 값은 튜닝 `windowSun.direction`(기본 (-0.871, -0.317, 0.375))이고 처음 한 번 읽는다 (가림 그림·그림자를 이 방향으로 맞추므로 바꾸면 다시 불러온다).
  * 월드 방향은 `duskRoom.ts`의 `DUSK.sunDirection`이다.
  */
-export const SUN_ON_DESK = new Vector3(-0.871, -0.317, 0.375).normalize();
+export const SUN_ON_DESK = new Vector3().fromArray(TUNED.windowSun.direction).normalize();
 
 /** 그림이 덮는 창 면 범위: 창 구멍 둘레에 여백을 두어 커튼 자락이 다 들어오게 한다 */
 const MARGIN = 1.5;

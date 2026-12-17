@@ -51,6 +51,7 @@ import { surfaceBump, surfacePattern } from '../../node/surface';
 import { floatNode, objectFloat, objectTexture, objectVec3, objectVec4, vec3Node } from '../../node/uniforms';
 import type { FloatInput, Vec3Input } from '../../uniforms';
 import { pbrShareKey } from './pbrShareKey';
+import { resolveSceneLights } from '../../sceneLights';
 import { pbrUber } from './uber';
 import type { SharedUniform } from '../../uniforms';
 import { BAKED_LOCAL_NORMAL, BAKED_LOCAL_POSITION } from '../../batching/bakedLocal';
@@ -87,7 +88,9 @@ export interface PbrNodeInfo {
   readonly look: { readonly on: UniformNode<'float'>; readonly baseColor: UniformNode<'vec3'>; readonly roughness: UniformNode<'float'>; readonly metallic: UniformNode<'float'>; readonly surface: UniformNode<'float'> };
 }
 
-export function createPbrNodeMaterial(options: PbrOptions, build: PbrNodeBuild = {}): MeshBasicNodeMaterial {
+export function createPbrNodeMaterial(input: PbrOptions, build: PbrNodeBuild = {}): MeshBasicNodeMaterial {
+  // 장면 광원 묶음(`lights`)을 낱낱의 빛 옵션으로 편다. 아래(공유 키·쌍둥이 재질 포함)는 편 옵션만 본다
+  const options = resolveSceneLights(input);
   const d = PBR_DEFAULTS;
   const opacity = options.opacity ?? d.opacity;
   const material = new MeshBasicNodeMaterial();

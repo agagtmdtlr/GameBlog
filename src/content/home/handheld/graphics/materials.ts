@@ -1,14 +1,11 @@
 import { Color, type Texture } from 'three';
-import { SURFACE_KINDS } from '../../../../lib/shading';
+import { SURFACE_KINDS, type SceneLights } from '../../../../lib/shading';
 import { pbr, type PbrMaterial } from './pbr';
 import { DUSK } from './duskRoom';
 import { windowLightMask } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { SUN_SHADOW } from './sunShadow';
 import { wearFor } from './wear';
-
-/** 모든 파츠가 함께 쓰는 빛 방향 (월드 공간, 해 질 녘 왼쪽 창에서 낮게 들어온다). 그림자를 만드는 빛도 이 방향이다. */
-export const LIGHT_DIRECTION = DUSK.sunDirection;
 
 /**
  * 모든 파츠가 함께 쓰는 환경 큐브 맵 (공유 uniform). 렌더러가 생긴 뒤 `handheldView`가 노을 지는 방 맵을 그려 넣는다.
@@ -22,20 +19,53 @@ export const ENVIRONMENT = {
 
 
 /**
- * 공유 방 빛 세기(`ENVIRONMENT.intensity`)에 소품의 배율(`boost`, 보통 `roomBoost`)을 곱한 uniform. 맵을 나중에 넣어도, 배율을 튜닝해도 따라간다.
- * 2026-12-17 사용자 요청(그늘이 밝다): 방 빛은 그림자가 없어 그늘을 채우므로 소품 배율을 모두 0.7배쯤으로 낮췄다 (1.6 → 1.1, 1.8·1.9 → 1.3,
- * 2.2 → 1.5, 2.4 → 1.7). 그늘 속 소품은 그림자를 드리우는 모니터 화면 빛(`screenShadow.ts`)이 밝힌다.
+ * 메인 방의 장면 광원 묶음 (`lib/shading`의 `SceneLights`, docs/lib/sceneLights.md). 모든 소품 PBR 재질이 `lights`로 이 묶음 하나를 참조한다.
+ * - 해: 왼쪽 창으로 드는 노을빛 (`DUSK`, 색·세기·방향은 튜닝 `windowSun`), 해 그림자(`SUN_SHADOW`), 창 구멍·커튼 가림 그림(`windowLightMask`)
+ * - 판 광원: 모니터 화면 빛과 천장 등 (`SCREEN_LIGHTS`, 튜닝 `screenLight`·`ceilingLight`)
+ * - 방 빛: 노을 지는 방 환경 맵 (`ENVIRONMENT`, 세기는 튜닝 `windowSun.room`)
  */
-export function boostedRoomLight(boost: () => number): { value: number } {
-  return {
-    get value(): number {
-      return ENVIRONMENT.intensity.value * boost();
+export const HOME_LIGHTS: SceneLights = {
+  sun: {
+    direction: DUSK.sunDirection,
+    color: DUSK.sunColor,
+    shadow: SUN_SHADOW,
+    // 가림 그림은 TSL판 모듈을 받은 뒤에 만든다 (재질을 만들 때 읽는다)
+    get mask() {
+      return windowLightMask();
     },
-    set value(_: number) {
-      // 세기는 공유 uniform(`ENVIRONMENT.intensity`)에서만 바꾼다.
-    },
-  };
-}
+  },
+  ambient: { sky: DUSK.skyColor, ground: DUSK.groundColor },
+  room: ENVIRONMENT,
+  panels: SCREEN_LIGHTS,
+};
+
+/**
+ * 소품마다 방 빛(환경 맵)을 더 받는 배율 (재질의 `roomBoost`). 노을 그늘에 묻히는 소품을 띄우는 꾀라 한곳에 모아 비교해 본다.
+ * 2026-12-17 사용자 요청(그늘이 밝다): 방 빛은 그림자가 없어 그늘을 채우므로 배율을 모두 0.7배쯤으로 낮췄다 (1.6 → 1.1, 1.8·1.9 → 1.3,
+ * 2.2 → 1.5, 2.4 → 1.7). 그늘 속 소품은 그림자를 드리우는 모니터 화면 빛(`screenShadow.ts`)이 밝힌다.
+ * 케이스(`caseMaterial.ts`)는 모니터와 같은 배율이다.
+ */
+export const ROOM_BOOST = {
+  businessCard: 1.1,
+  calendar: 1.5,
+  cassettes: 1.1,
+  clock: 1.1,
+  diary: 1.1,
+  earphones: 1.1,
+  gamepad: 1.1,
+  keyboard: 1.3,
+  mat: 1.7,
+  monitor: 1.7,
+  mouse: 1.3,
+  mug: 1.3,
+  phone: 1.3,
+  plant: 1.1,
+  powerStrip: 1.1,
+  robot: 1.3,
+  stationery: 1.1,
+  stickyPads: 1.1,
+  webcam: 1.3,
+} as const;
 
 /** 월드 단위 1(몸체 너비)이 실제 몇 미터인지. 표면 결의 크기를 실제 기기(너비 9cm)에 맞춘다. */
 const METERS_PER_UNIT = 0.09;
@@ -80,21 +110,12 @@ export function plastic(options: PlasticOptions): PbrMaterial {
     roughness: options.roughness ?? 0.5,
     metallic: 0,
     emissive: glow as [number, number, number],
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     exposure: 1,
     surface: SURFACE[finish],
     wear: wearFor(SURFACE[finish]),
     metersPerUnit: METERS_PER_UNIT,
     opacity: finish === 'lens' ? 0.16 : 1,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: ENVIRONMENT.intensity,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
   });
 }
 

@@ -1,7 +1,7 @@
 import { type BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, RingGeometry, SphereGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
-import { boostedRoomLight } from './materials';
+import { ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { paletteAtlas, paletteMaterial } from './paletteAtlas';
 
@@ -40,7 +40,7 @@ export const WEBCAM = {
   /** 표시등 색 (sRGB) */
   ledColor: 0xff3a2a,
   /** 방 빛(환경 맵)을 더 받는 배율 (화분과 같은 꾀) */
-  roomBoost: 1.3,
+  roomBoost: ROOM_BOOST.webcam,
 } as const;
 
 /** 팔레트 칸: sRGB 색, 거칠기, 금속성. 3 × 3 칸, 왼쪽 위부터 채운다 */
@@ -188,10 +188,8 @@ export function ledLevel(t: number): number {
 
 // ---- 재질 ----
 
-const roomLight = boostedRoomLight(() => WEBCAM.roomBoost);
-
 function webcamMaterial(): PbrMaterial {
-  return paletteMaterial(ATLAS.maps(), wear('plasticGlossy'), roomLight);
+  return paletteMaterial(ATLAS.maps(), wear('plasticGlossy'), WEBCAM.roomBoost);
 }
 
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

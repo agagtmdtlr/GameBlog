@@ -21,10 +21,13 @@
   "windowSun": {
     "intensity": 2.1,
     "color": [1, 0.37142857142857144, 0.14285714285714285],
-    "room": 0.25
+    "room": 0.25,
+    "direction": [-0.871, -0.317, 0.375]
   },
   "screenLight": {
-    "intensity": 200
+    "intensity": 200,
+    "size": 1.6,
+    "deskGlow": 0.25
   },
   "ceilingLight": {
     "intensity": 35,

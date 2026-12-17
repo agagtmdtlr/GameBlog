@@ -22,13 +22,11 @@ import { SURFACE_KINDS } from '../../../../lib/shading';
 import { homeNodeShaders, pbr } from './pbr';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import type { HandheldControl } from './handheldModel';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS, SCREEN_SAMPLE, averageLinearColor } from './screenLight';
-import { SUN_SHADOW } from './sunShadow';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
+import { SCREEN_SAMPLE, averageLinearColor } from './screenLight';
 import { drawPlayButton, playButtonAt } from '../playButton';
 import { wear } from './wear';
+import { TUNED } from '../tuning';
 import { canvasTexture } from './canvasTexture';
 
 /**
@@ -59,12 +57,12 @@ export const MONITOR = {
   caseFill: [0.012, 0.011, 0.01] as const,
   roughness: 0.45,
   /** 빛줄기 밖에서 묻히지 않게 방 빛에 곱하는 몫 (이어폰의 `roomBoost`와 같은 꾀) */
-  roomBoost: 1.7,
+  roomBoost: ROOM_BOOST.monitor,
   /**
-   * 화면 빛이 앞 책상에 번지는 자국 (2026-12-10 저녁 방): 크기(월드), 세기(화면 평균색에 곱함), 늘 있는 푸른 바탕빛.
-   * 세기는 2026-12-17 사용자 요청("crt모니터 화면 빛세기를 줄여줘")으로 화면 빛(`screenLight.intensity` 320 → 200)과 같은 비율로 0.4 → 0.25
+   * 화면 빛이 앞 책상에 번지는 자국 (2026-12-10 저녁 방): 크기(월드), 늘 있는 푸른 바탕빛.
+   * 세기(화면 평균색에 곱함)는 튜닝 `screenLight.deskGlow`다 (편집기 "모니터 화면 빛 → 책상 번짐", 2026-12-17 광원 구조 개선으로 뺐다)
    */
-  glow: { width: 8, depth: 6, strength: 0.25, base: [0.03, 0.045, 0.08] as const },
+  glow: { width: 8, depth: 6, base: [0.03, 0.045, 0.08] as const },
 } as const;
 
 /**
@@ -145,8 +143,6 @@ export interface DeskMonitor {
   render(renderer: WebGPURenderer, seconds: number): boolean;
 }
 
-const roomLight = boostedRoomLight(() => MONITOR.roomBoost);
-
 /** 미리 보기를 바꿀 때 번쩍이며 넘어가는 시간 (초) */
 const SWITCH_SECONDS = 0.35;
 
@@ -169,19 +165,11 @@ export function createDeskMonitor(): DeskMonitor {
     baseColor: [...MONITOR.caseColor],
     emissive: [...MONITOR.caseFill],
     roughness: MONITOR.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: SURFACE_KINDS.glossyPlastic,
     wear: wear('plasticGlossy'),
     metersPerUnit: 0.09,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: MONITOR.roomBoost,
   });
 
   const pickables: Mesh[] = [];
@@ -253,6 +241,7 @@ export function createDeskMonitor(): DeskMonitor {
       dirty = true;
     },
     render(renderer, seconds) {
+      glow.refresh();
       if (Number.isNaN(switchStart)) switchStart = seconds;
       const switching = switchStart >= 0 && seconds - switchStart < SWITCH_SECONDS;
       screen.setSwitch(switching ? (seconds - switchStart) / SWITCH_SECONDS : 1);
@@ -393,8 +382,11 @@ function createScreen(): Screen {
 }
 
 /** 화면 앞 책상에 번지는 빛 자국: 모니터 앞에서 밝고 멀어질수록 사라지는 판 (그룹 좌표, 책상 면 바로 위) */
-function createGlow(): { mesh: Mesh; setColor(screen: Color): void } {
-  const { width, depth, strength, base } = MONITOR.glow;
+function createGlow(): { mesh: Mesh; setColor(screen: Color): void; refresh(): void } {
+  const { width, depth, base } = MONITOR.glow;
+  // 마지막 화면 평균색과 그때 쓴 세기. 편집기에서 세기를 바꾸면 다음 프레임에 다시 칠한다
+  const last = new Color();
+  let strength = Number.NaN;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d');
@@ -428,7 +420,12 @@ function createGlow(): { mesh: Mesh; setColor(screen: Color): void } {
   return {
     mesh,
     setColor(screen) {
+      last.copy(screen);
+      strength = TUNED.screenLight.deskGlow;
       material.color.setRGB(base[0] + screen.r * strength, base[1] + screen.g * strength, base[2] + screen.b * strength);
+    },
+    refresh() {
+      if (TUNED.screenLight.deskGlow !== strength) this.setColor(last);
     },
   };
 }

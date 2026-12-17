@@ -20,6 +20,7 @@
 |---|---|
 | `index.ts` | 공개 창구: 옵션 타입·기본값(`PBR_DEFAULTS`, `TOON_DEFAULTS`), 톤 매핑 `PBR_TONE`·`PBR_TONE_CONTRAST`, 표면 무늬 번호, 재질 프리셋 |
 | `node.ts`, `node/` | TSL판: `color`, `toon`, `pbr`(`pbrDirect`, 반구·환경 둘레 빛), `surface`(`surfacePattern`, `surfaceBump`), `uniforms`, `environment` (아래 "TSL 구현"), 조립 모듈 `hash`·`noise`·`fogFrame`·`math` ([shading/modules.md](shading/modules.md)) |
+| `sceneLights.ts` | 장면 광원 묶음 `SceneLights`와 펴기 ([sceneLights.md](sceneLights.md)) |
 | `uniforms.ts` | 옵션 값 타입 `Vec3Input`, `Vec2Input`, `FloatInput`, `SharedUniform` |
 | `surfaceKinds.ts`, `materialPresets.ts` | 표면 무늬 번호 `SURFACE_KINDS`, 재질 프리셋. three.js 없이 읽는다 (튜닝 스키마·편집기) |
 | `environment.ts` | 환경 맵 타입 `EnvironmentMap`, `RoomEnvironmentOptions` (만드는 함수는 `node/environment.ts`) |
@@ -35,7 +36,7 @@
 
 | 스타일 | 모습 | 색공간 | 옵션 (기본값) |
 |---|---|---|---|
-| `toon` | N·L 세 단계 음영, 빛 쪽 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir`(필수), `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
+| `toon` | N·L 세 단계 음영, 빛 쪽 밝은 띠, 종이색으로 바래기, 흰빛 번쩍임 | sRGB 입력 그대로 출력 | `color`, `lightDir` 또는 `lights`, `shadeEdges`(0.35, -0.15), `shadeLevels`(1, 0.86, 0.72), `rim`(0.35), `paper`(흰색), `fade`(0), `flash`(0), `side` |
 | `outline` | 뒷면 껍데기를 화면에서 법선 쪽으로 `thickness` 픽셀 밀어낸 테두리 | sRGB | `thickness`, `resolution`(그리기 버퍼 크기), `ink` (모두 필수), `recede`(선택: 스킨 메시처럼 굴곡진 물체에서 껍데기가 접혀 비치는 것을 막는다) |
 | `pbr` | 금속성·거칠기 Cook-Torrance(GGX, Smith-Schlick, Schlick 프레넬), 직사광 하나 + 반구 앰비언트 또는 환경 맵 | 선형 입력, ACES·sRGB 출력 | 아래 표 |
 
@@ -46,7 +47,7 @@
 
 | 묶음 | 옵션 (기본값) | 하는 일 |
 |---|---|---|
-| 기본 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5, 0.04 아래는 0.04), `emissive`(0), `lightDir`(필수), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side` | 직사광과 반구 앰비언트 |
+| 기본 | `baseColor`(0.8 회색), `metallic`(0), `roughness`(0.5, 0.04 아래는 0.04), `emissive`(0), `lightDir` 또는 장면 묶음 `lights`([sceneLights.md](sceneLights.md)), `lightColor`(1.6), `skyColor`, `groundColor`, `up`(+Y), `exposure`(1), `side` | 직사광과 반구 앰비언트 |
 | 표면 무늬 | `surface`(-1 없음), `metersPerUnit`(1) | 무늬 번호를 주면 무늬가 밝기·요철·거칠기·금속성을 정하고 바탕색이 곱해진다. 무늬 자리는 물체 좌표 × 모델 배율 × `metersPerUnit`(미터) |
 | 반투명 | `opacity`(1) | 1보다 작으면 미리 곱한 알파로 그린다. 몸체 색만 알파를 곱하고 반사는 그대로 더해, 비스듬히 볼수록 불투명하다. 투명한 판은 바탕색을 어둡게 두어야 뿌옇지 않다 |
 | 환경 맵 | `envMap`(공유 uniform 가능), `envIntensity`(0), `envMaxLod`(8) | `envIntensity` > 0이면 반구 앰비언트 대신 큐브 맵을 읽는다. 반사는 반사 방향을 `sqrt(거칠기) × envMaxLod` 밉에서, 퍼지는 빛은 법선 방향을 `envMaxLod - 2` 밉에서 |

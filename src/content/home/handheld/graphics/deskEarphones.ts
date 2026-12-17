@@ -3,12 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbrSlotted, type PbrMaterial } from './pbr';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION, boostedRoomLight } from './materials';
-import { windowLightMask } from './windowLight';
-import { SCREEN_LIGHTS } from './screenLight';
+import { HOME_LIGHTS, ROOM_BOOST } from './materials';
 import { deskSlot, type DeskSlots } from './deskMaterials';
-import { SUN_SHADOW } from './sunShadow';
 import { wear } from './wear';
 
 /**
@@ -25,30 +21,19 @@ export const EARPHONES = {
   /** 매끈한 플라스틱 */
   roughness: 0.3,
   /** 빛줄기 밖에서 묻히지 않게 방 빛(환경 맵)에 곱하는 몫 (키보드의 `roomBoost`와 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.earphones,
 } as const;
-
-/** 공유 방 빛 세기에 `roomBoost`를 곱한 값 (맵을 나중에 넣어도 따라간다) */
-const roomLight = boostedRoomLight(() => EARPHONES.roomBoost);
 
 function material(map: Texture | null): PbrMaterial {
   return pbrSlotted({
     baseColor: [1, 1, 1],
     roughness: EARPHONES.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: SURFACE_KINDS.glossyPlastic,
     wear: wear('plasticGlossy'),
     metersPerUnit: 0.09,
     ...(map ? { map } : {}),
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: roomLight,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
+    roomBoost: EARPHONES.roomBoost,
   });
 }
 

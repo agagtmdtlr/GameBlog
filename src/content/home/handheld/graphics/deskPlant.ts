@@ -1,7 +1,7 @@
 import { type BufferGeometry, CircleGeometry, CylinderGeometry, Group, LatheGeometry, Mesh, Quaternion, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PbrMaterial } from './pbr';
-import { boostedRoomLight } from './materials';
+import { ROOM_BOOST } from './materials';
 import { wear } from './wear';
 import { paletteAtlas, paletteMaterial } from './paletteAtlas';
 
@@ -26,7 +26,7 @@ export const PLANT = {
   /** 잎 오목한 정도 (가장자리가 가운데보다 반지름 × 이만큼 높다) */
   cup: 0.18,
   /** 방 빛(환경 맵)을 더 받는 배율 (필기도구와 같은 꾀) */
-  roomBoost: 1.1,
+  roomBoost: ROOM_BOOST.plant,
 } as const;
 
 /** 팔레트 칸: sRGB 색, 거칠기, 금속성. 3 × 3 칸, 왼쪽 위부터 채운다 */
@@ -200,10 +200,8 @@ export function plantGeometry(): BufferGeometry {
 
 // ---- 재질 ----
 
-const roomLight = boostedRoomLight(() => PLANT.roomBoost);
-
 function plantMaterial(): PbrMaterial {
-  return paletteMaterial(ATLAS.maps(), wear('ceramic'), roomLight);
+  return paletteMaterial(ATLAS.maps(), wear('ceramic'), PLANT.roomBoost);
 }
 
 export interface DeskPlant {

@@ -3,14 +3,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { pbr } from './pbr';
-import { DUSK } from './duskRoom';
-import { ENVIRONMENT, LIGHT_DIRECTION } from './materials';
-import { SCREEN_LIGHTS } from './screenLight';
+import { HOME_LIGHTS } from './materials';
 import { SPECKLES } from '../deskPaint';
 import { DESK, drawSpeckle, finish, textureOf } from './studentDesk';
 import { wear } from './wear';
-import { SUN_SHADOW } from './sunShadow';
-import { WINDOW, sashGlass, sashSlide, setWindowOpenAmount, windowLightMask, windowOpenAmount, windowSashes, type Sash } from './windowLight';
+import { WINDOW, sashGlass, sashSlide, setWindowOpenAmount, windowOpenAmount, windowSashes, type Sash } from './windowLight';
 
 /**
  * 왼쪽 벽의 미닫이 창 (2026-12-13 사용자 요청: 평평한 상자뿐이던 창틀에 입체감과 디테일).
@@ -455,20 +452,11 @@ export function createDeskWindow(light: { boost: number; fill: number }): DeskWi
   const pane = pbr({
     baseColor: tint,
     roughness: glass.roughness,
-    lightDir: LIGHT_DIRECTION,
-    lightColor: DUSK.sunColor,
-    skyColor: DUSK.skyColor,
-    groundColor: DUSK.groundColor,
+    lights: HOME_LIGHTS,
     surface: SURFACE_KINDS.glass,
     wear: wear('glass'),
     metersPerUnit: DESK.metersPerUnit,
     opacity: glass.opacity,
-    envMap: ENVIRONMENT.map,
-    envMaxLod: ENVIRONMENT.maxLod,
-    envIntensity: ENVIRONMENT.intensity,
-    lightMask: windowLightMask(),
-    screenLights: SCREEN_LIGHTS,
-    shadow: SUN_SHADOW,
   });
   const meshes = [new Mesh(shapes.paint, paint), new Mesh(shapes.metal, metal), new Mesh(shapes.glass, pane)];
   meshes[2].renderOrder = 1;

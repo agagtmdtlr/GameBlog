@@ -28,7 +28,7 @@ import { loadTrace, profiler } from '../../../../lib/profiler';
 import { createTitleMask } from './titleMask';
 import { homeNodeShaders, pbrNodeModule } from './pbr';
 import { RayPicker } from '../../../../lib/editable/graphics/rayPicker';
-import { DUSK, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
+import { DUSK, sunColorOf, REFLECTION_STRIP, createDuskRoom, createReflectionStrip, disposeRoom } from './duskRoom';
 import { createHoverHint, type HintTarget } from '../hoverHint';
 import { createSwivel, dragSwivel, stepSwivel } from '../chairSwivel';
 import { watchToneMapping } from './toneMapping';
@@ -232,9 +232,8 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   ENVIRONMENT.maxLod.value = environment.maxLod;
   // 노을 창빛·방 빛 (튜닝 `windowSun`): 소품·커튼·창밖·빛줄기가 함께 참조하는 `DUSK.sunColor`를 제자리에서 고친다
   const applyWindowSun = () => {
-    const { intensity, color, room } = TUNED.windowSun;
-    for (let i = 0; i < 3; i++) DUSK.sunColor[i] = color[i] * intensity;
-    ENVIRONMENT.intensity.value = room;
+    sunColorOf(TUNED.windowSun, DUSK.sunColor);
+    ENVIRONMENT.intensity.value = TUNED.windowSun.room;
   };
   applyWindowSun();
 
