@@ -3,6 +3,7 @@
  * DOM에 의존하지 않아 테스트할 수 있다.
  */
 
+import { HOME_CONTENT_ID, contentHref } from '../lib/contentFrame';
 import { isRenderMode, type RenderMode } from '../lib/editable';
 
 export interface EditorUrlState {
@@ -55,7 +56,33 @@ export function writeEditorState(href: string, state: EditorUrlState): string {
   return url.toString();
 }
 
-/** 주소에서 콘텐츠 id: `?content=` (옛 `?scene=`도 읽는다, `lib/contentFrame`) */
+/** 씬 메뉴의 한 줄 (패널 맨 위, docs/tools/editor.md "씬 바꾸기") */
+export interface SceneChoice {
+  readonly id: string;
+  readonly title: string;
+  /** 메인 페이지 목록에 아직 없는 콘텐츠 (메뉴에서 따로 묶는다) */
+  readonly unlisted?: boolean;
+}
+
+/**
+ * 씬 메뉴 목록: 메인 페이지, 메인 페이지 목록에 있는 콘텐츠(보이는 차례, 같은 제목), 목록에 없는 등록 콘텐츠(id).
+ * 편집기는 콘텐츠를 가져오지 않으므로 등록부와 목록은 `main.ts`가 넘긴다.
+ */
+export function sceneChoices(ids: readonly string[], listed: readonly { title: string; open?: { content?: string } }[]): SceneChoice[] {
+  const known = new Set(ids);
+  const shown = listed.flatMap(({ title, open }) => (open?.content && known.has(open.content) ? [{ id: open.content, title }] : []));
+  const seen = new Set([HOME_CONTENT_ID, ...shown.map((scene) => scene.id)]);
+  return [
+    { id: HOME_CONTENT_ID, title: '메인 페이지' },
+    ...shown,
+    ...ids.filter((id) => !seen.has(id)).map((id) => ({ id, title: id, unlisted: true })),
+  ];
+}
+
+/** 그 씬의 편집기를 여는 주소. 보던 셰이더 페이지·오브젝트는 씬마다 달라 넘기지 않는다 */
+export const sceneEditHref = (pathname: string, id: string): string => `${pathname}${id === HOME_CONTENT_ID ? '?' : `${contentHref(id)}&`}edit`;
+
+/** 주소에서 콘텐츠 id: `?content= (옛 `?scene=`도 읽는다, `lib/contentFrame`) */
 export { contentIdOf } from '../lib/contentFrame';
 
 /** 페이지 넘기기. 끝에서 처음으로 돈다. 목록이 비면 null */

@@ -13,7 +13,7 @@ import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes
 import { AssetSection, putLocalAsset } from './assetsSection';
 import { ObjectsView } from './objectsView';
 import { UndoHistory, type UndoChange } from './undo';
-import { autoStep, displayColor, initialPage, insertWhereValid, moveItem, stepPage, storedColor } from './state';
+import { autoStep, displayColor, initialPage, insertWhereValid, moveItem, stepPage, storedColor, type SceneChoice } from './state';
 import {
   applySnapshot,
   coverCrop,
@@ -166,6 +166,12 @@ export class EditorPanel {
   private readonly assets: AssetSection | null;
 
   // 모드, 오브젝트 고르기, 실행 취소 (docs/tools/editor.md)
+  private readonly sceneRow = el('label', 'te-scenes', '씬');
+  private readonly sceneSelect = el('select', 'te-scene');
+  /** 저장 안 한 셰이더 값이 있을 때 씬을 바꾸면 어떻게 할지 묻는 줄 */
+  private readonly leaveRow = el('div', 'te-leave');
+  /** 씬을 바꾸느라 페이지를 떠나는 중 (반영 안 한 파일은 그대로 남으므로 묻지 않는다) */
+  private leaving = false;
   private readonly viewRow = el('nav', 'te-modes te-views');
   private readonly viewNote = el('p', 'te-view-note', '추상화는 단색으로 그려 셰이더·재질을 바꿔도 이 화면에는 보이지 않습니다. 그래픽스에서 확인하세요.');
   private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
@@ -206,8 +212,12 @@ export class EditorPanel {
     private readonly onPageChange: (pageId: string | null) => void,
     /** 그리는 방식을 바꾼다. 추상화 보기가 없는 콘텐츠면 `null` (전환 단추를 숨긴다) */
     private readonly onView: ((view: EditorView) => void) | null = null,
+    /** 씬 메뉴에 보일 콘텐츠와, 고른 씬의 편집기를 여는 일 */
+    scenes: readonly SceneChoice[] = [],
+    private readonly onScene: (id: string) => void = () => {},
   ) {
     this.root.setAttribute('aria-label', '편집기');
+    this.buildScenes(scenes);
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
     this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
     this.modes.append(this.shaderTab, this.objectTab);
@@ -304,10 +314,74 @@ export class EditorPanel {
     this.autoSaveNote.hidden = true;
     this.foot.append(actions, this.autoSaveNote, this.publishRow, tools, presets, this.assets.root, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.body, this.objects.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.body, this.objects.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
+  }
+
+  /** 씬 메뉴: 메인 페이지에 보이는 것이 먼저, 아직 목록에 없는 것은 따로 묶는다 */
+  private buildScenes(scenes: readonly SceneChoice[]): void {
+    this.sceneRow.hidden = scenes.length === 0;
+    this.leaveRow.hidden = true;
+    const option = ({ id, title }: SceneChoice) => {
+      const item = el('option', undefined, title);
+      item.value = id;
+      return item;
+    };
+    this.sceneSelect.append(...scenes.filter((scene) => !scene.unlisted).map(option));
+    const unlisted = scenes.filter((scene) => scene.unlisted);
+    if (unlisted.length > 0) {
+      const group = el('optgroup');
+      group.label = '메인 페이지 목록에 없음';
+      group.append(...unlisted.map(option));
+      this.sceneSelect.append(group);
+    }
+    this.sceneSelect.title = '편집할 씬을 바꾼다';
+    this.sceneSelect.value = this.contentId ?? '';
+    this.sceneSelect.addEventListener('change', () => void this.chooseScene(this.sceneSelect.value));
+    this.sceneRow.append(this.sceneSelect);
+  }
+
+  /** 고른 씬으로 옮긴다. 자리·카메라는 저장하고 가고, 저장 안 한 셰이더 값이 있으면 먼저 묻는다 */
+  private async chooseScene(id: string): Promise<void> {
+    this.leaveRow.hidden = true;
+    if (id === this.contentId) return;
+    this.stopFlash();
+    if (this.compare) this.toggleCompare();
+    await this.flushAutoSave();
+    await this.saving;
+    // 저장을 기다리는 동안 다른 씬을 골랐으면 그쪽이 옮긴다
+    if (this.sceneSelect.value !== id) return;
+    const pages = this.tuning?.dirtyPages() ?? [];
+    if (pages.length === 0) {
+      this.leaveTo(id);
+      return;
+    }
+    const names = pages.map((page) => this.tuning?.page(page).label ?? page).join(', ');
+    const stay = () => {
+      this.leaveRow.hidden = true;
+      this.sceneSelect.value = this.contentId ?? '';
+    };
+    const saveAndGo = async () => {
+      await this.save();
+      if (this.saveFailed) stay();
+      else this.leaveTo(id);
+    };
+    const actions = el('div', 'te-actions');
+    actions.append(
+      button('te-action te-save', '저장하고 이동', '저장 안 한 값을 파일에 쓰고 옮긴다', () => void saveAndGo()),
+      button('te-action', '버리고 이동', '저장 안 한 값을 버리고 옮긴다', () => this.leaveTo(id)),
+      button('te-action', '취소', '이 씬에 남는다', stay),
+    );
+    this.leaveRow.replaceChildren(el('p', undefined, `저장 안 한 값이 있습니다: ${names}`), actions);
+    this.leaveRow.hidden = false;
+  }
+
+  private leaveTo(id: string): void {
+    this.leaving = true;
+    this.setStatus('씬을 여는 중…');
+    this.onScene(id);
   }
 
   /** 콘텐츠의 튜닝을 붙인다 (없으면 빈 패널) */
@@ -1192,7 +1266,7 @@ export class EditorPanel {
         await this.refreshPending();
         // 반영 안 한 값이 남은 채 창을 닫으면 브라우저가 한 번 묻는다
         window.addEventListener('beforeunload', (event) => {
-          if (this.pendingFiles.length > 0) event.preventDefault();
+          if (this.pendingFiles.length > 0 && !this.leaving) event.preventDefault();
         });
       }
     } catch {

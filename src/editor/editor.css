@@ -462,6 +462,38 @@
   height: 28px;
 }
 
+/* 씬 메뉴 (패널 맨 위) */
+.te-scenes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 0;
+  color: var(--te-dim);
+}
+
+.te .te-scene {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  color: var(--te-text);
+}
+
+.te-leave {
+  margin: 8px 10px 0;
+  padding: 8px;
+  border: 1px solid var(--te-accent);
+  border-radius: 4px;
+}
+
+.te-leave p {
+  margin: 0 0 8px;
+}
+
+.te-scenes[hidden],
+.te-leave[hidden] {
+  display: none;
+}
+
 /* 왼쪽 화면 그리는 방식 (그래픽스·추상화) */
 .te-views {
   padding-bottom: 8px;
