@@ -54,6 +54,13 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/chairCardigan.py', '--', '--out', out]],
   },
+  // 메인 페이지 커튼의 70년대 레트로 날염 무늬 (docs/content/home/curtain.md)
+  'handheld/curtain-print': {
+    inputs: ['tools/textures/curtainPrint.py'],
+    sources: [],
+    ext: 'jpg',
+    command: (out) => [python(), ['tools/textures/curtainPrint.py', '--out', out]],
+  },
   // 소시지 캐릭터: Blender 원본의 모디파이어와 표정을 굳혀 GLB로 (docs/content/sausage.md)
   'sausage/model': {
     inputs: ['tools/blender/exportSausage.py'],

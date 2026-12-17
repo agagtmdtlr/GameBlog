@@ -38,6 +38,8 @@ export interface DeskRoom {
   readonly group: Group;
   /** 미닫이 창 (끌어 여닫는다, `deskWindow.ts`) */
   readonly window: DeskWindow;
+  /** 커튼 무늬 그림을 다 칠했을 때 (못 불러와도 풀린다) */
+  readonly loaded: Promise<void>;
   /** 커튼·창밖 나뭇가지가 바람에 흔들린다 (초). 부르지 않으면 멈춰 있다 */
   update(seconds: number): void;
 }
@@ -106,6 +108,7 @@ export function createDeskRoom(): DeskRoom {
   return {
     group: room.group,
     window: deskWindow,
+    loaded: curtain.loaded,
     update(seconds) {
       profiler.time('branch', () => view.update(seconds));
       // 커튼 그늘을 다시 그리면 잎 그늘도 함께 합쳐지고, 아니면 잎 그늘만 합친다
