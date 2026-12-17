@@ -27,7 +27,8 @@
   "screenLight": {
     "intensity": 200,
     "size": 1.6,
-    "deskGlow": 0.25
+    "deskGlow": 0.25,
+    "dustGlow": 0.3
   },
   "ceilingLight": {
     "intensity": 35,
