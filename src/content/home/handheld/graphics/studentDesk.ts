@@ -3,9 +3,14 @@ import {
   type BufferGeometry,
   CanvasTexture,
   Color,
+  DataTexture,
   Group,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   type Material,
   Mesh,
+  NoColorSpace,
+  RepeatWrapping,
   type Side,
   type Texture,
   Vector3,
@@ -15,7 +20,8 @@ import { cachedGeometry } from '../../../../lib/resourceCache/graphics/geometry'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SURFACE_KINDS } from '../../../../lib/shading';
 import { type Speckle } from '../deskPaint';
-import { LAMINATE_SIZES, laminateJob, runPaintJob, speckleJob, type PaintJob } from '../paintJobs';
+import type { KnitKind } from '../knitPaint';
+import { LAMINATE_SIZES, knitJob, laminateJob, runPaintJob, speckleJob, type PaintJob } from '../paintJobs';
 import { pbr } from './pbr';
 import { DUSK } from './duskRoom';
 import { HOME_LIGHTS } from './materials';
@@ -92,6 +98,27 @@ export const drawLaminate = (size: number): HTMLCanvasElement => paint(laminateJ
 
 /** 단색 면 (`deskPaint.ts`의 `SPECKLES`) */
 export const drawSpeckle = (speckle: Speckle): HTMLCanvasElement => paint(speckleJob(speckle));
+
+/**
+ * 니트 색 그림 (`knitPaint.ts`). 공용 PBR이 바탕 그림을 셰이더에서 한 번 선형으로 바꾸므로, 색 그림으로 표시하면(`textureOf`) 두 번 바뀌어
+ * 겨자색이 붉은 갈색이 된다. 값 그대로 읽게 해(`NoColorSpace`) 적은 색이 나오게 한다.
+ */
+export const knitColorMap = (knit: KnitKind): Texture => canvasTexture(paint(knitJob(knit, 'color')), { repeat: true, anisotropy: 8, colorSpace: NoColorSpace });
+
+/** 니트 노멀 맵 (색 그림과 같은 코, 선형, 반복) */
+export function knitNormalMap(knit: KnitKind): DataTexture {
+  const job = knitJob(knit, 'normal');
+  const cache = resourceCache();
+  const texture = new DataTexture(cache.bytes(job, () => cache.takeMade(job, Uint8Array) ?? (runPaintJob(job) as Uint8Array)), job.size, job.size);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.name = `knit-${knit}`;
+  texture.needsUpdate = true;
+  return texture;
+}
 
 export function textureOf(canvas: HTMLCanvasElement): CanvasTexture {
   const texture = canvasTexture(canvas, { repeat: true, anisotropy: 8 });
