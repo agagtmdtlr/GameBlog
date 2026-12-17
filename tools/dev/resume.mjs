@@ -4,11 +4,12 @@
 //   - 커밋 안 한 변경이 편집기 저장 파일(tuning.json·layout.json)뿐이면 그 경로만 커밋하고 받는다. 다른 파일이 섞였으면 받지 않고 알린다.
 //   - 부딪히면 병합을 되돌려(파일이 충돌 표시로 깨지지 않게) 그대로 열고 task:sync로 풀라고 알린다.
 //   - fetch가 안 되면(인터넷 없음) 원래 폴더의 main 기준으로 계속한다.
-// 원래 폴더에서 열 때는 `catchUpView`가 main을 origin/main으로 빨리 감는다 (실패해도 알리고 연다).
+// 원래 폴더에서 열 때는 `catchUpView`가 main을 origin/main으로 빨리 감고, 반영 안 한 값은 값 단위로 합쳐 남긴다 (실패해도 알리고 연다).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { TaskError, catchUpMain, dirtyFiles, fetchOrigin, isAncestor, revParse, syncModules } from '../git/task.mjs';
+import { TaskError, dirtyFiles, fetchOrigin, isAncestor, revParse, syncModules } from '../git/task.mjs';
 import { git, tryGit, tryLock } from '../git/state.mjs';
+import { catchUpValues } from '../tuning/publish.mjs';
 import { LAYOUT_FILE, TUNING_FILE } from '../tuning/save.mjs';
 
 /** 편집기가 저장하는 파일인가 (tools/tuning/save.mjs가 받는 경로) */
@@ -92,12 +93,17 @@ export function catchUpView(ctx, { log = console.log, fetch = fetchOrigin } = {}
     return 'locked';
   }
   try {
-    const before = revParse('main', ctx.mainRoot);
-    const after = catchUpMain(ctx.mainRoot);
-    if (after !== before) log(`원래 폴더 main을 ${after.slice(0, 7)}로 빨리 감았습니다`);
-    return after !== before ? 'moved' : 'current';
+    const { moved, merged, dropped } = catchUpValues(ctx.mainRoot);
+    if (moved) log(`원래 폴더 main을 ${revParse('main', ctx.mainRoot).slice(0, 7)}로 빨리 감았습니다`);
+    if (merged.length > 0) log(`반영 안 한 값을 최신 main과 합쳤습니다: ${merged.join(', ')}`);
+    if (dropped.length > 0) log(`main에서 없어져 뺀 값: ${dropped.map(({ path }) => path).join(', ')}`);
+    return moved ? 'moved' : 'current';
   } catch (error) {
     // TaskError(푸시 안 한 커밋 등)와 git 실패(커밋 안 한 변경이 빨리 감기를 막음) 모두: 여는 것은 막지 않는다 (반영할 때 다시 맞춘다)
+    if (error.reason === 'conflict') {
+      log(`같은 값이 main에서도 다르게 바뀌어 지금 상태로 엽니다: ${error.conflicts.map(({ path }) => path).join(', ')}. 편집기의 "최신 받기"에서 쓸 값을 고릅니다`);
+      return 'conflict';
+    }
     log(`원래 폴더 main을 빨리 감지 못해 그대로 봅니다: ${error.message.split('\n')[0]}`);
     return 'stuck';
   } finally {

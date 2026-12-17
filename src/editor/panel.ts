@@ -10,6 +10,7 @@ import {
   type Value,
 } from '../lib/tuning';
 import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes, type EditScene, type PlaceTool, type RenderMode } from '../lib/editable';
+import { storageKey } from '../lib/storage/namespace';
 import { AssetSection, putLocalAsset } from './assetsSection';
 import { ObjectsView } from './objectsView';
 import { UndoHistory, type UndoChange } from './undo';
@@ -67,6 +68,21 @@ const SAVE_URL = '/__tuning/save';
 const INFO_URL = '/__tuning/info';
 const PENDING_URL = '/__tuning/pending';
 const PUBLISH_URL = '/__tuning/publish';
+const SYNC_URL = '/__tuning/sync';
+/** 열려 있는 동안 main이 움직였는지 보는 간격 */
+const MAIN_CHECK_MS = 60_000;
+/** 폴더를 최신으로 맞춘 뒤 다시 불러온 화면에 보일 말 */
+const NOTICE_KEY = storageKey('gameblog.tuningEditor.notice');
+
+/** 같은 값이 main에서도 다르게 바뀌어 골라야 하는 것 (tools/tuning/publish.mjs) */
+interface ValueConflict {
+  file: string;
+  path: string;
+  mine: unknown;
+  theirs: unknown;
+}
+/** 고른 쪽: 파일 → 값 경로 → 고른 것. `theirs`는 고를 때 본 main 값이다 (그사이 또 바뀌면 다시 묻는다) */
+type ValueChoices = Record<string, Record<string, { take: 'mine' | 'theirs'; theirs: unknown }>>;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -118,9 +134,16 @@ export class EditorPanel {
   /** 반영 줄 (원래 폴더 main 서버에서만 보인다, M22): 반영 안 한 값 파일 수와 반영 단추 */
   private readonly publishRow = el('div', 'te-actions te-publish');
   private readonly publishInfo = el('span', 'te-publish-info');
-  private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json)만 main에 커밋하고 push한다', () => void this.publish());
+  private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json)만 main에 커밋하고 push한다', () => void this.withMain(PUBLISH_URL));
   /** 반영 안 한 값 파일 */
   private pendingFiles: string[] = [];
+  /** main이 앞서 있을 때만 보이는 줄: 앞선 커밋 수와 최신 받기 */
+  private readonly behindRow = el('div', 'te-actions te-publish');
+  private readonly behindInfo = el('span', 'te-publish-info');
+  private readonly syncButton = button('te-action', '최신 받기', '원래 폴더를 최신 main에 맞추고 다시 불러온다. 고친 값은 합쳐 남긴다', () => void this.withMain(SYNC_URL));
+  /** 같은 값이 양쪽에서 바뀌었을 때 고르는 칸 */
+  private readonly conflictBox = el('div', 'te-leave');
+  private mainTimer = 0;
   private readonly saveButton: HTMLButtonElement;
   /** 배치 값(자리·카메라)의 자동 저장 상태 줄. 셰이더·재질은 저장 단추로 저장한다 */
   private readonly autoSaveNote = el('p', 'te-autosave', '자리·카메라는 놓으면 저절로 저장');
@@ -311,8 +334,11 @@ export class EditorPanel {
     );
     this.publishRow.hidden = true;
     this.publishRow.append(this.publishInfo, this.publishButton);
+    this.behindRow.hidden = true;
+    this.behindRow.append(this.behindInfo, this.syncButton);
+    this.conflictBox.hidden = true;
     this.autoSaveNote.hidden = true;
-    this.foot.append(actions, this.autoSaveNote, this.publishRow, tools, presets, this.assets.root, this.status);
+    this.foot.append(actions, this.autoSaveNote, this.conflictBox, this.behindRow, this.publishRow, tools, presets, this.assets.root, this.status);
 
     this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.body, this.objects.root, this.foot);
     this.renderModes();
@@ -613,6 +639,7 @@ export class EditorPanel {
     this.renderScene = null;
     this.objects.dispose();
     window.clearInterval(this.timer);
+    window.clearInterval(this.mainTimer);
     this.stopFlash();
     if (this.compare) this.toggleCompare();
     // 기다리던 자동 저장은 닫기 전에 보낸다
@@ -1173,11 +1200,12 @@ export class EditorPanel {
       // tuning.json과, 값을 따로 두는 페이지(배치 파일 `layout.json`, 결정 C8) 중 바뀐 것. 하나라도 실패하면 저장 표시를 하지 않는다
       const saved = tuning.toJSON();
       const files = tuning.saveFiles(only);
+      const before = new Map(tuning.savedFiles(only).map((f) => [f.file, f.values]));
       for (const { file, values } of files) {
         const response = await fetch(SAVE_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ file, values }),
+          body: JSON.stringify({ file, values, base: before.get(file) }),
         });
         const result = (await response.json()) as { error?: string; path?: string };
         if (!response.ok) throw new Error(`${file}: ${result.error ?? `HTTP ${response.status}`}`);
@@ -1204,52 +1232,130 @@ export class EditorPanel {
     this.refreshMarks();
   }
 
-  /** 반영 안 한 값 파일을 다시 읽어 반영 줄을 고친다 */
-  private async refreshPending(): Promise<void> {
+  /** 반영 안 한 값 파일과 main이 앞선 만큼을 다시 읽어 바닥 줄을 고친다. `fetch`면 원격도 새로 받는다 */
+  private async refreshPending(fetchMain = false): Promise<void> {
     if (this.publishRow.hidden) return;
+    let behind = 0;
     try {
-      const { files } = (await (await fetch(PENDING_URL)).json()) as { files?: string[] };
-      this.pendingFiles = files ?? [];
+      const status = (await (await fetch(fetchMain ? `${PENDING_URL}?fetch` : PENDING_URL)).json()) as { files?: string[]; behind?: number };
+      this.pendingFiles = status.files ?? [];
+      behind = status.behind ?? 0;
     } catch {
       this.pendingFiles = [];
     }
     const n = this.pendingFiles.length;
-    this.publishInfo.textContent = n === 0 ? 'main과 같음' : `반영 안 한 값 파일 ${n}개`;
+    this.publishInfo.textContent = n > 0 ? `반영 안 한 값 파일 ${n}개` : behind > 0 ? '반영할 값 없음' : 'main과 같음';
     this.publishInfo.title = this.pendingFiles.join('\n');
+    this.behindRow.hidden = behind === 0;
+    this.behindInfo.textContent = `main이 ${behind}커밋 앞서 있음`;
     if (!this.publishing) this.publishButton.disabled = n === 0 && (this.tuning?.dirtyPages().length ?? 0) === 0;
   }
 
-  /** 저장한 값 파일만 main에 반영한다 (원래 폴더 서버, tools/tuning/publish.mjs) */
-  private async publish(): Promise<void> {
+  /**
+   * 원래 폴더 서버에서 main과 주고받는다: 저장한 값 파일을 반영하거나(`PUBLISH_URL`) 최신을 받는다(`SYNC_URL`). tools/tuning/publish.mjs.
+   * 다른 곳에서 바뀐 값은 저절로 합쳐지고, 같은 값이 다르게 바뀌었으면 고르게 한 뒤 다시 한다.
+   */
+  private async withMain(url: string, choices: ValueChoices = {}): Promise<void> {
     // 저장 안 한 값이 있으면 먼저 저장한다. `saveFiles()`는 tuning.json을 늘 담아 바뀐 값이 없어도 비지 않으므로 바뀐 페이지로 본다.
     if (this.publishing) return;
     this.publishing = true;
+    this.conflictBox.hidden = true;
     this.publishButton.disabled = true;
+    this.syncButton.disabled = true;
+    const name = url === SYNC_URL ? '최신 받기' : '반영';
+    const finish = async () => {
+      this.publishing = false;
+      this.syncButton.disabled = false;
+      await this.refreshPending();
+    };
+    this.stopFlash();
     if (this.compare) this.toggleCompare();
     window.clearTimeout(this.autoSaveTimer);
     if ((this.tuning?.dirtyPages().length ?? 0) > 0) {
       await this.save();
-      if (this.saveFailed) {
-        this.publishing = false;
-        await this.refreshPending();
+      if (this.saveFailed) return finish();
+    }
+    this.setStatus(url === SYNC_URL ? '최신 main을 받는 중…' : 'main에 반영하는 중…');
+    try {
+      const response = await fetch(url, { method: 'POST', body: JSON.stringify({ choices }) });
+      const result = (await response.json()) as {
+        error?: string;
+        conflicts?: ValueConflict[];
+        commit?: string | null;
+        files?: string[];
+        moved?: boolean;
+        dropped?: { path: string }[];
+      };
+      if (result.conflicts?.length) {
+        this.askConflicts(result.conflicts, choices, (next) => void this.withMain(url, next));
+        this.setStatus('');
+        return finish();
+      }
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      const said = [
+        url === SYNC_URL
+          ? '최신 main을 받았다. 고친 값은 그대로 있다.'
+          : result.commit
+            ? `${new Date().toLocaleTimeString()} 반영: ${result.commit.slice(0, 7)} (${(result.files ?? []).join(', ')}). 보이는 모습이 바뀌었으면 미리 보기 그림도 다시 찍어 확정한다.`
+            : '반영할 값이 없다.',
+      ];
+      if (result.dropped?.length) said.push(`main에서 없어져 뺀 값: ${result.dropped.map(({ path }) => path).join(', ')}`);
+      this.setStatus(said.join(' '));
+      if (result.moved) {
+        // 폴더의 코드와 값이 바뀌었다: 화면이 들고 있는 옛 값을 버리고 새로 연다
+        sessionStorage.setItem(NOTICE_KEY, said.join(' '));
+        this.leaving = true;
+        location.reload();
         return;
       }
-    }
-    this.setStatus('main에 반영하는 중…');
-    try {
-      const response = await fetch(PUBLISH_URL, { method: 'POST' });
-      const result = (await response.json()) as { error?: string; commit?: string | null; files?: string[] };
-      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
-      this.setStatus(
-        result.commit
-          ? `${new Date().toLocaleTimeString()} 반영: ${result.commit.slice(0, 7)} (${(result.files ?? []).join(', ')}). 보이는 모습이 바뀌었으면 미리 보기 그림도 다시 찍어 확정한다.`
-          : '반영할 값이 없다.',
-      );
     } catch (error) {
-      this.setStatus(`반영 실패: ${(error as Error).message}`, true);
+      this.setStatus(`${name} 실패: ${(error as Error).message}`, true);
     }
-    this.publishing = false;
-    await this.refreshPending();
+    return finish();
+  }
+
+  /** 다시 불러오기 전에 남긴 말을 보인다 */
+  private showNotice(): void {
+    const notice = sessionStorage.getItem(NOTICE_KEY);
+    if (notice === null) return;
+    sessionStorage.removeItem(NOTICE_KEY);
+    this.setStatus(notice);
+  }
+
+  /** 같은 값이 main에서도 다르게 바뀌었다: 값마다 쓸 쪽을 고른다 (처음은 내 값) */
+  private askConflicts(conflicts: readonly ValueConflict[], before: ValueChoices, go: (choices: ValueChoices) => void): void {
+    const text = (value: unknown) => (value === undefined ? '없음' : typeof value === 'object' ? JSON.stringify(value) : String(value));
+    const picks = conflicts.map((conflict) => {
+      const row = el('label', 'te-conflict');
+      const select = el('select');
+      for (const [take, label, value] of [['mine', '내 값', conflict.mine], ['theirs', 'main 값', conflict.theirs]] as const) {
+        const option = el('option', undefined, `${label} ${text(value)}`);
+        option.value = take;
+        select.append(option);
+      }
+      const name = el('span', undefined, this.valueName(conflict));
+      name.title = `${conflict.file}: ${conflict.path}`;
+      row.append(name, select);
+      return { conflict, row, select };
+    });
+    const actions = el('div', 'te-actions');
+    actions.append(
+      button('te-action te-save', '고른 값으로 계속', '고른 값으로 합치고 이어서 한다', () => {
+        const choices: ValueChoices = structuredClone(before);
+        for (const { conflict, select } of picks) (choices[conflict.file] ??= {})[conflict.path] = { take: select.value as 'mine' | 'theirs', theirs: conflict.theirs };
+        go(choices);
+      }),
+      button('te-action', '취소', '아무것도 바꾸지 않는다', () => (this.conflictBox.hidden = true)),
+    );
+    this.conflictBox.replaceChildren(el('p', undefined, '같은 값이 main에서도 바뀌었습니다. 쓸 값을 고르세요.'), ...picks.map(({ row }) => row), actions);
+    this.conflictBox.hidden = false;
+  }
+
+  /** 값 경로를 패널에 보이는 이름으로. 이 콘텐츠의 튜닝 값이 아니면 경로 그대로 */
+  private valueName({ file, path }: ValueConflict): string {
+    const [pageId, key] = path.split('.');
+    const page = this.tuning?.file === file && this.tuning.pageIds().includes(pageId) ? this.tuning.page(pageId) : null;
+    return page ? `${page.label} · ${page.params[key]?.label ?? key}` : path;
   }
 
   setStatus(text: string, error = false): void {
@@ -1263,7 +1369,9 @@ export class EditorPanel {
       this.foot.append(el('p', 'te-root', `저장 폴더: ${root}`));
       if (publish) {
         this.publishRow.hidden = false;
-        await this.refreshPending();
+        this.showNotice();
+        void this.refreshPending(true);
+        this.mainTimer = window.setInterval(() => document.visibilityState === 'visible' && !this.publishing && void this.refreshPending(true), MAIN_CHECK_MS);
         // 반영 안 한 값이 남은 채 창을 닫으면 브라우저가 한 번 묻는다
         window.addEventListener('beforeunload', (event) => {
           if (this.pendingFiles.length > 0 && !this.leaving) event.preventDefault();

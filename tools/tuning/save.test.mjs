@@ -134,6 +134,15 @@ describe('튜닝 저장 미들웨어', () => {
     expect(written).toEqual([join(root, file)]);
   });
 
+  it('base가 있으면 바꾼 값만 지금 파일에 얹는다 (그사이 들어온 값을 덮지 않는다)', async () => {
+    const file = 'src/content/meadow/tuning.json';
+    writeFileSync(join(root, file), formatTuning({ grass: { a: 1, b: 2, added: 3 } }));
+    const save = (values, base) => call(middleware, { headers: json, body: JSON.stringify({ file, values, base }) });
+    // 편집기는 b = 1, added 없음인 옛 파일을 들고 a만 고쳤다. c는 아직 파일에 없는 새 값이다
+    await save({ grass: { a: 9, b: 1, c: 5 } }, { grass: { a: 1, b: 1, c: 4 } });
+    expect(JSON.parse(readFileSync(join(root, file), 'utf8'))).toEqual({ grass: { a: 9, b: 2, added: 3, c: 5 } });
+  });
+
   it('배치 파일은 배치 꼴로 쓴다', async () => {
     const file = 'src/content/planet/layout.json';
     const values = { objects: [{ id: 'rocket', placement: { under: 'moon' } }] };
@@ -180,7 +189,8 @@ describe('튜닝 저장 미들웨어', () => {
   it('반영은 원래 폴더(main) 서버에서만 하고, 실패 까닭을 상태 코드로 알린다', async () => {
     const calls = [];
     const publisher = {
-      pending: async () => ['src/content/meadow/tuning.json'],
+      status: async (_, { fetch }) => ({ files: ['src/content/meadow/tuning.json'], behind: fetch ? 2 : 0 }),
+      sync: async (_, { choices }) => ({ moved: true, choices }),
       publish: async () => {
         calls.push('publish');
         if (calls.length > 1) throw Object.assign(new Error('main을 맞추는 중'), { reason: 'busy' });
@@ -189,8 +199,11 @@ describe('튜닝 저장 미들웨어', () => {
     };
     const onMain = createTuningMiddleware(root, () => {}, { branchOf: () => 'main', publisher });
     const inTask = createTuningMiddleware(root, () => {}, { branchOf: () => 'feature/x', publisher });
-    expect((await call(onMain, { method: 'GET', url: '/__tuning/pending' })).body).toEqual({ files: ['src/content/meadow/tuning.json'] });
-    expect((await call(inTask, { method: 'GET', url: '/__tuning/pending' })).body).toEqual({ files: [] });
+    expect((await call(onMain, { method: 'GET', url: '/__tuning/pending' })).body).toEqual({ files: ['src/content/meadow/tuning.json'], behind: 0 });
+    expect((await call(onMain, { method: 'GET', url: '/__tuning/pending?fetch' })).body.behind).toBe(2);
+    expect((await call(onMain, { url: '/__tuning/sync', body: '{"choices":{"f":{}}}' })).body).toEqual({ moved: true, choices: { f: {} } });
+    expect((await call(inTask, { url: '/__tuning/sync' })).status).toBe(403);
+    expect((await call(inTask, { method: 'GET', url: '/__tuning/pending' })).body).toEqual({ files: [], behind: 0 });
     expect((await call(inTask, { url: '/__tuning/publish' })).status).toBe(403);
     expect(await call(onMain, { url: '/__tuning/publish' })).toEqual({ status: 200, body: { commit: 'abc', files: ['src/content/meadow/tuning.json'] } });
     expect((await call(onMain, { url: '/__tuning/publish' })).status).toBe(423);

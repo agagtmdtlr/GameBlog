@@ -132,4 +132,19 @@ describe('이어서 열 때 최신 main 받기', { timeout: 60_000 }, () => {
     expect(catchUpView(ctxOf(mainRoot), { log: quiet })).toBe('current');
     expect(existsSync(join(mainRoot, '.git'))).toBe(true);
   });
+
+  it('원래 폴더에 반영 안 한 값이 있어도 합쳐서 빨리 감고, 같은 값이 갈리면 그대로 연다', () => {
+    const values = (a, b) => `${JSON.stringify({ page: { a, b } }, null, 2)}\n`;
+    landElsewhere(tuning, values(1, 1));
+    catchUpView(ctxOf(mainRoot), { log: quiet });
+    write(mainRoot, tuning, values(2, 1));
+    landElsewhere(tuning, values(1, 3));
+    expect(catchUpView(ctxOf(mainRoot), { log: quiet })).toBe('moved');
+    expect(read(mainRoot, tuning)).toBe(values(2, 3));
+    landElsewhere(tuning, values(5, 3));
+    const lines = [];
+    expect(catchUpView(ctxOf(mainRoot), { log: (line) => lines.push(line) })).toBe('conflict');
+    expect(lines.join()).toMatch(/page\.a/);
+    expect(read(mainRoot, tuning)).toBe(values(2, 3));
+  });
 });
