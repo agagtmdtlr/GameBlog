@@ -16,7 +16,10 @@ const prefetchHome = (): Promise<unknown> =>
 /** 편집기를 붙인다. 배포 빌드에서는 이 갈래가 빠져 편집기 코드가 번들에 들지 않는다. */
 const installEditor = (contentId: string): void => {
   if (import.meta.env.DEV)
-    void Promise.all([import('./editor'), import('./layout')]).then(([editor, layout]) => editor.installEditor(contentId, { abstract: layout.abstractScreenOf(contentId) }));
+    void Promise.all([import('./editor'), import('./layout'), import('./editor/state'), import('./content'), import('./content/home/contents.json')]).then(
+      ([editor, layout, { sceneChoices }, { CONTENT_IDS }, { default: list }]) =>
+        editor.installEditor(contentId, { abstract: layout.abstractScreenOf(contentId), scenes: sceneChoices(CONTENT_IDS, list.contents) }),
+    );
 };
 
 /**

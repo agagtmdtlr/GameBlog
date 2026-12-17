@@ -37,9 +37,14 @@ const TILE = 512;
 const ATLAS = { width: TILE * PBR_SCREEN_SHADOWS, height: TILE } as const;
 /**
  * 카메라 시야각 (도). 화면 빛은 화면 앞 반구로 퍼지지만(세기는 앞쪽과 이루는 각의 코사인) 원근 카메라는 180°를 못 본다.
- * 130°면 앞쪽과 65° 안(빛이 반 넘게 남는 곳)을 덮는다. 그 밖은 그림자 없이 비춘다
+ * 카메라를 `TILT`만큼 아래로 기울여 위로 20°부터 바로 아래를 넘는 곳까지 덮는다. 그 밖(화면 위쪽, 옆으로 비스듬한 곳)은 그림자 없이 비춘다
  */
 const FOV = 130;
+/**
+ * 카메라를 책상 쪽으로 기울이는 각 (도, 2026-12-17 사용자 지적: 모니터 빛이 책상 아래까지 닿았다). 앞만 보면 65°보다 가파른 아래쪽이
+ * 그림 밖이라 상판에 가린 책상 밑과 창 아래 벽이 그대로 빛을 받는다. 화면 위쪽에는 그림자를 드리울 것이 거의 없어 그쪽을 내준다
+ */
+const TILT = 45;
 /** 카메라를 화면 앞으로 띄우는 거리 (월드, 1 = 9cm). 화면 유리와 앞 베젤이 깊이 그림을 덮지 않게 한다 */
 const LIFT = 0.25;
 const NEAR = 0.1;
@@ -90,15 +95,14 @@ const updateMatrix = (i: number) => {
   matrices[i].copy(tile).multiply(toTexture).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
 };
 
-const up = new Vector3();
 const eye = new Vector3();
 const look = new Vector3();
 
 /**
  * 모니터 `i`의 화면 빛 자리(월드 화면 가운데)와 앞쪽으로 그림자 카메라를 놓는다. `handheldView`가 화면 빛을 놓을 때 부른다.
- * `PBR_SCREEN_SHADOWS`번째부터는 그림자 없이 둔다.
+ * `deskUp`은 책상 면 법선(월드)이고, 카메라는 그 반대쪽으로 `TILT`만큼 기운다. `PBR_SCREEN_SHADOWS`번째부터는 그림자 없이 둔다.
  */
-export function placeScreenShadow(i: number, position: Vector3, normal: Vector3): void {
+export function placeScreenShadow(i: number, position: Vector3, normal: Vector3, deskUp: Vector3): void {
   if (i >= PBR_SCREEN_SHADOWS) return;
   const last = placed[i];
   if (last.position.distanceToSquared(position) < 1e-8 && last.normal.distanceToSquared(normal) < 1e-8) return;
@@ -106,12 +110,10 @@ export function placeScreenShadow(i: number, position: Vector3, normal: Vector3)
   last.normal.copy(normal);
   const camera = cameras[i];
   const forward = look.copy(normal).normalize();
-  // 위쪽: 앞쪽과 거의 나란하지 않은 축 하나
-  up.set(0, 1, 0);
-  if (Math.abs(forward.dot(up)) > 0.9) up.set(0, 0, 1);
-  camera.up.copy(up);
+  camera.up.copy(deskUp);
   camera.position.copy(eye.copy(position).addScaledVector(forward, LIFT));
-  camera.lookAt(eye.add(forward));
+  const tilt = (TILT * Math.PI) / 180;
+  camera.lookAt(eye.addScaledVector(forward, Math.cos(tilt)).addScaledVector(deskUp, -Math.sin(tilt)));
   refit = true;
   if (coordinateSystem !== null) updateMatrix(i);
 }

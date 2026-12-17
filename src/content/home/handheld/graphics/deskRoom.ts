@@ -38,6 +38,8 @@ export interface DeskRoom {
   readonly group: Group;
   /** 미닫이 창 (끌어 여닫는다, `deskWindow.ts`) */
   readonly window: DeskWindow;
+  /** 커튼 무늬 그림을 다 칠했을 때 (못 불러와도 풀린다) */
+  readonly loaded: Promise<void>;
   /** 커튼·창밖 나뭇가지가 바람에 흔들린다 (초). 부르지 않으면 멈춰 있다 */
   update(seconds: number): void;
 }
@@ -102,10 +104,12 @@ export function createDeskRoom(): DeskRoom {
   // 편집기의 추상화 보기(`objects.ts`)는 평면도·자유 카메라로 밖에서도 보므로 앞을 가리는 벽·천장과 창밖 그림을 숨긴다
   for (const mesh of near) mesh.userData.layoutHidden = true;
   skyPanel.userData.layoutHidden = true;
-  view.group.traverse((mesh) => (mesh.userData.layoutHidden = true));
+  // 창밖 풍경은 추상화에서 숨기고, 와이어·노멀 보기에서는 집·나뭇가지·잎 메시를 보인다 (docs/tools/editor.md "렌더 모드")
+  view.group.traverse((mesh) => Object.assign(mesh.userData, { layoutHidden: true, debugDrawn: true }));
   return {
     group: room.group,
     window: deskWindow,
+    loaded: curtain.loaded,
     update(seconds) {
       profiler.time('branch', () => view.update(seconds));
       // 커튼 그늘을 다시 그리면 잎 그늘도 함께 합쳐지고, 아니면 잎 그늘만 합친다

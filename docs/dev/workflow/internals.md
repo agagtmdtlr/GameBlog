@@ -16,7 +16,7 @@
 
 | 자리 | 담는 것 |
 |---|---|
-| `lock` | main 잠금 `{ pid, branch, at }`. `start`가 원래 폴더 main을 맞출 때와 편집기 반영(M22)이 잡는다. 죽은 pid나 30분 안 움직인 잠금은 치운다 |
+| `lock` | main 잠금 `{ pid, branch, at }`. `start`와 병합 뒤의 `pr`이 원래 폴더 main을 맞출 때와 편집기 반영(M22)이 잡는다. 죽은 pid나 30분 안 움직인 잠금은 치운다 |
 | `tasks.json` | 진행 중인 작업 `{ <브랜치>: { path, startedAt } }` |
 | `checks/<브랜치>.json` | check 통과 기록 `{ head, main, files, plan, at }` |
 | `preview/owner.json`, `preview-queue.json` | 미리 보기 자리 주인 `{ branch, worktree, at, seen }`, 순번 (15분 안 본 것은 버림) |
@@ -33,6 +33,7 @@
 - **병합 드라이버** (`.gitattributes`, 설정은 `setup.mjs`가 넣는다): git 병합이라 로컬 `task:sync`와 CI(`pr.yml`)의 병합에서 같게 돈다.
   - `*.md merge=docs-append` (`mergeDocs.mjs`): `git merge-file --diff3`로 합쳐 충돌 덩이마다 공통 조상 쪽이 비었으면(`additionsOnly`, 덧붙이기끼리) `--union`으로 이쪽 다음 저쪽을 둘 다 살린다. 그 밖은 diff3 표시를 남기고 충돌.
   - `contents.json merge=home-contents` (`mergeContents.mjs`): 항목을 `open.content`(없으면 `title`)별·칸별로 3방향 병합. 같은 항목의 `updated`를 양쪽이 고쳤으면 늦은 시각. 다른 칸을 서로 다르게 바꿨을 때만 충돌(이쪽 값). 저장소의 꼴(항목마다 칸 한 줄, 칸 안 객체는 한 줄)로 다시 쓴다 (`formatContents`).
+  - `tuning.json`·`layout.json` `merge=editor-values` (`tools/tuning/mergeValues.mjs`): 튜닝은 페이지·키별, 배치는 오브젝트 id·칸별로 3방향 병합. 같은 값을 서로 다르게 바꿨을 때만 충돌(줄 병합 표시).
 - **핫스팟 알림** (`hotspots.mjs`의 `HOTSPOTS`, check가 부른다): 이 브랜치가 고친 핫스팟마다 쓰는 법, 덧붙이기만 해야 할 문서에서 지우거나 고친 줄(`diff --numstat base...HEAD`), 같은 핫스팟을 고치는 진행 중 브랜치(작업 목록의 브랜치를 `base...브랜치`로 본다)를 알린다. 막지 않는다.
 - **충돌 순위** (`conflictRanking`): `conflicts.log`의 sync 충돌을 모아 `task:report`가 보여 준다. 핫스팟 목록을 고칠 때 이것을 본다.
 - **가드** (`guardTool.mjs`): 로컬 세션의 `git worktree add`·`move`·`remove`, 워크트리 폴더나 `-wt` 폴더를 통째로 지우는 `rm -r`·`Remove-Item -Recurse`·`rmdir`(`cmd /c` 안도 본다), `gh pr merge`를 막는다. 안의 파일·폴더를 지우는 것(`rm -rf dist`)은 둔다.

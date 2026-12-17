@@ -43,7 +43,7 @@
 터미널 없이 아이콘 하나로 연다 (`tools/dev/launch.mjs`, 2026-12-11 사용자 요청).
 
 - **만들기:** 원래 폴더에서 한 번 `npm run launch:shortcut`. 바탕화면과 시작 메뉴에 `GameBlog 편집`과 `GameBlog PR 보기`(아래) 바로가기가 생긴다. 편집 바로가기는 원래 폴더에서 `node tools/dev/launch.mjs`를 부른다 (npm을 거치지 않는다). node 경로가 바뀌면 다시 만든다.
-- **쓰기:** 더블클릭 → 묻지 않고 메인 페이지의 편집기가 열린다 (2026-12-12 사용자 요청 "질문 없이 바로"). 자리만 볼 때는 패널 맨 위에서 **추상화**로 바꾼다. 다른 콘텐츠는 화면에서 그 콘텐츠로 옮겨 가 ⚙로 연다. `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠로 연다. 원래 폴더 서버로 열리니 저장한 뒤 편집기의 **main에 반영**을 누른다. 터미널에서는 `npm run launch`. 번호 메뉴가 필요하면 `npm run edit`.
+- **쓰기:** 더블클릭 → 묻지 않고 메인 페이지의 편집기가 열린다 (2026-12-12 사용자 요청 "질문 없이 바로"). 자리만 볼 때는 패널 맨 위에서 **추상화**로 바꾼다. 다른 콘텐츠는 패널 맨 위 **씬** 메뉴에서 바꾼다 ([../tools/editor.md](../tools/editor.md) "씬 바꾸기"). `npm run launch -- meadow`처럼 이름을 주면 그 콘텐츠로 연다. 원래 폴더 서버로 열리니 저장한 뒤 편집기의 **main에 반영**을 누른다. 터미널에서는 `npm run launch`. 번호 메뉴가 필요하면 `npm run edit`.
 - **끄기:** 창을 닫으면 서버가 꺼지고 미리 보기 자리도 돌려준다 (`edit.mjs`·`slot.mjs`가 SIGHUP을 받아 정리). Ctrl+C도 같다.
 - 멈출 일(자리 대기 등)이 생기면 까닭을 보인 채 Enter를 기다려 창이 바로 닫히지 않는다.
 
@@ -91,9 +91,9 @@
 | main과 부딪힘 | `merge --abort`로 되돌린다. 저장 파일 커밋은 남는다 → 서버를 끄고 `task:sync` |
 
 - 받은 main에서 `package-lock.json`이 달라져 정션이 떼어지면 서버를 띄우지 않고 그 워크트리에서 `npm ci`를 하라고 알린다.
-- 원래 폴더에서 열 때는 `catchUpView`가 main을 `origin/main`으로 빨리 감는다. 잠금이 잡혀 있거나 안 되면(반영 안 한 값 파일이 들어올 main과 겹침 등) 알리고 그대로 연다. 반영할 때 다시 맞춘다.
+- 원래 폴더에서 열 때는 `catchUpView`가 main을 `origin/main`으로 빨리 감고 반영 안 한 값은 값 단위로 합쳐 남긴다 ([../tools/editor/publish.md](../tools/editor/publish.md)). 잠금이 잡혀 있거나 같은 값이 갈렸으면 알리고 그대로 연다. 편집기의 **최신 받기**나 반영에서 다시 맞춘다.
 
 ## 저장과 배포에서 알 것
 
-- 저장(`/__tuning/save`)은 개발 서버에만 붙는다 (`tools/tuning/save.mjs`). 원래 폴더 서버에서 저장한 값은 편집기의 **main에 반영**으로 넣는다 (M22, [../tools/editor.md](../tools/editor.md) "반영"). 작업 브랜치 서버의 리소스는 `.assets\local\@<브랜치>\`에 들어간다 (M12).
+- 저장(`/__tuning/save`)은 개발 서버에만 붙는다 (`tools/tuning/save.mjs`). 원래 폴더 서버에서 저장한 값은 편집기의 **main에 반영**으로 넣는다 (M22, [../tools/editor/publish.md](../tools/editor/publish.md)). 작업 브랜치 서버의 리소스는 `.assets\local\@<브랜치>\`에 들어간다 (M12).
 - 배포는 `.github/workflows/deploy.yml`: `npm ci` → `assets:check` → `npm test` → `build` → GitHub Pages. 실패하면 사이트가 바뀌지 않는다 (Linux 대소문자, R2에 없는 리소스, 남은 초안이 여기서 걸린다). 반영은 PR 병합에서 끝나므로 보이는 모습은 반영 전에 미리 보기로 보고, 배포된 사이트에서만 드러나는 문제(`/GameBlog/` 경로, 운영 R2 주소)는 사용자가 가끔 사이트를 열어 본다. 열린 사이트가 어느 배포인지는 `?profile`의 버전 줄이나 콘솔로 본다 ([lib/profiler.md](../lib/profiler.md) "버전").

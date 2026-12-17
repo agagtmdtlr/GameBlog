@@ -114,13 +114,16 @@ export function draftAsset({ id, path, root = REPO_ROOT, home = assetHome(), man
   return { local, created: !current };
 }
 
-/** main 브랜치의 목록 (병합된 것과 비교할 때). 못 읽으면 null */
+/** main의 목록 (병합된 것과 비교할 때). 원래 폴더 main은 뒤처져 있을 수 있어 받아 둔 origin/main을 먼저 본다 (M23). 못 읽으면 null */
 export function mainManifest(root = REPO_ROOT) {
-  try {
-    return validateManifest(JSON.parse(git(['show', 'main:assets/manifest.json'], root)));
-  } catch {
-    return null;
+  for (const ref of ['origin/main', 'main']) {
+    try {
+      return validateManifest(JSON.parse(git(['show', `${ref}:assets/manifest.json`], root)));
+    } catch {
+      // 다음 것을 본다 (원격이 없는 저장소)
+    }
   }
+  return null;
 }
 
 /**

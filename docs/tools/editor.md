@@ -7,8 +7,9 @@
 
 | 나눈 문서 | 담은 절 |
 |---|---|
-| 이 문서 | "실행하기", "편집기 쓰는 법", "반영", "편의 기능", 구조·파일, 함정, "결정" |
+| 이 문서 | "실행하기", "편집기 쓰는 법", "씬 바꾸기", "소리", "편의 기능", 구조·파일, 함정, "결정" |
 | [editor/tuning.md](editor/tuning.md) | "튜닝"(값 종류, 페이지, 값 객체), 콘텐츠가 값을 읽는 방식, 콘텐츠별 페이지, 저장 경로, 옮기는 절차 |
+| [editor/publish.md](editor/publish.md) | "반영", 최신 받기, 값 단위 병합, 같은 값 고르기 |
 | [editor/objects.md](editor/objects.md) | 오브젝트 모드, "카메라 바꾸기", 기준 자리·재질 바꾸기, 편집 대상 등록부(`lib/editable`), 붙이는 절차, 나눈 화면 |
 
 단색으로 보며 자리·구도를 고치는 모드는 [abstractView.md](abstractView.md), 배치 파일은 [sceneObjects.md](../lib/sceneObjects.md).
@@ -51,19 +52,23 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 4. **저장은 둘로 나뉜다** (L9). 자리·메인 카메라처럼 따로 두는 페이지(`layout.json`)는 바뀌고 0.5초 더 바뀌지 않으면 저절로 저장하고 바닥에 시각을 보인다 (A/B 비교 중에는 하지 않는다. 실패하면 **다시 저장**). 셰이더·재질(`tuning.json`)은 **저장** 단추로만 쓴다: 자동 저장이 저장 안 한 셰이더 값을 함께 쓰지 않는다. 단추는 저장된 값과 다른 값이 있어야 켜지고, 남은 것을 모두 저장한다. 다시 불러오지 않는다 (편집기가 쓴 지 2초 안의 변경은 HMR을 건너뛴다). `reload` 값을 바꿨으면 **다시 불러오기**가 나온다. 바닥에 저장 폴더가 보인다.
 5. 보이는 모습이 바뀌었으면 미리 보기를 다시 찍는다 ([home.md](../content/home.md) "미리 보기 최신화"). `contents.json`의 `updated`는 원래 폴더에서 반영하면 저절로 고쳐지고, 작업 워크트리에서는 커밋할 때 고친다 (D6).
 
+## 씬 바꾸기
+
+패널 맨 위 **씬** 메뉴에서 고르면 그 씬의 편집기가 바로 열린다 (2026-12-17 사용자 요청). 메인 페이지, 메인 페이지 목록의 콘텐츠(같은 제목), 아직 목록에 없는 등록 콘텐츠(`train` 등, id로) 차례다 (`state.ts`의 `sceneChoices`). 편집기는 콘텐츠를 가져오지 않으므로 등록부(`CONTENT_IDS`)와 `contents.json`은 `main.ts`가 넘긴다. 새 콘텐츠는 등록하면 저절로 나온다.
+
+- 실행 틀은 한 페이지에 콘텐츠 하나라 페이지를 새로 연다 (`?content=<id>&edit`). 패널 폭과 그리는 방식은 이어지고, 실행 취소 기록은 비워진다. 메인 페이지가 띄운 틀 안이면 바깥 페이지를 옮긴다.
+- 자리·카메라는 저장하고 간다. 저장 안 한 셰이더 값이 있으면 **저장하고 이동 | 버리고 이동 | 취소**를 묻는다. 반영 안 한 값 파일은 폴더에 남으므로 씬을 바꿀 때는 묻지 않는다.
+
+## 소리
+
+모드 탭의 **소리**는 콘텐츠의 소리 페이지(`kind: 'sound'`)를 넘긴다 (D12). 지금은 메인 페이지 아홉 장이고([sound.md](../content/home/sound.md)), 소리 페이지가 없는 콘텐츠에서는 탭이 꺼진다. 저장·되돌리기·A/B·프리셋·반영은 셰이더 값과 같다. 주소는 `&shader=<페이지>`이고 소리 페이지면 소리 탭으로 열린다.
+
+- **듣기 줄:** 콘텐츠가 올린 미리 듣기(`lib/tuning/soundPreview.ts`의 `registerSoundPreviews`)가 단추로 보인다. 한 번 나는 소리(`play`)는 누를 때, 이어지는 소리(`hold`)는 켜 둔 동안 들리고 값을 끄는 대로 바뀐다. 페이지나 탭을 바꾸거나 편집기를 닫으면 꺼진다.
+- **고칠 때 듣기:** 한 번 나는 소리는 값을 고치고 손을 멈추면(0.18초) 저절로 들려준다. 칸을 풀면 조용하다.
+
 ## 반영
 
-원래 폴더(main) 서버에서 열면 바닥에 반영 줄이 생긴다 (`/__tuning/info`의 `publish`, M22).
-
-- **반영 안 한 값 파일 N개**: 원래 폴더에서 커밋 안 한 `tuning.json`·`layout.json` (`GET /__tuning/pending`). 저장할 때마다 다시 읽는다. 이름에 마우스를 올리면 파일이 보인다.
-- **main에 반영** (`POST /__tuning/publish`, `tools/tuning/publish.mjs`): 저장 안 한 값이 있으면 먼저 저장하고 반영한다 (저장이 실패하면 멈춘다). 단추는 반영 안 한 파일이나 저장 안 한 값이 있으면 켜진다. main 잠금을 잡고 origin/main을 받아, 그 파일만 갈아 끼운 커밋(`Update <콘텐츠> values from the editor`)을 push한다. 콘텐츠 값이면 `contents.json`의 그 항목 `updated`도 같은 커밋에 고친다 (메인 페이지는 목록에 없어 고치지 않는다). 원래 폴더 main은 그 커밋으로 옮겨지고 파일은 깨끗해진다.
-- **실패:** 다른 도구가 main 잠금을 잡고 있으면(423) 조금 뒤 다시 누른다. 편집기를 연 뒤 같은 파일이 다른 곳에서 바뀌었으면(409) 덮지 않는다: 값을 적어 두고 되돌리기 → 다시 불러오기로 새 값을 받아 다시 고친다. JSON이 깨졌으면(400) 반영하지 않는다.
-- 반영 안 한 값이 남은 채 창을 닫으면 브라우저가 한 번 묻는다. 남은 값 파일은 `task:status`에 "편집기 반영 대기"로 보이고, 세션은 건드리지 않는다.
-- 테스트·빌드는 돌리지 않는다 (값 파일만 바뀐다). 배포 워크플로가 전체 테스트를 돌고, 실패하면 사이트는 그대로이고 `task:status`·`task:start`가 알린다. 그래서 테스트는 값 숫자를 박아 두지 않고 꼴·범위만 본다.
-
-**후처리 순서 페이지:** 체인이 있는 콘텐츠(초원, 홀로그램 들판, 메인 페이지)의 `post` 페이지는 목록 값 `chain` 하나이고 패널이 목록을 그린다 (`addListRow`, `state.ts`의 `moveItem`·`insertWhereValid`). 이름을 누르면 그 모듈 페이지로, 칸은 그 모듈의 `enabled`다. ≡ 끌기·▲▼로 순서를, ✕로 빼고(값은 남음), **더하기**는 규칙에 맞는 가장 뒤 자리에 넣는다. 깊이를 읽는 모듈이 휘는 모듈 뒤, 덧입히기 모듈이 중간에 오는 순서는 받지 않고 까닭을 보인다 (`passChainParam`의 `check`, [screenPass.md](../lib/screenPass.md)).
-
-**실행 취소 (C9):** `Ctrl+Z`(맥 `Cmd+Z`), `Ctrl+Shift+Z`·`Ctrl+Y`, 바닥 ↶ ↷. 글 입력칸에서는 브라우저에 맡긴다. 모든 페이지 값 바뀜을 기록한다. 같은 차례에 함께 바뀐 값(되돌리기·기본값·프리셋), 같은 값을 0.6초 안에 잇달아 바꾼 것, 자리 끌기 한 번이 각각 한 묶음이다 (`UndoHistory`, 200 묶음). A/B 비교·색 깜빡이기·고르기는 들지 않는다. 저장은 기록을 지우지 않고, 다른 콘텐츠로 붙으면 비운다.
+원래 폴더(main) 서버에서 열면 바닥에 반영 줄이 생긴다 (M22). **main에 반영**을 누르면 고친 값 파일만 main에 push한다. 다른 곳에서 바뀐 값은 값 단위로 저절로 합치고, 같은 값이 다르게 바뀌었을 때만 내 값과 main 값 중 고르게 한다 (D11). main이 앞서면 **최신 받기**가 보인다. 자세히는 [editor/publish.md](editor/publish.md).
 
 ## 편의 기능
 
@@ -89,7 +94,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | 와이어 | 삼각형 선만. 카메라를 마주한 면일수록 밝다 |
 | 노멀 | 월드 면 법선을 색으로 (x 빨강, y 초록, z 파랑, -1~1을 0~1로). 뒷면은 뒤집어 앞쪽 법선이다 |
 
-- 확인용 그림은 후처리 없이 캔버스에 바로 그린다 (`lib/editable/graphics/debugView.ts`). 그리는 동안만 메시 재질을 바꿔 끼우고 돌려놓으며, 정적 묶음 대신 원래 메시로 그린다 (`StaticBatcher.withSources`). 셰이더에서 정점을 옮기는 재질은 그 `positionNode`를 넘기고, 정점 단계를 통째로 쓰는 재질(`vertexNode`: 먼지·김·창밖)과 더하는 빛판·추상화에서 숨는 것(`userData.layoutHidden`)은 와이어·노멀에서 숨긴다 (`debugPlan.ts`).
+- 확인용 그림은 후처리 없이 캔버스에 바로 그린다 (`lib/editable/graphics/debugView.ts`). 그리는 동안만 메시 재질을 바꿔 끼우고 돌려놓으며, 정적 묶음 대신 원래 메시로 그린다 (`StaticBatcher.withSources`). 셰이더에서 정점을 옮기는 재질은 그 `positionNode`를 넘기고, 정점 단계를 통째로 쓰는 재질(`vertexNode`: 먼지·김)과 더하는 빛판·추상화에서 숨는 것(`userData.layoutHidden`)은 와이어·노멀에서 숨긴다 (`debugPlan.ts`). 창밖 집·나뭇가지·잎은 추상화에서는 숨고 `userData.debugDrawn`으로 와이어·노멀에는 나오며, 바람 흔들림도 그대로다 (2026-12-17 사용자 요청). 노멀에서는 창유리(`userData.debugClear`)를 빼 창밖이 보인다.
 - 배포에 들지 않는다: 콘텐츠는 렌더 모드를 개발 서버에서만 밝히고 그리는 모듈은 처음 켤 때 내려받는다. PBR 셰이더의 회색 흙 분기도 `import.meta.env.DEV`일 때만 넣는다.
 - 노을 창빛은 튜닝 `windowSun`(편집기 "노을 창빛": 세기 2.1, 색, 방 빛 0.25, 해 쪽 방향)으로 뺐다. 값을 바꾸면 모든 소품·커튼·창밖·빛줄기가 함께 참조하는 `DUSK.sunColor`를 제자리에서 고치고 방 빛 세기(`ENVIRONMENT.intensity`)를 넣는다. 해 쪽 방향은 창빛 가림 그림·그림자 카메라·창밖이 처음에 한 번 읽어 다시 불러야 따른다(`reload`). 방 반사 그림(환경 맵)은 처음 한 번 그린 그대로다. "모니터 화면 빛" 페이지의 판 크기(`size`)와 책상 번짐(`deskGlow`)도 같은 날 박힌 값에서 뺐다. 재질은 모두 장면 빛 묶음 `HOME_LIGHTS` 하나를 읽는다 ([lib/sceneLights.md](../lib/sceneLights.md)).
 
@@ -102,9 +107,10 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, ⚙ |
-| `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`) |
+| `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`), `soundPreview.ts`(소리 미리 듣기 등록부) |
 | `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`), `debugView.ts`·`debugPlan.ts`는 렌더 모드 그리기와 그 계획 |
 | `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
+| `tools/tuning/publish.mjs`, `mergeValues.mjs` | 반영·최신 받기, 값 단위 병합 |
 | `tools/dev/edit.mjs`, `menu.mjs` | `npm run edit` 실행기, 번호 메뉴 |
 
 테스트(`shared`): `src/lib/tuning/*.test.ts`, `src/lib/editable/*.test.ts`, `src/editor/*.test.ts`, `tools/tuning/save.test.mjs`, `tools/dev/edit.test.mjs`·`menu.test.mjs`, 콘텐츠마다 `TUNING.problems`가 빈 배열, `src/layers.test.ts`(편집기는 `lib/`과 `lil-gui`만 가져오고, 편집기를 가져오는 곳은 `main.ts`뿐).
@@ -116,7 +122,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | ⚙가 없고 `&edit`도 안 먹는다 | 배포 사이트나 `npm run preview`다. 개발 서버로 연다. `dist/`에 `te-launch`·`lil-gui`·`__tuning/save`가 없어야 맞다 |
 | `` ` `` 키가 안 먹는다 | 글 입력칸에 포커스가 있다 |
 | "페이지 없음" | 튜닝이 없는 콘텐츠이거나 주소 id가 틀렸다 |
-| 반영하면 "다른 곳에서 같은 파일이 바뀌었습니다" | 편집기를 연 뒤 다른 세션·PR이 같은 값 파일을 바꿨다 (M22). 값을 적어 두고 되돌리기 → 다시 불러오기 뒤 다시 고쳐 반영한다. 다른 폴더 파일이 바뀌었으면 바닥의 저장 폴더를 본다 |
+| "같은 값이 main에서도 바뀌었습니다" | 다른 세션·PR이 같은 값을 다르게 바꿨다. 값마다 쓸 쪽을 고르고 계속한다 ([editor/publish.md](editor/publish.md) "main이 앞서 있을 때"). 내가 고친 값이 아니면 바닥의 저장 폴더를 본다 |
 | 저장이 400 "받지 않는 경로" | 튜닝 파일이 콘텐츠 폴더나 그 한 단계 아래 폴더(`src/content/spheres/holo/` 같은 것)에 있지 않다. `defineTuning`의 경로와 파일 자리를 맞춘다 ([editor/tuning.md](editor/tuning.md) "저장 경로") |
 | 값을 바꿔도 화면이 그대로다 | `reload` 값(초원 너울 세기)이면 저장 뒤 **다시 불러오기**. 아니면 그 셰이더가 지금 안 쓰인다 (`(꺼짐)`) |
 | 값을 끌 때 화면이 손보다 늦게 따라온다 | 편집기는 입력 이벤트마다 `tuning.set`을 부르고 콘텐츠의 `onChange`가 그 자리에서 돈다. 셰이더 칸은 이벤트당 1ms 아래이고 셰이더를 다시 컴파일하지 않는다 (초원·메인 페이지, 2026-12-12). 늦으면 `onChange`나 `follow`의 무거운 계산을 의심하고, 콘솔에서 `findTuning(id).set(...)` 앞뒤로 `performance.now()`를 재거나 `?profile`로 프레임 시간을 본다. 무거운 일은 `rebuild`(손을 뗄 때)로 돌리거나 빠르게 고친다 ([abstractView.md](abstractView.md) "함정·한계"). 셰이더 탭은 매 프레임 도는 일이 없고(바뀐 표시는 0.5초마다), 오브젝트 모드 그리기 고리는 프레임당 0.4ms 안팎이다. 후처리 순서를 바꾸면 체인 프로그램 하나를 다시 컴파일한다 (다음 프레임에 한 번 몇 ms) |
@@ -149,6 +155,8 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | C8 | 값을 따로 두는 페이지(`store`)는 편집기가 그 파일에 저장한다. 지금은 배치 파일 `layout.json` (L2) (2026-12-04, 2026-12-09) |
 | C9 | 실행 취소·다시 하기를 넣는다 (`Ctrl+Z`·`Ctrl+Shift+Z`, 모드 공용) (2026-12-02) |
 | D10 | 그래픽스 화면에 렌더 모드(실제·광원·와이어·노멀)를 둔다. 개발 서버 전용이고 콘텐츠가 받는 모드만 켜진다. 광원 보기는 받은 음영만 보이고 광원 페이지만 넘긴다 (2026-12-17 사용자 요청) |
+| D11 | 편집기 값과 main이 갈라지면 값 단위로 합친다. 같은 값이 다르게 바뀌었을 때만 사용자가 고른다 (2026-12-17 사용자 요청) |
+| D12 | 소리 값도 튜닝 페이지로 두고 소리 탭에서 들으며 고친다. 미리 듣기는 개발 서버에서만 올린다 (2026-12-17 사용자 요청) |
 
 배치·추상화 보기의 결정 L1~L9는 [abstractView.md](abstractView.md).
 

@@ -1,21 +1,19 @@
 import { assetUrl } from '../../lib/assets/assetUrl';
 import { storageKey } from '../../lib/storage/namespace';
+import { HOME_TUNING, TUNED } from './handheld/tuning';
 
 /**
  * 메인 페이지의 배경 음악 (2026-12-13 사용자 요청, docs/content/home/sound.md "음악"). 책상 스피커나 나무 라디오를 누르면 Lofi 곡을 서서히 키워 틀고,
  * 다시 누르면 서서히 줄여 멈춘다. 처음 열면 조용하다 (브라우저도 누르기 전 소리를 막는다).
  *
- * - 곡(`handheld/lofi`, CC0)은 처음 켤 때만 받는다. 반복용 곡이 아니라 끝나기 `CROSSFADE_S` 전에 같은 곡을 하나 더 처음부터 틀어 겹쳐 잇는다.
+ * - 곡(`handheld/lofi`, CC0)은 처음 켤 때만 받는다. 반복용 곡이 아니라 끝나기 `crossfade`초 전에 같은 곡을 하나 더 처음부터 틀어 겹쳐 잇는다.
  * - 켠 상태는 `localStorage`에 남는다. 다음에 오면 첫 누르기·키 입력에 다시 튼다.
  * - 콘텐츠 틀이 덮거나(`suspend`) 탭이 가려지면 줄여 멈추고, 돌아오면 이어 튼다.
+ * - 크기와 시간은 튜닝 `soundMusic`이다 (편집기의 소리 탭).
  */
 
-/** 음량 (0~1) */
-export const MUSIC_VOLUME = 0.35;
-/** 켜고 끌 때 서서히 바뀌는 시간(초) */
-export const FADE_S = 1.2;
-/** 곡 끝과 다음 반복을 겹치는 시간(초) */
-export const CROSSFADE_S = 4;
+/** 값을 고칠 때 듣기 좋게 따라가는 시간 상수(초) */
+const RETUNE_S = 0.05;
 
 const ON_KEY = storageKey('gameblog.music');
 
@@ -25,7 +23,7 @@ export function audible(state: { readonly wanted: boolean; readonly covered: boo
 }
 
 /** 지금 도는 판이 다음 판에 자리를 넘길 때인가 (곡 길이를 아직 모르면 아니다) */
-export function crossfadeDue(time: number, duration: number, crossfade = CROSSFADE_S): boolean {
+export function crossfadeDue(time: number, duration: number, crossfade: number): boolean {
   return Number.isFinite(duration) && duration > crossfade * 2 && time >= duration - crossfade;
 }
 
@@ -55,6 +53,8 @@ export interface LofiMusic {
   onChange(listener: (on: boolean) => void): void;
   /** 콘텐츠 틀이 덮었다 / 닫혔다 */
   setCovered(covered: boolean): void;
+  /** 편집기의 미리 듣기: 켠 상태(저장)는 두고 잠시 튼다 */
+  audition(on: boolean): void;
   dispose(): void;
 }
 
@@ -75,6 +75,8 @@ export function createLofiMusic(): LofiMusic {
   let current = 0;
   let stopTimer = 0;
   let disposed = false;
+  let audition = false;
+  const playing = () => audible({ ...state, wanted: state.wanted || audition });
 
   const makeDeck = (ctx: AudioContext, out: GainNode): Deck => {
     const audio = new Audio();
@@ -105,8 +107,9 @@ export function createLofiMusic(): LofiMusic {
   /** 지금 판이 끝에 닿으면 다른 판을 처음부터 틀며 겹쳐 넘긴다 */
   function onTime(audio: HTMLAudioElement): void {
     const ctx = context;
-    if (!ctx || disposed || audio !== decks[current]?.audio || !audible(state)) return;
-    if (!crossfadeDue(audio.currentTime, audio.duration)) return;
+    if (!ctx || disposed || audio !== decks[current]?.audio || !playing()) return;
+    const { crossfade } = TUNED.soundMusic;
+    if (!crossfadeDue(audio.currentTime, audio.duration, crossfade)) return;
     const from = decks[current];
     current = 1 - current;
     const to = decks[current];
@@ -115,23 +118,24 @@ export function createLofiMusic(): LofiMusic {
     void to.audio.play().catch(() => {});
     to.gain.gain.cancelScheduledValues(now);
     to.gain.gain.setValueAtTime(0, now);
-    to.gain.gain.linearRampToValueAtTime(1, now + CROSSFADE_S);
+    to.gain.gain.linearRampToValueAtTime(1, now + crossfade);
     from.gain.gain.cancelScheduledValues(now);
     from.gain.gain.setValueAtTime(from.gain.gain.value, now);
-    from.gain.gain.linearRampToValueAtTime(0, now + CROSSFADE_S);
+    from.gain.gain.linearRampToValueAtTime(0, now + crossfade);
   }
 
   /** 들려야 하는지에 맞춰 서서히 키우거나 줄인다. 다 줄면 곡도 멈춘다 */
   const apply = () => {
     window.clearTimeout(stopTimer);
     if (disposed) return;
-    const play = audible(state);
+    const play = playing();
+    const { volume, fade } = TUNED.soundMusic;
     if (play && !context && !ensure()) return;
     if (!context || !master) return;
     const now = context.currentTime;
     master.gain.cancelScheduledValues(now);
     master.gain.setValueAtTime(master.gain.value, now);
-    master.gain.linearRampToValueAtTime(play ? MUSIC_VOLUME : 0, now + FADE_S);
+    master.gain.linearRampToValueAtTime(play ? volume : 0, now + fade);
     if (play) {
       void context.resume();
       void decks[current].audio.play().catch(() => {});
@@ -142,9 +146,19 @@ export function createLofiMusic(): LofiMusic {
       stopTimer = window.setTimeout(() => {
         for (const deck of decks) deck.audio.pause();
         void context?.suspend();
-      }, FADE_S * 1000 + 50);
+      }, fade * 1000 + 50);
     }
   };
+
+  const stopTuning = HOME_TUNING.onChange(
+    () => {
+      if (!context || !master || !playing()) return;
+      master.gain.cancelScheduledValues(context.currentTime);
+      master.gain.setTargetAtTime(TUNED.soundMusic.volume, context.currentTime, RETUNE_S);
+    },
+    'soundMusic',
+    'volume',
+  );
 
   const notify = () => {
     for (const listener of listeners) listener(state.wanted);
@@ -197,8 +211,14 @@ export function createLofiMusic(): LofiMusic {
       state.covered = covered;
       apply();
     },
+    audition(on) {
+      if (audition === on) return;
+      audition = on;
+      apply();
+    },
     dispose() {
       disposed = true;
+      stopTuning();
       removeGesture();
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearTimeout(stopTimer);

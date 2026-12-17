@@ -1,11 +1,12 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, type Material, Mesh } from 'three';
 import { pbr } from './pbr';
 import { HOME_LIGHTS } from './materials';
 import { smooth } from '../deskPaint';
-import { DESK } from './studentDesk';
+import { DESK, textureOf } from './studentDesk';
 import { wear } from './wear';
 import { type Cloth, type WindField, bindCloth, createCloth, flutter, gust as windGust } from '../../../../lib/cloth';
 import { weaveField, weaveNormalMap, weaveTexture } from './curtainWeave';
+import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { HOME_TUNING } from '../tuning';
 import { profiler } from '../../../../lib/profiler';
 import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpenAmount, windowOpening, type CurtainShadow } from './windowLight';
@@ -13,7 +14,7 @@ import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpenAmount, windo
 /**
  * 창가 커튼 (2026-12-13 사용자 요청: 부드러운 면 소재로). 봉에 걸린 자락 두 장이 고르지 않은 둥근 주름으로 늘어지고,
  * 아랫단으로 갈수록 주름이 깊고 넓게 퍼지며, 봉 고리 사이가 살짝 처진다. 창틀 아래 창턱에 닿는 자리는 천이 창턱 앞으로 걸쳐 내려간다.
- * 재질은 공용 PBR에 면의 보풀 광택(`sheen`)과 비침(`translucency`)을 더한 것이다: 커튼 뒤가 창인 자리는 노을빛이 천으로 배어 나오고
+ * 재질은 공용 PBR에 70년대 레트로 날염 무늬(`PRINT`)와 면의 보풀 광택(`sheen`)과 비침(`translucency`)을 더한 것이다: 커튼 뒤가 창인 자리는 노을빛이 천으로 배어 나오고
  * (창틀·창짝 막대 그림자도 흐리게 비친다), 벽인 자리는 어둡다. 바탕 그림과 노멀 맵은 평직 올·굵은 실 마디·늘어진 잔주름이 있는
  * 면 결 높이 하나로 만든다 (`curtainWeave.ts`, 2026-12-13 사용자 요청: 노멀 맵으로 소재 질감이 더 잘 느껴지게).
  * 창을 열면(오른쪽 짝을 끌어 연다, 끝까지 열면 뒤 절반이 트인다) 든 바람에 천이 휘날린다. 닫혀 있으면 바람이 없어 가만히 늘어진다: 성긴 격자의 공용 천 시뮬레이션(`lib/cloth`, docs/lib/cloth.md)이 움직임을 풀고 주름이 그 위에 얹혀 따라간다.
@@ -21,14 +22,14 @@ import { WINDOW, animateCurtainShadow, curtainLightMask, windowOpenAmount, windo
  * 자리·폭·주름 간격은 `windowLight.ts`의 `WINDOW.curtain`(창빛 그림과 같은 값), 천의 모습은 아래 `CURTAIN`이다. 판 좌표(x 방 쪽, y 안쪽, z 위).
  */
 export const CURTAIN = {
-  /** 천 색 (sRGB). 결 그림의 평균 밝기로 나눠 넣어 그림을 입혀도 평균 색은 이 색이다 */
+  /** 무늬 그림(`PRINT`)이 오기 전의 민무늬 천 색 (sRGB) */
   cloth: 0xb58a62,
   /** 면: 거칠기, 보풀 광택 (선형 회색 몫), 광택 퍼짐, 비침 (뒤에서 든 빛이 배어 나오는 몫) */
   roughness: 1,
   sheen: 0.3,
   sheenRoughness: 0.65,
   translucency: 0.32,
-  /** 결 그림·노멀 맵 한 장이 덮는 길이 (월드, 약 20cm. 결 모양은 `curtainWeave.ts`의 `WEAVE`) */
+  /** 면 결 한 장이 덮는 길이 (월드, 약 20cm. 결 모양은 `curtainWeave.ts`의 `WEAVE`) */
   weaveTile: 2.2,
   /**
    * 늘어진 모양: 주름 하나를 나누는 칸, 높이 칸 수, 주름마다 깊이·간격이 흔들리는 몫, 아랫단 폭이 넓어지는 몫,
@@ -46,9 +47,10 @@ export const CURTAIN = {
   /**
    * 바람 (2026-12-13 사용자 요청: 바람에 휘날리게, 공용 천 시뮬레이션 `lib/cloth`).
    * 창으로 드는 바람의 빠르기 (판 좌표/s, 약 1.1m/s), 가장 잔잔할 때 남는 몫, 옆으로 쏠리는 몫, 자리·때마다 들쭉날쭉한 몫,
-   * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫, 창을 다 닫았을 때 그 몫에 남는 몫. 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
+   * 세졌다 잦아드는 빠르기 (rad/s), 트인 자리 밖(닫힌 유리·벽 앞)에 닿는 몫, 창을 다 닫았을 때 그 몫에 남는 몫,
+   * 창이 열린 몫에 따른 바람 세기 배수 [살짝 열었을 때(0 근처), 끝까지 열었을 때] (2026-12-17 사용자 요청: 활짝 열수록 더 펄럭인다). 모아 둔 뒤 자락은 `gatheredSway`만큼만 받는다.
    */
-  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35, closed: 0 },
+  wind: { speed: 12, calm: 0.3, across: 0.15, turbulence: 0.45, gustSpeed: 0.5, outside: 0.35, closed: 0, openGain: [0.5, 1.9] },
   gatheredSway: 0.45,
   /**
    * 시뮬레이션 격자: 점 사이 (월드, 약 6cm), 방 쪽으로 나갈 수 있는 끝 (봉 아래 걸린 자리에서 월드, 약 14cm: 옆 의자 등받이에 닿지 않게),
@@ -56,6 +58,15 @@ export const CURTAIN = {
    */
   sim: { spacing: 0.7, reach: 1.6, wallGap: 0.45, gather: 1.2 },
 } as const;
+
+/**
+ * 날염 무늬 (2026-12-17 사용자 요청: 70년대 레트로 아치·데이지). 그림은 `tools/textures/curtainPrint.py`가 미리 만든 리소스다.
+ * `weaves`: 그림 한 장이 덮는 면 결 그림 수 (한 변). 2면 약 40cm이고 무늬 한 칸이 약 13cm다 (사용자가 20·13·7cm를 비교해 고름).
+ * `size`: 무늬에 면 결을 곱한 캔버스 한 변 (텍셀)
+ */
+export const PRINT = { weaves: 2, size: 1024 } as const;
+/** 무늬 그림 한 장이 덮는 길이 (월드) */
+const PRINT_TILE = CURTAIN.weaveTile * PRINT.weaves;
 
 /** 창턱 (`WINDOW.sill`, `deskWindow.ts`가 만든다): 방 쪽 앞 끝 x, 윗면 z, y 범위 */
 const SILL = {
@@ -66,6 +77,8 @@ const SILL = {
 
 export interface DeskCurtain {
   readonly group: Group;
+  /** 무늬 그림을 다 칠했을 때 (못 불러와도 풀린다). 부르는 쪽이 다시 그린다 */
+  readonly loaded: Promise<void>;
   /** 바람에 흔들린다 (초). 부르지 않으면 바람 없이 늘어진 모양 그대로다 */
   update(seconds: number): void;
 }
@@ -76,8 +89,8 @@ export function createDeskCurtain(): DeskCurtain {
   // 높이 마당은 그림이 저장본에 없을 때만 만든다 (한 번 만든 것은 둘이 나눠 쓴다)
   let field: ReturnType<typeof weaveField> | undefined;
   const weave = () => (field ??= weaveField());
-  const { map, average } = weaveTexture(weave);
-  const base = linear(CURTAIN.cloth).map((c) => c / average) as [number, number, number];
+  const { map, average, loaded } = printTexture(weave);
+  const base: [number, number, number] = [1 / average, 1 / average, 1 / average];
   const material = pbr({
     baseColor: base,
     roughness: CURTAIN.roughness,
@@ -85,10 +98,10 @@ export function createDeskCurtain(): DeskCurtain {
     metersPerUnit: DESK.metersPerUnit,
     map,
     // 면 결 요철: 바탕 그림과 같은 높이로 만든 노멀 맵. 세기는 튜닝 `curtain.weave`(편집기 "커튼 → 결 요철 세기")
-    normalMap: weaveNormalMap(CURTAIN.weaveTile * DESK.metersPerUnit, weave),
+    normalMap: weaveNormalMap(CURTAIN.weaveTile * DESK.metersPerUnit, weave, PRINT.weaves),
     normalScale: HOME_TUNING.uniform('curtain', 'weave'),
-    // 천이 바람에 움직여 정점 자리가 옮겨 가므로 결 그림과 같은 uv로 읽는다 (uv 1 = 약 20cm, 그림 한 장 약 6cm)
-    wear: wear('fabric', { uvScale: (CURTAIN.weaveTile * DESK.metersPerUnit) / 0.06 }),
+    // 천이 바람에 움직여 정점 자리가 옮겨 가므로 결 그림과 같은 uv로 읽는다 (uv 1 = 약 40cm, 그림 한 장 약 6cm)
+    wear: wear('fabric', { uvScale: (PRINT_TILE * DESK.metersPerUnit) / 0.06 }),
     sheen: [CURTAIN.sheen, CURTAIN.sheen, CURTAIN.sheen],
     sheenRoughness: CURTAIN.sheenRoughness,
     translucency: [CURTAIN.translucency, CURTAIN.translucency, CURTAIN.translucency],
@@ -131,6 +144,7 @@ export function createDeskCurtain(): DeskCurtain {
   let shadowAt = Number.NEGATIVE_INFINITY;
   return {
     group,
+    loaded,
     update(seconds) {
       if (seconds === last) return;
       last = seconds;
@@ -155,9 +169,42 @@ export function createDeskCurtain(): DeskCurtain {
 /** 커튼 그늘을 다시 그리는 가장 짧은 간격 (초)과, 그만큼은 움직여야 다시 그리는 거리 (월드, 약 3mm) */
 const CURTAIN_SHADOW = { interval: 1 / 12, moved: 0.03 } as const;
 
-function linear(hex: number): [number, number, number] {
-  const c = new Color(hex);
-  return [c.r, c.g, c.b];
+/**
+ * 무늬 그림에 면 결을 곱한 바탕 그림. 무늬가 오기 전과 못 불러왔을 때는 민무늬 천(`CURTAIN.cloth`)이다.
+ * `average`는 면 결의 평균 밝기다 (바탕색을 그만큼 나눠 결을 곱해도 색이 어두워지지 않게 한다).
+ * R2는 다른 출처라 `crossOrigin`이 있어야 캔버스에 그릴 수 있다 (docs/rules.md "리소스").
+ */
+function printTexture(weave: () => ReturnType<typeof weaveField>): { map: ReturnType<typeof textureOf>; average: number; loaded: Promise<void> } {
+  const { map: cotton, average } = weaveTexture(weave);
+  const weaveCanvas = cotton.image as HTMLCanvasElement;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = PRINT.size;
+  const g = canvas.getContext('2d');
+  const paint = (print?: HTMLImageElement) => {
+    if (!g) return;
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = `#${CURTAIN.cloth.toString(16).padStart(6, '0')}`;
+    g.fillRect(0, 0, PRINT.size, PRINT.size);
+    if (print) g.drawImage(print, 0, 0, PRINT.size, PRINT.size);
+    g.globalCompositeOperation = 'multiply';
+    const step = PRINT.size / PRINT.weaves;
+    for (let j = 0; j < PRINT.weaves; j++) for (let i = 0; i < PRINT.weaves; i++) g.drawImage(weaveCanvas, i * step, j * step, step, step);
+  };
+  paint();
+  const map = textureOf(canvas);
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.src = assetUrl('handheld/curtain-print');
+  const loaded = image
+    .decode()
+    .then(() => {
+      paint(image);
+      map.needsUpdate = true;
+    })
+    .catch((error: unknown) => {
+      console.warn('커튼 무늬를 불러오지 못했다', error);
+    });
+  return { map, average, loaded };
 }
 
 /** 바람의 세기 0 ~ 1: 느린 두 물결을 겹쳐 세졌다 잦아든다 */
@@ -172,11 +219,13 @@ export function gust(seconds: number): number {
  * 세기는 `gust`로 세졌다 잦아들고, 천을 타고 오르는 물결 두 개로 자리마다 들쭉날쭉하다 (천이 펄럭인다).
  */
 export function windAt(y: number, z: number, seconds: number, seed: number, scale: number, out: [number, number, number]): void {
-  const { speed, calm, across, turbulence, outside: through, closed } = CURTAIN.wind;
+  const { speed, calm, across, turbulence, outside: through, closed, openGain } = CURTAIN.wind;
+  const amount = windowOpenAmount();
+  const gain = openGain[0] + (openGain[1] - openGain[0]) * smooth(0, 1, amount);
   const open = windowOpening();
-  const outside = through * (closed + (1 - closed) * smooth(0, 0.2, windowOpenAmount()));
+  const outside = through * (closed + (1 - closed) * smooth(0, 0.2, amount));
   const inside = open.y[1] <= open.y[0] ? 0 : smooth(open.y[0] - 1.5, open.y[0], y) * (1 - smooth(open.y[1], open.y[1] + 1.5, y)) * smooth(open.z[0] - 1.5, open.z[0], z) * (1 - smooth(open.z[1], open.z[1] + 1.5, z));
-  const v = speed * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter(z, y, seconds, seed, turbulence);
+  const v = speed * gain * scale * (outside + (1 - outside) * inside) * (calm + (1 - calm) * gust(seconds)) * flutter(z, y, seconds, seed, turbulence);
   out[0] = v;
   out[1] = v * across * Math.sin(0.23 * seconds + seed);
   out[2] = 0;
@@ -269,7 +318,7 @@ export function curtainPanel(from: number, to: number, fold: number, depth: numb
       prevX = x;
       prevY = y;
       // 결은 천을 따라 붙는다: 가로는 주름을 따라 잰 길이, 세로는 높이
-      uvs.push(arc / c.weaveTile, (z - hemZ) / c.weaveTile);
+      uvs.push(arc / PRINT_TILE, (z - hemZ) / PRINT_TILE);
     }
   }
 

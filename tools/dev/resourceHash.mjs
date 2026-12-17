@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 export const RESOURCE_SOURCES = [
   'src/content/home/handheld/graphics/studentDesk.ts',
   'src/content/home/handheld/deskPaint.ts',
+  'src/content/home/handheld/knitPaint.ts',
   'src/content/home/handheld/graphics/curtainWeave.ts',
   'src/lib/shading/wearMap.ts',
   'src/lib/resourceCache/browserCodec.ts',

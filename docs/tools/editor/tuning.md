@@ -52,7 +52,7 @@ TUNING.values.grass.saturation; // 0.7
 
 - `TUNING.values.<페이지>.<키>`. 배열 값은 늘 같은 배열 객체를 제자리에서 고쳐 쓴다 (목록은 길이가 바뀌어도). 그 배열을 쥔 uniform은 따로 옮기지 않아도 따라온다.
 - `TUNING.uniform(페이지, 키)`는 값을 따라가는 `{ value }`(같은 키는 같은 객체)다. 공용 스타일의 공유 uniform 옵션에 그대로 넘긴다.
-- 메서드: `set`(범위 밖은 잘라 넣고 종류가 틀리면 예외), `onChange(listener, 페이지?, 키?)`, `isDirty`, `resetToSaved`·`resetToDefault`, `saveFiles`·`markSaved`(`'stored'`를 주면 따로 두는 파일만), `setActive`(꺼진 페이지는 `(꺼짐)`), `needsReload`.
+- 메서드: `set`(범위 밖은 잘라 넣고 종류가 틀리면 예외), `onChange(listener, 페이지?, 키?)`, `isDirty`, `resetToSaved`·`resetToDefault`, `saveFiles`·`savedFiles`(같은 파일들의 저장된 값, 저장의 `base`)·`markSaved`(`'stored'`를 주면 따로 두는 파일만), `setActive`(꺼진 페이지는 `(꺼짐)`), `needsReload`.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 빈 배열이기를 본다.
 - **`saveFiles()`:** 맨 앞은 `tuning.json`(따로 두는 페이지 뺌). 따로 두는 파일은 그 파일을 쓰는 페이지가 하나라도 바뀌었을 때만 더한다. 같은 파일을 여러 페이지가 쓰면(메인 페이지 `objects`·`camera`가 `layout.json`) 페이지 차례로 `write`를 이어 불러(앞 내용이 `base`) 모든 페이지의 지금 값을 한 내용에 넣는다.
 - **`applyValues(tuning, file, only?)`:** 값 묶음을 넣고 맞지 않는 수를 돌려준다 (프리셋, A/B 비교).
@@ -78,16 +78,16 @@ TUNING.values.grass.saturation; // 0.7
 | 구체 들판 (`spheres`) | `src/content/spheres/tuning.json` | 환경 (공용), 구체·도형, 구체 배치, 재질 비중 | [spheres.md](../../content/spheres.md) |
 | 홀로그램 들판 (`holo`) | `src/content/spheres/holo/tuning.json` | 환경, 홀로그램 재질, 후처리 순서, 렌즈 플레어, 블룸, 렌즈 왜곡, 필름 룩 | [spheres.md](../../content/spheres.md) |
 | Sponza (`sponza`) | `src/content/sponza/tuning.json` | 환경, PBR 재질 | [sponza.md](../../content/sponza.md) |
-| 메인 페이지 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩 | [home.md](../../content/home.md) |
+| 메인 페이지 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩. 소리 탭: 배경 음악, 키보드, 마우스, 게임기 버튼, 모니터 버튼, 로봇, 의자 끼익, 선풍기 바람, 창밖 ([sound.md](../../content/home/sound.md)) | [home.md](../../content/home.md) |
 
 메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `camera`는 셰이더 탭 숫자나 추상화 보기의 카메라 개체로 바꾼다. 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
 
 ## 저장 경로 (`tools/tuning/`)
 
-- `POST /__tuning/save` `{ file, values }`: `file`은 `src/content/<이름>/tuning.json`과 한 단계 아래 `src/content/<이름>/<이름>/tuning.json`(`home/handheld`, `spheres/holo`), 이미 있는 배치 파일 `src/content/(home/)<이름>/layout.json`만 받는다. 그 밖, `..`, 절대 경로, 없는 폴더는 400. JSON만(415), 1MB까지. 로컬 호스트 밖 `Origin`이나 `sec-fetch-site: cross-site`는 403. 원래 폴더(main) 서버도 저장한다 (M22).
+- `POST /__tuning/save` `{ file, values, base }`: `base`(편집기가 들고 있던 저장된 값)가 있으면 바꾼 값만 지금 파일에 얹는다. `file`은 `src/content/<이름>/tuning.json`과 한 단계 아래 `src/content/<이름>/<이름>/tuning.json`(`home/handheld`, `spheres/holo`), 이미 있는 배치 파일 `src/content/(home/)<이름>/layout.json`만 받는다. 그 밖, `..`, 절대 경로, 없는 폴더는 400. JSON만(415), 1MB까지. 로컬 호스트 밖 `Origin`이나 `sec-fetch-site: cross-site`는 403. 원래 폴더(main) 서버도 저장한다 (M22).
 - 쓰기 꼴: `tuning.json`은 `formatTuning`(2칸, 벡터·목록은 한 줄), `layout.json`은 `formatLayout` ([sceneObjects.md](../../lib/sceneObjects.md)).
 - `GET /__tuning/info`: `{ root, publish }`. `publish`는 원래 폴더(main) 서버일 때 참 (편집기의 반영 줄).
-- `GET /__tuning/pending`: `{ files }` 원래 폴더에서 반영 안 한 값 파일 (작업 워크트리 서버는 빈 목록). `POST /__tuning/publish`: 그 파일을 main에 반영하고 `{ commit, files }`. 원래 폴더 서버가 아니면 403, main 잠금 중 423, 같은 파일이 다른 곳에서 바뀜 409, 깨진 JSON 400 ([../editor.md](../editor.md) "반영").
+- `GET /__tuning/pending`: `{ files, behind }` 원래 폴더에서 반영 안 한 값 파일과 main이 앞선 커밋 수. `?fetch`면 원격을 먼저 받는다 (작업 워크트리 서버는 빈 목록과 0). `POST /__tuning/publish`는 그 파일을 main에 반영하고 `POST /__tuning/sync`는 최신 main만 받는다. 본문은 없거나 `{ choices }`(같은 값이 갈렸을 때 고른 쪽). 원래 폴더 서버가 아니면 403, main 잠금 중 423, 같은 값이 갈림 409와 `conflicts`, 깨진 JSON 400 ([publish.md](publish.md)).
 - 편집기가 쓴 지 2초 안의 파일 변경은 HMR을 건너뛴다. 손으로 고치면 Vite가 평소처럼 다시 불러온다.
 
 ## 새 값·새 콘텐츠를 튜닝으로 옮기는 절차

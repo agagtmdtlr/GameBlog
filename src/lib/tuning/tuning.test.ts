@@ -326,6 +326,11 @@ describe('구 표면 자리와 따로 두는 페이지', () => {
       { file: 'src/content/t/tuning.json', values: { environment: { fog: 1 } } },
       { file: 'src/content/t/layout.json', values: { objects: [{ id: 'tv', at: [60, 170, 0.25, 1, 0] }] } },
     ]);
+    // 저장할 때 함께 보내는 바탕: 같은 파일들의 저장된 값
+    expect(tuning.savedFiles()).toEqual([
+      { file: 'src/content/t/tuning.json', values: { environment: { fog: 1 } } },
+      { file: 'src/content/t/layout.json', values: { objects: [{ id: 'tv', at: [66, 180, 0, 1, 0] }] } },
+    ]);
     tuning.markSaved();
     expect(tuning.saveFiles()).toHaveLength(1);
     expect(tuning.toJSON().objects.tv).toEqual([60, 170, 0.25, 1, 0]);

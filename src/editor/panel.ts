@@ -3,17 +3,21 @@ import { assetEntryOf, findAssetUrl } from '../lib/assets/assetUrl';
 import {
   applyOf,
   listProblem,
+  onSoundPreviewsChanged,
+  soundPreviewsOf,
   type ListParam,
   type Param,
+  type SoundPreview,
   type Tuning,
   type TuningFile,
   type Value,
 } from '../lib/tuning';
 import { RENDER_MODE_LABELS, RENDER_MODES, renderModePages, type EditRenderModes, type EditScene, type PlaceTool, type RenderMode } from '../lib/editable';
+import { storageKey } from '../lib/storage/namespace';
 import { AssetSection, putLocalAsset } from './assetsSection';
 import { ObjectsView } from './objectsView';
 import { UndoHistory, type UndoChange } from './undo';
-import { autoStep, displayColor, initialPage, insertWhereValid, moveItem, stepPage, storedColor } from './state';
+import { autoStep, displayColor, initialPage, insertWhereValid, moveItem, stepPage, storedColor, type SceneChoice } from './state';
 import {
   applySnapshot,
   coverCrop,
@@ -67,6 +71,23 @@ const SAVE_URL = '/__tuning/save';
 const INFO_URL = '/__tuning/info';
 const PENDING_URL = '/__tuning/pending';
 const PUBLISH_URL = '/__tuning/publish';
+const SYNC_URL = '/__tuning/sync';
+/** 소리 값을 고치다 이만큼(ms) 멈추면 들려준다 */
+const AUTO_PLAY_MS = 180;
+/** 열려 있는 동안 main이 움직였는지 보는 간격 */
+const MAIN_CHECK_MS = 60_000;
+/** 폴더를 최신으로 맞춘 뒤 다시 불러온 화면에 보일 말 */
+const NOTICE_KEY = storageKey('gameblog.tuningEditor.notice');
+
+/** 같은 값이 main에서도 다르게 바뀌어 골라야 하는 것 (tools/tuning/publish.mjs) */
+interface ValueConflict {
+  file: string;
+  path: string;
+  mine: unknown;
+  theirs: unknown;
+}
+/** 고른 쪽: 파일 → 값 경로 → 고른 것. `theirs`는 고를 때 본 main 값이다 (그사이 또 바뀌면 다시 묻는다) */
+type ValueChoices = Record<string, Record<string, { take: 'mine' | 'theirs'; theirs: unknown }>>;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -84,7 +105,7 @@ const button = (className: string, text: string, title: string, onClick: () => v
 };
 
 /** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/tools/editor.md) */
-export type EditorMode = 'shader' | 'objects';
+export type EditorMode = 'shader' | 'objects' | 'sound';
 
 /**
  * 왼쪽 화면을 어떻게 그려 볼지 (docs/tools/abstractView.md, 2026-12-15 사용자 결정으로 배치 앱을 합침).
@@ -118,9 +139,16 @@ export class EditorPanel {
   /** 반영 줄 (원래 폴더 main 서버에서만 보인다, M22): 반영 안 한 값 파일 수와 반영 단추 */
   private readonly publishRow = el('div', 'te-actions te-publish');
   private readonly publishInfo = el('span', 'te-publish-info');
-  private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json)만 main에 커밋하고 push한다', () => void this.publish());
+  private readonly publishButton = button('te-action te-save', 'main에 반영', '저장한 값 파일(tuning.json·layout.json)만 main에 커밋하고 push한다', () => void this.withMain(PUBLISH_URL));
   /** 반영 안 한 값 파일 */
   private pendingFiles: string[] = [];
+  /** main이 앞서 있을 때만 보이는 줄: 앞선 커밋 수와 최신 받기 */
+  private readonly behindRow = el('div', 'te-actions te-publish');
+  private readonly behindInfo = el('span', 'te-publish-info');
+  private readonly syncButton = button('te-action', '최신 받기', '원래 폴더를 최신 main에 맞추고 다시 불러온다. 고친 값은 합쳐 남긴다', () => void this.withMain(SYNC_URL));
+  /** 같은 값이 양쪽에서 바뀌었을 때 고르는 칸 */
+  private readonly conflictBox = el('div', 'te-leave');
+  private mainTimer = 0;
   private readonly saveButton: HTMLButtonElement;
   /** 배치 값(자리·카메라)의 자동 저장 상태 줄. 셰이더·재질은 저장 단추로 저장한다 */
   private readonly autoSaveNote = el('p', 'te-autosave', '자리·카메라는 놓으면 저절로 저장');
@@ -166,6 +194,12 @@ export class EditorPanel {
   private readonly assets: AssetSection | null;
 
   // 모드, 오브젝트 고르기, 실행 취소 (docs/tools/editor.md)
+  private readonly sceneRow = el('label', 'te-scenes', '씬');
+  private readonly sceneSelect = el('select', 'te-scene');
+  /** 저장 안 한 셰이더 값이 있을 때 씬을 바꾸면 어떻게 할지 묻는 줄 */
+  private readonly leaveRow = el('div', 'te-leave');
+  /** 씬을 바꾸느라 페이지를 떠나는 중 (반영 안 한 파일은 그대로 남으므로 묻지 않는다) */
+  private leaving = false;
   private readonly viewRow = el('nav', 'te-modes te-views');
   private readonly viewNote = el('p', 'te-view-note', '추상화는 단색으로 그려 셰이더·재질을 바꿔도 이 화면에는 보이지 않습니다. 그래픽스에서 확인하세요.');
   private readonly viewButtons = new Map<EditorView, HTMLButtonElement>();
@@ -180,8 +214,18 @@ export class EditorPanel {
   private readonly modes = el('nav', 'te-modes');
   private readonly shaderTab: HTMLButtonElement;
   private readonly objectTab: HTMLButtonElement;
+  private readonly soundTab: HTMLButtonElement;
+  /** 소리 페이지의 미리 듣기 줄 */
+  private readonly soundRow = el('div', 'te-actions te-sound');
+  private readonly autoPlay = el('input');
+  private autoPlayTimer = 0;
+  /** 켜 둔 이어지는 소리를 끈다 */
+  private stopHold: (() => void) | null = null;
+  private readonly stopPreviews: () => void;
   private readonly objects: ObjectsView;
   private modeValue: EditorMode = 'shader';
+  /** 탭마다 마지막에 보던 페이지 */
+  private readonly lastPages: Partial<Record<EditorMode, string>> = {};
   /** 주소로 열 때 바란 모드·오브젝트. 편집 장면이 나중에 올라와도(메인 페이지) 그때 맞춘다. */
   private wantedMode: EditorMode | null = null;
   private wantedObject: string | null = null;
@@ -206,11 +250,20 @@ export class EditorPanel {
     private readonly onPageChange: (pageId: string | null) => void,
     /** 그리는 방식을 바꾼다. 추상화 보기가 없는 콘텐츠면 `null` (전환 단추를 숨긴다) */
     private readonly onView: ((view: EditorView) => void) | null = null,
+    /** 씬 메뉴에 보일 콘텐츠와, 고른 씬의 편집기를 여는 일 */
+    scenes: readonly SceneChoice[] = [],
+    private readonly onScene: (id: string) => void = () => {},
   ) {
     this.root.setAttribute('aria-label', '편집기');
+    this.buildScenes(scenes);
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
     this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
-    this.modes.append(this.shaderTab, this.objectTab);
+    this.soundTab = button('te-mode', '소리', '소리 값 페이지', () => this.setMode('sound'));
+    this.modes.append(this.shaderTab, this.objectTab, this.soundTab);
+    this.autoPlay.type = 'checkbox';
+    this.autoPlay.checked = true;
+    this.soundRow.hidden = true;
+    this.stopPreviews = onSoundPreviewsChanged(() => this.renderSound());
     const views: [EditorView, string, string][] = [
       ['graphics', '그래픽스', '빛·재질·후처리가 들어간 실제 화면을 보며 고친다'],
       ['abstract', '추상화', '단색과 외곽선으로 그린 화면을 보며 고친다 (평면도·안내선·비율 띠·카메라 개체)'],
@@ -243,11 +296,11 @@ export class EditorPanel {
         this.show(page);
       },
     );
-    const prev = button('te-step', '◀', '앞 셰이더 ([, PageUp)', () => this.step(-1));
-    const next = button('te-step', '▶', '다음 셰이더 (], PageDown)', () => this.step(1));
+    const prev = button('te-step', '◀', '앞 페이지 ([, PageUp)', () => this.step(-1));
+    const next = button('te-step', '▶', '다음 페이지 (], PageDown)', () => this.step(1));
     const label = el('div', 'te-label');
     label.append(this.title, this.count);
-    this.jump.title = '셰이더로 바로 가기';
+    this.jump.title = '페이지로 바로 가기';
     this.jump.addEventListener('change', () => this.show(this.jump.value));
     this.flashButton = button('te-step te-flash', '◉', '누르고 있는 동안 이 셰이더의 색을 깜빡여 무엇을 그리는지 보인다', () => {});
     const stopFlash = () => this.stopFlash();
@@ -259,7 +312,7 @@ export class EditorPanel {
     const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
       if (this.tuning && this.pageId) this.tuning.resetToDefault(this.pageId);
     });
-    this.saveButton = button('te-action te-save', '저장', '저장 안 한 셰이더·재질 값을 이 콘텐츠의 tuning.json에 쓴다 (자리·카메라는 저절로 저장된다)', () => void this.save());
+    this.saveButton = button('te-action te-save', '저장', '저장 안 한 셰이더·재질·소리 값을 이 콘텐츠의 tuning.json에 쓴다 (자리·카메라는 저절로 저장된다)', () => void this.save());
     this.reloadButton = button('te-action', '다시 불러오기', '다시 불러와야 보이는 값을 적용한다', () => location.reload());
     this.reloadButton.hidden = true;
     this.undoButton = button('te-action te-undo', '↶', '실행 취소 (Ctrl+Z)', () => this.undo());
@@ -301,13 +354,80 @@ export class EditorPanel {
     );
     this.publishRow.hidden = true;
     this.publishRow.append(this.publishInfo, this.publishButton);
+    this.behindRow.hidden = true;
+    this.behindRow.append(this.behindInfo, this.syncButton);
+    this.conflictBox.hidden = true;
     this.autoSaveNote.hidden = true;
-    this.foot.append(actions, this.autoSaveNote, this.publishRow, tools, presets, this.assets.root, this.status);
+    this.foot.append(actions, this.autoSaveNote, this.conflictBox, this.behindRow, this.publishRow, tools, presets, this.assets.root, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.body, this.objects.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
+  }
+
+  /** 씬 메뉴: 메인 페이지에 보이는 것이 먼저, 아직 목록에 없는 것은 따로 묶는다 */
+  private buildScenes(scenes: readonly SceneChoice[]): void {
+    this.sceneRow.hidden = scenes.length === 0;
+    this.leaveRow.hidden = true;
+    const option = ({ id, title }: SceneChoice) => {
+      const item = el('option', undefined, title);
+      item.value = id;
+      return item;
+    };
+    this.sceneSelect.append(...scenes.filter((scene) => !scene.unlisted).map(option));
+    const unlisted = scenes.filter((scene) => scene.unlisted);
+    if (unlisted.length > 0) {
+      const group = el('optgroup');
+      group.label = '메인 페이지 목록에 없음';
+      group.append(...unlisted.map(option));
+      this.sceneSelect.append(group);
+    }
+    this.sceneSelect.title = '편집할 씬을 바꾼다';
+    this.sceneSelect.value = this.contentId ?? '';
+    this.sceneSelect.addEventListener('change', () => void this.chooseScene(this.sceneSelect.value));
+    this.sceneRow.append(this.sceneSelect);
+  }
+
+  /** 고른 씬으로 옮긴다. 자리·카메라는 저장하고 가고, 저장 안 한 셰이더 값이 있으면 먼저 묻는다 */
+  private async chooseScene(id: string): Promise<void> {
+    this.leaveRow.hidden = true;
+    if (id === this.contentId) return;
+    this.stopFlash();
+    if (this.compare) this.toggleCompare();
+    await this.flushAutoSave();
+    await this.saving;
+    // 저장을 기다리는 동안 다른 씬을 골랐으면 그쪽이 옮긴다
+    if (this.sceneSelect.value !== id) return;
+    const pages = this.tuning?.dirtyPages() ?? [];
+    if (pages.length === 0) {
+      this.leaveTo(id);
+      return;
+    }
+    const names = pages.map((page) => this.tuning?.page(page).label ?? page).join(', ');
+    const stay = () => {
+      this.leaveRow.hidden = true;
+      this.sceneSelect.value = this.contentId ?? '';
+    };
+    const saveAndGo = async () => {
+      await this.save();
+      if (this.saveFailed) stay();
+      else this.leaveTo(id);
+    };
+    const actions = el('div', 'te-actions');
+    actions.append(
+      button('te-action te-save', '저장하고 이동', '저장 안 한 값을 파일에 쓰고 옮긴다', () => void saveAndGo()),
+      button('te-action', '버리고 이동', '저장 안 한 값을 버리고 옮긴다', () => this.leaveTo(id)),
+      button('te-action', '취소', '이 씬에 남는다', stay),
+    );
+    this.leaveRow.replaceChildren(el('p', undefined, `저장 안 한 값이 있습니다: ${names}`), actions);
+    this.leaveRow.hidden = false;
+  }
+
+  private leaveTo(id: string): void {
+    this.leaving = true;
+    this.setStatus('씬을 여는 중…');
+    this.onScene(id);
   }
 
   /** 콘텐츠의 튜닝을 붙인다 (없으면 빈 패널) */
@@ -336,6 +456,12 @@ export class EditorPanel {
     this.autoSaveNote.hidden = !tuning?.pageIds().some((id) => tuning.autoSaved(id));
     this.renderPresets();
     this.wanted = wantedPage ?? this.pageId ?? this.wanted;
+    const sounds = soundPageIds(tuning);
+    this.soundTab.disabled = sounds.length === 0;
+    this.soundTab.title = sounds.length > 0 ? '소리 값 페이지' : '이 콘텐츠에는 편집할 소리가 없다';
+    // 주소나 앞에 보던 페이지가 소리 페이지면 소리 탭으로 연다
+    if (this.modeValue !== 'objects') this.modeValue = this.wanted !== null && sounds.includes(this.wanted) ? 'sound' : 'shader';
+    this.renderModes();
     this.renderJump();
     this.show(initialPage(this.pageIds(), this.wanted));
   }
@@ -427,6 +553,7 @@ export class EditorPanel {
 
   /** 넘겨 볼 셰이더 페이지 (렌더 모드가 광원 보기면 광원 페이지만) */
   private pageIds(): string[] {
+    if (this.modeValue === 'sound') return soundPageIds(this.tuning);
     const mode = this.renderScene?.supported.includes(this.renderValue) ? this.renderValue : 'lit';
     return renderModePages(shaderPageIds(this.tuning), mode, this.renderScene?.lightPages);
   }
@@ -434,8 +561,17 @@ export class EditorPanel {
   setMode(mode: EditorMode): void {
     this.wantedMode = mode;
     if (mode === 'objects' && this.objectTab.disabled) mode = 'shader';
+    if (mode === 'sound' && this.soundTab.disabled) mode = 'shader';
+    const last = this.pageId;
+    if (last && this.modeValue !== 'objects') this.lastPages[this.modeValue] = last;
     this.modeValue = mode;
     this.renderModes();
+    // 셰이더와 소리는 넘기는 페이지가 다르다: 그 탭에서 마지막에 보던 페이지로 간다
+    const ids = this.pageIds();
+    if (mode !== 'objects' && this.tuning && (!last || !ids.includes(last))) {
+      this.renderJump();
+      this.show(initialPage(ids, this.lastPages[mode] ?? null));
+    } else this.renderSound();
     this.objects.setActive(mode === 'objects');
     this.onPageChange(this.page);
   }
@@ -463,6 +599,8 @@ export class EditorPanel {
     this.root.classList.toggle('te-mode-objects', this.modeValue === 'objects');
     this.shaderTab.classList.toggle('te-on', this.modeValue === 'shader');
     this.objectTab.classList.toggle('te-on', this.modeValue === 'objects');
+    this.root.classList.toggle('te-mode-sound', this.modeValue === 'sound');
+    this.soundTab.classList.toggle('te-on', this.modeValue === 'sound');
   }
 
   /** 값 하나가 바뀌었다: 앞 값을 이번 차례 묶음에 넣는다 (편집기가 스스로 바꾼 깜빡이기·A/B와 실행 취소는 빼고). */
@@ -539,6 +677,10 @@ export class EditorPanel {
     this.renderScene = null;
     this.objects.dispose();
     window.clearInterval(this.timer);
+    window.clearInterval(this.mainTimer);
+    window.clearTimeout(this.autoPlayTimer);
+    this.stopPreviews();
+    this.stopHold?.();
     this.stopFlash();
     if (this.compare) this.toggleCompare();
     // 기다리던 자동 저장은 닫기 전에 보낸다
@@ -561,6 +703,7 @@ export class EditorPanel {
     this.pageId = pageId;
     if (pageId !== null) this.wanted = pageId;
     this.onPageChange(this.page);
+    this.renderSound();
 
     const tuning = this.tuning;
     if (!tuning || pageId === null) {
@@ -619,12 +762,66 @@ export class EditorPanel {
     }
     this.gui = gui;
     this.unsubscribe = tuning.onChange((change) => {
-      if (change.page === pageId) this.rows.find((row) => row.key === change.key)?.refresh();
+      if (change.page === pageId) {
+        this.rows.find((row) => row.key === change.key)?.refresh();
+        this.playSoon();
+      }
       // 목록은 다른 페이지의 값(모듈의 켜기)도 보이므로 늘 다시 그린다.
       for (const row of this.rows) if (row.param.type === 'list' && row.key !== change.key) row.refresh();
       this.refreshMarks();
     });
     this.refreshMarks();
+  }
+
+  /** 소리 페이지의 미리 듣기 줄을 다시 그린다. 페이지나 탭을 바꾸면 켜 둔 소리를 끈다 */
+  private renderSound(): void {
+    this.stopHold?.();
+    window.clearTimeout(this.autoPlayTimer);
+    const previews = this.soundPreviews();
+    this.soundRow.hidden = previews.length === 0;
+    this.soundRow.replaceChildren();
+    for (const preview of previews) {
+      const { label, help } = preview;
+      if (!preview.hold) {
+        this.soundRow.append(button('te-action', `▶ ${label}`, help ?? '한 번 듣는다', () => preview.play?.()));
+        continue;
+      }
+      const item = button('te-action', `▶ ${label}`, help ?? '켜 두고 값을 바꾼다', () => {
+        if (this.stopHold) {
+          this.stopHold();
+          return;
+        }
+        preview.hold?.(true);
+        item.textContent = '■ 멈추기';
+        item.setAttribute('aria-pressed', 'true');
+        this.stopHold = () => {
+          this.stopHold = null;
+          preview.hold?.(false);
+          item.textContent = `▶ ${label}`;
+          item.setAttribute('aria-pressed', 'false');
+        };
+      });
+      this.soundRow.append(item);
+    }
+    if (previews.some((preview) => preview.play)) {
+      const label = el('label', 'te-autoplay');
+      label.title = '값을 고치고 손을 멈추면 저절로 한 번 들려준다';
+      label.append(this.autoPlay, '고칠 때 듣기');
+      this.soundRow.append(label);
+    }
+  }
+
+  private soundPreviews(): readonly SoundPreview[] {
+    return this.modeValue === 'sound' && this.contentId && this.pageId ? soundPreviewsOf(this.contentId, this.pageId) : [];
+  }
+
+  /** 값을 고치다 손을 멈추면 한 번 나는 소리를 들려준다 */
+  private playSoon(): void {
+    if (!this.autoPlay.checked) return;
+    const preview = this.soundPreviews().find((item) => item.play);
+    if (!preview) return;
+    window.clearTimeout(this.autoPlayTimer);
+    this.autoPlayTimer = window.setTimeout(() => preview.play?.(), AUTO_PLAY_MS);
   }
 
   /** 값 하나의 칸. live는 끄는 동안, rebuild·reload는 손을 뗄 때 튜닝에 넣는다. */
@@ -1099,11 +1296,12 @@ export class EditorPanel {
       // tuning.json과, 값을 따로 두는 페이지(배치 파일 `layout.json`, 결정 C8) 중 바뀐 것. 하나라도 실패하면 저장 표시를 하지 않는다
       const saved = tuning.toJSON();
       const files = tuning.saveFiles(only);
+      const before = new Map(tuning.savedFiles(only).map((f) => [f.file, f.values]));
       for (const { file, values } of files) {
         const response = await fetch(SAVE_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ file, values }),
+          body: JSON.stringify({ file, values, base: before.get(file) }),
         });
         const result = (await response.json()) as { error?: string; path?: string };
         if (!response.ok) throw new Error(`${file}: ${result.error ?? `HTTP ${response.status}`}`);
@@ -1130,52 +1328,130 @@ export class EditorPanel {
     this.refreshMarks();
   }
 
-  /** 반영 안 한 값 파일을 다시 읽어 반영 줄을 고친다 */
-  private async refreshPending(): Promise<void> {
+  /** 반영 안 한 값 파일과 main이 앞선 만큼을 다시 읽어 바닥 줄을 고친다. `fetch`면 원격도 새로 받는다 */
+  private async refreshPending(fetchMain = false): Promise<void> {
     if (this.publishRow.hidden) return;
+    let behind = 0;
     try {
-      const { files } = (await (await fetch(PENDING_URL)).json()) as { files?: string[] };
-      this.pendingFiles = files ?? [];
+      const status = (await (await fetch(fetchMain ? `${PENDING_URL}?fetch` : PENDING_URL)).json()) as { files?: string[]; behind?: number };
+      this.pendingFiles = status.files ?? [];
+      behind = status.behind ?? 0;
     } catch {
       this.pendingFiles = [];
     }
     const n = this.pendingFiles.length;
-    this.publishInfo.textContent = n === 0 ? 'main과 같음' : `반영 안 한 값 파일 ${n}개`;
+    this.publishInfo.textContent = n > 0 ? `반영 안 한 값 파일 ${n}개` : behind > 0 ? '반영할 값 없음' : 'main과 같음';
     this.publishInfo.title = this.pendingFiles.join('\n');
+    this.behindRow.hidden = behind === 0;
+    this.behindInfo.textContent = `main이 ${behind}커밋 앞서 있음`;
     if (!this.publishing) this.publishButton.disabled = n === 0 && (this.tuning?.dirtyPages().length ?? 0) === 0;
   }
 
-  /** 저장한 값 파일만 main에 반영한다 (원래 폴더 서버, tools/tuning/publish.mjs) */
-  private async publish(): Promise<void> {
+  /**
+   * 원래 폴더 서버에서 main과 주고받는다: 저장한 값 파일을 반영하거나(`PUBLISH_URL`) 최신을 받는다(`SYNC_URL`). tools/tuning/publish.mjs.
+   * 다른 곳에서 바뀐 값은 저절로 합쳐지고, 같은 값이 다르게 바뀌었으면 고르게 한 뒤 다시 한다.
+   */
+  private async withMain(url: string, choices: ValueChoices = {}): Promise<void> {
     // 저장 안 한 값이 있으면 먼저 저장한다. `saveFiles()`는 tuning.json을 늘 담아 바뀐 값이 없어도 비지 않으므로 바뀐 페이지로 본다.
     if (this.publishing) return;
     this.publishing = true;
+    this.conflictBox.hidden = true;
     this.publishButton.disabled = true;
+    this.syncButton.disabled = true;
+    const name = url === SYNC_URL ? '최신 받기' : '반영';
+    const finish = async () => {
+      this.publishing = false;
+      this.syncButton.disabled = false;
+      await this.refreshPending();
+    };
+    this.stopFlash();
     if (this.compare) this.toggleCompare();
     window.clearTimeout(this.autoSaveTimer);
     if ((this.tuning?.dirtyPages().length ?? 0) > 0) {
       await this.save();
-      if (this.saveFailed) {
-        this.publishing = false;
-        await this.refreshPending();
+      if (this.saveFailed) return finish();
+    }
+    this.setStatus(url === SYNC_URL ? '최신 main을 받는 중…' : 'main에 반영하는 중…');
+    try {
+      const response = await fetch(url, { method: 'POST', body: JSON.stringify({ choices }) });
+      const result = (await response.json()) as {
+        error?: string;
+        conflicts?: ValueConflict[];
+        commit?: string | null;
+        files?: string[];
+        moved?: boolean;
+        dropped?: { path: string }[];
+      };
+      if (result.conflicts?.length) {
+        this.askConflicts(result.conflicts, choices, (next) => void this.withMain(url, next));
+        this.setStatus('');
+        return finish();
+      }
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      const said = [
+        url === SYNC_URL
+          ? '최신 main을 받았다. 고친 값은 그대로 있다.'
+          : result.commit
+            ? `${new Date().toLocaleTimeString()} 반영: ${result.commit.slice(0, 7)} (${(result.files ?? []).join(', ')}). 보이는 모습이 바뀌었으면 미리 보기 그림도 다시 찍어 확정한다.`
+            : '반영할 값이 없다.',
+      ];
+      if (result.dropped?.length) said.push(`main에서 없어져 뺀 값: ${result.dropped.map(({ path }) => path).join(', ')}`);
+      this.setStatus(said.join(' '));
+      if (result.moved) {
+        // 폴더의 코드와 값이 바뀌었다: 화면이 들고 있는 옛 값을 버리고 새로 연다
+        sessionStorage.setItem(NOTICE_KEY, said.join(' '));
+        this.leaving = true;
+        location.reload();
         return;
       }
-    }
-    this.setStatus('main에 반영하는 중…');
-    try {
-      const response = await fetch(PUBLISH_URL, { method: 'POST' });
-      const result = (await response.json()) as { error?: string; commit?: string | null; files?: string[] };
-      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
-      this.setStatus(
-        result.commit
-          ? `${new Date().toLocaleTimeString()} 반영: ${result.commit.slice(0, 7)} (${(result.files ?? []).join(', ')}). 보이는 모습이 바뀌었으면 미리 보기 그림도 다시 찍어 확정한다.`
-          : '반영할 값이 없다.',
-      );
     } catch (error) {
-      this.setStatus(`반영 실패: ${(error as Error).message}`, true);
+      this.setStatus(`${name} 실패: ${(error as Error).message}`, true);
     }
-    this.publishing = false;
-    await this.refreshPending();
+    return finish();
+  }
+
+  /** 다시 불러오기 전에 남긴 말을 보인다 */
+  private showNotice(): void {
+    const notice = sessionStorage.getItem(NOTICE_KEY);
+    if (notice === null) return;
+    sessionStorage.removeItem(NOTICE_KEY);
+    this.setStatus(notice);
+  }
+
+  /** 같은 값이 main에서도 다르게 바뀌었다: 값마다 쓸 쪽을 고른다 (처음은 내 값) */
+  private askConflicts(conflicts: readonly ValueConflict[], before: ValueChoices, go: (choices: ValueChoices) => void): void {
+    const text = (value: unknown) => (value === undefined ? '없음' : typeof value === 'object' ? JSON.stringify(value) : String(value));
+    const picks = conflicts.map((conflict) => {
+      const row = el('label', 'te-conflict');
+      const select = el('select');
+      for (const [take, label, value] of [['mine', '내 값', conflict.mine], ['theirs', 'main 값', conflict.theirs]] as const) {
+        const option = el('option', undefined, `${label} ${text(value)}`);
+        option.value = take;
+        select.append(option);
+      }
+      const name = el('span', undefined, this.valueName(conflict));
+      name.title = `${conflict.file}: ${conflict.path}`;
+      row.append(name, select);
+      return { conflict, row, select };
+    });
+    const actions = el('div', 'te-actions');
+    actions.append(
+      button('te-action te-save', '고른 값으로 계속', '고른 값으로 합치고 이어서 한다', () => {
+        const choices: ValueChoices = structuredClone(before);
+        for (const { conflict, select } of picks) (choices[conflict.file] ??= {})[conflict.path] = { take: select.value as 'mine' | 'theirs', theirs: conflict.theirs };
+        go(choices);
+      }),
+      button('te-action', '취소', '아무것도 바꾸지 않는다', () => (this.conflictBox.hidden = true)),
+    );
+    this.conflictBox.replaceChildren(el('p', undefined, '같은 값이 main에서도 바뀌었습니다. 쓸 값을 고르세요.'), ...picks.map(({ row }) => row), actions);
+    this.conflictBox.hidden = false;
+  }
+
+  /** 값 경로를 패널에 보이는 이름으로. 이 콘텐츠의 튜닝 값이 아니면 경로 그대로 */
+  private valueName({ file, path }: ValueConflict): string {
+    const [pageId, key] = path.split('.');
+    const page = this.tuning?.file === file && this.tuning.pageIds().includes(pageId) ? this.tuning.page(pageId) : null;
+    return page ? `${page.label} · ${page.params[key]?.label ?? key}` : path;
   }
 
   setStatus(text: string, error = false): void {
@@ -1189,10 +1465,12 @@ export class EditorPanel {
       this.foot.append(el('p', 'te-root', `저장 폴더: ${root}`));
       if (publish) {
         this.publishRow.hidden = false;
-        await this.refreshPending();
+        this.showNotice();
+        void this.refreshPending(true);
+        this.mainTimer = window.setInterval(() => document.visibilityState === 'visible' && !this.publishing && void this.refreshPending(true), MAIN_CHECK_MS);
         // 반영 안 한 값이 남은 채 창을 닫으면 브라우저가 한 번 묻는다
         window.addEventListener('beforeunload', (event) => {
-          if (this.pendingFiles.length > 0) event.preventDefault();
+          if (this.pendingFiles.length > 0 && !this.leaving) event.preventDefault();
         });
       }
     } catch {
@@ -1231,8 +1509,9 @@ const imageSize = (url: string): Promise<{ width: number; height: number } | nul
     image.src = url;
   });
 
-/** 셰이더 모드에서 넘기는 페이지. 오브젝트 배치 페이지(`kind: 'objects'`)는 오브젝트 모드에서 바꾼다. */
-const shaderPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind !== 'objects') ?? [];
+/** 셰이더 모드에서 넘기는 페이지. 오브젝트 배치 페이지(`kind: 'objects'`)는 오브젝트 모드에서, 소리 페이지는 소리 모드에서 바꾼다. */
+const shaderPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind === undefined) ?? [];
+const soundPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind === 'sound') ?? [];
 
 const isBright = (value: Value): boolean => Array.isArray(value) && (value as unknown[]).some((c) => typeof c === 'number' && c > 1);
 

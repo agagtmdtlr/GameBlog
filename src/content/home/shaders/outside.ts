@@ -13,8 +13,9 @@ import {
   length,
   max,
   mix,
+  modelWorldMatrix,
+  normalGeometry,
   normalize,
-  normalWorld,
   positionGeometry,
   positionWorld,
   pow,
@@ -24,6 +25,7 @@ import {
   step,
   texture,
   uniform,
+  varying,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -115,11 +117,12 @@ export function createOutsideNodeMaterial(u: OutsideInputs, branchSway: boolean)
   const aSway = attribute('aSway', 'float') as F;
   const aUv = attribute('aUv', 'vec2') as V2;
   const vWorld = positionWorld;
-  const vNormal = normalize(normalWorld);
+  const vNormal = varying(normalize(modelWorldMatrix.mul(vec4(normalGeometry, 0)).xyz)) as V3;
 
   const material = new MeshBasicNodeMaterial();
   material.side = DoubleSide;
 
+  // 자리만 옮긴다 (`vertexNode`로 정점 단계를 통째로 쓰지 않는다): 편집기의 와이어·노멀 보기가 이 노드를 넘겨받아 같은 흔들림으로 그린다
   material.positionNode = Fn(() => {
     const p = positionGeometry.toVar();
     const w = aSway.mul(wireSway);
@@ -136,7 +139,6 @@ export function createOutsideNodeMaterial(u: OutsideInputs, branchSway: boolean)
     }
     return p;
   })();
-  // 옮긴 정점 자리(positionNode)가 `positionWorld`·`normalWorld`로 이어진다. `vertexNode`를 쓰면 편집기 와이어·노멀 모드가 이 메시를 숨긴다 (debugPlan.ts)
 
   // 카메라에서 이 자리를 지나 뒤 하늘 판에 닿는 곳의 하늘색 (판 그림 좌표로 읽는다)
   const skyBehind = Fn(() => {

@@ -6,13 +6,14 @@ import {
   type Material,
   Matrix4,
   Mesh,
+  type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { assetUrl } from '../../../../lib/assets/assetUrl';
 import { SURFACE_KINDS } from '../../../../lib/shading';
-import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, textureOf } from './studentDesk';
+import { DESK, DESK_COLORS, Parts, drawSpeckle, finish, knitColorMap, knitNormalMap, textureOf } from './studentDesk';
 import { SPECKLES } from '../deskPaint';
 
 /**
@@ -34,10 +35,12 @@ export const CHAIR = {
   dark: 0x2d2a28,
   steel: 0x9a9ca0,
   /**
-   * 등받이에 입혀 둔 겨자색 니트 가디건 (2026-12-13 사용자 요청: 의자에 옷가지를 걸쳐 놓기, `loadGarment`). 모델 단위(미터) → 월드, 보풀 광택.
+   * 등받이에 입혀 둔 아가일 니트 가디건 (2026-12-13 사용자 요청: 의자에 옷가지를 걸쳐 놓기, `loadGarment`). 모델 단위(미터) → 월드, 보풀 광택,
+   * 고무단 색 (2026-12-17 사용자 요청: 넥은 다른 색. 목둘레·앞섶은 버건디, 밑단·소맷부리는 겨자. 무늬 색은 `../knitPaint.ts`), 코 요철 세기,
+   * 의자의 다른 부분보다 더 받는 방 빛 배율 (메인 카메라가 보는 뒤판은 창을 등져, 방 빛만으로는 무늬가 어둠에 묻힌다).
    * 위 `seat`·`back` 치수를 바꾸면 `tools/blender/chairCardigan.py`도 고쳐 옷을 다시 굽는다 (`chairCardigan.test.mjs`가 본다).
    */
-  garment: { scale: 1 / 0.09, sheen: 0.06 },
+  garment: { scale: 1 / 0.09, sheen: 0.06, neck: 0x8c2c38, rib: 0xc79238, relief: 1, fill: 1.6 },
 } as const;
 
 export interface DeskChair {
@@ -140,8 +143,16 @@ export function createDeskChair(): DeskChair {
   chair.traverse((object) => {
     if (object instanceof Mesh) meshes.push(object);
   });
-  const knit = finish({ map: textureOf(drawSpeckle(SPECKLES.garment)), roughness: 0.97, surface: SURFACE_KINDS.fabric, side: DoubleSide, sheen: CHAIR.garment.sheen, sheenRoughness: 0.6, ...lit });
-  const garment = loadGarment(knit, pvc)
+  const { sheen, relief, fill } = CHAIR.garment;
+  const ribMaps = { map: knitColorMap('rib'), normalMap: knitNormalMap('rib') };
+  const knit = (maps: { map: Texture; normalMap: Texture }, color?: number) =>
+    finish({ ...maps, color, normalScale: relief, roughness: 0.97, wear: 'fabric', side: DoubleSide, sheen, sheenRoughness: 0.6, ...lit, fill: lit.fill * fill });
+  const garment = loadGarment({
+    cardigan: knit({ map: knitColorMap('argyle'), normalMap: knitNormalMap('argyle') }),
+    cardigan_rib: knit(ribMaps, CHAIR.garment.rib),
+    cardigan_neck: knit(ribMaps, CHAIR.garment.neck),
+    cardigan_buttons: pvc,
+  })
     .then(({ model, meshes: worn }) => {
       swivel.add(model);
       return worn;
@@ -156,9 +167,9 @@ export function createDeskChair(): DeskChair {
 /**
  * 등받이에 입혀 둔 니트 가디건 (리소스 `handheld/chair-cardigan`, 2026-12-16 사용자 요청: 팔·몸통이 이어진 메시를 천 시뮬레이션으로
  * 늘어뜨리고 구워서 다시 쓰기). 다 처진 모양을 Blender 스크립트(`tools/blender/chairCardigan.py`)가 굽고 여기서는 읽기만 한다.
- * 모델은 미터 단위이고 원점·축이 `swivel`과 같다 (glTF라 y 위로 눕혀 있다). 천과 단추 메시 둘이고 재질은 여기서 입힌다.
+ * 모델은 미터 단위이고 원점·축이 `swivel`과 같다 (glTF라 y 위로 눕혀 있다). 몸판·고무단(밑단과 소맷부리)·목둘레(앞섶까지)·단추 메시 넷이고 재질은 이름으로 여기서 입힌다.
  */
-async function loadGarment(knit: Material, buttons: Material): Promise<{ model: Group; meshes: Mesh[] }> {
+async function loadGarment(materials: Readonly<Record<string, Material>>): Promise<{ model: Group; meshes: Mesh[] }> {
   const { scene: model } = await new GLTFLoader().loadAsync(assetUrl('handheld/chair-cardigan'));
   model.name = 'chairCardigan';
   model.rotation.x = Math.PI / 2;
@@ -167,7 +178,7 @@ async function loadGarment(knit: Material, buttons: Material): Promise<{ model: 
   model.traverse((child) => {
     if (!(child instanceof Mesh)) return;
     (child.material as Material).dispose();
-    child.material = child.name === 'cardigan_buttons' ? buttons : knit;
+    child.material = materials[child.name] ?? materials.cardigan;
     child.castShadow = true;
     meshes.push(child);
   });

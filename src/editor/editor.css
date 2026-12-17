@@ -462,6 +462,58 @@
   height: 28px;
 }
 
+/* 씬 메뉴 (패널 맨 위) */
+.te-scenes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 0;
+  color: var(--te-dim);
+}
+
+.te .te-scene {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  color: var(--te-text);
+}
+
+.te-leave {
+  margin: 8px 10px 0;
+  padding: 8px;
+  border: 1px solid var(--te-accent);
+  border-radius: 4px;
+}
+
+.te-leave p {
+  margin: 0 0 8px;
+}
+
+.te-conflict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.te-conflict span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.te-conflict select {
+  max-width: 55%;
+  height: 26px;
+}
+
+.te-actions[hidden],
+.te-scenes[hidden],
+.te-leave[hidden] {
+  display: none;
+}
+
 /* 왼쪽 화면 그리는 방식 (그래픽스·추상화) */
 .te-views {
   padding-bottom: 8px;
@@ -486,8 +538,21 @@
   font-size: 12px;
 }
 
-.te-view-abstract:not(.te-mode-objects) .te-view-note {
+.te-view-abstract:not(.te-mode-objects):not(.te-mode-sound) .te-view-note {
   display: block;
+}
+
+.te-sound {
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0 10px 8px;
+}
+
+.te-autoplay {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
 }
 
 .te-modes[hidden] {
@@ -497,6 +562,7 @@
 .te:not(.te-mode-objects) .te-objects,
 .te.te-mode-objects .te-head,
 .te.te-mode-objects .te-meta,
+.te.te-mode-objects .te-sound,
 .te.te-mode-objects .te-body {
   display: none;
 }

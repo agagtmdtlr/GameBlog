@@ -41,7 +41,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 
 | 명령 | 하는 일 |
 |---|---|
-| start | `git fetch origin` → 잠금을 잠깐 잡고 원래 폴더 main을 `origin/main`으로 빨리 감기(푸시 안 한 커밋이 있거나 갈라졌으면 멈춤) → 남은 워크트리 치우기 → `git worktree add <-wt>/<주제> -b <브랜치> origin/main` (M23) → `node_modules` 정션 → 작업 목록 등록. 최근 배포가 실패면 알린다 |
+| start | `git fetch origin` → 잠금을 잠깐 잡고 원래 폴더 main을 `origin/main`으로 빨리 감기(푸시 안 한 커밋이 있거나 갈라졌거나 원래 폴더 서버가 켜져 있으면 뒤처진 채 둔다, M31) → 남은 워크트리 치우기 → `git worktree add <-wt>/<주제> -b <브랜치> origin/main` (M23) → `node_modules` 정션 → 작업 목록 등록. 최근 배포가 실패면 알린다 |
 | sync | 커밋 안 한 변경이 있으면 멈춤 → fetch → `origin/main`을 브랜치로 병합 (M23). 부딪히면 그대로 두고 파일을 알리며 `conflicts.log`에 적는다 → 정션 맞추기(M14) → 진행 중인 다른 브랜치와 `merge-tree`로 미리 합쳐 부딪힐 파일을 알린다(막지 않는다) |
 | status | 남은 워크트리 치우기 → 작업마다 상태(`check 전`·`check 통과`·`check 뒤 커밋 있음`·`폴더 없음`), 열린 PR, 최근 배포, 편집기 반영 대기, 자리, 남은 폴더·워크트리와 까닭 |
 | report | `conflicts.log`의 sync 충돌로 자주 부딪힌 파일 순위 ([internals.md](workflow/internals.md) "핫스팟과 병합 드라이버") |
@@ -78,11 +78,11 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 
 ## 정리
 
-`task:pr`이 병합을 본 뒤와 `drop` 때 (`cleanupTask`).
+`task:pr`이 병합을 본 뒤와 `drop` 때 (`cleanupTask`). `task:pr`은 정리 전에 원래 폴더 main을 최신으로 맞춘다 (`refreshMainFolder`, M31).
 
 1. 자기 미리 보기 자리의 포트가 열려 있으면 미룬다 ("`preview_stop` 뒤 같은 명령을 다시").
 2. 자리 돌려주기 → 세션별 기록·통과 기록 지우기.
-3. 리소스 브랜치 자리에서 병합된 파일 지우기 (남은 것은 알림).
+3. 리소스 브랜치 자리에서 병합된 파일 지우기 (받아 둔 origin/main의 목록과 견준다. 남은 것은 알림).
 4. **정션을 먼저 뗀다** (원래 폴더 `node_modules`를 지킨다) → 작업 목록에서 빼기 → `git worktree remove`, `git branch -d` (`drop --force`는 `-D`).
 5. Windows는 프로세스의 작업 폴더를 지우지 못한다. 명령이 그 워크트리 안에서 돌면 `cleanup.mjs`를 따로 띄워 명령이 끝난 뒤 지운다 (최대 60초, `cleanup.log`). 정리가 실패해도 반영은 되돌리지 않는다.
 
@@ -116,7 +116,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M17 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
 | M19 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
 | M21 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
-| M22 | 값 파일(`tuning.json`·`layout.json`)만 고칠 때는 워크트리 없이 원래 폴더 서버에서 저장하고 편집기의 **main에 반영**으로 넣는다 (`tools/tuning/publish.mjs`). main 잠금 안에서 그 파일만 origin/main 위에 커밋해 push하고, 원래 폴더 작업 파일은 건드리지 않는다. 테스트·빌드 대신 JSON 꼴만 본다(배포 워크플로가 전체 테스트를 돈다). 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에 고친다. 편집기를 연 뒤 같은 파일이 다른 곳에서 바뀌었으면 덮지 않는다. 반영 안 한 값 파일이 들어올 main과 겹치면 원래 폴더 main의 빨리 감기가 멈춘다. 테스트는 값 숫자를 박아 두지 않는다 (2026-12-12 사용자 요청: 값만 고치는데 워크트리가 쌓이고 테스트가 막았다) |
+| M22 | 값 파일(`tuning.json`·`layout.json`)만 고칠 때는 워크트리 없이 원래 폴더 서버에서 저장하고 편집기의 **main에 반영**으로 넣는다 (`tools/tuning/publish.mjs`). main 잠금 안에서 그 파일만 origin/main 위에 커밋해 push하고, 원래 폴더의 다른 작업 파일은 건드리지 않는다. 테스트·빌드 대신 JSON 꼴만 본다(배포 워크플로가 전체 테스트를 돈다). 콘텐츠 값이면 `contents.json`의 `updated`도 같은 커밋에 고친다. 다른 곳에서 바뀐 값은 값 단위로 합치고 같은 값이 갈렸을 때만 편집기에서 고른다 ([publish.md](../tools/editor/publish.md), 2026-12-17). 반영 안 한 값 파일이 들어올 main과 겹치면 `task:*`의 빨리 감기는 멈추고, 편집기를 열거나 반영할 때 합쳐진다. 테스트는 값 숫자를 박아 두지 않는다 (2026-12-12 사용자 요청: 값만 고치는데 워크트리가 쌓이고 테스트가 막았다) |
 | M25 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
 | M29 | 병렬 작업 장치: 워크트리 손작업과 손 병합을 가드가 막고, 문서(`.md`)는 덧붙이기끼리 둘 다 살리는 병합 드라이버, `contents.json`은 콘텐츠별 병합 드라이버로 합친다. check가 핫스팟 알림, `task:report`가 충돌 순위를 보인다 ([internals.md](workflow/internals.md) "핫스팟과 병합 드라이버". 2026-12-13 사용자 요청) |
 | M24 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
@@ -125,6 +125,7 @@ npm run task:drop -- [브랜치] [--force]  작업 버리기
 | M28 | 로컬 세션도 PR로 반영한다. `task:pr`은 로컬에서만 되는 검사 뒤 push·PR을 열고 병합을 기다려 정리한다. `pr.yml`은 origin/main에 PR을 `--no-ff`로 합친 커밋을 검사해 강제 아닌 push로 올리고, main이 움직여 거절되면 다시 한다(최대 3번). 테스트는 CI의 `npm test` 전체. ([workflow/pr.md](workflow/pr.md). 2026-12-13 사용자 결정: 랜딩 기록에서 시간의 80%가 로컬 테스트(1~11분)였고 CI에서는 같은 테스트가 30초였다) |
 | M27 | (M30으로 걷어 냄) 랜딩 에이전트의 결정 |
 | M30 | 예비 길로 남긴 로컬 랜딩 에이전트(`task:enqueue`·`task:land`, 대기열, 랜딩 기록·진행, `task:watch`)를 코드·테스트·문서에서 걷어 낸다. `task:report`는 sync 충돌 순위만 남는다. 원격 main push 열쇠 변수는 `LANDING_AGENT`에서 `GAMEBLOG_PUSH_MAIN`으로 바꾼다. main 잠금은 `start`와 편집기 반영(M22)이 계속 쓴다 (2026-12-16 사용자 요청 "모두 걷어줘") |
+| M31 | `task:pr`이 병합을 본 뒤 원래 폴더 main을 `origin/main`으로 빨리 감는다 (2026-12-17 사용자 요청: 작업 뒤 main 최신화를 자동으로). 원래 폴더 개발 서버(포트 25173·25174·5173)가 켜져 있으면 `pr`·`start` 모두 건너뛴다: 열린 편집기가 저장 안 한 값을 잃거나 옛 값을 다시 저장할 수 있다. 반영 안 한 변경과 겹치거나 잠금이 잡혀 있어도 까닭만 알리고 넘어가며 반영 결과는 그대로다. 받은 main에서 `package-lock.json`이 바뀌었으면 원래 폴더에서 `npm ci`를 하라고 알린다. 클라우드 세션이나 GitHub에서 병합된 것은 다음 `start`나 `npm run edit` 때 들어온다 |
 
 M20(클라우드 세션 PR)은 [cloud.md](cloud.md)에 있다.
 

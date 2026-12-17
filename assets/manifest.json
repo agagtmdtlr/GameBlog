@@ -48,14 +48,19 @@
       "kind": "texture"
     },
     "handheld/chair-cardigan": {
-      "file": "e34439ed7e1236adeec965703a48cecb788f4efb97f8b9a8100e99903cf42bc9.glb",
-      "bytes": 220724,
+      "file": "cad3baae41ecd2a97a962298601b5e025c79038ef323730f66ada66df937d585.glb",
+      "bytes": 253664,
       "kind": "model"
     },
     "handheld/crt-monitor": {
       "file": "1e9a855f085997d273bb5878caac0f227da93bed524001ec46991268a393e347.glb",
       "bytes": 133536,
       "kind": "model"
+    },
+    "handheld/curtain-print": {
+      "file": "fc3d8efa646d27e02f5247d881ec9a387063f6aa1a3663a830e9e3197cce9121.jpg",
+      "bytes": 192160,
+      "kind": "texture"
     },
     "handheld/disc-galaxy2": {
       "file": "b5cd9569450dd821bb9766518a747a6899a5af98bc4d940edc490000f606deb1.jpg",

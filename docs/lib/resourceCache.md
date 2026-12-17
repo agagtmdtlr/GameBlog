@@ -67,7 +67,7 @@ paintAhead.ts      provide(spec, 버퍼)     ← 캐시에 넣어 둔다
 handheldPage.ts    await takeHomeResources() 뒤 장면 만들기 → 그리는 함수가 takeMade()로 꺼내고, 없으면 그 자리에서 그린다
 ```
 
-- 옮긴 그림(`paintJobs.ts`의 `homePaintJobs`): 책상 라미네이트 2장, 방·의자·옷 무늬(`SPECKLES`), 해진 느낌 그림. 픽셀 계산은 three·DOM이 없는 `deskPaint.ts`·`lib/shading/wearMap.ts`에 있고 워커와 메인 스레드가 같은 함수를 부르므로 그림이 같다.
+- 옮긴 그림(`paintJobs.ts`의 `homePaintJobs`): 책상 라미네이트 2장, 방·의자 무늬(`SPECKLES`), 가디건 니트의 색 그림과 노멀 맵(`knitPaint.ts`), 해진 느낌 그림. 픽셀 계산은 three·DOM이 없는 `deskPaint.ts`·`lib/shading/wearMap.ts`에 있고 워커와 메인 스레드가 같은 함수를 부르므로 그림이 같다.
 - 워커는 최대 3개다. 워커를 못 만들거나 오류가 나거나 4초를 넘기면 포기하고 메인 스레드가 그린다.
 - 저장본이 있으면 워커를 띄우지 않는다. 워커가 만든 값도 빗나간 것으로 쳐서 `canvas`·`bytes`가 똑같이 저장한다. 버퍼는 `takeMade`에서 한 번만 나오고, `bytes`는 받은 배열을 곧바로 복사해 저장하므로 순서가 꼬이지 않는다.
 - 새 그림을 옮기려면 픽셀 계산을 three·DOM 없는 파일로 빼고 `RESOURCE_SOURCES`와 `homePaintJobs()`에 더한다. 캔버스 2D로 그리는 것(글자·세계 지도 포스터·스티커)은 옮기지 않았다: 워커에 글꼴이 따로 필요하고 가장자리 픽셀이 달라질 수 있다.

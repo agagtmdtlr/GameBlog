@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MeshBasicMaterial } from 'three';
 import { CURTAIN, type CurtainPanel, curtainPanel, gust, windAt } from './graphics/deskCurtain';
 import { WINDOW, setWindowOpenAmount, windowOpenAmount } from './graphics/windowLight';
-import { drawWeaveNormals, weaveField } from './graphics/curtainWeave';
+import { drawWeaveNormals, repeatTile, weaveField } from './graphics/curtainWeave';
 import { DESK } from './graphics/studentDesk';
 import { HOME_TUNING } from './tuning';
 
@@ -146,8 +146,36 @@ describe('커튼 면 결 노멀 맵', () => {
     expect(tilted / (bytes.length / 4)).toBeGreaterThan(0.2);
   });
 
+  it('날염 무늬 넓이에 맞춰 이어 붙여도 칸마다 같은 결이다', () => {
+    const tile = Uint8Array.from({ length: 2 * 2 * 4 }, (_, i) => i);
+    const out = repeatTile(tile, 2, 2);
+    expect(out.length).toBe(4 * 4 * 4);
+    for (let j = 0; j < 4; j++)
+      for (let i = 0; i < 4; i++) for (let c = 0; c < 4; c++) expect(out[(j * 4 + i) * 4 + c]).toBe(tile[((j % 2) * 2 + (i % 2)) * 4 + c]);
+  });
+
   it('세기를 편집기에서 바꾼다', () => {
     expect(HOME_TUNING.get('curtain', 'weave')).toBe(1);
+  });
+});
+
+describe('열린 정도에 따른 바람', () => {
+  it('활짝 열수록 같은 자리의 바람이 세다', () => {
+    const before = windowOpenAmount();
+    const out: [number, number, number] = [0, 0, 0];
+    const at = (open: number) => {
+      setWindowOpenAmount(open);
+      let sum = 0;
+      for (let s = 0; s < 60; s += 0.5) {
+        windAt(-4, 8, s, 1, 1, out);
+        sum += Math.abs(out[0]);
+      }
+      return sum;
+    };
+    const half = at(0.5);
+    const full = at(1);
+    expect(full).toBeGreaterThan(half * 1.2);
+    setWindowOpenAmount(before);
   });
 });
 
