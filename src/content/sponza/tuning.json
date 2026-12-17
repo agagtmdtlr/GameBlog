@@ -27,7 +27,7 @@
   "hdrCamera": {
     "enabled": true,
     "auto": true,
-    "compensation": 0,
+    "compensation": -1,
     "key": 0.18,
     "minEv": -5,
     "maxEv": 3,
