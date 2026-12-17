@@ -129,9 +129,10 @@ export interface ShaderPage {
   shared?: readonly string[];
   /**
    * `objects`: 오브젝트 배치 페이지 (키 = 편집 대상 id, 값은 `transform`). 셰이더 페이지 넘기기에 들지 않고 편집기의 오브젝트 모드에서 바꾼다.
+   * `sound`: 소리 페이지. 편집기의 소리 탭에서 넘겨 보며 듣는다 (`soundPreview.ts`).
    * 없으면 셰이더 페이지다.
    */
-  kind?: 'objects';
+  kind?: 'objects' | 'sound';
   /**
    * 이 페이지의 값을 `tuning.json` 대신 콘텐츠의 다른 파일에 둔다 (결정 C8, 행성 배치 파일 `layout.json` 같은 것, `lib/sceneObjects`).
    * 저장된 값은 콘텐츠가 그 파일을 읽어 넘기고, 저장할 때는 `write`가 만든 내용을 그 파일에 쓴다.

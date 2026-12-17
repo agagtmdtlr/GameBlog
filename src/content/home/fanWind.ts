@@ -1,4 +1,5 @@
 import { FAN_SPIN } from './handheld/fanSpin';
+import { HOME_TUNING, TUNED } from './handheld/tuning';
 
 /**
  * 책상 밑 선풍기가 도는 동안 나는 바람 소리 (2026-12-14 사용자 요청: 선풍기가 동작할 때 바람 소리가 나고 꺼지면 조용해진다,
@@ -9,19 +10,13 @@ import { FAN_SPIN } from './handheld/fanSpin';
  *   거르개도 같이 움직여 느릴 때는 낮고 먹먹하다. 매 프레임 할 일은 없다 (값을 바꿀 때 오디오 쪽에 목표만 건다).
  * - 선풍기는 처음부터 켜져 있지만 브라우저가 누르기 전 소리를 막으므로, 첫 누르기·키 입력에 바람이 인다.
  * - 콘텐츠 틀이 덮거나 탭이 가려지면 잦아들고, 다 잦아들면 오디오를 멈춰 둔다 (휴대폰 전기·CPU).
+ * - 크기·음색은 튜닝 `soundFan`이다 (편집기의 소리 탭).
  */
-export const FAN_WIND = {
-  /** 다 돌 때 음량 (0~1). 배경 음악(0.35) 밑에 깔리게 작게 (2026-12-14 사용자 요청: 조금 줄여 로파이에 어울리게, 0.09→0.055) */
-  volume: 0.055,
-  /** 낮은 통과 거르개: 다 돌 때·멎을 때 끊는 주파수(Hz), 날카로움 */
-  cutoff: 750,
-  cutoffStill: 160,
-  q: 0.6,
-  /** 날개가 지날 때 부푸는 몫 (0~1) */
-  pulse: 0.22,
-  /** 되풀이하는 잡음 길이(초) */
-  loopSeconds: 2,
-} as const;
+
+/** 되풀이하는 잡음 길이(초) */
+const LOOP_SECONDS = 2;
+/** 값을 고칠 때 듣기 좋게 따라가는 시간 상수(초) */
+const RETUNE_S = 0.05;
 
 /** 바람이 들려야 하는가: 선풍기가 켜졌고, 콘텐츠 틀이 덮지 않았고, 탭이 보인다 */
 export function fanWindAudible(state: { readonly on: boolean; readonly covered: boolean; readonly hidden: boolean }): boolean {
@@ -36,6 +31,8 @@ export interface FanWind {
   set(on: boolean): void;
   /** 콘텐츠 틀이 덮었다 / 닫혔다 */
   setCovered(covered: boolean): void;
+  /** 편집기의 미리 듣기: 선풍기가 꺼져 있어도 들려준다 */
+  audition(on: boolean): void;
   dispose(): void;
 }
 
@@ -44,6 +41,9 @@ interface Graph {
   readonly level: GainNode;
   readonly filters: readonly BiquadFilterNode[];
   readonly lfo: OscillatorNode;
+  /** 날개 지남: 바탕 음량과 흔들림 폭 */
+  readonly pulse: GainNode;
+  readonly depth: GainNode;
 }
 
 export function createFanWind(): FanWind {
@@ -52,14 +52,16 @@ export function createFanWind(): FanWind {
   let unlocked = false;
   let disposed = false;
   let sleepTimer = 0;
+  let audition = false;
 
   /** 누르기·키 입력 뒤에 처음 만든다 */
   const build = (): Graph | null => {
     if (graph || disposed) return graph;
     const Ctor = window.AudioContext as typeof AudioContext | undefined;
     if (!Ctor) return null;
+    const values = TUNED.soundFan;
     const context = new Ctor();
-    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * FAN_WIND.loopSeconds), context.sampleRate);
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * LOOP_SECONDS), context.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     const source = context.createBufferSource();
@@ -69,17 +71,17 @@ export function createFanWind(): FanWind {
     const filters = [0, 1].map(() => {
       const filter = context.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = FAN_WIND.cutoffStill;
-      filter.Q.value = FAN_WIND.q;
+      filter.frequency.value = values.cutoffStill;
+      filter.Q.value = values.q;
       return filter;
     });
     // 날개 지남: 기본 음량 1 − pulse/2에 ±pulse/2 사인을 더한다
     const pulse = context.createGain();
-    pulse.gain.value = 1 - FAN_WIND.pulse / 2;
+    pulse.gain.value = 1 - values.pulse / 2;
     const lfo = context.createOscillator();
     lfo.frequency.value = 0;
     const depth = context.createGain();
-    depth.gain.value = FAN_WIND.pulse / 2;
+    depth.gain.value = values.pulse / 2;
     lfo.connect(depth).connect(pulse.gain);
     const level = context.createGain();
     level.gain.value = 0;
@@ -87,32 +89,42 @@ export function createFanWind(): FanWind {
     source.connect(filters[0]).connect(filters[1]).connect(pulse).connect(level).connect(context.destination);
     source.start();
     lfo.start();
-    graph = { context, level, filters, lfo };
+    graph = { context, level, filters, lfo, pulse, depth };
     return graph;
   };
 
-  /** 지금 상태로 목표를 건다 */
-  const apply = () => {
+  /** 지금 상태로 목표를 건다. `retune`이면 값만 고친 것이라 날개 시간 상수를 기다리지 않는다 */
+  const apply = (retune = false) => {
     window.clearTimeout(sleepTimer);
     if (!unlocked || disposed) return;
-    const audible = fanWindAudible(state);
+    const audible = fanWindAudible({ ...state, on: state.on || audition });
+    const { volume, cutoff, cutoffStill } = TUNED.soundFan;
     if (!audible && !graph) return;
     const g = build();
     if (!g) return;
     const { context, level, filters, lfo } = g;
     const now = context.currentTime;
-    const tau = audible ? FAN_SPIN.rampUp : FAN_SPIN.rampDown;
+    const tau = retune ? RETUNE_S : audible ? FAN_SPIN.rampUp : FAN_SPIN.rampDown;
     level.gain.cancelScheduledValues(now);
-    level.gain.setTargetAtTime(audible ? FAN_WIND.volume : 0, now, tau);
+    level.gain.setTargetAtTime(audible ? volume : 0, now, tau);
     for (const filter of filters) {
       filter.frequency.cancelScheduledValues(now);
-      filter.frequency.setTargetAtTime(audible ? FAN_WIND.cutoff : FAN_WIND.cutoffStill, now, tau);
+      filter.frequency.setTargetAtTime(audible ? cutoff : cutoffStill, now, tau);
     }
     lfo.frequency.cancelScheduledValues(now);
     lfo.frequency.setTargetAtTime(audible ? FAN_SPIN.blades * FAN_SPIN.turns : 0, now, tau);
     if (audible) void context.resume();
     else sleepTimer = window.setTimeout(() => void context.suspend(), FAN_WIND_SETTLE_S * 1000);
   };
+
+  const stopTuning = HOME_TUNING.onChange(() => {
+    if (!graph) return;
+    const { q, pulse } = TUNED.soundFan;
+    for (const filter of graph.filters) filter.Q.value = q;
+    graph.pulse.gain.value = 1 - pulse / 2;
+    graph.depth.gain.value = pulse / 2;
+    if (fanWindAudible({ ...state, on: state.on || audition })) apply(true);
+  }, 'soundFan');
 
   // 브라우저가 누르기 전 소리를 막으므로 첫 누르기·키 입력 뒤에 만든다. 그 누르기가 선풍기였으면 그 처리(끄기)가 먼저 돌게 미룬다.
   const onFirstGesture = () => {
@@ -146,8 +158,14 @@ export function createFanWind(): FanWind {
       state.covered = covered;
       apply();
     },
+    audition(on) {
+      if (audition === on) return;
+      audition = on;
+      apply();
+    },
     dispose() {
       disposed = true;
+      stopTuning();
       removeGesture();
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearTimeout(sleepTimer);

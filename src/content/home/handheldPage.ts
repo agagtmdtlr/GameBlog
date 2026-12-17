@@ -1,6 +1,7 @@
 import { type LinkedContent, type LinkPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from '../../lib/linkMap';
 import { createRansomCanvas } from '../../lib/ransomText';
 import { storageKey } from '../../lib/storage/namespace';
+import { registerSoundPreviews, type SoundPreview } from '../../lib/tuning';
 import { BOOT_TICK_MS, BootCover, StaticVeil, bootTarget, easeProgress, takeBootCover, type Curtain } from './bootCover';
 import contentsData from './contents.json';
 import type { HandheldControl, HandheldView } from './handheld/graphics/handheldView';
@@ -14,10 +15,11 @@ import { drawPreview } from './drawnPreviews';
 import type { Graphics } from '../../runtime/render/graphics';
 import { signalCoverage } from './staticScreen';
 import { createChairCreak } from './chairCreak';
-import { createClickSounds } from './clickSounds';
+import { createClickSounds, type ClickKind } from './clickSounds';
 import { createFanWind } from './fanWind';
 import { createOutsideAmbience } from './outsideAmbience';
 import { createLofiMusic } from './music';
+import { TUNED } from './handheld/tuning';
 
 /** 마지막으로 화면에 띄운 콘텐츠. 콘텐츠에 들어갔다가 돌아오면 그 콘텐츠에서 다시 시작한다. */
 const POSITION_KEY = storageKey('gameblog.handheldIndex');
@@ -198,6 +200,33 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
   // 책상 밑 선풍기가 도는 동안의 바람 소리 (2026-12-14 사용자 요청, `fanWind.ts`). 선풍기는 켜진 채 열고, 첫 누르기·키 입력에 바람이 인다.
   const fanWind = createFanWind();
   const outside = createOutsideAmbience();
+  // 편집기 소리 탭의 미리 듣기 (개발 서버 전용, docs/content/home/sound.md "조정하기")
+  let stopPreviews = () => {};
+  if (import.meta.env.DEV) {
+    const click = (kind: ClickKind): SoundPreview[] => [
+      {
+        label: '누르고 떼기',
+        play: () => {
+          clickSounds.play(kind, true);
+          window.setTimeout(() => clickSounds.play(kind, false), 130);
+        },
+      },
+    ];
+    stopPreviews = registerSoundPreviews('home', {
+      soundMusic: [{ label: '틀어 두기', help: '스피커를 켜지 않아도 들린다', hold: (on) => music.audition(on) }],
+      soundKey: click('key'),
+      soundMouse: click('mouse'),
+      soundButton: click('button'),
+      soundMonitor: click('monitor'),
+      soundRobot: [{ label: '위융위융', play: () => clickSounds.playRobot() }],
+      soundChair: [
+        { label: '천천히 돌릴 때', play: () => chairCreak.preview(TUNED.soundChair.minSpeed) },
+        { label: '빨리 돌릴 때', play: () => chairCreak.preview(TUNED.soundChair.fullSpeed) },
+      ],
+      soundFan: [{ label: '틀어 두기', help: '선풍기가 꺼져 있어도 들린다', hold: (on) => fanWind.audition(on) }],
+      soundOutside: [{ label: '틀어 두기', help: '창을 다 연 것처럼 들린다. 켜면 차 한 대가 곧 지나간다', hold: (on) => outside.audition(on) }],
+    });
+  }
 
   // PC 화면 전용 (2026-12-12 사용자 결정): 장면은 늘 4:3 틀(`.handheld-frame`, 옛 CRT 비율)에 그리고, 비율이 다른 화면은 둘레를 어둡게 둔다.
   const frameBox = document.createElement('div');
@@ -672,6 +701,7 @@ export function showHandheld(root: HTMLElement, renderer: Graphics['webgpu']): H
     view?.dispose();
     view = null;
     pauseVideos();
+    stopPreviews();
     music.dispose();
     clickSounds.dispose();
     chairCreak.dispose();

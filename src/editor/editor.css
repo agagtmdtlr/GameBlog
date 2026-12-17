@@ -538,8 +538,21 @@
   font-size: 12px;
 }
 
-.te-view-abstract:not(.te-mode-objects) .te-view-note {
+.te-view-abstract:not(.te-mode-objects):not(.te-mode-sound) .te-view-note {
   display: block;
+}
+
+.te-sound {
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0 10px 8px;
+}
+
+.te-autoplay {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
 }
 
 .te-modes[hidden] {
@@ -549,6 +562,7 @@
 .te:not(.te-mode-objects) .te-objects,
 .te.te-mode-objects .te-head,
 .te.te-mode-objects .te-meta,
+.te.te-mode-objects .te-sound,
 .te.te-mode-objects .te-body {
   display: none;
 }

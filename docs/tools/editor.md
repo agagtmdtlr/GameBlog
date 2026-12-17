@@ -7,7 +7,7 @@
 
 | 나눈 문서 | 담은 절 |
 |---|---|
-| 이 문서 | "실행하기", "편집기 쓰는 법", "씬 바꾸기", "편의 기능", 구조·파일, 함정, "결정" |
+| 이 문서 | "실행하기", "편집기 쓰는 법", "씬 바꾸기", "소리", "편의 기능", 구조·파일, 함정, "결정" |
 | [editor/tuning.md](editor/tuning.md) | "튜닝"(값 종류, 페이지, 값 객체), 콘텐츠가 값을 읽는 방식, 콘텐츠별 페이지, 저장 경로, 옮기는 절차 |
 | [editor/publish.md](editor/publish.md) | "반영", 최신 받기, 값 단위 병합, 같은 값 고르기 |
 | [editor/objects.md](editor/objects.md) | 오브젝트 모드, "카메라 바꾸기", 기준 자리·재질 바꾸기, 편집 대상 등록부(`lib/editable`), 붙이는 절차, 나눈 화면 |
@@ -59,6 +59,13 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 - 실행 틀은 한 페이지에 콘텐츠 하나라 페이지를 새로 연다 (`?content=<id>&edit`). 패널 폭과 그리는 방식은 이어지고, 실행 취소 기록은 비워진다. 메인 페이지가 띄운 틀 안이면 바깥 페이지를 옮긴다.
 - 자리·카메라는 저장하고 간다. 저장 안 한 셰이더 값이 있으면 **저장하고 이동 | 버리고 이동 | 취소**를 묻는다. 반영 안 한 값 파일은 폴더에 남으므로 씬을 바꿀 때는 묻지 않는다.
 
+## 소리
+
+모드 탭의 **소리**는 콘텐츠의 소리 페이지(`kind: 'sound'`)를 넘긴다 (D12). 지금은 메인 페이지 아홉 장이고([sound.md](../content/home/sound.md)), 소리 페이지가 없는 콘텐츠에서는 탭이 꺼진다. 저장·되돌리기·A/B·프리셋·반영은 셰이더 값과 같다. 주소는 `&shader=<페이지>`이고 소리 페이지면 소리 탭으로 열린다.
+
+- **듣기 줄:** 콘텐츠가 올린 미리 듣기(`lib/tuning/soundPreview.ts`의 `registerSoundPreviews`)가 단추로 보인다. 한 번 나는 소리(`play`)는 누를 때, 이어지는 소리(`hold`)는 켜 둔 동안 들리고 값을 끄는 대로 바뀐다. 페이지나 탭을 바꾸거나 편집기를 닫으면 꺼진다.
+- **고칠 때 듣기:** 한 번 나는 소리는 값을 고치고 손을 멈추면(0.18초) 저절로 들려준다. 칸을 풀면 조용하다.
+
 ## 반영
 
 원래 폴더(main) 서버에서 열면 바닥에 반영 줄이 생긴다 (M22). **main에 반영**을 누르면 고친 값 파일만 main에 push한다. 다른 곳에서 바뀐 값은 값 단위로 저절로 합치고, 같은 값이 다르게 바뀌었을 때만 내 값과 main 값 중 고르게 한다 (D11). main이 앞서면 **최신 받기**가 보인다. 자세히는 [editor/publish.md](editor/publish.md).
@@ -100,7 +107,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | `src/editor/objectsView.ts`, `freeCamera.ts` | 오브젝트 모드, 자유 카메라 조작 |
 | `src/editor/undo.ts`, `state.ts`, `tools.ts` | 순수 도우미: 실행 취소 기록 / 주소 상태·넘기기·폭·색공간·목록 / 원문 경로·값 묶음·프리셋·찍기 자르기·이름 |
 | `src/editor/editor.css` | 나눈 화면, 패널, ⚙ |
-| `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`) |
+| `src/lib/tuning/` | `schema.ts`(값 종류·검사), `tuning.ts`(`Tuning`), `index.ts`(`defineTuning`·등록부), `apply.ts`(`applyValues`), `soundPreview.ts`(소리 미리 듣기 등록부) |
 | `src/lib/editable/` | 편집 장면 등록부, 고르기·자리·카메라 계산, 렌더 모드(`RENDER_MODES`·`renderModePages`). `graphics/rayPicker.ts`는 콘텐츠가 쓰는 광선 고르기(three.js), `pixelPicker.ts`는 그 계획(`planPickPass`), `debugView.ts`·`debugPlan.ts`는 렌더 모드 그리기와 그 계획 |
 | `tools/tuning/save.mjs`, `vitePlugin.mjs` | 저장 경로와 검사, 개발 서버에 붙이기·HMR 건너뛰기 (`vite.config.ts`) |
 | `tools/tuning/publish.mjs`, `mergeValues.mjs` | 반영·최신 받기, 값 단위 병합 |
@@ -149,6 +156,7 @@ npm run edit -- meadow                       # 작업 워크트리 안: 미리 �
 | C9 | 실행 취소·다시 하기를 넣는다 (`Ctrl+Z`·`Ctrl+Shift+Z`, 모드 공용) (2026-12-02) |
 | D10 | 그래픽스 화면에 렌더 모드(실제·광원·와이어·노멀)를 둔다. 개발 서버 전용이고 콘텐츠가 받는 모드만 켜진다. 광원 보기는 받은 음영만 보이고 광원 페이지만 넘긴다 (2026-12-17 사용자 요청) |
 | D11 | 편집기 값과 main이 갈라지면 값 단위로 합친다. 같은 값이 다르게 바뀌었을 때만 사용자가 고른다 (2026-12-17 사용자 요청) |
+| D12 | 소리 값도 튜닝 페이지로 두고 소리 탭에서 들으며 고친다. 미리 듣기는 개발 서버에서만 올린다 (2026-12-17 사용자 요청) |
 
 배치·추상화 보기의 결정 L1~L9는 [abstractView.md](abstractView.md).
 

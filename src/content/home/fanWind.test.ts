@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FAN_WIND, FAN_WIND_SETTLE_S, fanWindAudible } from './fanWind';
+import { FAN_WIND_SETTLE_S, fanWindAudible } from './fanWind';
 import { FAN_SPIN, fanSpeedStep } from './handheld/fanSpin';
-import { MUSIC_VOLUME } from './music';
+import { soundDefaults } from './soundTuning';
+
+const FAN_WIND = soundDefaults('soundFan');
 
 describe('선풍기 바람 소리 (fanWind.ts)', () => {
   it('선풍기가 켜졌고 덮이지도 가려지지도 않았을 때만 들린다', () => {
@@ -13,7 +15,7 @@ describe('선풍기 바람 소리 (fanWind.ts)', () => {
 
   it('배경 음악 밑에 깔리고, 멎을 때 더 낮고 먹먹하다', () => {
     expect(FAN_WIND.volume).toBeGreaterThan(0);
-    expect(FAN_WIND.volume).toBeLessThan(MUSIC_VOLUME);
+    expect(FAN_WIND.volume).toBeLessThan(soundDefaults('soundMusic').volume);
     expect(FAN_WIND.cutoffStill).toBeLessThan(FAN_WIND.cutoff);
     expect(FAN_WIND.pulse).toBeGreaterThan(0);
     expect(FAN_WIND.pulse).toBeLessThan(1);
