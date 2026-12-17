@@ -92,6 +92,16 @@ export function fetchOrigin(mainRoot) {
   }
 }
 
+/**
+ * 내용은 HEAD와 같은데 바뀜으로 보이는 파일의 색인을 새로 읽는다.
+ * autocrlf가 켜져 있으면 줄 끝만 달라도(크기가 달라) git이 바뀜으로 보아 빨리 감기를 막는다.
+ */
+export function refreshSameFiles(cwd, files) {
+  const unchanged = files.filter((file) => tryGit(['hash-object', `--path=${file}`, '--', file], cwd) === tryGit(['rev-parse', '-q', '--verify', `HEAD:${file}`], cwd));
+  if (unchanged.length > 0) tryGit(['update-index', '--', ...unchanged], cwd);
+  return unchanged;
+}
+
 /** 원래 폴더의 main을 origin/main으로 빨리 감는다 (도구 밖에서 반영된 커밋). main에 푸시 안 한 커밋이 있으면 멈춘다 */
 export function catchUpMain(mainRoot) {
   const main = revParse('main', mainRoot);
@@ -102,9 +112,11 @@ export function catchUpMain(mainRoot) {
   if (branchOf(mainRoot) !== 'main') fail('원래 폴더가 main이 아닙니다. 사용자에게 알리고 멈춥니다');
   // 원래 폴더 편집기가 저장만 하고 반영하지 않은 값 파일(M22)이 들어올 커밋과 겹치면 빨리 감기가 그 값을 덮지 못한다
   const incoming = changedFiles(main, origin, mainRoot);
-  const overlap = dirtyFiles(mainRoot, { untracked: false }).filter((file) => incoming.includes(file));
+  let overlap = dirtyFiles(mainRoot, { untracked: false }).filter((file) => incoming.includes(file));
+  const unchanged = refreshSameFiles(mainRoot, overlap);
+  overlap = overlap.filter((file) => !unchanged.includes(file));
   if (overlap.length > 0) {
-    fail(`원래 폴더에 반영 안 한 변경이 있고 들어올 main과 겹칩니다: ${overlap.join(', ')}. 편집기에서 반영하거나 되돌려야 합니다. 사용자에게 알리고 멈춥니다`);
+    fail(`원래 폴더에 반영 안 한 변경이 있고 들어올 main과 겹칩니다: ${overlap.join(', ')}. 값 파일이면 편집기를 다시 열거나 "main에 반영"을 누르면 값 단위로 합쳐집니다. 사용자에게 알리고 멈춥니다`);
   }
   git(['merge', '--ff-only', '--quiet', 'origin/main'], mainRoot, { env: LAND_ENV });
   return origin;

@@ -489,6 +489,26 @@
   margin: 0 0 8px;
 }
 
+.te-conflict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.te-conflict span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.te-conflict select {
+  max-width: 55%;
+  height: 26px;
+}
+
+.te-actions[hidden],
 .te-scenes[hidden],
 .te-leave[hidden] {
   display: none;

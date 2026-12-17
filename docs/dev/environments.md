@@ -91,9 +91,9 @@
 | main과 부딪힘 | `merge --abort`로 되돌린다. 저장 파일 커밋은 남는다 → 서버를 끄고 `task:sync` |
 
 - 받은 main에서 `package-lock.json`이 달라져 정션이 떼어지면 서버를 띄우지 않고 그 워크트리에서 `npm ci`를 하라고 알린다.
-- 원래 폴더에서 열 때는 `catchUpView`가 main을 `origin/main`으로 빨리 감는다. 잠금이 잡혀 있거나 안 되면(반영 안 한 값 파일이 들어올 main과 겹침 등) 알리고 그대로 연다. 반영할 때 다시 맞춘다.
+- 원래 폴더에서 열 때는 `catchUpView`가 main을 `origin/main`으로 빨리 감고 반영 안 한 값은 값 단위로 합쳐 남긴다 ([../tools/editor/publish.md](../tools/editor/publish.md)). 잠금이 잡혀 있거나 같은 값이 갈렸으면 알리고 그대로 연다. 편집기의 **최신 받기**나 반영에서 다시 맞춘다.
 
 ## 저장과 배포에서 알 것
 
-- 저장(`/__tuning/save`)은 개발 서버에만 붙는다 (`tools/tuning/save.mjs`). 원래 폴더 서버에서 저장한 값은 편집기의 **main에 반영**으로 넣는다 (M22, [../tools/editor.md](../tools/editor.md) "반영"). 작업 브랜치 서버의 리소스는 `.assets\local\@<브랜치>\`에 들어간다 (M12).
+- 저장(`/__tuning/save`)은 개발 서버에만 붙는다 (`tools/tuning/save.mjs`). 원래 폴더 서버에서 저장한 값은 편집기의 **main에 반영**으로 넣는다 (M22, [../tools/editor/publish.md](../tools/editor/publish.md)). 작업 브랜치 서버의 리소스는 `.assets\local\@<브랜치>\`에 들어간다 (M12).
 - 배포는 `.github/workflows/deploy.yml`: `npm ci` → `assets:check` → `npm test` → `build` → GitHub Pages. 실패하면 사이트가 바뀌지 않는다 (Linux 대소문자, R2에 없는 리소스, 남은 초안이 여기서 걸린다). 반영은 PR 병합에서 끝나므로 보이는 모습은 반영 전에 미리 보기로 보고, 배포된 사이트에서만 드러나는 문제(`/GameBlog/` 경로, 운영 R2 주소)는 사용자가 가끔 사이트를 열어 본다. 열린 사이트가 어느 배포인지는 `?profile`의 버전 줄이나 콘솔로 본다 ([lib/profiler.md](../lib/profiler.md) "버전").

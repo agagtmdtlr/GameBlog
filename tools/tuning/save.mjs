@@ -1,13 +1,15 @@
 // 튜닝 저장 (docs/tools/editor.md). 개발 서버의 편집기가 보낸 값을 콘텐츠 폴더의 tuning.json에 쓴다.
 // 경로는 src/content/<이름>/tuning.json, 한 단계 아래 src/content/<이름>/<이름>/tuning.json(메인 페이지의 home/handheld, 구체 들판의 spheres/holo)과
 // 콘텐츠의 배치 파일 src/content/(home/)<이름>/layout.json(lib/sceneObjects, docs/lib/sceneObjects.md)만 받고, 로컬 페이지가 보낸 JSON 요청만 받는다.
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { mergeValues } from './mergeValues.mjs';
 
 export const SAVE_PATH = '/__tuning/save';
 export const INFO_PATH = '/__tuning/info';
 export const PENDING_PATH = '/__tuning/pending';
 export const PUBLISH_PATH = '/__tuning/publish';
+export const SYNC_PATH = '/__tuning/sync';
 /** 콘텐츠 폴더나 그 한 단계 아래 폴더의 튜닝 파일 (`src/content/home/handheld/`, `src/content/spheres/holo/` 같은 것) */
 export const TUNING_FILE = /^src\/content\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/tuning\.json$/;
 /** 콘텐츠의 배치 파일 (`lib/sceneObjects`, 행성 `layout.json` 같은 것). 편집기는 이미 있는 파일만 고쳐 쓴다 */
@@ -81,6 +83,21 @@ export function formatTuning(values) {
   return `${text.replace(/"\\u0000(\[[^\]]*\])"/g, (_, array) => array.replace(/\\"/g, '"').replace(/,/g, ', '))}\n`;
 }
 
+/**
+ * 파일에 쓸 값. `base`(편집기가 들고 있는 저장된 값)가 있으면 편집기가 바꾼 값만 지금 파일 위에 얹는다:
+ * 편집기가 떠 있는 동안 파일이 최신 main으로 바뀌었어도 옛 값으로 덮지 않는다. 같은 값이 바뀌었으면 방금 고친 쪽을 쓴다.
+ */
+export function valuesToSave(target, values, base) {
+  if (!isObject(base) || !isObject(values) || !existsSync(target)) return values;
+  let disk;
+  try {
+    disk = JSON.parse(readFileSync(target, 'utf8'));
+  } catch {
+    return values; // 깨진 파일은 편집기 값으로 다시 쓴다
+  }
+  return isObject(disk) ? mergeValues(base, values, disk, {}, { keepMissing: true }).merged : values;
+}
+
 /** 로컬 페이지에서 온 요청인지. Origin이 없으면(같은 출처의 일부 요청) 받는다. */
 export function isLocalRequest(headers) {
   if (headers['sec-fetch-site'] === 'cross-site') return false;
@@ -118,19 +135,24 @@ const PUBLISH_STATUS = { busy: 423, conflict: 409, invalid: 400, refused: 403 };
 
 /** 기본 반영 도구: 쓸 때 불러온다 (설정을 읽을 때 git 도구까지 불러오지 않게) */
 const defaultPublisher = {
-  pending: async (root) => (await import('./publish.mjs')).pendingValueFiles(root),
-  publish: async (root) => (await import('./publish.mjs')).publishValues(root),
+  status: async (root, { fetch }) => {
+    const publish = await import('./publish.mjs');
+    if (fetch) await publish.fetchInBackground(root);
+    return publish.valueStatus(root);
+  },
+  publish: async (root, options) => (await import('./publish.mjs')).publishValues(root, options),
+  sync: async (root, options) => (await import('./publish.mjs')).syncValues(root, options),
 };
 
 /**
  * 연결(connect) 미들웨어. `onWrite(absolutePath)`는 파일을 쓰기 직전에 부른다 (플러그인이 그 파일의 HMR을 건너뛰게).
- * 원래 폴더(main) 서버도 값 파일을 저장하고(M22), `/__tuning/pending`·`/__tuning/publish`로 그 변경을 main에 반영한다.
+ * 원래 폴더(main) 서버도 값 파일을 저장하고(M22), `/__tuning/pending`·`/__tuning/publish`로 그 변경을 main에 반영하고 `/__tuning/sync`로 최신 main을 받는다.
  * 작업 워크트리 서버는 저장만 하고 반영은 커밋 뒤 npm run task:pr이다.
  */
 export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = () => null, publisher = defaultPublisher } = {}) {
   return async (req, res, next) => {
-    const path = (req.url ?? '').split('?')[0];
-    if (![SAVE_PATH, INFO_PATH, PENDING_PATH, PUBLISH_PATH].includes(path)) return next();
+    const [path, query = ''] = (req.url ?? '').split('?');
+    if (![SAVE_PATH, INFO_PATH, PENDING_PATH, PUBLISH_PATH, SYNC_PATH].includes(path)) return next();
     if (!isLocalRequest(req.headers)) return send(res, 403, { error: '로컬 페이지의 요청만 받는다' });
     // 브랜치는 반영 단추에 쓰는 경로에서만 본다 (저장은 끄는 동안에도 잇달아 오므로 이 일을 하지 않는다)
     const onMain = path === SAVE_PATH ? false : branchOf() === 'main';
@@ -138,20 +160,23 @@ export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = ()
       if (req.method !== 'GET') return send(res, 405, { error: 'GET만 받는다' });
       // publish: 원래 폴더(main) 서버라 편집기가 반영 단추를 보인다
       if (path === INFO_PATH) return send(res, 200, { root: resolve(root), publish: onMain });
-      if (!onMain) return send(res, 200, { files: [] });
+      if (!onMain) return send(res, 200, { files: [], behind: 0 });
       try {
-        return send(res, 200, { files: await publisher.pending(root) });
+        return send(res, 200, await publisher.status(root, { fetch: new URLSearchParams(query).has('fetch') }));
       } catch (error) {
         return send(res, 500, { error: error.message });
       }
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'POST만 받는다' });
-    if (path === PUBLISH_PATH) {
+    if (path === PUBLISH_PATH || path === SYNC_PATH) {
       if (!onMain) return send(res, 403, { error: '반영은 원래 폴더(main) 서버에서만 합니다. 작업 워크트리는 커밋 뒤 npm run task:pr' });
       try {
-        return send(res, 200, await publisher.publish(root));
+        // 본문은 없거나 { choices }: 같은 값이 양쪽에서 바뀌었을 때 고른 쪽 (파일 → 값 경로 → { take, theirs })
+        const text = await readBody(req);
+        const { choices } = text ? JSON.parse(text) : {};
+        return send(res, 200, await (path === SYNC_PATH ? publisher.sync : publisher.publish)(root, { choices: isObject(choices) ? choices : {} }));
       } catch (error) {
-        return send(res, PUBLISH_STATUS[error.reason] ?? 500, { error: error.message });
+        return send(res, PUBLISH_STATUS[error.reason] ?? 500, { error: error.message, conflicts: error.conflicts });
       }
     }
     if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
@@ -167,7 +192,8 @@ export function createTuningMiddleware(root, onWrite = () => {}, { branchOf = ()
     let text;
     try {
       target = tuningTarget(root, body?.file);
-      text = LAYOUT_FILE.test(body.file) ? formatLayout(body?.values) : formatTuning(body?.values);
+      const values = valuesToSave(target, body?.values, body?.base);
+      text = LAYOUT_FILE.test(body.file) ? formatLayout(values) : formatTuning(values);
     } catch (error) {
       return send(res, 400, { error: error.message });
     }
