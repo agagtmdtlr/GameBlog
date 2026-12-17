@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stateDir, tryLock } from '../git/state.mjs';
 import { catchUpMain } from '../git/task.mjs';
-import { CONTENTS_FILE, bumpUpdated, contentIdsOf, pendingValueFiles, publishMessage, publishValues, updatedStamp } from './publish.mjs';
+import { formatValues } from './mergeValues.mjs';
+import { CONTENTS_FILE, bumpUpdated, contentIdsOf, pendingValueFiles, publishMessage, publishValues, syncValues, updatedStamp, valueStatus } from './publish.mjs';
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'publish-')));
 const remote = join(base, 'remote.git');
@@ -113,14 +114,77 @@ describe('값 파일 바로 반영', { timeout: 60_000 }, () => {
     expect(git(['rev-parse', 'main'])).toBe(before);
   });
 
-  it('편집기를 연 뒤 같은 파일이 다른 곳에서 바뀌었으면 덮지 않는다', () => {
+  it('같은 값이 다른 곳에서도 다르게 바뀌었으면 덮지 않고 묻고, 고른 쪽으로 반영한다', () => {
+    const tidy = (x) => formatValues(LAYOUT, JSON.parse(layout(x)));
     pushFromOther(LAYOUT, layout(5));
     write(mainRoot, LAYOUT, layout(3));
     const before = git(['rev-parse', 'origin/main'], other);
-    expect(() => publishValues(mainRoot)).toThrow(expect.objectContaining({ reason: 'conflict' }));
+    const conflict = { file: LAYOUT, path: 'objects.a.transform', base: [1, 0, 0, 1], mine: [3, 0, 0, 1], theirs: [5, 0, 0, 1] };
+    expect(() => publishValues(mainRoot)).toThrow(expect.objectContaining({ reason: 'conflict', conflicts: [conflict] }));
     expect(git(['rev-parse', 'main'], remote)).toBe(before);
     expect(read(mainRoot, LAYOUT)).toBe(layout(3));
-    git(['checkout', '-q', '--', LAYOUT]);
+    const choices = { [LAYOUT]: { [conflict.path]: { take: 'mine', theirs: conflict.theirs } } };
+    const result = publishValues(mainRoot, { choices });
+    expect(result).toMatchObject({ files: [LAYOUT], moved: true });
+    expect(git(['show', `${result.commit}:${LAYOUT}`], remote)).toBe(tidy(3).trim());
+    expect(git(['status', '--porcelain', '--untracked-files=no'])).toBe('');
+  });
+
+  it('같은 파일의 다른 값이 바뀌었으면 묻지 않고 합쳐 반영한다', () => {
+    const two = (height, wind) => formatValues(TUNING, { grass: { height, wind } });
+    pushFromOther(TUNING, two(2, 1));
+    syncValues(mainRoot);
+    write(mainRoot, TUNING, two(6, 1));
+    pushFromOther(TUNING, two(2, 8));
+    const result = publishValues(mainRoot, { now: NOW });
+    expect(git(['show', `${result.commit}:${TUNING}`], remote)).toBe(two(6, 8).trim());
+    expect(read(mainRoot, TUNING)).toBe(two(6, 8));
+    expect(pendingValueFiles(mainRoot)).toEqual([]);
+  });
+
+  it('최신 받기는 반영 안 한 값을 합쳐 남기고 커밋하지 않는다', () => {
+    const two = (height, wind) => formatValues(TUNING, { grass: { height, wind } });
+    write(mainRoot, TUNING, two(7, 8));
+    pushFromOther(TUNING, two(6, 9));
+    git(['fetch', '-q', 'origin']);
+    expect(valueStatus(mainRoot)).toEqual({ files: [TUNING], behind: 1 });
+    const tip = git(['rev-parse', 'main'], remote);
+    expect(syncValues(mainRoot)).toEqual({ moved: true, merged: [TUNING], dropped: [] });
+    expect(read(mainRoot, TUNING)).toBe(two(7, 9));
+    expect(valueStatus(mainRoot)).toEqual({ files: [TUNING], behind: 0 });
+    expect(git(['rev-parse', 'main'], remote)).toBe(tip);
+    // main에 똑같은 값이 들어왔으면 반영할 것이 남지 않는다
+    pushFromOther(TUNING, two(7, 9));
+    expect(syncValues(mainRoot)).toMatchObject({ moved: true });
+    expect(valueStatus(mainRoot)).toEqual({ files: [], behind: 0 });
+  });
+
+  it('폴더를 맞추지 못하면 고친 값을 그대로 돌려놓는다', () => {
+    const two = (height, wind) => formatValues(TUNING, { grass: { height, wind } });
+    write(mainRoot, TUNING, two(8, 9));
+    write(mainRoot, 'src/lib/x.ts', 'local work\n');
+    pushFromOther(TUNING, two(7, 10));
+    pushFromOther('src/lib/x.ts', 'from other\n');
+    expect(() => syncValues(mainRoot)).toThrow(expect.objectContaining({ reason: 'refused' }));
+    expect(read(mainRoot, TUNING)).toBe(two(8, 9));
+    expect(read(mainRoot, 'src/lib/x.ts')).toBe('local work\n');
+    git(['checkout', '-q', '--', 'src/lib/x.ts', TUNING]);
+    syncValues(mainRoot);
+  });
+
+  it('push가 밀리면 그사이 들어온 main과 다시 합쳐 올린다', () => {
+    const two = (height, wind) => formatValues(TUNING, { grass: { height, wind } });
+    write(mainRoot, TUNING, two(12, 10));
+    let fetches = 0;
+    const fetch = () => {
+      git(['fetch', '-q', 'origin']);
+      // 첫 번째로 받은 바로 뒤에 다른 곳이 먼저 push한다
+      if (fetches++ === 0) pushFromOther(TUNING, two(7, 11));
+    };
+    const result = publishValues(mainRoot, { fetch, now: NOW });
+    expect(fetches).toBe(2);
+    expect(git(['show', `${result.commit}:${TUNING}`], remote)).toBe(two(12, 11).trim());
+    expect(git(['status', '--porcelain', '--untracked-files=no'])).toBe('');
   });
 
   it('JSON이 깨졌으면 반영하지 않는다', () => {

@@ -256,7 +256,18 @@ export class Tuning<P extends ShaderPages = ShaderPages> {
    * 따로 두는 페이지의 `write`가 예외를 던지면 그대로 던진다. `'stored'`면 따로 두는 파일만 (`autoSaved` 페이지의 자동 저장).
    */
   saveFiles(only?: 'stored'): { file: string; values: unknown }[] {
-    const all = this.toJSON();
+    return this.filesOf(this.toJSON(), only);
+  }
+
+  /**
+   * `saveFiles`와 같은 파일들의 저장된 값. 저장 경로가 지금 값과 견줘 바꾼 값만 파일에 얹는다
+   * (편집기가 떠 있는 동안 파일이 최신 main으로 바뀌었어도 옛 값으로 덮지 않게)
+   */
+  savedFiles(only?: 'stored'): { file: string; values: unknown }[] {
+    return this.filesOf(this.saved, only);
+  }
+
+  private filesOf(all: TuningFile, only?: 'stored'): { file: string; values: unknown }[] {
     const main: TuningFile = {};
     const byFile = new Map<string, { pages: string[]; dirty: boolean }>();
     for (const pageId of this.pageIds()) {
