@@ -90,7 +90,7 @@
   },
   "lightShafts": {
     "enabled": true,
-    "density": 0.04,
+    "density": 0.01,
     "edgeFade": 0.22,
     "floorBoost": 1.3,
     "steps": 40,
