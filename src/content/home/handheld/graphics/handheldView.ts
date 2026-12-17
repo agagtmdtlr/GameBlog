@@ -181,6 +181,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   // 천장 등 (`ceilingLight.ts`, 2026-12-13 사용자 요청)도 모니터 다음 자리에 아래를 보는 판 광원으로 넣는다. 세기·색은 튜닝 `ceilingLight`이고,
   // 유리 갓은 같은 빛을 갓 넓이로 나눈 밝기로 빛난다. 세기가 0이면 자리를 비운다.
   const ceiling = deskScene.ceilingLight;
+  /** 책상 면 법선 (월드) */
+  table.updateWorldMatrix(true, false);
+  const deskNormal = new Vector3(0, 0, 1).transformDirection(table.matrixWorld);
   const placeScreenLights = () => {
     const lit = monitors.slice(0, SCREEN_LIGHTS.positions.length - 1);
     lit.forEach((each, i) => {
@@ -190,7 +193,7 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       const { r, g, b } = each.screen.average;
       SCREEN_LIGHTS.colors[i].set(r, g, b).multiplyScalar(TUNED.screenLight.intensity);
       // 모니터 빛 그림자 카메라도 같은 자리·앞쪽에 둔다 (자리가 그대로면 아무것도 안 한다)
-      placeScreenShadow(i, SCREEN_LIGHTS.positions[i], SCREEN_LIGHTS.normals[i]);
+      placeScreenShadow(i, SCREEN_LIGHTS.positions[i], SCREEN_LIGHTS.normals[i], deskNormal);
     });
     setScreenShadowCount(lit.length);
     const lamp = TUNED.ceilingLight;
@@ -476,7 +479,6 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   const shadowView = new PerspectiveCamera();
 
   const deskPoint = table.localToWorld(new Vector3(0, 0, floorZ));
-  const deskNormal = new Vector3(0, 0, 1).transformDirection(table.matrixWorld);
   // 그림자를 받는 방 상자 (책상 판 좌표, 방 높이는 책상 윗면 기준이라 `floorZ`만큼 내린다)
   const shadowRoom = {
     min: new Vector3(ROOM.left, ROOM.front, ROOM.floor + floorZ),
