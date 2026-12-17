@@ -1,4 +1,5 @@
 import { FAN_SPIN } from './handheld/fanSpin';
+import { openChannel, type AudioChannel } from './audioMixer';
 import { HOME_TUNING, TUNED } from './handheld/tuning';
 
 /**
@@ -38,6 +39,7 @@ export interface FanWind {
 
 interface Graph {
   readonly context: AudioContext;
+  readonly channel: AudioChannel;
   readonly level: GainNode;
   readonly filters: readonly BiquadFilterNode[];
   readonly lfo: OscillatorNode;
@@ -57,10 +59,10 @@ export function createFanWind(): FanWind {
   /** 누르기·키 입력 뒤에 처음 만든다 */
   const build = (): Graph | null => {
     if (graph || disposed) return graph;
-    const Ctor = window.AudioContext as typeof AudioContext | undefined;
-    if (!Ctor) return null;
+    const channel = openChannel();
+    if (!channel) return null;
     const values = TUNED.soundFan;
-    const context = new Ctor();
+    const { context } = channel;
     const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * LOOP_SECONDS), context.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -86,10 +88,10 @@ export function createFanWind(): FanWind {
     const level = context.createGain();
     level.gain.value = 0;
 
-    source.connect(filters[0]).connect(filters[1]).connect(pulse).connect(level).connect(context.destination);
+    source.connect(filters[0]).connect(filters[1]).connect(pulse).connect(level).connect(channel.input);
     source.start();
     lfo.start();
-    graph = { context, level, filters, lfo, pulse, depth };
+    graph = { context, channel, level, filters, lfo, pulse, depth };
     return graph;
   };
 
@@ -102,7 +104,7 @@ export function createFanWind(): FanWind {
     if (!audible && !graph) return;
     const g = build();
     if (!g) return;
-    const { context, level, filters, lfo } = g;
+    const { context, channel, level, filters, lfo } = g;
     const now = context.currentTime;
     const tau = retune ? RETUNE_S : audible ? FAN_SPIN.rampUp : FAN_SPIN.rampDown;
     level.gain.cancelScheduledValues(now);
@@ -113,8 +115,8 @@ export function createFanWind(): FanWind {
     }
     lfo.frequency.cancelScheduledValues(now);
     lfo.frequency.setTargetAtTime(audible ? FAN_SPIN.blades * FAN_SPIN.turns : 0, now, tau);
-    if (audible) void context.resume();
-    else sleepTimer = window.setTimeout(() => void context.suspend(), FAN_WIND_SETTLE_S * 1000);
+    if (audible) channel.wake();
+    else sleepTimer = window.setTimeout(() => channel.sleep(), FAN_WIND_SETTLE_S * 1000);
   };
 
   const stopTuning = HOME_TUNING.onChange(() => {
@@ -169,7 +171,7 @@ export function createFanWind(): FanWind {
       removeGesture();
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearTimeout(sleepTimer);
-      void graph?.context.close();
+      graph?.channel.release();
       graph = null;
     },
   };

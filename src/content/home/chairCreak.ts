@@ -1,3 +1,4 @@
+import { openChannel, type AudioChannel } from './audioMixer';
 import { TUNED } from './handheld/tuning';
 
 /**
@@ -78,21 +79,20 @@ export interface ChairCreak {
 const SILENT = 0.0001;
 
 export function createChairCreak(): ChairCreak {
-  let context: AudioContext | null = null;
+  let channel: AudioChannel | null = null;
   let disposed = false;
   /** 앞 끼익이 끝나는 때. 끝나기 전에는 겹쳐 내지 않는다 */
   let until = 0;
   const counter = createCreakCounter();
 
-  const ensure = (): AudioContext | null => {
-    if (context || disposed) return context;
-    const Ctor = window.AudioContext as typeof AudioContext | undefined;
-    if (!Ctor) return null;
-    context = new Ctor();
-    return context;
+  const ensure = (): AudioChannel | null => {
+    if (channel || disposed) return channel;
+    channel = openChannel();
+    return channel;
   };
 
-  const play = (ctx: AudioContext, voice: CreakVoice) => {
+  const play = (ch: AudioChannel, voice: CreakVoice) => {
+    const ctx = ch.context;
     const now = ctx.currentTime;
     // 크기 0이면 낼 것이 없다 (지수로 잦아드는 값은 0을 받지 않는다)
     if (now < until || voice.gain <= SILENT) return;
@@ -100,6 +100,7 @@ export function createChairCreak(): ChairCreak {
     const pitch = voice.frequency * (1 + (Math.random() * 2 - 1) * spread);
     const end = now + voice.seconds;
     until = end;
+    ch.hold(voice.seconds);
 
     const output = ctx.createGain();
     output.gain.setValueAtTime(SILENT, now);
@@ -111,7 +112,7 @@ export function createChairCreak(): ChairCreak {
     band.type = 'bandpass';
     band.frequency.value = pitch * 2;
     band.Q.value = 3;
-    band.connect(output).connect(ctx.destination);
+    band.connect(output).connect(ch.input);
 
     // 마찰 떨림: 음량이 초당 `chatter`번 걸렸다 풀린다
     const shake = ctx.createGain();
@@ -139,26 +140,27 @@ export function createChairCreak(): ChairCreak {
 
   return {
     unlock() {
-      const ctx = ensure();
-      if (ctx) void ctx.resume();
+      // 끌기 시작: 돌리는 동안 바로 나게 깨워 둔다
+      ensure()?.hold(0);
     },
     turn(delta, dt) {
       const speed = counter.turn(delta, dt);
-      if (speed === null || !context || context.state !== 'running') return;
+      // 채널은 잡을 때(`unlock`) 열린다. 오래 쉬어 섞기가 잠들었어도 `play`의 `hold`가 다시 깨운다
+      if (speed === null || !channel) return;
       const voice = creakVoice(speed);
-      if (voice) play(context, voice);
+      if (voice) play(channel, voice);
     },
     preview(speed) {
-      const ctx = ensure();
+      const ch = ensure();
       const voice = creakVoice(speed);
-      if (!ctx || !voice) return;
-      void ctx.resume();
-      play(ctx, voice);
+      if (!ch || !voice) return;
+      ch.hold(voice.seconds);
+      play(ch, voice);
     },
     dispose() {
       disposed = true;
-      void context?.close();
-      context = null;
+      channel?.release();
+      channel = null;
     },
   };
 }

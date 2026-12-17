@@ -1,3 +1,4 @@
+import { openChannel, type AudioChannel } from './audioMixer';
 import { HOME_TUNING, TUNED } from './handheld/tuning';
 
 /**
@@ -5,15 +6,12 @@ import { HOME_TUNING, TUNED } from './handheld/tuning';
  * docs/content/home/sound.md "창밖 소리"). 소리 리소스 없이 Web Audio로 만든다.
  *
  * 2026-12-17 사용자 요청("바깥 환경음이 너무 치지직 거려 좀 어울리는걸로 대체"): 예전 나뭇잎은 3.8kHz 둘레 흰 잡음을
- * 늘 깔아 라디오 잡음처럼 쉬익거렸다(사각거림을 걸던 떨림은 너무 작아 거의 들리지 않았다). 그래서
- * - 모든 줄기를 높은 소리가 적은 갈색 잡음과, 짧은 알갱이로 끊긴 "사각" 잡음에서 뽑고,
- * - 나뭇잎은 바람이 셀 때만 스치게 하고 높은 쪽을 깎아,
- * 저녁 창가처럼 낮고 부드러운 "솨아-"가 되게 했다.
+ * 늘 깔아 라디오 잡음처럼 쉬익거렸다. 첫 고침(#217)은 나뭇잎을 짧은 잡음 알갱이로 바꿨지만 "여전히 치직거린다"고 해서,
+ * 높은 잡음은 모두 뺐다. 잡음은 낮은 바람·동네에만 쓰고, 저녁 느낌은 잡음이 아닌 음(풀벌레)으로 낸다.
  *
  * - **바람:** 되풀이하는 갈색 잡음을 낮은 통과 거르개로 깎는다. 서로 맞지 않는 빠르기의 느린 물결 셋을 더한
  *   돌풍(`gust`)으로 세졌다 잦아들고, 셀 때 조금 밝아진다.
- * - **나뭇잎:** 짧은 알갱이로 끊긴 잡음을 가운데 띠만 남기고 높은 쪽을 깎는다. 돌풍이 `leavesThreshold`를 넘을 때 스치고,
- *   잔잔할 때는 `leavesCalm`만큼만 난다.
+ * - **풀벌레:** 여름 저녁 귀뚜라미 셋. 맑은 사인 음을 부드러운 창으로 "찌르르" 세 번씩 끊어 울린다 (잡음이 없다).
  * - **먼 동네:** 갈색 잡음을 아주 낮게 걸러 먼 차 소리 웅웅거림을 깔고, 가끔(`car.every`초 사이) 차 한 대가 멀리 지나간다
  *   (음량이 부풀었다 잦아들며 띠 가운데가 올라갔다 내려온다).
  *
@@ -32,11 +30,16 @@ export const GUST_WAVES: readonly (readonly [rate: number, share: number])[] = [
   [1.618, 0.3],
   [0.437, 0.2],
 ];
-/** 나뭇잎 알갱이: 초당 개수, 길이(초) 범위 */
-const GRAINS_PER_SECOND = 14;
-const GRAIN_SECONDS: readonly [number, number] = [0.015, 0.07];
-/** 돌풍 → 나뭇잎 크기 곡선의 칸 수 */
-const SHAPER_STEPS = 256;
+/** 풀벌레 셋: 울음 높이(Hz), 한 번 울고 다음까지(초), 크기 */
+export const CRICKETS: readonly (readonly [pitch: number, every: number, size: number])[] = [
+  [4100, 0.62, 1],
+  [4450, 0.81, 0.6],
+  [4800, 1.07, 0.4],
+];
+/** 한 번 울 때: 마디 수, 마디 길이(초), 마디 사이(초, 시작부터 시작까지) */
+const CHIRP_PULSES = 3;
+const PULSE_SECONDS = 0.018;
+const PULSE_STEP_SECONDS = 0.032;
 
 /** 열린 몫에 따른 음량 몫 (0~1): `fullAt`까지 부드럽게 오른다 */
 export function ambienceLevel(open: number, fullAt: number): number {
@@ -86,37 +89,29 @@ export function loopedBrownNoise(length: number, random: () => number = Math.ran
 }
 
 /**
- * 나뭇잎이 스치는 잡음 (−1~1): 흰 잡음을 짧은 알갱이(한 번 부풀었다 잦아드는 창)들로 끊는다.
- * 알갱이마다 크기가 달라 "사-각 사각"하고, 끝을 넘는 알갱이는 처음으로 감아 되풀이 이음매가 없다.
+ * 풀벌레 소리 (−1~1): 풀벌레마다 제 높이의 사인 음을 sin² 창으로 감싼 짧은 마디 셋으로 울리고, 조금씩(±5%) 어긋난 사이를 두고
+ * 되풀이한다. 울음은 판 안에서만 시작·끝나므로 끝과 처음이 둘 다 0이라 되풀이 이음매가 튀지 않는다.
  */
-export function leafRustle(length: number, sampleRate: number, random: () => number = Math.random): Float32Array {
-  const envelope = new Float32Array(length);
-  const grains = Math.round(GRAINS_PER_SECOND * (length / sampleRate));
-  const [shortest, longest] = GRAIN_SECONDS;
-  for (let g = 0; g < grains; g++) {
-    const start = Math.floor(random() * length);
-    const span = Math.max(2, Math.floor((shortest + (longest - shortest) * random()) * sampleRate));
-    const size = 0.15 + 0.85 * random() ** 2;
-    for (let i = 0; i < span; i++) envelope[(start + i) % length] += size * Math.sin((Math.PI * i) / span) ** 2;
-  }
+export function cricketChirps(length: number, sampleRate: number, random: () => number = Math.random): Float32Array {
   const data = new Float32Array(length);
-  for (let i = 0; i < length; i++) data[i] = envelope[i] * (random() * 2 - 1);
-  return normalize(data);
-}
-
-/**
- * 돌풍(−1~1) → 나뭇잎 크기 (0~1): 잔잔할 때 `calm`, `threshold`를 넘으면 부드럽게 커져 가장 셀 때 1.
- * WaveShaper 곡선으로 쓴다 (`steps`칸, 입력 −1~1을 고르게 나눈다).
- */
-export function rustleCurve(threshold: number, calm: number, steps = SHAPER_STEPS): Float32Array<ArrayBuffer> {
-  const curve = new Float32Array(steps);
-  const edge = Math.min(0.99, Math.max(-0.99, threshold));
-  for (let i = 0; i < steps; i++) {
-    const gust = -1 + (2 * i) / (steps - 1);
-    const t = Math.min(1, Math.max(0, (gust - edge) / (1 - edge)));
-    curve[i] = calm + (1 - calm) * t * t * (3 - 2 * t);
+  const pulse = Math.round(PULSE_SECONDS * sampleRate);
+  const step = Math.round(PULSE_STEP_SECONDS * sampleRate);
+  const chirp = step * (CHIRP_PULSES - 1) + pulse;
+  for (const [pitch, every, size] of CRICKETS) {
+    const turn = (2 * Math.PI * pitch) / sampleRate;
+    let at = random() * every * sampleRate;
+    while (at + chirp < length) {
+      const start = Math.floor(at);
+      for (let p = 0; p < CHIRP_PULSES; p++) {
+        for (let i = 0; i < pulse; i++) {
+          const k = start + p * step + i;
+          data[k] += size * Math.sin((Math.PI * i) / pulse) ** 2 * Math.sin(turn * k);
+        }
+      }
+      at += every * sampleRate * (0.95 + 0.1 * random());
+    }
   }
-  return curve;
+  return normalize(data);
 }
 
 /** 다 잦아드는 데 걸리는 시간(초): 시간 상수의 8배면 처음의 0.04% 밑이다 */
@@ -134,6 +129,7 @@ export interface OutsideAmbience {
 
 interface Graph {
   readonly context: AudioContext;
+  readonly channel: AudioChannel;
   readonly level: GainNode;
   readonly car: GainNode;
   readonly carBand: BiquadFilterNode;
@@ -153,9 +149,9 @@ export function createOutsideAmbience(): OutsideAmbience {
 
   const build = (): Graph | null => {
     if (graph || disposed) return graph;
-    const Ctor = window.AudioContext as typeof AudioContext | undefined;
-    if (!Ctor) return null;
-    const context = new Ctor();
+    const channel = openChannel();
+    if (!channel) return null;
+    const { context } = channel;
     const length = Math.ceil(context.sampleRate * LOOP_SECONDS);
     const loop = (data: Float32Array): AudioBuffer => {
       const buffer = context.createBuffer(1, length, context.sampleRate);
@@ -163,7 +159,7 @@ export function createOutsideAmbience(): OutsideAmbience {
       return buffer;
     };
     const brown = loop(loopedBrownNoise(length));
-    const rustle = loop(leafRustle(length, context.sampleRate));
+    const chirps = loop(cricketChirps(length, context.sampleRate));
     /** 되풀이하는 잡음 한 줄기. `at`(0~1)은 틀기 시작하는 곳이라 같은 판도 줄기마다 다르게 들린다 */
     const play = (buffer: AudioBuffer, at = 0): AudioBufferSourceNode => {
       const source = context.createBufferSource();
@@ -186,9 +182,9 @@ export function createOutsideAmbience(): OutsideAmbience {
     };
 
     const level = gain();
-    level.connect(context.destination);
+    level.connect(channel.input);
 
-    // 돌풍: 느린 물결 셋의 합 (−1~1). 바람 크기·밝기와 나뭇잎이 함께 받는다
+    // 돌풍: 느린 물결 셋의 합 (−1~1). 바람 크기·밝기가 받는다
     const gust = gain(1);
     const gustWaves = GUST_WAVES.map(([, share]) => {
       const wave = context.createOscillator();
@@ -206,13 +202,10 @@ export function createOutsideAmbience(): OutsideAmbience {
     gust.connect(gustSwell).connect(windFilter.frequency);
     play(brown).connect(windFilter).connect(wind).connect(level);
 
-    // 나뭇잎: 알갱이 잡음의 가운데 띠, 높은 쪽을 깎는다. 크기는 돌풍을 곡선에 넣은 값
-    const leaves = gain();
-    const leafShape = context.createWaveShaper();
-    const leafBand = filter('bandpass');
-    const leafTop = filter('lowpass');
-    gust.connect(leafShape).connect(leaves.gain);
-    play(rustle).connect(leafBand).connect(leafTop).connect(leaves).connect(level);
+    // 풀벌레: 미리 만든 울음 판. `cricketTop`으로 멀리 있는 듯 위쪽을 누른다
+    const crickets = gain();
+    const cricketTop = filter('lowpass');
+    play(chirps).connect(cricketTop).connect(crickets).connect(level);
 
     // 먼 동네: 낮은 웅웅거림
     const town = gain();
@@ -232,17 +225,13 @@ export function createOutsideAmbience(): OutsideAmbience {
       windFilter.frequency.value = v.windCutoff;
       // 밝기가 0Hz 밑으로 내려가지 않게 거르개 높이의 70%까지만 흔든다
       gustSwell.gain.value = Math.min(v.windSwell, v.windCutoff * 0.7);
-      const curve = rustleCurve(v.leavesThreshold, v.leavesCalm);
-      for (let i = 0; i < curve.length; i++) curve[i] *= v.leavesGain;
-      leafShape.curve = curve;
-      leafBand.frequency.value = v.leavesCenter;
-      leafBand.Q.value = v.leavesQ;
-      leafTop.frequency.value = v.leavesTop;
+      crickets.gain.value = v.cricketGain;
+      cricketTop.frequency.value = v.cricketTop;
       town.gain.value = v.townGain;
       townFilter.frequency.value = v.townCutoff;
     };
     tune();
-    graph = { context, level, car, carBand, tune };
+    graph = { context, channel, level, car, carBand, tune };
     return graph;
   };
 
@@ -273,17 +262,17 @@ export function createOutsideAmbience(): OutsideAmbience {
     if (!audible && !graph) return;
     const g = build();
     if (!g) return;
-    const { context, level } = g;
+    const { context, channel, level } = g;
     const now = context.currentTime;
     level.gain.cancelScheduledValues(now);
     level.gain.setTargetAtTime(audible ? volume * ambienceLevel(heard().open, fullAt) : 0, now, ramp);
     if (audible) {
-      void context.resume();
+      channel.wake();
       if (!carTimer) carTimer = window.setTimeout(passCar, audition ? CAR_SOON_MS : nextCarDelay(Math.random(), carEvery) * 500);
     } else {
       window.clearTimeout(carTimer);
       carTimer = 0;
-      sleepTimer = window.setTimeout(() => void context.suspend(), settleSeconds() * 1000);
+      sleepTimer = window.setTimeout(() => channel.sleep(), settleSeconds() * 1000);
     }
   };
 
@@ -344,7 +333,7 @@ export function createOutsideAmbience(): OutsideAmbience {
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearTimeout(sleepTimer);
       window.clearTimeout(carTimer);
-      void graph?.context.close();
+      graph?.channel.release();
       graph = null;
     },
   };

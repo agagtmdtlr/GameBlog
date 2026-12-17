@@ -1,5 +1,6 @@
 import { assetUrl } from '../../lib/assets/assetUrl';
 import { storageKey } from '../../lib/storage/namespace';
+import { openChannel, type AudioChannel } from './audioMixer';
 import { HOME_TUNING, TUNED } from './handheld/tuning';
 
 /**
@@ -67,6 +68,7 @@ interface Deck {
 export function createLofiMusic(): LofiMusic {
   const state = { wanted: savedOn(), covered: false, hidden: document.hidden };
   const listeners: ((on: boolean) => void)[] = [];
+  let channel: AudioChannel | null = null;
   let context: AudioContext | null = null;
   /** 음악 전체 음량 (켜고 끌 때 서서히 바꾼다) */
   let master: GainNode | null = null;
@@ -92,12 +94,12 @@ export function createLofiMusic(): LofiMusic {
   /** 처음 켤 때 소리 길을 만든다. 누르기 안에서 불러야 `AudioContext`가 바로 돈다 */
   const ensure = (): AudioContext | null => {
     if (context) return context;
-    const Ctor = window.AudioContext as typeof AudioContext | undefined;
-    if (!Ctor) return null;
-    context = new Ctor();
+    channel = openChannel();
+    if (!channel) return null;
+    context = channel.context;
     master = context.createGain();
     master.gain.value = 0;
-    master.connect(context.destination);
+    master.connect(channel.input);
     decks = [makeDeck(context, master), makeDeck(context, master)];
     decks[0].gain.gain.value = 1;
     decks[1].gain.gain.value = 0;
@@ -137,7 +139,7 @@ export function createLofiMusic(): LofiMusic {
     master.gain.setValueAtTime(master.gain.value, now);
     master.gain.linearRampToValueAtTime(play ? volume : 0, now + fade);
     if (play) {
-      void context.resume();
+      channel?.wake();
       void decks[current].audio.play().catch(() => {});
       // 겹치던 중에 멈췄으면 다른 판도 이어 튼다.
       const other = decks[1 - current];
@@ -145,7 +147,7 @@ export function createLofiMusic(): LofiMusic {
     } else {
       stopTimer = window.setTimeout(() => {
         for (const deck of decks) deck.audio.pause();
-        void context?.suspend();
+        channel?.sleep();
       }, fade * 1000 + 50);
     }
   };
@@ -226,7 +228,8 @@ export function createLofiMusic(): LofiMusic {
         deck.audio.pause();
         deck.audio.removeAttribute('src');
       }
-      void context?.close();
+      channel?.release();
+      channel = null;
       context = null;
       listeners.length = 0;
     },
