@@ -25,6 +25,12 @@ describe('렌더 모드에서 그리는 방식', () => {
     const sky = box();
     sky.userData.layoutHidden = true;
     expect(planDebugDraw(sky, 'wireframe')).toBe('hide');
+    sky.userData.debugDrawn = true;
+    expect(planDebugDraw(sky, 'wireframe')).toBe('swap');
+    const pane = box();
+    pane.userData.debugClear = true;
+    expect(planDebugDraw(pane, 'wireframe')).toBe('swap');
+    expect(planDebugDraw(pane, 'normals')).toBe('hide');
     const custom = new Mesh(new BoxGeometry(), Object.assign(new MeshBasicMaterial(), { vertexNode: {} }));
     expect(planDebugDraw(custom, 'normals')).toBe('hide');
   });
