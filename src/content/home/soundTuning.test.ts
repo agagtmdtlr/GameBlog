@@ -11,8 +11,8 @@ describe('소리 튜닝 페이지 (soundTuning.ts)', () => {
   it('길이·높이·빠르기의 아래쪽 범위는 0보다 크다 (Web Audio가 0초·0Hz를 받지 않는다)', () => {
     for (const [id, page] of Object.entries(SOUND_PAGES)) {
       for (const [key, param] of Object.entries(page.params)) {
-        // 오르내리는 폭은 0이어도 된다 (음높이가 그대로일 뿐이다)
-        if (/Hz|초/.test(param.label ?? '') && key !== 'depth') expect(param.min, `${id}.${key}`).toBeGreaterThan(0);
+        // 오르내리는 폭·셀 때 밝아짐은 0이어도 된다 (음높이·밝기가 그대로일 뿐이다)
+        if (/Hz|초/.test(param.label ?? '') && key !== 'depth' && key !== 'windSwell') expect(param.min, `${id}.${key}`).toBeGreaterThan(0);
       }
     }
   });
