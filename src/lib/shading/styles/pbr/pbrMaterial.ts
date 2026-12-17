@@ -38,8 +38,9 @@ export const PBR_DEFAULTS = {
 };
 
 /**
- * 모든 PBR 재질이 함께 읽는 톤 매핑 (페이지 하나에 하나): x 종류(0 ACES 근사식, 1 AgX), y AgX 노출, z AgX 채도.
+ * 모든 PBR 재질이 함께 읽는 톤 매핑 (페이지 하나에 하나): x 종류(0 ACES 근사식, 1 AgX, 2 없음), y AgX 노출, z AgX 채도.
  * 기본은 ACES라 그대로 두면 화면이 바뀌지 않는다. 콘텐츠가 값을 고치면 이미 만든 재질에도 바로 반영된다 (메인 페이지는 AgX).
+ * 없음(2)은 톤 매핑 전 밝기(HDR, 선형)를 그대로 내고 스크린 패스 `hdrCamera`가 노출·톤을 맡는다 (Sponza, docs/lib/screenPass.md).
  */
 export const PBR_TONE: SharedUniform<Vector3> = { value: new Vector3(0, 1, 1) };
 
@@ -54,7 +55,7 @@ export const PBR_TONE_CONTRAST: SharedUniform<number> = { value: 1 };
 export const PBR_CLAY: SharedUniform<number> = { value: 0 };
 
 /** `PBR_TONE.value.x`에 넣는 톤 매핑 번호 */
-export const TONE_MAPPINGS = { aces: 0, agx: 1 } as const;
+export const TONE_MAPPINGS = { aces: 0, agx: 1, none: 2 } as const;
 
 /** 둘레 빛 가림(`PbrOptions.occlusion`)이 받는 가장 많은 방향 수 (셰이더의 행렬 배열 길이) */
 export const PBR_OCCLUSION_VIEWS = 16;

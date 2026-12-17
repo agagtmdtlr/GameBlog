@@ -61,7 +61,7 @@ chain.end(renderer, camera);
 콘텐츠는 튜닝 `post.chain`으로 `ScreenPassList.update(names)`를 불러 모듈 배열을 얻고, 값이 바뀌면(편집기) 다시 불러 체인에 넘긴다. `update`는 새로 들어온 모듈만 만들고 남은 모듈은 그대로 쓴다.
 
 - **넣을 수 있는 모듈:** `passChainParam(options, defaults)`의 `options`. 튜닝에는 `options`의 모든 모듈 페이지를 미리 두고, 체인에 없는 페이지는 `setActive(false)`로 꺼짐을 보인다. 목록 값의 `check`가 `passOrderProblem`이라 규칙을 어긴 순서는 저장 파일에서도 받지 않고 기본 순서를 쓴다.
-- **혼자 도는 모듈 (`standalone`):** SSAO, 렌즈 왜곡, 젖은 렌즈, 렌즈 플레어, 블룸, 레트로 열화, 필름 룩. 튜닝 값만으로 만들고(`standaloneNodePassFactories`), 시각은 `ScreenPassList.tick({ clock, scene, still })`이 넣는다 (필름 룩·레트로 열화 `setClock` ← `clock`, 젖은 렌즈 `setTime` ← `scene`, 없으면 `clock`, 레트로 열화 `setStill` ← `still`). 움직임 줄이기(`prefers-reduced-motion`)면 콘텐츠가 `clock: 0, still: true`를 넘겨 그레인·떨림·줄 흔들림을 멈춘다. 어느 콘텐츠에나 더할 수 있다 (결정 C7).
+- **혼자 도는 모듈 (`standalone`):** SSAO, 렌즈 왜곡, 젖은 렌즈, 렌즈 플레어, 블룸, HDR 카메라, 레트로 열화, 필름 룩. 튜닝 값만으로 만들고(`standaloneNodePassFactories`), 시각은 `ScreenPassList.tick({ clock, scene, still })`이 넣는다 (필름 룩·레트로 열화·HDR 카메라 `setClock` ← `clock`, 젖은 렌즈 `setTime` ← `scene`, 없으면 `clock`, 레트로 열화 `setStill` ← `still`). 움직임 줄이기(`prefers-reduced-motion`)면 콘텐츠가 `clock: 0, still: true`를 넘겨 그레인·떨림·줄 흔들림을 멈춘다. 어느 콘텐츠에나 더할 수 있다 (결정 C7).
 - **콘텐츠가 먹이는 모듈:** 피사계 심도(매 프레임 `setFocus`), 빛줄기(만들 때 빛 상자·가림 그림), 제목 카드(만들 때 제목 그림). 콘텐츠가 만드는 함수를 넘기고 `list.get('depthOfField')`로 찾아 값을 넣는다 (빠져 있으면 `undefined`).
 - **빠진 모듈:** `new ScreenPassList(factories, owns)`의 `owns`가 `true`면 목록이 지우고(체인을 직접 쓰는 메인 페이지), `false`면 잊기만 한다(엔진 `setScreenPasses`가 지움). 다시 들어오면 새로 만든다.
 
@@ -70,6 +70,7 @@ chain.end(renderer, camera);
 | 초원 | `lensDistortion`, `wetLens`, `filmLook` | 같음 | `content/meadow/graphics/screenPasses.ts`, 엔진 ([content/meadow.md](../content/meadow.md)) |
 | 메인 페이지 | `ssao`, `depthOfField`, `lightShafts`, `titleCard`, `lensDistortion`, `wetLens`, `retro`, `filmLook` | `ssao`, `lightShafts`, `titleCard`, `retro`, `filmLook` (`?retro=off`면 뒤 둘을, `?post=off`면 `titleCard` 말고 모두 뺀다) | `content/home/handheld/graphics/screenPasses.ts`, 체인 직접 ([content/home.md](../content/home.md)) |
 | 홀로그램 들판 | `lensFlare`, `bloom`, `lensDistortion`, `filmLook` | `lensFlare`, `bloom` | `content/spheres/holo/index.ts`, 엔진 ([content/spheres.md](../content/spheres.md)) |
+| Sponza | `bloom`, `hdrCamera`, `lensDistortion`, `filmLook` | `bloom`, `hdrCamera` (`?post=off`면 모두 뺀다) | `content/sponza/index.ts`, 엔진 ([content/sponza.md](../content/sponza.md)) |
 
 ## 모듈
 
@@ -82,6 +83,7 @@ chain.end(renderer, camera);
 | `wetLens` | linear, `warps`, `needsMipmaps` | 매 프레임 `setTime` | 흐린 장면 위 빗방울 속은 또렷하게 (Élie Michel의 셰이더를 옮김, CC BY 3.0) |
 | `lensFlare` | linear | 없음 | 밝은 점 그림(Half-float, 밉맵) → 별빛 갈래·고스트·고리 → 더하기. `threshold`로 고른다 |
 | `bloom` | linear | 없음 | 문턱 거르기 → 단마다 반씩 줄이기(13탭, 최대 8단) → 텐트 필터로 키워 더하기. 단 타깃 Half-float. `threshold`로 고른다 |
+| `hdrCamera` | linear, `needsHdr` | 매 프레임 `setClock` | HDR 카메라 (2026-12-17 Sponza). 톤 매핑 전 밝기를 받아야 하므로 재질의 `PBR_TONE`을 없음으로 둔다. 측광: 입력을 64² 그림으로 줄이며 칸마다 16점 log2 휘도 × 가운데 무게 → 쌍선형 4탭으로 16·4·1 → 1² 두 장을 번갈아 지난 값에서 잰 값으로 시간만큼 지수 적응(밝아질 때·어두워질 때 빠르기 따로). 화면 한 장: 노출(중간 회색 / 2^적응 × 2^보정) × 렌즈 주변 감광(코사인 4제곱, 시야각을 따름) → AgX(채도·대비 `contrast`, 메인 페이지의 공유 대비와 따로)나 ACES → 채도. 자동 노출을 끄면 측광을 건너뛴다. 식은 `passes/hdrCamera/params.ts`의 CPU 함수와 같다. 블룸은 이 앞에 둔다 |
 | `titleCard` | linear | 만들 때 제목 그림 텍스처 | 캔버스 제목 그림을 화면 위쪽에 덮는다. 뒤 모듈(렌즈 왜곡·필름 룩)이 글자에도 걸린다 ([titleCard.md](titleCard.md)) |
 | `retro` | linear, `warps` | 매 프레임 `setClock`, `setStill` | 레트로 열화. 셰이더 한 장(입력 8번 읽기)에 줄 흔들림 → 색 어긋남 → 밝기 흐림 → YIQ 색 번짐 → 화면 출력값 기준 색 단계 줄이기와 4×4 바이어 디더링. 밝은 곳을 1로 자르므로 linear 맨 뒤에. 픽셀 값은 기준 높이 화면 기준 (`filmLookUnit`) |
 | `filmLook` | display | 매 프레임 `setClock` | 그레인·주사선·비네트·물빠짐·밝기 떨림·트래킹 띠. 크기 단위 `filmLookUnit` |
@@ -131,4 +133,5 @@ chain.end(renderer, camera);
 ## 남은 일
 
 - 프레임 시간을 재어(`?profile`, [profiler.md](profiler.md)) 느리면 가벼운 linear 모듈을 한 셰이더로 합친다. 첫 후보는 메인 페이지의 피사계 심도 + 빛줄기 (모듈과 튜닝 페이지는 나눈 채로).
-- 톤 매핑·색 보정 같은 새 모듈. 블룸과 렌즈 플레어의 밝은 곳 거르기를 합치면 패스 하나를 줄일 수 있다.
+- 색 보정 같은 새 모듈. 블룸과 렌즈 플레어의 밝은 곳 거르기를 합치면 패스 하나를 줄일 수 있다. 블룸 합성을 `hdrCamera` 화면 패스에 합치면 화면 한 장을 줄인다.
+- `hdrCamera`를 쓰는 콘텐츠는 메인 패스가 처음부터 HDR(Half-float)이어야 한다. 엔진 체인은 늘 그렇다.

@@ -7,6 +7,7 @@ export { standaloneNodePassFactories } from './node/factories';
 export { createBloomNode } from './node/passes/bloom';
 export { createDepthOfFieldNode, type DepthOfFieldNodePass } from './node/passes/depthOfField';
 export { createFilmLookNode, type FilmLookNodePass } from './node/passes/filmLook';
+export { createHdrCameraNode, type HdrCameraNodePass } from './node/passes/hdrCamera';
 export { createLensDistortionNode } from './node/passes/lensDistortion';
 export { createLensFlareNode } from './node/passes/lensFlare';
 export { createLightShaftsNode, type LightShaftsNodeSource } from './node/passes/lightShafts';

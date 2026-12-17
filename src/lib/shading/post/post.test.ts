@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adaptEv,
+  autoExposure,
   bayer4,
+  meterWeight,
+  vignetteFactor,
   quantizeChannel,
   titleCardRect,
   LENS_DISTORTION_PARAMS,
@@ -165,7 +169,7 @@ describe('체인 순서 값', () => {
 
   it('혼자 도는 모듈만 튜닝 값으로 만들 수 있다', () => {
     const standalone = Object.values(PASS_MODULES).filter((m) => m.standalone).map((m) => m.name).sort();
-    expect(standalone).toEqual(['bloom', 'filmLook', 'lensDistortion', 'lensFlare', 'retro', 'ssao', 'wetLens']);
+    expect(standalone).toEqual(['bloom', 'filmLook', 'hdrCamera', 'lensDistortion', 'lensFlare', 'retro', 'ssao', 'wetLens']);
   });
 });
 
@@ -258,5 +262,47 @@ describe('제목 카드', () => {
     // 화면 픽셀로 잰 그림 비율이 3이다
     expect((w * 4) / (h * 3)).toBeCloseTo(3);
     expect(y + h).toBeCloseTo(0.95);
+  });
+});
+
+describe('HDR 카메라', () => {
+  const values = { key: 0.18, minEv: -5, maxEv: 3, compensation: 0 };
+
+  it('자동 노출은 평균 밝기를 중간 회색에 맞추고 측광 범위 밖은 자른다', () => {
+    expect(autoExposure(Math.log2(0.18), values)).toBeCloseTo(1);
+    expect(autoExposure(-1, values)).toBeCloseTo(0.36);
+    // 아주 어두우면 최저 -5EV에서 멈춘다 (배율 0.18 × 32)
+    expect(autoExposure(-20, values)).toBeCloseTo(0.18 * 32);
+    expect(autoExposure(10, values)).toBeCloseTo(0.18 / 8);
+    expect(autoExposure(-1, { ...values, compensation: 1 })).toBeCloseTo(0.72);
+  });
+
+  it('적응은 시간만큼 지수적으로 따라가고 밝아질 때와 어두워질 때 빠르기가 다르다', () => {
+    expect(adaptEv(0, 2, 0, 1, 3)).toBe(0);
+    // 밝아지면(잰 값이 크면) 어두워지는 빠르기(3/초)로
+    expect(adaptEv(0, 2, 1, 1, 3)).toBeCloseTo(2 * (1 - Math.exp(-3)));
+    expect(adaptEv(0, -2, 1, 1, 3)).toBeCloseTo(-2 * (1 - Math.exp(-1)));
+    // 오래 지나면 잰 값에 닿는다
+    expect(adaptEv(0, 2, 100, 1, 3)).toBeCloseTo(2);
+  });
+
+  it('렌즈 주변 감광은 가운데 1이고 가장자리로 갈수록 코사인 4제곱으로 준다', () => {
+    expect(vignetteFactor(0, 0, 0.6, 1)).toBe(1);
+    const tan = Math.tan((65 * Math.PI) / 360);
+    const edge = vignetteFactor(0, 1, tan, 1);
+    expect(edge).toBeCloseTo(Math.cos(Math.atan(tan)) ** 4);
+    expect(vignetteFactor(0, 1, tan, 0)).toBe(1);
+    expect(vignetteFactor(0, 1, tan, 0.5)).toBeCloseTo(1 + (edge - 1) * 0.5);
+  });
+
+  it('측광 무게는 가운데가 가장 무겁고 가운데 측광 0이면 고르다', () => {
+    expect(meterWeight(0.5, 0.5, 1)).toBe(1);
+    expect(meterWeight(0, 0, 1)).toBeLessThan(0.2);
+    expect(meterWeight(0, 0, 0)).toBe(1);
+  });
+
+  it('HDR 톤 매핑 전 밝기가 필요해 Half-float 체인에서만 돈다', () => {
+    expect(PASS_MODULES.hdrCamera.needsHdr).toBe(true);
+    expect(passOrderProblem(['bloom', 'hdrCamera', 'lensDistortion', 'filmLook'])).toBeNull();
   });
 });

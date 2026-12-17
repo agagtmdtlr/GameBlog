@@ -1,4 +1,5 @@
 import type { BloomValues } from './passes/bloom/params';
+import type { HdrCameraValues } from './passes/hdrCamera/params';
 import type { FilmLookValues } from './passes/filmLook/params';
 import type { LensDistortionValues } from './passes/lensDistortion/params';
 import type { LensFlareValues } from './passes/lensFlare/params';
@@ -24,6 +25,7 @@ export interface StandalonePassValues {
   bloom?: BloomValues;
   ssao?: SsaoValues;
   retro?: RetroValues;
+  hdrCamera?: HdrCameraValues;
 }
 
 /** 모듈이 따라가는 시각 (초) */
