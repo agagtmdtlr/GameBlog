@@ -3,6 +3,7 @@ import { defineTuning, type MaterialParam } from '../../../lib/tuning';
 import { cameraPage } from './cameraLayout';
 import { DESK_LAYOUT, DESK_LAYOUT_FILE, DESK_REGISTRY } from './deskLayout';
 import { materialOptions, ORIGINAL_MATERIAL } from '../../../lib/shading/materialPresets';
+import { SOUND_PAGES } from '../soundTuning';
 import saved from './tuning.json';
 import { DEPTH_OF_FIELD_PARAMS } from '../../../lib/shading/post/passes/depthOfField/params';
 import { LIGHT_SHAFTS_PARAMS } from '../../../lib/shading/post/passes/lightShafts/params';
@@ -413,6 +414,8 @@ export const HOME_TUNING = defineTuning(
       files: ['../../lib/shading/post/node/passes/filmLook.ts'],
       params: FILM_LOOK_PARAMS,
     },
+    // 소리 (편집기의 소리 탭, `../soundTuning.ts`)
+    ...SOUND_PAGES,
   },
   saved,
 );

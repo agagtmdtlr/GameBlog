@@ -10,6 +10,7 @@ import { Tuning } from './tuning';
 export * from './schema';
 export { Tuning, type TuningChange, type TuningFile, type TuningListener } from './tuning';
 export { applyValues } from './apply';
+export { onSoundPreviewsChanged, registerSoundPreviews, soundPreviewsOf, type SoundPreview, type SoundPreviews } from './soundPreview';
 
 const registry = new Map<string, Tuning>();
 const registryListeners = new Set<() => void>();

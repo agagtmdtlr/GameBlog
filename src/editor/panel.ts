@@ -3,8 +3,11 @@ import { assetEntryOf, findAssetUrl } from '../lib/assets/assetUrl';
 import {
   applyOf,
   listProblem,
+  onSoundPreviewsChanged,
+  soundPreviewsOf,
   type ListParam,
   type Param,
+  type SoundPreview,
   type Tuning,
   type TuningFile,
   type Value,
@@ -69,6 +72,8 @@ const INFO_URL = '/__tuning/info';
 const PENDING_URL = '/__tuning/pending';
 const PUBLISH_URL = '/__tuning/publish';
 const SYNC_URL = '/__tuning/sync';
+/** 소리 값을 고치다 이만큼(ms) 멈추면 들려준다 */
+const AUTO_PLAY_MS = 180;
 /** 열려 있는 동안 main이 움직였는지 보는 간격 */
 const MAIN_CHECK_MS = 60_000;
 /** 폴더를 최신으로 맞춘 뒤 다시 불러온 화면에 보일 말 */
@@ -100,7 +105,7 @@ const button = (className: string, text: string, title: string, onClick: () => v
 };
 
 /** 편집기 모드: 셰이더 값(지금까지의 패널), 오브젝트 고르기 (docs/tools/editor.md) */
-export type EditorMode = 'shader' | 'objects';
+export type EditorMode = 'shader' | 'objects' | 'sound';
 
 /**
  * 왼쪽 화면을 어떻게 그려 볼지 (docs/tools/abstractView.md, 2026-12-15 사용자 결정으로 배치 앱을 합침).
@@ -209,8 +214,18 @@ export class EditorPanel {
   private readonly modes = el('nav', 'te-modes');
   private readonly shaderTab: HTMLButtonElement;
   private readonly objectTab: HTMLButtonElement;
+  private readonly soundTab: HTMLButtonElement;
+  /** 소리 페이지의 미리 듣기 줄 */
+  private readonly soundRow = el('div', 'te-actions te-sound');
+  private readonly autoPlay = el('input');
+  private autoPlayTimer = 0;
+  /** 켜 둔 이어지는 소리를 끈다 */
+  private stopHold: (() => void) | null = null;
+  private readonly stopPreviews: () => void;
   private readonly objects: ObjectsView;
   private modeValue: EditorMode = 'shader';
+  /** 탭마다 마지막에 보던 페이지 */
+  private readonly lastPages: Partial<Record<EditorMode, string>> = {};
   /** 주소로 열 때 바란 모드·오브젝트. 편집 장면이 나중에 올라와도(메인 페이지) 그때 맞춘다. */
   private wantedMode: EditorMode | null = null;
   private wantedObject: string | null = null;
@@ -243,7 +258,12 @@ export class EditorPanel {
     this.buildScenes(scenes);
     this.shaderTab = button('te-mode', '셰이더', '셰이더 값 페이지', () => this.setMode('shader'));
     this.objectTab = button('te-mode', '오브젝트', '화면이나 목록에서 오브젝트를 고른다', () => this.setMode('objects'));
-    this.modes.append(this.shaderTab, this.objectTab);
+    this.soundTab = button('te-mode', '소리', '소리 값 페이지', () => this.setMode('sound'));
+    this.modes.append(this.shaderTab, this.objectTab, this.soundTab);
+    this.autoPlay.type = 'checkbox';
+    this.autoPlay.checked = true;
+    this.soundRow.hidden = true;
+    this.stopPreviews = onSoundPreviewsChanged(() => this.renderSound());
     const views: [EditorView, string, string][] = [
       ['graphics', '그래픽스', '빛·재질·후처리가 들어간 실제 화면을 보며 고친다'],
       ['abstract', '추상화', '단색과 외곽선으로 그린 화면을 보며 고친다 (평면도·안내선·비율 띠·카메라 개체)'],
@@ -276,11 +296,11 @@ export class EditorPanel {
         this.show(page);
       },
     );
-    const prev = button('te-step', '◀', '앞 셰이더 ([, PageUp)', () => this.step(-1));
-    const next = button('te-step', '▶', '다음 셰이더 (], PageDown)', () => this.step(1));
+    const prev = button('te-step', '◀', '앞 페이지 ([, PageUp)', () => this.step(-1));
+    const next = button('te-step', '▶', '다음 페이지 (], PageDown)', () => this.step(1));
     const label = el('div', 'te-label');
     label.append(this.title, this.count);
-    this.jump.title = '셰이더로 바로 가기';
+    this.jump.title = '페이지로 바로 가기';
     this.jump.addEventListener('change', () => this.show(this.jump.value));
     this.flashButton = button('te-step te-flash', '◉', '누르고 있는 동안 이 셰이더의 색을 깜빡여 무엇을 그리는지 보인다', () => {});
     const stopFlash = () => this.stopFlash();
@@ -292,7 +312,7 @@ export class EditorPanel {
     const defaults = button('te-action', '기본값', '이 페이지를 코드 기본값으로', () => {
       if (this.tuning && this.pageId) this.tuning.resetToDefault(this.pageId);
     });
-    this.saveButton = button('te-action te-save', '저장', '저장 안 한 셰이더·재질 값을 이 콘텐츠의 tuning.json에 쓴다 (자리·카메라는 저절로 저장된다)', () => void this.save());
+    this.saveButton = button('te-action te-save', '저장', '저장 안 한 셰이더·재질·소리 값을 이 콘텐츠의 tuning.json에 쓴다 (자리·카메라는 저절로 저장된다)', () => void this.save());
     this.reloadButton = button('te-action', '다시 불러오기', '다시 불러와야 보이는 값을 적용한다', () => location.reload());
     this.reloadButton.hidden = true;
     this.undoButton = button('te-action te-undo', '↶', '실행 취소 (Ctrl+Z)', () => this.undo());
@@ -340,7 +360,7 @@ export class EditorPanel {
     this.autoSaveNote.hidden = true;
     this.foot.append(actions, this.autoSaveNote, this.conflictBox, this.behindRow, this.publishRow, tools, presets, this.assets.root, this.status);
 
-    this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.body, this.objects.root, this.foot);
+    this.root.append(el('div', 'te-resizer'), this.sceneRow, this.leaveRow, this.viewRow, this.renderRow, this.modes, this.viewNote, this.head, this.meta, this.soundRow, this.body, this.objects.root, this.foot);
     this.renderModes();
     this.setView('graphics');
     void this.loadInfo();
@@ -436,6 +456,12 @@ export class EditorPanel {
     this.autoSaveNote.hidden = !tuning?.pageIds().some((id) => tuning.autoSaved(id));
     this.renderPresets();
     this.wanted = wantedPage ?? this.pageId ?? this.wanted;
+    const sounds = soundPageIds(tuning);
+    this.soundTab.disabled = sounds.length === 0;
+    this.soundTab.title = sounds.length > 0 ? '소리 값 페이지' : '이 콘텐츠에는 편집할 소리가 없다';
+    // 주소나 앞에 보던 페이지가 소리 페이지면 소리 탭으로 연다
+    if (this.modeValue !== 'objects') this.modeValue = this.wanted !== null && sounds.includes(this.wanted) ? 'sound' : 'shader';
+    this.renderModes();
     this.renderJump();
     this.show(initialPage(this.pageIds(), this.wanted));
   }
@@ -527,6 +553,7 @@ export class EditorPanel {
 
   /** 넘겨 볼 셰이더 페이지 (렌더 모드가 광원 보기면 광원 페이지만) */
   private pageIds(): string[] {
+    if (this.modeValue === 'sound') return soundPageIds(this.tuning);
     const mode = this.renderScene?.supported.includes(this.renderValue) ? this.renderValue : 'lit';
     return renderModePages(shaderPageIds(this.tuning), mode, this.renderScene?.lightPages);
   }
@@ -534,8 +561,17 @@ export class EditorPanel {
   setMode(mode: EditorMode): void {
     this.wantedMode = mode;
     if (mode === 'objects' && this.objectTab.disabled) mode = 'shader';
+    if (mode === 'sound' && this.soundTab.disabled) mode = 'shader';
+    const last = this.pageId;
+    if (last && this.modeValue !== 'objects') this.lastPages[this.modeValue] = last;
     this.modeValue = mode;
     this.renderModes();
+    // 셰이더와 소리는 넘기는 페이지가 다르다: 그 탭에서 마지막에 보던 페이지로 간다
+    const ids = this.pageIds();
+    if (mode !== 'objects' && this.tuning && (!last || !ids.includes(last))) {
+      this.renderJump();
+      this.show(initialPage(ids, this.lastPages[mode] ?? null));
+    } else this.renderSound();
     this.objects.setActive(mode === 'objects');
     this.onPageChange(this.page);
   }
@@ -563,6 +599,8 @@ export class EditorPanel {
     this.root.classList.toggle('te-mode-objects', this.modeValue === 'objects');
     this.shaderTab.classList.toggle('te-on', this.modeValue === 'shader');
     this.objectTab.classList.toggle('te-on', this.modeValue === 'objects');
+    this.root.classList.toggle('te-mode-sound', this.modeValue === 'sound');
+    this.soundTab.classList.toggle('te-on', this.modeValue === 'sound');
   }
 
   /** 값 하나가 바뀌었다: 앞 값을 이번 차례 묶음에 넣는다 (편집기가 스스로 바꾼 깜빡이기·A/B와 실행 취소는 빼고). */
@@ -640,6 +678,9 @@ export class EditorPanel {
     this.objects.dispose();
     window.clearInterval(this.timer);
     window.clearInterval(this.mainTimer);
+    window.clearTimeout(this.autoPlayTimer);
+    this.stopPreviews();
+    this.stopHold?.();
     this.stopFlash();
     if (this.compare) this.toggleCompare();
     // 기다리던 자동 저장은 닫기 전에 보낸다
@@ -662,6 +703,7 @@ export class EditorPanel {
     this.pageId = pageId;
     if (pageId !== null) this.wanted = pageId;
     this.onPageChange(this.page);
+    this.renderSound();
 
     const tuning = this.tuning;
     if (!tuning || pageId === null) {
@@ -720,12 +762,66 @@ export class EditorPanel {
     }
     this.gui = gui;
     this.unsubscribe = tuning.onChange((change) => {
-      if (change.page === pageId) this.rows.find((row) => row.key === change.key)?.refresh();
+      if (change.page === pageId) {
+        this.rows.find((row) => row.key === change.key)?.refresh();
+        this.playSoon();
+      }
       // 목록은 다른 페이지의 값(모듈의 켜기)도 보이므로 늘 다시 그린다.
       for (const row of this.rows) if (row.param.type === 'list' && row.key !== change.key) row.refresh();
       this.refreshMarks();
     });
     this.refreshMarks();
+  }
+
+  /** 소리 페이지의 미리 듣기 줄을 다시 그린다. 페이지나 탭을 바꾸면 켜 둔 소리를 끈다 */
+  private renderSound(): void {
+    this.stopHold?.();
+    window.clearTimeout(this.autoPlayTimer);
+    const previews = this.soundPreviews();
+    this.soundRow.hidden = previews.length === 0;
+    this.soundRow.replaceChildren();
+    for (const preview of previews) {
+      const { label, help } = preview;
+      if (!preview.hold) {
+        this.soundRow.append(button('te-action', `▶ ${label}`, help ?? '한 번 듣는다', () => preview.play?.()));
+        continue;
+      }
+      const item = button('te-action', `▶ ${label}`, help ?? '켜 두고 값을 바꾼다', () => {
+        if (this.stopHold) {
+          this.stopHold();
+          return;
+        }
+        preview.hold?.(true);
+        item.textContent = '■ 멈추기';
+        item.setAttribute('aria-pressed', 'true');
+        this.stopHold = () => {
+          this.stopHold = null;
+          preview.hold?.(false);
+          item.textContent = `▶ ${label}`;
+          item.setAttribute('aria-pressed', 'false');
+        };
+      });
+      this.soundRow.append(item);
+    }
+    if (previews.some((preview) => preview.play)) {
+      const label = el('label', 'te-autoplay');
+      label.title = '값을 고치고 손을 멈추면 저절로 한 번 들려준다';
+      label.append(this.autoPlay, '고칠 때 듣기');
+      this.soundRow.append(label);
+    }
+  }
+
+  private soundPreviews(): readonly SoundPreview[] {
+    return this.modeValue === 'sound' && this.contentId && this.pageId ? soundPreviewsOf(this.contentId, this.pageId) : [];
+  }
+
+  /** 값을 고치다 손을 멈추면 한 번 나는 소리를 들려준다 */
+  private playSoon(): void {
+    if (!this.autoPlay.checked) return;
+    const preview = this.soundPreviews().find((item) => item.play);
+    if (!preview) return;
+    window.clearTimeout(this.autoPlayTimer);
+    this.autoPlayTimer = window.setTimeout(() => preview.play?.(), AUTO_PLAY_MS);
   }
 
   /** 값 하나의 칸. live는 끄는 동안, rebuild·reload는 손을 뗄 때 튜닝에 넣는다. */
@@ -1413,8 +1509,9 @@ const imageSize = (url: string): Promise<{ width: number; height: number } | nul
     image.src = url;
   });
 
-/** 셰이더 모드에서 넘기는 페이지. 오브젝트 배치 페이지(`kind: 'objects'`)는 오브젝트 모드에서 바꾼다. */
-const shaderPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind !== 'objects') ?? [];
+/** 셰이더 모드에서 넘기는 페이지. 오브젝트 배치 페이지(`kind: 'objects'`)는 오브젝트 모드에서, 소리 페이지는 소리 모드에서 바꾼다. */
+const shaderPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind === undefined) ?? [];
+const soundPageIds = (tuning: Tuning | null): string[] => tuning?.pageIds().filter((id) => tuning.page(id).kind === 'sound') ?? [];
 
 const isBright = (value: Value): boolean => Array.isArray(value) && (value as unknown[]).some((c) => typeof c === 'number' && c > 1);
 

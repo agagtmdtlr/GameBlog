@@ -1,6 +1,9 @@
+import { TUNED } from './handheld/tuning';
+
 /**
  * 책상 위 키보드 키·마우스·게임기·모니터 버튼을 누르고 뗄 때의 효과음 (2026-12-13 사용자 요청, docs/content/home/sound.md "효과음").
  * 소리 리소스 없이 Web Audio로 만든다: 걸러 낸 잡음(딸깍)에 짧은 낮은 음(바닥에 닿는 울림)을 겹친다.
+ * 크기·음색은 튜닝 `soundKey`·`soundMouse`·`soundButton`·`soundMonitor`·`soundRobot`이다 (편집기의 소리 탭, `soundTuning.ts`).
  */
 
 /** `button`은 게임기의 고무 버튼, `monitor`는 CRT 모니터의 누름 단추 */
@@ -13,40 +16,30 @@ export interface ClickRecipe {
   readonly body: { readonly frequency: number; readonly seconds: number; readonly gain: number };
 }
 
-/** 키보드는 낮고 묵직하게, 마우스 스위치는 높고 짧게, 게임기 고무 버튼은 딸깍보다 울림이 앞선 "톡", 모니터 단추는 낮게 걸리는 "달칵". 뗄 때는 더 작고 가볍다 */
-const RECIPES: Record<ClickKind, { readonly down: ClickRecipe; readonly up: ClickRecipe }> = {
-  key: {
-    down: { noise: { frequency: 2200, q: 0.9, seconds: 0.04, gain: 0.5 }, body: { frequency: 170, seconds: 0.06, gain: 0.3 } },
-    up: { noise: { frequency: 3000, q: 1.1, seconds: 0.025, gain: 0.22 }, body: { frequency: 260, seconds: 0.03, gain: 0.08 } },
-  },
-  mouse: {
-    down: { noise: { frequency: 4200, q: 2.2, seconds: 0.014, gain: 0.55 }, body: { frequency: 1200, seconds: 0.012, gain: 0.12 } },
-    up: { noise: { frequency: 5200, q: 2.4, seconds: 0.01, gain: 0.28 }, body: { frequency: 1600, seconds: 0.008, gain: 0.06 } },
-  },
-  monitor: {
-    down: { noise: { frequency: 1800, q: 1.6, seconds: 0.03, gain: 0.55 }, body: { frequency: 110, seconds: 0.085, gain: 0.45 } },
-    up: { noise: { frequency: 2500, q: 1.8, seconds: 0.022, gain: 0.3 }, body: { frequency: 150, seconds: 0.045, gain: 0.18 } },
-  },
-  button: {
-    down: { noise: { frequency: 1400, q: 1.2, seconds: 0.022, gain: 0.28 }, body: { frequency: 320, seconds: 0.055, gain: 0.4 } },
-    up: { noise: { frequency: 1900, q: 1.4, seconds: 0.016, gain: 0.14 }, body: { frequency: 430, seconds: 0.03, gain: 0.14 } },
-  },
-};
+/** 종류마다의 튜닝 페이지 */
+const CLICK_PAGES = { key: 'soundKey', mouse: 'soundMouse', button: 'soundButton', monitor: 'soundMonitor' } as const;
+export type ClickValues = Readonly<typeof TUNED.soundKey>;
+export type RobotValues = Readonly<typeof TUNED.soundRobot>;
 
-/** 누를 때마다 음높이를 조금씩 흩는 폭 (같은 소리가 기계처럼 반복되지 않게) */
-const PITCH_SPREAD = 0.08;
 const NOISE_SECONDS = 0.1;
 
 /**
- * 모니터 위 로봇의 "위융위융" (2026-12-13 사용자 요청): 톱니파 음높이를 `wobble`(Hz)로 `frequency ± depth` 오르내리고,
+ * 모니터 위 로봇의 "위융위융"의 길이(초) (2026-12-13 사용자 요청). 톱니파 음높이를 `wobble`(Hz)로 `frequency ± depth` 오르내리고,
  * 살짝 어긋난 네모파를 겹쳐 금속성을 낸다. `cycles`번 오르내리면 끝난다.
  */
-export const ROBOT_VOICE = { frequency: 520, depth: 260, wobble: 3.2, cycles: 4, detune: 1.012, gain: 0.16, attack: 0.04, release: 0.18 };
-/** 로봇 소리 길이(초) */
-export const ROBOT_SECONDS = ROBOT_VOICE.cycles / ROBOT_VOICE.wobble;
+export const robotSeconds = ({ cycles, wobble }: RobotValues = TUNED.soundRobot): number => cycles / wobble;
 
-export function clickRecipe(kind: ClickKind, down: boolean): ClickRecipe {
-  return RECIPES[kind][down ? 'down' : 'up'];
+/** 누르거나 뗄 때의 소리 (튜닝 값에서 만든다) */
+export function clickRecipe(kind: ClickKind, down: boolean, v: ClickValues = TUNED[CLICK_PAGES[kind]]): ClickRecipe {
+  return down
+    ? {
+        noise: { frequency: v.downNoiseHz, q: v.downNoiseQ, seconds: v.downNoiseSeconds, gain: v.downNoiseGain * v.volume },
+        body: { frequency: v.downBodyHz, seconds: v.downBodySeconds, gain: v.downBodyGain * v.volume },
+      }
+    : {
+        noise: { frequency: v.upNoiseHz, q: v.upNoiseQ, seconds: v.upNoiseSeconds, gain: v.upNoiseGain * v.volume },
+        body: { frequency: v.upBodyHz, seconds: v.upBodySeconds, gain: v.upBodyGain * v.volume },
+      };
 }
 
 export interface ClickSounds {
@@ -80,7 +73,8 @@ export function createClickSounds(): ClickSounds {
   const envelope = (ctx: AudioContext, gain: number, now: number, seconds: number): GainNode => {
     const node = ctx.createGain();
     node.gain.setValueAtTime(gain, now);
-    node.gain.exponentialRampToValueAtTime(0.001, now + seconds);
+    // 크기 0이면 0인 채로 둔다
+    if (gain > 0.001) node.gain.exponentialRampToValueAtTime(0.001, now + seconds);
     node.connect(ctx.destination);
     return node;
   };
@@ -91,7 +85,7 @@ export function createClickSounds(): ClickSounds {
       if (!ctx || !noise) return;
       void ctx.resume();
       const recipe = clickRecipe(kind, down);
-      const pitch = 1 + (Math.random() * 2 - 1) * PITCH_SPREAD;
+      const pitch = 1 + (Math.random() * 2 - 1) * TUNED[CLICK_PAGES[kind]].spread;
       const now = ctx.currentTime;
 
       const source = ctx.createBufferSource();
@@ -116,17 +110,21 @@ export function createClickSounds(): ClickSounds {
       void ctx.resume();
       const now = ctx.currentTime;
       if (now < robotUntil) return;
-      robotUntil = now + ROBOT_SECONDS;
-      const { frequency, depth, wobble, detune, gain, attack, release } = ROBOT_VOICE;
+      robotUntil = now + robotSeconds();
+      const { frequency, depth, wobble, detune, volume, cutoff, ...edge } = TUNED.soundRobot;
+      // 커지고 사라지는 시간이 소리보다 길면 소리 안에 들어가게 줄인다
+      const fit = Math.min(1, robotSeconds() / (edge.attack + edge.release));
+      const attack = edge.attack * fit;
+      const release = edge.release * fit;
 
       const output = ctx.createGain();
       output.gain.setValueAtTime(0, now);
-      output.gain.linearRampToValueAtTime(gain, now + attack);
-      output.gain.setValueAtTime(gain, robotUntil - release);
+      output.gain.linearRampToValueAtTime(volume, now + attack);
+      output.gain.setValueAtTime(volume, robotUntil - release);
       output.gain.linearRampToValueAtTime(0, robotUntil);
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 2400;
+      filter.frequency.value = cutoff;
       filter.Q.value = 6;
       filter.connect(output).connect(ctx.destination);
 

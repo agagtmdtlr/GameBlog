@@ -1,5 +1,5 @@
 import { type BufferGeometry, BoxGeometry, CylinderGeometry, Group, Mesh, SphereGeometry, TorusGeometry, Vector3 } from 'three';
-import { ROBOT_SECONDS, ROBOT_VOICE } from '../../clickSounds';
+import { robotSeconds, type RobotValues } from '../../clickSounds';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pbr, type PbrMaterial } from './pbr';
@@ -259,11 +259,11 @@ export function robotPose(t: number): RobotPose {
 }
 
 /**
- * 누른 뒤 `t`(초)의 눈 빛 몫 (1 켜짐, 0 꺼짐). 소리(`ROBOT_VOICE`)가 나는 동안 "위"에 켜지고 "융"에 꺼지며, 끝나면 켜진 채다.
+ * 누른 뒤 `t`(초)의 눈 빛 몫 (1 켜짐, 0 꺼짐). 소리(튜닝 `soundRobot`)가 나는 동안 "위"에 켜지고 "융"에 꺼지며, 끝나면 켜진 채다.
  */
-export function robotBlink(t: number): 0 | 1 {
-  if (t < 0 || t >= ROBOT_SECONDS) return 1;
-  return (t * ROBOT_VOICE.wobble) % 1 < 0.5 ? 1 : 0;
+export function robotBlink(t: number, voice: RobotValues = TUNED.soundRobot): 0 | 1 {
+  if (t < 0 || t >= robotSeconds(voice)) return 1;
+  return (t * voice.wobble) % 1 < 0.5 ? 1 : 0;
 }
 
 // ---- 재질 ----
@@ -342,7 +342,7 @@ export function createDeskRobot(): DeskRobot {
   let blinkStart = Number.NEGATIVE_INFINITY;
   const blink = () => {
     const now = performance.now() / 1000;
-    if (!still && now - blinkStart >= ROBOT_SECONDS) blinkStart = now;
+    if (!still && now - blinkStart >= robotSeconds()) blinkStart = now;
   };
   eyes.onBeforeRender = () => {
     const { glow: strength, color } = TUNED.robotEyes;
