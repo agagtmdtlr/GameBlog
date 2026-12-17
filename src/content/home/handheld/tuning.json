@@ -19,14 +19,14 @@
     "overscan": 0.015
   },
   "windowSun": {
-    "intensity": 0.4,
+    "intensity": 0.55,
     "color": [1, 0.37142857142857144, 0.14285714285714285],
     "room": 0.25,
     "direction": [-0.871, -0.317, 0.375]
   },
   "screenLight": {
-    "intensity": 20,
-    "size": 0.35,
+    "intensity": 30,
+    "size": 2.1,
     "deskGlow": 0.25,
     "dustGlow": 0.3
   },
