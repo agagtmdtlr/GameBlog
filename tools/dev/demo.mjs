@@ -102,9 +102,9 @@ function prepareModules(mainRoot, root, log) {
   writeFileSync(mark, lock);
 }
 
-const viteBin = (root) => join(root, 'node_modules', 'vite', 'bin', 'vite.js');
+export const viteBin = (root) => join(root, 'node_modules', 'vite', 'bin', 'vite.js');
 
-function build(root, log) {
+export function build(root, log) {
   log('빌드하는 중… (10초쯤)');
   rmSync(join(root, 'dist'), { recursive: true, force: true });
   const result = spawnSync(process.execPath, [viteBin(root), 'build', '--logLevel', 'error'], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
@@ -133,6 +133,7 @@ export async function demo({ argv = [], log = console.log } = {}) {
   if (await portInUse(DEMO_PORT)) {
     const record = readJson(recordPath, null);
     if (!isAlive(record?.pid)) fail(`포트 ${DEMO_PORT}를 다른 서버(gameblog-production 등)가 쓰고 있습니다. 그 서버를 끄고 다시 엽니다`);
+    if (record.kind === 'local') fail(`빌드 보기 창이 포트 ${DEMO_PORT}를 쓰고 있습니다. 그 창을 닫고 다시 엽니다`);
     log(`이미 열린 PR 보기 창이 있어 그 화면을 엽니다: #${record.number}. 다른 PR이나 최신 커밋은 그 창에서 바꿉니다`);
     if (options.open) openBrowser(record.url);
     return;
@@ -172,7 +173,7 @@ export async function demo({ argv = [], log = console.log } = {}) {
     });
     await waitForPort(DEMO_PORT, child);
     const url = announce(root, pr, log);
-    writeJson(recordPath, { pid: process.pid, number: pr.number, url });
+    writeJson(recordPath, { kind: 'pr', pid: process.pid, number: pr.number, url });
     const others = choices.filter((other) => other.number !== pr.number);
     if (others.length > 0) log(`\n다른 PR:\n${others.map((other) => `  ${prLine(other)}`).join('\n')}`);
     if (options.open) openBrowser(url);

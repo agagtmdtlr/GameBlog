@@ -9,6 +9,7 @@
     "launch": "node tools/dev/launch.mjs",
     "launch:shortcut": "node tools/dev/launch.mjs --shortcut",
     "demo": "node tools/dev/demo.mjs",
+    "view": "node tools/dev/buildView.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
