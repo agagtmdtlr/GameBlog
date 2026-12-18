@@ -341,10 +341,10 @@ export const HOME_TUNING = defineTuning(
       label: '후처리 순서 (스크린 패스)',
       params: {
         chain: passChainParam(HOME_PASS_OPTIONS, ['ssao', 'lightShafts', 'titleCard', 'retro', 'filmLook']),
-        // 내부 해상도 (2026-12-14 사용자 요청: GPU 줄이기). 장면과 깊이를 읽는 앞 패스를 작게 그리고 제목 카드 앞에서 키운다.
+        // 내부 해상도 (2026-12-14 사용자 요청: GPU 줄이기로 0.75. 2026-12-18 사용자 요청: 기본 품질 1로 되돌렸다). 1보다 작으면 장면과 깊이를 읽는 앞 패스를 작게 그리고 제목 카드 앞에서 키운다.
         renderScale: {
           type: 'number',
-          default: 0.75,
+          default: 1,
           min: 0.5,
           max: 1,
           step: 0.05,

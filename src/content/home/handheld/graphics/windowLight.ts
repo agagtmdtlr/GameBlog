@@ -452,8 +452,8 @@ let drawnAt = Number.NEGATIVE_INFINITY;
 
 /** 가림 그림을 다시 그리는 가장 짧은 간격 (초): 커튼과 잎이 따로 움직여도 초당 12번을 넘지 않는다 */
 const REDRAW_INTERVAL = 1 / 12;
-/** GPU 가림 그림 크기 (그림 픽셀). 흐림이 덮어 1024보다 작아도 무늬가 같다 */
-const GPU_SIZE = 512;
+/** GPU 가림 그림 크기 (그림 픽셀). 2026-12-14 휴대폰 최적화 때 512였다가 2026-12-18 사용자 요청으로 창 구멍 그림과 같은 1024로 되돌렸다 */
+const GPU_SIZE = 1024;
 
 /** 책상 장면이 함께 쓰는 창빛 가림 그림 (처음 부를 때 만든다). 행렬은 월드 자리 → 그림 자리. 그림은 `renderWindowMask`가 그린다 */
 export function windowLightMask(): LightMask {
