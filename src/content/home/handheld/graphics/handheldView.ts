@@ -10,7 +10,7 @@ import { FIRST_TIER_KINDS, progressiveRequested } from '../progressive';
 import { applyDeskSlot, type DeskSlotKey, type DeskSlots } from './deskMaterials';
 import { msUntilNextTick } from '../clockFace';
 import { disposeSunShadow, drawSunShadow, fitSunShadow } from './sunShadow';
-import { createDustMotes } from './dustMotes';
+import { DUST_MOTES, createDustMotes } from './dustMotes';
 import { ROOM, WINDOW, renderWindowMask, windowMaskPending } from './windowLight';
 import { SCREEN_LIGHTS } from './screenLight';
 import { disposeScreenShadows, drawScreenShadows, placeScreenShadow, setScreenShadowCount } from './screenShadow';
@@ -214,9 +214,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
   placeScreenLights();
 
   // 책상 위 공기에 떠다니는 먼지. 창으로 든 빛줄기 안에서만 반짝인다 (2026-12-01 사용자 요청).
-  // 움직임 줄이기를 켰으면 멈춘 채로 둔다.
-  const dust = createDustMotes(floorZ);
-  table.add(dust.points);
+  // 움직임 줄이기를 켰으면 멈춘 채로 둔다. 지금은 꺼 두었다 (`DUST_MOTES.enabled`, 2026-12-18 사용자 요청: 다듬어 다시 넣기로).
+  const dust = DUST_MOTES.enabled ? createDustMotes(floorZ) : null;
+  if (dust) table.add(dust.points);
 
 
   // 둘레 반사광: 해 질 녘 방(노을 창, 벽의 햇빛 자국, 작은 전등) 환경 큐브 맵을 한 번 그려 모든 파츠 재질에 넣는다.
@@ -294,8 +294,10 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
       // 마우스를 끄는 동안 카메라가 포인터 쪽으로 고개를 돌려도 마우스가 손가락·포인터 아래에 남게, 움직인 카메라로 다시 잰다
       if (mouseDrag?.moving) dragMouse();
       // 먼지: 초점은 모니터 화면 가운데다. 카메라 시선 방향으로 잰 거리를 넘긴다.
-      const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
-      dust.update(reduceMotion ? 0 : now / 1000, focus);
+      if (dust) {
+        const focus = focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection));
+        dust.update(reduceMotion ? 0 : now / 1000, focus);
+      }
     });
     // 커튼·창밖: 창으로 든 바람에 천천히 흔들린다. 움직임 줄이기면 바람 없이 늘어진 채로 둔다.
     // 안에서 branch·cloth·drape 구간을 따로 잰다 (`deskRoom.ts`·`deskCurtain.ts`). 그늘 그림은 아래 `winlight`에서 다시 그린다
@@ -510,9 +512,9 @@ export function createHandheldView(container: HTMLElement, renderer: WebGPURende
     placeCamera();
     // 먼지 크기는 메인 패스를 그리는 크기(내부 해상도, `post.renderScale`) 기준이다.
     const buffer = renderer.getDrawingBufferSize(new Vector2());
-    dust.resize(scaledSize(buffer.x, buffer.y, TUNED.post.renderScale)[1], (camera.fov * Math.PI) / 180);
+    dust?.resize(scaledSize(buffer.x, buffer.y, TUNED.post.renderScale)[1], (camera.fov * Math.PI) / 180);
     // 먼지 상자는 쉬는 구도(흔들림 없는 메인 카메라)의 시야 중 초점(모니터) 깊이 구간을 덮는다.
-    if (!editorPose) {
+    if (dust && !editorPose) {
       table.updateMatrixWorld();
       dust.fit(camera, focusOffset.copy(screenCenter).sub(camera.position).dot(camera.getWorldDirection(viewDirection)));
     }
