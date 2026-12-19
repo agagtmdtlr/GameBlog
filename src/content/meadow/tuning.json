@@ -22,7 +22,7 @@
     "lightningDirectionPull": 0.75
   },
   "ground": {
-    "swellStrength": 0.5
+    "swellStrength": 0.15
   },
   "grass": {
     "height": [0.9, 1.6],
@@ -31,8 +31,8 @@
     "width": [0.06, 0.11],
     "pushReach": 1.6,
     "rootColor": [0.017, 0.069, 0.014],
-    "tipColor": [0.111, 0.254, 0.045],
-    "saturation": 0.7,
+    "tipColor": [0.06662593864377289, 0.14412847085805777, 0.028426039504420793],
+    "saturation": 0.664,
     "colorFade": [80, 130]
   },
   "skyTv": {
@@ -68,19 +68,19 @@
   },
   "rain": {
     "count": 30000,
-    "radius": 34,
-    "below": 14,
+    "radius": 62,
+    "below": 12,
     "above": 30,
     "fallSpeed": 24,
     "fallJitter": 0.2,
-    "drift": [1.5, 10],
-    "streakSeconds": 0.04,
-    "width": 0.028,
-    "opacity": 0.4,
-    "brighten": 0.6
+    "drift": [1.6, 10],
+    "streakSeconds": 0.039,
+    "width": 0.021,
+    "opacity": 0.362,
+    "brighten": 0.548
   },
   "camcorder": {
-    "margin": 40,
+    "margin": 39,
     "exposureKick": 55,
     "blinkSeconds": 1
   },
@@ -94,17 +94,17 @@
   },
   "wetLens": {
     "enabled": true,
-    "blur": 2.5,
-    "density": 0.015,
+    "blur": 0.7,
+    "density": 0.0125,
     "layers": 4,
     "chance": 0.08,
-    "refraction": 0.3
+    "refraction": 0.299
   },
   "filmLook": {
     "enabled": true,
-    "grain": 0.11,
-    "grainPixels": 1.6,
-    "scanline": 0.07,
+    "grain": 0.086,
+    "grainPixels": 0.5,
+    "scanline": 0.0695,
     "scanlineHeight": 720,
     "vignette": 0.55,
     "washColor": [0.32, 0.29, 0.22],
